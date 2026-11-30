@@ -71,6 +71,7 @@ struct RGBColorPair;
 struct islot_comestible;
 struct itype;
 struct vehicle_part;
+struct vehicle_part_sprite;
 template <typename E> struct enum_traits;
 
 void handbrake( map &here );
@@ -1627,6 +1628,8 @@ class vehicle
         vpart_display get_display_of_world_tile( const tripoint_rel_ms &precalc_pos,
                 bool rotate = true, bool include_fake = true,
                 bool below_roof = true, bool roof = true ) const;
+        std::vector<vehicle_part_sprite> get_subtile_sprites( const tripoint_rel_ms &world_rel,
+                bool include_roof ) const;
 
         // Get all printable fuel types
         std::vector < itype_id > get_printable_fuel_types( map &here ) const;

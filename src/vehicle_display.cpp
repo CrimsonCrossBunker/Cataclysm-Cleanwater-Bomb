@@ -17,6 +17,7 @@
 #include "coordinates.h"
 #include "cursesdef.h"
 #include "debug.h"
+#include "enums.h"
 #include "item.h"
 #include "itype.h"
 #include "options.h"
@@ -30,6 +31,7 @@
 #include "units_utility.h"
 #include "veh_type.h"
 #include "vehicle_part_location.h"
+#include "vehicle_part_sprite.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
 
@@ -41,11 +43,85 @@ static const itype_id fuel_type_muscle( "muscle" );
 static const itype_id itype_battery( "battery" );
 
 static const vpart_location_id vpart_location_on_roof( "on_roof" );
+static const vpart_location_id vpart_location_engine_block( "engine_block" );
 static const vpart_location_id vpart_location_structure( "structure" );
 
 std::string vehicle::disp_name() const
 {
     return string_format( _( "the %s" ), name );
+}
+
+std::vector<vehicle_part_sprite> vehicle::get_subtile_sprites( const tripoint_rel_ms &world_rel,
+        bool include_roof ) const
+{
+    const std::vector<int> &tile_parts = parts_at_world_tile( world_rel );
+    const auto covered_by_hood = [this, &tile_parts]( const point_rel_ms & mount ) {
+        return std::any_of( tile_parts.begin(), tile_parts.end(), [this, mount]( int index ) {
+            const vehicle_part &cover = part( index );
+            const vpart_info &info = cover.info();
+            return !cover.removed && !cover.is_fake && !cover.is_broken() && cover.mount == mount &&
+                   ( info.has_flag( VPFLAG_OPENABLE ) ? info.has_flag( "ENGINE_HOOD" ) && !cover.open :
+                     info.has_flag( "HALF_BOARD" ) || info.has_flag( "FULL_BOARD" ) );
+        } );
+    };
+    const auto visual_scale = []( int dimension ) {
+        if( dimension >= 6 ) {
+            return std::clamp( static_cast<float>( dimension ) / 6.0f, 0.95f, 1.5f );
+        }
+        if( dimension >= 5 ) {
+            return 0.85f;
+        }
+        return std::clamp( static_cast<float>( dimension ) / 6.5f, 0.35f, 0.85f );
+    };
+    std::vector<vehicle_part_sprite> result;
+    result.reserve( tile_parts.size() );
+    for( int index : tile_parts ) {
+        const vehicle_part &vp = part( index );
+        const vpart_info &info = vp.info();
+        const bool roof = info.location->z_order >= vpart_location_on_roof->z_order;
+        if( vp.removed || vp.is_fake || vp.hidden || info.location->z_order < 0 ||
+            ( roof && !include_roof ) ||
+            ( ( info.location == vpart_location_engine_block || info.has_flag( "ALTERNATOR" ) ) &&
+              covered_by_hood( vp.mount ) ) ) {
+            continue;
+        }
+        vehicle_part_sprite entry;
+        entry.id = info.id;
+        entry.subtile = vp.open && info.has_flag( VPFLAG_OPENABLE ) ? open_ :
+                        vp.is_broken() ? broken : 0;
+        entry.rotation = angle_to_dir4( face.dir() - 270_degrees );
+        entry.z_order = info.has_flag( VPFLAG_LIGHT ) ? std::max( info.location->z_order, 6 ) :
+                        info.location->z_order;
+        entry.exact_angle_deg = to_degrees( face.dir() - 270_degrees );
+        entry.offset_x = vp.world_offset[0].x - vp.precalc[0].x();
+        entry.offset_y = vp.world_offset[0].y - vp.precalc[0].y();
+        const point size = effective_sub_size( vp );
+        entry.scale_x = visual_scale( size.y );
+        entry.scale_y = visual_scale( size.x );
+        if( info.location == vpart_location_engine_block ) {
+            entry.scale_x = std::min( entry.scale_x, 0.72f );
+            entry.scale_y = std::min( entry.scale_y, 0.72f );
+        }
+        entry.is_roof = roof;
+        entry.has_cargo = info.has_flag( VPFLAG_CARGO ) && !get_items( vp ).empty();
+        entry.variant = vp.variant;
+        entry.carried_furn = vp.get_base().get_var( "tied_down_furniture" );
+        if( get_option<bool>( "VEHICLE_PART_COLOR" ) ) {
+            entry.tint = info.default_tint_color;
+            if( vp.has_custom_color() ) {
+                entry.tint = vp.get_color( true ).fg;
+            }
+        }
+        result.emplace_back( std::move( entry ) );
+    }
+    std::stable_sort( result.begin(), result.end(), []( const vehicle_part_sprite & a,
+    const vehicle_part_sprite & b ) {
+        if( a.z_order != b.z_order ) {
+            return a.z_order < b.z_order;
+        }
+        return a.offset_y < b.offset_y;
+    } );
+    return result;
 }
 
 vpart_display::vpart_display()

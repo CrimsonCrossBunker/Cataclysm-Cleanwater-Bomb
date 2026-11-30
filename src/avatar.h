@@ -28,6 +28,7 @@
 #include "safe_reference.h"
 #include "type_id.h"
 #include "units.h"
+#include "vehicle_part_sprite.h"
 
 class JsonObject;
 class JsonOut;
@@ -176,7 +177,8 @@ class avatar : public Character
         void memorize_terrain( const tripoint_abs_ms &p, std::string_view id,
                                int subtile, int rotation );
         void memorize_decoration( const tripoint_abs_ms &p, std::string_view id,
-                                  int subtile, int rotation );
+                                  int subtile, int rotation,
+                                  const std::vector<vehicle_part_sprite> &parts = {} );
         void memorize_symbol( const tripoint_abs_ms &p, char32_t symbol );
         void memorize_clear_decoration( const tripoint_abs_ms &p, std::string_view prefix = "" );
 

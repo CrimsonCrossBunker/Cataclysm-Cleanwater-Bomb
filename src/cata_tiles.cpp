@@ -131,8 +131,6 @@ static const trap_str_id tr_unfinished_construction( "tr_unfinished_construction
 
 // Iterating a vehicle's "structure" parts yields one part per occupied square, so the vehicle
 // preview draws exactly one sprite per tile (the same basis the ASCII display_veh() uses).
-static const vpart_location_id vpart_location_engine_block( "engine_block" );
-static const vpart_location_id vpart_location_on_roof( "on_roof" );
 static const vpart_location_id vpart_location_structure( "structure" );
 
 static const std::string ITEM_HIGHLIGHT( "highlight_item" );
@@ -1421,121 +1419,16 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                     const int subtile =
                                         vd.is_open ? open_ :
                                         vd.is_broken ? broken : 0;
-                                    const double raw_deg = to_degrees( veh.face.dir() - 270_degrees );
                                     const int rot4 = angle_to_dir4( veh.face.dir() - 270_degrees );
                                     var->set_vpart_content(
                                         vd.id, subtile, rot4,
                                         vd.variant.id, vd.carried_furn, vd.has_cargo,
                                         get_vpart_tint( veh, ovp->mount_pos3() ) );
-                                    const bool player_inside = veh.is_passenger( get_player_character() );
-                                    const std::vector<int> &tile_parts = veh.parts_at_world_tile( world_rel );
-                                    auto is_covered_by_hood = [&]( const point_rel_ms & mnt ) {
-                                        for( const int cidx : tile_parts ) {
-                                            const vehicle_part &cvp = veh.part( cidx );
-                                            if( cvp.removed || cvp.is_fake || cvp.is_broken() ||
-                                                cvp.mount != mnt ) {
-                                                continue;
-                                            }
-                                            const vpart_info &cvpi = cvp.info();
-                                            if( !cvpi.has_flag( VPFLAG_OPENABLE ) ) {
-                                                if( cvpi.has_flag( "HALF_BOARD" ) ||
-                                                    cvpi.has_flag( "FULL_BOARD" ) ) {
-                                                    return true;
-                                                }
-                                            } else if( cvpi.has_flag( "ENGINE_HOOD" ) && !cvp.open ) {
-                                                return true;
-                                            }
-                                        }
-                                        return false;
-                                    };
-                                    var->subtile_vparts.reserve( tile_parts.size() );
-                                    for( const int pidx : tile_parts ) {
-                                        const vehicle_part &svp = veh.part( pidx );
-                                        if( svp.removed || svp.is_fake || svp.hidden ) {
-                                            continue;
-                                        }
-                                        const vpart_info &svpi = svp.info();
-                                        if( svpi.location->z_order < 0 ) {
-                                            continue;
-                                        }
-                                        if( svpi.has_flag( VPFLAG_SHELL ) &&
-                                            ( !tileset_ptr ||
-                                              ( !has_direct_vpart_tile( *tileset_ptr,
-                                                                        "vp_subtile_" + svpi.id.str(), svp.variant ) &&
-                                                !has_direct_vpart_tile( *tileset_ptr,
-                                                                        "vp_" + svpi.id.str(), svp.variant ) ) ) ) {
-                                            continue;
-                                        }
-                                        if( ( svpi.location == vpart_location_engine_block ||
-                                              svpi.has_flag( "ALTERNATOR" ) ) &&
-                                            is_covered_by_hood( svp.mount ) ) {
-                                            continue;
-                                        }
-                                        if( svpi.has_flag( "ENGINE_HOOD" ) && svp.open &&
-                                            ( !tileset_ptr ||
-                                              ( !has_direct_vpart_subtile( *tileset_ptr,
-                                                                           "vp_subtile_" + svpi.id.str(), svp.variant, "open" ) &&
-                                                !has_direct_vpart_subtile( *tileset_ptr,
-                                                                           "vp_" + svpi.id.str(), svp.variant, "open" ) ) ) ) {
-                                            continue;
-                                        }
-                                        const bool part_is_roof =
-                                            svpi.location->z_order >= vpart_location_on_roof->z_order;
-                                        if( player_inside && part_is_roof ) {
-                                            continue;
-                                        }
-                                        tile_render_info::sprite::subtile_vpart_entry entry;
-                                        entry.id = svpi.id;
-                                        entry.subtile = ( svp.open && svpi.has_flag( VPFLAG_OPENABLE ) )
-                                                        ? open_
-                                                        : ( svp.is_broken() ? broken : 0 );
-                                        entry.rotation = rot4;
-                                        entry.z_order = svpi.has_flag( VPFLAG_LIGHT )
-                                                        ? std::max( svpi.location->z_order, 6 )
-                                                        : svpi.location->z_order;
-                                        entry.exact_angle_deg = raw_deg;
-                                        entry.offset_x = svp.world_offset[0].x - svp.precalc[0].x();
-                                        entry.offset_y = svp.world_offset[0].y - svp.precalc[0].y();
-                                        entry.sort_y = static_cast<float>( tri.view.pos.y() ) +
-                                                       entry.offset_y;
-                                        const point esz = veh.effective_sub_size( svp );
-                                        const auto visual_scale = []( const int dim ) {
-                                            if( dim >= 6 ) {
-                                                return std::clamp( static_cast<float>( dim ) / 6.0f, 0.95f, 1.5f );
-                                            }
-                                            if( dim >= 5 ) {
-                                                return 0.85f;
-                                            }
-                                            return std::clamp( static_cast<float>( dim ) / 6.5f, 0.35f, 0.85f );
-                                        };
-                                        entry.scale_x = visual_scale( esz.y );
-                                        entry.scale_y = visual_scale( esz.x );
-                                        if( svpi.location == vpart_location_engine_block ) {
-                                            entry.scale_x = std::min( entry.scale_x, 0.72f );
-                                            entry.scale_y = std::min( entry.scale_y, 0.72f );
-                                        }
-                                        entry.is_roof = part_is_roof;
-                                        entry.has_cargo = svpi.has_flag( VPFLAG_CARGO ) &&
-                                                          !veh.get_items( svp ).empty();
-                                        entry.variant = svp.variant;
-                                        entry.carried_furn = svp.get_base().get_var( "tied_down_furniture" );
-                                        if( get_option<bool>( "VEHICLE_PART_COLOR" ) ) {
-                                            if( svp.has_custom_color() ) {
-                                                entry.tint = svp.get_color( true ).fg;
-                                            } else {
-                                                entry.tint = svpi.default_tint_color;
-                                            }
-                                        }
-                                        var->subtile_vparts.emplace_back( std::move( entry ) );
+                                    var->subtile_vparts = veh.get_subtile_sprites(
+                                                              world_rel, !veh.is_passenger( get_player_character() ) );
+                                    for( vehicle_part_sprite &entry : var->subtile_vparts ) {
+                                        entry.sort_y = static_cast<float>( tri.view.pos.y() ) + entry.offset_y;
                                     }
-                                    std::stable_sort( var->subtile_vparts.begin(),
-                                                      var->subtile_vparts.end(),
-                                    []( const auto & a, const auto & b ) {
-                                        if( a.z_order != b.z_order ) {
-                                            return a.z_order < b.z_order;
-                                        }
-                                        return a.sort_y < b.sort_y;
-                                    } );
                                     continue;
                                 }
                             } else {
@@ -1581,6 +1474,10 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                 std::string{},
                                 false,
                                 std::nullopt );
+                            var->subtile_vparts = t.get_vehicle_parts();
+                            for( vehicle_part_sprite &entry : var->subtile_vparts ) {
+                                entry.sort_y = static_cast<float>( tri.view.pos.y() ) + entry.offset_y;
+                            }
                             continue;
                         }
                     }
@@ -5016,6 +4913,23 @@ bool cata_tiles::draw_subtile_vpart_entry(
     const tile_render_info::sprite::subtile_vpart_entry &entry,
     const tripoint_bub_ms &p, const lit_level ll, int &height_3d )
 {
+    if( !entry.id.is_valid() ) {
+        return false;
+    }
+    const vpart_info &info = entry.id.obj();
+    if( info.has_flag( VPFLAG_SHELL ) &&
+        ( !tileset_ptr ||
+          ( !has_direct_vpart_tile( *tileset_ptr, "vp_subtile_" + entry.id.str(), entry.variant ) &&
+            !has_direct_vpart_tile( *tileset_ptr, "vp_" + entry.id.str(), entry.variant ) ) ) ) {
+        return false;
+    }
+    if( info.has_flag( "ENGINE_HOOD" ) && entry.subtile == open_ &&
+        ( !tileset_ptr ||
+          ( !has_direct_vpart_subtile( *tileset_ptr, "vp_subtile_" + entry.id.str(), entry.variant,
+                                       "open" ) &&
+            !has_direct_vpart_subtile( *tileset_ptr, "vp_" + entry.id.str(), entry.variant, "open" ) ) ) ) {
+        return false;
+    }
     const int tw = tileset_ptr->get_tile_width();
     const int th = tileset_ptr->get_tile_height();
     int local_height = height_3d;
@@ -5045,7 +4959,7 @@ bool cata_tiles::draw_subtile_vpart_entry(
         pending_part_exact_angle_deg_.reset();
         pending_part_scale_x_ = 1.0f;
         pending_part_scale_y_ = 1.0f;
-        if( entry.has_cargo ) {
+        if( entry.has_cargo && ll != lit_level::MEMORIZED ) {
             draw_item_highlight( p, local_height );
         }
         if( !entry.carried_furn.empty() ) {
@@ -5073,31 +4987,34 @@ bool cata_tiles::draw_vpart( const tripoint_bub_ms &p, lit_level ll, int &height
         m_draw_light = draw_light::fixed;
     }
 
-    if( !invisible[0] ) {
-        if( !cap.subtile_vparts.empty() ) {
-            if( m_deferring_subtile_pass ) {
-                if( !roof ) {
-                    m_deferred_subtile_tiles.push_back( { m_cur_tile, ll, height_3d, invisible } );
-                }
-                return false;
-            }
-            int max_height = height_3d;
-            bool drew_any = false;
-            for( const tile_render_info::sprite::subtile_vpart_entry &entry : cap.subtile_vparts ) {
-                if( entry.is_roof != roof ) {
-                    continue;
-                }
-                int local_height = height_3d;
-                if( draw_subtile_vpart_entry( entry, p, ll, local_height ) ) {
-                    drew_any = true;
-                    max_height = std::max( max_height, local_height );
-                }
-            }
+    if( invisible[0] ) {
+        ll = lit_level::MEMORIZED;
+    }
+    if( !cap.subtile_vparts.empty() ) {
+        if( m_deferring_subtile_pass ) {
             if( !roof ) {
-                height_3d = max_height;
+                m_deferred_subtile_tiles.push_back( { m_cur_tile, ll, height_3d, invisible } );
             }
-            return drew_any;
+            return false;
         }
+        int max_height = height_3d;
+        bool drew_any = false;
+        for( const tile_render_info::sprite::subtile_vpart_entry &entry : cap.subtile_vparts ) {
+            if( entry.is_roof != roof ) {
+                continue;
+            }
+            int local_height = height_3d;
+            if( draw_subtile_vpart_entry( entry, p, ll, local_height ) ) {
+                drew_any = true;
+                max_height = std::max( max_height, local_height );
+            }
+        }
+        if( !roof ) {
+            height_3d = max_height;
+        }
+        return drew_any;
+    }
+    if( !invisible[0] ) {
         // Normal or override path — both read from the per-frame cache
         int height_3d_temp = height_3d;
         pending_part_tint_ = cap.vpart_tint;

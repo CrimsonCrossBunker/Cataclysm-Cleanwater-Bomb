@@ -5662,6 +5662,46 @@ void player_morale::load( const JsonObject &jsin )
     invalidate();
 }
 
+void vehicle_part_sprite::serialize( JsonOut &jsout ) const
+{
+    jsout.start_object();
+    jsout.member( "id", id );
+    jsout.member( "subtile", subtile );
+    jsout.member( "rotation", rotation );
+    jsout.member( "z_order", z_order );
+    jsout.member( "angle", exact_angle_deg );
+    jsout.member( "offset_x", offset_x );
+    jsout.member( "offset_y", offset_y );
+    jsout.member( "scale_x", scale_x );
+    jsout.member( "scale_y", scale_y );
+    jsout.member( "roof", is_roof );
+    jsout.member( "cargo", has_cargo );
+    jsout.member( "variant", variant );
+    jsout.member( "furniture", carried_furn );
+    if( tint ) {
+        jsout.member( "tint", *tint );
+    }
+    jsout.end_object();
+}
+
+void vehicle_part_sprite::deserialize( const JsonObject &jo )
+{
+    jo.read( "id", id );
+    jo.read( "subtile", subtile );
+    jo.read( "rotation", rotation );
+    jo.read( "z_order", z_order );
+    jo.read( "angle", exact_angle_deg );
+    jo.read( "offset_x", offset_x );
+    jo.read( "offset_y", offset_y );
+    jo.read( "scale_x", scale_x );
+    jo.read( "scale_y", scale_y );
+    jo.read( "roof", is_roof );
+    jo.read( "cargo", has_cargo );
+    jo.read( "variant", variant );
+    jo.read( "furniture", carried_furn );
+    jo.read( "tint", tint );
+}
+
 void mm_submap::serialize( JsonOut &jsout ) const
 {
     jsout.start_array();
@@ -5682,6 +5722,9 @@ void mm_submap::serialize( JsonOut &jsout ) const
             jsout.write( last.dec_id );
             jsout.write( static_cast<int>( last.dec_subtile ) );
             jsout.write( static_cast<int>( last.dec_rotation ) );
+            if( !last.get_vehicle_parts().empty() ) {
+                jsout.write( last.get_vehicle_parts() );
+            }
         }
         jsout.end_array();
     };
@@ -5768,6 +5811,11 @@ void mm_submap::deserialize( int version, const JsonArray &ja )
                         tile.set_dec_id( ja_tile.get_string( 5 ) );
                         tile.dec_subtile = ja_tile.get_int( 6 );
                         tile.dec_rotation = ja_tile.get_int( 7 );
+                        if( ja_tile.size() > 8 ) {
+                            std::vector<vehicle_part_sprite> parts;
+                            ja_tile.read( 8, parts );
+                            tile.set_vehicle_parts( parts );
+                        }
                     } else {
                         tile.set_dec_id( "" );
                         tile.dec_subtile = 0;
@@ -5786,7 +5834,7 @@ void mm_submap::deserialize( int version, const JsonArray &ja )
 void mm_region::serialize( JsonOut &jsout ) const
 {
     jsout.start_object();
-    jsout.member( "version", 1 );
+    jsout.member( "version", 2 );
     jsout.write( "data" );
     jsout.write_member_separator();
     jsout.start_array();

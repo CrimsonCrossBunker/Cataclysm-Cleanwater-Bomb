@@ -16,6 +16,7 @@
 #include "game_constants.h"
 #include "hsv_color.h"
 #include "type_id.h"
+#include "vehicle_part_sprite.h"
 
 #if defined(TILES)
 
@@ -159,23 +160,7 @@ struct tile_render_info {
         bool vpart_has_cargo = false;    // for cargo highlight
         std::optional<RGBColor> vpart_tint;  // custom paint color
 
-        struct subtile_vpart_entry {
-            vpart_id id;
-            int subtile = 0;
-            int rotation = 0;
-            int z_order = 0;
-            double exact_angle_deg = 0.0;
-            float offset_x = 0.0f;
-            float offset_y = 0.0f;
-            float sort_y = 0.0f;
-            float scale_x = 1.0f;
-            float scale_y = 1.0f;
-            bool is_roof = false;
-            bool has_cargo = false;
-            std::string variant;
-            std::string carried_furn;
-            std::optional<RGBColor> tint;
-        };
+        using subtile_vpart_entry = vehicle_part_sprite;
         std::vector<subtile_vpart_entry> subtile_vparts;
 
         sprite( const lit_level ll, const std::array<bool, 5> &inv )
