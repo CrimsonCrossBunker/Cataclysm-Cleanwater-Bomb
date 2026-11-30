@@ -705,7 +705,10 @@ void memorize_vpart_at( map &here, avatar &you, const tripoint_bub_ms &p,
         && !( you.get_grab_type() == object_type::VEHICLE
               && veh.get_points().count( ( you.pos_abs() + you.grab_point ) ) )
         && here.memory_cache_dec_is_dirty( p ) ) {
-        you.memorize_decoration( here.get_abs( p ), vd.get_tileset_id(), subtile, rotation );
+        const std::vector<vehicle_part_sprite> parts = veh.is_subtile() ?
+                veh.get_subtile_sprites( veh.part( ovp->part_index() ).precalc[0], !veh.is_passenger( you ) ) :
+                std::vector<vehicle_part_sprite> {};
+        you.memorize_decoration( here.get_abs( p ), vd.get_tileset_id(), subtile, rotation, parts );
     }
 }
 } // namespace
@@ -828,6 +831,14 @@ void map::update_map_memory( avatar &you )
             // Bypass the decoration cache check for terrain in case we learn
             // something new about the terrain's connections.
             memorize_terrain_at( here, you, p, invisible );
+            const memorized_tile &memory = you.get_memorized_tile( here.get_abs( p ) );
+            if( memory.get_vehicle_parts().empty() &&
+                string_starts_with( memory.get_dec_id(), "vp_" ) ) {
+                const optional_vpart_position part = here.veh_at( p );
+                if( part && part->vehicle().is_subtile() ) {
+                    here.memory_cache_dec_set_dirty( p, true );
+                }
+            }
             if( here.memory_cache_dec_is_dirty( p ) ) {
                 you.memorize_clear_decoration( here.get_abs( p ), "" );
                 memorize_furniture_at( here, you, p, invisible );
