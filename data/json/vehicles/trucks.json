@@ -820,19 +820,19 @@
         "y": 7,
         "parts": [ "frame_narrow#vertical", "windshield#wheel_right", "wheel_mount_medium_steerable", "wheel_wide" ]
       },
-      { "x": 12, "y": -7, "parts": ["frame_narrow#vertical", "hdhalfboard#nw"] },
+      { "x": 12, "y": -7, "parts": [ "frame_narrow#vertical", "hdhalfboard#nw" ] },
       {
         "x": 12,
         "y": -5,
         "parts": [ "hdframe#horizontal_front", "hdhalfboard#horizontal_front", "headlight_reinforced" ]
       },
-      { "x": 12, "y": 0, "parts": ["hdframe#horizontal_front", "hdhalfboard#horizontal_front"] },
+      { "x": 12, "y": 0, "parts": [ "hdframe#horizontal_front", "hdhalfboard#horizontal_front" ] },
       {
         "x": 12,
         "y": 5,
         "parts": [ "hdframe#horizontal_front", "hdhalfboard#horizontal_front", "headlight_reinforced" ]
       },
-      { "x": 12, "y": 7, "parts": ["frame_narrow#vertical", "hdhalfboard#ne"] },
+      { "x": 12, "y": 7, "parts": [ "frame_narrow#vertical", "hdhalfboard#ne" ] },
       { "x": 18, "y": -5, "parts": [ "hdframe#nw" ] },
       { "x": 18, "y": 0, "parts": [ "hdframe#horizontal_front" ] },
       { "x": 18, "y": 5, "parts": [ "hdframe#ne" ] },
