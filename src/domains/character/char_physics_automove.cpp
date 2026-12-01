@@ -471,7 +471,7 @@ action_id ccb::domains::character::get_next_auto_move_direction( Character &char
                    char_self.mind().next_expected_position->x(), char_self.mind().next_expected_position->y(),
                    char_self.mind().auto_move_route.size() );
 
-    return ccb::sim::prompts::get_movement_action_from_delta( { dp.x(), dp.y(), dp.z() }, iso_rotate::yes );
+    return get_movement_action_from_delta( dp, iso_rotate::yes );
 }
 
 

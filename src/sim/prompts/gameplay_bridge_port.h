@@ -74,7 +74,6 @@ class IGameplayBridgePort
             const std::string &formatted_report,
             const std::string &error_message,
             const std::string &instructions ) = 0;
-        virtual int autodrive_overlay_color_code( AutodriveOverlayColor c ) = 0;
         virtual void show_blood_test_results(
             const std::vector<std::string> &effect_descriptions,
             const std::vector<ColorAttrView> &colors ) = 0;
@@ -132,7 +131,6 @@ bool show_debug_error_prompt_ui(
     const std::string &formatted_report,
     const std::string &error_message,
     const std::string &instructions );
-int autodrive_overlay_color_code( AutodriveOverlayColor c );
 void show_blood_test_results(
     const std::vector<std::string> &effect_descriptions,
     const std::vector<ColorAttrView> &colors );

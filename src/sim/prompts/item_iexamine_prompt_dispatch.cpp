@@ -292,17 +292,6 @@ std::string prompt_friends_me_cancel( const char *const source, const std::strin
     return "CANCEL";
 }
 
-std::string format_item_stat_ratio(
-    const int cur_value, const int max_value,
-    const std::function<std::string( int )> &disp_func )
-{
-    if( IItemPromptPort *const port = item_prompt_port() ) {
-        return port->format_item_stat_ratio( cur_value, max_value, disp_func );
-    }
-    return disp_func ? ( disp_func( cur_value ) + "/" + disp_func( max_value ) )
-           : ( std::to_string( cur_value ) + "/" + std::to_string( max_value ) );
-}
-
 bool is_inventory_key_bound_for_avatar( const char ch )
 {
     if( IItemPromptPort *const port = item_prompt_port() ) {

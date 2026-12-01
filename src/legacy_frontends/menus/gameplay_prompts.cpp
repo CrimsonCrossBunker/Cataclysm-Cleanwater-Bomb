@@ -708,25 +708,6 @@ scoped_gameplay_deathcam_popup::scoped_gameplay_deathcam_popup( const std::strin
 
 scoped_gameplay_deathcam_popup::~scoped_gameplay_deathcam_popup() = default;
 
-int autodrive_overlay_color_code( const autodrive_overlay_color c )
-{
-    switch( c ) {
-        case autodrive_overlay_color::red:
-            return catacurses::red;
-        case autodrive_overlay_color::green:
-            return catacurses::green;
-        case autodrive_overlay_color::yellow:
-            return catacurses::yellow;
-        case autodrive_overlay_color::bright_yellow:
-            return 8 + catacurses::yellow;
-        case autodrive_overlay_color::cyan:
-            return catacurses::cyan;
-        case autodrive_overlay_color::white:
-            return catacurses::white;
-    }
-    return catacurses::white;
-}
-
 void show_blood_test_results( const std::vector<std::string> &effect_descriptions,
                               const std::vector<nc_color> &colors )
 {

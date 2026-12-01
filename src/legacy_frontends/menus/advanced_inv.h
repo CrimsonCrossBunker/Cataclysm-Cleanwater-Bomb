@@ -21,12 +21,6 @@ struct advanced_inv_save_state;
 
 void create_advanced_inv();
 
-/**
- * Cancels ongoing move all action.
- * TODO: Make this not needed.
- */
-void cancel_aim_processing();
-
 class advanced_inventory
 {
     public:

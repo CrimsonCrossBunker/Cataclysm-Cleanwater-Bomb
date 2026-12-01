@@ -1642,106 +1642,34 @@ float surroundings_menu::get_hotkey_buttons_height( const tab_data *tab )
     return lines * line_height;
 }
 
-action_id get_movement_action_from_delta( const tripoint_rel_ms &d, const iso_rotate rot )
+#include "legacy_frontends/menus/legacy_prompt_ports.h"
+
+namespace ccb::legacy_frontends::menus
 {
-    point_rel_ms xy = d.xy();
-    bool iso_mode = rot == iso_rotate::yes && g->is_tileset_isometric();
+
+bool camera_map_to_screen_delta( int &dx, int &dy )
+{
 #if defined(TILES)
-    if( rot == iso_rotate::yes ) {
-        if( render3d::camera_map_to_screen_delta( xy.x(), xy.y() ) ) {
-            iso_mode = false;
-        }
-    }
+    return render3d::camera_map_to_screen_delta( dx, dy );
+#else
+    ( void )dx;
+    ( void )dy;
+    return false;
 #endif
-    if( xy == point_rel_ms::north ) {
-        return iso_mode ? ACTION_MOVE_FORTH_LEFT : ACTION_MOVE_FORTH;
-    } else if( xy == point_rel_ms::north_east ) {
-        return iso_mode ? ACTION_MOVE_FORTH : ACTION_MOVE_FORTH_RIGHT;
-    } else if( xy == point_rel_ms::east ) {
-        return iso_mode ? ACTION_MOVE_FORTH_RIGHT : ACTION_MOVE_RIGHT;
-    } else if( xy == point_rel_ms::south_east ) {
-        return iso_mode ? ACTION_MOVE_RIGHT : ACTION_MOVE_BACK_RIGHT;
-    } else if( xy == point_rel_ms::south ) {
-        return iso_mode ? ACTION_MOVE_BACK_RIGHT : ACTION_MOVE_BACK;
-    } else if( xy == point_rel_ms::south_west ) {
-        return iso_mode ? ACTION_MOVE_BACK : ACTION_MOVE_BACK_LEFT;
-    } else if( xy == point_rel_ms::west ) {
-        return iso_mode ? ACTION_MOVE_BACK_LEFT : ACTION_MOVE_LEFT;
-    } else if( xy == point_rel_ms::north_west ) {
-        return iso_mode ? ACTION_MOVE_LEFT : ACTION_MOVE_FORTH_LEFT;
-    }
-
-    if( d.z() == -1 ) {
-        return ACTION_MOVE_DOWN;
-    } else if( d.z() == 1 ) {
-        return ACTION_MOVE_UP;
-    }
-
-    return ACTION_NULL;
 }
 
-point_rel_ms get_delta_from_movement_action( const action_id act, const iso_rotate rot )
+bool camera_screen_to_map_delta( int &dx, int &dy )
 {
-    point_rel_ms delta;
-    switch( act ) {
-        case ACTION_MOVE_FORTH:
-            delta = point_rel_ms::north;
-            break;
-        case ACTION_MOVE_FORTH_RIGHT:
-            delta = point_rel_ms::north_east;
-            break;
-        case ACTION_MOVE_RIGHT:
-            delta = point_rel_ms::east;
-            break;
-        case ACTION_MOVE_BACK_RIGHT:
-            delta = point_rel_ms::south_east;
-            break;
-        case ACTION_MOVE_BACK:
-            delta = point_rel_ms::south;
-            break;
-        case ACTION_MOVE_BACK_LEFT:
-            delta = point_rel_ms::south_west;
-            break;
-        case ACTION_MOVE_LEFT:
-            delta = point_rel_ms::west;
-            break;
-        case ACTION_MOVE_FORTH_LEFT:
-            delta = point_rel_ms::north_west;
-            break;
-        default:
-            return point_rel_ms::zero;
-    }
-    if( rot == iso_rotate::yes ) {
 #if defined(TILES)
-        if( render3d::camera_screen_to_map_delta( delta.x(), delta.y() ) ) {
-            return delta;
-        }
+    return render3d::camera_screen_to_map_delta( dx, dy );
+#else
+    ( void )dx;
+    ( void )dy;
+    return false;
 #endif
-        if( g->is_tileset_isometric() ) {
-            switch( act ) {
-                case ACTION_MOVE_FORTH:
-                    return point_rel_ms::north_east;
-                case ACTION_MOVE_FORTH_RIGHT:
-                    return point_rel_ms::east;
-                case ACTION_MOVE_RIGHT:
-                    return point_rel_ms::south_east;
-                case ACTION_MOVE_BACK_RIGHT:
-                    return point_rel_ms::south;
-                case ACTION_MOVE_BACK:
-                    return point_rel_ms::south_west;
-                case ACTION_MOVE_BACK_LEFT:
-                    return point_rel_ms::west;
-                case ACTION_MOVE_LEFT:
-                    return point_rel_ms::north_west;
-                case ACTION_MOVE_FORTH_LEFT:
-                    return point_rel_ms::north;
-                default:
-                    break;
-            }
-        }
-    }
-    return delta;
 }
+
+} // namespace ccb::legacy_frontends::menus
 
 #if defined(__ANDROID__)
 static bool dangerous_menu_action( const int action )

@@ -143,11 +143,6 @@ class IScriptingPromptPort
             int width,
             int maximum,
             bool only_digits ) = 0;
-
-        virtual std::vector<const recipe *> recipes_from_category_by_id(
-            const recipe_subset &available_recipes,
-            const std::string &cat_id,
-            const std::string &subcat ) = 0;
 };
 
 std::optional<ccb::protocol::world_coord> choose_scripting_map_square(
@@ -239,11 +234,6 @@ std::optional<std::string> presentation_input_text_ui(
     int width,
     int maximum,
     bool only_digits );
-
-std::vector<const recipe *> recipes_from_category_by_id(
-    const recipe_subset &available_recipes,
-    const std::string &cat_id,
-    const std::string &subcat );
 
 } // namespace ccb::sim::prompts
 

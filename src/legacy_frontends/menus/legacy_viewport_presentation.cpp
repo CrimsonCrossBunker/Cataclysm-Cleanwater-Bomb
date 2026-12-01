@@ -199,6 +199,12 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
         bool is_tileset_isometric() override {
             return g ? g->is_tileset_isometric() : false;
         }
+        bool camera_map_to_screen_delta( int &dx, int &dy ) override {
+            return ccb::legacy_frontends::menus::camera_map_to_screen_delta( dx, dy );
+        }
+        bool camera_screen_to_map_delta( int &dx, int &dy ) override {
+            return ccb::legacy_frontends::menus::camera_screen_to_map_delta( dx, dy );
+        }
         bool is_in_viewport( const world_coord &p, const int margin ) override {
             return g ? g->is_in_viewport( to_bub( p ), margin ) : false;
         }

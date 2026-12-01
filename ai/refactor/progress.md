@@ -526,3 +526,31 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - `G1`: `4,669 -> 4,662` (`-7`), `G4`: `4,879 -> 4,878` (`-1`), `F2`: `463 -> 462` (`-1`)
   - `B0`: `158 -> 156` (`-2`), `H1_total`: `1,199 -> 1,199`
   - `R1`: `0` (cumulative `aa2034e0086..WORKTREE`)
+
+## [R4.H-B7b] Relocate all 10 non-UI reverse logic groups and debug_menu_index into SIM
+
+- **§0.0 Capability progress**:
+  - **Capability 1 (engine independence)**: Moved all 10 non-UI reverse logic groups plus `io::enum_to_string<debug_menu::debug_menu_index>` and `options_manager::cOpt::setNext()` out of `src/legacy_frontends/` into SIM and deleted their reverse bridge methods from `src/sim/prompts/` and `src/legacy_frontends/menus/`:
+    1. `autodrive_overlay_color` moved to `src/domains/vehicles/vehicle_autopilot_planner.h` (pure enum returned by `get_debug_overlay_data`, mapped to curses color inside `cata_tiles.cpp`).
+    2. `get_movement_action_from_delta` & `get_delta_from_movement_action` moved from `surroundings_menu.cpp` to `src/action.cpp` (using `V1` `IViewportPresentationPort::is_tileset_isometric()` and `camera_map_to_screen_delta`/`camera_screen_to_map_delta`).
+    3. `format_item_stat_ratio` replaced with direct pure `colorize()` formatting in `iuse_heating.cpp` & `iuse_washing.cpp`.
+    4. `get_free_invlet` moved from `bionics_ui.cpp` to `src/domains/systems/bionics_character.cpp`.
+    5. `cancel_aim_processing` moved from `advanced_inv.cpp` to `src/domains/savegame/uistate_serialization.cpp` (declared in `src/uistate.h`).
+    6. `query_vehicle_tile_decoration` replaced with direct SIM call `ccb::domains::vehicles::interaction::get_display_of_tile()` + `vd.get_tileset_id()` in `map_helpers.cpp`.
+    7. `recipes_from_category_by_id` replaced with direct SIM call `recipes_from_cat()` in `lua_platform_crafting.cpp`; deleted obsolete `crafting_category_bridge.h` & `lua_platform_crafting_ui.cpp`.
+    8. `oter_vision::get_blended_omt_info`, `oter_display_lru::get_symbol_and_color`, `oter_symbol_and_color`, `overmap_ui::get_note_display_info`, `overmap_ui::get_weather_at_point`, `overmap_ui::get_and_assign_los`, and `get_scent_glyph` moved from `overmap_ui.cpp` into `src/overmap.cpp` (with `oter_horde_symbol_and_color` split cleanly so `F2` did not increase).
+    9. `options_manager::cOpt::setNext()` moved from `options.cpp` to `src/domains/systems/options_persistence.cpp` (interactive `string_input` branch via `prompt_gameplay_text`).
+    10. `io::enum_to_string<debug_menu::debug_menu_index>` moved from `debug_menu.cpp` to `src/cata_variant.cpp`.
+    11. Deleted unused port methods `inv_read_chapter_time`, `cycle_option_next_by_name`, and `navigate_gameplay_list`.
+  - **Transferred debt (§0.0.3 #2 / §4.9 #2)**: Moving overmap display data from `src/legacy_frontends/overmap_ui.cpp` into `src/overmap.cpp` transferred `+20 G1` (`overmap_buffer`, `get_avatar()`, `g->`) and `+4 G4` (`calendar::turn`) into SIM (`lf_net_deleted >= 80% * sim_net_added` satisfied). Planned clearance: `WP6.1` (`overmap_buffer`), `WP6.2` (`get_avatar()`), `WP6.3` (`g->`, `calendar::turn`).
+  - **Demonstration**: Dev `./cataclysm` built and linked; 14 modified `legacy_frontends` files compiled cleanly with `TILES=1 SOUND=1`; standalone `ctest` `21/21` passed; `smoke_e2e.py` `18/18` passed (`0` errors); `scenario_regression.py --verify-determinism` `8/8 x 2` passed (`0` errors / `0` debugmsg).
+- **Line delta**: 60 files, `+805 / -1,216` (`-411` net lines).
+- **New-caliber metrics (`[R4.H-B7a]` -> `[R4.H-B7b]`)**:
+  - `U5`: `61 -> 32` (`-29`, all non-UI reverse logic cleared to 0; remaining 32 are 11 opaque handles + 21 curses/ImGui/draw bridges for `B7c`)
+  - `U1`: `403 -> 400` (`-3`)
+  - `U2`: `0 -> 0`, `U3`: `54 -> 54`
+  - `U4`: `1,075 -> 1,076` (`cutover +1 <= d12:3`, from `cOpt::setNext` `string_input` prompt)
+  - `V1`: `10 -> 14` (`+4`, viewport coordinate projection in `action.cpp`)
+  - `G1`: `4,662 -> 4,682` (`+20 xfer`), `G4`: `4,878 -> 4,882` (`+4 xfer`)
+  - `B0`: `156 -> 154` (`-2`), `H1_total`: `1,199 -> 1,199`, `F2`: `462 -> 462`
+  - `R1`: `0` (cumulative `aa2034e0086..WORKTREE`)

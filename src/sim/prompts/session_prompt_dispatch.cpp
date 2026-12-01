@@ -640,13 +640,6 @@ void open_mp_session_menu()
     }
 }
 
-void cycle_option_next_by_name( const std::string &option_name )
-{
-    if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->cycle_option_next_by_name( option_name );
-    }
-}
-
 bool prompt_worldgen_setup( WorldgenPromptData &data )
 {
     if( ISessionPromptPort *const port = session_prompt_port() ) {

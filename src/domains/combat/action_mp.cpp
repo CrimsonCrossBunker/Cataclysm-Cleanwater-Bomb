@@ -348,14 +348,11 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
             return true;
         }
 
-        const ccb::protocol::world_coord delta_wc =
-            ccb::sim::prompts::get_delta_from_movement_action( act, iso_rotate::no );
-        if( const point_rel_ms delta( delta_wc.x, delta_wc.y ); delta != point_rel_ms::zero ) {
+        if( const point_rel_ms delta = get_delta_from_movement_action( act, iso_rotate::no );
+            delta != point_rel_ms::zero ) {
             map &here = get_map();
             if( has_radio_car_binding( player_character ) ) {
-                const ccb::protocol::world_coord rd =
-                    ccb::sim::prompts::get_delta_from_movement_action( act, iso_rotate::yes );
-                cata_mp::client_drive_radio_car( point_rel_ms( rd.x, rd.y ) );
+                cata_mp::client_drive_radio_car( get_delta_from_movement_action( act, iso_rotate::yes ) );
                 return true;
             }
             // Vehicle control mode: route movement to pldrive instead of walk.
@@ -376,9 +373,7 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
             if( mp_locked || cata_mp::is_client_waiting_for_ack() || player_character.mind().activity ) {
                 return false;
             }
-            const ccb::protocol::world_coord dir_wc =
-                ccb::sim::prompts::get_delta_from_movement_action( act, iso_rotate::yes );
-            const tripoint_rel_ms direction( dir_wc.x, dir_wc.y, 0 );
+            const tripoint_rel_ms direction( get_delta_from_movement_action( act, iso_rotate::yes ), 0 );
             const tripoint_bub_ms target_pos = player_character.pos_bub( here ) + direction;
             if( !here.inbounds( target_pos ) ) {
                 return false;
@@ -527,8 +522,7 @@ bool run_avatar_walk_action( action_id &act, avatar &player_character, map &here
                              std::vector<tripoint_bub_ms> &destination_preview )
 {
     const int pre_walk_moves = player_character.get_moves();
-    const ccb::protocol::world_coord dest_wc = ccb::sim::prompts::get_delta_from_movement_action( act, iso_rotate::yes );
-    point_rel_ms dest_delta( dest_wc.x, dest_wc.y );
+    point_rel_ms dest_delta = get_delta_from_movement_action( act, iso_rotate::yes );
     if( auto_travel_mode && !player_character.is_auto_moving() ) {
         const bool use_grab_routing =
             has_grabbed_single_tile_vehicle( player_character, here );
@@ -551,8 +545,7 @@ bool run_avatar_walk_action( action_id &act, avatar &player_character, map &here
             }
         }
         act = ccb::domains::character::get_next_auto_move_direction( player_character );
-        const ccb::protocol::world_coord next_wc = ccb::sim::prompts::get_delta_from_movement_action( act, iso_rotate::yes );
-        const point_rel_ms dest_next( next_wc.x, next_wc.y );
+        const point_rel_ms dest_next = get_delta_from_movement_action( act, iso_rotate::yes );
         if( dest_next == point_rel_ms::zero ) {
             add_msg_debug( debugmode::DF_ACTIVITY,
                            "auto_move: get_next returned zero, aborting.  pos=(%d,%d)",

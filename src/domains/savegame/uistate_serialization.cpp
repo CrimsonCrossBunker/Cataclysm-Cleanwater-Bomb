@@ -3,6 +3,7 @@
 #include <string>
 #include <vector>
 
+#include "advanced_inv_area.h"
 #include "generic_factory.h"
 #include "json.h"
 #include "translations.h"
@@ -365,4 +366,11 @@ void uistatedata::deserialize( const JsonObject &jo )
     }
 
     jo.read( "lastreload", lastreload );
+}
+
+void cancel_aim_processing()
+{
+    uistate.transfer_save.re_enter_move_all = aim_entry::START;
+    uistate.transfer_save.aim_all_location = AIM_AROUND_BEGIN;
+    uistate.transfer_save.exit_code = aim_exit::none;
 }

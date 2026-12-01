@@ -28,7 +28,6 @@
 #include "units.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-#include "legacy_frontends/menus/crafting_category_bridge.h"
 #include "legacy_frontends/menus/dialogue_ui_bridge.h"
 #include "legacy_frontends/menus/interaction_ui_bridge.h"
 #endif
@@ -66,25 +65,6 @@ nc_color to_nc_color( const sp::ColorAttrView &c )
         col = col.blink();
     }
     return col;
-}
-
-autodrive_overlay_color to_legacy_autodrive_color( const sp::AutodriveOverlayColor c )
-{
-    switch( c ) {
-        case sp::AutodriveOverlayColor::red:
-            return autodrive_overlay_color::red;
-        case sp::AutodriveOverlayColor::green:
-            return autodrive_overlay_color::green;
-        case sp::AutodriveOverlayColor::yellow:
-            return autodrive_overlay_color::yellow;
-        case sp::AutodriveOverlayColor::bright_yellow:
-            return autodrive_overlay_color::bright_yellow;
-        case sp::AutodriveOverlayColor::cyan:
-            return autodrive_overlay_color::cyan;
-        case sp::AutodriveOverlayColor::white:
-            return autodrive_overlay_color::white;
-    }
-    return autodrive_overlay_color::white;
 }
 
 void emit_drop_locations(
@@ -186,9 +166,6 @@ class LegacyGameplayBridgePort final : public sp::IGameplayBridgePort
             const std::string &instructions ) override {
             return menus::show_debug_error_prompt_ui(
                        formatted_report, error_message, instructions );
-        }
-        int autodrive_overlay_color_code( const sp::AutodriveOverlayColor c ) override {
-            return menus::autodrive_overlay_color_code( to_legacy_autodrive_color( c ) );
         }
         void show_blood_test_results(
             const std::vector<std::string> &effect_descriptions,
@@ -862,20 +839,6 @@ class LegacyScriptingPromptPort final : public sp::IScriptingPromptPort
             ( void )maximum;
             ( void )only_digits;
             return std::nullopt;
-#endif
-        }
-        std::vector<const recipe *> recipes_from_category_by_id(
-            const recipe_subset &available_recipes,
-            const std::string &cat_id,
-            const std::string &subcat ) override {
-#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-            return cata::lua_platform::recipes_from_category_bridge(
-                       available_recipes, crafting_category_id( cat_id ), subcat );
-#else
-            ( void )available_recipes;
-            ( void )cat_id;
-            ( void )subcat;
-            return {};
 #endif
         }
 };

@@ -2233,9 +2233,9 @@ std::string overmapbuffer::get_description_at( const tripoint_abs_sm &where, boo
     nc_color ter_color = oter->get_color( vision );
     std::string ter_name = colorize( oter->get_name( vision ), ter_color );
     if( oter->blends_adjacent( vision ) ) {
-        const tripoint_abs_omt omt_pos = project_to<coords::omt>( where );
-        ter_name = ccb::sim::prompts::query_blended_omt_colorized_name(
-                       { omt_pos.x(), omt_pos.y(), omt_pos.z() }, vision );
+        const oter_vision::blended_omt info =
+            oter_vision::get_blended_omt_info( project_to<coords::omt>( where ), vision );
+        ter_name = colorize( info.name, info.color );
     }
 
     if( where.z() != 0 ) {

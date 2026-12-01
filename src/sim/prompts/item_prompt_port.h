@@ -89,9 +89,6 @@ class IItemPromptPort
 
         virtual std::unique_ptr<IScopedBannerHandle> make_item_banner(
             const std::string &initial_msg ) = 0;
-        virtual std::string format_item_stat_ratio(
-            int cur_value, int max_value,
-            const std::function<std::string( int )> &disp_func ) = 0;
         virtual bool is_inventory_key_bound_for_avatar( char ch ) = 0;
         virtual int run_exosuit_interact_ui( item *it ) = 0;
 
@@ -165,8 +162,6 @@ std::string prompt_yes_no_always_never( const char *source, const std::string &m
                                         bool force_capital_yn );
 std::string prompt_friends_me_cancel( const char *source, const std::string &msg );
 
-std::string format_item_stat_ratio( int cur_value, int max_value,
-                                    const std::function<std::string( int )> &disp_func );
 bool is_inventory_key_bound_for_avatar( char ch );
 int run_exosuit_interact_ui( item *it );
 

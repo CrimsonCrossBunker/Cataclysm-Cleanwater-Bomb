@@ -313,18 +313,15 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
         case ACTION_MOVE_FORTH_LEFT:
             if( has_radio_car_binding( player_character ) ) {
                 if( const auto binding = read_radio_car_binding( player_character, here ) ) {
-                    const ccb::protocol::world_coord d =
-                        ccb::sim::prompts::get_delta_from_movement_action( act, iso_rotate::yes );
-                    drive_radio_car( player_character, here, point_rel_ms( d.x, d.y ), *binding );
+                    drive_radio_car( player_character, here,
+                                     get_delta_from_movement_action( act, iso_rotate::yes ), *binding );
                 } else {
                     disconnect_radio_car( player_character );
                 }
             } else if( has_vehicle_control( player_character ) ) {
                 // vehicle control uses x for steering and y for ac/deceleration,
                 // so no rotation needed
-                const ccb::protocol::world_coord d =
-                    ccb::sim::prompts::get_delta_from_movement_action( act, iso_rotate::no );
-                action_pldrive( point_rel_ms( d.x, d.y ) );
+                action_pldrive( get_delta_from_movement_action( act, iso_rotate::no ) );
             } else {
                 if( run_avatar_walk_action( act, player_character, here, desired_move_mode_cost,
                                             weapon, auto_travel_mode, destination_preview ) ) {

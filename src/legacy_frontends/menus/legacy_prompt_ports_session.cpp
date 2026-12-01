@@ -607,14 +607,6 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
             cata_mp::mp_open_session_menu();
         }
 
-        void cycle_option_next_by_name( const std::string &option_name ) override {
-            options_manager &opts = get_options();
-            options_manager::cOpt &opt = opts.get_option( option_name );
-            opt.setNext();
-            opts.save();
-            add_msg( _( "Set %s to %s." ), opt.getMenuText(), opt.getValueName() );
-        }
-
         bool prompt_worldgen_setup( sp::WorldgenPromptData &data ) override {
             if( !world_generator ) {
                 return false;

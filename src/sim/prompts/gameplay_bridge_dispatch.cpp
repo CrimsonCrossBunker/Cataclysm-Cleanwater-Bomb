@@ -182,14 +182,6 @@ bool show_debug_error_prompt_ui(
     return false;
 }
 
-int autodrive_overlay_color_code( const AutodriveOverlayColor c )
-{
-    if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-        return port->autodrive_overlay_color_code( c );
-    }
-    return 0;
-}
-
 void show_blood_test_results(
     const std::vector<std::string> &effect_descriptions,
     const std::vector<ColorAttrView> &colors )

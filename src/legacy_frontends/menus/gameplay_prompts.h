@@ -219,16 +219,6 @@ class scoped_main_ui_bridge
         std::unique_ptr<impl> pimpl_;
 };
 
-enum class autodrive_overlay_color {
-    red = 0,
-    green,
-    yellow,
-    bright_yellow,
-    cyan,
-    white,
-};
-
-int autodrive_overlay_color_code( autodrive_overlay_color c );
 void show_blood_test_results( const std::vector<std::string> &effect_descriptions,
                               const std::vector<nc_color> &colors );
 

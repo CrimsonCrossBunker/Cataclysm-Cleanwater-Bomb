@@ -335,10 +335,6 @@ class MockSessionPromptPort final : public sp::ISessionPromptPort
         void open_mp_session_menu() override {
             ++calls;
         }
-        void cycle_option_next_by_name( const std::string &option_name ) override {
-            ++calls;
-            last_option_cycled = option_name;
-        }
         bool prompt_worldgen_setup( sp::WorldgenPromptData &data ) override {
             ++calls;
             data.world_name = "mock_world";
@@ -397,6 +393,12 @@ class MockViewportPresentationPort final : public ss::IViewportPresentationPort
         void set_overmap_zoom( int ) override {}
         bool is_tileset_isometric() override {
             return true;
+        }
+        bool camera_map_to_screen_delta( int &, int & ) override {
+            return false;
+        }
+        bool camera_screen_to_map_delta( int &, int & ) override {
+            return false;
         }
         bool is_in_viewport( const world_coord & /*p*/, int /*m*/ ) override {
             return true;
@@ -666,9 +668,7 @@ void test_session_port_dispatch_and_reset()
     CHECK( tp.has_value() && tp->x == 50 && tp->y == 60 );
     CHECK( sp::show_options_ui() == "OPTION_SAVED" );
     sp::show_active_world_mods_ui( { "dda" } );
-    sp::cycle_option_next_by_name( "AUTO_FEATURES" );
-    CHECK( mock.last_option_cycled == "AUTO_FEATURES" );
-    CHECK( mock.calls >= 15 );
+    CHECK( mock.calls >= 14 );
 
     sp::reset_all_prompt_ports();
     CHECK( sp::session_prompt_port() == nullptr );

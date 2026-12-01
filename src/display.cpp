@@ -1325,8 +1325,9 @@ std::string display::colorized_overmap_text( const avatar &u, const int width, c
             args.edge_tile = ( row == top || row == bottom || col == left || col == right );
 
             // Append the colorized symbol for this point to the map
-            overmap_text += ccb::sim::prompts::query_oter_colorized_symbol(
-                                { omt.x(), omt.y(), omt.z() }, args, opts );
+            const std::pair<std::string, nc_color> sym_col =
+                oter_symbol_and_color( omt, args, opts );
+            overmap_text += colorize( sym_col.first, sym_col.second );
         }
         overmap_text += "\n";
     }

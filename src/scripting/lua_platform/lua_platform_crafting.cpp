@@ -30,9 +30,9 @@ extern "C" {
 #include "lua_platform_bindings_values.h"
 #include "lua_platform_handle.h"
 #include "recipe.h"
+#include "recipe_categories.h"
 #include "recipe_dictionary.h"
 #include "requirements.h"
-#include "sim/prompts/scripting_prompt_port.h"
 #include "type_id.h"
 
 class temp_crafting_inventory;
@@ -171,10 +171,10 @@ sol::table forget_recipe_category_result(
     const recipe_subset &known =
         character->get_learned_recipes();
     const std::vector<const recipe *> matches =
-        ccb::sim::prompts::recipes_from_category_by_id(
+        recipes_from_cat(
             known,
-            requested_category.value(),
-            subcategory );
+            crafting_category_id( requested_category.value() ),
+            subcategory ).first;
     for( const recipe *definition : matches ) {
         character->forget_recipe( definition );
     }

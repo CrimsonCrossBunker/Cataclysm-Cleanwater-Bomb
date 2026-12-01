@@ -105,8 +105,6 @@ class IInventoryPromptPort
         virtual void inv_gunmod_to_remove_into(
             Character &you, item &gun, item_location &out_selected ) = 0;
         virtual void inv_read_into( Character &you, item_location &out_selected ) = 0;
-        virtual std::string inv_read_chapter_time(
-            const Character &you, const item &book, const Character &reader ) = 0;
         virtual void inv_ereader_to_use_into( Character &you, item_location &out_selected ) = 0;
         virtual void inv_ebookread_into(
             Character &you, item_location &ereader, item_location &out_selected ) = 0;
@@ -192,10 +190,8 @@ class IInventoryPromptPort
         virtual void favorite_settings_menu( const item_location &il ) = 0;
         virtual void sort_armor_ui( Character &guy ) = 0;
         virtual void create_advanced_inv() = 0;
-        virtual void cancel_aim_processing() = 0;
         virtual void show_pet_equipment( monster &pet ) = 0;
         virtual void show_pet_transfer( monster &pet ) = 0;
-        virtual char get_free_bionic_invlet( Character &p ) = 0;
 };
 
 void inv_titled_menu_into(
@@ -265,8 +261,6 @@ void inv_gun_to_modify_into(
 void inv_gunmod_to_remove_into(
     Character &you, item &gun, item_location &out_selected );
 void inv_read_into( Character &you, item_location &out_selected );
-std::string inv_read_chapter_time(
-    const Character &you, const item &book, const Character &reader );
 void inv_ereader_to_use_into( Character &you, item_location &out_selected );
 void inv_ebookread_into(
     Character &you, item_location &ereader, item_location &out_selected );
@@ -352,10 +346,8 @@ void pocket_management_menu(
 void favorite_settings_menu( const item_location &il );
 void sort_armor_ui( Character &guy );
 void create_advanced_inv();
-void cancel_aim_processing();
 void show_pet_equipment( monster &pet );
 void show_pet_transfer( monster &pet );
-char get_free_bionic_invlet( Character &p );
 
 } // namespace ccb::sim::prompts
 

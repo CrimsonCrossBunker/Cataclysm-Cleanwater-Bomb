@@ -351,4 +351,6 @@ class uistatedata
 };
 extern uistatedata uistate;
 
+void cancel_aim_processing();
+
 #endif // CATA_SRC_UISTATE_H

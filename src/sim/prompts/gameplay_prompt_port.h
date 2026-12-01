@@ -132,8 +132,6 @@ class IGameplayPromptPort
         virtual std::optional<ccb::protocol::world_coord> prompt_gameplay_omt_point(
             const std::string &message, int z_level ) = 0;
         virtual void wait_gameplay_any_key() = 0;
-        virtual bool navigate_gameplay_list(
-            const std::string &action, int &val, int page_delta, int size, bool wrap ) = 0;
 
         virtual std::string prompt_cancel_activity_or_ignore(
             const std::string &text, const std::string &stop_phrase ) = 0;
@@ -219,8 +217,6 @@ bool wait_terminal_any_key( const char *source, const std::string &msg,
 std::optional<ccb::protocol::world_coord> prompt_gameplay_omt_point(
     const std::string &message, int z_level = 0 );
 void wait_gameplay_any_key();
-bool navigate_gameplay_list( const std::string &action, int &val, int page_delta, int size,
-                             bool wrap );
 
 std::string prompt_cancel_activity_or_ignore(
     const std::string &text, const std::string &stop_phrase );

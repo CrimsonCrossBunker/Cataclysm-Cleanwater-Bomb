@@ -244,7 +244,6 @@ class ISessionPromptPort
         virtual void show_debug_menu() = 0;
         virtual void open_mp_chat() = 0;
         virtual void open_mp_session_menu() = 0;
-        virtual void cycle_option_next_by_name( const std::string &option_name ) = 0;
         virtual bool prompt_worldgen_setup( WorldgenPromptData &data ) = 0;
 };
 
@@ -344,7 +343,6 @@ void show_active_world_mods_ui( const std::vector<std::string> &mod_ids );
 void show_debug_menu();
 void open_mp_chat();
 void open_mp_session_menu();
-void cycle_option_next_by_name( const std::string &option_name );
 bool prompt_worldgen_setup( WorldgenPromptData &data );
 
 } // namespace ccb::sim::prompts

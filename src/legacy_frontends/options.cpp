@@ -726,49 +726,6 @@ void options_manager::add_option_group( const std::string &page_id,
     adding_to_group_.clear();
 }
 
-//set to next item
-void options_manager::cOpt::setNext()
-{
-    if( sType == "string_select" ) {
-        int iNext = getItemPos( sSet ) + 1;
-        if( iNext >= static_cast<int>( vItems.size() ) ) {
-            iNext = 0;
-        }
-
-        sSet = vItems[iNext].first;
-
-    } else if( sType == "string_input" ) {
-        int iMenuTextLength = utf8_width( sMenuText.translated() );
-        string_input_popup()
-        .width( iMaxLength > 80 ? 80 : iMaxLength < iMenuTextLength ? iMenuTextLength : iMaxLength + 1 )
-        .title( sMenuText.translated() )
-        .max_length( iMaxLength )
-        .edit( sSet );
-
-    } else if( sType == "bool" ) {
-        bSet = !bSet;
-
-    } else if( sType == "int" ) {
-        iSet++;
-        if( iSet > iMax ) {
-            iSet = iMin;
-        }
-
-    } else if( sType == "int_map" ) {
-        unsigned int iNext = getIntPos( iSet ) + 1;
-        if( iNext >= mIntValues.size() ) {
-            iNext = 0;
-        }
-        iSet = mIntValues[iNext].first;
-
-    } else if( sType == "float" ) {
-        fSet += fStep;
-        if( fSet > fMax ) {
-            fSet = fMin;
-        }
-    }
-}
-
 //set to previous item
 void options_manager::cOpt::setPrev()
 {

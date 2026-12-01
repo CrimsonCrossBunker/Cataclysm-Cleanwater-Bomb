@@ -20,12 +20,14 @@
 #include "cached_options.h"
 #include "cata_path.h"
 #include "cata_utility.h"
+#include "catacharset.h"
 #include "debug.h"
 #include "domains/character/character_types.h"
 #include "json.h"
 #include "line.h"
 #include "mod_world_option.h"
 #include "path_info.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "string_formatter.h"
 #include "translations.h"
@@ -402,4 +404,48 @@ void options_manager::restore_mod_world_options()
     }
     mod_world_option_undo.clear();
     update_options_cache();
+}
+
+void options_manager::cOpt::setNext()
+{
+    if( sType == "string_select" ) {
+        int iNext = getItemPos( sSet ) + 1;
+        if( iNext >= static_cast<int>( vItems.size() ) ) {
+            iNext = 0;
+        }
+
+        sSet = vItems[iNext].first;
+
+    } else if( sType == "string_input" ) {
+        const int iMenuTextLength = utf8_width( sMenuText.translated() );
+        const int width = iMaxLength > 80 ? 80 :
+                          iMaxLength < iMenuTextLength ? iMenuTextLength : iMaxLength + 1;
+        const std::optional<std::string> edited = ccb::sim::prompts::prompt_gameplay_text(
+                    "options::string_input", sMenuText.translated(), sSet, width, "", iMaxLength );
+        if( edited.has_value() ) {
+            sSet = *edited;
+        }
+
+    } else if( sType == "bool" ) {
+        bSet = !bSet;
+
+    } else if( sType == "int" ) {
+        iSet++;
+        if( iSet > iMax ) {
+            iSet = iMin;
+        }
+
+    } else if( sType == "int_map" ) {
+        unsigned int iNext = getIntPos( iSet ) + 1;
+        if( iNext >= mIntValues.size() ) {
+            iNext = 0;
+        }
+        iSet = mIntValues[iNext].first;
+
+    } else if( sType == "float" ) {
+        fSet += fStep;
+        if( fSet > fMax ) {
+            fSet = fMin;
+        }
+    }
 }

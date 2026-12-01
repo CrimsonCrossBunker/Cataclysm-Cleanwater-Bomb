@@ -368,15 +368,4 @@ std::optional<std::string> presentation_input_text_ui(
     return std::nullopt;
 }
 
-std::vector<const recipe *> recipes_from_category_by_id(
-    const recipe_subset &available_recipes,
-    const std::string &cat_id,
-    const std::string &subcat )
-{
-    if( IScriptingPromptPort *const port = scripting_prompt_port() ) {
-        return port->recipes_from_category_by_id( available_recipes, cat_id, subcat );
-    }
-    return {};
-}
-
 } // namespace ccb::sim::prompts

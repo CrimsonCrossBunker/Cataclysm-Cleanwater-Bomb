@@ -186,34 +186,6 @@ std::string enum_to_string<bionic_ui_sort_mode>( bionic_ui_sort_mode mode )
 }
 } // namespace io
 
-static std::string action_bound_to_key( const input_context &ctxt, char key )
-{
-    return ctxt.input_to_action( input_event( key, input_event_t::keyboard_char ) );
-}
-
-char get_free_invlet( Character &p )
-{
-    if( p.is_npc() ) {
-        // npcs don't need an invlet
-        return ' ';
-    }
-
-    input_context ctxt( "BIONICS", keyboard_mode::keychar );
-    // Register standard uilist actions that might be bound to keys
-    ctxt.register_updown();
-    ctxt.register_action( "NEXT_TAB" );
-    ctxt.register_action( "PREV_TAB" );
-    for( const char &inv_char : bionic_chars ) {
-        if( action_bound_to_key( ctxt, inv_char ) != "ERROR" ) {
-            continue;
-        }
-        if( ccb::domains::character::bionic_by_invlet( p,  inv_char ) == nullptr ) {
-            return inv_char;
-        }
-    }
-    return ' ';
-}
-
 static void draw_bionics_titlebar( const catacurses::window &window, Character *p,
                                    bionic_menu_mode mode )
 {

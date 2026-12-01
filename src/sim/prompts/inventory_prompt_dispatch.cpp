@@ -256,15 +256,6 @@ void inv_read_into( Character &you, item_location &out_selected )
     }
 }
 
-std::string inv_read_chapter_time(
-    const Character &you, const item &book, const Character &reader )
-{
-    if( IInventoryPromptPort *const port = inventory_prompt_port() ) {
-        return port->inv_read_chapter_time( you, book, reader );
-    }
-    return {};
-}
-
 void inv_ereader_to_use_into( Character &you, item_location &out_selected )
 {
     if( active_scripted_prompt_driver() != nullptr ) {
@@ -623,13 +614,6 @@ void create_advanced_inv()
     }
 }
 
-void cancel_aim_processing()
-{
-    if( IInventoryPromptPort *const port = inventory_prompt_port() ) {
-        port->cancel_aim_processing();
-    }
-}
-
 void show_pet_equipment( monster &pet )
 {
     if( active_scripted_prompt_driver() != nullptr ) {
@@ -648,14 +632,6 @@ void show_pet_transfer( monster &pet )
     if( IInventoryPromptPort *const port = inventory_prompt_port() ) {
         port->show_pet_transfer( pet );
     }
-}
-
-char get_free_bionic_invlet( Character &p )
-{
-    if( IInventoryPromptPort *const port = inventory_prompt_port() ) {
-        return port->get_free_bionic_invlet( p );
-    }
-    return ' ';
 }
 
 } // namespace ccb::sim::prompts

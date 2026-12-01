@@ -495,10 +495,12 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
             }
             return string_format( "%3d", val );
         };
-        const std::string water = ccb::sim::prompts::format_item_stat_ratio(
-                                      required.water, available_water, to_string );
-        const std::string cleanser = ccb::sim::prompts::format_item_stat_ratio(
-                                         required.cleanser, available_cleanser, to_string );
+        const auto format_ratio = [&to_string]( const int cur_val, const int max_val ) -> std::string {
+            return colorize( to_string( cur_val ), cur_val > max_val ? c_red : c_light_gray ) +
+                   "/" + colorize( to_string( max_val ), c_light_gray );
+        };
+        const std::string water = format_ratio( required.water, available_water );
+        const std::string cleanser = format_ratio( required.cleanser, available_cleanser );
         return {
             { _( "Water" ), water },
             { _( "Cleanser" ), cleanser },

@@ -347,15 +347,6 @@ void wait_gameplay_any_key()
     }
 }
 
-bool navigate_gameplay_list( const std::string &action, int &val, const int page_delta,
-                             const int size, const bool wrap )
-{
-    if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
-        return port->navigate_gameplay_list( action, val, page_delta, size, wrap );
-    }
-    return false;
-}
-
 std::string prompt_cancel_activity_or_ignore(
     const std::string &text, const std::string &stop_phrase )
 {

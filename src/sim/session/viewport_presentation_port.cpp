@@ -176,6 +176,22 @@ bool is_tileset_isometric()
     return false;
 }
 
+bool camera_map_to_screen_delta( int &dx, int &dy )
+{
+    if( g_viewport_presentation_port != nullptr ) {
+        return g_viewport_presentation_port->camera_map_to_screen_delta( dx, dy );
+    }
+    return false;
+}
+
+bool camera_screen_to_map_delta( int &dx, int &dy )
+{
+    if( g_viewport_presentation_port != nullptr ) {
+        return g_viewport_presentation_port->camera_screen_to_map_delta( dx, dy );
+    }
+    return false;
+}
+
 bool is_in_viewport( const ccb::protocol::world_coord &p, const int margin )
 {
     if( g_viewport_presentation_port != nullptr ) {

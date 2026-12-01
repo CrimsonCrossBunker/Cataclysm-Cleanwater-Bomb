@@ -407,11 +407,6 @@ class LegacyItemPromptPort final : public sp::IItemPromptPort
             const std::string &initial_msg ) override {
             return std::make_unique<LegacyItemBannerHandle>( initial_msg );
         }
-        std::string format_item_stat_ratio(
-            const int cur_value, const int max_value,
-            const std::function<std::string( int )> &disp_func ) override {
-            return menus::format_item_stat_ratio( cur_value, max_value, disp_func );
-        }
         bool is_inventory_key_bound_for_avatar( const char ch ) override {
             return menus::is_inventory_key_bound_for_avatar( ch );
         }
@@ -879,11 +874,6 @@ class LegacyGameplayPromptPort final : public sp::IGameplayPromptPort
         }
         void wait_gameplay_any_key() override {
             menus::wait_gameplay_any_key();
-        }
-        bool navigate_gameplay_list(
-            const std::string &action, int &val, const int page_delta, const int size,
-            const bool wrap ) override {
-            return menus::navigate_gameplay_list( action, val, page_delta, size, wrap );
         }
         std::string prompt_cancel_activity_or_ignore(
             const std::string &text, const std::string &stop_phrase ) override {

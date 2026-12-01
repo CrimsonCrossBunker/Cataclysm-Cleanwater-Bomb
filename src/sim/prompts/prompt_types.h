@@ -45,15 +45,6 @@ struct ColorAttrView {
     bool is_blink = false;
 };
 
-enum class AutodriveOverlayColor : std::uint8_t {
-    red = 0,
-    green,
-    yellow,
-    bright_yellow,
-    cyan,
-    white
-};
-
 enum class EntryAccentColor : std::uint8_t {
     none = 0,
     magenta,

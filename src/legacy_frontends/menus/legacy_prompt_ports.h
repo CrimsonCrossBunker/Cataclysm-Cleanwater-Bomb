@@ -23,6 +23,8 @@ void release_legacy_dialogue_window( std::uint64_t session_id );
 computer_terminal_window *lookup_legacy_terminal_window( std::uint64_t session_id );
 ccb::sim::prompts::VehMenuPromptResult run_veh_menu_uilist(
     const ccb::sim::prompts::VehMenuPromptSpec &spec );
+bool camera_map_to_screen_delta( int &dx, int &dy );
+bool camera_screen_to_map_delta( int &dx, int &dy );
 
 void register_legacy_prompt_ports() noexcept;
 void register_legacy_prompt_ports_ext() noexcept;

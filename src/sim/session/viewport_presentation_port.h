@@ -94,6 +94,8 @@ class IViewportPresentationPort
         virtual void zoom_out() = 0;
         virtual void set_overmap_zoom( int level ) = 0;
         virtual bool is_tileset_isometric() = 0;
+        virtual bool camera_map_to_screen_delta( int &dx, int &dy ) = 0;
+        virtual bool camera_screen_to_map_delta( int &dx, int &dy ) = 0;
         virtual bool is_in_viewport( const ccb::protocol::world_coord &p, int margin ) = 0;
         virtual bool is_valid_in_terrain_window( int x, int y ) = 0;
         virtual bool is_live_view_enabled( live_view &lv ) = 0;
@@ -220,6 +222,8 @@ void zoom_in();
 void zoom_out();
 void set_overmap_zoom( int level );
 bool is_tileset_isometric();
+bool camera_map_to_screen_delta( int &dx, int &dy );
+bool camera_screen_to_map_delta( int &dx, int &dy );
 bool is_in_viewport( const ccb::protocol::world_coord &p, int margin = 0 );
 bool is_valid_in_terrain_window( int x, int y );
 bool is_live_view_enabled( live_view &lv );

@@ -485,12 +485,6 @@ drop_locations prompt_item_multiselect_nearby(
     return inv_s.execute();
 }
 
-std::string format_item_stat_ratio( const int cur_value, const int max_value,
-                                    const std::function<std::string( int )> &disp_func )
-{
-    return string_join( display_stat( "", cur_value, max_value, disp_func ), "" );
-}
-
 drop_locations prompt_haul_items(
     Character &who,
     const tripoint_bub_ms &pos,

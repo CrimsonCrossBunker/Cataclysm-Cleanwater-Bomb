@@ -32,13 +32,6 @@ enum class study_zone_ui_result;
 namespace ccb::sim::prompts
 {
 
-struct VehicleTileDecorationInfo {
-    bool has_part = false;
-    bool is_open = false;
-    bool is_broken = false;
-    std::string tileset_id;
-};
-
 struct VehMenuEntrySpec {
     std::string text;
     std::string desc;
@@ -111,9 +104,6 @@ class IVehicleMapPromptPort
             bool &enabled, int &battery_lo, int &battery_hi ) = 0;
         virtual VehMenuPromptResult choose_veh_menu_index(
             const VehMenuPromptSpec &spec ) = 0;
-        virtual VehicleTileDecorationInfo query_vehicle_tile_decoration(
-            const vehicle &veh,
-            ccb::protocol::world_coord mount_rel ) = 0;
 
         virtual std::optional<ccb::protocol::world_coord> choose_adjacent_tile(
             const std::string &message,
@@ -148,12 +138,6 @@ class IVehicleMapPromptPort
             const std::function<bool( ccb::protocol::world_coord )> &allowed_bub,
             bool allow_vertical,
             bool allow_autoselect ) = 0;
-        virtual action_id get_movement_action_from_delta(
-            ccb::protocol::world_coord delta_rel,
-            iso_rotate rot ) = 0;
-        virtual ccb::protocol::world_coord get_delta_from_movement_action(
-            action_id act,
-            iso_rotate rot ) = 0;
         virtual action_id handle_action_menu_ui( map &here ) = 0;
         virtual action_id handle_interact_menu_ui(
             map &here, ccb::protocol::world_coord pos_bub ) = 0;
@@ -190,14 +174,6 @@ class IVehicleMapPromptPort
             const std::vector<ccb::protocol::world_coord> &pts_omt,
             bool add_notes,
             const std::string &message ) = 0;
-        virtual std::string query_oter_colorized_symbol(
-            ccb::protocol::world_coord omp,
-            oter_display_args &args,
-            const oter_display_options &opts,
-            oter_display_lru *lru ) = 0;
-        virtual std::string query_blended_omt_colorized_name(
-            ccb::protocol::world_coord omp,
-            om_vision_level vision ) = 0;
 
         virtual void place_construction_ui( const std::vector<std::string> &group_ids ) = 0;
         virtual std::optional<std::string> construction_menu_ui( bool blueprint ) = 0;
@@ -257,9 +233,6 @@ void run_veh_appliance_ui(
     ccb::protocol::world_coord mount_rel = {} );
 void run_smart_controller_ui( bool &enabled, int &battery_lo, int &battery_hi );
 VehMenuPromptResult choose_veh_menu_index( const VehMenuPromptSpec &spec );
-VehicleTileDecorationInfo query_vehicle_tile_decoration(
-    const vehicle &veh,
-    ccb::protocol::world_coord mount_rel );
 
 std::optional<ccb::protocol::world_coord> choose_adjacent_tile(
     const std::string &message,
@@ -294,12 +267,6 @@ std::optional<ccb::protocol::world_coord> choose_adjacent_highlight_from_pred(
     const std::function<bool( ccb::protocol::world_coord )> &allowed_bub,
     bool allow_vertical = false,
     bool allow_autoselect = true );
-action_id get_movement_action_from_delta(
-    ccb::protocol::world_coord delta_rel,
-    iso_rotate rot );
-ccb::protocol::world_coord get_delta_from_movement_action(
-    action_id act,
-    iso_rotate rot );
 action_id handle_action_menu_ui( map &here );
 action_id handle_interact_menu_ui( map &here, ccb::protocol::world_coord pos_bub );
 action_id handle_main_menu_ui();
@@ -335,14 +302,6 @@ void omap_path_mark(
     const std::vector<ccb::protocol::world_coord> &pts_omt,
     bool add_notes,
     const std::string &message );
-std::string query_oter_colorized_symbol(
-    ccb::protocol::world_coord omp,
-    oter_display_args &args,
-    const oter_display_options &opts,
-    oter_display_lru *lru = nullptr );
-std::string query_blended_omt_colorized_name(
-    ccb::protocol::world_coord omp,
-    om_vision_level vision );
 
 void place_construction_ui( const std::vector<std::string> &group_ids );
 std::optional<std::string> construction_menu_ui( bool blueprint );

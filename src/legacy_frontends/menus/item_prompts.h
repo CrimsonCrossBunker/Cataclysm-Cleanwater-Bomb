@@ -129,8 +129,6 @@ drop_locations prompt_item_multiselect_nearby(
     const std::string &empty_msg,
     int radius );
 
-std::string format_item_stat_ratio( int cur_value, int max_value,
-                                    const std::function<std::string( int )> &disp_func );
 drop_locations prompt_haul_items(
     Character &who,
     const tripoint_bub_ms &pos,

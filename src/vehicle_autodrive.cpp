@@ -45,7 +45,6 @@
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
-#include "sim/prompts/gameplay_bridge_port.h"
 
 /*
  * This file contains code that allows a vehicle to be driven by an in-game character (most
@@ -1389,22 +1388,21 @@ std::optional<navigation_step> vehicle::autodrive_controller::compute_next_step(
     return data.path.back();
 }
 
-std::vector<std::tuple<point_rel_ms, int, std::string>> ccb::domains::vehicles::autopilot::get_debug_overlay_data( const vehicle &veh_self )
+std::vector<std::tuple<point_rel_ms, ccb::domains::vehicles::autopilot::autodrive_overlay_color, std::string>>
+        ccb::domains::vehicles::autopilot::get_debug_overlay_data( const vehicle &veh_self )
 {
-    using autodrive_overlay_color = ccb::sim::prompts::AutodriveOverlayColor;
-    using ccb::sim::prompts::autodrive_overlay_color_code;
     static const std::vector<std::string> debug_what = { "valid_position", "omt" };
-    std::vector<std::tuple<point_rel_ms, int, std::string>> ret;
+    std::vector<std::tuple<point_rel_ms, autodrive_overlay_color, std::string>> ret;
     ret.reserve( veh_self.collision_check_points.size() );
 
     const tripoint_abs_ms veh_pos = veh_self.pos_abs();
     if( veh_self.autodrive_local_target != tripoint_abs_ms::zero ) {
         ret.emplace_back( ( veh_self.autodrive_local_target - veh_pos ).xy(),
-                          autodrive_overlay_color_code( autodrive_overlay_color::red ), "T" );
+                          autodrive_overlay_color::red, "T" );
     }
     for( const point_abs_ms &pt_elem : veh_self.collision_check_points ) {
         ret.emplace_back( pt_elem - veh_pos.xy(),
-                          autodrive_overlay_color_code( autodrive_overlay_color::yellow ), "C" );
+                          autodrive_overlay_color::yellow, "C" );
     }
 
     if( !veh_self.active_autodrive_controller ) {
@@ -1418,21 +1416,21 @@ std::vector<std::tuple<point_rel_ms, int, std::string>> ccb::domains::vehicles::
             const vehicle_profile &profile = data.profile( dir );
             for( const point_rel_ms &p : profile.occupied_zone ) {
                 if( p.x() == 0 && p.y() == 0 ) {
-                    ret.emplace_back( p, autodrive_overlay_color_code( autodrive_overlay_color::cyan ),
+                    ret.emplace_back( p, autodrive_overlay_color::cyan,
                                       to_string( dir ) );
                 } else {
-                    ret.emplace_back( p, autodrive_overlay_color_code( autodrive_overlay_color::green ), "x" );
+                    ret.emplace_back( p, autodrive_overlay_color::green, "x" );
                 }
             }
             for( const point_rel_ms &p : profile.collision_points ) {
-                ret.emplace_back( p, autodrive_overlay_color_code( autodrive_overlay_color::red ), "o" );
+                ret.emplace_back( p, autodrive_overlay_color::red, "o" );
             }
         } else if( debug_str == "is_obstacle" ) {
             for( int dx = 0; dx < NAV_VIEW_SIZE_X; dx++ ) {
                 for( int dy = 0; dy < NAV_VIEW_SIZE_Y; dy++ ) {
                     const bool obstacle = data.is_obstacle[dx][dy];
-                    const int color = autodrive_overlay_color_code(
-                                          obstacle ? autodrive_overlay_color::red : autodrive_overlay_color::green );
+                    const autodrive_overlay_color color =
+                        obstacle ? autodrive_overlay_color::red : autodrive_overlay_color::green;
                     const point_rel_ms pt{ data.view_to_map.transform( point( dx, dy ) ) - veh_pos.raw().xy() };
                     ret.emplace_back( pt, color, obstacle ? "o" : "x" );
                 }
@@ -1443,8 +1441,8 @@ std::vector<std::tuple<point_rel_ms, int, std::string>> ccb::domains::vehicles::
                 for( int dy = 0; dy < NAV_MAP_SIZE_Y; dy++ ) {
                     const point nav_pt( dx, dy );
                     const bool valid = data.valid_position( tdir, nav_pt );
-                    const int color = autodrive_overlay_color_code(
-                                          valid ? autodrive_overlay_color::green : autodrive_overlay_color::red );
+                    const autodrive_overlay_color color =
+                        valid ? autodrive_overlay_color::green : autodrive_overlay_color::red;
                     const point_rel_ms pt{ data.nav_to_map.transform( nav_pt ) - veh_pos.raw().xy() };
                     ret.emplace_back( pt, color, to_string( dir ) );
                 }
@@ -1456,19 +1454,19 @@ std::vector<std::tuple<point_rel_ms, int, std::string>> ccb::domains::vehicles::
             }
             for( const auto &entry : goal_map ) {
                 const point_rel_ms pt{ data.nav_to_map.transform( entry.first ) - veh_pos.raw().xy() };
-                const int color = autodrive_overlay_color_code(
-                                      entry.second ? autodrive_overlay_color::green : autodrive_overlay_color::bright_yellow );
+                const autodrive_overlay_color color =
+                    entry.second ? autodrive_overlay_color::green : autodrive_overlay_color::bright_yellow;
                 ret.emplace_back( pt, color, "g" );
             }
         } else if( debug_str == "goal_points" ) {
             for( point p : data.goal_points ) {
                 const point_rel_ms pt{ data.nav_to_map.transform( p ) - veh_pos.raw().xy() };
-                ret.emplace_back( pt, autodrive_overlay_color_code( autodrive_overlay_color::white ), "G" );
+                ret.emplace_back( pt, autodrive_overlay_color::white, "G" );
             }
         } else if( debug_str == "path" ) {
             for( const navigation_step &step : data.path ) {
                 ret.emplace_back( ( step.pos - veh_pos ).xy(),
-                                  autodrive_overlay_color_code( autodrive_overlay_color::bright_yellow ),
+                                  autodrive_overlay_color::bright_yellow,
                                   to_string( step.steering_dir ) );
             }
         } else if( debug_str == "omt" ) {
@@ -1476,7 +1474,7 @@ std::vector<std::tuple<point_rel_ms, int, std::string>> ccb::domains::vehicles::
             static const std::vector<point> corners = { point::zero, {0, OMT_SIZE - 1}, {OMT_SIZE - 1, 0}, {OMT_SIZE - 1, OMT_SIZE - 1} };
             for( point corner : corners ) {
                 ret.emplace_back( corner + offset,
-                                  autodrive_overlay_color_code( autodrive_overlay_color::cyan ), "+" );
+                                  autodrive_overlay_color::cyan, "+" );
             }
         }
     }

@@ -490,10 +490,13 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
                 }
                 return string_format( "%3d", val );
             };
-            const std::string volume = ccb::sim::prompts::format_item_stat_ratio(
-                                           used_volume.value(), available_volume.value(), to_string );
-            const std::string ammo = ccb::sim::prompts::format_item_stat_ratio(
-                                         required.ammo * heater_data.heating_effect, heater_data.available_heater, to_string );
+            const auto format_ratio = [&to_string]( const int cur_val, const int max_val ) -> std::string {
+                return colorize( to_string( cur_val ), cur_val > max_val ? c_red : c_light_gray ) +
+                       "/" + colorize( to_string( max_val ), c_light_gray );
+            };
+            const std::string volume = format_ratio( used_volume.value(), available_volume.value() );
+            const std::string ammo = format_ratio(
+                                         required.ammo * heater_data.heating_effect, heater_data.available_heater );
             return {
                 { _( "Container" ), volume },
                 { _( "Fuel" ), ammo },

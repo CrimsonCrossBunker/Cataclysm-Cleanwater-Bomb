@@ -2597,10 +2597,3 @@ bool advanced_inventory::is_processing() const
 {
     return save_state->re_enter_move_all != aim_entry::START;
 }
-
-void cancel_aim_processing()
-{
-    uistate.transfer_save.re_enter_move_all = aim_entry::START;
-    uistate.transfer_save.aim_all_location = AIM_AROUND_BEGIN;
-    uistate.transfer_save.exit_code = aim_exit::none;
-}

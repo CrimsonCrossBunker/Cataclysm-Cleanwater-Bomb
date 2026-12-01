@@ -19,6 +19,7 @@
 #include "point.h"
 #include "string_id.h"
 
+class avatar;
 class ui_adaptor;
 class input_context;
 
@@ -183,6 +184,8 @@ bool map_redraw_needed( const std::string &action, const map_view_state &drawn,
 
 weather_type_id get_weather_at_point( const tripoint_abs_omt &pos );
 std::tuple<char, nc_color, size_t> get_note_display_info( std::string_view note );
+bool get_and_assign_los( int &los, avatar &player_character, const tripoint_abs_omt &omp,
+                         const int &sight_points );
 bool is_generated_omt( const point_abs_omt &omp );
 
 } // namespace overmap_ui

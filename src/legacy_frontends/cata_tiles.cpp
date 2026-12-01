@@ -858,12 +858,30 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
         draw_points_cache_.generation++;
 
         if( g->display_overlay_state( ACTION_DISPLAY_VEHICLE_AI ) ) {
+            const auto to_overlay_color = []( const ccb::domains::vehicles::autopilot::autodrive_overlay_color c ) -> int {
+                using color_t = ccb::domains::vehicles::autopilot::autodrive_overlay_color;
+                switch( c ) {
+                    case color_t::red:
+                        return catacurses::red;
+                    case color_t::green:
+                        return catacurses::green;
+                    case color_t::yellow:
+                        return catacurses::yellow;
+                    case color_t::bright_yellow:
+                        return 8 + catacurses::yellow;
+                    case color_t::cyan:
+                        return catacurses::cyan;
+                    case color_t::white:
+                        return catacurses::white;
+                }
+                return catacurses::white;
+            };
             for( const wrapped_vehicle &elem : here.get_vehicles() ) {
                 const vehicle &veh = *elem.v;
                 const point_bub_ms veh_pos = veh.pos_bub( here ).xy();
                 for( const auto &overlay_data : ccb::domains::vehicles::autopilot::get_debug_overlay_data( veh ) ) {
                     const point_bub_ms pt = veh_pos + std::get<0>( overlay_data );
-                    const int color = std::get<1>( overlay_data );
+                    const int color = to_overlay_color( std::get<1>( overlay_data ) );
                     const std::string &text = std::get<2>( overlay_data );
                     overlay_strings.emplace( player_to_screen( pt ),
                                              formatted_text( text, color,

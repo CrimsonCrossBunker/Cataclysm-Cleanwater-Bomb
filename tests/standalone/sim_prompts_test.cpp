@@ -189,11 +189,6 @@ class MockGameplayPromptPort final : public IGameplayPromptPort
             return world_coord{ 1, 2, 0 };
         }
         void wait_gameplay_any_key() override {}
-        bool navigate_gameplay_list(
-            const std::string & /*action*/, int & /*val*/, const int /*page_delta*/,
-            const int /*size*/, const bool /*wrap*/ ) override {
-            return false;
-        }
         std::string prompt_cancel_activity_or_ignore(
             const std::string & /*text*/, const std::string & /*stop_phrase*/ ) override {
             return "IGNORE";
@@ -237,7 +232,6 @@ class MockGameplayBridgePort final : public IGameplayBridgePort
 {
     public:
         int guard_balance = 0;
-        int autodrive_calls = 0;
         int dims_calls = 0;
 
         void show_gameplay_progress_popup( const std::string & /*msg*/ ) override {}
@@ -273,10 +267,6 @@ class MockGameplayBridgePort final : public IGameplayBridgePort
             const std::string & /*rep*/, const std::string & /*err*/,
             const std::string & /*ins*/ ) override {
             return true;
-        }
-        int autodrive_overlay_color_code( const AutodriveOverlayColor c ) override {
-            ++autodrive_calls;
-            return static_cast<int>( c ) + 1;
         }
         void show_blood_test_results(
             const std::vector<std::string> & /*desc*/,
@@ -474,11 +464,6 @@ class MockScriptingPromptPort final : public IScriptingPromptPort
             const std::string & /*d*/, int, int, bool ) override {
             return init;
         }
-        std::vector<const recipe *> recipes_from_category_by_id(
-            const recipe_subset & /*r*/, const std::string & /*c*/,
-            const std::string & /*s*/ ) override {
-            return {};
-        }
 };
 
 class MockInventoryPromptPort final : public IInventoryPromptPort
@@ -536,10 +521,6 @@ class MockInventoryPromptPort final : public IInventoryPromptPort
         void inv_gunmod_to_remove_into(
             Character & /*y*/, item & /*g*/, item_location & /*o*/ ) override {}
         void inv_read_into( Character & /*y*/, item_location & /*o*/ ) override {}
-        std::string inv_read_chapter_time(
-            const Character & /*y*/, const item & /*b*/, const Character & /*r*/ ) override {
-            return "5 m";
-        }
         void inv_ereader_to_use_into( Character & /*y*/, item_location & /*o*/ ) override {}
         void inv_ebookread_into(
             Character & /*y*/, item_location & /*e*/, item_location & /*o*/ ) override {}
@@ -604,12 +585,8 @@ class MockInventoryPromptPort final : public IInventoryPromptPort
             ++sort_armor_calls;
         }
         void create_advanced_inv() override {}
-        void cancel_aim_processing() override {}
         void show_pet_equipment( monster & /*p*/ ) override {}
         void show_pet_transfer( monster & /*p*/ ) override {}
-        char get_free_bionic_invlet( Character & /*p*/ ) override {
-            return 'b';
-        }
 };
 
 class MockVehicleMapPromptPort final : public IVehicleMapPromptPort
@@ -653,10 +630,6 @@ class MockVehicleMapPromptPort final : public IVehicleMapPromptPort
         VehMenuPromptResult choose_veh_menu_index( const VehMenuPromptSpec & /*spec*/ ) override {
             return VehMenuPromptResult{ 0, 0 };
         }
-        VehicleTileDecorationInfo query_vehicle_tile_decoration(
-            const vehicle & /*v*/, world_coord ) override {
-            return { true, false, false, "vp_frame" };
-        }
         std::optional<world_coord> choose_adjacent_tile(
             const std::string & /*m*/, bool ) override {
             ++choose_calls;
@@ -685,12 +658,6 @@ class MockVehicleMapPromptPort final : public IVehicleMapPromptPort
             const std::string & /*f*/,
             const std::function<bool( world_coord )> & /*a*/, bool, bool ) override {
             return o;
-        }
-        action_id get_movement_action_from_delta( world_coord, iso_rotate ) override {
-            return static_cast<action_id>( 5 );
-        }
-        world_coord get_delta_from_movement_action( action_id, iso_rotate ) override {
-            return world_coord{ 0, -1, 0 };
         }
         action_id handle_action_menu_ui( map & /*h*/ ) override {
             return static_cast<action_id>( 7 );
@@ -723,15 +690,6 @@ class MockVehicleMapPromptPort final : public IVehicleMapPromptPort
         void omap_path_mark(
             const std::vector<world_coord> & /*p*/, bool,
             const std::string & /*m*/ ) override {}
-        std::string query_oter_colorized_symbol(
-            world_coord, oter_display_args & /*a*/,
-            const oter_display_options & /*o*/, oter_display_lru * /*l*/ ) override {
-            return "F";
-        }
-        std::string query_blended_omt_colorized_name(
-            world_coord, om_vision_level ) override {
-            return "forest";
-        }
         void place_construction_ui( const std::vector<std::string> & /*g*/ ) override {}
         std::optional<std::string> construction_menu_ui( bool ) override {
             return std::string( "constr_wall_wood" );
@@ -867,18 +825,12 @@ void test_non_interactive_defaults()
         ScopedGameplayWorldGenWait wait( "Generating" );
     }
 
-    CHECK( format_item_stat_ratio( 3, 10, nullptr ) == "3/10" );
-    CHECK( format_item_stat_ratio( 3, 10, []( const int v ) {
-        return std::to_string( v ) + "u";
-    } ) == "3u/10u" );
-
     CHECK( gameplay_terrain_window_dims().width == 80 );
     CHECK( gameplay_terrain_window_dims().height == 24 );
     CHECK( !is_imgui_clear_pending() );
     CHECK( !has_gameplay_pixel_minimap() );
     CHECK( !has_curses_screen_bridge() );
     CHECK( !supports_256_colors_bridge() );
-    CHECK( autodrive_overlay_color_code( AutodriveOverlayColor::red ) == 0 );
     CHECK( select_camp_option_by_id( { { "rec_a", "Recipe A" } }, "Build" ).empty() );
     CHECK( !companion_choose_by_skills( {}, false ).has_value() );
     CHECK( !confirm_scripting_interaction( "lua::ok", "Confirm?" ) );
@@ -895,15 +847,11 @@ void test_non_interactive_defaults()
 
     item dummy_item_a;
     item dummy_item_b;
-    Character dummy_char;
-    vehicle dummy_veh;
     CHECK( !inv_confirm_compare_items( dummy_item_a, dummy_item_b, "Compare?" ) );
-    CHECK( get_free_bionic_invlet( dummy_char ) == ' ' );
     CHECK( !choose_adjacent_tile( "Adj?", false ).has_value() );
     CHECK( !choose_direction_delta( "Dir?", false, false ).has_value() );
     CHECK( !omap_choose_point( "OM?", false, 10 ).has_value() );
     CHECK( !construction_menu_ui( false ).has_value() );
-    CHECK( !query_vehicle_tile_decoration( dummy_veh, world_coord{ 0, 0, 0 } ).has_part );
 }
 
 void test_scripted_driver_and_scoping()
@@ -1089,8 +1037,6 @@ void test_extended_ports_scripted_and_mock()
     const ScreenDims2D dims = gameplay_terrain_window_dims();
     CHECK( dims.width == 120 && dims.height == 40 );
     CHECK( mock_bridge.dims_calls == 1 );
-    CHECK( autodrive_overlay_color_code( AutodriveOverlayColor::green ) == 2 );
-    CHECK( mock_bridge.autodrive_calls == 1 );
     bool redrawn = false;
     {
         ScopedMainUiBridge main_guard;
@@ -1188,21 +1134,16 @@ void test_inventory_and_vehicle_map_ports()
     item dummy_a;
     item dummy_b;
     Character dummy_char;
-    vehicle dummy_veh;
 
     CHECK( inv_confirm_compare_items( dummy_a, dummy_b, "Compare?" ) );
     CHECK( mock_inv.compare_calls == 1 );
     sort_armor_ui( dummy_char );
     CHECK( mock_inv.sort_armor_calls == 1 );
-    CHECK( get_free_bionic_invlet( dummy_char ) == 'b' );
 
     const std::optional<world_coord> adj = choose_adjacent_tile( "Adj?", false );
     CHECK( adj.has_value() && adj->x == 1 && adj->y == 2 && adj->z == 0 );
     CHECK( mock_veh_map.choose_calls == 1 );
     CHECK( construction_menu_ui( false ) == std::optional<std::string>( "constr_wall_wood" ) );
-    const VehicleTileDecorationInfo deco =
-        query_vehicle_tile_decoration( dummy_veh, world_coord{ 0, 0, 0 } );
-    CHECK( deco.has_part && deco.tileset_id == "vp_frame" );
 
     bool sc_enabled = false;
     int sc_lo = 0;

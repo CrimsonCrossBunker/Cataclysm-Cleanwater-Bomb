@@ -158,16 +158,6 @@ VehMenuPromptResult choose_veh_menu_index( const VehMenuPromptSpec &spec )
     return {};
 }
 
-VehicleTileDecorationInfo query_vehicle_tile_decoration(
-    const vehicle &veh,
-    const ccb::protocol::world_coord mount_rel )
-{
-    if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->query_vehicle_tile_decoration( veh, mount_rel );
-    }
-    return {};
-}
-
 std::optional<ccb::protocol::world_coord> choose_adjacent_tile(
     const std::string &message,
     const bool allow_vertical )
@@ -263,26 +253,6 @@ std::optional<ccb::protocol::world_coord> choose_adjacent_highlight_from_pred(
                    allow_vertical, allow_autoselect );
     }
     return std::nullopt;
-}
-
-action_id get_movement_action_from_delta(
-    const ccb::protocol::world_coord delta_rel,
-    const iso_rotate rot )
-{
-    if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->get_movement_action_from_delta( delta_rel, rot );
-    }
-    return static_cast<action_id>( 0 );
-}
-
-ccb::protocol::world_coord get_delta_from_movement_action(
-    const action_id act,
-    const iso_rotate rot )
-{
-    if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->get_delta_from_movement_action( act, rot );
-    }
-    return ccb::protocol::world_coord{ 0, 0, 0 };
 }
 
 action_id handle_action_menu_ui( map &here )
@@ -419,28 +389,6 @@ void omap_path_mark(
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
         port->omap_path_mark( pts_omt, add_notes, message );
     }
-}
-
-std::string query_oter_colorized_symbol(
-    const ccb::protocol::world_coord omp,
-    oter_display_args &args,
-    const oter_display_options &opts,
-    oter_display_lru *const lru )
-{
-    if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->query_oter_colorized_symbol( omp, args, opts, lru );
-    }
-    return {};
-}
-
-std::string query_blended_omt_colorized_name(
-    const ccb::protocol::world_coord omp,
-    const om_vision_level vision )
-{
-    if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
-        return port->query_blended_omt_colorized_name( omp, vision );
-    }
-    return {};
 }
 
 void place_construction_ui( const std::vector<std::string> &group_ids )

@@ -79,11 +79,6 @@ world_coord to_wc( const PointT &pt )
     return world_coord{ pt.x(), pt.y(), pt.z() };
 }
 
-world_coord to_wc_2d( const point_rel_ms &pt )
-{
-    return world_coord{ pt.x(), pt.y(), 0 };
-}
-
 template<typename PointT>
 std::optional<world_coord> from_opt_coord( const std::optional<PointT> &pt )
 {
@@ -253,10 +248,6 @@ class LegacyInventoryPromptPort final : public sp::IInventoryPromptPort
         void inv_read_into( Character &you, item_location &out_selected ) override {
             out_selected = game_menus::inv::read( you );
         }
-        std::string inv_read_chapter_time(
-            const Character &you, const item &book, const Character &reader ) override {
-            return game_menus::inv::read_chapter_time( you, book, reader );
-        }
         void inv_ereader_to_use_into( Character &you, item_location &out_selected ) override {
             out_selected = game_menus::inv::ereader_to_use( you );
         }
@@ -420,17 +411,11 @@ class LegacyInventoryPromptPort final : public sp::IInventoryPromptPort
         void create_advanced_inv() override {
             ::create_advanced_inv();
         }
-        void cancel_aim_processing() override {
-            ::cancel_aim_processing();
-        }
         void show_pet_equipment( monster &pet ) override {
             pet_inventory_ui::show_equipment( pet );
         }
         void show_pet_transfer( monster &pet ) override {
             pet_inventory_ui::show_transfer( pet );
-        }
-        char get_free_bionic_invlet( Character &p ) override {
-            return ::get_free_invlet( p );
         }
 };
 
@@ -520,20 +505,6 @@ class LegacyVehicleMapPromptPort final : public sp::IVehicleMapPromptPort
             const sp::VehMenuPromptSpec &spec ) override {
             return run_veh_menu_uilist( spec );
         }
-        sp::VehicleTileDecorationInfo query_vehicle_tile_decoration(
-            const vehicle &veh, const world_coord mount_rel ) override {
-            const vpart_display vd =
-                ccb::domains::vehicles::interaction::get_display_of_tile(
-                    veh, to_rel_3d( mount_rel ) );
-            sp::VehicleTileDecorationInfo out;
-            out.has_part = !vd.id.is_null();
-            if( out.has_part ) {
-                out.is_open = vd.is_open;
-                out.is_broken = vd.is_broken;
-                out.tileset_id = vd.get_tileset_id();
-            }
-            return out;
-        }
         std::optional<world_coord> choose_adjacent_tile(
             const std::string &message, const bool allow_vertical ) override {
             return from_opt_coord( ::choose_adjacent( message, allow_vertical ) );
@@ -593,14 +564,6 @@ class LegacyVehicleMapPromptPort final : public sp::IVehicleMapPromptPort
                                return allowed_bub && allowed_bub( to_wc( p ) );
                            },
                            allow_vertical, allow_autoselect ) );
-        }
-        action_id get_movement_action_from_delta(
-            const world_coord delta_rel, const iso_rotate rot ) override {
-            return ::get_movement_action_from_delta( to_rel_3d( delta_rel ), rot );
-        }
-        world_coord get_delta_from_movement_action(
-            const action_id act, const iso_rotate rot ) override {
-            return to_wc_2d( ::get_delta_from_movement_action( act, rot ) );
         }
         action_id handle_action_menu_ui( map &here ) override {
             return ::handle_action_menu( here );
@@ -678,21 +641,6 @@ class LegacyVehicleMapPromptPort final : public sp::IVehicleMapPromptPort
                 legacy_pts.push_back( to_omt( wc ) );
             }
             ui::omap::path_mark( legacy_pts, add_notes, message );
-        }
-        std::string query_oter_colorized_symbol(
-            const world_coord omp,
-            oter_display_args &args,
-            const oter_display_options &opts,
-            oter_display_lru *const lru ) override {
-            const std::pair<std::string, nc_color> sym_col =
-                ::oter_symbol_and_color( to_omt( omp ), args, opts, lru );
-            return colorize( sym_col.first, sym_col.second );
-        }
-        std::string query_blended_omt_colorized_name(
-            const world_coord omp, const om_vision_level vision ) override {
-            const oter_vision::blended_omt blended =
-                oter_vision::get_blended_omt_info( to_omt( omp ), vision );
-            return colorize( blended.name, blended.color );
         }
         void place_construction_ui( const std::vector<std::string> &group_ids ) override {
             std::vector<construction_group_str_id> legacy_groups;
