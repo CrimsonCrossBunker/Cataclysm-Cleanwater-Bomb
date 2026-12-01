@@ -159,6 +159,11 @@ bool validate_mods( const std::vector<mod_source> &sources, std::string &error )
 /** Destroy active and candidate states. */
 void shutdown();
 
+/** Test-harness hooks: preserve the initial loaded mod session across test cases. */
+void protect_baseline_session_for_tests();
+void restore_baseline_session_for_tests();
+void release_baseline_session_for_tests();
+
 /** IDs whose entry states are currently active, in dependency/load order. */
 std::vector<std::string> loaded_mod_ids();
 

@@ -365,6 +365,34 @@ bool validate_finalized_prepared_content( std::string &error )
     return true;
 }
 
+namespace
+{
+struct test_baseline_stash {
+    bool enabled = false;
+    bool stashed = false;
+    std::vector<loader_detail::runtime_state> states;
+    std::size_t generation_counter = 0;
+};
+
+test_baseline_stash &baseline_stash()
+{
+    static test_baseline_stash stash;
+    return stash;
+}
+
+void stash_baseline_states_if_active( loader_detail::loader_session_state &s )
+{
+    test_baseline_stash &stash = baseline_stash();
+    if( !stash.enabled || stash.stashed ) {
+        return;
+    }
+    stash.states = std::move( s.active_states );
+    stash.generation_counter = s.generation_counter;
+    s.active_states.clear();
+    stash.stashed = true;
+}
+} // namespace
+
 void commit_prepared_mods()
 {
     loader_detail::loader_session_state &s = loader_detail::session_state();
@@ -389,6 +417,7 @@ void commit_prepared_mods()
     for( const loader_detail::runtime_state &state : s.prepared_states ) {
         commit_runtime( state.platform );
     }
+    stash_baseline_states_if_active( s );
     s.active_states = std::move( s.prepared_states );
     std::vector<std::shared_ptr<runtime>> active;
     active.reserve( s.active_states.size() );
@@ -442,7 +471,62 @@ void shutdown()
     discard_prepared_mods();
     unmount_lua_script_hook_registry();
     clear_active_runtimes();
+    stash_baseline_states_if_active( s );
     s.active_states.clear();
+}
+
+void protect_baseline_session_for_tests()
+{
+    loader_detail::loader_session_state &s = loader_detail::session_state();
+    test_baseline_stash &stash = baseline_stash();
+    stash.enabled = true;
+    stash.stashed = false;
+    stash.states.clear();
+    stash.generation_counter = s.generation_counter;
+    detail::set_protected_test_baseline_runtimes( detail::active_runtime_values() );
+}
+
+void restore_baseline_session_for_tests()
+{
+    test_baseline_stash &stash = baseline_stash();
+    if( !stash.enabled ) {
+        return;
+    }
+    loader_detail::loader_session_state &s = loader_detail::session_state();
+    discard_prepared_mods();
+    if( stash.stashed ) {
+        clear_active_runtimes();
+        s.active_states = std::move( stash.states );
+        s.generation_counter = stash.generation_counter;
+        stash.states.clear();
+        stash.stashed = false;
+    }
+    const std::vector<std::shared_ptr<runtime>> &baseline =
+        detail::protected_test_baseline_runtimes();
+    detail::stop_runtime_event_bridge();
+    for( const std::shared_ptr<runtime> &owner : baseline ) {
+        if( owner ) {
+            owner->world_is_ready = false;
+            owner->tasks.clear();
+        }
+    }
+    if( detail::active_runtime_values() != baseline ) {
+        set_active_runtimes( baseline );
+    }
+}
+
+void release_baseline_session_for_tests()
+{
+    test_baseline_stash &stash = baseline_stash();
+    stash.enabled = false;
+    detail::set_protected_test_baseline_runtimes( {} );
+    if( stash.stashed ) {
+        loader_detail::loader_session_state &s = loader_detail::session_state();
+        s.active_states = std::move( stash.states );
+        stash.states.clear();
+        stash.stashed = false;
+    }
+    shutdown();
 }
 
 std::vector<std::string> loaded_mod_ids()

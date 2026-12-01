@@ -196,8 +196,8 @@ class item_location::impl
                 if( ref_.item_uid > 0 ) {
                     i = unpack_by_uid( ref_.item_uid );
                 }
-                if( !i && ref_.item_uid == 0 ) {
-                    // Legacy save or vehicle base item: use index
+                if( !i && ref_.item_uid <= 0 ) {
+                    // Legacy save or vehicle base item (no valid uid): use index
                     i = unpack( idx );
                 }
                 if( i ) {
@@ -705,6 +705,10 @@ class item_location::impl::item_on_vehicle : public item_location::impl
         }
 
         item *unpack_by_uid( int64_t uid ) const override {
+            item &base = cur.veh.part( cur.part ).base;
+            if( uid > 0 && base.uid().is_valid() && base.uid().get_value() == uid ) {
+                return &base;
+            }
             return retrieve_by_uid( cur, uid );
         }
 

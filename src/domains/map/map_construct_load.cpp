@@ -38,10 +38,6 @@ units::volume map_stack::max_volume() const
 map::map( int mapsize, bool zlev ) :
     grid_view_( mapsize, zlev, -OVERMAP_DEPTH, OVERMAP_HEIGHT, SEEX, SEEY )
 {
-    for( auto &ptr : cache_state_.pathfinding_caches ) {
-        ptr = std::make_unique<pathfinding_cache>();
-    }
-
     dbg( D_INFO ) << "map::map(): my_MAPSIZE: " << grid_view_.mapsize()
                   << " z-levels enabled:" << grid_view_.zlevels();
     indices_.traplocs.resize( trap::count() );
@@ -60,6 +56,9 @@ map::~map()
         g->load_npcs();
     }
 }
+
+// NOLINTNEXTLINE(performance-noexcept-move-constructor)
+map::map( map && ) = default;
 
 // NOLINTNEXTLINE(performance-noexcept-move-constructor)
 map &map::operator=( map && ) = default;

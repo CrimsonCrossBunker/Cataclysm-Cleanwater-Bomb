@@ -40,6 +40,7 @@
 #include "npc.h"
 #include "npc_lifetime.h"
 #include "options.h"
+#include "worldfactory.h"
 #include "player_helpers.h"
 #include "player_activity.h"
 #include "pocket_type.h"
@@ -133,6 +134,15 @@ void reset_test_globals()
     cata::lua_platform::runtime_world_ready( true );
     global_variables &globvars = get_globals();
     globvars.clear_global_values();
+}
+
+void restore_active_world_options()
+{
+    if( world_generator && world_generator->active_world ) {
+        get_options().set_world_options( &world_generator->active_world->WORLD_OPTIONS );
+    } else {
+        restore_active_world_options();
+    }
 }
 
 } // namespace
@@ -421,7 +431,7 @@ TEST_CASE( "plant_fertilize_speed_independence", "[plant][fertilize][world_optio
     world_opts["CROP_GROWTH_SPEED"].setValue( "2.0" );
     get_options().set_world_options( &world_opts );
     on_out_of_scope cleanup( [&]() {
-        get_options().set_world_options( nullptr );
+        restore_active_world_options();
     } );
 
     const tripoint_bub_ms plot = u.pos_bub() + tripoint::east;
@@ -745,7 +755,7 @@ TEST_CASE( "crop_growth_speed_world_option", "[plant][world_option]" )
     world_opts["CROP_GROWTH_SPEED"].setValue( "2.0" );
     get_options().set_world_options( &world_opts );
     on_out_of_scope cleanup( [&]() {
-        get_options().set_world_options( nullptr );
+        restore_active_world_options();
     } );
 
     const tripoint_bub_ms plot = u.pos_bub() + tripoint::east;
@@ -794,7 +804,7 @@ TEST_CASE( "crop_harvest_multiplier_world_option", "[plant][world_option]" )
     world_opts["CROP_HARVEST_MULTIPLIER"].setValue( "2.0" );
     get_options().set_world_options( &world_opts );
     on_out_of_scope cleanup( [&]() {
-        get_options().set_world_options( nullptr );
+        restore_active_world_options();
     } );
 
     const tripoint_bub_ms plot = u.pos_bub() + tripoint::east;
@@ -835,7 +845,7 @@ TEST_CASE( "crop_water_consumption_world_option", "[plant][world_option][water]"
         options_manager::options_container world_opts = get_options().get_world_defaults();
         get_options().set_world_options( &world_opts );
         on_out_of_scope cleanup( [&]() {
-            get_options().set_world_options( nullptr );
+            restore_active_world_options();
         } );
 
         calendar::turn += 1_days;
@@ -853,7 +863,7 @@ TEST_CASE( "crop_water_consumption_world_option", "[plant][world_option][water]"
         world_opts["CROP_WATER_CONSUMPTION"].setValue( "2.0" );
         get_options().set_world_options( &world_opts );
         on_out_of_scope cleanup( [&]() {
-            get_options().set_world_options( nullptr );
+            restore_active_world_options();
         } );
 
         calendar::turn += 1_days;
@@ -879,7 +889,7 @@ TEST_CASE( "crop_overgrown_enabled_world_option", "[plant][world_option]" )
     world_opts["CROP_OVERGROWN_ENABLED"].setValue( "false" );
     get_options().set_world_options( &world_opts );
     on_out_of_scope cleanup( [&]() {
-        get_options().set_world_options( nullptr );
+        restore_active_world_options();
     } );
 
     const tripoint_bub_ms plot = u.pos_bub() + tripoint::east;
@@ -922,7 +932,7 @@ TEST_CASE( "planter_flag_prevents_crop_overgrowth", "[plant][furniture][flag]" )
     world_opts["CROP_OVERGROWN_ENABLED"].setValue( "true" );
     get_options().set_world_options( &world_opts );
     on_out_of_scope cleanup( [&]() {
-        get_options().set_world_options( nullptr );
+        restore_active_world_options();
     } );
 
     const tripoint_bub_ms plot = u.pos_bub() + tripoint::east;
@@ -960,7 +970,7 @@ TEST_CASE( "crop_growth_speed_does_not_boost_ter_transform",
     world_opts["CROP_GROWTH_SPEED"].setValue( "2.0" );
     get_options().set_world_options( &world_opts );
     on_out_of_scope cleanup( [&]() {
-        get_options().set_world_options( nullptr );
+        restore_active_world_options();
     } );
 
     const tripoint_bub_ms plot = u.pos_bub() + tripoint::east;
@@ -1013,7 +1023,7 @@ TEST_CASE( "ter_transform_does_not_boost_stage_with_high_crop_speed",
     world_opts["CROP_GROWTH_SPEED"].setValue( "2.0" );
     get_options().set_world_options( &world_opts );
     on_out_of_scope cleanup( [&]() {
-        get_options().set_world_options( nullptr );
+        restore_active_world_options();
     } );
 
     const tripoint_bub_ms plot = u.pos_bub() + tripoint::east;
@@ -1060,7 +1070,7 @@ TEST_CASE( "crop_growth_speed_does_not_boost_spell_fertilize", "[plant][world_op
     world_opts["CROP_GROWTH_SPEED"].setValue( "2.0" );
     get_options().set_world_options( &world_opts );
     on_out_of_scope cleanup( [&]() {
-        get_options().set_world_options( nullptr );
+        restore_active_world_options();
     } );
 
     const tripoint_bub_ms plot = u.pos_bub() + tripoint::east;
@@ -1115,7 +1125,7 @@ TEST_CASE( "old_save_crop_actualization_scales_with_speed", "[plant][world_optio
     world_opts["CROP_GROWTH_SPEED"].setValue( "2.0" );
     get_options().set_world_options( &world_opts );
     on_out_of_scope cleanup( [&]() {
-        get_options().set_world_options( nullptr );
+        restore_active_world_options();
     } );
 
     const tripoint_bub_ms plot = u.pos_bub() + tripoint::east;
@@ -1155,7 +1165,7 @@ TEST_CASE( "mapgen_crop_actualization_scales_with_speed", "[plant][world_option]
     world_opts["CROP_GROWTH_SPEED"].setValue( "4.0" );
     get_options().set_world_options( &world_opts );
     on_out_of_scope cleanup( [&]() {
-        get_options().set_world_options( nullptr );
+        restore_active_world_options();
     } );
 
     const tripoint_bub_ms plot = u.pos_bub() + tripoint::east;
@@ -1199,7 +1209,7 @@ TEST_CASE( "old_save_slow_speed_does_not_regress_stage", "[plant][world_option]"
     world_opts["CROP_GROWTH_SPEED"].setValue( "0.5" );
     get_options().set_world_options( &world_opts );
     on_out_of_scope cleanup( [&]() {
-        get_options().set_world_options( nullptr );
+        restore_active_world_options();
     } );
 
     const tripoint_bub_ms plot = u.pos_bub() + tripoint::east;
@@ -1328,7 +1338,7 @@ TEST_CASE( "terrain_growth_advances_after_fertilized_time", "[terrain_growth][pl
     world_opts["CROP_GROWTH_SPEED"].setValue( "1.0" );
     get_options().set_world_options( &world_opts );
     on_out_of_scope restore_options( [&]() {
-        get_options().set_world_options( nullptr );
+        restore_active_world_options();
     } );
 
     const tripoint_bub_ms plot = u.pos_bub() + tripoint::east;
@@ -1368,7 +1378,7 @@ TEST_CASE( "terrain_growth_respects_crop_growth_speed", "[terrain_growth][plant]
     world_opts["CROP_GROWTH_SPEED"].setValue( "2.0" );
     get_options().set_world_options( &world_opts );
     on_out_of_scope restore_options( [&]() {
-        get_options().set_world_options( nullptr );
+        restore_active_world_options();
     } );
 
     const tripoint_bub_ms plot = u.pos_bub() + tripoint::east;
@@ -1453,7 +1463,7 @@ TEST_CASE( "terrain_growth_can_fertilize_syncs_expired_growth",
     world_opts["CROP_GROWTH_SPEED"].setValue( "1.0" );
     get_options().set_world_options( &world_opts );
     on_out_of_scope restore_options( [&]() {
-        get_options().set_world_options( nullptr );
+        restore_active_world_options();
     } );
 
     const tripoint_bub_ms plot = u.pos_bub() + tripoint::east;
@@ -1528,7 +1538,7 @@ TEST_CASE( "plant_birthday_stays_consistent_after_fertilize", "[plant][fertilize
     world_opts["CROP_GROWTH_SPEED"].setValue( "2.0" );
     get_options().set_world_options( &world_opts );
     on_out_of_scope cleanup( [&]() {
-        get_options().set_world_options( nullptr );
+        restore_active_world_options();
     } );
 
     const tripoint_bub_ms plot = u.pos_bub() + tripoint::east;
@@ -1568,7 +1578,7 @@ TEST_CASE( "plant_birthday_stays_consistent_after_transform", "[plant][magic][te
     world_opts["CROP_GROWTH_SPEED"].setValue( "2.0" );
     get_options().set_world_options( &world_opts );
     on_out_of_scope cleanup( [&]() {
-        get_options().set_world_options( nullptr );
+        restore_active_world_options();
     } );
 
     const tripoint_bub_ms plot = u.pos_bub() + tripoint::east;
@@ -1601,7 +1611,7 @@ TEST_CASE( "plant_old_save_irrigated_planter_migration", "[plant][world_option][
     world_opts["CROP_GROWTH_SPEED"].setValue( "2.0" );
     get_options().set_world_options( &world_opts );
     on_out_of_scope cleanup( [&]() {
-        get_options().set_world_options( nullptr );
+        restore_active_world_options();
     } );
 
     const tripoint_bub_ms plot = u.pos_bub() + tripoint::east;

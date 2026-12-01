@@ -44,6 +44,7 @@
 #include "mp_test_helpers.h"
 #include "mp_world_session.h"
 #include "npc.h"
+#include "overmap.h"
 #include "overmapbuffer.h"
 #include "path_info.h"
 #include "player_activity.h"
@@ -57,13 +58,17 @@
 #include "type_id.h"
 #include "units.h"
 #include "vehicle.h"
+#include "vehicle_selector.h"
 #include "vehicle_uid.h"
 #include "vpart_position.h"
+#include "weather.h"
+#include "weather_type.h"
 #include "worldfactory.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "domains/map/map_vision_ops.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     #include "lua_platform_runtime.h"
@@ -84,6 +89,7 @@ struct isolated_save_world {
     std::string world_name;
     WORLD *world = nullptr;
 
+    time_point old_turn = calendar::turn;
     restore_on_out_of_scope<time_point> restore_turn{ calendar::turn };
     restore_on_out_of_scope<cata_default_random_engine> restore_rng{ rng_get_engine() };
     restore_on_out_of_scope<quit_status> restore_quit{ g->uquit };
@@ -154,9 +160,22 @@ struct isolated_save_world {
         world_generator->last_world_name = old_last_world;
         world_generator->last_character_name = old_last_character;
 
-        clear_overmaps();
+        calendar::turn = old_turn;
+        overmap_buffer.clear();
+        MAPBUFFER.clear();
+        get_map() = map();
+        overmap_special_batch empty_specials( point_abs_om{} );
+        overmap_buffer.create_custom_overmap( point_abs_om{}, empty_specials );
+        map &restored_map = get_map();
+        restored_map.load( tripoint_abs_sm( restored_map.get_abs_sub() ), false );
         clear_avatar();
         clear_map_without_vision();
+        g->reset_light_level();
+        get_weather().weather_id = WEATHER_CLEAR;
+        get_weather().weather_override = WEATHER_NULL;
+        get_weather().update_weather();
+        ccb::domains::maps::build_map_cache( get_map(), 0, false );
+        ccb::domains::character::recalc_sight_limits( get_avatar() );
         clear_npcs();
         get_creature_tracker().clear();
         zone_manager::get_manager().clear();
@@ -715,4 +734,150 @@ TEST_CASE( "converted_activity_actors_save_roundtrip_and_legacy_deserialization"
         REQUIRE_FALSE( bottle->empty() );
         CHECK( bottle->only_item().charges == 2 );
     }
+}
+
+TEST_CASE( "item_location_and_item_ref_save_roundtrip_across_containers_and_legacy_fallback",
+           "[refactor_safety][save_roundtrip][item_location]" )
+{
+    isolated_save_world env( "refactor_save_item_loc" );
+    avatar &you = get_avatar();
+    map &here = get_map();
+
+    const std::string save_id = "refactor_roundtrip_item_loc";
+    you.set_save_id( save_id );
+
+    const tripoint_bub_ms pos( 60, 60, 0 );
+    for( int dx = -2; dx <= 2; ++dx ) {
+        for( int dy = -2; dy <= 2; ++dy ) {
+            here.ter_set( pos + tripoint( dx, dy, 0 ), ter_id( "t_pavement" ) );
+        }
+    }
+    you.setpos( here, pos );
+
+    // Character item + nested container item.
+    const auto pack_iter = you.wear_item( item( itype_id( "backpack" ) ), false );
+    REQUIRE( pack_iter.has_value() );
+    item_location pack_loc( you, & **pack_iter );
+    REQUIRE( pack_loc );
+    const item_location nested_loc = you.i_add( item( itype_id( "tshirt" ) ) );
+    REQUIRE( nested_loc );
+    const int64_t expected_nested_uid = nested_loc->uid().get_value();
+    REQUIRE( expected_nested_uid > 0 );
+    CHECK( nested_loc.to_ref().item_uid == expected_nested_uid );
+
+    // Map item.
+    const tripoint_bub_ms ground_pos = pos + tripoint::east;
+    item &ground_item = here.add_item( ground_pos, item( itype_id( "crowbar" ) ) );
+    const item_location map_loc( map_cursor( ground_pos ), &ground_item );
+    REQUIRE( map_loc );
+    const int64_t expected_map_uid = ground_item.uid().get_value();
+    REQUIRE( expected_map_uid > 0 );
+    CHECK( map_loc.to_ref().item_uid == expected_map_uid );
+
+    // Vehicle cargo item + vehicle base item.
+    const tripoint_bub_ms veh_pos = pos + tripoint::south;
+    vehicle *veh = here.add_vehicle( vproto_id( "bicycle" ), veh_pos, 0_degrees, 0,
+                                     veh_spawn_status::UNDAMAGED );
+    REQUIRE( veh != nullptr );
+    std::optional<vpart_reference> cargo = here.veh_at( veh_pos ).cargo();
+    if( !cargo ) {
+        for( const tripoint_abs_ms &pt : veh->get_points() ) {
+            cargo = here.veh_at( here.get_bub( pt ) ).cargo();
+            if( cargo ) {
+                break;
+            }
+        }
+    }
+    REQUIRE( cargo.has_value() );
+    const int cargo_part = cargo->part_index();
+    const std::optional<vehicle_stack::iterator> added_cargo =
+        veh->add_item( here, cargo->part(), item( itype_id( "nail" ), calendar::turn, 5 ) );
+    REQUIRE( added_cargo.has_value() );
+    const item_location veh_cargo_loc( vehicle_cursor( *veh, cargo_part ), & **added_cargo );
+    const item_location veh_base_loc( vehicle_cursor( *veh, cargo_part ), &veh->part( cargo_part ).base );
+    REQUIRE( veh_cargo_loc );
+    REQUIRE( veh_base_loc );
+    const int64_t expected_cargo_uid = veh_cargo_loc->uid().get_value();
+    const int64_t expected_base_uid = veh_base_loc->uid().get_value();
+    REQUIRE( expected_cargo_uid > 0 );
+    CHECK( veh_cargo_loc.to_ref().item_uid == expected_cargo_uid );
+
+    auto serialize_loc = []( const item_location & loc ) {
+        std::ostringstream oss;
+        JsonOut out( oss );
+        loc.serialize( out );
+        return oss.str();
+    };
+    auto deserialize_loc = []( const std::string & s ) {
+        item_location loc;
+        JsonValue jv = json_loader::from_string( s );
+        loc.deserialize( jv.get_object() );
+        return loc;
+    };
+
+    const std::string nested_json = serialize_loc( nested_loc );
+    const std::string map_json = serialize_loc( map_loc );
+    const std::string veh_cargo_json = serialize_loc( veh_cargo_loc );
+    const std::string veh_base_json = serialize_loc( veh_base_loc );
+
+    // Full save & reload cycle.
+    env.save_and_reload( save_id );
+
+    // All four item_location forms resolve by preserved uid / vehicle base sentinel after reload.
+    const item_location reloaded_nested = deserialize_loc( nested_json );
+    REQUIRE( reloaded_nested );
+    CHECK( reloaded_nested->typeId() == itype_id( "tshirt" ) );
+    CHECK( reloaded_nested->uid().get_value() == expected_nested_uid );
+    CHECK( reloaded_nested.to_ref().item_uid == expected_nested_uid );
+
+    const item_location reloaded_map = deserialize_loc( map_json );
+    REQUIRE( reloaded_map );
+    CHECK( reloaded_map->typeId() == itype_id( "crowbar" ) );
+    CHECK( reloaded_map->uid().get_value() == expected_map_uid );
+    CHECK( reloaded_map.to_ref().item_uid == expected_map_uid );
+
+    const item_location reloaded_veh_cargo = deserialize_loc( veh_cargo_json );
+    REQUIRE( reloaded_veh_cargo );
+    CHECK( reloaded_veh_cargo->typeId() == itype_id( "nail" ) );
+    CHECK( reloaded_veh_cargo->uid().get_value() == expected_cargo_uid );
+    CHECK( reloaded_veh_cargo.to_ref().item_uid == expected_cargo_uid );
+
+    const item_location reloaded_veh_base = deserialize_loc( veh_base_json );
+    REQUIRE( reloaded_veh_base );
+    CHECK( reloaded_veh_base->uid().get_value() == expected_base_uid );
+
+    // Legacy save (no uid field -> uid == 0) still falls back to positional index.
+    const tripoint_abs_ms abs_ground = get_map().get_abs( ground_pos );
+    std::ostringstream legacy_map_oss;
+    {
+        JsonOut out( legacy_map_oss );
+        out.start_object();
+        out.member( "type", "map" );
+        out.member( "position", abs_ground );
+        out.member( "idx", 0 );
+        out.end_object();
+    }
+    const item_location legacy_loaded = deserialize_loc( legacy_map_oss.str() );
+    REQUIRE( legacy_loaded );
+    CHECK( legacy_loaded->typeId() == itype_id( "crowbar" ) );
+    CHECK( legacy_loaded.to_ref().item_uid == expected_map_uid );
+
+    // Non-zero stale uid must NOT silently bind to an unrelated item at idx 0 (#85905).
+    std::ostringstream stale_uid_oss;
+    {
+        JsonOut out( stale_uid_oss );
+        out.start_object();
+        out.member( "type", "map" );
+        out.member( "position", abs_ground );
+        out.member( "idx", 0 );
+        out.member( "uid", static_cast<int64_t>( 999999999 ) );
+        out.end_object();
+    }
+    item_location stale_loaded;
+    const std::string stale_diag = capture_debugmsg_during( [&]() {
+        stale_loaded = deserialize_loc( stale_uid_oss.str() );
+        static_cast<void>( stale_loaded.get_item() );
+    } );
+    CHECK_FALSE( stale_loaded );
+    CHECK_FALSE( stale_diag.empty() );
 }

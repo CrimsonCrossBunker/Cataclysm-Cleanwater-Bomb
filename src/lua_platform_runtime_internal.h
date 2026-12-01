@@ -233,6 +233,9 @@ class platform_event_dispatch_scope
 };
 
 const std::vector<std::shared_ptr<runtime>> &active_runtime_values();
+bool is_protected_test_baseline_runtime( const std::shared_ptr<runtime> &owner ) noexcept;
+void set_protected_test_baseline_runtimes( std::vector<std::shared_ptr<runtime>> runtimes );
+const std::vector<std::shared_ptr<runtime>> &protected_test_baseline_runtimes() noexcept;
 extern std::vector<std::shared_ptr<runtime>> active_runtimes;
 extern std::size_t active_world_generation;
 std::shared_ptr<runtime> find_active_runtime( std::string_view id );

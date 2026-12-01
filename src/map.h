@@ -229,7 +229,10 @@ class map
 
         map() : map( MAPSIZE, true ) { }
         virtual ~map();
+        map( const map & ) = delete;
         map &operator=( const map & ) = delete;
+        // NOLINTNEXTLINE(performance-noexcept-move-constructor)
+        map( map && );
         // NOLINTNEXTLINE(performance-noexcept-move-constructor)
         map &operator=( map && );
         void set_transparency_cache_dirty( int zlev );

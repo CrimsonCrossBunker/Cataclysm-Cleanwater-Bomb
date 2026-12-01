@@ -222,6 +222,33 @@ void runtime_npc_identity_changed() noexcept
         previous_world_generation );
 }
 
+namespace detail
+{
+namespace
+{
+std::vector<std::shared_ptr<runtime>> protected_baseline_runtimes;
+} // namespace
+
+bool is_protected_test_baseline_runtime( const std::shared_ptr<runtime> &owner ) noexcept
+{
+    if( !owner || protected_baseline_runtimes.empty() ) {
+        return false;
+    }
+    return std::find( protected_baseline_runtimes.begin(), protected_baseline_runtimes.end(),
+                      owner ) != protected_baseline_runtimes.end();
+}
+
+void set_protected_test_baseline_runtimes( std::vector<std::shared_ptr<runtime>> runtimes )
+{
+    protected_baseline_runtimes = std::move( runtimes );
+}
+
+const std::vector<std::shared_ptr<runtime>> &protected_test_baseline_runtimes() noexcept
+{
+    return protected_baseline_runtimes;
+}
+} // namespace detail
+
 void set_active_runtimes( const std::vector<std::shared_ptr<runtime>> &values )
 {
     cata::lua_platform::dialogue::retire_all_sessions();
@@ -312,6 +339,12 @@ void clear_active_runtimes()
     const bool had_active_world = !active_runtimes.empty();
     for( auto owner = active_runtimes.rbegin(); owner != active_runtimes.rend(); ++owner ) {
         const std::shared_ptr<runtime> &value = *owner;
+        if( detail::is_protected_test_baseline_runtime( value ) ) {
+            if( value ) {
+                value->world_is_ready = false;
+            }
+            continue;
+        }
         if( value && value->world_is_ready ) {
             dispatch_lifecycle( *value, "shutdown" );
             value->world_is_ready = false;

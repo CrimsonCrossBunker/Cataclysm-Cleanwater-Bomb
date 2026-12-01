@@ -57,8 +57,10 @@ class tinymap
         virtual ~tinymap();
         tinymap( const tinymap & ) = delete;
         tinymap &operator=( const tinymap & ) = delete;
-        tinymap( tinymap && ) noexcept;
-        tinymap &operator=( tinymap && ) noexcept;
+        // NOLINTNEXTLINE(performance-noexcept-move-constructor)
+        tinymap( tinymap && );
+        // NOLINTNEXTLINE(performance-noexcept-move-constructor)
+        tinymap &operator=( tinymap && );
 
         bool inbounds( const tripoint_omt_ms &p ) const;
 
@@ -178,7 +180,7 @@ class tinymap
         int get_my_MAPSIZE() const;
 
     private:
-        std::unique_ptr<map> backing_map_;
+        map backing_map_;
 };
 
 class fake_map : public tinymap

@@ -390,6 +390,18 @@ void shutdown()
 {
 }
 
+void protect_baseline_session_for_tests()
+{
+}
+
+void restore_baseline_session_for_tests()
+{
+}
+
+void release_baseline_session_for_tests()
+{
+}
+
 std::vector<std::string> loaded_mod_ids()
 {
     return {};

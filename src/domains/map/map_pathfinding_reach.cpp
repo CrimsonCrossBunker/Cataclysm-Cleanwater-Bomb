@@ -365,7 +365,11 @@ pathfinding_cache::pathfinding_cache()
 
 pathfinding_cache &map::get_pathfinding_cache( int zlev ) const
 {
-    return *cache_state_.pathfinding_caches[zlev + OVERMAP_DEPTH];
+    std::unique_ptr<pathfinding_cache> &slot = cache_state_.pathfinding_caches[zlev + OVERMAP_DEPTH];
+    if( !slot ) {
+        slot = std::make_unique<pathfinding_cache>();
+    }
+    return *slot;
 }
 
 
@@ -373,7 +377,10 @@ void map::set_pathfinding_cache_dirty( const int zlev )
 {
     if( inbounds_z( zlev ) ) {
         ++cache_state_.pathfinding_cache_revision_;
-        get_pathfinding_cache( zlev ).dirty = true;
+        if( std::unique_ptr<pathfinding_cache> &slot =
+                cache_state_.pathfinding_caches[zlev + OVERMAP_DEPTH] ) {
+            slot->dirty = true;
+        }
     }
 }
 
@@ -382,7 +389,10 @@ void map::set_pathfinding_cache_dirty( const tripoint_bub_ms &p )
 {
     if( inbounds( p ) ) {
         ++cache_state_.pathfinding_cache_revision_;
-        get_pathfinding_cache( p.z() ).dirty_points.insert( p.xy() );
+        if( std::unique_ptr<pathfinding_cache> &slot =
+                cache_state_.pathfinding_caches[p.z() + OVERMAP_DEPTH] ) {
+            slot->dirty_points.insert( p.xy() );
+        }
     }
 }
 
@@ -391,7 +401,7 @@ const pathfinding_cache &map::get_pathfinding_cache_ref( int zlev ) const
 {
     if( !inbounds_z( zlev ) ) {
         debugmsg( "Tried to get pathfinding cache for out of bounds z-level %d", zlev );
-        return *cache_state_.pathfinding_caches[ OVERMAP_DEPTH ];
+        return get_pathfinding_cache( 0 );
     }
     pathfinding_cache &cache = get_pathfinding_cache( zlev );
     if( cache.dirty || !cache.dirty_points.empty() ) {

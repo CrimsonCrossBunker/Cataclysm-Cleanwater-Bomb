@@ -58,6 +58,9 @@
 #include "weather_type.h"
 #include "worldfactory.h"
 #include "domains/character/char_progression_social_ops.h"
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    #include "lua_platform_loader.h"
+#endif
 
 #if defined(TILES)
     #include "legacy_frontends/sdl/sdl_wrappers.h"
@@ -78,6 +81,7 @@ static int rng_seed_fuzz_iterations = 0;
 static std::chrono::system_clock::time_point start_time;
 static std::chrono::system_clock::time_point end_time;
 static bool error_during_initialization{ false };
+static bool error_observed_during_any_test{ false };
 static bool fail_to_init_game_state{ false };
 
 static bool game_initialized{ false };
@@ -179,6 +183,9 @@ static void init_global_game_state( const std::vector<mod_id> &mods,
     get_avatar().move_to( tripoint_abs_ms::zero );
 
     get_weather().update_weather();
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    cata::lua_platform::protect_baseline_session_for_tests();
+#endif
 }
 
 // Split s on separator sep, returning parts as a pair. Returns empty string as
@@ -289,8 +296,19 @@ struct CataListener : Catch::TestEventListenerBase {
 
     void testCaseEnded( Catch::TestCaseStats const &testCaseStats ) override {
         TestEventListenerBase::testCaseEnded( testCaseStats );
+        if( debug_has_error_been_observed() ) {
+            // NOLINTNEXTLINE(cata-tests-must-restore-global-state)
+            error_observed_during_any_test = true;
+            debug_reset_error_observed();
+        }
         if( !game_initialized ) {
             return;
+        }
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+        cata::lua_platform::restore_baseline_session_for_tests();
+#endif
+        if( world_generator && world_generator->active_world ) {
+            get_options().set_world_options( &world_generator->active_world->WORLD_OPTIONS );
         }
         // Reset lightweight global state that tests commonly modify without
         // restoring.  Expensive operations like clear_map() stay manual.
@@ -362,6 +380,9 @@ int main( int argc, const char *argv[] )
             // Disable reporting unvisited members if stack unwinding leaves main early.
             Json::globally_report_unvisited_members( false );
             // Destroy the game before function-local Lua registries are torn down.
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+            cata::lua_platform::release_baseline_session_for_tests();
+#endif
             g.reset();
 #if defined(TILES)
             // Options query SDL even without a window; release its error/TLS state.
@@ -491,12 +512,13 @@ int main( int argc, const char *argv[] )
                 Catch::ConfigData cd = session.configData();
                 cd.rngSeed = fuzz_seed;
                 session.useConfigData( cd );
+                error_observed_during_any_test = false;
                 debug_reset_error_observed();
                 DebugLog( D_INFO, DC_ALL ) << "RNG seed fuzz " << ( i + 1 ) << "/"
                                            << rng_seed_fuzz_iterations << ", seed: " << fuzz_seed
                                            << std::endl;
                 result = session.run();
-                if( result != 0 || debug_has_error_been_observed() ) {
+                if( result != 0 || error_observed_during_any_test || debug_has_error_been_observed() ) {
                     DebugLog( D_ERROR, DC_ALL ) << "RNG seed fuzz failed on seed " << fuzz_seed
                                                 << " (iteration " << ( i + 1 ) << ")"
                                                 << std::endl;
@@ -545,7 +567,7 @@ int main( int argc, const char *argv[] )
         return 1;
     }
 
-    if( debug_has_error_been_observed() ) {
+    if( error_observed_during_any_test || debug_has_error_been_observed() ) {
         DebugLog( D_INFO, DC_ALL ) << "Treating result as failure due to error logged during tests.";
         return 1;
     }
