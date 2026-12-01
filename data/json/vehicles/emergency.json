@@ -818,7 +818,7 @@
       { "x": -18, "y": 4, "chance": 4, "items": [ "jumper_cable" ] },
       { "x": -18, "y": 4, "chance": 100, "item_groups": [ "spare_tire_kit_small_jack" ] }
     ],
-    "replace_parts": [{"from": "transmission_us_at6", "to": "transmission_us_at4"}, {"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}]
+    "replace_parts": [ { "from": "transmission_us_at6", "to": "transmission_us_at4" } ]
   },
   {
     "drive_layout": "AWD",
@@ -917,7 +917,7 @@
       { "x": -18, "y": 4, "chance": 3, "items": [ "jumper_cable" ] },
       { "x": -18, "y": 4, "chance": 100, "item_groups": [ "spare_tire_kit_small_jack" ] }
     ],
-    "replace_parts": [{"from": "transmission_us_at6", "to": "transmission_us_at4"}, {"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}]
+    "replace_parts": [ { "from": "transmission_us_at6", "to": "transmission_us_at4" } ]
   },
   {
     "drive_layout": "RWD",

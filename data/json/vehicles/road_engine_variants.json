@@ -30,7 +30,7 @@
     "type": "vehicle",
     "name": "2.4 L Turbo SUV",
     "curb_mass": "2180 kg",
-    "replace_parts": [{"from": "engine_v6", "to": "engine_h4_24t_road"}, {"from": "transmission_us_at6", "to": "transmission_jp_cvt_heavy"}, {"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}]
+    "replace_parts": [ { "from": "engine_v6", "to": "engine_h4_24t_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_cvt_heavy" } ]
   },
   {
     "drive_layout": "FWD",
@@ -74,7 +74,7 @@
     "type": "vehicle",
     "name": "3.5 L V6 SUV",
     "curb_mass": "2180 kg",
-    "replace_parts": [{"from": "engine_v6", "to": "engine_v6_35_road"}, {"from": "transmission_us_at6", "to": "transmission_jp_at8"}, {"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}]
+    "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_at8" } ]
   },
   {
     "drive_layout": "RWD",
@@ -393,7 +393,7 @@
     "type": "vehicle",
     "name": "3.5 L Twin-Turbo V6 SUV",
     "curb_mass": "2600 kg",
-    "replace_parts": [{"from": "engine_v6", "to": "engine_v6_35tt_road"}, {"from": "transmission_us_at6", "to": "transmission_us_at10"}, {"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}]
+    "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35tt_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at10" } ]
   },
   {
     "drive_layout": "AWD",
@@ -404,7 +404,7 @@
     "type": "vehicle",
     "name": "4.0 L Twin-Turbo V8 SUV",
     "curb_mass": "2220 kg",
-    "replace_parts": [{"from": "engine_v6", "to": "engine_v8_40tt_road"}, {"from": "transmission_us_at6", "to": "transmission_de_at8"}, {"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}]
+    "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_40tt_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
   },
   {
     "drive_layout": "AWD",
@@ -415,7 +415,7 @@
     "type": "vehicle",
     "name": "3.0 L Turbo Diesel I6 SUV",
     "curb_mass": "2350 kg",
-    "replace_parts": [{"from": "diesel_engine_v6", "to": "engine_i6_30td_road"}, {"from": "transmission_us_at6", "to": "transmission_de_at8"}, {"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}]
+    "replace_parts": [ { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
   },
   {
     "drive_layout": "AWD",
@@ -426,7 +426,7 @@
     "type": "vehicle",
     "name": "6.2 L OHV V8 SUV",
     "curb_mass": "2650 kg",
-    "replace_parts": [{"from": "engine_v6", "to": "engine_v8_62_ohv_road"}, {"from": "transmission_us_at6", "to": "transmission_us_at8"}, {"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}]
+    "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_62_ohv_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at8" } ]
   },
   {
     "drive_layout": "FWD",
