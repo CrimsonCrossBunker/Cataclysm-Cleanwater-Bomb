@@ -43,7 +43,7 @@
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/map_draw_ui.h"
 #include "legacy_frontends/menus/creature_ui.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/frontend_lifecycle.h"
 #include "inventory.h"
 #include "legacy_frontends/menus/inventory_ui.h"
 #include "item.h"

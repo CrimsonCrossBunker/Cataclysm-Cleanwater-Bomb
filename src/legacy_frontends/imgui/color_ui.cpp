@@ -22,7 +22,7 @@
 #include "filesystem.h"
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input_context.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/frontend_lifecycle.h"
 #include "output.h"
 #include "legacy_frontends/output_ui.h"
 #include "path_info.h"

@@ -14,7 +14,7 @@
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "localized_comparator.h"
 #include "map.h"
 #include "map_scale_constants.h"
@@ -135,11 +135,11 @@ std::optional<vpart_reference> veh_shape::select_part_at_cursor(
         return std::nullopt;
     }
 
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.desc_enabled = !extra_description.empty();
     cfg.hilight_disabled = true;
     cfg.text = title;
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> opts;
+    std::vector<ccb::sim::prompts::PromptMenuOption> opts;
     opts.reserve( parts.size() );
 
     for( const vpart_reference &pt : parts ) {
@@ -148,7 +148,7 @@ std::optional<vpart_reference> veh_shape::select_part_at_cursor(
         if( preselect && preselect->part_index() == pt.part_index() ) {
             cfg.initial_selected = static_cast<int>( opts.size() );
         }
-        ccb::legacy_frontends::menus::gameplay_menu_option opt;
+        ccb::sim::prompts::PromptMenuOption opt;
         opt.retval = enabled ? static_cast<int>( opts.size() ) : -2;
         opt.id = std::to_string( opts.size() );
         opt.label = pt.part().name();
@@ -158,8 +158,8 @@ std::optional<vpart_reference> veh_shape::select_part_at_cursor(
         opt.col2 = predicate_result.str();
         opts.push_back( std::move( opt ) );
     }
-    const int ret = ccb::legacy_frontends::menus::choose_gameplay_menu(
-                        "veh_shape::select_part", cfg, opts );
+    const int ret = ccb::legacy_frontends::menus::choose_menu(
+                        "veh_shape::select_part", cfg, opts, nullptr, nullptr, nullptr, true );
 
     return ret >= 0 && static_cast<size_t>( ret ) < parts.size()
            ? std::optional<vpart_reference>( parts[ret] ) : std::nullopt;

@@ -52,7 +52,7 @@
 #include "item_group.h"
 #include "iteminfo_query.h"
 #include "iuse.h"
-#include "legacy_frontends/menus/crafting_prompts.h"
+#include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "lua_platform_content.h"
 #include "map.h"
 #include "map_iterator.h"
@@ -120,12 +120,12 @@ namespace
 std::optional<construction_id> construction_menu_headless_choose(
     const std::vector<construction_group_str_id> &available, const bool blueprint )
 {
-    if( !ccb::legacy_frontends::menus::is_crafting_prompt_headless() ) {
+    if( !ccb::legacy_frontends::menus::is_prompt_headless() ) {
         return std::nullopt;
     }
     avatar &player_character = get_avatar();
     const temp_crafting_inventory &total_inv = player_character.crafting_inventory();
-    std::vector<ccb::legacy_frontends::menus::crafting_menu_option> options;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( available.size() );
     for( size_t i = 0; i < available.size(); ++i ) {
         const bool enabled = blueprint || player_can_build( player_character, total_inv, available[i] );
@@ -136,11 +136,11 @@ std::optional<construction_id> construction_menu_headless_choose(
             enabled );
     }
     const std::optional<int> chosen =
-        ccb::legacy_frontends::menus::try_choose_headless_crafting_menu(
+        ccb::legacy_frontends::menus::try_choose_headless_menu(
             "construction::menu",
             blueprint ? _( "Choose blueprint" ) : _( "Construct" ),
             options,
-            true );
+            true, false, true );
     if( !chosen.has_value() || *chosen < 0 ||
         static_cast<size_t>( *chosen ) >= available.size() ) {
         return construction_id( -1 );
@@ -280,9 +280,9 @@ construction_id construction_menu( const bool blueprint )
     load_available_constructions( available, cat_available, filter_mode );
 
     if( available.empty() ) {
-        ccb::legacy_frontends::menus::notify_crafting_popup(
+        ccb::legacy_frontends::menus::notify_popup(
             "construction::menu_empty",
-            _( "You can not construct anything here." ) );
+            _( "You can not construct anything here." ), 0, true );
         return construction_id( -1 );
     }
 
@@ -645,7 +645,7 @@ construction_id construction_menu( const bool blueprint )
         }
         if( action == "FILTER" ) {
             if( const std::optional<std::string> result =
-                    ccb::legacy_frontends::menus::prompt_crafting_text_imgui(
+                    ccb::legacy_frontends::menus::prompt_text_imgui(
                         "construction::filter", 50,
                         tabindex == tabcount - 1 ? filter : std::string(),
                         _( "Search" ), _( "Filter" ), "construction" ) ) {
@@ -705,8 +705,8 @@ construction_id construction_menu( const bool blueprint )
                     }
                     exit = true;
                 } else {
-                    ccb::legacy_frontends::menus::notify_crafting_popup(
-                        "construction::cannot_build", _( "You can't build that!" ) );
+                    ccb::legacy_frontends::menus::notify_popup(
+                        "construction::cannot_build", _( "You can't build that!" ), 0, true );
                     update_info = true;
                 }
             } else {

@@ -11,7 +11,7 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "legacy_frontends/input/input_context.h"
-#include "legacy_frontends/menus/dialogue_prompts.h"
+#include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/output_ui.h"
 #include "mission_dialogue.h"
@@ -409,10 +409,10 @@ talk_topic dialogue::opt( dialogue_window &d_win, const talk_topic &topic )
             okay = true;
             std::set < dialogue_consequence > consequences = responses[response_ind].get_consequences( *this );
             if( consequences.count( dialogue_consequence::hostile ) > 0 ) {
-                okay = ccb::legacy_frontends::menus::confirm_dialogue_yn(
+                okay = ccb::legacy_frontends::menus::confirm_yn(
                            "npctalk::dialogue_hostile", _( "You may be attacked!  Proceed?" ) );
             } else if( consequences.count( dialogue_consequence::helpless ) > 0 ) {
-                okay = ccb::legacy_frontends::menus::confirm_dialogue_yn(
+                okay = ccb::legacy_frontends::menus::confirm_yn(
                            "npctalk::dialogue_helpless", _( "You'll be helpless!  Proceed?" ) );
             }
         } while( !okay );

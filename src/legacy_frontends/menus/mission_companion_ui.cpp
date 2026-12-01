@@ -21,7 +21,7 @@
 #include "game.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/faction_camp_ui.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "map.h"
 #include "map_scale_constants.h"
 #include "messages.h"
@@ -45,10 +45,7 @@ namespace
 
 void notify_popup_or_headless( const char *source, const std::string &msg )
 {
-    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
-        add_msg( m_info, "%s", msg );
-    }
-    ccb::legacy_frontends::menus::notify_gameplay_popup( source, msg );
+    ccb::legacy_frontends::menus::notify_popup( source, msg, 0, true );
 }
 
 } // namespace
@@ -118,7 +115,7 @@ bool talk_function::display_and_choose_opts(
         return false;
     }
 
-    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+    if( ccb::legacy_frontends::menus::is_prompt_headless() ) {
         std::vector<mission_entry> all_entries = cur_key_list;
         if( role_id == role_id_faction_camp ) {
             for( size_t tab_idx = 2; tab_idx < mission_key.entries.size() && tab_idx <= 9; ++tab_idx ) {
@@ -127,7 +124,7 @@ bool talk_function::display_and_choose_opts(
                 }
             }
         }
-        std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> options;
+        std::vector<ccb::sim::prompts::PromptMenuOption> options;
         options.reserve( all_entries.size() );
         for( size_t i = 0; i < all_entries.size(); ++i ) {
             options.emplace_back(
@@ -137,10 +134,11 @@ bool talk_function::display_and_choose_opts(
                 all_entries[i].possible
             );
         }
-        ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+        ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.title = title;
-        const int chosen = ccb::legacy_frontends::menus::choose_gameplay_menu(
-                               "talk_function::display_and_choose_opts", cfg, options );
+        const int chosen = ccb::legacy_frontends::menus::choose_menu(
+                               "talk_function::display_and_choose_opts", cfg, options,
+                               nullptr, nullptr, nullptr, true );
         if( chosen >= 0 && static_cast<size_t>( chosen ) < all_entries.size() &&
             all_entries[chosen].possible ) {
             mission_key.cur_key = all_entries[chosen];
@@ -427,7 +425,7 @@ npc_ptr talk_function::companion_choose( const std::map<skill_id, int> &required
         }
         return nullptr;
     }
-    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> npc_menu;
+    std::vector<ccb::sim::prompts::PromptMenuOption> npc_menu;
     available = companion_sort( available, required_skills );
     std::vector<comp_rank> rankings = companion_rank( available );
 
@@ -488,10 +486,11 @@ npc_ptr talk_function::companion_choose( const std::map<skill_id, int> &required
         npc_menu.emplace_back( x, std::to_string( x ), npc_desc, can_do );
         x++;
     }
-    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+    ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.title = menu_header;
-    const int npc_choice = ccb::legacy_frontends::menus::choose_gameplay_menu(
-                               "talk_function::companion_choose", cfg, npc_menu );
+    const int npc_choice = ccb::legacy_frontends::menus::choose_menu(
+                               "talk_function::companion_choose", cfg, npc_menu,
+                               nullptr, nullptr, nullptr, true );
     if( npc_choice < 0 || static_cast<size_t>( npc_choice ) >= available.size() ) {
         if( !silent_failure ) {
             notify_popup_or_headless(

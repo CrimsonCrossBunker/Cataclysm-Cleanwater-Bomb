@@ -1,4 +1,4 @@
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/frontend_lifecycle.h"
 
 #include <algorithm>
 #include <cstddef>

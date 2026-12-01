@@ -69,7 +69,8 @@
 #include "legacy_frontends/input/input.h"
 #include "input_replay.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/frontend_lifecycle.h"
+#include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/menus/legacy_prompt_ports.h"
 #include "legacy_frontends/menus/main_menu.h"
 #include "mapsharing.h"
@@ -201,7 +202,7 @@ void exit_handler( int s )
     }
     const int old_timeout = inp_mngr.get_timeout();
     inp_mngr.reset_timeout();
-    if( s != 2 || ccb::legacy_frontends::menus::confirm_gameplay_yn(
+    if( s != 2 || ccb::legacy_frontends::menus::confirm_yn(
             "main::exit_handler", _( "Really Quit?  All unsaved changes will be lost." ) ) ) {
         close_game( EXIT_SUCCESS );
     }
@@ -774,7 +775,7 @@ bool assure_essential_dirs_exist()
     };
     for( const std::string &path : essential_paths ) {
         if( !assure_dir_exist( path ) ) {
-            ccb::legacy_frontends::menus::notify_gameplay_popup(
+            ccb::legacy_frontends::menus::notify_popup(
                 "main::make_dir_failed",
                 string_format( _( "Unable to make directory \"%s\".  Check permissions." ), path ) );
             return false;

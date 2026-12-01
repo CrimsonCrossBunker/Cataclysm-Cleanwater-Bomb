@@ -65,11 +65,12 @@
 #include "itype.h"
 #include "legacy_frontends/map_draw_ui.h"
 #include "legacy_frontends/menus/creature_ui.h"
+#include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/menus/game_tile_info_ui.h"
-#include "legacy_frontends/menus/iexamine_prompts.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/menus/legacy_prompt_ports.h"
 #include "legacy_frontends/menus/live_view.h"
+#include "legacy_frontends/menus/popup.h"
 #include "legacy_frontends/menus/vehicle_ui.h"
 #include "lightmap.h"
 #include "line.h"
@@ -825,6 +826,13 @@ void release_legacy_game_windows( const void *game_ptr )
 }
 
 } // namespace ccb::legacy_frontends::menus
+
+game_frontend_windows::game_frontend_windows()
+    : liveview( std::make_unique<live_view>() )
+{
+}
+
+game_frontend_windows::~game_frontend_windows() = default;
 
 game_frontend_windows &game_windows( game &g_inst )
 {
@@ -1583,7 +1591,7 @@ void game::reload_tileset()
         tilecontext = closetilecontext;
     } catch( const std::exception &err ) {
         const std::string msg = string_format( _( "Loading the tileset failed: %s" ), err.what() );
-        if( ccb::legacy_frontends::menus::notify_gameplay_popup( "game::reload_tileset", msg ) ) {
+        if( ccb::legacy_frontends::menus::notify_popup( "game::reload_tileset", msg ) ) {
             add_msg( m_bad, "%s", msg );
         }
     }
@@ -1598,7 +1606,7 @@ void game::reload_tileset()
         } catch( const std::exception &err ) {
             const std::string msg = string_format( _( "Loading the zoomed out tileset failed: %s" ),
                                                    err.what() );
-            if( ccb::legacy_frontends::menus::notify_gameplay_popup( "game::reload_tileset_far", msg ) ) {
+            if( ccb::legacy_frontends::menus::notify_popup( "game::reload_tileset_far", msg ) ) {
                 add_msg( m_bad, "%s", msg );
             }
         }
@@ -1610,7 +1618,7 @@ void game::reload_tileset()
         overmap_tilecontext->do_tile_loading_report();
     } catch( const std::exception &err ) {
         const std::string msg = string_format( _( "Loading the overmap tileset failed: %s" ), err.what() );
-        if( ccb::legacy_frontends::menus::notify_gameplay_popup( "game::reload_tileset_overmap", msg ) ) {
+        if( ccb::legacy_frontends::menus::notify_popup( "game::reload_tileset_overmap", msg ) ) {
             add_msg( m_bad, "%s", msg );
         }
     }
@@ -1916,13 +1924,13 @@ bool game::take_screenshot() const
     if( take_screenshot( current_file_path.generic_u8string() ) ) {
         const std::string msg = string_format( _( "Successfully saved your screenshot to: %s" ),
                                                map_directory );
-        if( ccb::legacy_frontends::menus::notify_gameplay_popup( "game::take_screenshot_ok", msg ) ) {
+        if( ccb::legacy_frontends::menus::notify_popup( "game::take_screenshot_ok", msg ) ) {
             add_msg( m_info, "%s", msg );
         }
         return true;
     } else {
         const std::string msg = _( "An error occurred while trying to save the screenshot." );
-        if( ccb::legacy_frontends::menus::notify_gameplay_popup( "game::take_screenshot_err", msg ) ) {
+        if( ccb::legacy_frontends::menus::notify_popup( "game::take_screenshot_err", msg ) ) {
             add_msg( m_bad, "%s", msg );
         }
         return false;
@@ -1937,7 +1945,7 @@ bool game::take_screenshot( std::string_view /*path*/ ) const
 bool game::take_screenshot() const
 {
     const std::string msg = _( "This binary was not compiled with tiles support." );
-    if( ccb::legacy_frontends::menus::notify_gameplay_popup( "game::take_screenshot_no_tiles", msg ) ) {
+    if( ccb::legacy_frontends::menus::notify_popup( "game::take_screenshot_no_tiles", msg ) ) {
         add_msg( m_info, "%s", msg );
     }
     return false;
@@ -2001,7 +2009,7 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
 
     if( !money ) {
         const std::string msg = _( "You need some money on a cash card to buy things." );
-        ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::vending_no_money", msg );
+        ccb::legacy_frontends::menus::notify_popup( "iexamine::vending_no_money", msg, 0, true );
     }
 
     bool used_machine = false;
@@ -2025,9 +2033,9 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
         item_list.emplace_back( &pair );
     }
 
-    if( ccb::legacy_frontends::menus::is_iexamine_prompt_headless() ) {
+    if( ccb::legacy_frontends::menus::is_prompt_headless() ) {
         while( !item_list.empty() ) {
-            std::vector<ccb::legacy_frontends::menus::iexamine_menu_option> options;
+            std::vector<ccb::sim::prompts::PromptMenuOption> options;
             options.reserve( item_list.size() );
             for( size_t i = 0; i < item_list.size(); ++i ) {
                 const auto &elem = item_list[i];
@@ -2043,8 +2051,8 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
             }
             const std::string title = string_format( _( "Money left: %s" ), format_money( money ) );
             const std::optional<int> chosen =
-                ccb::legacy_frontends::menus::try_choose_headless_iexamine_menu(
-                    "iexamine::vending", title, options, true );
+                ccb::legacy_frontends::menus::try_choose_headless_menu(
+                    "iexamine::vending", title, options, true, false, true );
             if( !chosen || *chosen < 0 || static_cast<size_t>( *chosen ) >= item_list.size() ) {
                 break;
             }
@@ -2054,7 +2062,8 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
             const int iprice = ccb::domains::items::price( *(cur_item),  false );
             if( iprice > money ) {
                 const std::string msg = _( "You can't afford that item." );
-                ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::vending_cant_afford", msg );
+                ccb::legacy_frontends::menus::notify_popup(
+                    "iexamine::vending_cant_afford", msg, 0, true );
                 break;
             }
 
@@ -2201,7 +2210,8 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
 
             if( iprice > money ) {
                 const std::string msg = _( "You can't afford that item." );
-                ccb::legacy_frontends::menus::notify_iexamine_popup( "iexamine::vending_cant_afford", msg );
+                ccb::legacy_frontends::menus::notify_popup(
+                    "iexamine::vending_cant_afford", msg, 0, true );
                 continue;
             }
 
@@ -2579,7 +2589,7 @@ void game::display_scent()
         int div = 0;
         const std::string prompt_msg = _( "Set scent map sensitivity to?" );
         const std::optional<int> chosen_div =
-            ccb::legacy_frontends::menus::prompt_gameplay_query_int(
+            ccb::legacy_frontends::menus::prompt_query_int(
                 "game::display_scent", prompt_msg, false );
         if( !chosen_div || *chosen_div != 0 ) {
             return;
@@ -2592,6 +2602,6 @@ void game::display_scent()
         add_draw_callback( scent_cb );
 
         ui_manager::redraw();
-        ccb::legacy_frontends::menus::wait_gameplay_any_key();
+        ccb::legacy_frontends::menus::wait_any_key();
     }
 }

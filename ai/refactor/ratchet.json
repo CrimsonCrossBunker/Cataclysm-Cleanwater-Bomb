@@ -111,7 +111,8 @@
         "vehicle.h": 172,
         "npc.h": 175
       },
-      "domains_lua_platform_includes": 289
+      "domains_lua_platform_includes": 289,
+      "u4_post_inversion_baseline": 1136
     }
   },
   "phase_thresholds": {

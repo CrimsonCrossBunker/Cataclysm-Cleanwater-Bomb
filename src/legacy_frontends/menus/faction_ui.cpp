@@ -1,5 +1,6 @@
 #include "legacy_frontends/menus/faction_ui.h"
-#include "legacy_frontends/menus/dialogue_prompts.h"
+#include "legacy_frontends/frontend_lifecycle.h"
+#include "legacy_frontends/menus/legacy_prompt_helpers.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -67,7 +68,7 @@ namespace ccb::legacy_frontends::menus
 
 void show_dialogue_npc_om_path( npc &p )
 {
-    if( is_dialogue_prompt_headless() ) {
+    if( is_prompt_headless() ) {
         return;
     }
     g->follower_path_to_show = &p; // Necessary for overmap display in tiles version...

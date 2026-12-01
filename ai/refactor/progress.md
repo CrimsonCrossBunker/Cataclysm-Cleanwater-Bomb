@@ -591,3 +591,15 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - `G1`: `4671 -> 4547` (`-124`), `G2`: `962 -> 955` (`-7`), `G3`: `453 -> 449` (`-4`), `G4`: `4877 -> 4875` (`-2`)
   - `T1`: `680 -> 678` (`-2`), `T2`: `511 -> 508` (`-3`), `F1`: `136 -> 135` (`-1`), `F2`: `460 -> 459` (`-1`)
   - `S1`: `1181 -> 1180` (`-1`), `H1_total`: `1199 -> 1195` (`-4`), `R1`: `0`
+
+### [R4.H-B7d] Consolidate legacy prompt wrappers, delete 16 obsolete `*_prompts.{h,cpp}`, record link-probe inventory, lock `u4_post_inversion_baseline` (WP4.H Step B Complete)
+- **Capability Advanced (§0.0)**:
+  - **Capability 1 (Engine Independence) & Capability 2 (Non-Blocking Rules — Transitional Pure-Data Prompt Ports)**: Eliminated all 16 transitional `src/legacy_frontends/menus/{combat,crafting,dialogue,gameplay,iexamine,item,movement,mp}_prompts.{h,cpp}` wrapper files (`3,901` lines) and replaced them with one minimal shared frontend lifecycle header (`src/legacy_frontends/frontend_lifecycle.h`) plus unified legacy UI prompt helpers (`src/legacy_frontends/menus/legacy_prompt_helpers.{h,cpp}`, `legacy_prompt_dialogs.cpp`) operating directly on L1 `ccb::sim::prompts::PromptMenuConfig` / `PromptMenuOption` / `PromptTextInputConfig` (net `~2,700` lines of redundant boilerplate deleted). Recorded the complete §4.9 #5 standalone link-probe inventory (`ai/refactor/sim-link-probe-wp4h.json`: `missing=123`, down from `573`, with `0` `legacy_frontends` and `0` `external_ui_lib` symbols — only `110` `upper_scripting`/`WP5.6` and `13` `upper_session`/`WP6.4 / WP7.1`) and locked `u4_post_inversion_baseline = 1136` via `--record-u4-post-inversion-baseline --update-ratchet`, formally completing **WP4.H Step B**.
+  - **How Demonstrated**: Dev `./cataclysm` built and linked cleanly; `13/13` `TILES=1 SOUND=1 PCH=0` spot-builds exited `0`; `tests/standalone` `ctest` passed `21/21` (`1.65s`); `tools/dev_mcp/smoke_e2e.py` passed `18/18` (0 errors); `tools/dev_mcp/scenario_regression.py --verify-determinism` passed `8/8 x 2` (`CROSS-RUN DETERMINISM CHECK PASSED`); `tools/test_android_activity_interrupt.py` passed `1/1`; `check_project_metadata.py`, `check_arch_boundaries.py --check --strict-target` (`0/0`), `check_ui_blocking.py --check` (`0` errors), `check_rename_evasion.py --wp-base aa2034e0086` (`R1=0`), `check_sim_link_wall.py --obj-dir build/obj-dev --link-probe --write-probe-inventory ai/refactor/sim-link-probe-wp4h.json`, and SOLO `check_refactor_completion.py --wp --record-u4-post-inversion-baseline --update-ratchet` all PASSED (`33/33`).
+- **Metrics (New Caliber — WP4.H Step B exit)**:
+  - `U1`: `0`, `U2`: `0`, `U3`: `0`, `U5`: `0`
+  - `U4`: `1136` (**locked as `u4_post_inversion_baseline = 1136`**)
+  - `V1`: `172` (record-only)
+  - `B0`: `5` (`link-probe missing = 123`: `0` `legacy_frontends`, `0` `external_ui_lib`, `110` `upper_scripting`, `13` `upper_session`)
+  - `G1`: `4547`, `G2`: `955`, `G3`: `449`, `G4`: `4875`
+  - `T1`: `678`, `T2`: `508`, `F1`: `135`, `F2`: `459`, `S1`: `1180`, `H1_total`: `1195`, `R1`: `0`, `Overall: PASSED`.

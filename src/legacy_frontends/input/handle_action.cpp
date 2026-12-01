@@ -30,7 +30,7 @@
 #include "gamemode.h"
 #include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/tileset_bridge.h"
 #include "level_cache.h"
 #include "legacy_frontends/game_windows.h"

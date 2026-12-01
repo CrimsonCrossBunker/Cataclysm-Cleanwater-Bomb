@@ -5,29 +5,22 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
 #include "action.h"
+#include "character.h"
 #include "color.h"
 #include "coordinates.h"
+#include "crafting_gui.h"
 #include "item_location.h"
-#include "legacy_frontends/menus/combat_prompts.h"
-#include "legacy_frontends/menus/crafting_prompts.h"
-#include "legacy_frontends/menus/dialogue_prompts.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
-#include "legacy_frontends/menus/iexamine_prompts.h"
-#include "legacy_frontends/menus/item_prompts.h"
-#include "legacy_frontends/menus/movement_prompts.h"
-#include "legacy_frontends/menus/mp_prompts.h"
+#include "legacy_frontends/frontend_lifecycle.h"
+#include "legacy_frontends/menus/legacy_prompt_helpers.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/output_ui.h"
+#include "output.h"
 #include "sim/prompts/prompt_port_registry.h"
 #include "type_id.h"
-
-namespace iexamine
-{
-void vending( Character &you, const tripoint_bub_ms &examp );
-} // namespace iexamine
 
 namespace ccb::legacy_frontends::menus
 {
@@ -77,53 +70,23 @@ std::vector<tripoint_bub_ms> to_bub_vec( const std::vector<world_coord> &pts )
     return out;
 }
 
-template<typename TargetOpt, typename Fn>
-std::vector<TargetOpt> map_options(
-    const std::vector<sp::PromptMenuOption> &src, Fn &&convert )
-{
-    std::vector<TargetOpt> out;
-    out.reserve( src.size() );
-    for( const sp::PromptMenuOption &opt : src ) {
-        out.push_back( convert( opt ) );
-    }
-    return out;
-}
-
 class LegacyCombatPromptPort final : public sp::ICombatPromptPort
 {
     public:
         bool confirm_combat_yn( const char *source, const std::string &msg ) override {
-            return menus::confirm_combat_yn( source, msg );
+            return menus::confirm_yn( source, msg );
         }
         void notify_combat_popup( const char *source, const std::string &msg ) override {
-            menus::notify_combat_popup( source, msg );
+            menus::notify_popup( source, msg, 0, /*headless_add_msg=*/true );
         }
         int choose_combat_menu( const char *source, const sp::PromptMenuConfig &config,
                                 const std::vector<sp::PromptMenuOption> &options ) override {
-            combat_menu_config cfg;
-            cfg.title = config.title;
-            cfg.text = config.text;
-            cfg.allow_cancel = config.allow_cancel;
-            cfg.initial_selected = config.initial_selected;
-            const std::vector<combat_menu_option> legacy_opts =
-            map_options<combat_menu_option>( options, []( const sp::PromptMenuOption & opt ) {
-                combat_menu_option dst;
-                dst.retval = opt.retval;
-                dst.id = opt.id;
-                dst.label = opt.label;
-                dst.enabled = opt.enabled;
-                dst.hotkey = opt.hotkey;
-                dst.is_header = opt.is_header;
-                dst.highlight_green = opt.highlight_green;
-                dst.action_hotkey = opt.action_hotkey;
-                return dst;
-            } );
-            return menus::choose_combat_menu( source, cfg, legacy_opts );
+            return menus::choose_menu( source, config, options );
         }
         int choose_combat_label( const char *source, const std::string &title,
                                  const std::vector<std::string> &labels,
                                  const bool allow_cancel ) override {
-            return menus::choose_combat_label( source, title, labels, allow_cancel );
+            return menus::choose_label( source, title, labels, {}, allow_cancel );
         }
         std::string prompt_combat_filter_text(
             const char *source, const int width, const std::string &default_val,
@@ -139,7 +102,7 @@ class LegacyCombatPromptPort final : public sp::ICombatPromptPort
             menus::open_debug_mode_menu();
         }
         void redraw_combat_ui() override {
-            menus::redraw_combat_ui();
+            ui_manager::redraw();
         }
 };
 
@@ -147,21 +110,15 @@ class LegacyMovementPromptPort final : public sp::IMovementPromptPort
 {
     public:
         bool confirm_movement_yn( const char *source, const std::string &msg ) override {
-            return menus::confirm_movement_yn( source, msg );
+            return menus::confirm_yn( source, msg );
         }
         bool confirm_water_affect_items( const sp::WaterAffectPromptData &data ) override {
-            water_affect_prompt_data legacy_data;
-            legacy_data.dissolved = data.dissolved;
-            legacy_data.destroyed = data.destroyed;
-            legacy_data.wet = data.wet;
-            return menus::confirm_water_affect_items( legacy_data );
+            return menus::confirm_water_affect_items( data );
         }
         bool confirm_non_hostile_melee(
             const sp::NonHostileMeleePrompt &prompt,
             const std::function<bool()> &still_distracted ) override {
-            non_hostile_melee_prompt legacy_prompt;
-            legacy_prompt.critter_name = prompt.critter_name;
-            return menus::confirm_non_hostile_melee( legacy_prompt, still_distracted );
+            return menus::confirm_non_hostile_melee( prompt, still_distracted );
         }
         std::optional<bool> query_reprogram_manhack_menu(
             const std::string &title, const std::string &opt_label ) override {
@@ -180,34 +137,8 @@ class LegacyMovementPromptPort final : public sp::IMovementPromptPort
             const std::function<bool( const std::string & )> &char_confirm,
             const std::function<bool()> &resolve_unwield,
             sp::VerticalPromptDecision &out_decision ) override {
-            std::vector<vertical_prompt_option_view> legacy_opts;
-            legacy_opts.reserve( options.size() );
-            for( const sp::VerticalPromptOptionView &opt : options ) {
-                vertical_prompt_option_view dst;
-                dst.label = opt.label;
-                dst.confirmation = opt.confirmation;
-                dst.enabled = opt.enabled;
-                dst.one_way = opt.one_way;
-                dst.unwield = opt.unwield;
-                dst.blocker = opt.blocker;
-                dst.danger = opt.danger;
-                dst.detach_vine = opt.detach_vine;
-                dst.drag = opt.drag;
-                legacy_opts.push_back( std::move( dst ) );
-            }
-            vertical_prompt_decision legacy_decision;
-            if( !menus::query_vertical_move_options(
-                    title, legacy_opts, unchanged, char_confirm, resolve_unwield,
-                    legacy_decision ) ) {
-                return false;
-            }
-            out_decision.selected_index = legacy_decision.selected_index;
-            out_decision.allow_one_way = legacy_decision.allow_one_way;
-            out_decision.allow_blocker = legacy_decision.allow_blocker;
-            out_decision.allow_danger = legacy_decision.allow_danger;
-            out_decision.detach_vine = legacy_decision.detach_vine;
-            out_decision.drag_direction = from_opt_coord( legacy_decision.drag_direction );
-            return true;
+            return menus::query_vertical_move_options(
+                       title, options, unchanged, char_confirm, resolve_unwield, out_decision );
         }
         std::optional<world_coord> prompt_push_direction( const std::string &msg ) override {
             return from_opt_coord( menus::prompt_push_direction( msg ) );
@@ -225,51 +156,29 @@ class LegacyCraftingPromptPort final : public sp::ICraftingPromptPort
 {
     public:
         bool confirm_crafting_yn( const char *source, const std::string &msg ) override {
-            return menus::confirm_crafting_yn( source, msg );
+            return menus::confirm_yn( source, msg );
         }
         void notify_crafting_popup(
             const char *source, const std::string &msg, const bool pf_none ) override {
-            menus::notify_crafting_popup( source, msg, pf_none );
+            menus::notify_popup( source, msg, pf_none ? static_cast<int>( PF_NONE ) : 0,
+                                 /*headless_add_msg=*/true );
         }
         int choose_crafting_menu(
             const char *source, const sp::PromptMenuConfig &config,
             const std::vector<sp::PromptMenuOption> &options ) override {
-            crafting_menu_config cfg;
-            cfg.title = config.title;
-            cfg.text = config.text;
-            cfg.allow_cancel = config.allow_cancel;
-            cfg.desc_enabled = config.desc_enabled;
-            cfg.initial_selected = config.initial_selected;
-            const std::vector<crafting_menu_option> legacy_opts =
-            map_options<crafting_menu_option>( options, []( const sp::PromptMenuOption & opt ) {
-                crafting_menu_option dst;
-                dst.retval = opt.retval;
-                dst.id = opt.id;
-                dst.label = opt.label;
-                dst.enabled = opt.enabled;
-                dst.hotkey = opt.hotkey;
-                dst.desc = opt.desc;
-                dst.col2 = opt.col2;
-                dst.color = opt.accent == sp::EntryAccentColor::magenta
-                            ? crafting_entry_color::magenta
-                            : crafting_entry_color::none;
-                dst.action_hotkey = opt.action_hotkey;
-                dst.use_empty_input_event = opt.use_empty_input_event;
-                return dst;
-            } );
-            return menus::choose_crafting_menu( source, cfg, legacy_opts );
+            return menus::choose_menu( source, config, options );
         }
         std::optional<std::string> prompt_crafting_text(
             const char *source, const sp::PromptTextInputConfig &config ) override {
-            return menus::prompt_crafting_text_imgui(
+            return menus::prompt_text_imgui(
                        source, config.width, config.default_value, config.label,
                        config.description, config.identifier );
         }
         const recipe *select_camp_crafting_recipe(
             int &batch_size_out, Character *crafter,
             temp_crafting_inventory *inventory_override ) override {
-            return menus::select_camp_crafting_recipe(
-                       batch_size_out, crafter, inventory_override );
+            return select_crafter_and_crafting_recipe(
+                       batch_size_out, recipe_id(), crafter, "", true, inventory_override ).second;
         }
         std::pair<Character *, const recipe *> select_crafting_recipe_by_id(
             int &batch_size_out, const std::string &goto_recipe_id,
@@ -277,99 +186,64 @@ class LegacyCraftingPromptPort final : public sp::ICraftingPromptPort
             const recipe_id target = goto_recipe_id.empty()
                                      ? recipe_id()
                                      : recipe_id( goto_recipe_id );
-            return menus::select_crafting_recipe(
+            return select_crafter_and_crafting_recipe(
                        batch_size_out, target, crafter, filterstring );
         }
-};
-
-class LegacyItemBannerHandle final : public sp::IScopedBannerHandle
-{
-    public:
-        explicit LegacyItemBannerHandle( const std::string &initial_msg ) :
-            banner_( initial_msg ) {}
-
-        void set_message( const std::string &msg ) override {
-            banner_.set_message( msg );
-        }
-
-    private:
-        scoped_item_banner banner_;
 };
 
 class LegacyItemPromptPort final : public sp::IItemPromptPort
 {
     public:
         bool confirm_item_yn( const char *source, const std::string &msg ) override {
-            return menus::confirm_item_yn( source, msg );
+            return menus::confirm_yn( source, msg );
         }
         bool confirm_actor_item_yn(
             const Character &actor, const char *source, const std::string &msg ) override {
-            return menus::confirm_actor_item_yn( actor, source, msg );
+            return !actor.capabilities().requires_prompts || menus::confirm_yn( source, msg );
         }
         bool confirm_actor_yn_or_decline(
             const Character &actor, const char *source, const std::string &msg ) override {
-            return menus::confirm_actor_yn_or_decline( actor, source, msg );
+            return actor.capabilities().requires_prompts && menus::confirm_yn( source, msg );
         }
         bool notify_item_popup(
             const char *source, const std::string &msg, const bool get_key ) override {
-            return menus::notify_item_popup_or_headless( source, msg, get_key );
+            return menus::notify_popup( source, msg,
+                                        get_key ? static_cast<int>( PF_GET_KEY ) : 0 );
         }
         int choose_item_menu(
             const char *source, const sp::PromptMenuConfig &config,
             const std::vector<sp::PromptMenuOption> &options ) override {
-            item_menu_config cfg;
-            cfg.title = config.title;
-            cfg.desc = config.text;
-            cfg.allow_cancel = config.allow_cancel;
-            cfg.desc_enabled = config.desc_enabled;
-            cfg.allow_disabled = config.allow_disabled;
-            cfg.hilight_disabled = config.hilight_disabled;
-            cfg.initial_selected = config.initial_selected;
-            const std::vector<item_menu_option> legacy_opts =
-            map_options<item_menu_option>( options, []( const sp::PromptMenuOption & opt ) {
-                item_menu_option dst;
-                dst.retval = opt.retval;
-                dst.id = opt.id;
-                dst.label = opt.label;
-                dst.enabled = opt.enabled;
-                dst.hotkey = opt.hotkey;
-                dst.desc = opt.desc;
-                dst.ctxt = opt.ctxt;
-                dst.col2 = opt.col2;
-                return dst;
-            } );
-            return menus::choose_item_menu( source, cfg, legacy_opts );
+            return menus::choose_menu(
+                       source, config, options, nullptr, nullptr, nullptr,
+                       /*redraw_before=*/false, /*validate_headless_choice=*/false );
         }
         int choose_item_label(
             const char *source, const std::string &title,
             const std::vector<std::string> &labels, const bool allow_cancel ) override {
-            return menus::choose_item_label( source, title, labels, allow_cancel );
+            std::vector<sp::PromptMenuOption> options;
+            options.reserve( labels.size() );
+            for( std::size_t i = 0; i < labels.size(); ++i ) {
+                options.emplace_back( static_cast<int>( i ), std::to_string( i ), labels[i], true );
+            }
+            sp::PromptMenuConfig cfg;
+            cfg.title = title;
+            cfg.allow_cancel = allow_cancel;
+            return menus::choose_menu(
+                       source, cfg, options, nullptr, nullptr, nullptr,
+                       /*redraw_before=*/false, /*validate_headless_choice=*/false );
         }
         int choose_item_at_points(
             const char *source, const std::string &title,
             const std::vector<std::string> &labels,
             const std::vector<world_coord> &locations ) override {
-            return menus::choose_item_at_points(
-                       source, title, labels, to_bub_vec( locations ) );
+            return menus::choose_point_menu(
+                       source, title, labels, to_bub_vec( locations ), /*set_menu_text=*/true );
         }
         int choose_spellbook_spell(
             const char *source, const std::string &title,
             const std::vector<std::string> &spell_ids,
             const std::vector<sp::PromptMenuOption> &options ) override {
-            const std::vector<item_menu_option> legacy_opts =
-            map_options<item_menu_option>( options, []( const sp::PromptMenuOption & opt ) {
-                item_menu_option dst;
-                dst.retval = opt.retval;
-                dst.id = opt.id;
-                dst.label = opt.label;
-                dst.enabled = opt.enabled;
-                dst.hotkey = opt.hotkey;
-                dst.desc = opt.desc;
-                dst.ctxt = opt.ctxt;
-                dst.col2 = opt.col2;
-                return dst;
-            } );
-            return menus::choose_spellbook_spell( source, title, spell_ids, legacy_opts );
+            return menus::choose_spellbook_spell( source, title, spell_ids, options );
         }
         void browse_item_descriptions(
             const char *menu_source, const char *desc_source, const std::string &title,
@@ -381,21 +255,22 @@ class LegacyItemPromptPort final : public sp::IItemPromptPort
         std::optional<int> prompt_item_int(
             const char *source, const std::string &title, const int width,
             const int default_val, const std::string &desc ) override {
-            return menus::prompt_item_int( source, title, width, default_val, desc );
+            return menus::prompt_int( source, title, default_val, width, desc,
+                                      /*round_headless=*/true );
         }
         std::optional<int> prompt_item_query_int(
             const char *source, const std::string &title, const bool force ) override {
-            return menus::prompt_item_query_int( source, title, force );
+            return menus::prompt_query_int( source, title, force, 0 );
         }
         std::optional<std::string> prompt_item_string(
             const char *source, const sp::PromptTextInputConfig &config ) override {
-            return menus::prompt_item_string(
-                       source, config.title, config.default_value, config.max_length,
-                       config.description, config.identifier, config.only_digits );
+            sp::PromptTextInputConfig cfg = config;
+            cfg.prefer_imgui = false;
+            return menus::prompt_text( source, cfg );
         }
         std::optional<std::string> prompt_item_text(
             const char *source, const sp::PromptTextInputConfig &config ) override {
-            return menus::prompt_item_text_imgui(
+            return menus::prompt_text_imgui(
                        source, config.width, config.default_value, config.label,
                        config.description, config.identifier );
         }
@@ -410,7 +285,7 @@ class LegacyItemPromptPort final : public sp::IItemPromptPort
         }
         std::unique_ptr<sp::IScopedBannerHandle> make_item_banner(
             const std::string &initial_msg ) override {
-            return std::make_unique<LegacyItemBannerHandle>( initial_msg );
+            return menus::make_legacy_item_banner( initial_msg );
         }
         bool is_inventory_key_bound_for_avatar( const char ch ) override {
             return menus::is_inventory_key_bound_for_avatar( ch );
@@ -481,55 +356,37 @@ class LegacyIexaminePromptPort final : public sp::IIexaminePromptPort
 {
     public:
         bool confirm_iexamine_yn( const char *source, const std::string &msg ) override {
-            return menus::confirm_iexamine_yn( source, msg );
+            return menus::confirm_yn( source, msg );
         }
         void notify_iexamine_popup(
             const char *source, const std::string &msg, const bool pf_none,
             const bool warning ) override {
-            menus::notify_iexamine_popup( source, msg, pf_none, warning );
+            menus::notify_popup( source, msg, pf_none ? static_cast<int>( PF_NONE ) : 0,
+                                 /*headless_add_msg=*/true, /*headless_warning=*/warning );
         }
         int choose_iexamine_menu(
             const char *source, const sp::PromptMenuConfig &config,
             const std::vector<sp::PromptMenuOption> &options,
             int *const out_selected ) override {
-            iexamine_menu_config cfg;
-            cfg.title = config.title;
-            cfg.text = config.text;
-            cfg.allow_cancel = config.allow_cancel;
-            cfg.desc_enabled = config.desc_enabled;
-            cfg.initial_selected = config.initial_selected;
-            cfg.points = to_bub_vec( config.points );
-            const std::vector<iexamine_menu_option> legacy_opts =
-            map_options<iexamine_menu_option>( options, []( const sp::PromptMenuOption & opt ) {
-                iexamine_menu_option dst;
-                dst.retval = opt.retval;
-                dst.id = opt.id;
-                dst.label = opt.label;
-                dst.enabled = opt.enabled;
-                dst.hotkey = opt.hotkey;
-                dst.desc = opt.desc;
-                dst.col2 = opt.col2;
-                dst.use_empty_input_event = opt.use_empty_input_event;
-                return dst;
-            } );
-            return menus::choose_iexamine_menu( source, cfg, legacy_opts, out_selected );
+            return menus::choose_menu( source, config, options, out_selected );
         }
         int choose_iexamine_label(
             const char *source, const std::string &title,
             const std::vector<std::string> &labels,
             const std::vector<std::string> &ids ) override {
-            return menus::choose_iexamine_label( source, title, labels, ids );
+            return menus::choose_label( source, title, labels, ids, /*allow_cancel=*/true );
         }
         std::optional<int> prompt_iexamine_query_int(
             const char *source, const std::string &prompt, const int default_val,
             const bool force ) override {
-            return menus::prompt_iexamine_query_int( source, prompt, default_val, force );
+            return menus::prompt_query_int( source, prompt, force, default_val,
+                                            /*clamp_non_negative=*/true );
         }
         std::optional<std::string> prompt_iexamine_text(
             const char *source, const sp::PromptTextInputConfig &config ) override {
-            return menus::prompt_iexamine_text_imgui(
+            return menus::prompt_text_imgui(
                        source, config.width, config.default_value, config.label,
-                       config.identifier );
+                       std::string(), config.identifier );
         }
         void pick_mortar_projectile_into(
             Character &you,
@@ -552,46 +409,23 @@ class LegacyDialoguePromptPort final : public sp::IDialoguePromptPort
 {
     public:
         bool confirm_dialogue_yn( const char *source, const std::string &msg ) override {
-            return menus::confirm_dialogue_yn( source, msg );
+            return menus::confirm_yn( source, msg );
         }
         void notify_dialogue_popup(
             const char *source, const std::string &msg, const int flags ) override {
-            menus::notify_dialogue_popup( source, msg, flags );
+            menus::notify_popup( source, msg, flags );
         }
         int choose_dialogue_menu(
             const char *source, const sp::PromptMenuConfig &config,
             const std::vector<sp::PromptMenuOption> &options,
             int *const out_selected, int *const out_fselected ) override {
-            dialogue_menu_config cfg;
-            cfg.title = config.title;
-            cfg.text = config.text;
-            cfg.footer_text = config.footer_text;
-            cfg.allow_cancel = config.allow_cancel;
-            cfg.allow_anykey = config.allow_anykey;
-            cfg.desc_enabled = config.desc_enabled;
-            cfg.hilight_disabled = config.hilight_disabled;
-            cfg.initial_selected = config.initial_selected;
-            cfg.points = to_bub_vec( config.points );
-            const std::vector<dialogue_menu_option> legacy_opts =
-            map_options<dialogue_menu_option>( options, []( const sp::PromptMenuOption & opt ) {
-                dialogue_menu_option dst;
-                dst.retval = opt.retval;
-                dst.id = opt.id;
-                dst.label = opt.label;
-                dst.enabled = opt.enabled;
-                dst.hotkey = opt.hotkey;
-                dst.desc = opt.desc;
-                dst.col2 = opt.col2;
-                return dst;
-            } );
-            return menus::choose_dialogue_menu(
-                       source, cfg, legacy_opts, out_selected, out_fselected );
+            return menus::choose_menu( source, config, options, out_selected, out_fselected );
         }
         std::optional<std::string> prompt_dialogue_text(
             const char *source, const sp::PromptTextInputConfig &config ) override {
-            return menus::prompt_dialogue_text_imgui(
+            return menus::prompt_text_imgui(
                        source, config.width, config.default_value, config.label,
-                       config.description, config.identifier, config.draw_border );
+                       config.description, config.identifier );
         }
         void show_dialogue_static_popup(
             const std::string &message, const bool on_top ) override {
@@ -620,49 +454,20 @@ class LegacyDialoguePromptPort final : public sp::IDialoguePromptPort
             menus::show_dialogue_npc_om_path( p );
         }
         bool confirm_mp_yn( const char *source, const std::string &msg ) override {
-            return menus::confirm_mp_yn( source, msg );
+            return menus::confirm_yn( source, msg );
         }
         void notify_mp_popup( const char *source, const std::string &msg ) override {
-            menus::notify_mp_popup( source, msg );
+            menus::notify_popup( source, msg );
         }
         int choose_mp_menu(
             const char *source, const sp::PromptMenuConfig &config,
             const std::vector<sp::PromptMenuOption> &options,
             int *const out_selected ) override {
-            mp_menu_config cfg;
-            cfg.title = config.title;
-            cfg.text = config.text;
-            cfg.allow_cancel = config.allow_cancel;
-            cfg.desc_enabled = config.desc_enabled;
-            cfg.initial_selected = config.initial_selected;
-            const std::vector<mp_menu_option> legacy_opts =
-            map_options<mp_menu_option>( options, []( const sp::PromptMenuOption & opt ) {
-                mp_menu_option dst;
-                dst.retval = opt.retval;
-                dst.id = opt.id;
-                dst.label = opt.label;
-                dst.enabled = opt.enabled;
-                dst.hotkey = opt.hotkey;
-                dst.desc = opt.desc;
-                return dst;
-            } );
-            return menus::choose_mp_menu( source, cfg, legacy_opts, out_selected );
+            return menus::choose_menu( source, config, options, out_selected );
         }
         std::optional<std::string> prompt_mp_text(
             const char *source, const sp::PromptTextInputConfig &config ) override {
-            if( config.prefer_imgui ) {
-                return menus::prompt_mp_text_imgui(
-                           source, config.width, config.title,
-                           config.default_value, config.description );
-            }
-            mp_text_input_config cfg;
-            cfg.title = config.title;
-            cfg.description = config.description;
-            cfg.text = config.default_value;
-            cfg.width = config.width;
-            cfg.max_length = config.max_length;
-            cfg.only_digits = config.only_digits;
-            return menus::prompt_mp_text( source, cfg );
+            return menus::prompt_text( source, config );
         }
         sp::MpDialoguePromptResult prompt_mp_dialogue_choice(
             const bool is_computer,
@@ -672,24 +477,9 @@ class LegacyDialoguePromptPort final : public sp::IDialoguePromptPort
             const std::vector<sp::MpDialoguePromptOption> &options,
             const std::function<bool()> &is_actor_dead,
             const std::function<bool( std::size_t )> &confirm_option_risk ) override {
-            std::vector<mp_dialogue_prompt_option> legacy_opts;
-            legacy_opts.reserve( options.size() );
-            for( const sp::MpDialoguePromptOption &opt : options ) {
-                mp_dialogue_prompt_option dst;
-                dst.text = opt.text;
-                dst.color = opt.color;
-                dst.selectable = opt.selectable;
-                dst.quit_candidate = opt.quit_candidate;
-                legacy_opts.push_back( std::move( dst ) );
-            }
-            const mp_dialogue_prompt_result res = menus::run_active_mp_dialogue_prompt_ui(
-                    is_computer, is_not_conversation, remote_name, speaker_name,
-                    legacy_opts, is_actor_dead, confirm_option_risk );
-            sp::MpDialoguePromptResult out;
-            out.cancelled = res.cancelled;
-            out.selected_index = res.selected_index;
-            out.special_action = res.special_action;
-            return out;
+            return menus::run_active_mp_dialogue_prompt_ui(
+                       is_computer, is_not_conversation, remote_name, speaker_name,
+                       options, is_actor_dead, confirm_option_risk );
         }
         void pick_dialogue_map_item_into(
             Character &guy,
@@ -724,142 +514,74 @@ class LegacyDialoguePromptPort final : public sp::IDialoguePromptPort
         }
 };
 
-class LegacyStatusPopupHandle final : public sp::IScopedStatusPopupHandle
-{
-    public:
-        void update( const std::string &msg, const bool pump_events ) override {
-            popup_.update( msg, pump_events );
-        }
-
-    private:
-        scoped_gameplay_status_popup popup_;
-};
-
-template<typename GuardT>
-class LegacyUiGuardHandle final : public sp::IScopedUiGuardHandle
-{
-    public:
-        explicit LegacyUiGuardHandle( const std::string &msg ) :
-            guard_( msg ) {}
-
-    private:
-        GuardT guard_;
-};
-
-gameplay_menu_config to_gameplay_config( const sp::PromptMenuConfig &config )
-{
-    gameplay_menu_config cfg;
-    cfg.title = config.title;
-    cfg.text = config.text;
-    cfg.input_category = config.input_category;
-    cfg.allow_cancel = config.allow_cancel;
-    cfg.allow_anykey = config.allow_anykey;
-    cfg.desc_enabled = config.desc_enabled;
-    cfg.hilight_disabled = config.hilight_disabled;
-    cfg.initial_selected = config.initial_selected;
-    return cfg;
-}
-
-std::vector<gameplay_menu_option> to_gameplay_options(
-    const std::vector<sp::PromptMenuOption> &options )
-{
-    return map_options<gameplay_menu_option>( options, []( const sp::PromptMenuOption & opt ) {
-        gameplay_menu_option dst;
-        dst.retval = opt.retval;
-        dst.id = opt.id;
-        dst.label = opt.label;
-        dst.enabled = opt.enabled;
-        dst.hotkey = opt.hotkey;
-        dst.desc = opt.desc;
-        dst.col2 = opt.col2;
-        dst.use_empty_input_event = opt.use_empty_input_event;
-        dst.header_yellow = opt.header_yellow;
-        dst.binding = opt.binding;
-        return dst;
-    } );
-}
-
 class LegacyGameplayPromptPort final : public sp::IGameplayPromptPort
 {
     public:
         bool confirm_gameplay_yn( const char *source, const std::string &msg ) override {
-            return menus::confirm_gameplay_yn( source, msg );
+            return menus::confirm_yn( source, msg );
         }
         int confirm_gameplay_ynq( const char *source, const std::string &msg ) override {
-            return menus::confirm_gameplay_ynq( source, msg );
+            return menus::confirm_ynq( source, msg );
         }
         bool notify_gameplay_popup(
             const char *source, const std::string &msg, const int flags ) override {
-            return menus::notify_gameplay_popup( source, msg, flags );
+            return menus::notify_popup( source, msg, flags );
         }
         bool notify_gameplay_popup_getkey(
             const char *source, const std::string &msg ) override {
-            return menus::notify_gameplay_popup_getkey( source, msg );
+            return menus::notify_popup( source, msg, static_cast<int>( PF_GET_KEY ) );
         }
         bool notify_gameplay_popup_ontop(
             const char *source, const std::string &msg ) override {
-            return menus::notify_gameplay_popup_ontop( source, msg );
+            return menus::notify_popup( source, msg, static_cast<int>( PF_ON_TOP ) );
         }
         int choose_gameplay_menu(
             const char *source, const sp::PromptMenuConfig &config,
             const std::vector<sp::PromptMenuOption> &options,
             int *const out_selected, std::string *const out_ret_act ) override {
-            return menus::choose_gameplay_menu(
-                       source, to_gameplay_config( config ), to_gameplay_options( options ),
-                       out_selected, out_ret_act );
+            return menus::choose_menu( source, config, options, out_selected, nullptr,
+                                       out_ret_act, /*redraw_before=*/true );
         }
         int choose_gameplay_label(
             const char *source, const std::string &title,
             const std::vector<std::string> &labels, const std::vector<std::string> &ids,
             const bool allow_cancel ) override {
-            return menus::choose_gameplay_label( source, title, labels, ids, allow_cancel );
+            return menus::choose_label( source, title, labels, ids, allow_cancel,
+                                        /*set_both_title_and_text=*/true );
         }
         int choose_gameplay_point_menu(
             const char *source, const std::string &title,
             const std::vector<std::string> &labels,
             const std::vector<world_coord> &locations ) override {
-            return menus::choose_gameplay_point_menu(
-                       source, title, labels, to_bub_vec( locations ) );
+            return menus::choose_point_menu( source, title, labels, to_bub_vec( locations ) );
         }
         int choose_gameplay_point_menu(
             const char *source, const sp::PromptMenuConfig &config,
             const std::vector<sp::PromptMenuOption> &options,
             const std::vector<world_coord> &locations ) override {
-            return menus::choose_gameplay_point_menu(
-                       source, to_gameplay_config( config ), to_gameplay_options( options ),
-                       to_bub_vec( locations ) );
+            return menus::choose_point_menu( source, config, options, to_bub_vec( locations ) );
         }
         std::optional<int> prompt_gameplay_int(
             const char *source, const std::string &title, const int default_val,
             const int width, const std::string &desc ) override {
-            return menus::prompt_gameplay_int( source, title, default_val, width, desc );
+            return menus::prompt_int( source, title, default_val, width, desc );
         }
         std::optional<int> prompt_gameplay_int_labeled(
             const char *source, const int width, const int default_val,
             const std::string &label, const std::string &desc ) override {
-            return menus::prompt_gameplay_int_labeled(
-                       source, width, default_val, label, desc );
+            return menus::prompt_int_labeled( source, width, default_val, label, desc );
         }
         std::optional<int> prompt_gameplay_query_int(
             const char *source, const std::string &msg, const bool show_default,
             const int default_val ) override {
-            return menus::prompt_gameplay_query_int(
-                       source, msg, show_default, default_val );
+            return menus::prompt_query_int( source, msg, show_default, default_val );
         }
         std::optional<std::string> prompt_gameplay_text(
             const char *source, const sp::PromptTextInputConfig &config ) override {
-            if( config.prefer_imgui ) {
-                return menus::prompt_gameplay_text_imgui(
-                           source, config.width, config.default_value, config.label,
-                           config.description, config.identifier, config.max_length,
-                           config.only_digits, config.desc_monofont );
-            }
-            return menus::prompt_gameplay_text(
-                       source, config.title, config.default_value, config.width,
-                       config.description, config.max_length, config.only_digits );
+            return menus::prompt_text( source, config );
         }
         int prompt_gameplay_getkey( const char *source, const std::string &msg ) override {
-            return menus::prompt_gameplay_getkey( source, msg );
+            return menus::prompt_getkey( source, msg );
         }
         int prompt_terminal_ynq(
             const char *source, const std::string &formatted_text,
@@ -878,7 +600,7 @@ class LegacyGameplayPromptPort final : public sp::IGameplayPromptPort
             return from_opt_coord( menus::prompt_gameplay_omt_point( message, z_level ) );
         }
         void wait_gameplay_any_key() override {
-            menus::wait_gameplay_any_key();
+            menus::wait_any_key();
         }
         std::string prompt_cancel_activity_or_ignore(
             const std::string &text, const std::string &stop_phrase ) override {
@@ -903,13 +625,13 @@ class LegacyGameplayPromptPort final : public sp::IGameplayPromptPort
             menus::copy_text_to_clipboard( text );
         }
         void redraw_gameplay_ui() override {
-            menus::redraw_gameplay_ui();
+            ui_manager::redraw();
         }
         void redraw_invalidated_gameplay_ui() override {
-            menus::redraw_invalidated_gameplay_ui();
+            ui_manager::redraw_invalidated();
         }
         int gameplay_ui_stack_depth() override {
-            return menus::gameplay_ui_stack_depth();
+            return static_cast<int>( ui_adaptor::ui_stack_size() );
         }
         void show_messages_dialog_view(
             const std::vector<sp::GameplayMessageView> &history_newest_first,
@@ -937,15 +659,15 @@ class LegacyGameplayPromptPort final : public sp::IGameplayPromptPort
             menus::show_messages_dialog_ui( entries, msg_types, log_from_top );
         }
         std::unique_ptr<sp::IScopedStatusPopupHandle> make_status_popup() override {
-            return std::make_unique<LegacyStatusPopupHandle>();
+            return menus::make_legacy_status_popup();
         }
         std::unique_ptr<sp::IScopedUiGuardHandle> make_deathcam_popup(
             const std::string &msg ) override {
-            return std::make_unique<LegacyUiGuardHandle<scoped_gameplay_deathcam_popup>>( msg );
+            return menus::make_legacy_deathcam_popup( msg );
         }
         std::unique_ptr<sp::IScopedUiGuardHandle> make_world_gen_wait(
             const std::string &msg ) override {
-            return std::make_unique<LegacyUiGuardHandle<scoped_gameplay_world_gen_wait>>( msg );
+            return menus::make_legacy_world_gen_wait( msg );
         }
 };
 

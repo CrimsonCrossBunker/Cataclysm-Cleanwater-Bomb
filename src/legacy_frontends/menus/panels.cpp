@@ -30,7 +30,7 @@
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/game_tile_info_ui.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/frontend_lifecycle.h"
 #include "json.h"
 #include "map.h"
 #include "messages.h"

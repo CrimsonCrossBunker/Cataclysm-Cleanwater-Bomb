@@ -45,15 +45,13 @@
 #include "creature_tracker.h"
 #include "cuboid_rectangle.h"
 #include "cursesdef.h"
+#include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/map_draw_ui.h"
 #include "legacy_frontends/menus/creature_ui.h"
-#include "legacy_frontends/menus/dialogue_prompts.h"
 #include "legacy_frontends/menus/game_inventory_ui.h"
 #include "legacy_frontends/menus/game_tile_info_ui.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
-#include "legacy_frontends/menus/iexamine_prompts.h"
-#include "legacy_frontends/menus/item_prompts.h"
+#include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "damage.h"
 #include "debug.h"
@@ -5121,8 +5119,8 @@ drop_locations basecamp::give_basecamp_equipment( inventory_filter_preset &prese
     inv_s.set_title( title );
 
     if( inv_s.empty() ) {
-        ccb::legacy_frontends::menus::notify_gameplay_popup_getkey(
-            "basecamp::give_basecamp_equipment", msg_empty );
+        ccb::legacy_frontends::menus::notify_popup(
+            "basecamp::give_basecamp_equipment", msg_empty, static_cast<int>( PF_GET_KEY ) );
         return {};
     }
     return inv_s.execute();
@@ -5142,8 +5140,9 @@ drop_locations basecamp::give_equipment( Character *pc, const inventory_filter_p
     inv_s.set_hint( _( "To select items, type a number before selecting." ) );
 
     if( inv_s.empty() ) {
-        ccb::legacy_frontends::menus::notify_gameplay_popup_getkey(
-            "basecamp::give_equipment", _( "You have nothing to send." ) );
+        ccb::legacy_frontends::menus::notify_popup(
+            "basecamp::give_equipment", _( "You have nothing to send." ),
+            static_cast<int>( PF_GET_KEY ) );
         return {};
     }
     return inv_s.execute();
@@ -5164,8 +5163,9 @@ drop_locations basecamp::get_equipment( tinymap *target_bay, const tripoint_omt_
     inv_s.set_hint( _( "To select items, type a number before selecting." ) );
 
     if( inv_s.empty() ) {
-        ccb::legacy_frontends::menus::notify_gameplay_popup_getkey(
-            "basecamp::get_equipment", _( "You have nothing to retrieve." ) );
+        ccb::legacy_frontends::menus::notify_popup(
+            "basecamp::get_equipment", _( "You have nothing to retrieve." ),
+            static_cast<int>( PF_GET_KEY ) );
         return {};
     }
     return inv_s.execute();
@@ -5240,8 +5240,8 @@ void game::disp_NPCs()
     std::vector<shared_ptr_fast<npc>> npcs = overmap_buffer.get_npcs_near_player( scan_range );
     std::sort( npcs.begin(), npcs.end(), npc_dist_to_player() );
 
-    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
-        ccb::legacy_frontends::menus::notify_gameplay_popup(
+    if( ccb::legacy_frontends::menus::is_prompt_headless() ) {
+        ccb::legacy_frontends::menus::notify_popup(
             "game::disp_NPCs",
             string_format(
                 _( "Your overmap position: %s\nYour local position: %s\nTotal NPCs within %d OMTs: %d." ),
@@ -5314,7 +5314,7 @@ look_around_result game::look_around(
     bool select_zone, bool peeking, bool is_moving_zone, const tripoint_bub_ms &end_point,
     bool change_lv )
 {
-    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
+    if( ccb::legacy_frontends::menus::is_prompt_headless() ) {
         return look_around_result{};
     }
     map &here = get_map();
@@ -5586,7 +5586,7 @@ look_around_result game::look_around(
             if( mon && u.sees( here, *mon ) ) {
                 view_action selected = select_view_action( view_action::kind::rename, u, here, lp, mon );
                 if( const std::optional<std::string> input =
-                        ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+                        ccb::legacy_frontends::menus::prompt_text_imgui(
                             "game::rename_monster", 50, mon->nickname, _( "Nickname:" ) ) ) {
                     selected.name = *input;
                 }
@@ -6178,7 +6178,7 @@ class exosuit_interact
                 //~ Modular exoskeletons require pocket restrictions to insert modules. %s = pocket name.
                 const std::string msg = string_format( _( "%s doesn't define any restrictions for modules!" ),
                                                        get_pocket_name( pkt ) );
-                if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+                if( ccb::legacy_frontends::menus::notify_popup(
                         "iuse::exosuit_no_restrictions", msg ) ) {
                     add_msg( m_info, msg );
                 }
@@ -6203,20 +6203,21 @@ class exosuit_interact
                                              mod_it->active ? _( "Deactivate the %s" ) : _( "Activate the %s" ), mod_name );
                 const std::string opt3 = string_format( _( "Reload the %s" ), mod_name );
                 const std::string opt4 = string_format( _( "Unload the %s" ), mod_name );
-                ccb::legacy_frontends::menus::item_menu_config cfg;
+                ccb::sim::prompts::PromptMenuConfig cfg;
                 cfg.title = menu_title;
-                cfg.desc = menu_title;
-                const std::vector<ccb::legacy_frontends::menus::item_menu_option> options = {
-                    { 0, "unload_all", opt0, true, -1, {}, {}, {} },
-                    { 1, "replace", opt1, true, -1, {}, {}, {} },
-                    { 2, "toggle_activate", opt2, can_activate, -1, {}, {}, {} },
-                    { 3, "reload", opt3, can_reload_mod, -1, {}, {}, {} },
-                    { 4, "unload_mod", opt4, can_unload_mod, -1, {}, {}, {} },
+                cfg.text = menu_title;
+                const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
+                    { 0, "unload_all", opt0, true },
+                    { 1, "replace", opt1, true },
+                    { 2, "toggle_activate", opt2, can_activate },
+                    { 3, "reload", opt3, can_reload_mod },
+                    { 4, "unload_mod", opt4, can_unload_mod },
                 };
-                int ret = ccb::legacy_frontends::menus::choose_item_menu(
-                              "iuse::exosuit_existing_mod", cfg, options );
+                int ret = ccb::legacy_frontends::menus::choose_menu(
+                              "iuse::exosuit_existing_mod", cfg, options,
+                              nullptr, nullptr, nullptr, false, false );
                 if( ret >= 0 && ( ret >= static_cast<int>( options.size() ) || !options[ret].enabled ) ) {
-                    ret = ccb::legacy_frontends::menus::ITEM_PROMPT_CANCEL;
+                    ret = ccb::sim::prompts::PROMPT_CANCEL;
                 }
                 item_location loc_it;
                 item_location held = c.get_wielded_item();
@@ -6277,7 +6278,7 @@ class exosuit_interact
             if( candidates.empty() ) {
                 //~ The player has nothing that fits in the modular exoskeleton's pocket
                 const std::string msg = _( "You don't have anything compatible with this module!" );
-                if( ccb::legacy_frontends::menus::notify_item_popup_or_headless(
+                if( ccb::legacy_frontends::menus::notify_popup(
                         "iuse::exosuit_no_compatible_modules", msg ) ) {
                     add_msg( m_info, msg );
                 }
@@ -6292,8 +6293,8 @@ class exosuit_interact
             for( const item_location &i : candidates ) {
                 candidate_labels.push_back( i->tname() );
             }
-            const int ret = ccb::legacy_frontends::menus::choose_item_label(
-                                "iuse::exosuit_attach_module", attach_title, candidate_labels, true );
+            const int ret = ccb::legacy_frontends::menus::choose_label(
+                                "iuse::exosuit_attach_module", attach_title, candidate_labels, {}, true );
             if( ret < 0 || static_cast<size_t>( ret ) >= candidates.size() ) {
                 // Cancelled
                 return 0;
@@ -6614,11 +6615,12 @@ item_location pick_dialogue_map_item(
     inv_s.clear_items();
     add_dialogue_map_items_in_radius( inv_s, center, min_radius, max_radius, accessible );
     if( inv_s.empty() ) {
-        notify_dialogue_popup( "npctalk::run_inv_eocs",
-                               _( "You don't have the necessary item at hand." ), PF_GET_KEY );
+        notify_popup( "npctalk::run_inv_eocs",
+                      _( "You don't have the necessary item at hand." ),
+                      static_cast<int>( PF_GET_KEY ) );
         return item_location();
     }
-    if( is_dialogue_prompt_headless() ) {
+    if( is_prompt_headless() ) {
         return item_location();
     }
     return inv_s.execute();
@@ -6640,14 +6642,85 @@ drop_locations multipick_dialogue_map_items(
     inv_s.clear_items();
     add_dialogue_map_items_in_radius( inv_s, center, min_radius, max_radius, accessible );
     if( inv_s.empty() ) {
-        notify_dialogue_popup( "npctalk::run_inv_eocs",
-                               _( "You don't have the necessary item at hand." ), PF_GET_KEY );
+        notify_popup( "npctalk::run_inv_eocs",
+                      _( "You don't have the necessary item at hand." ),
+                      static_cast<int>( PF_GET_KEY ) );
         return drop_locations();
     }
-    if( is_dialogue_prompt_headless() ) {
+    if( is_prompt_headless() ) {
         return drop_locations();
     }
     return inv_s.execute();
+}
+
+item_location prompt_item_pick_nearby(
+    Character &who,
+    const std::function<bool( const item_location & )> &filter,
+    const std::string &title,
+    const int radius )
+{
+    const inventory_filter_preset preset( filter );
+    inventory_pick_selector selector( who, preset );
+    selector.add_nearby_items( radius );
+    selector.add_character_items( who );
+    selector.set_title( title );
+    return selector.empty() ? item_location() : selector.execute();
+}
+
+drop_locations prompt_item_multiselect_nearby(
+    Character &who,
+    const std::function<bool( const item_location & )> &filter,
+    const std::function<std::vector<std::pair<std::string, std::string>>(
+        const std::vector<std::pair<item_location, int>> & )> &make_stats,
+    const std::string &column_title,
+    const std::string &title,
+    const std::string &hint,
+    const char *const empty_hook_source,
+    const std::string &empty_msg,
+    const int radius )
+{
+    const inventory_filter_preset preset( filter );
+    auto wrapped_stats = [&make_stats]( const std::vector<std::pair<item_location, int>> &locs ) {
+        const std::vector<std::pair<std::string, std::string>> rows = make_stats( locs );
+        inventory_selector::stats formatted{};
+        for( size_t i = 0; i < rows.size() && i < formatted.size(); ++i ) {
+            formatted[i] = { rows[i].first, rows[i].second };
+        }
+        return inventory_selector::convert_stats_to_header_stats( formatted );
+    };
+    inventory_multiselector inv_s( who, preset, column_title, wrapped_stats,
+                                   /*allow_select_contained=*/true );
+    inv_s.add_character_items( who );
+    inv_s.add_nearby_items( radius );
+    inv_s.set_title( title );
+    inv_s.set_hint( hint );
+    if( inv_s.empty() ) {
+        if( notify_popup( empty_hook_source, empty_msg, static_cast<int>( PF_GET_KEY ) ) ) {
+            who.add_msg_if_player( m_info, empty_msg );
+        }
+        return {};
+    }
+    return inv_s.execute();
+}
+
+drop_locations prompt_haul_items(
+    Character &who,
+    const tripoint_bub_ms &pos,
+    std::vector<item_location> &current_selection,
+    const std::string &title,
+    const std::string &hint )
+{
+    inventory_haul_selector selector( who );
+    selector.add_map_items( pos );
+    selector.apply_selection( current_selection );
+    selector.set_title( title );
+    selector.set_hint( hint );
+    return selector.execute( true );
+}
+
+bool is_inventory_key_bound_for_avatar( const char ch )
+{
+    return inventory_selector( get_avatar() ).action_bound_to_key( ch ) != "ERROR";
 }
 
 int run_exosuit_interact_ui( item *it )
@@ -6755,8 +6828,8 @@ void user_interface::show()
         return;
     }
 
-    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
-        ccb::legacy_frontends::menus::notify_gameplay_popup( "auto_pickup::user_interface", title );
+    if( ccb::legacy_frontends::menus::is_prompt_headless() ) {
+        ccb::legacy_frontends::menus::notify_popup( "auto_pickup::user_interface", title );
         return;
     }
 
@@ -6966,7 +7039,7 @@ void user_interface::show()
                                                     "M:steel,iron    multiple materials allowed (OR search)"
                                                 );
                 if( const std::optional<std::string> input =
-                        ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+                        ccb::legacy_frontends::menus::prompt_text_imgui(
                             "auto_pickup::edit_rule", 60, cur_rules[iLine].sRule,
                             _( "Pickup Rule:" ), description, {}, 0, false, true ) ) {
                     r = *input;
@@ -7018,7 +7091,7 @@ void user_interface::show()
     }
 
     const std::string save_msg = _( "Save changes?" );
-    if( !ccb::legacy_frontends::menus::confirm_gameplay_yn( "auto_pickup::save_changes", save_msg ) ) {
+    if( !ccb::legacy_frontends::menus::confirm_yn( "auto_pickup::save_changes", save_msg ) ) {
         return;
     }
 
@@ -7030,8 +7103,8 @@ void user_interface::show()
 #if defined(__ANDROID__)
 void user_interface::show_imgui()
 {
-    if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
-        ccb::legacy_frontends::menus::notify_gameplay_popup(
+    if( ccb::legacy_frontends::menus::is_prompt_headless() ) {
+        ccb::legacy_frontends::menus::notify_popup(
             "auto_pickup::user_interface_imgui", title );
         return;
     }
@@ -7046,8 +7119,8 @@ void user_interface::show_imgui()
 
     const auto edit_rule = [&]( rule & target ) {
         std::optional<std::string> value;
-        if( ccb::legacy_frontends::menus::is_gameplay_prompt_headless() ) {
-            value = ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+        if( ccb::legacy_frontends::menus::is_prompt_headless() ) {
+            value = ccb::legacy_frontends::menus::prompt_text_imgui(
                         "auto_pickup::edit_rule_imgui", 60, target.sRule,
                         _( "Pickup Rule:" ), {}, {}, 120 );
         } else {
@@ -7179,7 +7252,7 @@ finish:
         return;
     }
     const std::string save_msg = _( "Save changes?" );
-    if( !ccb::legacy_frontends::menus::confirm_gameplay_yn(
+    if( !ccb::legacy_frontends::menus::confirm_yn(
             "auto_pickup::save_changes_imgui", save_msg ) ) {
         bStuffChanged = false;
         return;

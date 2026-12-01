@@ -14,7 +14,7 @@
 #include "generic_factory.h"
 #include "legacy_frontends/input/input_context.h"
 #include "json.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "map_extras.h"
 #include "options.h"
 #include "output.h"
@@ -294,7 +294,7 @@ void auto_note_manager_gui::show()
             global_mapExtraCache )[currentItem];
         const int scroll_rate = cacheSize > 20 ? 10 : 3;
 
-        if( ccb::legacy_frontends::menus::navigate_gameplay_list(
+        if( ccb::legacy_frontends::menus::navigate_list(
                 action, currentLine, scroll_rate, cacheSize, true ) ) {
         } else if( action == "ENABLE_MAPEXTRA_NOTE" ) {
             entry.second = true;
@@ -304,7 +304,7 @@ void auto_note_manager_gui::show()
             ( bCharacter ? charwasChanged : globalwasChanged ) = true;
         } else if( action == "CHANGE_MAPEXTRA_CHARACTER" ) {
             const std::optional<std::string> custom_symbol_opt =
-                ccb::legacy_frontends::menus::prompt_gameplay_text_imgui(
+                ccb::legacy_frontends::menus::prompt_text_imgui(
                     "auto_note::custom_symbol", 0, std::string(),
                     _( "Enter a map extra custom symbol (empty to unset):" ),
                     std::string(), std::string(), 1 );
@@ -314,7 +314,7 @@ void auto_note_manager_gui::show()
                 if( custom_symbol_str.empty() ) {
                     ( bCharacter ? char_custom_symbol_cache : global_custom_symbol_cache ).erase( currentItem );
                 } else {
-                    std::vector<ccb::legacy_frontends::menus::gameplay_menu_option> color_opts;
+                    std::vector<ccb::sim::prompts::PromptMenuOption> color_opts;
                     int i = 0;
                     int initial_selected = 0;
                     const std::unordered_map<std::string, note_color> &note_color_names = get_note_color_names();
@@ -338,12 +338,13 @@ void auto_note_manager_gui::show()
                         string_format( _( "Default: %s" ),
                                        colorize( color_yellow.translated(), color_default ) ) );
 
-                    ccb::legacy_frontends::menus::gameplay_menu_config cfg;
+                    ccb::sim::prompts::PromptMenuConfig cfg;
                     cfg.text = _( "Pick a color:" );
                     cfg.initial_selected = initial_selected;
                     cfg.allow_cancel = true;
-                    const int chosen_color = ccb::legacy_frontends::menus::choose_gameplay_menu(
-                                                 "auto_note::pick_color", cfg, color_opts );
+                    const int chosen_color = ccb::legacy_frontends::menus::choose_menu(
+                                                 "auto_note::pick_color", cfg, color_opts,
+                                                 nullptr, nullptr, nullptr, true );
                     std::string custom_symbol_color;
                     if( chosen_color >= 0 && static_cast<size_t>( chosen_color ) < note_color_names.size() ) {
                         auto iter = note_color_names.begin();
@@ -368,7 +369,7 @@ void auto_note_manager_gui::show()
 
     if( !get_option<bool>( "AUTO_NOTES" ) &&
         get_option<bool>( "AUTO_NOTES_MAP_EXTRAS" ) &&
-        ccb::legacy_frontends::menus::confirm_gameplay_yn(
+        ccb::legacy_frontends::menus::confirm_yn(
             "auto_note::enable_auto_notes",
             _( "Auto notes are disabled globally.\nDo you want to enable?" ) ) ) {
         get_options().get_option( "AUTO_NOTES" ).setNext();
@@ -379,7 +380,7 @@ void auto_note_manager_gui::show()
         return;
     }
 
-    if( ccb::legacy_frontends::menus::confirm_gameplay_yn(
+    if( ccb::legacy_frontends::menus::confirm_yn(
             "auto_note::save_changes", _( "Save changes?" ) ) ) {
         auto_notes::auto_note_settings &settings = get_auto_notes_settings();
 

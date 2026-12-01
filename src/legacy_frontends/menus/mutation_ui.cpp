@@ -32,7 +32,7 @@
 #include "npc_attack.h"
 #include "output.h"
 #include "legacy_frontends/output_ui.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "legacy_frontends/menus/popup.h"
 #include "requirements.h"
 #include "string_formatter.h"
@@ -718,23 +718,23 @@ class spellcasting_callback : public uilist_callback
                 }
                 if( inv_chars.valid( invlet ) ) {
                     if( spellcasting_callback::reserved_invlets.count( invlet ) ) {
-                        ccb::legacy_frontends::menus::notify_gameplay_popup( "magic::reserved_hotkey",
+                        ccb::legacy_frontends::menus::notify_popup( "magic::reserved_hotkey",
                                 _( "Can't use a reserved hotkey." ) );
                     } else {
                         const bool invlet_set = get_player_character().progression().magic->set_invlet(
                                                     known_spells[entnum]->id(), invlet );
                         if( !invlet_set ) {
-                            if( ccb::legacy_frontends::menus::confirm_gameplay_yn( "magic::swap_hotkeys",
+                            if( ccb::legacy_frontends::menus::confirm_yn( "magic::swap_hotkeys",
                                     _( "Hotkey already used.  Swap hotkeys?" ) ) ) {
                                 get_player_character().progression().magic->swap_invlet( known_spells[entnum]->id(), invlet );
-                                ccb::legacy_frontends::menus::notify_gameplay_popup(
+                                ccb::legacy_frontends::menus::notify_popup(
                                     "magic::hotkey_set",
                                     string_format(
                                         _( "%c set.  Close and reopen spell menu to refresh list with changes." ),
                                         invlet ) );
                             }
                         } else {
-                            ccb::legacy_frontends::menus::notify_gameplay_popup(
+                            ccb::legacy_frontends::menus::notify_popup(
                                 "magic::hotkey_set",
                                 string_format(
                                     _( "%c set.  Close and reopen spell menu to refresh list with changes." ),
@@ -742,7 +742,7 @@ class spellcasting_callback : public uilist_callback
                         }
                     }
                 } else {
-                    ccb::legacy_frontends::menus::notify_gameplay_popup( "magic::hotkey_removed",
+                    ccb::legacy_frontends::menus::notify_popup( "magic::hotkey_removed",
                             _( "Hotkey removed." ) );
                     get_player_character().progression().magic->rem_invlet( known_spells[entnum]->id() );
                 }

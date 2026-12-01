@@ -12,7 +12,7 @@
 #include "flag.h"
 #include "game_constants.h"
 #include "itype.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/frontend_lifecycle.h"
 #include "line.h"
 #include "magic_enchantment.h"
 #include "map_scale_constants.h"
