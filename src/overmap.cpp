@@ -2768,10 +2768,10 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
             }
         }
         if( mapped_highways ) {
-            const overmap_special_id service( "s_gas_1" );
-            if( service.is_valid() ) {
-                for( const north_america::highway_service_site &site :
-                     north_america::highway_services( origin, OMAPX, OMAPY, generate_city_streets ) ) {
+            for( const north_america::highway_service_site &site :
+                 north_america::highway_services( origin, OMAPX, OMAPY, generate_city_streets ) ) {
+                const overmap_special_id &service = site.building;
+                if( service.is_valid() ) {
                     const point offset = site.position.raw() - origin.raw();
                     const tripoint_om_omt position( offset.x, offset.y, 0 );
                     const om_direction::type facing = site.facing.x > 0 ? om_direction::type::east :

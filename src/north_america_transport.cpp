@@ -812,7 +812,6 @@ namespace
 {
 struct wide_bridge_span {
     bool overpass = false;
-    bool services = false;
     bool follow_terrain = false;
     bool has_low_ramp = true;
     bool has_high_ramp = true;
@@ -1551,7 +1550,7 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
             }
         }
     }
-    std::set<point> service_centers;
+    std::map<point, wide_route> service_routes;
     constexpr int service_spacing = 3200 * road_span;
     for( std::size_t i = 0; i < mapped_count; ++i ) {
         const wide_route route = routes[i];
@@ -1588,12 +1587,11 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
             if( in_urban_footprint( tile, 4 ) ||
                 project_to<coords::om>( tile - point( 16, 16 ) ) != project_to<coords::om>( tile + point( 16,
                         16 ) ) ||
-                !dry( center ) || !service_centers.insert( center ).second ) {
+                !dry( center ) ||
+                std::min( t, 1.0 - t ) * stroke.length < 360.0 ||
+                !service_routes.emplace( center, route ).second ) {
                 continue;
             }
-            const point reach( std::lround( -stroke.south * ( stroke.half_width + 200 ) ),
-                               std::lround( stroke.east * ( stroke.half_width + 200 ) ) );
-            routes.push_back( { center - reach, center + reach, 2, false, 8 } );
         }
     }
 
@@ -1942,12 +1940,11 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
                 }
                 const point_abs_omt center_omt = project_to<coords::omt>( point_abs_ms( center ) );
                 const bool urban_interior = in_urban_footprint( center_omt, 2 );
-                const bool is_service = service_centers.count( center ) > 0;
                 const bool is_perim_exit = std::any_of( approved_perimeter_ramps.begin(),
                 approved_perimeter_ramps.end(), [&center]( const point & p ) {
                     return std::hypot( center.x - p.x, center.y - p.y ) < 8.0;
                 } );
-                if( !routes[j].controlled_access && !is_service && !is_perim_exit ) {
+                if( !routes[j].controlled_access && !is_perim_exit ) {
                     const double min_sep = urban_interior ? 18.0 * road_span : 28.0 * road_span;
                     const bool too_dense = std::any_of( kept_crossings.begin(), kept_crossings.end(),
                     [&]( const corridor_crossing & kept ) {
@@ -2046,15 +2043,14 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
                         existing.high = std::max( existing.high, st + half_length );
                         existing.deck_height = std::max( existing.deck_height,
                                                          surface_elevation( point_abs_ms( center ) ) + 5.0 );
-                        existing.services = existing.services || is_service;
                         meta[k].is_perimeter_exit = meta[k].is_perimeter_exit || is_perim_exit;
                         meta[k].local_sides |= local_sides;
                         recompute_approaches( existing );
                         if( !routes[j].controlled_access && !meta[k].b.controlled_access &&
                             synthetic_exits.find( meta[k].center ) == synthetic_exits.end() ) {
-                            const double low_end = ( existing.services || ( meta[k].local_sides & 1 ) != 0 )
+                            const double low_end = ( ( meta[k].local_sides & 1 ) != 0 )
                                                    ? existing.low - existing.low_approach - 2 * road_span : existing.low;
-                            const double high_end = ( existing.services || ( meta[k].local_sides & 2 ) != 0 )
+                            const double high_end = ( ( meta[k].local_sides & 2 ) != 0 )
                                                     ? existing.high + existing.high_approach + 2 * road_span : existing.high;
                             existing.connections.clear();
                             existing.connections.push_back( { existing.at( low_end ), existing.at( high_end ),
@@ -2073,7 +2069,6 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
                 }
                 wide_bridge_span span;
                 span.overpass = true;
-                span.services = is_service;
                 span.east = upper.east;
                 span.south = upper.south;
                 const double station = span.station( center );
@@ -2131,9 +2126,9 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
                             span.connections.push_back( { city_local, target_pt, 2, false, upper.half_width } );
                         }
                     } else {
-                        const double low_end = ( span.services || ( local_sides & 1 ) != 0 )
+                        const double low_end = ( ( local_sides & 1 ) != 0 )
                                                ? span.low - span.low_approach - 2 * road_span : span.low;
-                        const double high_end = ( span.services || ( local_sides & 2 ) != 0 )
+                        const double high_end = ( ( local_sides & 2 ) != 0 )
                                                 ? span.high + span.high_approach + 2 * road_span : span.high;
                         span.connections.push_back( { span.at( low_end ), span.at( high_end ),
                                                       routes[j].lanes, false, upper.half_width } );
@@ -2294,13 +2289,13 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
         // Inside cities: zero freeway-to-street ramp interchanges.
         // City outer ring: only the 1-4 selected perimeter exits per city.
         // Rural countryside: spaced mapped rural crossroads + highway service sites.
-        if( in_city && !span.services ) {
+        if( in_city ) {
             continue;
         }
         bool ramps = true;
-        if( in_outer_ring && !span.services ) {
+        if( in_outer_ring ) {
             ramps = smeta.is_perimeter_exit;
-        } else if( !span.services ) {
+        } else {
             constexpr int spacing = 128;
             const point tile = center_tile.raw();
             const point cell = divide_xy_round_to_minus_infinity( tile, spacing ) * spacing;
@@ -2332,13 +2327,13 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
         for( const int exit_side : {
                  -1, 1
                  } ) {
-            if( !span.services && ( exit_side < 0 ? ( sides_mask & 1 ) == 0 : ( sides_mask & 2 ) == 0 ) ) {
+            if( exit_side < 0 ? ( sides_mask & 1 ) == 0 : ( sides_mask & 2 ) == 0 ) {
                 continue;
             }
             const double local_distance = ( span.high - span.low ) / 2 +
                                           ( exit_side < 0 ? span.low_approach : span.high_approach ) + 34;
             const point local = span.at( ( span.low + span.high ) / 2 + exit_side * local_distance );
-            if( !in_outer_ring && !span.services ) {
+            if( !in_outer_ring ) {
                 if( const std::optional<point> target = rural_ramp_road( local, smeta.a, origin, side,
                                                         network, water ); target && *target != local ) {
                     span.connections.push_back( { local, *target, 2, false, 8 } );
@@ -2374,17 +2369,66 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
                 // Flared junction apron joining the ramp terminal cleanly into the local road.
                 span.connections.push_back( { terminal, local, 2, false, 5, true, false, false } );
             }
-            if( span.services ) {
-                const point site = local + point( std::lround( main.east * 2 * road_span ),
-                                                  std::lround( main.south * 2 * road_span ) );
-                const point facing = std::abs( main.east ) > std::abs( main.south ) ?
-                                     point( main.east > 0 ? -1 : 1, 0 ) : point( 0, main.south > 0 ? -1 : 1 );
-                const point_abs_omt lot = project_to<coords::omt>( point_abs_ms( site ) );
-                const point access = project_to<coords::ms>( lot ).raw() + point( SEEX, SEEY ) +
-                                     facing * road_span;
-                span.connections.push_back( { local, access, 2, false, 8 } );
-                span.service_sites.push_back( { lot, facing } );
+        }
+    }
+    for( const auto &[center, route] : service_routes ) {
+        const highway_stroke main = make_highway_stroke( route );
+        if( std::any_of( spans.begin(), spans.end(), [&center]( const wide_bridge_span & span ) {
+        return span.contains( center, 360.0 );
+        } ) ) {
+            continue;
+        }
+        for( const int side : {
+                 -1, 1
+                 } ) {
+            const point normal( std::lround( -main.south * side ),
+                                std::lround( main.east * side ) );
+            const point facing = std::abs( main.south ) > std::abs( main.east ) ?
+                                 point( normal.x > 0 ? -1 : 1, 0 ) :
+                                 point( 0, normal.y > 0 ? -1 : 1 );
+            const double setback = main.half_width + 4.0 * road_span;
+            const point site = center + point( std::lround( -main.south * side * setback ),
+                                               std::lround( main.east * side * setback ) );
+            const point_abs_omt lot = project_to<coords::omt>( point_abs_ms( site ) );
+            const point frontage = project_to<coords::ms>( lot ).raw() + point( SEEX, SEEY ) +
+                                   facing * road_span;
+            wide_bridge_span service;
+            service.overpass = true;
+            service.east = main.east;
+            service.south = main.south;
+            const double station = service.station( center );
+            service.low = station + 1.0;
+            service.high = station - 1.0;
+            service.across_low = service.across_high = service.across( center );
+            const point end_offset( std::lround( main.east * 48.0 ),
+                                    std::lround( main.south * 48.0 ) );
+            service.connections.push_back( { frontage - end_offset, frontage + end_offset,
+                                             2, false, 6, false, true } );
+            for( const int along : {
+                     -1, 1
+                     } ) {
+                const point nose = append_auxiliary_taper( service.connections, center, main,
+                                   along * 240.0, along, side, 4, 64.0, 48.0 );
+                const point terminal = frontage + end_offset * along;
+                const point control_a = nose - point( std::lround( along * 80.0 * main.east ),
+                                                      std::lround( along * 80.0 * main.south ) );
+                const point control_b = terminal + point( std::lround( along * 64.0 * main.east ),
+                                        std::lround( along * 64.0 * main.south ) );
+                append_bezier_ramp( service.connections, nose, control_a, control_b, terminal, 4, 24 );
             }
+            const bool dry_access = std::all_of( service.connections.begin(), service.connections.end(),
+            [&dry]( const wide_route & access ) {
+                return dry( access.begin ) && dry( access.end );
+            } );
+            if( !dry( site ) || !dry_access ) {
+                continue;
+            }
+            const auto key = static_cast<std::uint32_t>( center.x ) ^
+                             street_hash( static_cast<std::uint32_t>( center.y ) );
+            const overmap_special_id building( ( street_hash( key ) + side ) % 3 == 0 ?
+                                               "s_lot" : "s_gas_1" );
+            service.service_sites.push_back( { lot, facing, building } );
+            spans.push_back( std::move( service ) );
         }
     }
 }
@@ -4294,7 +4338,7 @@ void connect_wide_road_driveways( mapgendata &dat )
         }
         visit_wide_routes( dat.pos().xy() - halo, 2 * halo.x + 1, 2 * halo.y + 1,
         mapped, arterials, true, [&streets]( const wide_route & route ) {
-            if( !route.controlled_access ) {
+            if( !route.controlled_access && !route.ramp && !route.auxiliary ) {
                 streets.push_back( route );
             }
         } );
@@ -4329,9 +4373,26 @@ void connect_wide_road_driveways( mapgendata &dat )
         return wide_road_height( point_abs_ms( *road_center ), road_tile_abs, mapped, arterials );
     };
 
+    const auto is_service_frontage = [&]( point_abs_omt tile ) {
+        bool frontage = false;
+        bool mainline = false;
+        const point center = project_to<coords::ms>( tile ).raw() + point( SEEX, SEEY );
+        visit_wide_routes( tile - halo, 2 * halo.x + 1, 2 * halo.y + 1,
+        mapped, arterials, true, [&]( const wide_route & route ) {
+            const highway_stroke stroke = make_highway_stroke( route );
+            const point offset = center - route.begin;
+            if( highway_distance( stroke, offset.x, offset.y ) >=
+                stroke.half_width + highway_shoulder + road_span / 2.0 ) {
+                return;
+            }
+            mainline |= route.controlled_access || route.ramp || route.auxiliary;
+            frontage |= route.local_access && !route.ramp && !route.auxiliary;
+        } );
+        return frontage && !mainline;
+    };
     const bool is_road_tile = terrain->is_road() || is_avenue_flank( terrain );
     if( is_road_tile ) {
-        if( is_highway_omt( terrain ) ) {
+        if( is_highway_omt( terrain ) && !is_service_frontage( dat.pos().xy() ) ) {
             return;
         }
         bool modified_neighbor = false;
@@ -4573,7 +4634,8 @@ void connect_wide_road_driveways( mapgendata &dat )
         const tripoint_abs_omt n_omt( dat.pos().xy() + outward, 0 );
         const oter_id &neighbor = overmap_buffer.ter_existing( n_omt );
         if( !neighbor || ( !neighbor->is_road() && !is_avenue_flank( neighbor ) ) ||
-            neighbor->has_flag( oter_flags::bridge ) || is_highway_omt( neighbor ) ) {
+            neighbor->has_flag( oter_flags::bridge ) ||
+            ( is_highway_omt( neighbor ) && !is_service_frontage( n_omt.xy() ) ) ) {
             continue;
         }
         const auto at = [outward]( int across, int depth ) {

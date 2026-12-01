@@ -153,6 +153,10 @@ Generating an overmap happens in the following sequence of functions ( see gener
 
 This has some consequences on overmap special spawning, as discussed in the relevant section.
 
+Atlas highway service sites use a pair of slip ramps on each served side of a controlled-access highway. The ramps diverge from and rejoin the same carriageway through acceleration/deceleration tapers, with a parallel access road in front of the gas station or parking lot. They do not create a perpendicular road across the highway or a service-site overpass. Ordinary road crossings and city perimeter interchanges keep their separate generation paths.
+
+Service plans are deterministic from the mapped corridor and station coordinates. Placement avoids water, urban interiors, route endpoints, nearby grade-separated crossings, and overmap boundaries. Driveway cuts may connect a facility to its frontage road, while the highway mainline and slip ramps remain protected from ordinary driveway cuts. Layout changes apply to newly generated terrain; already generated maps retain their existing roads.
+
 ## Terminology and Types
 
 First we need to briefly discuss some of the data types used by the

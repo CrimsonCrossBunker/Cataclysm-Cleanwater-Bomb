@@ -4,7 +4,7 @@
     "id": "car_standard",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
         "colors": [
           { "color": "Jet black", "weight": 10 },
           { "color": "Cataclysm Red", "weight": 10 },
@@ -31,7 +31,7 @@
     "id": "cargo_standard",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "windshield", "door", "roof", "inflate", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "inflate", "trunk_flat", "hatch" ],
         "colors": [
           { "color": "White aluminium", "weight": 8 },
           { "color": "Silver grey", "weight": 8 },
@@ -47,7 +47,7 @@
     "id": "visibility_standard",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "windshield", "door", "roof", "inflate", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "inflate", "trunk_flat", "hatch" ],
         "colors": [
           { "color": "Capri Blue", "weight": 12 },
           { "color": "Cataclysm Red", "weight": 20 },
@@ -67,7 +67,7 @@
     "//": "Actual US Military vehicle colors, See: Federal Standard FED-STD-595B, As close as the limited selection gets",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
         "colors": [
           { "color": "Pine Green", "weight": 20, "//": "CARC Green 383 (Federal Standard 34094)" },
           { "color": "Brown grey", "weight": 10, "//": "CARC Brown 383ish (Federal Standard 30051)" },
@@ -84,7 +84,7 @@
     "id": "military_fighter",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "wing", "propeller", "windshield", "door", "roof", "trunk_flat", "trunk_carbon_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "wing", "propeller", "windshield", "door", "roof", "trunk_flat", "trunk_carbon_flat", "hatch" ],
         "colors": [
           { "color": "Telegrey 1", "weight": 20, "//": "Federal Standard 36176" },
           { "color": "Pastel turquoise", "weight": 10 },
@@ -101,7 +101,7 @@
     "id": "military_heli",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "wing", "rotor", "windshield", "door", "roof", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "wing", "rotor", "windshield", "door", "roof", "trunk_flat", "hatch" ],
         "colors": [
           { "color": "Cataclysm Green", "weight": 20 },
           { "color": "Black grey", "weight": 10, "//": "CARC Black (Federal Standard 37030)" },
@@ -117,7 +117,7 @@
     "id": "military_boat",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
         "colors": [
           { "color": "Cataclysm Green", "weight": 20 },
           { "color": "Grey aluminium", "weight": 10 },
@@ -133,7 +133,7 @@
     "id": "police_standard",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
         "colors": [
           { "color": "Black grey", "weight": 10 },
           { "color": "Silver grey", "weight": 10 },
@@ -148,7 +148,7 @@
     "id": "swat_standard",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
         "colors": [ { "color": "Black grey", "weight": 10 }, { "color": "Steel Blue", "weight": 5 } ]
       }
     ]
@@ -158,7 +158,7 @@
     "id": "construction_standard",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
         "colors": [ { "color": "Traffic Yellow", "weight": 10 }, { "color": "Yellow Orange", "weight": 5 } ]
       }
     ]
@@ -168,7 +168,7 @@
     "id": "farm_standard",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
         "colors": [
           { "color": "Flame Red", "weight": 10 },
           { "color": "Pearl Green", "weight": 10 },
@@ -184,7 +184,7 @@
     "id": "firetruck_standard",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
         "colors": [
           { "color": "Flame Red", "weight": 20 },
           { "color": "White aluminium", "weight": 5 },
@@ -199,7 +199,7 @@
     "id": "ems_standard",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
         "colors": [
           { "color": "White aluminium", "weight": 20 },
           { "color": "Flame Red", "weight": 10 },
@@ -213,7 +213,7 @@
     "id": "bus_standard",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
         "colors": [ { "color": "Traffic Yellow", "weight": 1 } ]
       }
     ]
@@ -223,7 +223,7 @@
     "id": "wienermobile_standard",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
         "colors": [ { "color": "Yellow Orange", "weight": 1 } ]
       }
     ]
@@ -233,7 +233,7 @@
     "id": "limo_standard",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
         "colors": [
           { "color": "Black grey", "weight": 10 },
           { "color": "White aluminium", "weight": 10 },
@@ -248,7 +248,7 @@
     "id": "sneaky_standard",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "windshield", "door", "roof", "trunk_flat", "hatch" ],
         "colors": [
           { "color": "Grey aluminium", "weight": 10 },
           { "color": "Black grey", "weight": 10 },
@@ -262,7 +262,7 @@
     "id": "aircraft_standard",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "wing", "rotor", "propeller", "windshield", "door", "roof", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "wing", "rotor", "propeller", "windshield", "door", "roof", "trunk_flat", "hatch" ],
         "colors": [
           { "color": "Pigeon Blue", "weight": 10 },
           { "color": "Black grey", "weight": 5 },
@@ -281,7 +281,7 @@
     "id": "aircraft_commercial",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "shell_", "wing", "rotor", "propeller", "windshield", "door", "roof", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "wing", "rotor", "propeller", "windshield", "door", "roof", "trunk_flat", "hatch" ],
         "colors": [
           { "color": "White aluminium", "weight": 15 },
           { "color": "Gentian blue", "weight": 10 },

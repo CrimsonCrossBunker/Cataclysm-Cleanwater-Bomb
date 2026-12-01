@@ -1,0 +1,35 @@
+[
+  {
+    "id": "frunk",
+    "copy-from": "hood",
+    "type": "vehicle_part",
+    "looks_like": "hood",
+    "name": { "str": "front trunk" },
+    "description": "An enclosed front luggage compartment with a hinged lid.  It uses the same locks and cargo access as a rear trunk, with a hood-shaped exterior.",
+    "categories": [ "cargo", "hull" ],
+    "size": "75 L",
+    "extend": { "flags": [ "CARGO", "LOCKABLE_CARGO", "COVERED" ] }
+  },
+  {
+    "id": "hdfrunk",
+    "copy-from": "hdhood",
+    "type": "vehicle_part",
+    "looks_like": "hdhood",
+    "name": { "str": "heavy-duty front trunk" },
+    "description": "An enclosed front luggage compartment with a reinforced hinged lid.  It uses the same locks and cargo access as a rear trunk, with a hood-shaped exterior.",
+    "categories": [ "cargo", "hull" ],
+    "size": "75 L",
+    "extend": { "flags": [ "CARGO", "LOCKABLE_CARGO", "COVERED" ] }
+  },
+  {
+    "id": "xlfrunk",
+    "copy-from": "xlhood",
+    "type": "vehicle_part",
+    "looks_like": "xlhood",
+    "name": { "str": "extra-light front trunk" },
+    "description": "An enclosed front luggage compartment with a lightweight hinged lid.  It uses the same locks and cargo access as a rear trunk, with a hood-shaped exterior.",
+    "categories": [ "cargo", "hull" ],
+    "size": "50 L",
+    "extend": { "flags": [ "CARGO", "LOCKABLE_CARGO", "COVERED" ] }
+  }
+]

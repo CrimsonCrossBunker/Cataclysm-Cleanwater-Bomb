@@ -874,9 +874,21 @@ Provide the closed appearance in the main tile entry and the `open` and `broken`
 }
 ```
 
-Variant IDs such as `vp_subtile_hood_horizontal_front` and `vp_hood_cover` follow the same rules. For an open or broken hood, the renderer searches variant entries, progressively shorter variant names, and the base entry for that state. It searches the dedicated sub-tile family first, followed by the standard family. An open hood with no explicit `open` artwork exposes the engine bay with the cover omitted. A broken hood can use the existing damaged fallback artwork.
+Variant IDs such as `vp_subtile_hood_horizontal_front` and `vp_hood_cover` follow the same rules. For an open or broken hood, the renderer searches variant entries, progressively shorter variant names, and the base entry for that state. It searches the dedicated sub-tile family first, followed by the standard family, then repeats along the part's `looks_like` chain. An open hood with no `open` artwork in that chain exposes the engine bay with the cover omitted. A broken hood can use the existing damaged fallback artwork.
 
-Keep the open sprite's center at the mounting pivot. Its visible lid can extend toward the hinge through transparent canvas padding, while the bay area stays transparent so the exposed components remain visible. Both states receive the part's paint tint and continuous chassis rotation. Body palettes match `hood` and `shell_` IDs. Manual area painting colors eligible parts individually and spends paint per part. Parts flagged `NO_PAINT` retain their own colors.
+Keep the open sprite's center at the mounting pivot. Its visible lid can extend toward the hinge through transparent canvas padding, while the bay area stays transparent so the exposed components remain visible. Both states receive the part's paint tint and continuous chassis rotation. Body palettes match `hood`, `frunk`, and `shell_` IDs. Manual area painting colors eligible parts individually and spends paint per part. Parts flagged `NO_PAINT` retain their own colors.
+
+#### Front Trunk Artwork
+
+Front trunks combine the cargo compartment and its lid in one installable part. They reuse hood footprints, variants, orientation, sill adjustment, grouped opening, and continuous rotation. Their cargo and locks use the existing trunk machinery. Closing an intact lid suppresses its cargo highlight; the lid itself stays visible.
+
+| Part ID | Dedicated sub-tile ID | Standard ID | `looks_like` | Base footprint `[length, width]` | Capacity per part |
+| --- | --- | --- | --- | --- | --- |
+| `frunk` | `vp_subtile_frunk` | `vp_frunk` | `hood` | `[5, 5]` | 75 L |
+| `hdfrunk` | `vp_subtile_hdfrunk` | `vp_hdfrunk` | `hdhood` | `[5, 5]` | 75 L |
+| `xlfrunk` | `vp_subtile_xlfrunk` | `vp_xlfrunk` | `xlhood` | `[4, 4]` | 50 L |
+
+Use the hood example above with `"id": "vp_subtile_frunk"` (or the other IDs) and front-luggage-lid artwork. Define `open` and `broken` in `additional_tiles`; variant IDs such as `vp_subtile_xlfrunk_cover_left` work too. Closed artwork falls back to the matching hood. Open/broken states also fall back through the hood's artwork chain, so a tileset can add front trunk graphics independently without duplicating all hood sprites. Keep raised lids centered on their own hinges and leave the exposed luggage well transparent. These entries receive body paint and are captured with their state and geometry in map memory.
 
 #### Body Shell Artwork
 

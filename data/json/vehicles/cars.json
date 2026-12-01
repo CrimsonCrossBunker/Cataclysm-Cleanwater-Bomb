@@ -147,8 +147,12 @@
       { "x": 5, "y": 3, "parts": [ "frame#horizontal", "windshield#cover_right" ] },
       { "x": 5, "y": 5, "parts": [ "frame_narrow#vertical", "wheel_mount_medium_steerable", "wheel" ] },
       { "x": 10, "y": -5, "parts": [ "frame_narrow#vertical", "halfboard#nw", "headlight" ] },
-      { "x": 10, "y": -3, "parts": [ "frame#horizontal_front", "trunk" ] },
-      { "x": 10, "y": 3, "parts": [ "frame#horizontal_front", "trunk", { "part": "tank", "fuel": "gasoline" } ] },
+      { "x": 10, "y": -3, "parts": [ "frame#horizontal_front", "frunk#cover_left" ] },
+      {
+        "x": 10,
+        "y": 3,
+        "parts": [ "frame#horizontal_front", "frunk#cover_right", { "part": "tank", "fuel": "gasoline" } ]
+      },
       { "x": 10, "y": 5, "parts": [ "frame_narrow#vertical", "halfboard#ne", "headlight" ] },
       { "x": -5, "y": -5, "parts": [ "frame_narrow#vertical", "wheel_mount_medium", "wheel" ] },
       { "x": -5, "y": -3, "parts": [ "frame#horizontal_rear", "halfboard#horizontal_2_rear" ] },
@@ -168,8 +172,8 @@
       },
       { "x": 5, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": 10, "y": 0, "parts": [ "frame_narrow#vertical" ] },
-      { "x": 14, "y": -3, "parts": [ "frame_narrow#horizontal", "door_trunk" ] },
-      { "x": 14, "y": 3, "parts": [ "frame_narrow#horizontal", "door_trunk" ] }
+      { "x": 14, "y": -3, "parts": [ "frame_narrow#horizontal" ] },
+      { "x": 14, "y": 3, "parts": [ "frame_narrow#horizontal" ] }
     ],
     "items": [
       { "x": 0, "y": -3, "chance": 90, "item_groups": [ "car_misc" ] },
@@ -755,7 +759,7 @@
         "parts": [ "frame_narrow#vertical", "halfboard#hatch_wheel_right", "wheel_mount_medium", "wheel" ]
       },
       { "x": -5, "y": 0, "parts": [ "frame#horizontal_rear", "hood#horizontal_rear" ] },
-      { "x": 5, "y": 0, "parts": [ "frame#horizontal_front", "hood#horizontal_front" ] }
+      { "x": 5, "y": 0, "parts": [ "frame#horizontal_front", "frunk#horizontal_front" ] }
     ],
     "items": [
       { "x": 0, "y": -3, "chance": 50, "item_groups": [ "car_misc" ] },
@@ -2242,8 +2246,8 @@
       { "x": 6, "y": 4, "parts": [ "xlframe#horizontal", "windshield#cover_right" ] },
       { "x": 6, "y": 6, "parts": [ "frame_narrow#vertical", "wheel_mount_medium_steerable", "wheel_slick" ] },
       { "x": 12, "y": -6, "parts": [ "frame_narrow#vertical", "halfboard#nw", "headlight" ] },
-      { "x": 12, "y": -4, "parts": [ "xlframe#horizontal_front", "trunk" ] },
-      { "x": 12, "y": 4, "parts": [ "xlframe#horizontal_front", "trunk" ] },
+      { "x": 12, "y": -4, "parts": [ "xlframe#horizontal_front", "xlfrunk#cover_left" ] },
+      { "x": 12, "y": 4, "parts": [ "xlframe#horizontal_front", "xlfrunk#cover_right" ] },
       { "x": 12, "y": 6, "parts": [ "frame_narrow#vertical", "halfboard#ne", "headlight" ] },
       { "x": -6, "y": -6, "parts": [ "frame_narrow#vertical" ] },
       { "x": -6, "y": -4, "parts": [ "xlframe#cross", "windshield#horizontal_rear" ] },
@@ -2256,9 +2260,9 @@
       { "x": -12, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -6, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": 6, "y": 0, "parts": [ "frame_narrow#vertical" ] },
-      { "x": 12, "y": 0, "parts": [ "frame_narrow#vertical" ] },
-      { "x": 16, "y": -4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] },
-      { "x": 16, "y": 4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] },
+      { "x": 12, "y": 0, "parts": [ "xlframe#horizontal_front", "xlfrunk#horizontal_front" ] },
+      { "x": 16, "y": -4, "parts": [ "frame_narrow#horizontal" ] },
+      { "x": 16, "y": 4, "parts": [ "frame_narrow#horizontal" ] },
       { "x": -8, "y": -4, "parts": [ "xlframe#cross", "xlhood#cover" ] },
       { "x": -8, "y": 0, "parts": [ "xlframe#cross", "xlhood#cover" ] },
       { "x": -8, "y": 4, "parts": [ "xlframe#cross", "xlhood#cover" ] }
@@ -2373,8 +2377,8 @@
       { "x": 6, "y": 4, "parts": [ "xlframe#horizontal_2", "windshield#cover_right" ] },
       { "x": 6, "y": 6, "parts": [ "frame_narrow#vertical", "wheel_mount_medium_steerable", "wheel_slick" ] },
       { "x": 12, "y": -6, "parts": [ "frame_narrow#vertical", "xlhood#nw", "headlight" ] },
-      { "x": 12, "y": -4, "parts": [ "xlframe#horizontal_front", "xlhood#horizontal_front" ] },
-      { "x": 12, "y": 4, "parts": [ "xlframe#horizontal_front", "xlhood#horizontal_front" ] },
+      { "x": 12, "y": -4, "parts": [ "xlframe#horizontal_front", "xlfrunk#horizontal_front" ] },
+      { "x": 12, "y": 4, "parts": [ "xlframe#horizontal_front", "xlfrunk#horizontal_front" ] },
       { "x": 12, "y": 6, "parts": [ "frame_narrow#vertical", "xlhood#ne", "headlight" ] },
       { "x": -6, "y": -6, "parts": [ "frame_narrow#vertical", "xlhalfboard#vertical_left" ] },
       { "x": -6, "y": -4, "parts": [ "xlframe#cross", "storage_battery", "trunk", "roof" ] },
@@ -2395,7 +2399,7 @@
       { "x": -12, "y": 0, "parts": [ "xlframe#cross", "xlhood#cover", "engine_electric_enhanced" ] },
       { "x": -6, "y": 0, "parts": [ "frame_narrow#vertical", "shell_aerodynamic" ] },
       { "x": 6, "y": 0, "parts": [ "xlframe#cross", "xlhood#cover", "engine_electric_enhanced" ] },
-      { "x": 12, "y": 0, "parts": [ "xlframe#horizontal_front", "xlhood#horizontal_front" ] }
+      { "x": 12, "y": 0, "parts": [ "xlframe#horizontal_front", "xlfrunk#horizontal_front" ] }
     ],
     "items": [
       { "x": -6, "y": -4, "chance": 8, "items": [ "sm_extinguisher" ] },
@@ -2510,8 +2514,8 @@
       { "x": 6, "y": 4, "parts": [ "xlframe#horizontal_2", "windshield#cover_right" ] },
       { "x": 6, "y": 6, "parts": [ "frame_narrow#vertical", "wheel_mount_medium_steerable", "wheel" ] },
       { "x": 12, "y": -6, "parts": [ "frame_narrow#vertical", "headlight" ] },
-      { "x": 12, "y": -4, "parts": [ "xlframe#horizontal_front", "hood#cover_left" ] },
-      { "x": 12, "y": 4, "parts": [ "xlframe#horizontal_front", "hood#cover_right" ] },
+      { "x": 12, "y": -4, "parts": [ "xlframe#horizontal_front", "frunk#cover_left" ] },
+      { "x": 12, "y": 4, "parts": [ "xlframe#horizontal_front", "frunk#cover_right" ] },
       { "x": 12, "y": 6, "parts": [ "frame_narrow#vertical", "headlight" ] },
       { "x": -6, "y": -7, "parts": [ "frame_narrow#vertical", "door_subtile#sw", "atlas_roll_down_window" ] },
       { "x": -6, "y": -4, "parts": [ "xlframe#cross", "seat_back#left", "seatbelt", "roof" ] },
@@ -2545,7 +2549,7 @@
       { "x": -12, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -6, "y": 0, "parts": [ "frame_narrow#vertical", "shell_sedan" ] },
       { "x": 6, "y": 0, "parts": [ "frame#cross", "xlhood#cover", "engine_electric_large" ] },
-      { "x": 12, "y": 0, "parts": [ "xlframe#horizontal_front", "xlhood#horizontal_front" ] }
+      { "x": 12, "y": 0, "parts": [ "xlframe#horizontal_front", "xlfrunk#horizontal_front" ] }
     ],
     "items": [ { "x": -12, "y": 4, "chance": 10, "item_groups": [ "spare_tire_kit_small_jack" ] } ]
   },
@@ -2768,8 +2772,8 @@
       { "x": 6, "y": 4, "parts": [ "xlframe#horizontal_2", "windshield#cover_right" ] },
       { "x": 6, "y": 6, "parts": [ "frame_narrow#vertical", "wheel_mount_medium_steerable", "wheel" ] },
       { "x": 12, "y": -6, "parts": [ "frame_narrow#vertical", "headlight" ] },
-      { "x": 12, "y": -4, "parts": [ "xlframe#horizontal_front", "hood#cover_left" ] },
-      { "x": 12, "y": 4, "parts": [ "xlframe#horizontal_front", "hood#cover_right" ] },
+      { "x": 12, "y": -4, "parts": [ "xlframe#horizontal_front", "frunk#cover_left" ] },
+      { "x": 12, "y": 4, "parts": [ "xlframe#horizontal_front", "frunk#cover_right" ] },
       { "x": 12, "y": 6, "parts": [ "frame_narrow#vertical", "headlight" ] },
       { "x": -6, "y": -7, "parts": [ "frame_narrow#vertical", "door_subtile#sw", "atlas_roll_down_window" ] },
       { "x": -6, "y": -4, "parts": [ "xlframe#cross", "seat_back#left", "roof", "seatbelt" ] },
@@ -2800,7 +2804,7 @@
       { "x": -12, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -6, "y": 0, "parts": [ "frame_narrow#vertical", "shell_aerodynamic" ] },
       { "x": 6, "y": 0, "parts": [ "frame#cross", "xlhood#cover", "engine_electric_large" ] },
-      { "x": 12, "y": 0, "parts": [ "xlframe#horizontal_front", "xlhood#horizontal_front" ] }
+      { "x": 12, "y": 0, "parts": [ "xlframe#horizontal_front", "xlfrunk#horizontal_front" ] }
     ],
     "items": [
       { "x": 0, "y": -4, "chance": 16, "items": [ "cig" ] },

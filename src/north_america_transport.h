@@ -50,6 +50,7 @@ struct wide_bridge_cell {
 struct highway_service_site {
     point_abs_omt position;
     point facing;
+    overmap_special_id building;
 };
 
 std::vector<highway_service_site> highway_services( point_abs_omt origin, int width, int height,
