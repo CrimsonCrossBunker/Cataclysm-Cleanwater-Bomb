@@ -2,6 +2,7 @@
   {
     "abstract": "road_transmission",
     "type": "ITEM",
+    "name": { "str": "road vehicle transmission", "//~": "NO_I18N" },
     "category": "veh_parts",
     "looks_like": "alternator_car",
     "volume": "40 L",
