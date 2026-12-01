@@ -155,7 +155,9 @@ This has some consequences on overmap special spawning, as discussed in the rele
 
 Atlas highway service sites use a pair of slip ramps on each served side of a controlled-access highway. The ramps diverge from and rejoin the same carriageway through acceleration/deceleration tapers, with a parallel access road in front of the gas station or parking lot. They do not create a perpendicular road across the highway or a service-site overpass. Ordinary road crossings and city perimeter interchanges keep their separate generation paths.
 
-Service plans are deterministic from the mapped corridor and station coordinates. Placement avoids water, urban interiors, route endpoints, nearby grade-separated crossings, and overmap boundaries. Driveway cuts may connect a facility to its frontage road, while the highway mainline and slip ramps remain protected from ordinary driveway cuts. Layout changes apply to newly generated terrain; already generated maps retain their existing roads.
+Service plans are deterministic from the mapped corridor and station coordinates. They place the full `Gas Station`, `Rural Gas Station`, and `Rest_Area` specials as well as the small `s_gas_1` and `s_lot` layouts beside their frontage roads. Their existing-road connection declarations use the planned frontage without generating another road toward the nearest city. Placement avoids water, urban interiors, route endpoints, nearby grade-separated crossings, and overmap boundaries.
+
+Ordinary special rotation scoring, neighborhood frontage selection, local-road pathfinding, and driveway cuts all check the actual controlled highway footprint, including ramps and auxiliary lanes. A highway cell still classified as ordinary `road` cannot satisfy a facility's direct road connection. Normal facilities remain eligible beside ordinary roads; highway facilities use the planned roadside layouts. Driveway cuts join a facility to its frontage road. Layout changes apply to newly generated terrain; already generated maps retain their existing roads.
 
 ## Terminology and Types
 

@@ -38,6 +38,8 @@ bool is_avenue_flank( const oter_id &terrain );
 bool draw_mapped_road( mapgendata &dat );
 std::vector<unsigned char> wide_highway_footprint( point_abs_omt origin, int width, int height,
         bool mapped, bool arterials );
+bool controlled_highway_at( point_abs_omt tile, bool city_streets );
+bool highway_service_frontage_at( point_abs_omt tile, bool city_streets );
 
 struct wide_bridge_cell {
     bool present = false;

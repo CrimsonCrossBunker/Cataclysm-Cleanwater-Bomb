@@ -546,7 +546,10 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
     std::array < std::vector<atlas_lot>, max_infill_depth - 1 > interiors;
     const int step = north_america::urban_district_size();
     const auto near_street = [&]( const tripoint_om_omt & p ) {
-        return inbounds( p ) && ( road.has( ter( p ) ) || north_america::is_avenue_flank( ter( p ) ) );
+        return inbounds( p ) && ( road.has( ter( p ) ) || north_america::is_avenue_flank( ter( p ) ) ) &&
+               ( ( !settings->place_roads && !settings->overmap_highway.has_value() ) ||
+                 ter( p )->has_flag( oter_flags::bridge ) ||
+                 !north_america::controlled_highway_at( origin + p.xy().raw(), true ) );
     };
 
     for( const north_america::urban_district &district : districts ) {
@@ -861,6 +864,12 @@ void overmap::place_building( const tripoint_om_omt &p, om_direction::type dir, 
     const om_direction::type building_dir = om_direction::opposite( dir );
     if( north_america::active() ) {
         const auto origin = project_to<coords::omt>( pos() );
+        if( ( settings->place_roads || settings->overmap_highway.has_value() ) &&
+            !ter( p )->has_flag( oter_flags::bridge ) &&
+            north_america::controlled_highway_at( origin + p.xy().raw(),
+                    settings->city_spec && settings->get_settings_city().city_size > 0 ) ) {
+            return;
+        }
         if( north_america::in_urban_footprint( origin + town.pos.raw() ) &&
             !north_america::in_urban_footprint( origin + building_pos.xy().raw() ) ) {
             return;

@@ -759,14 +759,17 @@ static void visit_local_road_routes( point_abs_omt origin, int width, int height
     }
 }
 
-std::vector<unsigned char> wide_highway_footprint( point_abs_omt origin, int width, int height,
-        bool mapped, bool arterials )
+static std::vector<unsigned char> highway_footprint( point_abs_omt origin, int width, int height,
+        bool mapped, bool arterials, bool controlled_only )
 {
     std::vector<unsigned char> result( width * height );
     const point first = origin.raw();
     const point halo( wide_highway_halo, wide_highway_halo );
     visit_wide_routes( origin - halo, width + 2 * halo.x, height + 2 * halo.y, mapped, arterials, false,
     [&]( const wide_route & route ) {
+        if( controlled_only && !route.controlled_access && !route.ramp && !route.auxiliary ) {
+            return;
+        }
         const highway_stroke stroke = make_highway_stroke( route );
         const int corridor = stroke.half_width + highway_shoulder;
         const int offset = ( corridor + SEEX - 1 ) / road_span + 1;
@@ -801,6 +804,48 @@ std::vector<unsigned char> wide_highway_footprint( point_abs_omt origin, int wid
         } );
     } );
     return result;
+}
+
+std::vector<unsigned char> wide_highway_footprint( point_abs_omt origin, int width, int height,
+        bool mapped, bool arterials )
+{
+    return highway_footprint( origin, width, height, mapped, arterials, false );
+}
+
+bool controlled_highway_at( point_abs_omt tile, bool city_streets )
+{
+    constexpr int side = 64;
+    const point bucket = divide_xy_round_to_minus_infinity( tile.raw(), side ) * side;
+    const tripoint key( bucket, city_streets ? 1 : 0 );
+    static lru_cache<tripoint, std::shared_ptr<const std::vector<unsigned char>>> cache;
+    auto cells = cache.get( key, {} );
+    if( !cells ) {
+        cells = std::make_shared<const std::vector<unsigned char>>(
+                    highway_footprint( point_abs_omt( bucket ), side, side, true, city_streets, true ) );
+        cache.insert( 128, key, cells );
+    }
+    const point local = tile.raw() - bucket;
+    return ( *cells )[local.y * side + local.x] != 0;
+}
+
+bool highway_service_frontage_at( point_abs_omt tile, bool city_streets )
+{
+    if( controlled_highway_at( tile, city_streets ) ) {
+        return false;
+    }
+    const point center = project_to<coords::ms>( tile ).raw() + point( SEEX, SEEY );
+    for( const wide_route &route : highway_connection_routes( tile, 1, 1, city_streets ) ) {
+        if( !route.local_access || route.ramp || route.auxiliary ) {
+            continue;
+        }
+        const highway_stroke stroke = make_highway_stroke( route );
+        const point offset = center - route.begin;
+        if( highway_distance( stroke, offset.x, offset.y ) <
+            stroke.half_width + highway_shoulder + road_span / 2.0 ) {
+            return true;
+        }
+    }
+    return false;
 }
 
 oter_id wide_highway_flank( bool north_south )
@@ -2425,8 +2470,12 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
             }
             const auto key = static_cast<std::uint32_t>( center.x ) ^
                              street_hash( static_cast<std::uint32_t>( center.y ) );
-            const overmap_special_id building( ( street_hash( key ) + side ) % 3 == 0 ?
-                                               "s_lot" : "s_gas_1" );
+            static const std::array<overmap_special_id, 5> buildings = {
+                overmap_special_id( "Gas Station" ), overmap_special_id( "Rural Gas Station" ),
+                overmap_special_id( "Rest_Area" ), overmap_special_id( "s_lot" ),
+                overmap_special_id( "s_gas_1" )
+            };
+            const overmap_special_id &building = buildings[( street_hash( key ) + side ) % buildings.size()];
             service.service_sites.push_back( { lot, facing, building } );
             spans.push_back( std::move( service ) );
         }
@@ -4373,26 +4422,13 @@ void connect_wide_road_driveways( mapgendata &dat )
         return wide_road_height( point_abs_ms( *road_center ), road_tile_abs, mapped, arterials );
     };
 
-    const auto is_service_frontage = [&]( point_abs_omt tile ) {
-        bool frontage = false;
-        bool mainline = false;
-        const point center = project_to<coords::ms>( tile ).raw() + point( SEEX, SEEY );
-        visit_wide_routes( tile - halo, 2 * halo.x + 1, 2 * halo.y + 1,
-        mapped, arterials, true, [&]( const wide_route & route ) {
-            const highway_stroke stroke = make_highway_stroke( route );
-            const point offset = center - route.begin;
-            if( highway_distance( stroke, offset.x, offset.y ) >=
-                stroke.half_width + highway_shoulder + road_span / 2.0 ) {
-                return;
-            }
-            mainline |= route.controlled_access || route.ramp || route.auxiliary;
-            frontage |= route.local_access && !route.ramp && !route.auxiliary;
-        } );
-        return frontage && !mainline;
+    const auto is_service_frontage = [mapped, arterials]( point_abs_omt tile ) {
+        return mapped && highway_service_frontage_at( tile, arterials );
     };
     const bool is_road_tile = terrain->is_road() || is_avenue_flank( terrain );
     if( is_road_tile ) {
-        if( is_highway_omt( terrain ) && !is_service_frontage( dat.pos().xy() ) ) {
+        if( ( mapped && controlled_highway_at( dat.pos().xy(), arterials ) ) ||
+            ( is_highway_omt( terrain ) && !is_service_frontage( dat.pos().xy() ) ) ) {
             return;
         }
         bool modified_neighbor = false;
@@ -4635,6 +4671,7 @@ void connect_wide_road_driveways( mapgendata &dat )
         const oter_id &neighbor = overmap_buffer.ter_existing( n_omt );
         if( !neighbor || ( !neighbor->is_road() && !is_avenue_flank( neighbor ) ) ||
             neighbor->has_flag( oter_flags::bridge ) ||
+            ( mapped && controlled_highway_at( n_omt.xy(), arterials ) ) ||
             ( is_highway_omt( neighbor ) && !is_service_frontage( n_omt.xy() ) ) ) {
             continue;
         }
