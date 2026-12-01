@@ -38,7 +38,12 @@ try:
         T2_RE,
         U1_LEGACY_RE,
         U1_RE,
+        U2_PORT_PROBE_RE,
         U2_RE,
+    )
+    from function_metrics import (
+        U5_FORBIDDEN_BRIDGE_RE,
+        U5_PROMPT_REVERSE_HELPER_NAMES,
     )
 except ImportError:  # pragma: no cover
     from tools.agent.check_arch_boundaries import (
@@ -63,7 +68,12 @@ except ImportError:  # pragma: no cover
         T2_RE,
         U1_LEGACY_RE,
         U1_RE,
+        U2_PORT_PROBE_RE,
         U2_RE,
+    )
+    from tools.agent.function_metrics import (
+        U5_FORBIDDEN_BRIDGE_RE,
+        U5_PROMPT_REVERSE_HELPER_NAMES,
     )
 
 
@@ -116,6 +126,7 @@ MONITORED_SINGLE_PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ("U2", "has_active_ui_prompt_hook", re.compile(r"\bhas_active_ui_prompt_hook\b")),
     ("U2", "*_or_headless", re.compile(r"\b[A-Za-z0-9_]*_or_headless[A-Za-z0-9_]*\b")),
     ("U2", "is_*_headless", re.compile(r"\bis_[A-Za-z0-9_]*headless[A-Za-z0-9_]*\s*\(")),
+    ("U2", "port/driver_probe", U2_PORT_PROBE_RE),
     ("T1", "is_avatar(", re.compile(r"\bis_avatar\s*\(")),
     ("T1", "as_avatar(", re.compile(r"\bas_avatar\s*\(")),
     ("T1", "requires_prompts", re.compile(r"\brequires_prompts\b")),
@@ -142,7 +153,7 @@ MONITORED_GROUP_PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
     ("G2", "G2(total)", re.compile("|".join(f"(?:{p.pattern})" for p in G2_PATTERNS.values()))),
     ("G4", "G4(total)", re.compile("|".join(f"(?:{p.pattern})" for p in G4_PATTERNS.values()))),
     ("U1", "U1(total)", U1_LEGACY_RE),
-    ("U2", "U2(total)", U2_RE),
+    ("U2", "U2(total)", re.compile(f"(?:{U2_RE.pattern})|(?:{U2_PORT_PROBE_RE.pattern})")),
     ("T1", "T1_legacy(total)", T1_LEGACY_RE),
     ("T1", "T1(total)", T1_RE),
     ("T2", "T2_legacy(total)", T2_LEGACY_RE),
@@ -158,6 +169,12 @@ _MONITORED_TOKENS: frozenset[str] = frozenset(
 
 _PREEXISTING_VOCAB_CACHE: dict[tuple[str, str, int], frozenset[str]] = {}
 _PORT_NAMESPACE_TOKENS: frozenset[str] = frozenset({"ccb", "sim", "prompts", "session", "protocol"})
+# R4.H-A4: Never exempt port-pointer / scripted-driver probes or U5 reverse/bridge helpers from R1.
+_PORT_PROBE_IDENT_RE = re.compile(
+    r"^(?:[a-z0-9_]*_(?:prompt|presentation|bridge)_port|"
+    r"active_scripted_prompt_driver|set_scripted_prompt_driver|"
+    r"has_interactive_prompt_ports)$"
+)
 
 
 def _load_preexisting_vocab(root: Path, base_rev: str, min_count: int = 25) -> frozenset[str]:
@@ -219,7 +236,14 @@ def _load_tracked_port_identifiers(root: Path) -> frozenset[str]:
             except OSError:
                 continue
             for tok in IDENT_RE.findall(txt):
-                if len(tok) >= 3 and tok not in _MONITORED_TOKENS and tok not in CPP_NON_NEW_TOKENS:
+                if (
+                    len(tok) >= 3
+                    and tok not in _MONITORED_TOKENS
+                    and tok not in CPP_NON_NEW_TOKENS
+                    and tok not in U5_PROMPT_REVERSE_HELPER_NAMES
+                    and not _PORT_PROBE_IDENT_RE.match(tok)
+                    and not U5_FORBIDDEN_BRIDGE_RE.match(tok)
+                ):
                     idents.add(tok)
     return frozenset(idents)
 

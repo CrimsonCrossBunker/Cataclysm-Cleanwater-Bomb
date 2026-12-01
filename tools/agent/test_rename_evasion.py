@@ -186,6 +186,7 @@ class RenameEvasionTests(unittest.TestCase):
                 encoding="utf-8",
             )
             caller = base / "src/domains/caller.cpp"
+            caller.parent.mkdir(parents=True, exist_ok=True)
             caller.write_text(
                 "\n".join(f'notify_popup_or_headless("s", "m{i}");' for i in range(25)) + "\n",
                 encoding="utf-8",
@@ -256,6 +257,92 @@ class RenameEvasionTests(unittest.TestCase):
                     v["group"] == "T1" and v["replacement_identifier"] == "notify_gameplay_popup"
                     for v in res_t1_port["violations"]
                 )
+            )
+
+    def test_r4h_a4_port_probes_and_u5_bridges_cannot_bypass_r1(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_r1_a4_") as tmp:
+            base = Path(tmp)
+            subprocess.check_call(["git", "init", "-q"], cwd=base)
+            subprocess.check_call(["git", "config", "user.email", "t@example.com"], cwd=base)
+            subprocess.check_call(["git", "config", "user.name", "Test"], cwd=base)
+
+            port_h = base / "src/sim/prompts/prompt_port_registry.h"
+            port_h.parent.mkdir(parents=True, exist_ok=True)
+            port_h.write_text(
+                "namespace ccb::sim::prompts {\n"
+                "void *gameplay_prompt_port();\n"
+                "void *active_scripted_prompt_driver();\n"
+                "void notify_gameplay_popup( const char *source, const std::string &msg );\n"
+                "void draw_terrain_printz( int x );\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            caller = base / "src/domains/caller.cpp"
+            caller.parent.mkdir(parents=True, exist_ok=True)
+            caller.write_text(
+                "\n".join(f"if( is_gameplay_prompt_headless() ) {{ x += {i}; }}" for i in range(22))
+                + "\n",
+                encoding="utf-8",
+            )
+            subprocess.check_call(["git", "add", "."], cwd=base)
+            subprocess.check_call(["git", "commit", "-q", "-m", "[R4.5] prev wp"], cwd=base)
+
+            # Positive 1: replacing is_gameplay_prompt_headless() with gameplay_prompt_port() /
+            # active_scripted_prompt_driver() MUST trigger R1 even though both are in src/sim/prompts/*.h.
+            caller.write_text(
+                "\n".join(
+                    f"if( ccb::sim::prompts::gameplay_prompt_port() == nullptr || "
+                    f"ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {{ x += {i}; }}"
+                    for i in range(22)
+                )
+                + "\n",
+                encoding="utf-8",
+            )
+            res_probe = cre.check_wp_rename_evasion(base, wp_base="HEAD")
+            self.assertFalse(res_probe["passed"])
+            flagged = {v["replacement_identifier"] for v in res_probe["violations"]}
+            self.assertIn("gameplay_prompt_port", flagged)
+            self.assertIn("active_scripted_prompt_driver", flagged)
+
+            # Positive 2: replacing U1 calls with a U5 curses/terrain bridge declared in src/sim/prompts/*.h
+            # MUST trigger R1 (not exempted by _load_tracked_port_identifiers).
+            u1_file = base / "src/domains/u1_caller.cpp"
+            u1_file.write_text(
+                "\n".join(f'popup("p{i}");' for i in range(22)) + "\n",
+                encoding="utf-8",
+            )
+            subprocess.check_call(["git", "add", "src/domains/u1_caller.cpp"], cwd=base)
+            subprocess.check_call(["git", "commit", "-q", "-m", "[R4.5] add u1"], cwd=base)
+            u1_file.write_text(
+                "\n".join(f"ccb::sim::prompts::draw_terrain_printz( {i} );" for i in range(22))
+                + "\n",
+                encoding="utf-8",
+            )
+            res_u5 = cre.check_wp_rename_evasion(base, wp_base="HEAD")
+            self.assertFalse(res_u5["passed"])
+            self.assertTrue(
+                any(v["replacement_identifier"] == "draw_terrain_printz" for v in res_u5["violations"])
+            )
+
+            # Positive 3: replacing gameplay_prompt_port() probes with a new sneaky probe MUST trigger R1.
+            subprocess.check_call(["git", "checkout", "--", "src/domains/caller.cpp", "src/domains/u1_caller.cpp"], cwd=base)
+            probe_src = base / "src/domains/probe_src.cpp"
+            probe_src.write_text(
+                "\n".join(f"if( gameplay_prompt_port() == nullptr ) {{ y += {i}; }}" for i in range(22))
+                + "\n",
+                encoding="utf-8",
+            )
+            subprocess.check_call(["git", "add", "src/domains/probe_src.cpp"], cwd=base)
+            subprocess.check_call(["git", "commit", "-q", "-m", "[R4.5] add probes"], cwd=base)
+            probe_src.write_text(
+                "\n".join(f"if( has_attached_gui() ) {{ y += {i}; }}" for i in range(22))
+                + "\n",
+                encoding="utf-8",
+            )
+            res_reprobe = cre.check_wp_rename_evasion(base, wp_base="HEAD")
+            self.assertFalse(res_reprobe["passed"])
+            self.assertTrue(
+                any(v["replacement_identifier"] == "has_attached_gui" for v in res_reprobe["violations"])
             )
 
 

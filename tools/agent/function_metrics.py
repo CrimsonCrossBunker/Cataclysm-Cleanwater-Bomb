@@ -130,7 +130,7 @@ FUNC_NAME_RE = re.compile(
 IF_START_RE = re.compile(r"\bif\s*\(")
 ELSE_IF_RE = re.compile(r"^\s*else\s+if\s*\(")
 
-CACHE_VERSION = 3
+CACHE_VERSION = 4
 LEGACY_FRONTENDS_PREFIX = "src/legacy_frontends/"
 SIM_PREFIX = "src/sim/"
 SIM_PROMPT_PORT_PREFIX = "src/sim/prompts/"
@@ -154,27 +154,71 @@ PORT_INFRA_EXEMPT_RE = re.compile(
     r"~?ScopedScriptedPromptDriver)$"
 )
 
-# Non-UI reverse helpers currently declared on prompt ports -> classified as U5 (target 0).
+# Non-UI reverse helpers, opaque frontend-handle remote-control proxies, and curses/ImGui
+# lifecycle / per-cell terrain draw bridges -> classified as U5 (target 0 per R-Plan v2.2 §0.0.2 & WP4.H).
 U5_PROMPT_REVERSE_HELPER_NAMES = frozenset({
+    # Non-UI reverse logic helpers hiding on prompt/bridge ports
     "reserved_spell_invlets",
     "update_avatar_map_memory",
     "collect_trade_item_locations",
-})
-
-# Blocking dialog on viewport presentation port -> classified as U4 (interactive).
-U4_VIEWPORT_BLOCKING_NAMES = frozenset({
-    "show_crash_error_dialog",
-})
-
-# Passive display/window/curses/imgui/terrain-render notifications on gameplay_bridge_port.h -> V1.
-V1_GAMEPLAY_BRIDGE_NAMES = frozenset({
-    "show_gameplay_progress_popup",
-    "reset_gameplay_wait_popup",
-    "show_gameplay_wait_overlay",
+    "get_movement_action_from_delta",
+    "get_delta_from_movement_action",
+    "get_free_bionic_invlet",
+    "inv_read_chapter_time",
+    "cancel_aim_processing",
+    "cycle_option_next_by_name",
+    "navigate_gameplay_list",
+    "autodrive_overlay_color_code",
+    "query_vehicle_tile_decoration",
+    "query_oter_colorized_symbol",
+    "query_blended_omt_colorized_name",
+    "format_item_stat_ratio",
+    "recipes_from_category_by_id",
+    # Opaque-handle TurnInputSessionId & frontend input-loop shell proxies
+    "open_turn_input_session",
+    "close_turn_input_session",
+    "poll_turn_input_action",
+    "set_turn_input_timeout",
+    "reset_turn_input_timeout",
+    "get_turn_input_category",
+    "get_turn_input_desc",
+    "display_turn_keybindings_menu",
+    "get_turn_terrain_mouse_coord",
+    "log_turn_unknown_command",
+    "get_active_gamepad_stick_delta",
+    "poll_default_mode_action",
+    "display_keybindings_menu",
+    # Opaque-handle DialogueSessionId proxies
+    "open_dialogue_ui_session",
+    "close_dialogue_ui_session",
+    "run_dialogue_opt_into",
+    "update_mp_dialogue_session",
+    "query_mp_client_dialogue_prompt",
+    "run_mp_dialogue_prompt_ui",
+    # Opaque-handle ComputerTerminalSessionId & terminal window lifecycle proxies
+    "open_computer_terminal_session",
+    "close_computer_terminal_session",
+    "computer_terminal_session_dims",
+    "refresh_computer_terminal_session",
+    "ScopedComputerTerminalUi",
+    "~ScopedComputerTerminalUi",
+    "make_computer_terminal_ui",
+    # Opaque-handle FrontendWindowsHandleId & main UI shell lifecycle proxies
+    "open_frontend_windows",
+    "close_frontend_windows",
+    "create_game_frontend_windows",
+    "destroy_game_frontend_windows",
+    "ScopedMainUiBridge",
+    "~ScopedMainUiBridge",
+    "make_main_ui_bridge",
+    # Frontend input_event / live_view object-passing proxies on viewport port
+    "is_live_view_enabled",
+    "default_mode_keys_bound_to_into",
+    "input_event_first_input",
+    "input_event_short_desc",
+    "input_event_long_desc",
+    # Curses / ImGui lifecycle, palette, and screen-check bridges
     "is_imgui_clear_pending",
-    "gameplay_terrain_window_dims",
-    "has_gameplay_pixel_minimap",
-    "refresh_gameplay_pixel_minimap",
     "init_curses_interface_bridge",
     "shutdown_curses_interface_bridge",
     "set_curses_cursor_visibility_bridge",
@@ -186,21 +230,37 @@ V1_GAMEPLAY_BRIDGE_NAMES = frozenset({
     "set_imgui_alloced_pair_count_bridge",
     "reset_imgui_client_bridge",
     "prime_imgui_frame_bridge",
-    "autodrive_overlay_color_code",
-    "ScopedMainUiBridge",
-    "~ScopedMainUiBridge",
-    "ScopedComputerTerminalUi",
-    "~ScopedComputerTerminalUi",
-    "make_main_ui_bridge",
-    "make_computer_terminal_ui",
-    "create_game_frontend_windows",
-    "destroy_game_frontend_windows",
+    # Low-level per-character / per-tile terrain rendering bridges
     "draw_scent_map_on_terrain",
     "draw_terrain_printz",
     "draw_terrain_putch",
     "draw_terrain_creature_2d",
     "draw_terrain_creature_3d",
     "draw_terrain_highlight_tile",
+})
+
+# Pattern guard so renamed curses/ImGui bridges or opaque session-handle proxies still count as U5.
+U5_FORBIDDEN_BRIDGE_RE = re.compile(
+    r"^(?:.*_(?:curses|imgui)_.*_bridge|"
+    r"(?:open|close|poll|set|reset|get|display|log|update|query|refresh)_"
+    r"(?:turn_input|dialogue_ui|computer_terminal|frontend_windows).*|"
+    r"draw_terrain_(?:printz|putch|creature_2d|creature_3d|highlight_tile)|"
+    r"is_imgui_clear_pending)$"
+)
+
+# Blocking dialog on viewport presentation port -> classified as U4 (interactive).
+U4_VIEWPORT_BLOCKING_NAMES = frozenset({
+    "show_crash_error_dialog",
+})
+
+# Passive high-level display/overlay/viewport notifications on gameplay_bridge_port.h -> V1.
+V1_GAMEPLAY_BRIDGE_NAMES = frozenset({
+    "show_gameplay_progress_popup",
+    "reset_gameplay_wait_popup",
+    "show_gameplay_wait_overlay",
+    "gameplay_terrain_window_dims",
+    "has_gameplay_pixel_minimap",
+    "refresh_gameplay_pixel_minimap",
 })
 
 SCOPED_UI_GUARD_NAMES = frozenset({
@@ -221,7 +281,7 @@ def classify_sim_port_call(
 
     Returns:
       - "U4": interactive player-input prompt call
-      - "U5": non-interactive reverse frontend logic (target 0; fail-closed default)
+      - "U5": non-interactive reverse frontend logic, opaque UI handle, or curses/ImGui bridge (target 0; fail-closed)
       - "V1": passive presentation/display/animation/zoom/screenshot notification (record-only)
       - None: exempt platform service / port registration infrastructure / value-type ctor
     """
@@ -236,7 +296,7 @@ def classify_sim_port_call(
         return None
     if short_name in PLATFORM_SERVICE_EXEMPT_NAMES or PORT_INFRA_EXEMPT_RE.match(short_name):
         return None
-    if short_name in U5_PROMPT_REVERSE_HELPER_NAMES:
+    if short_name in U5_PROMPT_REVERSE_HELPER_NAMES or U5_FORBIDDEN_BRIDGE_RE.match(short_name):
         return "U5"
     if target_header == SIM_VIEWPORT_PRESENTATION_HEADER:
         if short_name in U4_VIEWPORT_BLOCKING_NAMES:
@@ -1579,9 +1639,11 @@ def _heuristic_ui_and_prompt_calls(
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
     """Heuristic fallback for U1/U4/U5/V1 calls when compile_commands.json is absent."""
     decl_re = re.compile(
-        r"\b(?:bool|void|int|long|unsigned|size_t|auto|RgbaColor4|ScreenDims2D|WORLD\s*\*|"
-        r"computer_terminal_window\s*\*|game_frontend_windows\s*\*|"
-        r"(?:const\s+)?std::[A-Za-z0-9_:<>]+\s*(?:&|\*)?)\s+"
+        r"\b(?:bool|void|char|int|long|unsigned|size_t|auto|action_id|"
+        r"RgbaColor4|ScreenDims2D|TerminalDims2D|VehicleTileDecorationInfo|"
+        r"TurnInputSessionId|DialogueSessionId|ComputerTerminalSessionId|FrontendWindowsHandleId|"
+        r"WORLD\s*\*|computer_terminal_window\s*\*|game_frontend_windows\s*\*|"
+        r"(?:const\s+)?(?:std|ccb::protocol)::[A-Za-z0-9_:<>]+\s*(?:&|\*)?)\s+"
         r"([A-Za-z_][A-Za-z0-9_]*)\s*\("
     )
     port_headers: set[str] = set()

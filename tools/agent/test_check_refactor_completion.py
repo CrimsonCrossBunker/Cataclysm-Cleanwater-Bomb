@@ -762,6 +762,55 @@ class RefactorCompletionV22ScoringRuleTests(unittest.TestCase):
             t1_ev = next(e for e in rep_p4_t1["evaluations"] if e["id"] == "T1")
             self.assertTrue(t1_ev["passed"])
 
+    def test_u2_port_and_scripted_driver_probes_positive_and_negative(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="ccb_crc_u2probe_") as tmp:
+            base = Path(tmp)
+            make_clean_repo(base)
+            # Positive: SIM file probing port pointers or active_scripted_prompt_driver() or has_interactive_prompt_ports().
+            write_file(
+                base,
+                "src/domains/d/probe_sim.cpp",
+                "bool check() {\n"
+                "    if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||\n"
+                "        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {\n"
+                "        return true;\n"
+                "    }\n"
+                "    if( ccb::sim::session::viewport_presentation_port() == nullptr ) { return true; }\n"
+                "    if( ccb::sim::prompts::gameplay_bridge_port() == nullptr ) { return true; }\n"
+                "    return ccb::sim::prompts::has_interactive_prompt_ports();\n"
+                "}\n",
+            )
+            # Negative 1: internal dispatch files under src/sim/prompts/ and src/sim/session/ are exempt.
+            write_file(
+                base,
+                "src/sim/prompts/gameplay_prompt_dispatch.cpp",
+                "bool dispatch() {\n"
+                "    return gameplay_prompt_port() != nullptr && active_scripted_prompt_driver() == nullptr;\n"
+                "}\n",
+            )
+            write_file(
+                base,
+                "src/sim/session/viewport_presentation_port.cpp",
+                "bool vp_ok() { return viewport_presentation_port() != nullptr; }\n",
+            )
+            # Negative 2: legacy_frontends and unrelated SIM identifiers do not count.
+            write_file(
+                base,
+                "src/legacy_frontends/ui_probe.cpp",
+                "bool ui_ok() { return gameplay_prompt_port() != nullptr; }\n",
+            )
+            write_file(
+                base,
+                "src/domains/d/clean_port.cpp",
+                "int teleport_port() { return 1; }\n"
+                "int report_status() { return teleport_port(); }\n",
+            )
+            snap = crc.collect_metrics(base, workers=1, run_slow_meta=False)
+            self.assertEqual(snap["metrics"]["U2"], 5)
+            self.assertEqual(snap["details"]["U2_port_probes"], 5)
+            u2_files = {r["file"]: r["count"] for r in snap["offenders"]["U2"]}
+            self.assertEqual(u2_files, {"src/domains/d/probe_sim.cpp": 5})
+
 
 if __name__ == "__main__":
     unittest.main()

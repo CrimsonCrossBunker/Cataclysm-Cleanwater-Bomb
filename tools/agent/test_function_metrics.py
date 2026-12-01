@@ -395,6 +395,104 @@ class FunctionMetricsTests(unittest.TestCase):
                 [("src/domains/game_rule.cpp", "refresh_display")],
             )
 
+    def test_r4h_a4_u5_classification_of_non_ui_opaque_handles_and_curses_bridges(self) -> None:
+        lf_headers = frozenset({
+            "src/sim/prompts/gameplay_bridge_port.h",
+            "src/sim/prompts/session_prompt_port.h",
+            "src/sim/prompts/dialogue_prompt_port.h",
+            "src/sim/prompts/inventory_prompt_port.h",
+            "src/sim/prompts/vehicle_map_prompt_port.h",
+            "src/sim/prompts/gameplay_prompt_port.h",
+            "src/sim/prompts/item_prompt_port.h",
+            "src/sim/prompts/scripting_prompt_port.h",
+            "src/sim/session/viewport_presentation_port.h",
+            "src/sim/session/legacy_runtime_bridge.h",
+        })
+        # Positive U5: non-UI helpers, opaque handles, curses/ImGui & per-cell terrain bridges, and renamed patterns.
+        u5_cases = [
+            ("src/sim/prompts/vehicle_map_prompt_port.h", "get_movement_action_from_delta", False),
+            ("src/sim/prompts/vehicle_map_prompt_port.h", "get_delta_from_movement_action", False),
+            ("src/sim/prompts/vehicle_map_prompt_port.h", "query_vehicle_tile_decoration", False),
+            ("src/sim/prompts/vehicle_map_prompt_port.h", "query_oter_colorized_symbol", False),
+            ("src/sim/prompts/vehicle_map_prompt_port.h", "query_blended_omt_colorized_name", False),
+            ("src/sim/prompts/inventory_prompt_port.h", "get_free_bionic_invlet", False),
+            ("src/sim/prompts/inventory_prompt_port.h", "inv_read_chapter_time", False),
+            ("src/sim/prompts/inventory_prompt_port.h", "cancel_aim_processing", False),
+            ("src/sim/prompts/session_prompt_port.h", "cycle_option_next_by_name", False),
+            ("src/sim/prompts/gameplay_prompt_port.h", "navigate_gameplay_list", False),
+            ("src/sim/prompts/gameplay_bridge_port.h", "autodrive_overlay_color_code", False),
+            ("src/sim/prompts/item_prompt_port.h", "format_item_stat_ratio", False),
+            ("src/sim/prompts/scripting_prompt_port.h", "recipes_from_category_by_id", False),
+            ("src/sim/prompts/session_prompt_port.h", "open_turn_input_session", False),
+            ("src/sim/prompts/session_prompt_port.h", "poll_turn_input_action", False),
+            ("src/sim/prompts/session_prompt_port.h", "open_dialogue_ui_session", False),
+            ("src/sim/prompts/dialogue_prompt_port.h", "run_mp_dialogue_prompt_ui", False),
+            ("src/sim/session/viewport_presentation_port.h", "open_computer_terminal_session", False),
+            ("src/sim/session/viewport_presentation_port.h", "refresh_computer_terminal_session", False),
+            ("src/sim/session/viewport_presentation_port.h", "open_frontend_windows", False),
+            ("src/sim/session/viewport_presentation_port.h", "is_live_view_enabled", False),
+            ("src/sim/prompts/gameplay_bridge_port.h", "ScopedMainUiBridge", True),
+            ("src/sim/prompts/gameplay_bridge_port.h", "~ScopedComputerTerminalUi", True),
+            ("src/sim/prompts/gameplay_bridge_port.h", "init_curses_interface_bridge", False),
+            ("src/sim/prompts/gameplay_bridge_port.h", "has_curses_screen_bridge", False),
+            ("src/sim/prompts/gameplay_bridge_port.h", "is_imgui_clear_pending", False),
+            ("src/sim/prompts/gameplay_bridge_port.h", "draw_terrain_printz", False),
+            ("src/sim/prompts/gameplay_bridge_port.h", "draw_terrain_putch", False),
+            ("src/sim/prompts/gameplay_bridge_port.h", "draw_scent_map_on_terrain", False),
+            # Pattern guard catches renamed curses/ImGui bridges or opaque session handles.
+            ("src/sim/prompts/gameplay_bridge_port.h", "init_curses_extra_bridge", False),
+            ("src/sim/prompts/session_prompt_port.h", "open_turn_input_v2", False),
+        ]
+        for hdr, fn, is_cd in u5_cases:
+            self.assertEqual(
+                function_metrics.classify_sim_port_call(hdr, fn, lf_headers, is_ctor_or_dtor=is_cd),
+                "U5",
+                msg=f"Expected U5 for {hdr}:{fn}",
+            )
+
+        # Negative / preserved classifications: genuine passive V1, genuine U4 prompts, exempt platform services.
+        self.assertEqual(
+            function_metrics.classify_sim_port_call(
+                "src/sim/prompts/gameplay_bridge_port.h", "show_gameplay_progress_popup", lf_headers
+            ),
+            "V1",
+        )
+        self.assertEqual(
+            function_metrics.classify_sim_port_call(
+                "src/sim/session/viewport_presentation_port.h", "refresh_display", lf_headers
+            ),
+            "V1",
+        )
+        self.assertEqual(
+            function_metrics.classify_sim_port_call(
+                "src/sim/session/viewport_presentation_port.h", "shutdown_curses_on_crash", lf_headers
+            ),
+            "V1",
+        )
+        self.assertEqual(
+            function_metrics.classify_sim_port_call(
+                "src/sim/session/viewport_presentation_port.h", "curses_color_to_rgba", lf_headers
+            ),
+            "V1",
+        )
+        self.assertEqual(
+            function_metrics.classify_sim_port_call(
+                "src/sim/prompts/gameplay_bridge_port.h", "show_debug_error_prompt_ui", lf_headers
+            ),
+            "U4",
+        )
+        self.assertEqual(
+            function_metrics.classify_sim_port_call(
+                "src/sim/prompts/gameplay_prompt_port.h", "confirm_gameplay_yn", lf_headers
+            ),
+            "U4",
+        )
+        self.assertIsNone(
+            function_metrics.classify_sim_port_call(
+                "src/sim/session/legacy_runtime_bridge.h", "android_get_jni_env", lf_headers
+            ),
+        )
+
     def test_obj_lua_path_rejected(self) -> None:
         with tempfile.TemporaryDirectory(prefix="ccb_fm_obj_") as tmp:
             bad = Path(tmp) / "obj-lua"

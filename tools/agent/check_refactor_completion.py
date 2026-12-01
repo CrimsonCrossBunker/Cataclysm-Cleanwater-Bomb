@@ -152,6 +152,14 @@ U2_RE = re.compile(
     r"|\bg_in_headless_turn\b"
     r"|\bis_headless\b"
 )
+# R4.H-A4: Inlined SIM probes for attached prompt/presentation/bridge ports or scripted drivers
+# outside src/sim/prompts/ and src/sim/session/ are headless UI-presence branches (U2).
+U2_PORT_PROBE_RE = re.compile(
+    r"\b[a-z0-9_]*_(?:prompt|presentation|bridge)_port\s*\("
+    r"|\bactive_scripted_prompt_driver\s*\("
+    r"|\bhas_interactive_prompt_ports\s*\("
+)
+U2_PORT_PROBE_SKIP_PREFIXES = ("src/sim/prompts/", "src/sim/session/")
 
 U3_EXTRA_UI_HEADERS = frozenset({
     "output_ui.h",
@@ -388,6 +396,7 @@ def _scan_one_file(task: tuple[str, str]) -> dict[str, Any]:
         "u1_legacy": sum(u1_legacy_lines.values()),
         "u1_legacy_lines": u1_legacy_lines,
         "u2_legacy": 0,
+        "u2_port_probes": 0,
         "u2": 0,
         "u3": u3_hits,
         "t1_legacy": 0,
@@ -421,7 +430,13 @@ def _scan_one_file(task: tuple[str, str]) -> dict[str, Any]:
         res["g2"] = sum(g2_sub.values())
         res["g4"] = sum(g4_sub.values())
         res["u2_legacy"] = len(U2_LEGACY_RE.findall(non_include_code))
-        res["u2"] = len(U2_RE.findall(non_include_code))
+        u2_probes = (
+            0
+            if rel_posix.startswith(U2_PORT_PROBE_SKIP_PREFIXES)
+            else len(U2_PORT_PROBE_RE.findall(non_include_code))
+        )
+        res["u2_port_probes"] = u2_probes
+        res["u2"] = len(U2_RE.findall(non_include_code)) + u2_probes
         res["u3"] += len(U3_CATACURSES_RE.findall(non_include_code))
         t1_leg = len(T1_LEGACY_RE.findall(non_include_code))
         res["t1_legacy"] = t1_leg
@@ -1009,6 +1024,7 @@ def collect_metrics(
     u1_libclang_val = sum(u1_ast_by_file_total[rel] for rel in sim_paths_scanned)
     u2_val = sum(r["u2"] for r in file_results)
     u2_legacy_val = sum(r["u2_legacy"] for r in file_results)
+    u2_port_probes_val = sum(r["u2_port_probes"] for r in file_results)
     u3_val = sum(r["u3"] for r in file_results)
     u4_val = len(u4_calls_filtered)
     u4_mp_val = sum(u4_mp_by_file.values())
@@ -1078,6 +1094,7 @@ def collect_metrics(
             "U1_legacy_regex": u1_legacy_val,
             "U1_libclang_calls": u1_libclang_val,
             "U2_legacy_regex": u2_legacy_val,
+            "U2_port_probes": u2_port_probes_val,
             "T1_legacy": t1_legacy_val,
             "T2_legacy": t2_legacy_val,
             "U4_mp_reachable": u4_mp_val,

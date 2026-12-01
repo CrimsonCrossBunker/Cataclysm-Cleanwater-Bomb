@@ -497,3 +497,15 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - **New-Caliber Metrics (`[R4.H-B6d]` -> `[R4.H-B6e]`)**:
     - `TMPDIR=/var/tmp python3 tools/agent/check_refactor_completion.py --wp --compile-commands build/compile-db/compile_commands.json --obj-dir build/obj-dev --update-ratchet --workers 6` (`ast=libclang`, `Overall: PASSED`, `0` transferred debt): **`U1: 719 -> 420` (`-299`)**, **`U2: 112 -> 5` (`-107`)**, **`U3: 142 -> 55` (`-87`)**, **`U4: 870 -> 1,103`** (`cutover +233 <= d12: 406`), **`U5: 0`**, `V1: 9 -> 47` (record-only), **`B0: 216 -> 158` (`-58`)**, `H1_total: 1,199`, **`R1: 0`** (cumulative from `aa2034e0086`), `G1: 4,669`, `G2: 964`, `G3: 455`, **`G4: 4,880 -> 4,879` (`-1`)**, `T1: 680`, `T2: 511`, `T3: 135/0/0`, `F1: 136`, `F2: 463`, `S1: 1,181`, `S2: 78`, `S3: 20`, `D1..D5: 0`, `B1: 2`, `B2: 0`, `K1: 9`, `Q4: 1,387 / 1,804`.
     - Static checks: `check_arch_boundaries.py --check --strict-target` (`0 errors, 0 warnings`), `check_ui_blocking.py --check` (`0 errors`, `544` files), `check_project_metadata.py` (`valid`).
+
+## [R4.H-A4] Tighten referee for SIM port probes (U2), non-UI/opaque-handle/curses bridges (U5), and R1 exemptions (user-approved)
+- **Capability advanced**: §0.0 Capability 1 (engine independence) & Capability 2 (pure-data transitional prompt ports) — closed 3 referee loopholes uncovered by self-audit; approved by user via `wp4h_a4_gate_approval.md` and re-frozen.
+- **Changes** (6 tool/test files + `ratchet.json["last"]` honest re-measurement; `baseline` / `v2_1_wp4h_baseline` / `phase_thresholds` / `transferred_debt` untouched):
+  - `tools/agent/check_refactor_completion.py`: added `U2_PORT_PROBE_RE` counting SIM port-pointer / `active_scripted_prompt_driver()` / `has_interactive_prompt_ports()` probes outside `src/sim/prompts/` & `src/sim/session/` (`details["U2_port_probes"]`).
+  - `tools/agent/function_metrics.py`: bumped `CACHE_VERSION = 4`; reclassified 10 non-UI reverse logic groups, 4 opaque frontend-handle sets (`TurnInputSessionId`, `DialogueSessionId`, `ComputerTerminalSessionId`, `FrontendWindowsHandleId`, `ScopedMainUiBridge`, `ScopedComputerTerminalUi`, `input_event`/`live_view` proxies), 12 curses/ImGui lifecycle bridges, and 6 per-cell terrain draw bridges from `U4`/`V1` into `U5` (+ `U5_FORBIDDEN_BRIDGE_RE` guard).
+  - `tools/agent/check_rename_evasion.py`: added `U2_PORT_PROBE_RE` to monitored `U2` patterns; excluded port/driver probe getters and `U5` reverse/bridge symbols from `_load_tracked_port_identifiers()`.
+  - Added positive/negative unit tests across `test_check_refactor_completion.py`, `test_function_metrics.py`, `test_rename_evasion.py`.
+- **Verification**:
+  - `unittest` (`test_function_metrics`, `test_check_refactor_completion`, `test_rename_evasion`, `test_sim_link_wall`): `36/36 OK`.
+  - `check_project_metadata.py`: PASSED.
+  - Honest dry-run on `ce135d363a1` (refreshed into `ratchet.json["last"]`): `U1=420`, `U2=77` (`+72` port probes), `U3=55`, `U4=1,079` (`-24`), `U5=61` (`+61`, exact conservation `U4+U5+V1=1,150`), `V1=10` (`-37`), `R1=1` (caught `is_*_headless -> active_scripted_prompt_driver`), `B0=158`.
