@@ -1,4 +1,5 @@
 #include "output.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include <cctype>
 // IWYU pragma: no_include <sys/errno.h>
@@ -331,7 +332,7 @@ scrollingcombattext::cSCT::cSCT( const point &p_pos, const direction p_oDir,
     sType = p_sType;
     oDir = p_oDir;
 
-    iso_mode = g->is_tileset_isometric();
+    iso_mode = ccb::sim::session::is_tileset_isometric();
 
     // translate from player relative to screen relative direction
     oUp = iso_mode ? direction::NORTHEAST : direction::NORTH;
@@ -378,7 +379,7 @@ void scrollingcombattext::add( const point &pos, direction p_oDir,
         int iCurStep = 0;
 
         bool tiled = false;
-        bool iso_mode = g->is_tileset_isometric();
+        bool iso_mode = ccb::sim::session::is_tileset_isometric();
 
 #if defined(TILES)
         tiled = use_tiles;

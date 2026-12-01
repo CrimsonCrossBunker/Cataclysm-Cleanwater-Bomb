@@ -36,6 +36,7 @@
 #include "condition.h"
 #include "construction.h"
 #include "coordinates.h"
+#include "sim/prompts/camp_mission_prompt_port.h"
 #include "sim/prompts/iexamine_prompt_port.h"
 #include "craft_command.h"
 #include "craft_reservation.h"
@@ -472,7 +473,10 @@ void iexamine::bulletin_board( Character &you, const tripoint_bub_ms &examp )
         mission_data mission_key;
         temp_camp->set_by_radio( false );
         temp_camp->get_available_missions( mission_key, here );
-        if( talk_function::display_and_choose_opts( mission_key, temp_camp->camp_omt_pos(),
+        const tripoint_abs_omt camp_omt = temp_camp->camp_omt_pos();
+        if( ccb::sim::prompts::display_and_choose_mission_opts(
+                mission_key,
+                ccb::protocol::world_coord{ camp_omt.x(), camp_omt.y(), camp_omt.z() },
                 "FACTION_CAMP", title ) ) {
             temp_camp->handle_mission( mission_key.cur_key.id );
         }

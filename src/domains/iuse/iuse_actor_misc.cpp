@@ -1,4 +1,5 @@
 #include "iuse_actor.h"
+#include "sim/prompts/session_prompt_port.h"
 
 #include <cstdint>
 
@@ -221,13 +222,40 @@ std::optional<int> paint_vehicle::use( Character *p, item &it, map *here,
     ccb::sim::prompts::ScopedItemBanner corner_banner( _( "Select first corner." ) );
 
     tripoint_bub_ms center = pos;
-    const look_around_result first = g->look_around( false, center, center, false, true, false );
+    ccb::sim::prompts::LookAroundRequest first_req;
+    first_req.show_window = false;
+    first_req.center_bub = { center.x(), center.y(), center.z() };
+    first_req.start_point_bub = first_req.center_bub;
+    first_req.has_first_point = false;
+    first_req.select_zone = true;
+    first_req.peeking = false;
+    ccb::sim::prompts::LookAroundResponse first_res;
+    ccb::sim::prompts::look_around_ext_into( first_req, first_res );
+    center = tripoint_bub_ms( first_req.center_bub.x, first_req.center_bub.y, first_req.center_bub.z );
+    look_around_result first;
+    if( first_res.position_bub.has_value() ) {
+        first.position = tripoint_bub_ms( first_res.position_bub->x, first_res.position_bub->y,
+                                          first_res.position_bub->z );
+    }
     if( !first.position ) {
         return std::nullopt;
     }
     corner_banner.set_message( _( "Select second corner." ) );
-    const look_around_result second = g->look_around( false, center, first.position.value(), true, true,
-        false );
+    ccb::sim::prompts::LookAroundRequest second_req;
+    second_req.show_window = false;
+    second_req.center_bub = { center.x(), center.y(), center.z() };
+    second_req.start_point_bub = { first.position->x(), first.position->y(), first.position->z() };
+    second_req.has_first_point = true;
+    second_req.select_zone = true;
+    second_req.peeking = false;
+    ccb::sim::prompts::LookAroundResponse second_res;
+    ccb::sim::prompts::look_around_ext_into( second_req, second_res );
+    center = tripoint_bub_ms( second_req.center_bub.x, second_req.center_bub.y, second_req.center_bub.z );
+    look_around_result second;
+    if( second_res.position_bub.has_value() ) {
+        second.position = tripoint_bub_ms( second_res.position_bub->x, second_res.position_bub->y,
+                                           second_res.position_bub->z );
+    }
     if( !second.position ) {
         return std::nullopt;
     }

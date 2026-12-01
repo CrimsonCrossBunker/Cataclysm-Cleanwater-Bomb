@@ -1,4 +1,5 @@
 #include "melee.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include "combat_internal.h"
 
@@ -292,16 +293,20 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
         char_self.mod_moves( -move_cost * weary_mult );
         char_self.body_state().recoil = MAX_RECOIL;
 
+        const ccb::protocol::world_coord smash_wc{ smashp.x(), smashp.y(), smashp.z() };
+        const ccb::sim::session::PresentationColorAttr gray_col{
+            c_light_gray.to_color_pair_index(), c_light_gray.is_bold(), c_light_gray.is_blink()
+        };
         if( bash_result.success ) {
             ret.success = true;
             // Bash results in destruction of target
-            g->draw_async_anim( smashp, "bash_complete", "X", c_light_gray );
+            ccb::sim::session::draw_async_anim( smash_wc, "bash_complete", "X", gray_col );
         } else if( bash_result.did_bash ) {
             // Bash effective but target not yet destroyed
-            g->draw_async_anim( smashp, "bash_effective", "/", c_light_gray );
+            ccb::sim::session::draw_async_anim( smash_wc, "bash_effective", "/", gray_col );
         } else {
             // Bash not effective
-            g->draw_async_anim( smashp, "bash_ineffective" );
+            ccb::sim::session::draw_async_anim( smash_wc, "bash_ineffective" );
             if( one_in( 10 ) ) {
                 if( here.has_furn( smashp ) && here.furn( smashp ).obj().bash ) {
                     // %s is the smashed furniture

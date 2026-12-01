@@ -106,21 +106,6 @@ static surroundings_menu_tab_enum &operator--( surroundings_menu_tab_enum &c )
     return c;
 }
 
-template<>
-std::string io::enum_to_string<surroundings_menu_tab_enum>( surroundings_menu_tab_enum data )
-{
-    switch( data ) {
-        case surroundings_menu_tab_enum::num_tabs:
-        case surroundings_menu_tab_enum::items:
-            return "items";
-        case surroundings_menu_tab_enum::monsters:
-            return "monsters";
-        case surroundings_menu_tab_enum::terfurn:
-            return "terfurn";
-    }
-    cata_fatal( "Invalid surroundings menu tab" );
-}
-
 static std::string list_items_filter_history_help()
 {
     return colorize( _( "UP: history, CTRL-U: clear line, ESC: abort, ENTER: save" ), c_green );

@@ -12,7 +12,7 @@
     #include <CoreFoundation/CoreFoundation.h>
 #elif defined(__ANDROID__)
     #include <jni.h>
-    #include "legacy_frontends/sdl/sdl_wrappers.h" // for GetAndroidJNIEnv()
+    #include "sim/session/legacy_runtime_bridge.h" // for android_get_jni_env(), android_get_activity()
     #include "debug.h" // for DebugLog/D_INFO/D_MAIN
 #elif defined(__linux__)
     #include <langinfo.h>
@@ -128,8 +128,8 @@ std::optional<std::string> Language()
 
     return matchGameLanguage( lang_code );
 #elif defined(__ANDROID__)
-    JNIEnv *env = ( JNIEnv * )GetAndroidJNIEnv();
-    jobject activity = ( jobject )GetAndroidActivity();
+    JNIEnv *env = static_cast<JNIEnv *>( ccb::sim::session::android_get_jni_env() );
+    jobject activity = static_cast<jobject>( ccb::sim::session::android_get_activity() );
     jclass clazz( env->GetObjectClass( activity ) );
     jmethodID method_id = env->GetMethodID( clazz, "getSystemLang", "()Ljava/lang/String;" );
     jstring ans = ( jstring )env->CallObjectMethod( activity, method_id, 0 );

@@ -14,7 +14,7 @@
 #include "enums.h"
 #include "flexbuffer_json.h"
 #include "item.h"
-#include "legacy_frontends/tileset_bridge.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "map.h"
 #include "monster.h"
 #include "mtype.h"
@@ -212,8 +212,11 @@ void Creature::on_move( const tripoint_abs_ms &old_pos )
 {
     // Register a sprite glide from the old tile to the new one. Cheap and a no-op
     // when the option is off or in non-tiles builds; non-planar/teleport moves are filtered inside.
-    ccb::legacy_frontends::start_creature_move_anim_bridge(
-        old_pos, pos_abs(), capabilities().requires_prompts );
+    const tripoint_abs_ms cur_pos = pos_abs();
+    ccb::sim::session::start_creature_move_anim(
+        { old_pos.x(), old_pos.y(), old_pos.z() },
+        { cur_pos.x(), cur_pos.y(), cur_pos.z() },
+        capabilities().requires_prompts );
 }
 
 ccb::sim::ActorCapabilities Creature::capabilities() const

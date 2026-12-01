@@ -25,7 +25,7 @@
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
 #include "get_version.h"
-#include "legacy_frontends/input/input_context.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "json.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "localized_comparator.h"
@@ -1098,8 +1098,8 @@ bool mod_manager::check_mods_list( WORLD *world ) const
                     continue;
                 }
             }
-            input_context dummy_ctxt( "YESNOQUIT" );
-            const std::string cancel_option_name = dummy_ctxt.get_action_name( "QUIT" );
+            const std::string cancel_option_name =
+                ccb::sim::session::get_keybind_action_name( "YESNOQUIT", "QUIT" );
             int res = 1;
             if( const auto it = removed_mods.find( *check_it ); it != removed_mods.end() ) {
                 res = ccb::sim::prompts::confirm_gameplay_ynq(

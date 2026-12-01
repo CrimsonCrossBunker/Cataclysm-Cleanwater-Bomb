@@ -1,4 +1,5 @@
 #include "diary.h"
+#include "sim/prompts/session_prompt_port.h"
 
 #include <algorithm>
 #include <array>
@@ -518,7 +519,7 @@ void diary::death_entry()
     bool lasttime = ccb::sim::prompts::confirm_gameplay_yn(
                         "diary::death_entry", _( "Open diary for the last time?" ) );
     if( lasttime ) {
-        show_diary_ui( this );
+        ccb::sim::prompts::show_diary_ui( this );
     }
     export_to_txt( true );
 }

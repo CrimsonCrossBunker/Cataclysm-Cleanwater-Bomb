@@ -295,7 +295,7 @@ void draw_custom_explosion_curses( game &g,
 } // namespace
 
 #if defined(TILES)
-void explosion_handler::draw_explosion( const tripoint_bub_ms &p, const int r, const nc_color &col )
+void map_draw_ui::draw_explosion_ui( const tripoint_bub_ms &p, const int r, const nc_color &col )
 {
     if( test_mode ) {
         // avoid segfault from null tilecontext in tests
@@ -334,7 +334,7 @@ void explosion_handler::draw_explosion( const tripoint_bub_ms &p, const int r, c
 }
 
 #else
-void explosion_handler::draw_explosion( const tripoint_bub_ms &p, const int r, const nc_color &col )
+void map_draw_ui::draw_explosion_ui( const tripoint_bub_ms &p, const int r, const nc_color &col )
 {
     draw_explosion_curses( *g, p, r, col );
 }
@@ -486,7 +486,7 @@ static void draw_explosion_light( const std::map<tripoint_bub_ms, nc_color> &all
 }
 #endif
 
-void explosion_handler::draw_custom_explosion(
+void map_draw_ui::draw_custom_explosion_ui(
     const std::map<tripoint_bub_ms, nc_color> &all_area, const std::optional<std::string> &tile_id,
     const explosion_light_str_id &light_effect, const std::optional<tripoint_bub_ms> &epicenter,
     bool circular_shockwave, const std::optional<tripoint_bub_ms> &shock_target,

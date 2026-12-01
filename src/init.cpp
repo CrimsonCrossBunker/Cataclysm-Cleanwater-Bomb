@@ -1,4 +1,5 @@
 #include "init.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include <cata_path.h>
 #include <memory_fast.h>
@@ -70,7 +71,6 @@
 #include "harvest.h"
 #include "help.h"
 #include "hsv_color.h"
-#include "legacy_frontends/input/input.h"
 #include "item_action.h"
 #include "item_category.h"
 #include "item_factory.h"
@@ -397,7 +397,7 @@ void DynamicDataLoader::load_deferred( deferred_json &data, bool final_pass )
                 debugmsg( "(json-error)\n%s", err.what() );
             }
             ++it;
-            inp_mngr.pump_events();
+            ccb::sim::session::pump_input_events();
         }
         data.erase( data.begin(), it );
         if( data.size() == n ) {
@@ -411,7 +411,7 @@ void DynamicDataLoader::load_deferred( deferred_json &data, bool final_pass )
                 } catch( const JsonError &err ) {
                     debugmsg( "(json-error)\n%s", err.what() );
                 }
-                inp_mngr.pump_events();
+                ccb::sim::session::pump_input_events();
             }
             data.clear();
             return; // made no progress on this cycle so abort
@@ -894,7 +894,7 @@ void DynamicDataLoader::load_all_from_json( const JsonValue &jsin, const std::st
         // not an object or an array?
         jsin.throw_error( "expected object or array" );
     }
-    inp_mngr.pump_events();
+    ccb::sim::session::pump_input_events();
 }
 
 void DynamicDataLoader::set_mod_load_order( const std::vector<mod_id> &mods )
@@ -1247,14 +1247,14 @@ void DynamicDataLoader::finalize_loaded_data()
             { _( "Wound Fixes" ), &wound_fix::finalize_all },
             { _( "Zone Types" ), &zone_type::finalize_all },
 #if defined(TILES)
-            { _( "Tileset" ), &ccb::legacy_frontends::load_tileset_bridge },
+            { _( "Tileset" ), &ccb::sim::session::load_tileset },
 #endif
             { _( "Math expressions" ), &finalize_conditions },
         }
     };
 
     for( const named_entry &e : entries ) {
-        loading_ui::show( _( "Finalizing" ), e.first );
+        ccb::sim::session::loading_ui_show( _( "Finalizing" ), e.first );
         e.second();
     }
 
@@ -1409,7 +1409,7 @@ void DynamicDataLoader::check_consistency()
     };
 
     for( const named_entry &e : entries ) {
-        loading_ui::show( _( "Verifying" ), e.first );
+        ccb::sim::session::loading_ui_show( _( "Verifying" ), e.first );
         e.second();
     }
 }

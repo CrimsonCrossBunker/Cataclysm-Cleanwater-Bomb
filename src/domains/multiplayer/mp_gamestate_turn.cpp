@@ -1,4 +1,5 @@
 #include "domains/multiplayer/mp_internal.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "mp_gamestate.h"
 
 #include <algorithm>
@@ -47,7 +48,6 @@
 #include "creature_tracker.h"
 #include "creature.h"
 #include "effect.h"
-#include "legacy_frontends/input/input.h"
 #include "do_turn.h"
 #include "inventory.h"
 #include "line.h"
@@ -342,10 +342,10 @@ void wait_for_client_action()
         }
         // Keep zoom, activity cancellation and window events responsive without
         // introducing a blocking gameplay input poll into the network wait.
-        inp_mngr.pump_events();
+        ccb::sim::session::pump_input_events();
         handle_key_blocking_activity( 16 );
-        ensure_mp_hud();
-        inp_mngr.pump_events();
+        ccb::sim::session::ensure_mp_hud();
+        ccb::sim::session::pump_input_events();
         const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
         if( std::chrono::duration_cast<std::chrono::milliseconds>(
                 now - mp_session().presentation.last_redraw ).count() > 100 ) {
@@ -357,7 +357,7 @@ void wait_for_client_action()
     mp_session().host_wait_elapsed_ms = static_cast<int>(
                                             std::chrono::duration_cast<std::chrono::milliseconds>(
                                                     std::chrono::steady_clock::now() - start ).count() );
-    g->invalidate_main_ui_adaptor();
+    ccb::sim::session::invalidate_main_ui();
     ccb::sim::prompts::redraw_gameplay_ui();
 }
 bool host_is_in_wait_activity()
@@ -566,7 +566,7 @@ void mp_notify_session_ending()
     // edge adaptors register against the current
     // screen; carrying them across a return-to-main-menu leaves stale adaptors
     // that never draw — no co-op panel / turn-stripes on a second session.
-    reset_mp_hud();
+    ccb::sim::session::reset_mp_hud();
     mp_log( "[cdda-mp] SESSION-END: co-op HUD reset" );
 }
 

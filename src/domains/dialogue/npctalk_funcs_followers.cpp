@@ -2,6 +2,8 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "sim/prompts/camp_mission_prompt_port.h"
+#include "sim/prompts/session_prompt_port.h"
 
 static const efftype_id effect_allow_sleep( "allow_sleep" );
 static const efftype_id effect_asked_for_item( "asked_for_item" );
@@ -61,7 +63,7 @@ void talk_function::assign_camp( npc &p )
         p.guard_pos = std::nullopt;
         p.clear_ai_guard_pos();
         temp_camp->add_assignee( p.getID() );
-        temp_camp->job_assignment_ui();
+        ccb::sim::prompts::run_basecamp_job_assignment_ui( *temp_camp );
         temp_camp->validate_assignees();
         add_msg( _( "%1$s is assigned to %2$s" ), p.disp_name(), temp_camp->camp_name() );
         p.chatbin.first_topic = "TALK_FRIEND_CAMP_RESIDENT";
@@ -144,7 +146,7 @@ void talk_function::wake_up( npc &p )
 
 void talk_function::reveal_stats( npc &p )
 {
-    p.disp_info( true );
+    ccb::sim::prompts::show_character_info( p, true );
 }
 
 void talk_function::end_conversation( npc &p )
@@ -471,7 +473,7 @@ void talk_function::copy_npc_rules( npc &p )
 
 void talk_function::set_npc_pickup( npc &p )
 {
-    p.rules.pickup_whitelist->show( p.identity().name );
+    ccb::sim::prompts::show_auto_pickup_npc_ui( *p.rules.pickup_whitelist, p.identity().name );
 }
 
 void talk_function::npc_thankful( npc &p )

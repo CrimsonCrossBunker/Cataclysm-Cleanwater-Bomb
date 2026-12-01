@@ -7190,4 +7190,41 @@ finish:
 }
 #endif
 
+void player_settings::show()
+{
+    user_interface ui;
+
+    Character &player_character = get_player_character();
+    ui.title = _( "Auto pickup manager" );
+    ui.tabs.emplace_back( _( "[<Global>]" ), global_rules );
+    if( !player_character.identity().name.empty() ) {
+        ui.tabs.emplace_back( _( "[<Character>]" ), character_rules );
+    }
+
+    ui.show();
+
+    if( !ui.bStuffChanged ) {
+        return;
+    }
+
+    save_global();
+    if( !player_character.identity().name.empty() ) {
+        save_character();
+    }
+    invalidate();
+}
+
+void npc_settings::show( const std::string &name )
+{
+    user_interface ui;
+    ui.title = string_format( _( "Pickup rules for %s" ), name );
+    ui.tabs.emplace_back( name, rules );
+    ui.show();
+    // Don't need to save the rules here, it will be save along with the NPC object itself.
+    if( !ui.bStuffChanged ) {
+        return;
+    }
+    invalidate();
+}
+
 } // namespace auto_pickup

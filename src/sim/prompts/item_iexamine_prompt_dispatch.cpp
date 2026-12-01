@@ -482,6 +482,16 @@ void pick_mortar_projectile_into(
     }
 }
 
+void run_vending_ui( Character &you, const ccb::protocol::world_coord &examp_bub )
+{
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return;
+    }
+    if( IIexaminePromptPort *const port = iexamine_prompt_port() ) {
+        port->run_vending_ui( you, examp_bub );
+    }
+}
+
 // ---------------------------------------------------------------------------
 
 } // namespace ccb::sim::prompts

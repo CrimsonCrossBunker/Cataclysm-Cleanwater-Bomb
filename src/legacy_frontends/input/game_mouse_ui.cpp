@@ -47,10 +47,10 @@ bool game::handle_mouseview( input_context &ctxt, std::string &action )
                 true );
             if( mouse_pos && ( !liveview_pos || *mouse_pos != *liveview_pos ) ) {
                 liveview_pos = mouse_pos;
-                liveview.show( liveview_pos->raw() );
+                game_windows( *this ).liveview->show( liveview_pos->raw() );
             } else if( !mouse_pos ) {
                 liveview_pos.reset();
-                liveview.hide();
+                game_windows( *this ).liveview->hide();
             }
             ui_manager::redraw();
         }
@@ -58,7 +58,7 @@ bool game::handle_mouseview( input_context &ctxt, std::string &action )
 
     if( action != "TIMEOUT" ) {
         // Keyboard event, break out of animation loop
-        liveview.hide();
+        game_windows( *this ).liveview->hide();
         return false;
     }
 

@@ -1,4 +1,5 @@
 #include "domains/multiplayer/mp_internal.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "mp_gamestate.h"
 
 #include <algorithm>
@@ -441,11 +442,11 @@ void client_process_incoming()
     // do_turn iterations otherwise).
     if( recv_count > 0 ) {
         const std::chrono::steady_clock::time_point r0 = std::chrono::steady_clock::now();
-        g->invalidate_main_ui_adaptor();
+        ccb::sim::session::invalidate_main_ui();
         const std::chrono::steady_clock::time_point r1 = std::chrono::steady_clock::now();
         ccb::sim::prompts::redraw_gameplay_ui();
         const std::chrono::steady_clock::time_point r2 = std::chrono::steady_clock::now();
-        refresh_display();
+        ccb::sim::session::refresh_display();
         const std::chrono::steady_clock::time_point r3 = std::chrono::steady_clock::now();
         auto ms = []( auto a, auto b ) {
             return static_cast<long>(

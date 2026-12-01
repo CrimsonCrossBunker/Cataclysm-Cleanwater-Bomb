@@ -85,6 +85,13 @@ void toggle_pixel_minimap()
     }
 }
 
+void load_tileset()
+{
+    if( g_viewport_presentation_port != nullptr ) {
+        g_viewport_presentation_port->load_tileset();
+    }
+}
+
 void reload_tileset()
 {
     if( g_viewport_presentation_port != nullptr ) {
@@ -484,6 +491,14 @@ void pump_input_events()
     }
 }
 
+bool poll_search_cancel()
+{
+    if( g_viewport_presentation_port != nullptr ) {
+        return g_viewport_presentation_port->poll_search_cancel();
+    }
+    return false;
+}
+
 bool is_mouse_enabled()
 {
     if( g_viewport_presentation_port != nullptr ) {
@@ -498,40 +513,6 @@ int key_f_code( const int n )
         return g_viewport_presentation_port->key_f_code( n );
     }
     return 0x108 + n;
-}
-
-int input_event_first_input( const input_event &ev )
-{
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->input_event_first_input( ev );
-    }
-    return 0;
-}
-
-std::string input_event_short_desc( const input_event &ev )
-{
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->input_event_short_desc( ev );
-    }
-    return {};
-}
-
-std::string input_event_long_desc( const input_event &ev )
-{
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->input_event_long_desc( ev );
-    }
-    return {};
-}
-
-void default_mode_keys_bound_to_into(
-    const std::string &action_id_str, const int max_mod_count, const bool restrict_printable,
-    std::vector<input_event> &out_keys )
-{
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->default_mode_keys_bound_to_into(
-            action_id_str, max_mod_count, restrict_printable, out_keys );
-    }
 }
 
 int default_mode_first_bound_key( const std::string &action_id_str, const int fallback_key )

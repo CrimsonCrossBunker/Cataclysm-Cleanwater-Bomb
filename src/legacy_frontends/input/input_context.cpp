@@ -1939,3 +1939,25 @@ const hotkey_queue &hotkey_queue::alpha_digits()
     }
     return *queue;
 }
+
+std::vector<input_event> keys_bound_to( const action_id act,
+                                        const int maximum_modifier_count,
+                                        const bool restrict_to_printable )
+{
+    input_context ctxt = get_default_mode_input_context();
+    return ctxt.keys_bound_to( action_ident( act ), maximum_modifier_count,
+                               restrict_to_printable );
+}
+
+std::optional<input_event> hotkey_for_action( const action_id action,
+        const int maximum_modifier_count, const bool restrict_to_printable )
+{
+    const std::vector<input_event> keys = keys_bound_to( action,
+        maximum_modifier_count,
+        restrict_to_printable );
+    if( keys.empty() ) {
+        return std::nullopt;
+    } else {
+        return keys.front();
+    }
+}

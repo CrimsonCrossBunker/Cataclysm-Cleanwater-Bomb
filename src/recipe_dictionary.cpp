@@ -1,6 +1,5 @@
 #include "recipe_dictionary.h"
 
-#include "legacy_frontends/input/input_context.h"
 #include <recipe.h>
 #include <type_id.h>
 #include <algorithm>
@@ -31,11 +30,11 @@
 #include "flag.h"
 #include "flexbuffer_json.h"
 #include "init.h"
-#include "legacy_frontends/input/input.h"
 #include "item.h"
 #include "item_factory.h"
 #include "itype.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "mapgen.h"
 #include "math_parser_type.h"
 #include "mod_tracker.h"
@@ -497,12 +496,11 @@ std::vector<const recipe *> recipe_subset::search(
     // search
     std::vector<const recipe *> res;
     size_t i = 0;
-    ctxt.register_action( "QUIT" );
     std::chrono::steady_clock::time_point next_input_check = std::chrono::steady_clock::now();
     for( const recipe *r : recipes ) {
         if( !test_mode && std::chrono::steady_clock::now() > next_input_check ) {
             next_input_check = std::chrono::steady_clock::now() + std::chrono::milliseconds( 250 );
-            if( ctxt.handle_input( 1 ) == "QUIT" ) {
+            if( ccb::sim::session::poll_search_cancel() ) {
                 return res;
             }
         }
@@ -727,7 +725,7 @@ void recipe_dictionary::finalize_internal( std::map<recipe_id, recipe> &obj )
         }
     }
 
-    inp_mngr.pump_events();
+    ccb::sim::session::pump_input_events();
     parallel_for_compute( 0, static_cast<int>( parallel_recipes.size() ), [&]( int i ) {
         parallel_recipes[i]->finalize();
     } );
@@ -735,7 +733,7 @@ void recipe_dictionary::finalize_internal( std::map<recipe_id, recipe> &obj )
 
     for( recipe *r : serial_recipes ) {
         r->finalize();
-        inp_mngr.pump_events();
+        ccb::sim::session::pump_input_events();
     }
     // remove any blacklisted or invalid recipes...
     ::delete_if( obj, []( const recipe & elem ) {

@@ -1,4 +1,5 @@
 #include "domains/character/character_actions.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -364,9 +365,9 @@ void longpull_interactive( Character &actor, const std::string &name )
         return;
     }
     item wtmp( itype_mut_longpull );
-    g->temp_exit_fullscreen();
+    ccb::sim::session::temp_exit_fullscreen();
     target_handler::trajectory traj = target_handler::mode_throw( actor, wtmp );
-    g->reenter_fullscreen();
+    ccb::sim::session::reenter_fullscreen();
     if( traj.empty() ) {
         return; // cancel
     }

@@ -1,4 +1,5 @@
 #include "radio_car_control.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "talker.h"
 #include "dialogue.h"
 #include "iuse.h"
@@ -524,7 +525,11 @@ std::optional<int> iuse::camera( Character *p, item *it, const tripoint_bub_ms &
             }
         }
 
-        const std::optional<tripoint_bub_ms> aim_point_ = g->look_around();
+        const std::optional<ccb::protocol::world_coord> aim_wc =
+            ccb::sim::prompts::look_around_simple();
+        const std::optional<tripoint_bub_ms> aim_point_ =
+            aim_wc ? std::make_optional( tripoint_bub_ms( aim_wc->x, aim_wc->y, aim_wc->z ) )
+            : std::nullopt;
 
         if( !aim_point_ ) {
             p->add_msg_if_player( _( "Never mind." ) );

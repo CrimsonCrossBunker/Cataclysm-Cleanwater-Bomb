@@ -41,6 +41,7 @@
 #include "translation.h"
 #include "translations.h"
 #include "type_id.h"
+#include "legacy_frontends/menus/character_ui.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "uistate.h"
@@ -164,27 +165,6 @@ bionic_ui_sort_mode pick_sort_mode()
 }
 
 } // namespace
-
-namespace io
-{
-template<>
-std::string enum_to_string<bionic_ui_sort_mode>( bionic_ui_sort_mode mode )
-{
-    switch( mode ) {
-        case bionic_ui_sort_mode::nsort:
-        case bionic_ui_sort_mode::NONE:
-            return "none";
-        case bionic_ui_sort_mode::POWER:
-            return "power";
-        case bionic_ui_sort_mode::NAME:
-            return "name";
-        case bionic_ui_sort_mode::INVLET:
-            return "invlet";
-    }
-
-    return "error";
-}
-} // namespace io
 
 static void draw_bionics_titlebar( const catacurses::window &window, Character *p,
                                    bionic_menu_mode mode )
@@ -1039,7 +1019,7 @@ static void show_bionics_menu( Character &actor )
     }
 }
 
-void avatar::power_bionics()
+void character_ui::show_power_bionics( avatar &who )
 {
-    show_bionics_menu( *this );
+    show_bionics_menu( who );
 }

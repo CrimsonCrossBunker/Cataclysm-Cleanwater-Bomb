@@ -1,4 +1,5 @@
 #include "domains/multiplayer/mp_internal.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include <algorithm>
 #include <cctype>
@@ -365,12 +366,8 @@ void mp_chat_display( const std::string &from, const std::string &text, bool fro
             mp_session().presentation.mp_chat_overlay.begin(),
             mp_session().presentation.mp_chat_overlay.end() - MP_CHAT_OVERLAY_CAP );
     }
-    if( mp_session().presentation.mp_hud ) {
-        // Resize so the panel grows/shrinks to hold the chat lines inside it.
-        // Calling ensure_mp_hud() next re-invalidates both edge and panel.
-        mark_mp_hud_resize();
-        cata_mp::ensure_mp_hud();
-    }
+    // Resize and refresh the co-op HUD if it is currently active.
+    ccb::sim::session::mark_mp_hud_resize();
     // Wrap the colored tag around the body so the main message log shows the
     // exact same host/client distinction as the overlay.
     add_msg( "<color_%s>%s</color>", tag, formatted );

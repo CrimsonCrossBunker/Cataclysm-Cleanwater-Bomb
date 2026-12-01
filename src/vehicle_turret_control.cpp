@@ -1,4 +1,5 @@
 #include "vehicle_turret_control.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include <algorithm>
 #include <array>
@@ -499,10 +500,10 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
             turret_data data = ccb::domains::vehicles::interaction::turret_query( target,  preview );
             data.ammo_select( choice.turrets.front().ammo );
             std::optional<firearm_sweep> sweep;
-            g->temp_exit_fullscreen();
+            ccb::sim::session::temp_exit_fullscreen();
             trajectory = target_handler::mode_turret_manual( viewer, data, preview_gun( preview ),
                          sweeping ? &sweep : nullptr, reaiming );
-            g->reenter_fullscreen();
+            ccb::sim::session::reenter_fullscreen();
             if( sweep ) {
                 choice.sweep_end = here.get_abs( sweep->end );
                 choice.sweep_speed = sweep->speed;

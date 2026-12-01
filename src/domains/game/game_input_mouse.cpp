@@ -1,5 +1,7 @@
 #define MP_ENABLED
 #include "domains/game/game_internal.h"
+#include "sim/session/viewport_presentation_port.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "game.h"
 
 #include <algorithm>
@@ -225,7 +227,7 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
         // A stationary long press arrives as a synthetic secondary click.  Use it
         // only to seed a visible cursor: releasing the finger must never immediately
         // execute an action on a possibly obscured or misidentified tile.
-        const int previous_zoom = get_zoom();
+        const int previous_zoom = ccb::sim::session::get_zoom();
         const int configured_min = get_option<int>( "ANDROID_ZOOM_MIN" );
         const int configured_max = get_option<int>( "ANDROID_ZOOM_MAX" );
         const int minimum_zoom = std::min( configured_min, configured_max );
@@ -234,21 +236,37 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
                                                minimum_zoom, maximum_zoom );
         const int temporary_zoom = std::max( previous_zoom, selection_zoom );
         if( temporary_zoom != previous_zoom ) {
-            set_zoom( temporary_zoom );
-            mark_main_ui_adaptor_resize();
+            ccb::sim::session::set_zoom( temporary_zoom );
+            ccb::sim::session::mark_main_ui_resize();
         }
 
         tripoint_bub_ms center = mouse_target;
-        look_around_result selected = look_around( /*show_window=*/true, center, mouse_target,
-            /*has_first_point=*/false, /*select_zone=*/false,
-            /*peeking=*/false, /*is_moving_zone=*/false,
-            tripoint_bub_ms::zero, /*change_lv=*/false );
+        ccb::sim::prompts::LookAroundRequest req;
+        req.show_window = true;
+        req.center_bub = { center.x(), center.y(), center.z() };
+        req.start_point_bub = { mouse_target.x(), mouse_target.y(), mouse_target.z() };
+        req.has_first_point = false;
+        req.select_zone = false;
+        req.peeking = false;
+        req.is_moving_zone = false;
+        req.end_point_bub = { 0, 0, 0 };
+        req.change_lv = false;
+        ccb::sim::prompts::LookAroundResponse res;
+        std::optional<view_action> selection;
+        ccb::sim::prompts::look_around_ext_into( req, res, &selection );
+        look_around_result selected;
+        if( res.position_bub.has_value() ) {
+            selected.position = tripoint_bub_ms(
+                                    res.position_bub->x, res.position_bub->y, res.position_bub->z );
+        }
+        selected.peek_action = res.peek_action;
+        selected.selection = selection;
 
         // Restore an automatic temporary zoom, but preserve an explicit pinch made
         // while the selection cursor was open.
-        if( get_zoom() == temporary_zoom && previous_zoom != temporary_zoom ) {
-            set_zoom( previous_zoom );
-            mark_main_ui_adaptor_resize();
+        if( ccb::sim::session::get_zoom() == temporary_zoom && previous_zoom != temporary_zoom ) {
+            ccb::sim::session::set_zoom( previous_zoom );
+            ccb::sim::session::mark_main_ui_resize();
         }
         if( !selected.position ) {
             return false;

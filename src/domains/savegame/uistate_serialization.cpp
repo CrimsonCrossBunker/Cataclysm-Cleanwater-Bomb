@@ -34,6 +34,98 @@ std::string enum_to_string<inventory_uimode>( inventory_uimode mode )
     }
     return pgettext( "inventory ui mode", "categories" );
 }
+
+template<>
+std::string enum_to_string<aim_exit>( const aim_exit v )
+{
+    switch( v ) {
+        // *INDENT-OFF*
+        case aim_exit::none: return "none";
+        case aim_exit::okay: return "okay";
+        case aim_exit::re_entry: return "re_entry";
+        // *INDENT-ON*
+        case aim_exit::last:
+            break;
+    }
+    cata_fatal( "Invalid aim_exit" );
+}
+
+template<>
+std::string enum_to_string<aim_entry>( const aim_entry v )
+{
+    switch( v ) {
+        // *INDENT-OFF*
+        case aim_entry::START: return "START";
+        case aim_entry::VEHICLE: return "VEHICLE";
+        case aim_entry::MAP: return "MAP";
+        case aim_entry::RESET: return "RESET";
+        // *INDENT-ON*
+        case aim_entry::last:
+            break;
+    }
+    cata_fatal( "Invalid aim_entry" );
+}
+
+template<>
+std::string enum_to_string<editmap_shapetype>( editmap_shapetype data )
+{
+    switch( data ) {
+        // *INDENT-OFF*
+        case editmap_shapetype::editmap_point: return _( "Point" );
+        case editmap_shapetype::editmap_rect: return _( "Rectangle" );
+        case editmap_shapetype::editmap_rect_filled: return _( "Rectangle, Filled" );
+        case editmap_shapetype::editmap_line: return _( "Line" );
+        case editmap_shapetype::editmap_circle: return _( "Circle" );
+        // *INDENT-ON*
+        default:
+            cata_fatal( "Invalid editmap_shapetype in enum_to_string" );
+    }
+}
+
+template<>
+std::string enum_to_string<editmap_mode>( editmap_mode data )
+{
+    switch( data ) {
+        // *INDENT-OFF*
+        case editmap_mode::EMM_DRAWING: return _( "EMM_DRAWING" );
+        case editmap_mode::EMM_SELECTING: return _( "EMM_SELECTING" );
+        // *INDENT-ON*
+        default:
+            cata_fatal( "Invalid based_on_type in enum_to_string" );
+    }
+}
+
+template<>
+std::string enum_to_string<surroundings_menu_tab_enum>( surroundings_menu_tab_enum data )
+{
+    switch( data ) {
+        case surroundings_menu_tab_enum::num_tabs:
+        case surroundings_menu_tab_enum::items:
+            return "items";
+        case surroundings_menu_tab_enum::monsters:
+            return "monsters";
+        case surroundings_menu_tab_enum::terfurn:
+            return "terfurn";
+    }
+    cata_fatal( "Invalid surroundings menu tab" );
+}
+
+template<>
+std::string enum_to_string<bionic_ui_sort_mode>( bionic_ui_sort_mode mode )
+{
+    switch( mode ) {
+        case bionic_ui_sort_mode::nsort:
+        case bionic_ui_sort_mode::NONE:
+            return "none";
+        case bionic_ui_sort_mode::POWER:
+            return "power";
+        case bionic_ui_sort_mode::NAME:
+            return "name";
+        case bionic_ui_sort_mode::INVLET:
+            return "invlet";
+    }
+    return "error";
+}
 } // namespace io
 
 inventory_selector_save_state inventory_sel_default_state{ inventory_uimode::categories };

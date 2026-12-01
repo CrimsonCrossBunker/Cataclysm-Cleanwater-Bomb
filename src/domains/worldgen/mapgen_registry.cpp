@@ -1,4 +1,5 @@
 #include "domains/worldgen/mapgen_internal.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include <algorithm>
 #include <climits>
@@ -16,7 +17,6 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "generic_factory.h"
-#include "legacy_frontends/input/input.h"
 #include "lua_platform_hooks.h"
 #include "map_extras.h"
 #include "mapgen_functions.h"
@@ -140,7 +140,7 @@ class mapgen_factory
         void setup() {
             for( std::pair<const std::string, mapgen_basic_container> &omw : mapgens_ ) {
                 omw.second.setup();
-                inp_mngr.pump_events();
+                ccb::sim::session::pump_input_events();
             }
             mapgens_.erase( "null" );
         }
@@ -303,13 +303,13 @@ void calculate_mapgen_weights()
         for( const std::pair<std::shared_ptr<mapgen_function_json_nested>, int> &ptr :
              pr.second.funcs() ) {
             ptr.first->setup();
-            inp_mngr.pump_events();
+            ccb::sim::session::pump_input_events();
         }
     }
     for( auto &pr : update_mapgens ) {
         for( const auto &ptr : pr.second.funcs() ) {
             ptr->setup();
-            inp_mngr.pump_events();
+            ccb::sim::session::pump_input_events();
         }
     }
     oter_mapgen.finalize_parameters();
@@ -317,13 +317,13 @@ void calculate_mapgen_weights()
         for( const std::pair<std::shared_ptr<mapgen_function_json_nested>, int> &ptr :
              pr.second.funcs() ) {
             ptr.first->finalize_parameters();
-            inp_mngr.pump_events();
+            ccb::sim::session::pump_input_events();
         }
     }
     for( auto &pr : update_mapgens ) {
         for( const auto &ptr : pr.second.funcs() ) {
             ptr->finalize_parameters();
-            inp_mngr.pump_events();
+            ccb::sim::session::pump_input_events();
         }
     }
 }

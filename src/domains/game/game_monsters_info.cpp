@@ -1,5 +1,6 @@
 #define MP_ENABLED
 #include "domains/game/game_internal.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include <algorithm>
 #include <unordered_set>
@@ -309,7 +310,7 @@ void game::mon_info_update( )
         const direction dir_to_mon = direction_from( view.raw().xy(), c_pos.xy().raw() );
         const point_rel_ms m2( -view.raw().xy() + point( POSX + c_pos.x(), POSY + c_pos.y() ) );
         int index = 8;
-        if( !is_valid_in_w_terrain( m2 ) ) {
+        if( !ccb::sim::session::is_valid_in_terrain_window( m2.x(), m2.y() ) ) {
             // for compatibility with old code, see diagram below, it explains the values for index,
             // also might need revisiting one z-levels are in.
             switch( dir_to_mon ) {

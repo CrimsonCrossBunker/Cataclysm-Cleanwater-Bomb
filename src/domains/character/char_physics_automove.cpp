@@ -1,5 +1,6 @@
 #define MP_ENABLED
 #include <activity_tracker.h>
+#include "sim/session/viewport_presentation_port.h"
 #include <body_part_set.h>
 #include <bodypart.h>
 #include <character_id.h>
@@ -372,8 +373,8 @@ void ccb::domains::character::abort_automove( Character &char_self )
         if( const std::optional<int> saved_zoom =
                 dest.actor->zone_sort_viewport_restore_zoom( had_visual_lock ) ) {
             if( !test_mode ) {
-                g->set_zoom( *saved_zoom );
-                g->mark_main_ui_adaptor_resize();
+                ccb::sim::session::set_zoom( *saved_zoom );
+                ccb::sim::session::mark_main_ui_resize();
             }
         }
     }

@@ -16,11 +16,7 @@
 #include <string>
 #include <typeinfo>
 
-#include "legacy_frontends/tileset_bridge.h"
-
-#if defined(TILES)
-    #include "legacy_frontends/sdl/sdl_wrappers.h"
-#endif
+#include "sim/session/viewport_presentation_port.h"
 
 #if defined(_WIN32)
     #if 1 // HACK: Hack to prevent reordering of #include "platform_win.h" by IWYU
@@ -77,12 +73,11 @@ extern "C" {
                  << "\nVERSION: " << getVersionString()
                  << "\nTYPE: " << type
                  << "\nMESSAGE: " << msg;
-#if defined(TILES)
-        if( SDL_ShowSimpleMessageBox( SDL_MESSAGEBOX_ERROR, "Error",
-                                      log_text.str().c_str(), nullptr ) != 0 ) {
-            log_text << "\nError creating SDL message box: " << SDL_GetError();
+        std::string msgbox_err;
+        if( !ccb::sim::session::show_crash_error_dialog( "Error", log_text.str(), msgbox_err ) &&
+            !msgbox_err.empty() ) {
+            log_text << "\nError creating SDL message box: " << msgbox_err;
         }
-#endif
 #endif
         log_text << "\nSTACK TRACE:\n";
         debug_write_backtrace( log_text );
@@ -138,7 +133,7 @@ extern "C" {
             default:
                 return;
         }
-        ccb::legacy_frontends::shutdown_curses_on_crash();
+        ccb::sim::session::shutdown_curses_on_crash();
         if( !isDebuggerActive() ) {
             log_crash( "Signal", msg );
         }

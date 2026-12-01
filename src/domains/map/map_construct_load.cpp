@@ -1,5 +1,5 @@
 #include "map_internal.h"
-#include "legacy_frontends/input/input.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "domains/items/item_crafting_ops.h"
 
 
@@ -143,7 +143,7 @@ void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
         for( int gridy = 0; gridy < grid_view_.mapsize(); gridy++ ) {
             loadn( { gridx, gridy }, update_vehicle, regions );
             if( pump_events ) {
-                inp_mngr.pump_events();
+                ccb::sim::session::pump_input_events();
             }
         }
     }
@@ -159,7 +159,7 @@ void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
                 for( int gridz = zmin; gridz <= zmax; gridz++ ) {
                     actualize( { gridx, gridy, gridz }, regions );
                     if( pump_events ) {
-                        inp_mngr.pump_events();
+                        ccb::sim::session::pump_input_events();
                     }
                 }
             }

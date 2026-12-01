@@ -1,4 +1,5 @@
 #include "radio_car_control.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "sim/prompts/inventory_prompt_port.h"
 #include "talker.h"
 #include "dialogue.h"
@@ -159,9 +160,10 @@ static const skill_id skill_mechanics( "mechanics" );
 
 std::optional<int> iuse::pack_cbm( Character *p, item *it, const tripoint_bub_ms & )
 {
-    item_location bionic = g->inv_map_splice( []( const item & e ) {
+    item_location bionic;
+    ccb::sim::prompts::inv_map_splice_item_into( []( const item & e ) {
         return ccb::domains::items::is_bionic( e ) && e.has_flag( flag_NO_PACKED );
-    }, _( "Choose CBM to pack" ), pickup_range, _( "You don't have any CBMs." ) );
+    }, _( "Choose CBM to pack" ), pickup_range, _( "You don't have any CBMs." ), bionic );
 
     if( !bionic ) {
         return std::nullopt;
@@ -469,8 +471,9 @@ std::optional<int> iuse::toolmod_attach( Character *p, item *it, const tripoint_
         } );
     };
 
-    item_location loc = g->inv_map_splice( filter, _( "Select tool to modify:" ), 1,
-                                           _( "You don't have compatible tools." ) );
+    item_location loc;
+    ccb::sim::prompts::inv_map_splice_item_into( filter, _( "Select tool to modify:" ), 1,
+            _( "You don't have compatible tools." ), loc );
 
     if( !loc ) {
         add_msg( m_info, _( "Never mind." ) );

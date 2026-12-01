@@ -1,4 +1,5 @@
 #include "domains/multiplayer/mp_internal.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "mp_gamestate.h"
 
 #include <algorithm>
@@ -258,7 +259,7 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
             server->post_send( recipient.admission, state + "\n" );
         }
         send_inventory_activity_observers( recipient );
-        g->invalidate_main_ui_adaptor();
+        ccb::sim::session::invalidate_main_ui();
         return;
     }
     if( action == "move" || action == "grab" || action == "toggle_haul" ||
@@ -349,7 +350,7 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
             }
             server->post_send( recipient.admission, state + "\n" );
         }
-        g->invalidate_main_ui_adaptor();
+        ccb::sim::session::invalidate_main_ui();
         return;
     }
     if( handle_remote_combat_action( recipient, remote, action, jo ) ) {

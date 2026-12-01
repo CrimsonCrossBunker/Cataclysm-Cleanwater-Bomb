@@ -1,4 +1,5 @@
 #include "melee.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include "combat_internal.h"
 
@@ -308,7 +309,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self,  Crea
     }
     int hit_spread = t.deal_melee_attack( (&char_self), attack_roll );
     // Optional visual lunge of the attacker toward the target (tiles build only).
-    g->draw_creature_attack( char_self, t );
+    ccb::sim::session::draw_creature_attack( char_self, t );
     if( !t.capabilities().requires_prompts ) {
         // TODO: Per-NPC tracking? Right now monster hit by either npc or player will draw aggro...
         t.add_effect( effect_hit_by_player, 10_minutes ); // Flag as attacked by us for AI

@@ -43,8 +43,8 @@
 #include "flexbuffer_json.h"
 #include "game_constants.h"
 #include "generic_factory.h"
-#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "inventory.h"
 #include "json.h"
 #include "localized_comparator.h"
@@ -242,11 +242,6 @@ bool known_magic::is_favorite( const spell_id &sp )
     return favorites.count( sp ) > 0;
 }
 
-static std::string action_bound_to_key( const input_context &ctxt, char key )
-{
-    return ctxt.input_to_action( input_event( key, input_event_t::keyboard_char ) );
-}
-
 int known_magic::get_invlet( const spell_id &sp )
 {
     auto found = spells_to_invlets.find( sp );
@@ -257,12 +252,6 @@ int known_magic::get_invlet( const spell_id &sp )
     // Assignment is "sticky" (permanent), to avoid invlets getting scrambled
     // when spells are added or subtracted.
     // TODO: respect "Auto inventory letters" option?
-    input_context ctxt( "SPELL_MENU", keyboard_mode::keychar );
-    // Register standard menu navigation actions that might be bound to keys
-    ctxt.register_action( "UILIST.UP" );
-    ctxt.register_action( "UILIST.DOWN" );
-    ctxt.register_action( "UILIST.LEFT" );
-    ctxt.register_action( "UILIST.RIGHT" );
     for( char &ch : inv_chars.get_allowed_chars() ) {
         int invlet = static_cast<int>( static_cast<unsigned char>( ch ) );
         if( invlets_to_spells.count( invlet ) ) {
@@ -271,7 +260,7 @@ int known_magic::get_invlet( const spell_id &sp )
         if( ccb::internal::magic_split::reserved_spell_invlets().count( invlet ) ) {
             continue;
         }
-        if( action_bound_to_key( ctxt, ch ) != "ERROR" ) {
+        if( ccb::sim::session::is_key_bound_in_spell_menu( ch ) ) {
             continue;
         }
         if( !set_invlet( sp, invlet ) ) {

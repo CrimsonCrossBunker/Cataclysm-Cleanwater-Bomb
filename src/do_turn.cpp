@@ -1,4 +1,5 @@
 #include "do_turn.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include "mp_client_conn.h"
 #include "mp_gamestate.h"
@@ -52,7 +53,6 @@
 #include "game_constants.h"
 #include "gamemode.h"
 #include "help.h"
-#include "legacy_frontends/input/input.h"
 #include "input_replay.h"
 #include "item_wakeup.h"
 #include "sim/prompts/gameplay_prompt_port.h"
@@ -824,7 +824,7 @@ bool game::do_turn()
         return turn_handler::cleanup_at_end();
     }
 
-    drain_renderer_recovery();
+    ccb::sim::session::drain_renderer_recovery();
 
     if( cata_mp::is_client_mode() ) {
         // The host advances the world. View updates and input polling cannot
@@ -864,7 +864,7 @@ bool game::do_turn()
             return turn_handler::cleanup_at_end();
         }
         if( u.get_moves() <= 0 ) {
-            inp_mngr.pump_events();
+            ccb::sim::session::pump_input_events();
             handle_key_blocking_activity( 0 );
             std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
         }
@@ -1096,7 +1096,7 @@ bool game::do_avatar_action_loop()
                 }
 
                 if( queue_screenshot ) {
-                    take_screenshot();
+                    ccb::sim::session::take_screenshot();
                     queue_screenshot = false;
                 }
 
@@ -1115,7 +1115,7 @@ bool game::do_avatar_action_loop()
                 // queued actions are processed immediately.
                 if( cata_mp::is_hosting() ) {
                     cata_mp::process_mp_events();
-                    cata_mp::ensure_mp_hud();
+                    ccb::sim::session::ensure_mp_hud();
                 }
 
                 if( is_game_over() ) {
@@ -1344,7 +1344,7 @@ void game::present_turn()
 
     if( u.get_moves() < 0 && get_option<bool>( "FORCE_REDRAW" ) ) {
         ccb::sim::prompts::redraw_gameplay_ui();
-        refresh_display();
+        ccb::sim::session::refresh_display();
     }
 
     handle_progress_ui();
@@ -1388,7 +1388,7 @@ void game::render_mid_step( avatar &u, map &m, tripoint_bub_ms &last_memorized_p
                                        !uistate.open_menu && !cata_mp::is_hosting() &&
                                        !cata_mp::is_client_mode();
         if( input_owns_redraw && !queue_screenshot ) {
-            invalidate_main_ui_adaptor();
+            ccb::sim::session::invalidate_main_ui();
         } else {
             ccb::sim::prompts::redraw_gameplay_ui();
         }

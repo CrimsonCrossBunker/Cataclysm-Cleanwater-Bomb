@@ -89,7 +89,7 @@
 #include "value_ptr.h"
 #include "veh_appliance.h"
 #include "legacy_frontends/menus/veh_appliance_ui.h"
-#include "veh_shape.h"
+#include "legacy_frontends/menus/veh_shape.h"
 #include "veh_type.h"
 #include "veh_utils.h"
 #include "vehicle.h"

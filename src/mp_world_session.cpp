@@ -1,4 +1,5 @@
 #include "mp_world_session.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -290,6 +291,7 @@ void world_session::reset_state( bool preserve_pending_client )
     client_inventory_activity = {};
     host_observation = {};
     presentation = session_presentation();
+    ccb::sim::session::reset_mp_hud();
     last_marked_world.clear();
     local_player.reset();
     players.reset();

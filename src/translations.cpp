@@ -1,4 +1,5 @@
 #include <string>
+#include "sim/session/viewport_presentation_port.h"
 
 #include "cata_utility.h"
 #include "debug.h"
@@ -115,5 +116,5 @@ void set_language( const std::string &lang )
     // names.
     SNIPPET.reload_names( PATH_INFO::names() );
 
-    set_title( string_format( _( "Cataclysm: Cleanwater Bomb - %s" ), getVersionString() ) );
+    ccb::sim::session::set_window_title( string_format( _( "Cataclysm: Cleanwater Bomb - %s" ), getVersionString() ) );
 }

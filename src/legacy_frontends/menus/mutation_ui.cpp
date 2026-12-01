@@ -37,6 +37,7 @@
 #include "requirements.h"
 #include "string_formatter.h"
 #include "translations.h"
+#include "legacy_frontends/menus/character_ui.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "domains/character/char_mutations_ops.h"
@@ -662,9 +663,9 @@ static void show_mutations_menu( Character &actor )
     }
 }
 
-void avatar::power_mutations()
+void character_ui::show_power_mutations( avatar &who )
 {
-    show_mutations_menu( *this );
+    show_mutations_menu( who );
 }
 
 static const trait_id trait_NONE( "NONE" );

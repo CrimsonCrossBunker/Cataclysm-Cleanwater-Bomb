@@ -59,8 +59,8 @@
 #include "gun_mode.h"
 #include "hauling.h"
 #include "help.h"
-#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "itype.h"
 #include "iuse.h"
 #include "sim/prompts/combat_prompt_port.h"
@@ -262,9 +262,7 @@ void action_haul()
     const std::string menu_text = help_header + "\n\n" + status_header;
     const std::string autohaul_label = autohaul ? _( "Disable autohaul" ) : _( "Enable autohaul" );
 
-    const input_context ctxt = get_default_mode_input_context();
-    const std::vector<input_event> haul_keys = ctxt.keys_bound_to( "haul" );
-    const int haul_key = haul_keys.empty() ? '\\' : haul_keys.front().sequence.front();
+    const int haul_key = ccb::sim::session::default_mode_first_bound_key( "haul", '\\' );
     const std::vector<ccb::sim::prompts::PromptMenuOption> menu_options = {
         { 0, "stop", _( "Stop hauling" ), hauling, hauling ? haul_key : 'h' },
         { 1, "all", _( "Haul everything here" ), !haulable_items.empty(), !hauling ? haul_key : 'h' },

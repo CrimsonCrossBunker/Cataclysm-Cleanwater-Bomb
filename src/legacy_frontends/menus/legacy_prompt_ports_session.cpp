@@ -34,11 +34,13 @@
 #include "iuse_software.h"
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/menus/character_ui.h"
 #include "legacy_frontends/menus/dialogue_win.h"
 #include "legacy_frontends/menus/game_tile_info_ui.h"
 #include "legacy_frontends/menus/mp_prompts.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "legacy_frontends/menus/panels.h"
+#include "legacy_frontends/menus/ranged_target_ui.h"
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/ui_prompt_hook.h"
 #include "legacy_frontends/worldfactory_ui.h"
@@ -281,11 +283,15 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
         }
 
         void show_power_bionics( Character &who ) override {
-            who.power_bionics();
+            if( avatar *av = dynamic_cast<avatar *>( &who ) ) {
+                character_ui::show_power_bionics( *av );
+            }
         }
 
         void show_power_mutations( Character &who ) override {
-            who.power_mutations();
+            if( avatar *av = dynamic_cast<avatar *>( &who ) ) {
+                character_ui::show_power_mutations( *av );
+            }
         }
 
         void show_missions_list() override {

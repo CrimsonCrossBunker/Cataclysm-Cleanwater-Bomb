@@ -46,6 +46,7 @@
 #include "kill_tracker.h"
 #include "line.h"
 #include "magic.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "spell_impact.h"
 #include "magic_spell_effect_helpers.h"
 #include "magic_teleporter_list.h"
@@ -1981,7 +1982,7 @@ void spell_effect::dash( const spell &sp, Creature &caster, const tripoint_bub_m
         // before the remaining steps run. Apply gravity and landing effects
         // only at the reachable endpoint, using the normal placement routine.
         g->place_player( here.get_bub( last_reached ), true );
-        g->draw_ter();
+        ccb::sim::session::draw_ter_default();
     }
     caster.set_moves( cur_moves );
 

@@ -33,6 +33,7 @@
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "legacy_frontends/tileset_bridge.h"
 #include "level_cache.h"
+#include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/menus/live_view.h"
 #include "magic.h"
 #include "map.h"
@@ -78,6 +79,47 @@ extern bool add_best_key_for_action_to_quick_shortcuts( action_id action,
 extern bool add_key_to_quick_shortcuts( int key, const std::string &category, bool back );
 #endif
 
+static void register_deathcam_actions( input_context &ctxt )
+{
+    // *INDENT-OFF*
+    for( const action_id id : {
+        ACTION_CENTER,
+        ACTION_SHIFT_N,
+        ACTION_SHIFT_NE,
+        ACTION_SHIFT_E,
+        ACTION_SHIFT_SE,
+        ACTION_SHIFT_S,
+        ACTION_SHIFT_SW,
+        ACTION_SHIFT_W,
+        ACTION_SHIFT_NW,
+        ACTION_LOOK,
+        ACTION_KEYBINDINGS,
+    } ) {
+        ctxt.register_action( action_ident( id ) );
+    }
+    // *INDENT-ON*
+    ctxt.register_action( "QUIT", to_translation( "Accept your fate" ) );
+}
+
+static void log_unknown_command( input_context &ctxt )
+{
+    const input_event &&evt = ctxt.get_raw_input();
+    if( !evt.sequence.empty() ) {
+        const int ch = evt.get_first_input();
+        if( !get_option<bool>( "NO_UNKNOWN_COMMAND_MSG" ) ) {
+            std::string msg = string_format( _( "Unknown command: \"%s\" (%ld)" ), evt.long_description(), ch );
+            if( const std::optional<std::string> hint =
+                    press_x_if_bound( ACTION_KEYBINDINGS ) ) {
+                msg = string_format( "%s\n%s", msg,
+                                     string_format( _( "%s at any time to see and edit keybindings relevant to "
+                                                       "the current context." ),
+                                                    *hint ) );
+            }
+            add_msg( m_info, msg );
+        }
+    }
+}
+
 input_context game::get_player_input( std::string &action )
 {
     // Includes input waiting, animations, redraws and multiplayer polling.
@@ -91,7 +133,7 @@ input_context game::get_player_input( std::string &action )
         ctxt = input_context( "DEFAULTMODE", keyboard_mode::keycode );
         ctxt.set_iso( true );
         // The list of allowed actions in death-cam mode in game::handle_action
-        ccb::internal::combat_split::register_deathcam_actions( ctxt );
+        register_deathcam_actions( ctxt );
         ctxt.register_action( "QUIT", to_translation( "Accept your fate" ) );
     } else {
         ctxt = get_default_mode_input_context();
@@ -248,7 +290,7 @@ input_context game::get_player_input( std::string &action )
             }
 
             if( pixel_minimap_option && ccb::sim::prompts::has_gameplay_pixel_minimap() ) {
-                if( liveview.is_enabled() ) {
+                if( game_windows( *this ).liveview->is_enabled() ) {
                     // Mouse View overlaps the minimap; a direct wnoutrefresh
                     // ignores ui_adaptor z-order and paints over it.
                     invalidate_main_ui_adaptor();
@@ -616,7 +658,7 @@ bool game::handle_action()
     }
 
     if( act == ACTION_NULL ) {
-        ccb::internal::combat_split::log_unknown_command( ctxt );
+        log_unknown_command( ctxt );
         return false;
     }
 

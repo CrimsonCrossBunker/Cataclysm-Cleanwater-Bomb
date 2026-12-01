@@ -1,5 +1,6 @@
 #define MP_ENABLED
 #include "domains/game/game_internal.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "sim/prompts/inventory_prompt_port.h"
 
 #include <algorithm>
@@ -161,13 +162,14 @@ void game::insert_item( drop_locations &targets )
     }
     std::string title = string_format( _( "%s: %s and %d items" ), _( "Insert item" ),
                                        targets.front().first->tname(), targets.size() - 1 );
-    item_location item_loc = inv_map_splice( [ &, targets]( const item_location & it ) {
+    item_location item_loc;
+    ccb::sim::prompts::inv_map_splice_loc_into( [ &, targets]( const item_location & it ) {
         if( targets.front().first.parent_item() == it ) {
             return false;
         }
         return it->is_container() && !it->is_corpse() &&
                ccb::internal::game_split::rate_action_insert( u, it ) == hint_rating::good;
-    }, title, 1, _( "You have no container to insert items." ) );
+    }, title, 1, _( "You have no container to insert items." ), item_loc );
 
     if( !item_loc ) {
         add_msg( _( "Never mind." ) );
@@ -179,10 +181,11 @@ void game::insert_item( drop_locations &targets )
 
 void game::insert_item()
 {
-    item_location item_loc = inv_map_splice( [&]( const item_location & it ) {
+    item_location item_loc;
+    ccb::sim::prompts::inv_map_splice_loc_into( [&]( const item_location & it ) {
         return it->is_container() && !it->is_corpse() &&
                ccb::internal::game_split::rate_action_insert( u, it ) == hint_rating::good;
-    }, _( "Insert item" ), 1, _( "You have no container to insert items." ) );
+    }, _( "Insert item" ), 1, _( "You have no container to insert items." ), item_loc );
 
     if( !item_loc ) {
         add_msg( _( "Never mind." ) );
@@ -416,5 +419,5 @@ void game::reload_weapon( bool try_everything )
         return;
     }
 
-    reload_item();
+    ccb::sim::prompts::reload_item_menu();
 }

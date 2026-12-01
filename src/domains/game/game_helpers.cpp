@@ -1,5 +1,6 @@
 #define MP_ENABLED
 #include "domains/game/game_internal.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -95,7 +96,7 @@ bool cancel_auto_move( Character &you, const std::string &text )
     if( !you.has_destination() ) {
         return false;
     }
-    g->invalidate_main_ui_adaptor();
+    ccb::sim::session::invalidate_main_ui();
     if( ccb::sim::prompts::confirm_gameplay_yn( "game::cancel_auto_move",
                                 string_format( _( "%s Cancel auto move?" ), text ) ) ) {
         add_msg( m_warning, _( "%s Auto move canceled." ), text );

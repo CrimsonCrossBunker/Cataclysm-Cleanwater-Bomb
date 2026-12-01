@@ -1,4 +1,5 @@
 #include "bionic_activation.h"
+#include "sim/prompts/session_prompt_port.h"
 
 #include <utility>
 
@@ -161,8 +162,13 @@ std::optional<bionic_activation_choices> query_bionic_activation_choices(
     }
     if( bio.id == bionic_id( "bio_cqb" ) ) {
         bionic_activation_choices result;
-        result.martial_style = query_martial_style_choice( who, bio.get_uid() ).value_or(
-                                   martial_style_choice{ martial_style_action::cancel, matype_id() } );
+        const std::optional<ccb::sim::prompts::MartialStyleChoiceDto> dto =
+            ccb::sim::prompts::query_martial_style_choice_dto( who, bio.get_uid() );
+        result.martial_style = dto.has_value()
+                               ? martial_style_choice{
+                                     static_cast<martial_style_action>( dto->action ),
+                                     matype_id( dto->style_id ) }
+                               : martial_style_choice{ martial_style_action::cancel, matype_id() };
         return result;
     }
     if( !bionic_requires_adjacent_target( bio.id ) ) {

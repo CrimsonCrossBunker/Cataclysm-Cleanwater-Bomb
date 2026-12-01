@@ -17,6 +17,7 @@
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/input_popup.h"
+#include "legacy_frontends/menus/live_view.h"
 #include "options.h"
 #include "output.h"
 #include "legacy_frontends/output_ui.h"
@@ -29,7 +30,10 @@
 #include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/menus/uilist.h"
 
-game_frontend_windows::game_frontend_windows() = default;
+game_frontend_windows::game_frontend_windows()
+    : liveview( std::make_unique<live_view>() )
+{
+}
 game_frontend_windows::~game_frontend_windows() = default;
 
 namespace ccb::legacy_frontends::menus

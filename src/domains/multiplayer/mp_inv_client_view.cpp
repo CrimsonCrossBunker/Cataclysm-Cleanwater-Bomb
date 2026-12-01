@@ -1,6 +1,7 @@
 #include "domains/multiplayer/mp_internal.h"
 #include "sim/prompts/inventory_prompt_port.h"
 #include "mp_inventory_activity.h"
+#include "sim/prompts/session_prompt_port.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -193,7 +194,13 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
             } else if( recast && !who.progression().magic->knows_spell( who.progression().magic->last_spell ) ) {
                 add_msg( m_info, _( "Cast a spell first" ) );
             } else {
-                const spell_id selected = recast ? who.progression().magic->last_spell : who.progression().magic->select_spell( who ).id();
+                spell *chosen_sp = recast
+                                   ? nullptr
+                                   : ccb::sim::prompts::select_known_spell_ptr(
+                                       *who.progression().magic, who );
+                const spell_id selected = recast
+                                          ? who.progression().magic->last_spell
+                                          : ( chosen_sp ? chosen_sp->id() : spell_id::NULL_ID() );
                 if( selected.is_valid() && who.progression().magic->knows_spell( selected ) ) {
                     who.progression().magic->last_spell = selected;
                     client_cast_spell( selected );

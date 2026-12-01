@@ -20,6 +20,7 @@
 #include "map_iterator.h"
 #include "messages.h"
 #include "morale.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "pimpl.h"
 #include "point.h"
 #include "type_id.h"
@@ -257,5 +258,6 @@ void ccb::domains::character::disp_morale( Character &char_self )
         pain_penalty = ccb::domains::character::calc_focus_equilibrium( char_self,  true ) - equilibrium - sleepiness_penalty;
     }
 
-    char_self.mind().morale->display( equilibrium, pain_penalty, sleepiness_penalty );
+    ccb::sim::prompts::show_morale_ui( *char_self.mind().morale, equilibrium, pain_penalty,
+                                       sleepiness_penalty );
 }

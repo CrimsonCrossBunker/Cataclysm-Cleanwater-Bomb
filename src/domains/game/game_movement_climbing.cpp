@@ -1,5 +1,6 @@
 #define MP_ENABLED
 #include "domains/game/game_internal.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include <algorithm>
 #include <cmath>
@@ -708,18 +709,21 @@ std::optional<tripoint_bub_ms> find_or_make_stairs( Character &who, map &here, c
 void draw_sprint_trail_anim( const tripoint_bub_ms &oldpos, const char *const anim_id,
                              const char *const glyph )
 {
-    g->draw_async_anim( oldpos, anim_id, glyph, c_light_gray );
+    ccb::sim::session::draw_async_anim(
+        { oldpos.x(), oldpos.y(), oldpos.z() }, anim_id, glyph,
+        { c_light_gray.to_color_pair_index(), c_light_gray.is_bold(), c_light_gray.is_blink() } );
 }
 
 bool is_tileset_isometric()
 {
-    return g->is_tileset_isometric();
+    return ccb::sim::session::is_tileset_isometric();
 }
 
 void draw_hit_mon( const tripoint_bub_ms &dest_loc, const monster &critter, const bool dead,
                    const int dam_dealt, Character *const attacker )
 {
-    g->draw_hit_mon( dest_loc, critter, dead, dam_dealt, attacker );
+    ccb::sim::session::draw_hit_mon(
+        { dest_loc.x(), dest_loc.y(), dest_loc.z() }, critter, dead, dam_dealt, attacker );
 }
 
 void open_npc_menu( npc &np )

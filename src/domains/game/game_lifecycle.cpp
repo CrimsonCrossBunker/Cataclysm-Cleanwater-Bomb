@@ -88,7 +88,7 @@
 #include "output.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
-#include "legacy_frontends/menus/panels.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "past_achievements_info.h"
 #include "path_info.h"
 #include "pathfinding.h"
@@ -208,7 +208,7 @@ bool game::setup()
     }
     load_world_modfiles();
     // Panel manager needs JSON data to be loaded before init
-    panel_manager::get_manager().init();
+    ccb::sim::session::panel_manager_init();
 
     m = map();
 

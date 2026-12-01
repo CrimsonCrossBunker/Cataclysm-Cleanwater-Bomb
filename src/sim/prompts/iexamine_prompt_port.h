@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "core/character_fwd.h"
+#include "protocol/handles.h"
 #include "sim/prompts/prompt_types.h"
 
 class item_location;
@@ -37,6 +38,8 @@ class IIexaminePromptPort
             Character &you, int pickup_range,
             const std::vector<std::string> &ammo_type_ids,
             item_location &out_selected ) = 0;
+        virtual void run_vending_ui(
+            Character &you, const ccb::protocol::world_coord &examp_bub ) = 0;
 };
 
 bool confirm_iexamine_yn( const char *source, const std::string &msg );
@@ -61,6 +64,7 @@ void pick_mortar_projectile_into(
     Character &you, int pickup_range,
     const std::vector<std::string> &ammo_type_ids,
     item_location &out_selected );
+void run_vending_ui( Character &you, const ccb::protocol::world_coord &examp_bub );
 
 } // namespace ccb::sim::prompts
 

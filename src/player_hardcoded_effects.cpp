@@ -1,4 +1,5 @@
 #include <algorithm>
+#include "sim/session/viewport_presentation_port.h"
 #include <array>
 #include <cstdlib>
 #include <functional>
@@ -28,7 +29,6 @@
 #include "fungal_effects.h"
 #include "game.h"
 #include "game_constants.h"
-#include "legacy_frontends/input/input.h"
 #include "item.h"
 #include "item_location.h"
 #include "magic_enchantment.h"
@@ -1076,7 +1076,7 @@ static void eff_fun_sleep( Character &u, effect &it )
 
     u.set_moves( 0 );
     if( u.capabilities().requires_prompts ) {
-        inp_mngr.pump_events();
+        ccb::sim::session::pump_input_events();
     }
 
     if( intense < 1 ) {

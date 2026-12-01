@@ -17,7 +17,7 @@
 #endif
 #if defined(__ANDROID__)
     #include <jni.h>
-    #include "legacy_frontends/sdl/sdl_wrappers.h" // for GetAndroidJNIEnv(), GetAndroidActivity()
+    #include "sim/session/legacy_runtime_bridge.h" // for android_get_jni_env(), android_get_activity()
 #endif
 
 /**
@@ -86,8 +86,8 @@ void PATH_INFO::init_base_path( const std::string &path )
 void PATH_INFO::init_user_dir( std::string dir )
 {
 #if defined(__ANDROID__)
-    JNIEnv *env = static_cast<JNIEnv *>( GetAndroidJNIEnv() );
-    jobject activity = static_cast<jobject>( GetAndroidActivity() );
+    JNIEnv *env = static_cast<JNIEnv *>( ccb::sim::session::android_get_jni_env() );
+    jobject activity = static_cast<jobject>( ccb::sim::session::android_get_activity() );
     jclass clazz = env->GetObjectClass( activity );
     jmethodID method_id = env->GetMethodID( clazz, "getUserDirectory",
                                             "()Ljava/lang/String;" );

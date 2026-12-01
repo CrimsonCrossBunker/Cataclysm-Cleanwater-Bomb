@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/npcs/npcs_internal.h"
+#include "sim/prompts/session_prompt_port.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -186,8 +187,7 @@ sol::table open_npc_rules(
     if( entry == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    follower_rules_ui rules_ui;
-    rules_ui.draw_follower_rules_ui( entry );
+    ccb::sim::prompts::show_follower_rules_ui( entry );
     entry = resolve_exact_npc(
                 handle, runtime_generation, world_generation, error );
     if( entry == nullptr ) {

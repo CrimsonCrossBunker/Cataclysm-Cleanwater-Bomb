@@ -2519,7 +2519,7 @@ void game::draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_
 {
     const map &here = get_map();
 
-    if( !liveview.is_enabled() ) {
+    if( !game_windows( *this ).liveview->is_enabled() ) {
 #if defined( TILES )
         if( is_draw_tiles_mode() ) {
             draw_cursor( lp );

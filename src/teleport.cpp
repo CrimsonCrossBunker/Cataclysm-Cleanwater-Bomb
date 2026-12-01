@@ -1,4 +1,5 @@
 #include "teleport.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include <algorithm>
 #include <array>
@@ -156,7 +157,7 @@ static void CleanUpAfterVehicleTeleport( vehicle &veh, map &here, const tripoint
                  veh.tow_data.get_towed()->disp_name() );
         ccb::domains::vehicles::kinematics::invalidate_towing( *(veh.tow_data.get_towed()),  here, true );
     }
-    g->invalidate_main_ui_adaptor();
+    ccb::sim::session::invalidate_main_ui();
     ccb::sim::prompts::redraw_invalidated_gameplay_ui();
     handle_key_blocking_activity();
 

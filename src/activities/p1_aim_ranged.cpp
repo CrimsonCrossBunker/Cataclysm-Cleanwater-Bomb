@@ -1,4 +1,5 @@
 #include "activity_actor.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "sim/prompts/inventory_prompt_port.h"
 #include <cata_scope_helpers.h>
 #include <mp_firearm.h>
@@ -220,9 +221,9 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
         you.body_state().recoil = 0;
     }
 
-    g->temp_exit_fullscreen();
+    ccb::sim::session::temp_exit_fullscreen();
     target_handler::trajectory trajectory = target_handler::mode_fire( you, *this );
-    g->reenter_fullscreen();
+    ccb::sim::session::reenter_fullscreen();
 
     if( aborted ) {
         act.moves_left = 0;
@@ -439,7 +440,7 @@ void aim_activity_actor::restore_view() const
     if( changed_z ) {
         // reality_bubble to indicate need to adjust when/if remote operation is implemented.
         reality_bubble().invalidate_map_cache( player_character.mind().view_offset.z() );
-        g->invalidate_main_ui_adaptor();
+        ccb::sim::session::invalidate_main_ui();
     }
 }
 

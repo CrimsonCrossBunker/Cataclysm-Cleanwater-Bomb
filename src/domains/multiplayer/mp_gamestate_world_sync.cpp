@@ -1,4 +1,5 @@
 #include "domains/multiplayer/mp_internal.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "mp_gamestate.h"
 
 #include <algorithm>
@@ -219,7 +220,7 @@ void mp_drain_pending_omsync()
     if( done ) {
         mp_session().replication.client.pending_omsync.erase(
             mp_session().replication.client.pending_omsync.begin() );
-        g->invalidate_main_ui_adaptor();   // one repaint once the region is complete
+        ccb::sim::session::invalidate_main_ui();   // one repaint once the region is complete
         mp_log( "[cdda-mp] OMSYNC apply DONE (chunked) z=" + std::to_string( done_z ) );
     }
 }
@@ -440,7 +441,7 @@ void apply_pending_terrain()
             }
         }
         it = pending.erase( it );
-        g->invalidate_main_ui_adaptor();
+        ccb::sim::session::invalidate_main_ui();
     }
 }
 
@@ -551,7 +552,7 @@ void apply_overmap_sync_msg( const std::string &msg )
                 }
             }
             if( prio_applied > 0 ) {
-                g->invalidate_main_ui_adaptor();
+                ccb::sim::session::invalidate_main_ui();
             }
         }
         if( queued > 0 ) {

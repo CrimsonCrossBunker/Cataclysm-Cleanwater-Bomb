@@ -1,4 +1,5 @@
 #include "radio_car_control.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "talker.h"
 #include "dialogue.h"
 #include "iuse.h"
@@ -171,11 +172,12 @@ std::optional<int> iuse::water_purifier( Character *p, item *it, const tripoint_
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
-    item_location obj = g->inv_map_splice( []( const item & e ) {
+    item_location obj;
+    ccb::sim::prompts::inv_map_splice_item_into( []( const item & e ) {
         return !e.empty() && e.has_item_with( []( const item & it ) {
             return it.typeId() == itype_water;
         } );
-    }, _( "Purify what?" ), 1, _( "You don't have water to purify." ) );
+    }, _( "Purify what?" ), 1, _( "You don't have water to purify." ), obj );
 
     if( !obj ) {
         p->add_msg_if_player( m_info, _( "You don't have that item!" ) );

@@ -21,6 +21,7 @@
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/map_draw_ui.h"
 #include "legacy_frontends/menus/mp_prompts.h"
 #include "legacy_frontends/menus/panels.h"
 #include "legacy_frontends/tileset_bridge.h"
@@ -139,6 +140,11 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
             if( g ) {
                 g->toggle_pixel_minimap();
             }
+        }
+        void load_tileset() override {
+#if defined(TILES)
+            ccb::legacy_frontends::load_tileset_bridge();
+#endif
         }
         void reload_tileset() override {
             if( g ) {
@@ -318,7 +324,7 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
         void draw_explosion(
             const world_coord &p, const int radius,
             const ss::PresentationColorAttr &col ) override {
-            explosion_handler::draw_explosion( to_bub( p ), radius, to_nc_color( col ) );
+            map_draw_ui::draw_explosion_ui( to_bub( p ), radius, to_nc_color( col ) );
         }
         void draw_custom_explosion( const ss::CustomExplosionDrawParams &params ) override {
             std::map<tripoint_bub_ms, nc_color> area;
@@ -333,7 +339,7 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
             if( params.shock_target.has_value() ) {
                 target = to_bub( *params.shock_target );
             }
-            explosion_handler::draw_custom_explosion(
+            map_draw_ui::draw_custom_explosion_ui(
                 area, params.tile_id, explosion_light_str_id( params.light_effect_id ),
                 epi, params.circular_shockwave, target, params.arc_degrees );
         }
@@ -387,26 +393,20 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
         void pump_input_events() override {
             inp_mngr.pump_events();
         }
+        bool poll_search_cancel() override {
+            static input_context search_cancel_ctxt;
+            static bool registered = false;
+            if( !registered ) {
+                search_cancel_ctxt.register_action( "QUIT" );
+                registered = true;
+            }
+            return search_cancel_ctxt.handle_input( 1 ) == "QUIT";
+        }
         bool is_mouse_enabled() override {
             return ::is_mouse_enabled();
         }
         int key_f_code( const int n ) override {
             return KEY_F( n );
-        }
-        int input_event_first_input( const input_event &ev ) override {
-            return ev.get_first_input();
-        }
-        std::string input_event_short_desc( const input_event &ev ) override {
-            return ev.short_description();
-        }
-        std::string input_event_long_desc( const input_event &ev ) override {
-            return ev.long_description();
-        }
-        void default_mode_keys_bound_to_into(
-            const std::string &action_id_str, const int max_mod_count, const bool restrict_printable,
-            std::vector<input_event> &out_keys ) override {
-            const input_context ctxt = get_default_mode_input_context();
-            out_keys = ctxt.keys_bound_to( action_id_str, max_mod_count, restrict_printable );
         }
         int default_mode_first_bound_key(
             const std::string &action_id_str, const int fallback_key ) override {

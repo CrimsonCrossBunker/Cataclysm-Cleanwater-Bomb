@@ -1,5 +1,6 @@
 // Monster movement code; essentially, the AI
-#include "monster.h" // IWYU pragma: associated
+#include "monster.h"
+#include "sim/session/viewport_presentation_port.h" // IWYU pragma: associated
 
 #include <bodypart.h>
 #include <calendar.h>
@@ -1250,7 +1251,7 @@ void monster::move()
     point_rel_ms new_d( destination.xy() - pos_bub().xy() );
 
     // toggle facing direction for sdl flip
-    if( !g->is_tileset_isometric() ) {
+    if( !ccb::sim::session::is_tileset_isometric() ) {
         if( new_d.x() < 0 ) {
             facing = FacingDirection::LEFT;
         } else if( new_d.x() > 0 ) {
@@ -2079,7 +2080,8 @@ bool monster::attack_at( const tripoint_bub_ms &p )
             const bool attacked = melee_attack( mon );
             if( attacked && get_player_view().sees( here, p ) ) {
                 const int dam_dealt = std::max( 0, hp_before - mon.get_hp() );
-                g->draw_hit_mon( p, mon, mon.is_dead(), dam_dealt, this );
+                ccb::sim::session::draw_hit_mon(
+                    { p.x(), p.y(), p.z() }, mon, mon.is_dead(), dam_dealt, this );
             }
             return attacked;
         }

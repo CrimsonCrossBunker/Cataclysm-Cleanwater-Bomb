@@ -1,4 +1,5 @@
 #include "gamemode_tutorial.h" // IWYU pragma: associated
+#include "sim/session/viewport_presentation_port.h"
 
 #include <array>
 #include <memory>
@@ -138,7 +139,7 @@ std::string enum_to_string<tut_lesson>( tut_lesson data )
 
 bool tutorial_game::init()
 {
-    loading_ui::done();
+    ccb::sim::session::loading_ui_done();
     // TODO: clean up old tutorial
 
     // Start at noon at the end of the spring and set a fixed temperature of 20 degrees to prevent freezing
@@ -388,7 +389,7 @@ void tutorial_game::add_message( tut_lesson lesson )
         return;
     }
     tutorials_seen[lesson] = true;
-    g->invalidate_main_ui_adaptor();
+    ccb::sim::session::invalidate_main_ui();
     std::string translated_lesson = SNIPPET.get_snippet_by_id( snippet_id(
                                         io::enum_to_string<tut_lesson>( lesson ) ) ).value_or( translation() ).translated();
     parse_tags( translated_lesson, get_player_character(), get_player_character() );

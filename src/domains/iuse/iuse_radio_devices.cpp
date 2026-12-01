@@ -1,4 +1,5 @@
 #include "radio_car_control.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "sim/prompts/inventory_prompt_port.h"
 #include "talker.h"
 #include "dialogue.h"
@@ -246,7 +247,8 @@ std::optional<int> iuse::remove_all_mods( Character *p, item *, const tripoint_b
         return std::nullopt;
     }
 
-    item_location loc = g->inv_map_splice( []( const item & e ) {
+    item_location loc;
+    ccb::sim::prompts::inv_map_splice_item_into( []( const item & e ) {
         for( const item *it : ccb::domains::items::toolmods( e ) ) {
             if( !ccb::domains::items::is_irremovable( *(it) ) ) {
                 return true;
@@ -255,7 +257,7 @@ std::optional<int> iuse::remove_all_mods( Character *p, item *, const tripoint_b
         return false;
     },
     _( "Remove mods from tool?" ), 1,
-    _( "You don't have any modified tools." ) );
+    _( "You don't have any modified tools." ), loc );
 
     if( !loc ) {
         add_msg( m_info, _( "Never mind." ) );

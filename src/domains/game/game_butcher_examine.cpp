@@ -44,6 +44,7 @@
 #include "gates.h"
 #include "iexamine.h"
 #include "inventory.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "item_activation.h"
 #include "item_category.h"
 #include "item_contents.h"
@@ -130,11 +131,10 @@ static const skill_id skill_firstaid( "firstaid" );
 static const skill_id skill_survival( "survival" );
 static const skill_id skill_swimming( "swimming" );
 
-static std::optional<input_event> get_initial_hotkey( const size_t menu_index )
+static bool should_use_butcher_hotkey( const size_t menu_index )
 {
-    return menu_index == 0
-           ? hotkey_for_action( ACTION_BUTCHER, /*maximum_modifier_count=*/1 )
-           : std::nullopt;
+    return menu_index == 0 &&
+           ccb::sim::session::default_mode_has_bound_keys( action_ident( ACTION_BUTCHER ) );
 }
 
 // Returns a vector of pairs.
@@ -179,7 +179,7 @@ namespace
 struct butcher_menu_entry {
     int retval = 0;
     int char_hotkey = -1;
-    std::optional<input_event> opt_hotkey;
+    bool use_butcher_hotkey = false;
     std::string label;
     std::string col;
 };
@@ -191,11 +191,11 @@ static void add_corpses( std::vector<butcher_menu_entry> &entries,
                          const std::vector<map_stack::iterator> &its,
                          size_t &menu_index )
 {
-    std::optional<input_event> hotkey = get_initial_hotkey( menu_index );
+    bool hotkey = should_use_butcher_hotkey( menu_index );
 
     for( const map_stack::iterator &it : its ) {
         entries.push_back( { static_cast<int>( menu_index++ ), -1, hotkey, ccb::domains::items::get_mtype( *(it) )->nname(), std::string() } );
-        hotkey = std::nullopt;
+        hotkey = false;
     }
 }
 
@@ -205,7 +205,7 @@ static void add_salvagables( std::vector<butcher_menu_entry> &entries,
                              size_t &menu_index, const iuse_actor &salvage_iuse )
 {
     if( !stacks.empty() ) {
-        std::optional<input_event> hotkey = get_initial_hotkey( menu_index );
+        bool hotkey = should_use_butcher_hotkey( menu_index );
 
         for( const auto &stack : stacks ) {
             const item &it = *stack.first;
@@ -217,7 +217,7 @@ static void add_salvagables( std::vector<butcher_menu_entry> &entries,
                 static_cast<int>( menu_index++ ), -1, hotkey, msg,
                 to_string_clipped( time_duration::from_turns( salvage_iuse.time_to_cut_up( it ) / 100 ) )
             } );
-            hotkey = std::nullopt;
+            hotkey = false;
         }
     }
 }
@@ -227,7 +227,7 @@ static void add_disassemblables( std::vector<butcher_menu_entry> &entries,
                                  const std::vector<std::pair<map_stack::iterator, int>> &stacks, size_t &menu_index )
 {
     if( !stacks.empty() ) {
-        std::optional<input_event> hotkey = get_initial_hotkey( menu_index );
+        bool hotkey = should_use_butcher_hotkey( menu_index );
 
         for( const auto &stack : stacks ) {
             const item &it = *stack.first;
@@ -246,7 +246,7 @@ static void add_disassemblables( std::vector<butcher_menu_entry> &entries,
                 to_string_clipped( uncraft_recipe.time_to_craft( get_player_character(),
                 {}, recipe_time_flag::ignore_proficiencies ) )
             } );
-            hotkey = std::nullopt;
+            hotkey = false;
         }
     }
 }
@@ -396,7 +396,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         }
 
         if( corpses.size() > 1 ) {
-            entries.push_back( { MULTIBUTCHER, 'b', std::nullopt, _( "Butcher everything" ), std::string() } );
+            entries.push_back( { MULTIBUTCHER, 'b', false, _( "Butcher everything" ), std::string() } );
         }
 
         if( disassembly_stacks.size() > 1 || ( disassembly_stacks.size() == 1 &&
@@ -426,11 +426,11 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
             }
 
             entries.push_back( {
-                MULTIDISASSEMBLE_ONE, 'D', std::nullopt, _( "Disassemble everything once" ),
+                MULTIDISASSEMBLE_ONE, 'D', false, _( "Disassemble everything once" ),
                 to_string_clipped( time_duration::from_moves( time_to_disassemble_once ) )
             } );
             entries.push_back( {
-                MULTIDISASSEMBLE_ALL, 'd', std::nullopt, _( "Disassemble everything recursively" ),
+                MULTIDISASSEMBLE_ALL, 'd', false, _( "Disassemble everything recursively" ),
                 to_string_clipped( time_duration::from_moves( time_to_disassemble_recursive ) )
             } );
         }
@@ -441,7 +441,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
             }
 
             entries.push_back( {
-                MULTISALVAGE, 'z', std::nullopt, _( "Cut up everything" ),
+                MULTISALVAGE, 'z', false, _( "Cut up everything" ),
                 to_string_clipped( time_duration::from_moves( time_to_salvage ) )
             } );
         }
@@ -458,10 +458,10 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
                 std::string{},
                 entry.col );
             options.back().action_hotkey =
-                entry.char_hotkey < 0 && entry.opt_hotkey.has_value()
+                entry.char_hotkey < 0 && entry.use_butcher_hotkey
                 ? static_cast<int>( ACTION_BUTCHER ) : -1;
             options.back().use_empty_input_event =
-                entry.char_hotkey < 0 && !entry.opt_hotkey.has_value();
+                entry.char_hotkey < 0 && !entry.use_butcher_hotkey;
         }
         ccb::sim::prompts::PromptMenuConfig cfg;
         cfg.text = title;

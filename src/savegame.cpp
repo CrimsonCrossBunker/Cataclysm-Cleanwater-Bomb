@@ -1,4 +1,5 @@
 #include "lua_platform_content.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include "game.h" // IWYU pragma: associated
 
@@ -26,7 +27,6 @@
 #include "faction.h"
 #include "hash_utils.h"
 #include "horde_entity.h"
-#include "legacy_frontends/input/input.h"
 #include "item_wakeup.h"
 #include "json.h"
 #include "json_loader.h"
@@ -75,7 +75,6 @@ static const oter_str_id oter_omt_obsolete( "omt_obsolete" );
 static const string_id<overmap_connection> overmap_connection_local_road( "local_road" );
 
 #if defined(__ANDROID__)
-    #include "legacy_frontends/input/input.h"
 
     extern std::map<std::string, std::list<input_event>> quick_shortcuts_map;
 #endif
@@ -337,10 +336,10 @@ void game::unserialize_impl( const JsonObject &data )
     }
     global_variables_instance.unserialize( data );
     data.read( "unique_npcs", unique_npcs );
-    inp_mngr.pump_events();
+    ccb::sim::session::pump_input_events();
     data.read( "stats_tracker", *stats_tracker_ptr );
     data.read( "achievements_tracker", *achievements_tracker_ptr );
-    inp_mngr.pump_events();
+    ccb::sim::session::pump_input_events();
     Messages::deserialize( data );
 
 }

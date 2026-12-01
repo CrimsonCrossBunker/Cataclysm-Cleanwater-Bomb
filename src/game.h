@@ -1266,8 +1266,6 @@ class game
         pimpl<map> map_ptr; // NOLINT(cata-serialize)
         pimpl<::current_map> current_map_ptr; // NOLINT(cata-serialize)
         pimpl<avatar> u_ptr; // NOLINT(cata-serialize)
-        pimpl<live_view> liveview_ptr; // NOLINT(cata-serialize)
-        live_view &liveview; // NOLINT(cata-serialize)
         pimpl<scent_map> scent_ptr; // NOLINT(cata-serialize)
         pimpl<timed_event_manager> timed_event_manager_ptr; // NOLINT(cata-serialize)
         pimpl<item_wakeup_manager> item_wakeup_manager_ptr;

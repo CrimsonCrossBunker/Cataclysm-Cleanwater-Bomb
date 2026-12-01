@@ -1,5 +1,6 @@
 #include "dialogue_internal.h"
 #include "domains/items/item_pockets_ops.h"
+#include "sim/prompts/session_prompt_port.h"
 
 static const activity_id ACT_GENERIC_GAME( "ACT_GENERIC_GAME" );
 static const activity_id ACT_TARGET_PRACTICE( "ACT_TARGET_PRACTICE" );
@@ -61,8 +62,7 @@ talk_effect_fun_t::func f_add_debt( const JsonObject &jo, std::string_view membe
 talk_effect_fun_t::func f_npc_rules_menu()
 {
     return []( dialogue const & d ) {
-        follower_rules_ui new_ui;
-        new_ui.draw_follower_rules_ui( d.actor( true )->get_npc() );
+        ccb::sim::prompts::show_follower_rules_ui( d.actor( true )->get_npc() );
     };
 }
 

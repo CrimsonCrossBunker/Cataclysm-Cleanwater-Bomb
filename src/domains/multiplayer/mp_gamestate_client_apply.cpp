@@ -1,4 +1,5 @@
 #include "domains/multiplayer/mp_internal.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "mp_gamestate.h"
 
 #include <algorithm>
@@ -263,9 +264,9 @@ bool client_apply_message( const std::string &msg )
             JsonObject jo = jv.get_object();
             jo.allow_omitted_members();
             apply_vehicle_sync( jo );
-            g->invalidate_main_ui_adaptor();
+            ccb::sim::session::invalidate_main_ui();
             ccb::sim::prompts::redraw_gameplay_ui();
-            refresh_display();
+            ccb::sim::session::refresh_display();
         } catch( const JsonError &e ) {
             mp_log( "[cdda-mp] vehicle_step parse error: " + std::string( e.what() ) );
         }

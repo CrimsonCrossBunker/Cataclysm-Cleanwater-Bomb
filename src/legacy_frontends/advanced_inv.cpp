@@ -99,42 +99,6 @@ static const flag_id json_flag_NO_UNLOAD( "NO_UNLOAD" );
 
 using move_all_entry = std::pair<std::pair<int, int>, drop_or_stash_item_info>;
 
-namespace io
-{
-
-template<>
-std::string enum_to_string<aim_exit>( const aim_exit v )
-{
-    switch( v ) {
-        // *INDENT-OFF*
-        case aim_exit::none: return "none";
-        case aim_exit::okay: return "okay";
-        case aim_exit::re_entry: return "re_entry";
-        // *INDENT-ON*
-        case aim_exit::last:
-            break;
-    }
-    cata_fatal( "Invalid aim_exit" );
-}
-
-template<>
-std::string enum_to_string<aim_entry>( const aim_entry v )
-{
-    switch( v ) {
-        // *INDENT-OFF*
-        case aim_entry::START: return "START";
-        case aim_entry::VEHICLE: return "VEHICLE";
-        case aim_entry::MAP: return "MAP";
-        case aim_entry::RESET: return "RESET";
-        // *INDENT-ON*
-        case aim_entry::last:
-            break;
-    }
-    cata_fatal( "Invalid aim_entry" );
-}
-
-} // namespace io
-
 namespace
 {
 std::unique_ptr<advanced_inventory> advinv;

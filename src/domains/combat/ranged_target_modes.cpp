@@ -102,42 +102,56 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "sim/prompts/session_prompt_port.h"
 
 static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const trait_id trait_BRAWLER( "BRAWLER" );
 static const trait_id trait_GUNSHY( "GUNSHY" );
 
-using ccb::internal::combat_split::target_ui;
+namespace
+{
+target_handler::trajectory run_target_ui_bub( const ccb::sim::prompts::TargetUiRequest &req )
+{
+    const std::vector<ccb::protocol::world_coord> coords =
+        ccb::sim::prompts::run_target_ui( req );
+    target_handler::trajectory traj;
+    traj.reserve( coords.size() );
+    for( const ccb::protocol::world_coord &wc : coords ) {
+        traj.emplace_back( wc.x, wc.y, wc.z );
+    }
+    return traj;
+}
+} // namespace
 
 target_handler::trajectory target_handler::mode_select_only( Character &you, int range )
 {
-    target_ui ui = target_ui();
-    ui.you = &you;
-    ui.mode = target_ui::TargetMode::SelectOnly;
-    ui.range = range;
+    ccb::sim::prompts::TargetUiRequest req;
+    req.you = &you;
+    req.mode = ccb::sim::prompts::TargetUiMode::SelectOnly;
+    req.range = range;
 
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return ui.run();
+    return run_target_ui_bub( req );
 }
 
 target_handler::trajectory target_handler::mode_fire( avatar &you, aim_activity_actor &activity )
 {
-    target_ui ui = target_ui();
-    ui.you = &you;
-    ui.mode = target_ui::TargetMode::Fire;
-    ui.activity = &activity;
-    ui.abort_if_no_targets = activity.abort_if_no_targets;
-    ui.sweeping = activity.sweeping;
-    ui.relevant = &*activity.get_weapon();
-    gun_mode gun = ccb::domains::items::gun_current_mode( *(ui.relevant) );
+    ccb::sim::prompts::TargetUiRequest req;
+    req.you = &you;
+    req.mode = ccb::sim::prompts::TargetUiMode::Fire;
+    req.activity = &activity;
+    req.abort_if_no_targets = activity.abort_if_no_targets;
+    req.sweeping = activity.sweeping;
+    req.relevant = &*activity.get_weapon();
+    gun_mode gun = ccb::domains::items::gun_current_mode( *( req.relevant ) );
     if( !gun || ( activity.sweeping && !gun.full_auto() ) ) {
         activity.aborted = true;
         return {};
     }
-    ui.range = ccb::domains::items::gun_range( *(gun.target),  &you );
-    ui.ammo = ccb::domains::items::ammo_data( *(gun) );
+    req.range = ccb::domains::items::gun_range( *( gun.target ), &you );
+    req.ammo = ccb::domains::items::ammo_data( *( gun ) );
 
-    return ui.run();
+    return run_target_ui_bub( req );
 }
 
 target_handler::trajectory target_handler::mode_throw( Character &you, item &relevant,
@@ -150,77 +164,75 @@ target_handler::trajectory target_handler::mode_throw( Character &you, item &rel
             return {};
         }
         view.emplace( here, you, here.get_abs( *blind_from ), false, z_range );
-        ccb::domains::maps::build_map_cache( here,  blind_from->z() );
+        ccb::domains::maps::build_map_cache( here, blind_from->z() );
         here.update_visibility_cache( blind_from->z() );
     }
-    target_ui ui = target_ui();
-    ui.you = &you;
-    ui.mode = blind_from ? target_ui::TargetMode::ThrowBlind : target_ui::TargetMode::Throw;
-    ui.defer_target_effects = cata_mp::is_client_mode();
-    ui.relevant = &relevant;
-    ui.range = ccb::domains::character::throw_range( you,  relevant );
+    ccb::sim::prompts::TargetUiRequest req;
+    req.you = &you;
+    req.mode = blind_from ? ccb::sim::prompts::TargetUiMode::ThrowBlind
+               : ccb::sim::prompts::TargetUiMode::Throw;
+    req.defer_target_effects = cata_mp::is_client_mode();
+    req.relevant = &relevant;
+    req.range = ccb::domains::character::throw_range( you, relevant );
 
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return ui.run();
+    return run_target_ui_bub( req );
 }
 
 target_handler::trajectory target_handler::mode_sling( avatar &you, item &ammo, int moves )
 {
-    target_ui ui = target_ui();
-    ui.you = &you;
-    ui.mode = target_ui::TargetMode::Throw;
-    ui.defer_target_effects = cata_mp::is_client_mode();
-    ui.relevant = &ammo;
-    ui.range = ccb::domains::character::throw_range( you,  ammo );
-    ui.sling_moves = moves;
+    ccb::sim::prompts::TargetUiRequest req;
+    req.you = &you;
+    req.mode = ccb::sim::prompts::TargetUiMode::Throw;
+    req.defer_target_effects = cata_mp::is_client_mode();
+    req.relevant = &ammo;
+    req.range = ccb::domains::character::throw_range( you, ammo );
+    req.sling_moves = moves;
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return ui.run();
+    return run_target_ui_bub( req );
 }
 
 target_handler::trajectory target_handler::mode_reach( avatar &you, item_location weapon )
 {
-    target_ui ui = target_ui();
-    ui.you = &you;
-    ui.mode = target_ui::TargetMode::Reach;
-    ui.relevant = weapon.get_item();
-    ui.range = weapon ? ccb::domains::items::current_reach_range( *(weapon),  you ).first : 1;
+    ccb::sim::prompts::TargetUiRequest req;
+    req.you = &you;
+    req.mode = ccb::sim::prompts::TargetUiMode::Reach;
+    req.relevant = weapon.get_item();
+    req.range = weapon ? ccb::domains::items::current_reach_range( *( weapon ), you ).first : 1;
 
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return ui.run();
+    return run_target_ui_bub( req );
 }
 
 target_handler::trajectory target_handler::mode_unarmed_reach( avatar &you )
 {
-    target_ui ui = target_ui();
-    ui.you = &you;
-    ui.mode = target_ui::TargetMode::Reach;
-    ui.range = std::max( 1, static_cast<int>( you.calculate_by_enchantment( 1,
+    ccb::sim::prompts::TargetUiRequest req;
+    req.you = &you;
+    req.mode = ccb::sim::prompts::TargetUiMode::Reach;
+    req.range = std::max( 1, static_cast<int>( you.calculate_by_enchantment( 1,
         enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
 
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return ui.run();
+    return run_target_ui_bub( req );
 }
 
 target_handler::trajectory target_handler::mode_turret_manual( avatar &you, turret_data &turret,
         item &preview, std::optional<firearm_sweep> *sweep, bool reaiming )
 {
-    target_ui ui = target_ui();
-    ui.you = &you;
-    ui.mode = target_ui::TargetMode::TurretManual;
-    ui.turret = &turret;
-    ui.relevant = &preview;
-    ui.sweeping = sweep != nullptr;
-    ui.defer_target_effects = true;
-    ui.abort_if_no_targets = reaiming;
-    ui.range = turret.range();
-    ui.ammo = turret.ammo_data();
+    ccb::sim::prompts::TargetUiRequest req;
+    req.you = &you;
+    req.mode = ccb::sim::prompts::TargetUiMode::TurretManual;
+    req.turret = &turret;
+    req.relevant = &preview;
+    req.sweeping = sweep != nullptr;
+    req.defer_target_effects = true;
+    req.abort_if_no_targets = reaiming;
+    req.range = turret.range();
+    req.ammo = turret.ammo_data();
+    req.out_selected_sweep = sweep;
 
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    target_handler::trajectory trajectory = ui.run();
-    if( sweep ) {
-        *sweep = ui.selected_sweep;
-    }
-    return trajectory;
+    return run_target_ui_bub( req );
 }
 
 target_handler::trajectory target_handler::mode_turrets( avatar &you, vehicle &veh,
@@ -232,7 +244,7 @@ target_handler::trajectory target_handler::mode_turrets( avatar &you, vehicle &v
     //        when used with real circles
     int range_total = 0;
     for( vehicle_part *t : turrets ) {
-        int range = ccb::domains::vehicles::interaction::turret_query( veh,  *t ).range();
+        int range = ccb::domains::vehicles::interaction::turret_query( veh, *t ).range();
         tripoint_bub_ms pos = veh.bub_part_pos( here, *t );
 
         int res = 0;
@@ -243,41 +255,41 @@ target_handler::trajectory target_handler::mode_turrets( avatar &you, vehicle &v
         range_total = std::max( range_total, res );
     }
 
-    target_ui ui = target_ui();
-    ui.you = &you;
-    ui.mode = target_ui::TargetMode::Turrets;
-    ui.defer_target_effects = true;
-    ui.veh = &veh;
-    ui.vturrets = &turrets;
-    ui.range = range_total;
+    ccb::sim::prompts::TargetUiRequest req;
+    req.you = &you;
+    req.mode = ccb::sim::prompts::TargetUiMode::Turrets;
+    req.defer_target_effects = true;
+    req.veh = &veh;
+    req.vturrets = &turrets;
+    req.range = range_total;
 
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return ui.run();
+    return run_target_ui_bub( req );
 }
 
 target_handler::trajectory target_handler::mode_spell( Character &you, spell &casting, bool no_fail,
         bool no_mana )
 {
-    target_ui ui = target_ui();
-    ui.you = &you;
-    ui.mode = target_ui::TargetMode::Spell;
-    ui.casting = &casting;
-    ui.range = casting.range( you );
-    ui.no_fail = no_fail;
-    ui.no_mana = no_mana;
+    ccb::sim::prompts::TargetUiRequest req;
+    req.you = &you;
+    req.mode = ccb::sim::prompts::TargetUiMode::Spell;
+    req.casting = &casting;
+    req.range = casting.range( you );
+    req.no_fail = no_fail;
+    req.no_mana = no_mana;
 
     bool target_Creatures = casting.is_valid_target( spell_target::ally ) ||
                             casting.is_valid_target( spell_target::hostile ) ||
                             casting.is_valid_target( spell_target::self );
     bool target_Vehicles = casting.is_valid_target( spell_target::vehicle );
     if( target_Creatures && target_Vehicles ) {
-        ui.targeting_Mode = target_ui::LegalTargets::Both;
+        req.legal_targets = ccb::sim::prompts::TargetUiLegalTargets::Both;
     } else if( target_Vehicles ) {
-        ui.targeting_Mode = target_ui::LegalTargets::Vehicles;
+        req.legal_targets = ccb::sim::prompts::TargetUiLegalTargets::Vehicles;
     }
 
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return ui.run();
+    return run_target_ui_bub( req );
 }
 
 
@@ -295,11 +307,6 @@ void mark_ranged_target( Character &you, bool harmful )
     } else if( lt_ptr && lt_ptr->capabilities().is_monster_archetype() ) {
         lt_ptr->add_effect( effect_hit_by_player, 10_minutes );
     }
-}
-
-void ccb::internal::combat_split::target_ui::on_target_accepted( bool harmful ) const
-{
-    mark_ranged_target( *you, harmful );
 }
 
 

@@ -1,4 +1,5 @@
 #include "past_games_info.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -16,7 +17,6 @@
 #include "filesystem.h"
 #include "flexbuffer_json.h"
 #include "hash_utils.h"
-#include "legacy_frontends/input/input.h"
 #include "json_loader.h"
 #include "memorial_logger.h"
 #include "output.h"
@@ -181,7 +181,7 @@ void past_games_info::ensure_loaded( bool show_popup )
                 legacy_achievements_[ach].games_completed.push_back( &game );
             }
         }
-        inp_mngr.pump_events();
+        ccb::sim::session::pump_input_events();
     }
 }
 

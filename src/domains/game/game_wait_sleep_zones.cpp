@@ -1,4 +1,5 @@
 #include "domains/game/game_internal.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include <algorithm>
 #include <climits>
@@ -165,7 +166,7 @@ bool game::cancel_activity_or_ignore_query( const distraction_type type, const s
     }
 
     ccb::sim::prompts::redraw_gameplay_ui();
-    refresh_display();
+    ccb::sim::session::refresh_display();
 
     return false;
 }
@@ -193,7 +194,7 @@ bool game::portal_storm_query( const distraction_type type, const std::string &t
     }
 
     ccb::sim::prompts::redraw_gameplay_ui();
-    refresh_display();
+    ccb::sim::session::refresh_display();
 
     return false;
 }
@@ -211,7 +212,7 @@ bool game::cancel_activity_query( const std::string &text )
     if( !u.mind().activity ) {
         return false;
     }
-    invalidate_main_ui_adaptor();
+    ccb::sim::session::invalidate_main_ui();
     if( ccb::sim::prompts::confirm_gameplay_yn( "game::cancel_activity_query",
             string_format( "%s %s", text, u.mind().activity.get_stop_phrase() ) ) ) {
         u.cancel_activity();
@@ -275,7 +276,7 @@ void game::try_activate_zone_sort_viewport()
     int target = zone_sorting::calc_target_zoom(
                      bbox.width(), bbox.height(),
                      TERRAIN_WINDOW_WIDTH, TERRAIN_WINDOW_HEIGHT,
-                     get_zoom(), sort_actor->zone_sort_viewport_restore_zoom( true ).value_or( get_zoom() ) );
+                     ccb::sim::session::get_zoom(), sort_actor->zone_sort_viewport_restore_zoom( true ).value_or( ccb::sim::session::get_zoom() ) );
 
     u.zone_sort_viewport.active = true;
     u.zone_sort_viewport.center = bbox.centroid;
@@ -283,8 +284,8 @@ void game::try_activate_zone_sort_viewport()
     u.zone_sort_viewport.bbox_min = bbox.min_corner;
     u.zone_sort_viewport.bbox_max = bbox.max_corner;
     if( !test_mode ) {
-        set_zoom( target );
-        mark_main_ui_adaptor_resize();
+        ccb::sim::session::set_zoom( target );
+        ccb::sim::session::mark_main_ui_resize();
     }
 }
 std::optional<tripoint_bub_ms> game::find_stairs( const map &mp, int z_after,

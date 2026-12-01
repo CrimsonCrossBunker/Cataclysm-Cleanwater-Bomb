@@ -50,12 +50,11 @@
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "get_version.h"
-#include "legacy_frontends/input/input.h"
+#include "input_enums.h"
 #include "item.h"
 #include "itype.h"
 #include "json.h"
 #include "json_loader.h"
-#include "legacy_frontends/ui_prompt_hook.h"
 #include "lua_platform_loader.h"
 #include "map.h"
 #include "messages.h"
@@ -74,6 +73,7 @@
 #include "session/live_sim_session.h"
 #include "sim/prompts/prompt_types.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "type_id.h"
 #include "units.h"
 #include "worldfactory.h"
@@ -273,6 +273,22 @@ void resolve_waiter( const std::shared_ptr<key_settle_waiter> &waiter,
 
 bool append_key_token( const std::string &token, std::deque<input_event> &out, std::string &error )
 {
+    constexpr int k_escape = 27;
+    constexpr int k_down = 0x102;
+    constexpr int k_up = 0x103;
+    constexpr int k_left = 0x104;
+    constexpr int k_right = 0x105;
+    constexpr int k_home = 0x106;
+    constexpr int k_backspace = 0x107;
+    constexpr int k_dc = 0x14A;
+    constexpr int k_npage = 0x152;
+    constexpr int k_ppage = 0x153;
+    constexpr int k_enter = 0x157;
+    constexpr int k_btab = 0x161;
+    constexpr int k_end = 0x168;
+    constexpr int k_f_beg = 0;
+    constexpr int k_f_end = 63;
+
     auto push_code = [&out]( const int code, std::string text = std::string() ) {
         input_event ev( code, input_event_t::keyboard_char );
         ev.text = std::move( text );
@@ -284,11 +300,11 @@ bool append_key_token( const std::string &token, std::deque<input_event> &out, s
         return true;
     }
     if( token == "KEYPAD_ENTER" ) {
-        push_code( KEY_ENTER );
+        push_code( k_enter );
         return true;
     }
     if( token == "ESC" || token == "ESCAPE" ) {
-        push_code( KEY_ESCAPE );
+        push_code( k_escape );
         return true;
     }
     if( token == "TAB" ) {
@@ -296,7 +312,7 @@ bool append_key_token( const std::string &token, std::deque<input_event> &out, s
         return true;
     }
     if( token == "BACKTAB" ) {
-        push_code( KEY_BTAB );
+        push_code( k_btab );
         return true;
     }
     if( token == "SPACE" ) {
@@ -304,43 +320,43 @@ bool append_key_token( const std::string &token, std::deque<input_event> &out, s
         return true;
     }
     if( token == "BACKSPACE" ) {
-        push_code( KEY_BACKSPACE );
+        push_code( k_backspace );
         return true;
     }
     if( token == "DELETE" || token == "DEL" ) {
-        push_code( KEY_DC );
+        push_code( k_dc );
         return true;
     }
     if( token == "UP" ) {
-        push_code( KEY_UP );
+        push_code( k_up );
         return true;
     }
     if( token == "DOWN" ) {
-        push_code( KEY_DOWN );
+        push_code( k_down );
         return true;
     }
     if( token == "LEFT" ) {
-        push_code( KEY_LEFT );
+        push_code( k_left );
         return true;
     }
     if( token == "RIGHT" ) {
-        push_code( KEY_RIGHT );
+        push_code( k_right );
         return true;
     }
     if( token == "PAGEUP" || token == "PPAGE" ) {
-        push_code( KEY_PPAGE );
+        push_code( k_ppage );
         return true;
     }
     if( token == "PAGEDOWN" || token == "NPAGE" ) {
-        push_code( KEY_NPAGE );
+        push_code( k_npage );
         return true;
     }
     if( token == "HOME" ) {
-        push_code( KEY_HOME );
+        push_code( k_home );
         return true;
     }
     if( token == "END" ) {
-        push_code( KEY_END );
+        push_code( k_end );
         return true;
     }
     if( token.size() >= 2 && token[0] == 'F' ) {
@@ -353,8 +369,8 @@ bool append_key_token( const std::string &token, std::deque<input_event> &out, s
         }
         if( all_digits ) {
             const int fn = std::stoi( token.substr( 1 ) );
-            if( fn >= F_KEY_NUM_BEG && fn <= F_KEY_NUM_END ) {
-                push_code( KEY_F( fn ) );
+            if( fn >= k_f_beg && fn <= k_f_end ) {
+                push_code( ccb::sim::session::key_f_code( fn ) );
                 return true;
             }
         }
@@ -456,7 +472,7 @@ std::string handle_drain_errors()
 
 std::string handle_screen_text()
 {
-    const std::vector<std::string> lines = dev_bridge::capture_curses_screen_text();
+    const std::vector<std::string> lines = ccb::sim::session::capture_curses_screen_text();
     int max_cols = 0;
     for( const std::string &l : lines ) {
         max_cols = std::max( max_cols, static_cast<int>( utf8_width( l ) ) );
@@ -1277,33 +1293,33 @@ std::string handle_play_command( const JsonObject &params )
     return os.str();
 }
 
-const char *prompt_kind_name( const ccb::core::ui_prompt_kind kind )
+const char *prompt_kind_name( const ccb::sim::prompts::ScriptedPromptKind kind )
 {
     switch( kind ) {
-        case ccb::core::ui_prompt_kind::confirm_yn:
+        case ccb::sim::prompts::ScriptedPromptKind::confirm_yn:
             return "confirm_yn";
-        case ccb::core::ui_prompt_kind::confirm_ynq:
+        case ccb::sim::prompts::ScriptedPromptKind::confirm_ynq:
             return "confirm_ynq";
-        case ccb::core::ui_prompt_kind::choose_option:
+        case ccb::sim::prompts::ScriptedPromptKind::choose_option:
             return "choose_option";
-        case ccb::core::ui_prompt_kind::popup_info:
+        case ccb::sim::prompts::ScriptedPromptKind::popup_info:
             return "popup_info";
-        case ccb::core::ui_prompt_kind::text_input:
+        case ccb::sim::prompts::ScriptedPromptKind::text_input:
             return "text_input";
-        case ccb::core::ui_prompt_kind::number_input:
+        case ccb::sim::prompts::ScriptedPromptKind::number_input:
             return "number_input";
     }
     return "unknown";
 }
 
-const char *prompt_policy_name( const ccb::core::ui_prompt_fallback_policy policy )
+const char *prompt_policy_name( const ccb::sim::prompts::ScriptedFallbackPolicy policy )
 {
     switch( policy ) {
-        case ccb::core::ui_prompt_fallback_policy::cancel:
+        case ccb::sim::prompts::ScriptedFallbackPolicy::cancel:
             return "cancel";
-        case ccb::core::ui_prompt_fallback_policy::accept_default:
+        case ccb::sim::prompts::ScriptedFallbackPolicy::accept_default:
             return "accept_default";
-        case ccb::core::ui_prompt_fallback_policy::first_enabled:
+        case ccb::sim::prompts::ScriptedFallbackPolicy::first_enabled:
             return "first_enabled";
     }
     return "unknown";
@@ -1334,70 +1350,10 @@ std::string handle_step_turn( const JsonObject &params )
     return os.str();
 }
 
-ccb::core::scripted_ui_prompt_handler &dev_bridge_prompt_handler()
+ccb::sim::prompts::ScriptedPromptQueueDriver &dev_bridge_prompt_handler()
 {
-    static ccb::core::scripted_ui_prompt_handler handler(
-        ccb::core::ui_prompt_fallback_policy::first_enabled );
-    return handler;
-}
-
-class DevBridgeScriptedPromptDriver final : public ccb::sim::prompts::IScriptedPromptDriver
-{
-    public:
-        ccb::sim::prompts::ScriptedPromptDecision handle_prompt(
-            const ccb::sim::prompts::ScriptedPromptCall &call ) override {
-            ccb::core::ui_prompt_call legacy_call;
-            switch( call.kind ) {
-                case ccb::sim::prompts::ScriptedPromptKind::confirm_yn:
-                    legacy_call.kind = ccb::core::ui_prompt_kind::confirm_yn;
-                    break;
-                case ccb::sim::prompts::ScriptedPromptKind::confirm_ynq:
-                    legacy_call.kind = ccb::core::ui_prompt_kind::confirm_ynq;
-                    break;
-                case ccb::sim::prompts::ScriptedPromptKind::choose_option:
-                    legacy_call.kind = ccb::core::ui_prompt_kind::choose_option;
-                    break;
-                case ccb::sim::prompts::ScriptedPromptKind::popup_info:
-                    legacy_call.kind = ccb::core::ui_prompt_kind::popup_info;
-                    break;
-                case ccb::sim::prompts::ScriptedPromptKind::text_input:
-                    legacy_call.kind = ccb::core::ui_prompt_kind::text_input;
-                    break;
-                case ccb::sim::prompts::ScriptedPromptKind::number_input:
-                    legacy_call.kind = ccb::core::ui_prompt_kind::number_input;
-                    break;
-            }
-            legacy_call.source = call.source;
-            legacy_call.title = call.title;
-            legacy_call.message = call.message;
-            legacy_call.allow_cancel = call.allow_cancel;
-            legacy_call.default_text = call.default_text;
-            legacy_call.default_number = call.default_number;
-            legacy_call.options.reserve( call.options.size() );
-            for( const ccb::sim::prompts::ScriptedPromptOption &opt : call.options ) {
-                legacy_call.options.push_back( ccb::core::ui_prompt_option{
-                    opt.retval, opt.id, opt.label, opt.enabled
-                } );
-            }
-            const ccb::core::ui_prompt_decision legacy_dec =
-                dev_bridge_prompt_handler().handle_prompt( legacy_call );
-            ccb::sim::prompts::ScriptedPromptDecision dec;
-            dec.handled = legacy_dec.handled;
-            dec.cancelled = legacy_dec.cancelled;
-            dec.accepted = legacy_dec.accepted;
-            dec.selected_retval = legacy_dec.cancelled
-                                  ? ccb::sim::prompts::PROMPT_CANCEL
-                                  : legacy_dec.selected_retval;
-            dec.selected_id = legacy_dec.selected_id;
-            dec.text_value = legacy_dec.text_value;
-            dec.number_value = legacy_dec.number_value;
-            return dec;
-        }
-};
-
-DevBridgeScriptedPromptDriver &dev_bridge_sim_prompt_driver()
-{
-    static DevBridgeScriptedPromptDriver driver;
+    static ccb::sim::prompts::ScriptedPromptQueueDriver driver(
+        ccb::sim::prompts::ScriptedFallbackPolicy::first_enabled );
     return driver;
 }
 
@@ -1405,11 +1361,9 @@ class ScopedDevBridgePromptHooks
 {
     public:
         ScopedDevBridgePromptHooks() noexcept :
-            legacy_guard_( &dev_bridge_prompt_handler() ),
-            sim_guard_( &dev_bridge_sim_prompt_driver() ) {}
+            sim_guard_( &dev_bridge_prompt_handler() ) {}
 
     private:
-        ccb::core::scoped_ui_prompt_hook legacy_guard_;
         ccb::sim::prompts::ScopedScriptedPromptDriver sim_guard_;
 };
 
@@ -1420,7 +1374,7 @@ std::string handle_prompt_control( const JsonObject &params )
         throw std::runtime_error( "prompt_control requires non-empty 'action'" );
     }
 
-    ccb::core::scripted_ui_prompt_handler &handler = dev_bridge_prompt_handler();
+    ccb::sim::prompts::ScriptedPromptQueueDriver &handler = dev_bridge_prompt_handler();
     std::ostringstream os;
     JsonOut js( os );
     js.start_object();
@@ -1428,13 +1382,13 @@ std::string handle_prompt_control( const JsonObject &params )
     js.member( "action", action );
 
     if( action == "get_audit" ) {
-        const std::vector<ccb::core::ui_prompt_audit_entry> &entries = handler.audit_log();
+        const std::vector<ccb::sim::prompts::ScriptedPromptAuditEntry> &entries = handler.audit_log();
         js.member( "policy", prompt_policy_name( handler.fallback_policy() ) );
         js.member( "pending_queue_size", static_cast<int>( handler.pending_queue_size() ) );
         js.member( "count", static_cast<int>( entries.size() ) );
         js.member( "entries" );
         js.start_array();
-        for( const ccb::core::ui_prompt_audit_entry &entry : entries ) {
+        for( const ccb::sim::prompts::ScriptedPromptAuditEntry &entry : entries ) {
             js.start_object();
             js.member( "seq", entry.seq );
             js.member( "kind", prompt_kind_name( entry.kind ) );
@@ -1455,17 +1409,17 @@ std::string handle_prompt_control( const JsonObject &params )
     } else if( action == "set_policy" ) {
         const std::string policy_str = params.get_string( "policy", "" );
         if( policy_str == "cancel" ) {
-            handler.set_fallback_policy( ccb::core::ui_prompt_fallback_policy::cancel );
+            handler.set_fallback_policy( ccb::sim::prompts::ScriptedFallbackPolicy::cancel );
         } else if( policy_str == "accept_default" ) {
-            handler.set_fallback_policy( ccb::core::ui_prompt_fallback_policy::accept_default );
+            handler.set_fallback_policy( ccb::sim::prompts::ScriptedFallbackPolicy::accept_default );
         } else if( policy_str == "first_enabled" ) {
-            handler.set_fallback_policy( ccb::core::ui_prompt_fallback_policy::first_enabled );
+            handler.set_fallback_policy( ccb::sim::prompts::ScriptedFallbackPolicy::first_enabled );
         } else {
             throw std::runtime_error( "Unknown prompt_control policy: " + policy_str );
         }
         js.member( "policy", policy_str );
     } else if( action == "enqueue_response" ) {
-        ccb::core::ui_prompt_decision dec;
+        ccb::sim::prompts::ScriptedPromptDecision dec;
         dec.handled = true;
         dec.cancelled = params.get_bool( "cancelled", false );
         dec.accepted = params.get_bool( "accepted", !dec.cancelled );

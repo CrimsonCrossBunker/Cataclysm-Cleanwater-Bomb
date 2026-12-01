@@ -2,6 +2,8 @@
 
 
 #include "combat_internal.h"
+#include "sim/session/viewport_presentation_port.h"
+#include "sim/prompts/session_prompt_port.h"
 
 #include <coordinates.h>
 #include <creature.h>
@@ -59,7 +61,6 @@
 #include "gun_mode.h"
 #include "hauling.h"
 #include "help.h"
-#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "itype.h"
 #include "iuse.h"
@@ -160,14 +161,14 @@ void do_deathcam_action( const action_id &act, avatar &player_character )
                 { ACTION_SHIFT_NW, { point::north_west, point::north } },
             };
             int soffset = get_option<int>( "MOVE_VIEW_OFFSET" );
-            player_character.mind().view_offset += g->is_tileset_isometric()
+            player_character.mind().view_offset += ccb::sim::session::is_tileset_isometric()
                                             ? shift_delta.at( act ).second * soffset
                                             : shift_delta.at( act ).first * soffset;
         }
         break;
 
         case ACTION_LOOK:
-            g->look_around();
+            ccb::sim::prompts::look_around_simple();
             break;
 
         case ACTION_KEYBINDINGS: // already handled by input context
@@ -176,31 +177,9 @@ void do_deathcam_action( const action_id &act, avatar &player_character )
     }
 }
 
-void register_deathcam_actions( input_context &ctxt )
-{
-        // *INDENT-OFF*
-        for( const action_id id : {
-            ACTION_CENTER,
-            ACTION_SHIFT_N,
-            ACTION_SHIFT_NE,
-            ACTION_SHIFT_E,
-            ACTION_SHIFT_SE,
-            ACTION_SHIFT_S,
-            ACTION_SHIFT_SW,
-            ACTION_SHIFT_W,
-            ACTION_SHIFT_NW,
-            ACTION_LOOK,
-            ACTION_KEYBINDINGS,
-        } ) {
-            ctxt.register_action( action_ident( id ) );
-        }
-        // *INDENT-ON*
-    ctxt.register_action( "QUIT", to_translation( "Accept your fate" ) );
-}
-
 void advance_sct_animations( map &here, creature_tracker &creatures, avatar &u )
 {
-    g->invalidate_main_ui_adaptor();
+    ccb::sim::session::invalidate_main_ui();
 
     SCT.advanceAllSteps();
 
@@ -231,25 +210,6 @@ void advance_sct_animations( map &here, creature_tracker &creatures, avatar &u )
     }
 }
 
-void log_unknown_command( input_context &ctxt )
-{
-    const input_event &&evt = ctxt.get_raw_input();
-    if( !evt.sequence.empty() ) {
-        const int ch = evt.get_first_input();
-        if( !get_option<bool>( "NO_UNKNOWN_COMMAND_MSG" ) ) {
-            std::string msg = string_format( _( "Unknown command: \"%s\" (%ld)" ), evt.long_description(), ch );
-            if( const std::optional<std::string> hint =
-                    press_x_if_bound( ACTION_KEYBINDINGS ) ) {
-                msg = string_format( "%s\n%s", msg,
-                                     string_format( _( "%s at any time to see and edit keybindings relevant to "
-                                                       "the current context." ),
-                                                    *hint ) );
-            }
-            add_msg( m_info, msg );
-        }
-    }
-}
-
 std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id &act,
         avatar &player_character )
 {
@@ -259,11 +219,11 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
 
         // Pure display/UI actions — always free, work even while locked.
         if( act == ACTION_ZOOM_IN ) {
-            g_inst.zoom_in();
+            ccb::sim::session::zoom_in();
             return false;
         }
         if( act == ACTION_ZOOM_OUT ) {
-            g_inst.zoom_out();
+            ccb::sim::session::zoom_out();
             return false;
         }
         if( act == ACTION_LIST_ITEMS ) {
@@ -479,7 +439,7 @@ std::optional<bool> do_regular_action_client_mp_common( game &g_inst, action_id 
 
         if( act == ACTION_LOOK ) {
             const int moves_before = player_character.get_moves();
-            g->look_around();
+            ccb::sim::prompts::look_around_simple();
             if( player_character.get_moves() < moves_before ) {
                 mp_dispatch( R"({"type":"action","action":"wait"})" );
                 return true;

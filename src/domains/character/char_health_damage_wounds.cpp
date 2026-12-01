@@ -13,6 +13,7 @@
 #include <set>
 #include <string>
 #include <unordered_set>
+#include "sim/session/viewport_presentation_port.h"
 #include <utility>
 #include <vector>
 
@@ -398,7 +399,7 @@ dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
         // would make limb hits over-react and torso hits under-react.
         const int max_hp = get_hp_max();
         const float frac = max_hp > 0 ? static_cast<float>( dam ) / max_hp : 1.0f;
-        g->draw_hit_player( *this, dam, frac, source );
+        ccb::sim::session::draw_hit_player( *this, dam, frac, source );
 
         if( capabilities().requires_prompts && source ) {
             const tripoint_bub_ms source_pos = source->pos_bub( here );

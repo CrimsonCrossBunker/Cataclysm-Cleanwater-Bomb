@@ -297,6 +297,7 @@ class MockViewportPresentationPort final : public ss::IViewportPresentationPort
         void reenter_fullscreen() override {}
         void toggle_fullscreen() override {}
         void toggle_pixel_minimap() override {}
+        void load_tileset() override {}
         void reload_tileset() override {}
         bool take_screenshot() override {
             return true;
@@ -400,24 +401,14 @@ class MockViewportPresentationPort final : public ss::IViewportPresentationPort
         void loading_ui_done() override {}
         void input_init() override {}
         void pump_input_events() override {}
+        bool poll_search_cancel() override {
+            return false;
+        }
         bool is_mouse_enabled() override {
             return true;
         }
         int key_f_code( const int n ) override {
             return 0x108 + n;
-        }
-        int input_event_first_input( const input_event & ) override {
-            return 0;
-        }
-        std::string input_event_short_desc( const input_event & ) override {
-            return "k";
-        }
-        std::string input_event_long_desc( const input_event & ) override {
-            return "key";
-        }
-        void default_mode_keys_bound_to_into(
-            const std::string &, int, bool, std::vector<input_event> &out ) override {
-            out.clear();
         }
         int default_mode_first_bound_key( const std::string &, const int fallback ) override {
             return fallback;

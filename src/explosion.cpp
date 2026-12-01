@@ -1,4 +1,5 @@
-#include "explosion.h" // IWYU pragma: associated
+#include "explosion.h"
+#include "sim/session/viewport_presentation_port.h" // IWYU pragma: associated
 #include "fragment_cloud.h" // IWYU pragma: associated
 
 #include <safe_reference.h>
@@ -1219,3 +1220,45 @@ int explosion_data::safe_range() const
     const float ratio = 1 / power / 2;
     return expected_range( ratio ) + 1;
 }
+
+namespace explosion_handler
+{
+
+void draw_explosion( const tripoint_bub_ms &p, const int radius, const nc_color &col )
+{
+    ccb::sim::session::draw_explosion(
+        { p.x(), p.y(), p.z() }, radius,
+        { col.to_color_pair_index(), col.is_bold(), col.is_blink() } );
+}
+
+void draw_custom_explosion(
+    const std::map<tripoint_bub_ms, nc_color> &area,
+    const std::optional<std::string> &tile_id,
+    const explosion_light_str_id &light_effect,
+    const std::optional<tripoint_bub_ms> &epicenter,
+    const bool circular_shockwave,
+    const std::optional<tripoint_bub_ms> &shock_target,
+    const double arc_degrees )
+{
+    ccb::sim::session::CustomExplosionDrawParams params;
+    params.area.reserve( area.size() );
+    for( const auto &[pt, col] : area ) {
+        params.area.push_back( {
+            { pt.x(), pt.y(), pt.z() },
+            { col.to_color_pair_index(), col.is_bold(), col.is_blink() }
+        } );
+    }
+    params.tile_id = tile_id;
+    params.light_effect_id = light_effect.str();
+    if( epicenter.has_value() ) {
+        params.epicenter = { epicenter->x(), epicenter->y(), epicenter->z() };
+    }
+    params.circular_shockwave = circular_shockwave;
+    if( shock_target.has_value() ) {
+        params.shock_target = { shock_target->x(), shock_target->y(), shock_target->z() };
+    }
+    params.arc_degrees = arc_degrees;
+    ccb::sim::session::draw_custom_explosion( params );
+}
+
+} // namespace explosion_handler

@@ -1,4 +1,5 @@
 #include "magic_teleporter_list.h"
+#include "sim/prompts/session_prompt_port.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -85,7 +86,17 @@ void teleporter_list::translocate( const std::set<tripoint_bub_ms> &targets )
         add_msg( m_bad, _( "No translocator target known." ) );
         return;
     }
-    std::optional<tripoint_abs_omt> omt_dest = choose_teleport_location();
+    std::vector<std::pair<ccb::protocol::world_coord, std::string>> entries;
+    entries.reserve( known_teleporters.size() );
+    for( const auto &[omt, name] : known_teleporters ) {
+        entries.emplace_back( ccb::protocol::world_coord{ omt.x(), omt.y(), omt.z() }, name );
+    }
+    const std::optional<ccb::protocol::world_coord> chosen =
+        ccb::sim::prompts::choose_teleport_location( entries );
+    std::optional<tripoint_abs_omt> omt_dest;
+    if( chosen.has_value() ) {
+        omt_dest = tripoint_abs_omt( chosen->x, chosen->y, chosen->z );
+    }
     if( !omt_dest ) {
         add_msg( _( "Teleport canceled." ) );
         return;

@@ -1,4 +1,5 @@
 #include "domains/multiplayer/mp_internal.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "mp_gamestate.h"
 
 #include <algorithm>
@@ -180,7 +181,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
             }
             server->post_send( recipient.admission, state + "\n" );
         }
-        g->invalidate_main_ui_adaptor();
+        ccb::sim::session::invalidate_main_ui();
         return true;
     }
     if( action == "throw" ) {
@@ -255,7 +256,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
             }
             server->post_send( recipient.admission, state + "\n" );
         }
-        g->invalidate_main_ui_adaptor();
+        ccb::sim::session::invalidate_main_ui();
         return true;
     }
     if( action == "firearm" ) {
@@ -328,7 +329,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
             }
             server->post_send( recipient.admission, state + "\n" );
         }
-        g->invalidate_main_ui_adaptor();
+        ccb::sim::session::invalidate_main_ui();
         return true;
     }
     if( action == "melee" ) {
@@ -406,7 +407,7 @@ bool handle_remote_combat_action( remote_player_session &recipient, npc *&remote
             }
             server->post_send( recipient.admission, state + "\n" );
         }
-        g->invalidate_main_ui_adaptor();
+        ccb::sim::session::invalidate_main_ui();
         return true;
     }
     return false;

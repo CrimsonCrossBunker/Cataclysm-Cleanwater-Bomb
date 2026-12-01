@@ -332,10 +332,10 @@ struct client_admission_state {
 };
 
 struct session_presentation {
-    session_presentation();
-    ~session_presentation();
-    session_presentation( session_presentation && ) noexcept;
-    session_presentation &operator=( session_presentation && ) noexcept;
+    session_presentation() = default;
+    ~session_presentation() = default;
+    session_presentation( session_presentation && ) noexcept = default;
+    session_presentation &operator=( session_presentation && ) noexcept = default;
     session_presentation( const session_presentation & ) = delete;
     session_presentation &operator=( const session_presentation & ) = delete;
 
@@ -353,8 +353,6 @@ struct session_presentation {
     // Module-scope so the edge frame and the panel border pulse together.
     std::chrono::steady_clock::time_point mp_last_go_time =
         std::chrono::steady_clock::now() - std::chrono::seconds( 10 );
-    std::unique_ptr<mp_edge_t> mp_edge{};
-    std::unique_ptr<mp_hud_t> mp_hud{};
     int debt_skips = 0;
     std::chrono::steady_clock::time_point last_redraw =
         std::chrono::steady_clock::now();

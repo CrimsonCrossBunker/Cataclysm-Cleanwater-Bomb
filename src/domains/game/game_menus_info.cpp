@@ -15,6 +15,7 @@
 #include "avatar_action.h"
 #include "basecamp.h"
 #include "bodygraph.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "butchery.h"
 #include "cata_utility.h"
 #include "character_attire.h"
@@ -42,7 +43,6 @@
 #include "game_inventory.h"
 #include "gates.h"
 #include "iexamine.h"
-#include "legacy_frontends/input/input.h"
 #include "inventory.h"
 #include "item_activation.h"
 #include "item_category.h"
@@ -337,7 +337,7 @@ bool game::npc_menu( npc &who )
         if( debug_mode || ( who_npc != nullptr && ( who_npc->op_of_u.trust >= 5 ||
                                               who.is_friendly( u ) ) ) ||
             who.in_sleep_state() ) {
-            display_bodygraph( who );
+            ccb::sim::prompts::show_bodygraph( who, "" );
         } else {
             who.say( SNIPPET.random_from_category( "<no>" ).value_or( translation() ).translated() );
         }

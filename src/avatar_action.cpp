@@ -28,6 +28,8 @@
 #include "activity_actor_definitions.h"
 #include "avatar.h"
 #include "avatar_action.h"
+#include "sim/prompts/session_prompt_port.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "body_part_set.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
@@ -871,9 +873,9 @@ void avatar_action::plthrow( avatar &you, item_location loc,
         if( blind_throw_from_pos ) {
             intent.blind_from = here.get_abs( *blind_throw_from_pos );
         }
-        g->temp_exit_fullscreen();
+        ccb::sim::session::temp_exit_fullscreen();
         const on_out_of_scope restore_view( [&]() {
-            g->reenter_fullscreen();
+            ccb::sim::session::reenter_fullscreen();
         } );
         item preview = *loc;
         const auto peek = cata_mp::client_peek_authorization();
@@ -957,9 +959,9 @@ void avatar_action::plthrow( avatar &you, item_location loc,
     if( !weapon ) {
         return;
     }
-    g->temp_exit_fullscreen();
+    ccb::sim::session::temp_exit_fullscreen();
     const on_out_of_scope restore_view( [&]() {
-        g->reenter_fullscreen();
+        ccb::sim::session::reenter_fullscreen();
     } );
     const tripoint_abs_ms throw_origin = you.pos_abs();
     item &relevant = thrown;
@@ -1192,9 +1194,11 @@ void avatar_action::unload( avatar &you )
         }
     } else {
         // Manual contain
-        item_location new_container = g->inv_map_splice( [&you]( const item_location & it ) {
-            return it->is_container() && !it->is_corpse() && ccb::domains::character::rate_action_insert( you,  it ) == hint_rating::good;
-        }, _( "Insert item" ), 1, _( "You have no container to insert items." ) );
+        item_location new_container;
+        ccb::sim::prompts::inv_map_splice_loc_into( [&you]( const item_location & it ) {
+            return it->is_container() && !it->is_corpse() &&
+                   ccb::domains::character::rate_action_insert( you, it ) == hint_rating::good;
+        }, _( "Insert item" ), 1, _( "You have no container to insert items." ), new_container );
 
         if( !new_container ) {
             add_msg( _( "Never mind." ) );

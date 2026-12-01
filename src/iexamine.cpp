@@ -18,6 +18,8 @@
 #include <string>
 #include <utility>
 
+#include "sim/prompts/iexamine_prompt_port.h"
+
 #include "activity_actor_definitions.h"
 #include "ammo.h"
 #include "arc_furnace.h"
@@ -172,6 +174,12 @@ bool iexamine::harvestable_now( const tripoint_bub_ms &examp )
     return !hid->is_null() && !hid->empty();
 }
 
+static void examine_vending_machine( Character &you, const tripoint_bub_ms &examp )
+{
+    ccb::sim::prompts::run_vending_ui(
+        you, ccb::protocol::world_coord{ examp.x(), examp.y(), examp.z() } );
+}
+
 void iexamine::invalid( Character &/*you*/, const tripoint_bub_ms &examp )
 {
     debugmsg( "Called invalid iexamine function on %s!", get_map().tername( examp ) );
@@ -195,7 +203,7 @@ std::optional<iexamine_functions> find_iexamine_functions( const std::string &fu
             { "nanoforge", { to_translation( "Use nanoforge" ), &iexamine::nanoforge } },
             { "gaspump", { to_translation( "Use gas pump" ), &iexamine::gaspump } },
             { "atm", { to_translation( "Use ATM" ), &iexamine::atm } },
-            { "vending", { to_translation( "Use vending machine" ), &iexamine::vending } },
+            { "vending", { to_translation( "Use vending machine" ), &examine_vending_machine } },
             { "elevator", { to_translation( "Use elevator" ), &iexamine::elevator } },
             { "controls_gate", { to_translation( "Use control gate" ), &iexamine::controls_gate } },
             { "cardreader_robofac", { to_translation( "Use card reader" ), &iexamine::cardreader_robofac } },

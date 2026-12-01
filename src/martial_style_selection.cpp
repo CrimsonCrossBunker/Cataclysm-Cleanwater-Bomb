@@ -1,4 +1,5 @@
 #include "martial_style_selection.h"
+#include "sim/prompts/session_prompt_port.h"
 
 #include <algorithm>
 #include <set>
@@ -114,7 +115,14 @@ bool execute_martial_style_choice( Character &who, const martial_style_choice &c
 bool character_martial_arts::pick_style( Character &you )
 {
     const character_action_guard lifetime( you );
-    const auto choice = query_martial_style_choice( you );
+    const std::optional<ccb::sim::prompts::MartialStyleChoiceDto> dto =
+        ccb::sim::prompts::query_martial_style_choice_dto( you, std::nullopt );
+    const std::optional<martial_style_choice> choice =
+        dto.has_value()
+        ? std::make_optional( martial_style_choice{
+              static_cast<martial_style_action>( dto->action ),
+              matype_id( dto->style_id ) } )
+        : std::nullopt;
     if( !lifetime || !choice || !valid_martial_style_choice( you, *choice ) ) {
         return false;
     }

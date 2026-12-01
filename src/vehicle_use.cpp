@@ -77,6 +77,7 @@
 #include "requirements.h"
 #include "ret_val.h"
 #include "rng.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "sounds.h"
 #include "string_formatter.h"
@@ -664,7 +665,12 @@ void ccb::domains::vehicles::interaction::reload_seeds( vehicle &/*veh_self*/,  
     if( seed_index > 0 && seed_index < static_cast<int>( seed_entries.size() ) ) {
         const int count = std::get<2>( seed_entries[seed_index] );
         int amount = count;
-        query_int( amount, true, _( "Move how many?  (0 to cancel)" ) );
+        if( const std::optional<int> chosen = ccb::sim::prompts::prompt_gameplay_query_int(
+                "vehicle_use::reload_seeds", _( "Move how many?  (0 to cancel)" ), true, count ) ) {
+            amount = *chosen;
+        } else {
+            amount = 0;
+        }
 
         if( amount > 0 ) {
             int actual_amount = std::min( amount, count );

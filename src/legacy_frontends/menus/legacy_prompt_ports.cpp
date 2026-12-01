@@ -24,6 +24,11 @@
 #include "sim/prompts/prompt_port_registry.h"
 #include "type_id.h"
 
+namespace iexamine
+{
+void vending( Character &you, const tripoint_bub_ms &examp );
+} // namespace iexamine
+
 namespace ccb::legacy_frontends::menus
 {
 namespace
@@ -537,6 +542,9 @@ class LegacyIexaminePromptPort final : public sp::IIexaminePromptPort
                 ammo_types.emplace_back( id );
             }
             out_selected = menus::pick_mortar_projectile( you, pickup_range, ammo_types );
+        }
+        void run_vending_ui( Character &you, const world_coord &examp_bub ) override {
+            iexamine::vending( you, to_bub( examp_bub ) );
         }
 };
 

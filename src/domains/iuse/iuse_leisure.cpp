@@ -143,6 +143,7 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "iuse_software.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -437,7 +438,7 @@ std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_b
         game_data.clear();
         int game_score = 0;
 
-        play_videogame( loaded_software, game_data, game_score );
+        ccb::sim::prompts::play_videogame_ui( loaded_software, game_data, game_score );
 
         if( game_data.find( "end_message" ) != game_data.end() ) {
             p->add_msg_if_player( game_data["end_message"] );

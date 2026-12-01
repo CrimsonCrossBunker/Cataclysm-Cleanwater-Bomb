@@ -1,5 +1,6 @@
 #define MP_ENABLED
 #include "domains/game/game_internal.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "game.h"
 
 #include <algorithm>
@@ -35,7 +36,6 @@
 #include "flexbuffer_json-inl.h"
 #include "gates.h"
 #include "iexamine.h"
-#include "legacy_frontends/input/input.h"
 #include "inventory.h"
 #include "item.h"
 #include "item_activation.h"
@@ -250,7 +250,24 @@ look_around_result game::look_from( const tripoint_bub_ms &p, bool standing, int
     tripoint_bub_ms center = p;
     ccb::domains::maps::build_map_cache( here,  p.z() );
     here.update_visibility_cache( p.z() );
-    return look_around( { true, center, center, false, false, true, true } );
+    ccb::sim::prompts::LookAroundRequest req;
+    req.show_window = true;
+    req.center_bub = { center.x(), center.y(), center.z() };
+    req.start_point_bub = req.center_bub;
+    req.has_first_point = false;
+    req.select_zone = false;
+    req.peeking = true;
+    req.change_lv = true;
+    ccb::sim::prompts::LookAroundResponse res;
+    std::optional<view_action> selection;
+    ccb::sim::prompts::look_around_ext_into( req, res, &selection );
+    look_around_result out;
+    if( res.position_bub.has_value() ) {
+        out.position = tripoint_bub_ms( res.position_bub->x, res.position_bub->y, res.position_bub->z );
+    }
+    out.peek_action = res.peek_action;
+    out.selection = selection;
+    return out;
 }
 
 void game::peek( const tripoint_bub_ms &p )

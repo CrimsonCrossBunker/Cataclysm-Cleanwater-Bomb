@@ -3,6 +3,7 @@
 #include "game.h"
 
 #include "combat_internal.h"
+#include "sim/prompts/session_prompt_port.h"
 
 #include <coordinates.h>
 #include <creature.h>
@@ -585,7 +586,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
                 set_safe_mode( SAFE_MODE_ON );
                 mostseen = 0;
             } else {
-                get_safemode().show();
+                ccb::sim::prompts::show_safemode_ui( get_safemode() );
             }
             break;
 
@@ -594,7 +595,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             break;
 
         case ACTION_ITEMACTION:
-            item_action_menu();
+            ccb::sim::prompts::item_action_menu_default();
             break;
 
         default:

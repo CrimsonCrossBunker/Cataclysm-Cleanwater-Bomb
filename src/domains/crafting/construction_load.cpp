@@ -1,4 +1,5 @@
 #include "construction.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include <translation.h>
 #include <type_id.h>
@@ -39,7 +40,6 @@
 #include "flexbuffer_json.h"
 #include "game_constants.h"
 #include "generic_factory.h"
-#include "legacy_frontends/input/input.h"
 #include "item_group.h"
 #include "iteminfo_query.h"
 #include "iuse.h"
@@ -452,5 +452,5 @@ void construction::finalize()
 
     requirement_data::save_requirement( requirements_, requirements );
     reqs_using.clear();
-    inp_mngr.pump_events();
+    ccb::sim::session::pump_input_events();
 }

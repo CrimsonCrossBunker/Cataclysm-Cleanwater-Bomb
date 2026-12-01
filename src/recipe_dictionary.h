@@ -12,7 +12,6 @@
 #include <unordered_set>
 #include <vector>
 
-#include "legacy_frontends/input/input_context.h"
 #include "recipe.h"
 #include "type_id.h"
 
@@ -226,7 +225,6 @@ class recipe_subset
         std::map<const recipe *, int> difficulties;
         std::map<crafting_category_id, std::set<const recipe *>> category;
         std::map<itype_id, std::set<const recipe *>> component;
-        mutable input_context ctxt;
 };
 
 void serialize( const recipe_subset &value, JsonOut &jsout );

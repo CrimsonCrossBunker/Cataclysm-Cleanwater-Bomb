@@ -1,6 +1,5 @@
 #include "dialogue_internal.h"
-#include "legacy_frontends/input/input.h"
-#include "legacy_frontends/input/input_context.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 
@@ -364,22 +363,8 @@ void parse_tags( std::string &phrase, const_talker const &u, const_talker const 
                 category = var.substr( 0, pos_category_split );
                 keybind = var.substr( pos_category_split + 1 );
             }
-            input_context ctxt( category );
-
-            std::string keybind_desc;
-            std::vector < input_event > keys = ctxt.keys_bound_to( keybind, -1, false, false );
-            if( keys.empty() ) {
-                // Check if the tag is references a non-existant bind and debugmsg if it does
-                inp_mngr.check_keybind( category, keybind, tag );
-                // Display description for unbound keys, don't use tag or <> or it tries to read it as another tag
-                //~ Describing an unbound keybind, %1$s - whether the key is globally or locally unbound, %2$s - the display name of the keybind like you'd find in the bind menu, %3$s - the untranslated category id it belongs to for context
-                keybind_desc = colorize( string_format( _( "%1$s (\"%2$s\" in keybind category %3$s)" ),
-                                                        ctxt.get_desc( keybind ), ctxt.get_action_name( keybind ), category ), c_red );
-            } else {
-                keybind_desc = enumerate_as_string( keys.begin(), keys.end(), []( const input_event & k ) {
-                    return colorize( '\'' + k.long_description() + '\'', c_yellow );
-                }, enumeration_conjunction::or_ );
-            }
+            const std::string keybind_desc =
+                ccb::sim::session::format_dialogue_keybind_tag( category, keybind, tag );
 
             phrase.replace( fa, l, keybind_desc );
         } else if( tag.find( "<city>" ) == 0 ) {

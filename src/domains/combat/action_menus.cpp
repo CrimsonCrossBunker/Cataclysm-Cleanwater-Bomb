@@ -2,6 +2,8 @@
 
 
 #include "combat_internal.h"
+#include "sim/prompts/session_prompt_port.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "sim/prompts/inventory_prompt_port.h"
 
 #include <coordinates.h>
@@ -219,7 +221,7 @@ void action_read()
 // Perform a reach attack
 static void reach_attack( avatar &you )
 {
-    g->temp_exit_fullscreen();
+    ccb::sim::session::temp_exit_fullscreen();
 
     target_handler::trajectory traj;
     if( you.get_wielded_item() ) {
@@ -235,7 +237,7 @@ static void reach_attack( avatar &you )
             ccb::domains::character::reach_attack( you,  traj.back() );
         }
     }
-    g->reenter_fullscreen();
+    ccb::sim::session::reenter_fullscreen();
 }
 
 namespace ccb::internal::combat_split
@@ -419,13 +421,16 @@ void action_cast_spell( bool recast_spell )
         return;
     }
 
-    spell &sp = recast_spell
-                ? player_character.progression().magic->get_spell( player_character.progression().magic->last_spell )
-                : player_character.progression().magic->select_spell( player_character );
+    spell *selected_sp = recast_spell
+                         ? &player_character.progression().magic->get_spell(
+                             player_character.progression().magic->last_spell )
+                         : ccb::sim::prompts::select_known_spell_ptr(
+                             *player_character.progression().magic, player_character );
     // if no spell was selected
-    if( sp.id().is_null() ) {
+    if( selected_sp == nullptr || selected_sp->id().is_null() ) {
         return;
     }
+    spell &sp = *selected_sp;
     player_character.progression().magic->last_spell = sp.id();
     player_character.cast_spell( sp, false, std::nullopt );
 }

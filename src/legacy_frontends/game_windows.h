@@ -7,6 +7,7 @@
 #include "cursesdef.h"
 
 class game;
+class live_view;
 class static_popup;
 
 struct game_frontend_windows {
@@ -21,6 +22,7 @@ struct game_frontend_windows {
     catacurses::window w_terrain_ptr;
     catacurses::window w_minimap_ptr;
     std::unique_ptr<static_popup> wait_popup;
+    std::unique_ptr<live_view> liveview;
 };
 
 game_frontend_windows &game_windows( game &g );

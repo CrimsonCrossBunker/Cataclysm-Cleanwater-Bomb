@@ -1,4 +1,5 @@
 #include "domains/multiplayer/mp_internal.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "mp_gamestate.h"
 
 #include <algorithm>
@@ -104,7 +105,7 @@ void finish_remote_grant( remote_player_session &recipient, const char *action_n
             + ") grant_seq=" + std::to_string( recipient.turn.grant_seq ) );
     // The host can still be polling other grants, so update its world view
     // and co-op HUD without waiting for the next simulation turn.
-    g->invalidate_main_ui_adaptor();
+    ccb::sim::session::invalidate_main_ui();
 }
 
 void srv_emit_ack( remote_player_session &recipient, const char *action_name )
@@ -332,7 +333,7 @@ void process_session_turn()
     }
 
     if( is_client_mode() || is_host_mode() ) {
-        ensure_mp_hud();
+        ccb::sim::session::ensure_mp_hud();
     }
 }
 } // namespace cata_mp

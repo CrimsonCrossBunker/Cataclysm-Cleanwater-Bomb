@@ -1,4 +1,5 @@
 #include "activity_actor.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "activity_actor_definitions.h"
 
 #include <climits>
@@ -156,8 +157,8 @@ void zone_sort_activity_actor::do_turn( player_activity &act, Character &you )
         if( ( had_viewport || vp_active ) && !test_mode ) {
             const int restore_zoom = vp_active ?
                                      vp->saved_zoom : saved_zoom;
-            g->set_zoom( restore_zoom );
-            g->mark_main_ui_adaptor_resize();
+            ccb::sim::session::set_zoom( restore_zoom );
+            ccb::sim::session::mark_main_ui_resize();
         }
         if( vp_active ) {
             *vp = {};
@@ -177,8 +178,8 @@ void zone_sort_activity_actor::restore_viewport( Character &you )
         return;
     }
     if( !test_mode ) {
-        g->set_zoom( viewport_saved_zoom );
-        g->mark_main_ui_adaptor_resize();
+        ccb::sim::session::set_zoom( viewport_saved_zoom );
+        ccb::sim::session::mark_main_ui_resize();
     }
     if( ccb::domains::character::zone_sort_viewport_t *vp = you.zone_sort_viewport_ptr() ) {
         *vp = {};
@@ -204,7 +205,7 @@ void zone_sort_activity_actor::stage_init( player_activity &, Character &you )
     if( ccb::domains::character::zone_sort_viewport_t *vp = you.zone_sort_viewport_ptr();
         vp != nullptr && !coord_set.empty() ) {
         viewport_was_active = true;
-        viewport_saved_zoom = g->get_zoom();
+        viewport_saved_zoom = ccb::sim::session::get_zoom();
 
         zone_sorting::viewport_bbox bbox = zone_sorting::calc_zone_bbox( coord_set );
         int target = zone_sorting::calc_target_zoom(
@@ -219,8 +220,8 @@ void zone_sort_activity_actor::stage_init( player_activity &, Character &you )
         vp->bbox_min = bbox.min_corner;
         vp->bbox_max = bbox.max_corner;
         if( !test_mode ) {
-            g->set_zoom( target );
-            g->mark_main_ui_adaptor_resize();
+            ccb::sim::session::set_zoom( target );
+            ccb::sim::session::mark_main_ui_resize();
         }
     }
 
@@ -498,10 +499,10 @@ bool zone_sort_activity_actor::rebuild_dropoff_coords( Character &you,
             vp->target_zoom = zone_sorting::calc_target_zoom(
                                   bbox_w, bbox_h,
                                   TERRAIN_WINDOW_WIDTH, TERRAIN_WINDOW_HEIGHT,
-                                  g->get_zoom(), viewport_saved_zoom );
+                                  ccb::sim::session::get_zoom(), viewport_saved_zoom );
             if( !test_mode ) {
-                g->set_zoom( vp->target_zoom );
-                g->mark_main_ui_adaptor_resize();
+                ccb::sim::session::set_zoom( vp->target_zoom );
+                ccb::sim::session::mark_main_ui_resize();
             }
         }
     }

@@ -1,4 +1,5 @@
 #include "avatar.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "sim/prompts/inventory_prompt_port.h"
 
 #include <coordinates.h>
@@ -1068,6 +1069,16 @@ void avatar::export_as_npc( const cata_path &path )
     swap_character( get_shadow_npc() );
     get_shadow_npc().export_to( path );
     swap_character( get_shadow_npc() );
+}
+
+void avatar::power_bionics()
+{
+    ccb::sim::prompts::show_power_bionics( *this );
+}
+
+void avatar::power_mutations()
+{
+    ccb::sim::prompts::show_power_mutations( *this );
 }
 
 void monster_visible_info::remove_npc( npc *n )

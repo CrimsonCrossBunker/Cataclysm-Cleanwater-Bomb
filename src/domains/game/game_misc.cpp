@@ -1,5 +1,6 @@
 #define MP_ENABLED
 #include "domains/game/game_internal.h"
+#include "sim/prompts/session_prompt_port.h"
 
 #include <algorithm>
 #include <chrono>
@@ -294,7 +295,11 @@ void game::vehicle_turning_assist()
     }
     const safe_reference<vehicle> lifetime = veh->get_safe_reference();
     add_msg( m_info, _( "Select a visible point ahead and to one side to define the turning arc." ) );
-    const std::optional<tripoint_bub_ms> target = look_around();
+    const std::optional<ccb::protocol::world_coord> target_wc =
+        ccb::sim::prompts::look_around_simple();
+    const std::optional<tripoint_bub_ms> target =
+        target_wc ? std::make_optional( tripoint_bub_ms( target_wc->x, target_wc->y, target_wc->z ) )
+        : std::nullopt;
     if( !target || !lifetime || controlled_vehicle( u, here ) != veh ) {
         return;
     }

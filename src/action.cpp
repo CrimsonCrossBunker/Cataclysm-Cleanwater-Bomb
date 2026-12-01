@@ -21,7 +21,6 @@
 #include "debug.h"
 #include "flag.h"
 #include "game.h"
-#include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "item.h"
 #include "item_location.h"
@@ -118,15 +117,6 @@ void parse_keymap( std::istream &keymap_txt, std::map<char, action_id> &kmap,
             }
         }
     }
-}
-
-std::vector<input_event> keys_bound_to( const action_id act,
-                                        const int maximum_modifier_count,
-                                        const bool restrict_to_printable )
-{
-    input_context ctxt = get_default_mode_input_context();
-    return ctxt.keys_bound_to( action_ident( act ), maximum_modifier_count,
-                               restrict_to_printable );
 }
 
 std::string action_ident( action_id act )
@@ -551,43 +541,27 @@ action_id look_up_action( const std::string &ident )
 // (Press X (or Y)|Try) to Z
 std::string press_x( action_id act )
 {
-    input_context ctxt = get_default_mode_input_context();
-    return ctxt.press_x( action_ident( act ), _( "Press " ), "", _( "Try" ) );
+    return ccb::sim::session::default_mode_press_x(
+               action_ident( act ), _( "Press " ), "", _( "Try" ) );
 }
 std::string press_x( action_id act, const std::string &key_bound, const std::string &key_unbound )
 {
-    input_context ctxt = get_default_mode_input_context();
-    return ctxt.press_x( action_ident( act ), key_bound, "", key_unbound );
+    return ccb::sim::session::default_mode_press_x(
+               action_ident( act ), key_bound, "", key_unbound );
 }
 std::string press_x( action_id act, const std::string &key_bound_pre,
                      const std::string &key_bound_suf,
                      const std::string &key_unbound )
 {
-    input_context ctxt = get_default_mode_input_context();
-    return ctxt.press_x( action_ident( act ), key_bound_pre, key_bound_suf, key_unbound );
+    return ccb::sim::session::default_mode_press_x(
+               action_ident( act ), key_bound_pre, key_bound_suf, key_unbound );
 }
 std::optional<std::string> press_x_if_bound( action_id act )
 {
-    input_context ctxt = get_default_mode_input_context();
-    std::string description = action_ident( act );
-    if( ctxt.keys_bound_to( description, /*maximum_modifier_count=*/ -1,
-                            /*restrict_to_printable=*/false ).empty() ) {
+    if( !ccb::sim::session::default_mode_has_bound_keys( action_ident( act ) ) ) {
         return std::nullopt;
     }
     return press_x( act );
-}
-
-std::optional<input_event> hotkey_for_action( const action_id action,
-        const int maximum_modifier_count, const bool restrict_to_printable )
-{
-    const std::vector<input_event> keys = keys_bound_to( action,
-        maximum_modifier_count,
-        restrict_to_printable );
-    if( keys.empty() ) {
-        return std::nullopt;
-    } else {
-        return keys.front();
-    }
 }
 
 bool can_butcher_at( map &here, const tripoint_bub_ms &p )

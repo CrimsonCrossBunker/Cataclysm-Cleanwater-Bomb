@@ -1,4 +1,5 @@
 #include <cata_scope_helpers.h>
+#include "sim/prompts/session_prompt_port.h"
 #include <item_uid.h>
 #include <ret_val.h>
 #include <safe_reference.h>
@@ -223,13 +224,14 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
         std::string name_list = enumerate_as_string( templatenames );
 
         //Template selection
-        nanofab_template = g->inv_map_splice( [&]( const item & e ) {
+        ccb::sim::prompts::inv_map_splice_item_into( [&]( const item & e ) {
             return  std::any_of( allowed_template.begin(), allowed_template.end(),
             [&e]( const itype_id itid ) {
                 return e.typeId() == itid;
             } );
         }, _( "Introduce a compatible template." ), pickup_range,
-        _( "You don't have any usable templates.\n\nCompatible templates are: " ) + name_list );
+        _( "You don't have any usable templates.\n\nCompatible templates are: " ) + name_list,
+        nanofab_template );
 
         if( !nanofab_template ) {
             return;

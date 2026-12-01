@@ -1,4 +1,5 @@
 #include "domains/multiplayer/mp_internal.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "mp_gamestate.h"
 
 #include <algorithm>
@@ -353,7 +354,7 @@ bool mp_close_host_session()
     }
     mp_on_world_exit();
     g->unload_creatures_outside_resident_maps();
-    g->invalidate_main_ui_adaptor();
+    ccb::sim::session::invalidate_main_ui();
     return true;
 }
 

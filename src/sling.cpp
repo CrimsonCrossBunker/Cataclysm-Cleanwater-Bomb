@@ -1,4 +1,5 @@
 #include "sling.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "sim/prompts/inventory_prompt_port.h"
 
 #include <mp_firearm.h>
@@ -279,7 +280,7 @@ void aim_sling( avatar &who )
     item round = single_round( *ammo );
     cata_mp::throw_intent intent = cata_mp::make_throw_intent( who, ammo );
     intent.method = cata_mp::throw_method::sling;
-    g->temp_exit_fullscreen();
+    ccb::sim::session::temp_exit_fullscreen();
     const target_handler::trajectory trajectory = target_handler::mode_sling( who, round,
             sling_launch_moves( who, ammo ) );
     if( cata_mp::is_client_mode() ) {
@@ -292,5 +293,5 @@ void aim_sling( avatar &who )
         launch_sling( who, ammo, trajectory.empty() ? std::nullopt :
                       std::make_optional( trajectory.back() ) );
     }
-    g->reenter_fullscreen();
+    ccb::sim::session::reenter_fullscreen();
 }

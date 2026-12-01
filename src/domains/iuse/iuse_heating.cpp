@@ -1,4 +1,5 @@
 #include "radio_car_control.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "talker.h"
 #include "dialogue.h"
 #include "iuse.h"
@@ -384,9 +385,11 @@ heater find_heater( Character *p, item *it, bool force_use_it )
             }
             return false;
         };
-        loc = g->inv_map_splice( filter, _( "Select a tool to heat (or cancel to select an appliance):" ),
-                                 1,
-                                 _( "You don't have a proper heating tool.  Try selecting an appliance with a heater." ) );
+        ccb::sim::prompts::inv_map_splice_item_into(
+            filter, _( "Select a tool to heat (or cancel to select an appliance):" ),
+            1,
+            _( "You don't have a proper heating tool.  Try selecting an appliance with a heater." ),
+            loc );
         if( !loc ) {
             std::optional<std::pair<tripoint_bub_ms, itype_id>> app = appliance_heater_selector( p );
             if( !app ) {
@@ -434,12 +437,13 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
     drop_locations to_heat;
     units::volume available_volume = 0_ml;
     if( multiple == false ) {
-        item_location loc = g->inv_map_splice( [&here]( const item_location & itm ) {
+        item_location loc;
+        ccb::sim::prompts::inv_map_splice_loc_into( [&here]( const item_location & itm ) {
             return ccb::domains::items::has_temperature( *(itm) ) && !itm->has_own_flag( flag_HOT ) &&
                    ( !itm->made_of_from_type( phase_id::LIQUID ) ||
                      itm.where() == item_location::type::container ||
                      here.has_flag_furn( ter_furn_flag::TFLAG_LIQUIDCONT, itm.pos_bub( here ) ) );
-        }, _( "Heat up what?" ), 1, _( "You don't have any appropriate food to heat up." ) );
+        }, _( "Heat up what?" ), 1, _( "You don't have any appropriate food to heat up." ), loc );
         if( !loc ) {
             return {};
         }

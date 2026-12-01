@@ -16,7 +16,6 @@
 class Character;
 class Creature;
 class monster;
-struct input_event;
 struct weather_printable;
 
 namespace cata_mp
@@ -75,6 +74,7 @@ class IViewportPresentationPort
         virtual void reenter_fullscreen() = 0;
         virtual void toggle_fullscreen() = 0;
         virtual void toggle_pixel_minimap() = 0;
+        virtual void load_tileset() = 0;
         virtual void reload_tileset() = 0;
         virtual bool take_screenshot() = 0;
         virtual void set_window_title( const std::string &title ) = 0;
@@ -159,14 +159,9 @@ class IViewportPresentationPort
         virtual void loading_ui_done() = 0;
         virtual void input_init() = 0;
         virtual void pump_input_events() = 0;
+        virtual bool poll_search_cancel() = 0;
         virtual bool is_mouse_enabled() = 0;
         virtual int key_f_code( int n ) = 0;
-        virtual int input_event_first_input( const input_event &ev ) = 0;
-        virtual std::string input_event_short_desc( const input_event &ev ) = 0;
-        virtual std::string input_event_long_desc( const input_event &ev ) = 0;
-        virtual void default_mode_keys_bound_to_into(
-            const std::string &action_id_str, int max_mod_count, bool restrict_printable,
-            std::vector<input_event> &out_keys ) = 0;
         virtual int default_mode_first_bound_key(
             const std::string &action_id_str, int fallback_key ) = 0;
         virtual std::string default_mode_press_x(
@@ -200,6 +195,7 @@ void temp_exit_fullscreen();
 void reenter_fullscreen();
 void toggle_fullscreen();
 void toggle_pixel_minimap();
+void load_tileset();
 void reload_tileset();
 bool take_screenshot();
 void set_window_title( const std::string &title );
@@ -279,14 +275,9 @@ void loading_ui_show( const std::string &context, const std::string &step );
 void loading_ui_done();
 void input_init();
 void pump_input_events();
+bool poll_search_cancel();
 bool is_mouse_enabled();
 int key_f_code( int n );
-int input_event_first_input( const input_event &ev );
-std::string input_event_short_desc( const input_event &ev );
-std::string input_event_long_desc( const input_event &ev );
-void default_mode_keys_bound_to_into(
-    const std::string &action_id_str, int max_mod_count, bool restrict_printable,
-    std::vector<input_event> &out_keys );
 int default_mode_first_bound_key( const std::string &action_id_str, int fallback_key );
 std::string default_mode_press_x(
     const std::string &action_id_str, const std::string &key_bound_pre,

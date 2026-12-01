@@ -1,4 +1,5 @@
 #include "domains/game/game_internal.h"
+#include "sim/prompts/session_prompt_port.h"
 
 #include <algorithm>
 #include <climits>
@@ -722,9 +723,16 @@ autopeek_outcome evaluate_avatar_autopeek( Character &you, map &here,
     const bool ignore_enemy = ccb::sim::prompts::run_autopeek_prompt( [&]() {
         const tripoint_bub_ms src_loc = here.get_bub( old_abs_pos );
         tripoint_bub_ms center( src_loc.x(), src_loc.y(), dest_loc.z() );
-        const look_around_result result =
-            g->look_around( false, center, center, false, false, true );
-        return result.peek_action == PA_MOVE;
+        ccb::sim::prompts::LookAroundRequest req;
+        req.show_window = false;
+        req.center_bub = { center.x(), center.y(), center.z() };
+        req.start_point_bub = req.center_bub;
+        req.has_first_point = false;
+        req.select_zone = false;
+        req.peeking = true;
+        ccb::sim::prompts::LookAroundResponse res;
+        ccb::sim::prompts::look_around_ext_into( req, res );
+        return res.peek_action == PA_MOVE;
     } );
     if( !ignore_enemy ) {
         return autopeek_outcome::revert_move;

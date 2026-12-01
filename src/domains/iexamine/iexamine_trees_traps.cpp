@@ -1,4 +1,5 @@
 #include <cata_scope_helpers.h>
+#include "sim/prompts/session_prompt_port.h"
 #include <item_uid.h>
 #include <ret_val.h>
 #include <safe_reference.h>
@@ -224,10 +225,12 @@ namespace
 item_location maple_tree_sap_container()
 {
     const item maple_sap( itype_maple_sap, calendar::turn_zero );
-    return g->inv_map_splice( [&]( const item & it ) {
-        return ccb::domains::items::get_remaining_capacity_for_liquid( it,  maple_sap, true ) > 0;
+    item_location selected;
+    ccb::sim::prompts::inv_map_splice_item_into( [&]( const item & it ) {
+        return ccb::domains::items::get_remaining_capacity_for_liquid( it, maple_sap, true ) > 0;
     }, _( "Use which container to collect sap?" ), pickup_range,
-    _( "You don't have a container at hand." ) );
+    _( "You don't have a container at hand." ), selected );
+    return selected;
 }
 
 std::optional<farming_command> query_maple_work( Character &who,
@@ -260,11 +263,12 @@ std::optional<farming_command> query_maple_work( Character &who,
                                    _( "You need a tool to hammer the spile into the crust to tap this maple tree." ) );
             return std::nullopt;
         }
-        item_location tap = g->inv_map_splice( [&here]( const item_location & it ) {
-            return ccb::domains::items::get_quality_nonrecursive( *(it),  qual_TREE_TAP ) > 0 &&
+        item_location tap;
+        ccb::sim::prompts::inv_map_splice_loc_into( [&here]( const item_location & it ) {
+            return ccb::domains::items::get_quality_nonrecursive( *( it ), qual_TREE_TAP ) > 0 &&
                    !( here.ter( it.pos_bub( here ) ) == ter_t_tree_maple_tapped );
         }, _( "Use which tapping tool?" ), pickup_range,
-        _( "You don't have a tapping tool at hand." ) );
+        _( "You don't have a tapping tool at hand." ), tap );
         if( !valid() || !tap ) {
             return std::nullopt;
         }

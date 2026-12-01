@@ -1,4 +1,5 @@
 #include "mon_internal.h"
+#include "sim/session/viewport_presentation_port.h"
 
 static const ammo_effect_str_id ammo_effect_WHIP( "WHIP" );
 static const damage_type_id damage_bash( "bash" );
@@ -153,7 +154,7 @@ bool monster::melee_attack( Creature &target, float accuracy )
     const int monster_hit_roll = melee::melee_hit_range( accuracy );
     int hitspread = target.deal_melee_attack( this, monster_hit_roll );
     // Optional visual lunge of the attacker toward the target (tiles build only).
-    g->draw_creature_attack( *this, target );
+    ccb::sim::session::draw_creature_attack( *this, target );
     if( type->melee_dice == 0 ) {
         // We don't hit, so just return
         return true;

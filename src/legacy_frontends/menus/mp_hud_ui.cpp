@@ -339,10 +339,11 @@ struct mp_edge_t {
     }
 };
 
-session_presentation::session_presentation() = default;
-session_presentation::~session_presentation() = default;
-session_presentation::session_presentation( session_presentation && ) noexcept = default;
-session_presentation &session_presentation::operator=( session_presentation && ) noexcept = default;
+namespace
+{
+std::unique_ptr<mp_edge_t> g_mp_edge;
+std::unique_ptr<mp_hud_t> g_mp_hud;
+} // namespace
 
 void ensure_mp_hud()
 {
@@ -354,17 +355,17 @@ void ensure_mp_hud()
         return;
     }
     // Edge frame rendered first so the panel draws on top in the overlap zone.
-    if( !mp_session().presentation.mp_edge ) {
-        mp_session().presentation.mp_edge = std::make_unique<mp_edge_t>();
+    if( !g_mp_edge ) {
+        g_mp_edge = std::make_unique<mp_edge_t>();
         mp_log( "[cdda-mp] HUD: created mp_edge (fresh)" );
     }
-    mp_session().presentation.mp_edge->maybe_resize();
-    mp_session().presentation.mp_edge->ui.invalidate_ui();
-    if( !mp_session().presentation.mp_hud ) {
-        mp_session().presentation.mp_hud = std::make_unique<mp_hud_t>();
+    g_mp_edge->maybe_resize();
+    g_mp_edge->ui.invalidate_ui();
+    if( !g_mp_hud ) {
+        g_mp_hud = std::make_unique<mp_hud_t>();
         mp_log( "[cdda-mp] HUD: created mp_hud (fresh)" );
     }
-    mp_session().presentation.mp_hud->ui.invalidate_ui();
+    g_mp_hud->ui.invalidate_ui();
 }
 
 void mp_open_chat()
@@ -606,15 +607,16 @@ namespace ccb::internal::mp_split
 
 void mark_mp_hud_resize()
 {
-    if( mp_session().presentation.mp_hud ) {
-        mp_session().presentation.mp_hud->ui.mark_resize();
+    if( cata_mp::g_mp_hud ) {
+        cata_mp::g_mp_hud->ui.mark_resize();
+        cata_mp::ensure_mp_hud();
     }
 }
 
 void reset_mp_hud()
 {
-    mp_session().presentation.mp_edge.reset();
-    mp_session().presentation.mp_hud.reset();
+    cata_mp::g_mp_edge.reset();
+    cata_mp::g_mp_hud.reset();
 }
 
 } // namespace ccb::internal::mp_split

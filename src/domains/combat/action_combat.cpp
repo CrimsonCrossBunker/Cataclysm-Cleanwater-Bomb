@@ -3,6 +3,7 @@
 
 #include "combat_internal.h"
 #include "sim/prompts/inventory_prompt_port.h"
+#include "sim/prompts/session_prompt_port.h"
 
 #include <coordinates.h>
 #include <creature.h>
@@ -205,11 +206,11 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
             break;
 
         case ACTION_COOP_CHAT:
-            cata_mp::mp_open_chat();
+            ccb::sim::prompts::open_mp_chat();
             break;
 
         case ACTION_COOP_SESSION:
-            cata_mp::mp_open_session_menu();
+            ccb::sim::prompts::open_mp_session_menu();
             return false;
 #endif
 
@@ -225,7 +226,7 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
 #ifdef MP_ENABLED
             const int pre_reload_moves = player_character.get_moves();
 #endif
-            g_inst.reload_item();
+            ccb::sim::prompts::reload_item_menu();
 #ifdef MP_ENABLED
             cata_mp::mp_client_post_action( pre_reload_moves );
 #endif
@@ -391,10 +392,10 @@ std::optional<bool> do_regular_action_items_and_combat( game &g_inst, action_id 
             break;
         }
         case ACTION_BIONICS:
-            player_character.power_bionics();
+            ccb::sim::prompts::show_power_bionics( player_character );
             break;
         case ACTION_MUTATIONS:
-            player_character.power_mutations();
+            ccb::sim::prompts::show_power_mutations( player_character );
             break;
 
         case ACTION_SORT_ARMOR:

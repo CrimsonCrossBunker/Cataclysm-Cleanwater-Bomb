@@ -1,4 +1,5 @@
 #include <item_source.h>
+#include "sim/session/viewport_presentation_port.h"
 #include <iuse.h>
 #include <mounted_charge.h>
 #include <tool_activity_target.h>
@@ -43,7 +44,6 @@
 #include "flexbuffer_json.h"
 #include "game_constants.h"
 #include "generic_factory.h"
-#include "legacy_frontends/input/input.h"
 #include "item.h"
 #include "item_activation.h"
 #include "item_contents.h"
@@ -178,7 +178,7 @@ void Item_factory::check_definitions() const
     scoped_item_group_consistency_cache item_group_cache_guard;
     for( const auto &elem : m_template_groups ) {
         elem.second->check_consistency( true );
-        inp_mngr.pump_events();
+        ccb::sim::session::pump_input_events();
     }
 }
 

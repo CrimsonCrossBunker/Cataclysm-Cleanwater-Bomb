@@ -39,7 +39,6 @@
 #include "item_wakeup.h"
 #include "kill_tracker.h"
 #include "level_cache.h"
-#include "legacy_frontends/menus/live_view.h"
 #include "lua_platform_loader.h"
 #include "lua_platform_runtime.h"
 #include "magic_enchantment.h"
@@ -134,7 +133,6 @@ void achievement_failed( const achievement *a, bool achievements_enabled )
 } // namespace
 
 game::game() :
-    liveview( *liveview_ptr ),
     scent_ptr( *this ),
     achievements_tracker_ptr( *stats_tracker_ptr, achievement_attained, achievement_failed, true ),
     m( *map_ptr ),

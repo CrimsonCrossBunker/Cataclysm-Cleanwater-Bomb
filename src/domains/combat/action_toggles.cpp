@@ -85,7 +85,8 @@
 #include "options.h"
 #include "output.h"
 #include "overmap_ui.h"
-#include "legacy_frontends/menus/panels.h"
+#include "sim/prompts/session_prompt_port.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "pathfinding.h"
 #include "player_activity.h"
 #include "ret_val.h"
@@ -209,7 +210,7 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
             return false;
 
         case ACTION_PL_INFO:
-            player_character.disp_info( true );
+            ccb::sim::prompts::show_character_info( player_character, true );
             break;
 
         case ACTION_MAP:
@@ -232,15 +233,15 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
             break;
 
         case ACTION_MISSIONS:
-            g_inst.list_missions();
+            ccb::sim::prompts::show_missions_list();
             break;
 
         case ACTION_DIARY:
-            diary::show_diary_ui( player_character.get_avatar_diary() );
+            ccb::sim::prompts::show_diary_ui( player_character.get_avatar_diary() );
             break;
 
         case ACTION_FACTIONS:
-            g_inst.faction_manager_ptr->display();
+            ccb::sim::prompts::show_factions_ui( *g_inst.faction_manager_ptr );
             break;
 
         case ACTION_MORALE:
@@ -248,13 +249,13 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
             break;
 
         case ACTION_MEDICAL:
-            if( ccb::domains::character::disp_medical( player_character ) ) {
+            if( ccb::sim::prompts::show_medical_menu( player_character ) ) {
                 return false;
             }
             break;
 
         case ACTION_BODYSTATUS:
-            display_bodygraph( get_player_character() );
+            ccb::sim::prompts::show_bodygraph( get_player_character(), "" );
             break;
 
         case ACTION_MESSAGES:
@@ -262,31 +263,31 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
             break;
 
         case ACTION_HELP:
-            get_help().display_help();
+            ccb::sim::prompts::show_help_ui( get_help() );
             break;
 
         case ACTION_OPTIONS:
-            get_options().show( true );
+            ccb::sim::prompts::show_options_ui( true, false, true );
             break;
 
         case ACTION_AUTOPICKUP:
-            get_auto_pickup().show();
+            ccb::sim::prompts::show_auto_pickup_player_ui();
             break;
 
         case ACTION_AUTONOTES:
-            get_auto_notes_settings().show_gui();
+            ccb::sim::prompts::show_auto_note_ui();
             break;
 
         case ACTION_SAFEMODE:
-            get_safemode().show();
+            ccb::sim::prompts::show_safemode_ui( get_safemode() );
             break;
 
         case ACTION_DISTRACTION_MANAGER:
-            get_distraction_manager().show();
+            ccb::sim::prompts::show_distraction_manager_ui();
             break;
 
         case ACTION_COLOR:
-            all_colors.show_gui();
+            ccb::sim::prompts::show_color_manager_ui( all_colors );
             break;
 
         case ACTION_WORLD_MODS: {
@@ -307,23 +308,23 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
             if( MAP_SHARING::isCompetitive() && !MAP_SHARING::isDebugger() ) {
                 break;    //don't do anything when sharing and not debugger
             }
-            debug_menu::debug();
+            ccb::sim::prompts::show_debug_menu();
             break;
 
         case ACTION_TOGGLE_FULLSCREEN:
-            g_inst.toggle_fullscreen();
+            ccb::sim::session::toggle_fullscreen();
             break;
 
         case ACTION_TOGGLE_PIXEL_MINIMAP:
-            g_inst.toggle_pixel_minimap();
+            ccb::sim::session::toggle_pixel_minimap();
             break;
 
         case ACTION_TOGGLE_PANEL_ADM:
-            panel_manager::get_manager().show_adm();
+            ccb::sim::prompts::show_panel_adm_ui();
             break;
 
         case ACTION_RELOAD_TILESET:
-            g_inst.reload_tileset();
+            ccb::sim::session::reload_tileset();
             break;
 
         case ACTION_TOGGLE_AUTO_FEATURES:
@@ -390,13 +391,13 @@ std::optional<bool> do_regular_action_toggles_and_system( game &g_inst, action_i
             break;
 
         case ACTION_ZOOM_IN:
-            g_inst.zoom_in();
-            g_inst.mark_main_ui_adaptor_resize();
+            ccb::sim::session::zoom_in();
+            ccb::sim::session::mark_main_ui_resize();
             break;
 
         case ACTION_ZOOM_OUT:
-            g_inst.zoom_out();
-            g_inst.mark_main_ui_adaptor_resize();
+            ccb::sim::session::zoom_out();
+            ccb::sim::session::mark_main_ui_resize();
             break;
 
         case ACTION_ITEMACTION:

@@ -1,4 +1,5 @@
 #include "domains/game/game_internal.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include <algorithm>
 #include <array>
@@ -35,7 +36,6 @@
 #include "flexbuffer_json-inl.h"
 #include "gates.h"
 #include "iexamine.h"
-#include "legacy_frontends/input/input.h"
 #include "inventory.h"
 #include "item_contents.h"
 #include "item_location.h"
@@ -607,10 +607,10 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
         }
         range--;
         if( animate && ( seen || u.sees( here,  *c ) ) ) {
-            invalidate_main_ui_adaptor();
-            inp_mngr.pump_events();
+            ccb::sim::session::invalidate_main_ui();
+            ccb::sim::session::pump_input_events();
             ccb::sim::prompts::redraw_invalidated_gameplay_ui();
-            refresh_display();
+            ccb::sim::session::refresh_display();
         }
     }
 

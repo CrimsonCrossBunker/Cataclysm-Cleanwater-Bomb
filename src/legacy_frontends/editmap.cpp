@@ -89,21 +89,6 @@ static editmap_brush &get_brush()
 namespace io
 {
 template<>
-std::string enum_to_string<editmap_shapetype>( editmap_shapetype data )
-{
-    switch( data ) {
-            // *INDENT-OFF*
-        case editmap_shapetype::editmap_point: return _("Point");
-        case editmap_shapetype::editmap_rect: return _("Rectangle");
-        case editmap_shapetype::editmap_rect_filled: return _("Rectangle, Filled");
-        case editmap_shapetype::editmap_line: return _("Line");
-        case editmap_shapetype::editmap_circle: return _("Circle");
-            // *INDENT-ON*
-        default:
-            cata_fatal( "Invalid editmap_shapetype in enum_to_string" );
-    }
-}
-template<>
 std::string enum_to_string<editmap_action>( editmap_action data )
 {
     switch( data ) {
@@ -119,18 +104,6 @@ std::string enum_to_string<editmap_action>( editmap_action data )
             // *INDENT-ON*
         default:
             cata_fatal( "Invalid editmap_action in enum_to_string" );
-    }
-}
-template<>
-std::string enum_to_string<editmap_mode>( editmap_mode data )
-{
-    switch( data ) {
-            // *INDENT-OFF*
-        case editmap_mode::EMM_DRAWING: return _("EMM_DRAWING");
-        case editmap_mode::EMM_SELECTING: return _("EMM_SELECTING");
-            // *INDENT-ON*
-        default:
-            cata_fatal( "Invalid based_on_type in enum_to_string" );
     }
 }
 } // namespace io

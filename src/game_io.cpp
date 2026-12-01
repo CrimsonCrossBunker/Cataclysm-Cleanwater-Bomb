@@ -4,6 +4,7 @@
 */
 
 #include <algorithm>
+#include "sim/session/viewport_presentation_port.h"
 #include <chrono>
 #include <cstdio>
 #include <ctime>
@@ -58,7 +59,6 @@
 #include "get_version.h"
 #include "hash_utils.h"
 #include "init.h"
-#include "legacy_frontends/input/input.h"
 #include "item.h"
 #include "json.h"
 #include "loading_ui.h"
@@ -81,7 +81,7 @@
 #include "perf.h"
 #include "pimpl.h"
 #include "requirements.h"
-#include "legacy_frontends/tileset_bridge.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "safemode_ui.h"
 #include "save_snapshot.h"
 #include "stats_tracker.h"
@@ -185,7 +185,7 @@ static bool prepare_lua_platform_mods( const std::vector<mod_id> &mods, std::str
 void game::load_static_data()
 {
     // UI stuff, not mod-specific per definition
-    inp_mngr.init();            // Load input config JSON
+    ccb::sim::session::input_init();            // Load input config JSON
     // Init mappings for loading the json stuff
     DynamicDataLoader::get_instance();
     fullscreen = false;
@@ -632,10 +632,10 @@ bool game::load( const save_t &name )
                     // recalculate light level for correctly resuming crafting and disassembly
                     ccb::domains::maps::build_map_cache( here,  here.get_abs_sub().z() );
 
-                    set_zoom( uistate.tileset_zoom );
-                    set_overmap_zoom( uistate.overmap_tileset_zoom );
+                    ccb::sim::session::set_zoom( uistate.tileset_zoom );
+                    ccb::sim::session::set_overmap_zoom( uistate.overmap_tileset_zoom );
                     // Ensure tileset display is synced with loaded zoom level
-                    ccb::legacy_frontends::sync_tileset_zoom_bridge(
+                    ccb::sim::session::sync_tileset_zoom(
                         uistate.tileset_zoom, uistate.overmap_tileset_zoom );
 
                 }
@@ -644,15 +644,15 @@ bool game::load( const save_t &name )
     };
 
     for( const named_entry &e : entries ) {
-        loading_ui::show( _( "Loading the save…" ), e.first );
+        ccb::sim::session::loading_ui_show( _( "Loading the save…" ), e.first );
         e.second();
         if( abort ) {
-            loading_ui::done();
+            ccb::sim::session::loading_ui_done();
             return false;
         }
     }
 
-    loading_ui::done();
+    ccb::sim::session::loading_ui_done();
     if( recovering_transition ) {
         add_msg( m_warning,
                  _( "Interrupted dimension travel was recovered from the pre-travel rollback save." ) );
@@ -746,7 +746,7 @@ void game::load_packs( const std::string &msg, const std::vector<mod_id> &packs 
         if( !mod.is_valid() ) {
             continue;
         }
-        loading_ui::show( msg, mod->name() );
+        ccb::sim::session::loading_ui_show( msg, mod->name() );
         restore_on_out_of_scope restore_check_plural( check_plural );
         if( mod.str() == "test_data" ) {
             check_plural = check_plural_t::none;
@@ -780,7 +780,7 @@ void game::load_packs( const std::string &msg, const std::vector<mod_id> &packs 
         if( !mod.is_valid() ) {
             continue;
         }
-        loading_ui::show( msg, mod->name() );
+        ccb::sim::session::loading_ui_show( msg, mod->name() );
         DynamicDataLoader::lua_data_loader load_lua;
         if( mod->lua_load_with_data ) {
             load_lua = [&mod, &selected_mod_ids]( const std::string & source, const cata_path & entry ) {
@@ -1229,7 +1229,7 @@ void game::quicksave( bool automatic )
         _( "Saving game, this may take a while." ),
     [&]() {
         ccb::sim::prompts::redraw_gameplay_ui();
-        refresh_display();
+        ccb::sim::session::refresh_display();
         saved = save();
     } );
     if( !saved ) {

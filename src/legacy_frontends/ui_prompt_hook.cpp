@@ -2,6 +2,8 @@
 
 #include <utility>
 
+#include "sim/prompts/prompt_port_registry.h"
+
 namespace ccb::core
 {
 
@@ -9,6 +11,25 @@ namespace
 {
 
 thread_local ui_prompt_handler_iface *active_handler = nullptr;
+
+ccb::sim::prompts::ScriptedPromptKind to_sim_prompt_kind( const ui_prompt_kind kind ) noexcept
+{
+    switch( kind ) {
+        case ui_prompt_kind::confirm_yn:
+            return ccb::sim::prompts::ScriptedPromptKind::confirm_yn;
+        case ui_prompt_kind::confirm_ynq:
+            return ccb::sim::prompts::ScriptedPromptKind::confirm_ynq;
+        case ui_prompt_kind::choose_option:
+            return ccb::sim::prompts::ScriptedPromptKind::choose_option;
+        case ui_prompt_kind::popup_info:
+            return ccb::sim::prompts::ScriptedPromptKind::popup_info;
+        case ui_prompt_kind::text_input:
+            return ccb::sim::prompts::ScriptedPromptKind::text_input;
+        case ui_prompt_kind::number_input:
+            return ccb::sim::prompts::ScriptedPromptKind::number_input;
+    }
+    return ccb::sim::prompts::ScriptedPromptKind::confirm_yn;
+}
 
 ui_prompt_decision build_cancel_decision()
 {
@@ -137,15 +158,45 @@ scoped_ui_prompt_hook::~scoped_ui_prompt_hook() noexcept
 
 bool has_active_ui_prompt_hook() noexcept
 {
-    return active_handler != nullptr;
+    return active_handler != nullptr ||
+           ccb::sim::prompts::active_scripted_prompt_driver() != nullptr;
 }
 
 ui_prompt_decision dispatch_ui_prompt( const ui_prompt_call &call )
 {
-    if( active_handler == nullptr ) {
+    if( active_handler != nullptr ) {
+        return active_handler->handle_prompt( call );
+    }
+    ccb::sim::prompts::IScriptedPromptDriver *const sim_driver =
+        ccb::sim::prompts::active_scripted_prompt_driver();
+    if( sim_driver == nullptr ) {
         return ui_prompt_decision{};
     }
-    return active_handler->handle_prompt( call );
+    ccb::sim::prompts::ScriptedPromptCall sim_call;
+    sim_call.kind = to_sim_prompt_kind( call.kind );
+    sim_call.source = call.source;
+    sim_call.title = call.title;
+    sim_call.message = call.message;
+    sim_call.allow_cancel = call.allow_cancel;
+    sim_call.default_text = call.default_text;
+    sim_call.default_number = call.default_number;
+    sim_call.options.reserve( call.options.size() );
+    for( const ui_prompt_option &opt : call.options ) {
+        sim_call.options.push_back( ccb::sim::prompts::ScriptedPromptOption{
+            opt.retval, opt.id, opt.label, opt.enabled
+        } );
+    }
+    const ccb::sim::prompts::ScriptedPromptDecision sim_dec =
+        sim_driver->handle_prompt( sim_call );
+    ui_prompt_decision dec;
+    dec.handled = sim_dec.handled;
+    dec.cancelled = sim_dec.cancelled;
+    dec.accepted = sim_dec.accepted;
+    dec.selected_retval = sim_dec.cancelled ? -1 : sim_dec.selected_retval;
+    dec.selected_id = sim_dec.selected_id;
+    dec.text_value = sim_dec.text_value;
+    dec.number_value = sim_dec.number_value;
+    return dec;
 }
 
 std::optional<bool> try_headless_confirm_yn( const std::string &source,

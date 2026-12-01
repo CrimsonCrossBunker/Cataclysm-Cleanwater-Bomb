@@ -41,7 +41,7 @@
 #include "study_zone_ui.h"
 #include "type_id.h"
 #include "units.h"
-#include "veh_shape.h"
+#include "legacy_frontends/menus/veh_shape.h"
 #include "veh_utils.h"
 #include "vpart_position.h"
 

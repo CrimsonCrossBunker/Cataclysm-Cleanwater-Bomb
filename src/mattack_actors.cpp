@@ -1,4 +1,5 @@
 #include "mattack_actors.h"
+#include "sim/session/viewport_presentation_port.h"
 
 #include <damage.h>
 #include <magic.h>
@@ -33,7 +34,6 @@
 #include "game.h"
 #include "generic_factory.h"
 #include "gun_mode.h"
-#include "legacy_frontends/input/input.h"
 #include "item.h"
 #include "item_factory.h"
 #include "item_location.h"
@@ -732,10 +732,10 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
             target_pos = pt;
             pull_range--;
             if( animate ) {
-                g->invalidate_main_ui_adaptor();
-                inp_mngr.pump_events();
+                ccb::sim::session::invalidate_main_ui();
+                ccb::sim::session::pump_input_events();
                 ccb::sim::prompts::redraw_invalidated_gameplay_ui();
-                refresh_display();
+                ccb::sim::session::refresh_display();
             }
         }
         // If we're in a vehicle after being dragged, board us onto it
@@ -839,10 +839,10 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
                 target->add_msg_player_or_npc( m_bad, _( "You are dragged behind the %s!" ),
                                                _( "<npcname> gets dragged behind the %s!" ), z.name() );
                 if( animate ) {
-                    g->invalidate_main_ui_adaptor();
-                    inp_mngr.pump_events();
+                    ccb::sim::session::invalidate_main_ui();
+                    ccb::sim::session::pump_input_events();
                     ccb::sim::prompts::redraw_invalidated_gameplay_ui();
-                    refresh_display();
+                    ccb::sim::session::refresh_display();
                 }
             } else {
                 target->add_msg_player_or_npc( m_good, _( "You resist the %s as it tries to drag you!" ),

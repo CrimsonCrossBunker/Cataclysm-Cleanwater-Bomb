@@ -47,7 +47,7 @@
 #include "vfx_emit.h"
 #include "viewer.h"
 #include "vpart_position.h"
-#include "legacy_frontends/tileset_bridge.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_destruction_ops.h"
@@ -449,7 +449,7 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
         }
     }
     const std::string custom_bullet_sprite =
-        ccb::legacy_frontends::find_bullet_sprite_id_bridge(
+        ccb::sim::session::find_bullet_sprite_id(
             item_id, wp_attack.is_thrown, ammo_id );
 
     // If we were targeting a tile rather than a monster, don't overshoot
@@ -639,7 +639,14 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
                 if( projectile_skip_current_frame >= projectile_skip_calculation ) {
                     // TODO: Refine so overlapping maps are handled.
                     if( here == &reality_bubble() ) {
-                        g->draw_bullet( tp, static_cast<int>( i ), trajectory, bullet, custom_bullet_sprite );
+                        std::vector<ccb::protocol::world_coord> traj_wc;
+                        traj_wc.reserve( trajectory.size() );
+                        for( const tripoint_bub_ms &pt : trajectory ) {
+                            traj_wc.push_back( { pt.x(), pt.y(), pt.z() } );
+                        }
+                        ccb::sim::session::draw_bullet(
+                            { tp.x(), tp.y(), tp.z() }, static_cast<int>( i ),
+                            traj_wc, bullet, custom_bullet_sprite );
                     }
                     projectile_skip_current_frame = 0;
                     // If we missed recalculate the skip factor so they spread out.
@@ -831,10 +838,15 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
             t_copy.erase( t_copy.begin() );
             t_copy.resize( draw_len > 0 ? draw_len : traj_len );
             // Draw the whole flight path at once as a gun line of rotated tracer sprites.
+            std::vector<ccb::protocol::world_coord> t_wc;
+            t_wc.reserve( t_copy.size() );
+            for( const tripoint_bub_ms &pt : t_copy ) {
+                t_wc.push_back( { pt.x(), pt.y(), pt.z() } );
+            }
             if( async_anim ) {
-                g->draw_bullet_async( t_copy, bullet, /*as_line=*/true, custom_bullet_sprite );
+                ccb::sim::session::draw_bullet_async( t_wc, bullet, /*as_line=*/true, custom_bullet_sprite );
             } else {
-                g->draw_bullet_line( t_copy, bullet, custom_bullet_sprite );
+                ccb::sim::session::draw_bullet_line( t_wc, bullet, custom_bullet_sprite );
             }
         } else if( first && async_anim && !do_draw_line && here == &reality_bubble() ) {
             // Async moving-dot path: register the clipped flight path once and let
@@ -845,9 +857,12 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
             const size_t draw_len = std::min( traj_len, stop_idx );
             const size_t end_idx = std::min( t_copy.size(), draw_len + 1 );
             if( end_idx > 1 ) {
-                std::vector<tripoint_bub_ms> dot_path( t_copy.begin() + 1,
-                                                       t_copy.begin() + end_idx );
-                g->draw_bullet_async( dot_path, bullet, /*as_line=*/false, custom_bullet_sprite );
+                std::vector<ccb::protocol::world_coord> dot_wc;
+                dot_wc.reserve( end_idx - 1 );
+                for( size_t idx = 1; idx < end_idx; ++idx ) {
+                    dot_wc.push_back( { t_copy[idx].x(), t_copy[idx].y(), t_copy[idx].z() } );
+                }
+                ccb::sim::session::draw_bullet_async( dot_wc, bullet, /*as_line=*/false, custom_bullet_sprite );
             }
         }
 

@@ -1,4 +1,5 @@
 #include <cata_scope_helpers.h>
+#include "sim/prompts/session_prompt_port.h"
 #include <item_uid.h>
 #include <ret_val.h>
 #include <safe_reference.h>
@@ -159,14 +160,16 @@ static const trait_id trait_ESPER_STARTER_ADVANCEMENT_OKAY( "ESPER_STARTER_ADVAN
 void iexamine::cvdmachine( Character &you, const tripoint_bub_ms & )
 {
     // Select an item to which it is possible to apply a diamond coating
-    item_location loc = g->inv_map_splice( []( const item & e ) {
+    item_location loc;
+    ccb::sim::prompts::inv_map_splice_item_into( []( const item & e ) {
         return ccb::domains::items::has_edged_damage( e ) &&
                !e.has_flag( flag_DIAMOND ) && !e.has_flag( flag_NO_CVD ) &&
                ( e.made_of( material_steel ) || e.made_of( material_ch_steel ) ||
                  e.made_of( material_hc_steel ) || e.made_of( material_lc_steel ) ||
                  e.made_of( material_mc_steel ) || e.made_of( material_qt_steel ) ||
                  e.made_of( material_iron ) );
-    }, _( "Apply diamond coating" ), 1, _( "You don't have a suitable item to coat with diamond" ) );
+    }, _( "Apply diamond coating" ), 1, _( "You don't have a suitable item to coat with diamond" ),
+    loc );
 
     if( !loc ) {
         return;

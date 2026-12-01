@@ -1,5 +1,6 @@
 #define MP_ENABLED
 #include "map_internal.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "event_bus.h"
 #include "mp_gamestate.h"
 #include "sim/vehicles/vehicle_ops.h"
@@ -698,7 +699,7 @@ vehicle *ccb::domains::maps::move_vehicle( map &map_self,  vehicle &veh, const t
     // Redraw scene, but only if the player is not engaged in an activity and
     // the vehicle was seen before or after the move.
     if( !player_character.mind().activity && ( seen || sees_veh( player_character, veh, true ) ) ) {
-        g->invalidate_main_ui_adaptor();
+        ccb::sim::session::invalidate_main_ui();
         ccb::sim::prompts::redraw_invalidated_gameplay_ui();
         handle_key_blocking_activity();
     }
