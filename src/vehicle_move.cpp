@@ -554,6 +554,42 @@ void vehicle::thrust( map &here, int thd, int z )
     int accel = ( is_aircraft( here ) && ( z != 0 || is_flying )
                   ? rotor_acceleration( here, true, std::abs( velocity ) )
                   : current_acceleration( here ) ) * traction;
+    if( thrusting && engine_on && uses_road_transmission() && transmission().type == "MT" &&
+        !is_autodriving && transmission_gear > 1 && thd > 0 && velocity >= 0 &&
+        vmiph_to_mps( velocity ) < 2.5 && accel > 0 &&
+        !has_engine_type( fuel_type_battery, true ) ) {
+        const vpslot_transmission &box = transmission();
+        const double ratio = box.ratios[transmission_gear - 1];
+        const double coupled_rpm = vmiph_to_mps( velocity ) * 60.0 * ratio * box.final_drive /
+                                   ( 2.0 * M_PI * driven_wheel_radius() );
+        double lugging = 0;
+        for( const int p : engines ) {
+            const vehicle_part &vp = part( p );
+            if( is_engine_on( vp ) && is_engine_type_combustion( vp ) ) {
+                lugging = std::max( lugging, std::clamp( 1.0 - coupled_rpm /
+                                   ( vp.info().engine_info->idle_rpm * 0.9 ), 0.0, 1.0 ) );
+            }
+        }
+        // Taller gearing and less wheel force per mass make assisted clutch engagement harder.
+        // Slipping tyres transmit less load to the engine.
+        const double gearing_loss = 1.0 - ratio / box.ratios.front();
+        const double launch_load = std::clamp( static_cast<double>( mps_to_vmiph( 1.0 ) ) *
+                                             traction / accel,
+                                             0.1, 1.0 );
+        if( x_in_y( lugging * gearing_loss * launch_load * std::clamp( traction, 0.0f, 1.0f ),
+                    1.0 ) ) {
+            if( operator_character ) {
+                operator_character->add_msg_if_player( m_warning,
+                                                       _( "The %s's engine shudders and stalls: gear %d is too high to pull away.  "
+                                                          "Select a lower gear and restart the engine." ),
+                                                       name, transmission_gear );
+            }
+            engine_load = 0;
+            cruise_velocity = 0;
+            stop_engines( here );
+            return;
+        }
+    }
     // A balloon craft can glide on its buoyancy: without propellers or rotors
     // the engine cannot provide horizontal thrust, even though it stays aloft.
     if( is_flying && has_part( "BALLOON" ) &&

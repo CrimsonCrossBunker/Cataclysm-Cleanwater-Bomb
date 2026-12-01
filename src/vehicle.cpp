@@ -6564,8 +6564,10 @@ bool vehicle::shift_transmission( Character &driver, int direction )
         for( int p : engines ) {
             const vehicle_part &vp = parts[p];
             if( is_engine_on( vp ) && engine_rpm( vp, -1, next ) > engine_redline( vp ) ) {
-                driver.add_msg_if_player( m_warning, _( "That downshift would over-rev the engine." ) );
-                return false;
+                driver.add_msg_if_player( m_warning,
+                                          _( "That gear is too low for this speed!  "
+                                             "Mechanical over-revving can damage the engine; shift up or slow down." ) );
+                break;
             }
         }
     }
@@ -9300,15 +9302,35 @@ void vehicle::do_engine_damage( map &here, vehicle_part &vp, int strain )
         if( !is_engine_on( vp ) || !engine_fuel_left( here, vp ) ) {
             return;
         }
-        const double overrev = engine_rpm( vp ) / engine_redline( vp ) - 1.03;
+        const double rpm = engine_rpm( vp );
+        const double overrev = rpm / engine_redline( vp ) - 1.03;
         const int continuous = vp.info().engine_info->continuous_rpm > 0 ?
                                vp.info().engine_info->continuous_rpm : engine_redline( vp ) * 0.9;
         // Normal high-load operation is supported. Wear is a gameplay rate, not a
         // manufacturer failure statistic; mechanical overspeed is a separate risk.
-        if( overrev > 0 && x_in_y( std::min( 0.25, overrev * 0.1 ), 1.0 ) ) {
-            damage_direct( here, vp, std::max( 1, static_cast<int>( overrev * 20 ) ) );
-        } else if( engine_load > 0.95 && engine_rpm( vp ) > continuous && one_in( 3600 ) ) {
+        Character *driver = vehicle_operator( *this, here );
+        if( overrev > 0 ) {
+            const int damage = roll_remainder( std::min( 40.0, overrev * 40.0 ) );
+            if( damage > 0 ) {
+                if( driver ) {
+                    driver->add_msg_if_player( m_bad,
+                                              _( "Mechanical over-revving is damaging the %s's engine!  "
+                                                 "Shift up or slow down." ), name );
+                }
+                damage_direct( here, vp, damage );
+            }
+        } else if( engine_load > 0.95 && rpm > continuous && one_in( 3600 ) ) {
+            if( driver ) {
+                driver->add_msg_if_player( m_warning,
+                                          _( "Sustained high RPM and load are wearing the %s's engine.  "
+                                             "Shift up or ease off the accelerator." ), name );
+            }
             damage_direct( here, vp, 1 );
+        } else if( driver && transmission().type == "MT" && transmission_gear > 0 &&
+                   rpm > continuous && calendar::once_every( 10_seconds ) ) {
+            driver->add_msg_if_player( m_warning,
+                                      _( "The %s's engine is running too fast for sustained driving in this gear.  "
+                                         "Shift up or slow down." ), name );
         }
         return;
     }

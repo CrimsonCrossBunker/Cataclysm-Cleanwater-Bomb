@@ -371,6 +371,31 @@ void input_manager::load( const cata_path &file_name, bool is_user_preferences )
                 }
             }
         }
+        if( is_user_preferences && context == default_context_id &&
+            action_id == "vehicle_shift_down" ) {
+            t_input_event_list repaired;
+            for( const input_event &evt : events ) {
+                // The original default accidentally joined two alternative keys into a sequence.
+                if( evt.modifiers.empty() && evt.sequence.size() == 2 && evt.sequence[0] == '-' &&
+                    ( ( evt.type == input_event_t::keyboard_char && evt.sequence[1] == 0 ) ||
+                      ( evt.type == input_event_t::keyboard_code &&
+                        evt.sequence[1] == keycode::kp_minus ) ) ) {
+                    for( const int key : evt.sequence ) {
+                        if( key != 0 ) {
+                            input_event replacement = evt;
+                            replacement.sequence = { key };
+                            if( std::find( repaired.begin(), repaired.end(), replacement ) ==
+                                repaired.end() ) {
+                                repaired.push_back( replacement );
+                            }
+                        }
+                    }
+                } else if( std::find( repaired.begin(), repaired.end(), evt ) == repaired.end() ) {
+                    repaired.push_back( evt );
+                }
+            }
+            events = std::move( repaired );
+        }
         attributes.input_events = events;
         if( action.has_member( "is_user_created" ) ) {
             attributes.is_user_created = action.get_bool( "is_user_created" );

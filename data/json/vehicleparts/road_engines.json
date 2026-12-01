@@ -4,9 +4,7 @@
     "typical_acceleration": {
       "mass_kg": 1360,
       "zero_to_100_kmh_seconds": 7.0,
-      "vehicle": "2022 Civic Si 6MT (road-test estimate, approximately seven seconds)",
-      "transmission": "Japanese 6-speed MT",
-      "source": "https://www.guideautoweb.com/en/articles/65611/honda-civic-si-2022-une-puriste-technologique/"
+      "transmission": "Japanese 6-speed MT"
     },
     "copy-from": "engine_inline4",
     "type": "vehicle_part",
@@ -33,9 +31,7 @@
     "typical_acceleration": {
       "mass_kg": 1500,
       "zero_to_100_kmh_seconds": 6.0,
-      "vehicle": "2015 WRX Premium 6MT (rounded typical curb mass)",
-      "transmission": "Japanese 6-speed MT",
-      "source": "https://www.youtube.com/watch?v=jUCplfrDKZA"
+      "transmission": "Japanese 6-speed MT"
     },
     "copy-from": "engine_inline4",
     "type": "vehicle_part",
@@ -62,9 +58,7 @@
     "typical_acceleration": {
       "mass_kg": 1770,
       "zero_to_100_kmh_seconds": 7.2,
-      "vehicle": "2023 Outback Touring XT (183 kW regional calibration)",
-      "transmission": "Japanese CVT",
-      "source": "https://www.carexpert.com.au/car-videos/watch/rlIuNw6Y"
+      "transmission": "Japanese CVT"
     },
     "copy-from": "engine_inline4",
     "type": "vehicle_part",
@@ -91,9 +85,7 @@
     "typical_acceleration": {
       "mass_kg": 1555,
       "zero_to_100_kmh_seconds": 8.7,
-      "vehicle": "2021 Camry 2.5 AT (200 PS regional calibration)",
-      "transmission": "Japanese 8-speed AT",
-      "source": "https://itc.ua/articles/test-drajv-toyota-camry-2021/"
+      "transmission": "Japanese 8-speed AT"
     },
     "copy-from": "engine_inline4",
     "type": "vehicle_part",
@@ -119,9 +111,7 @@
     "typical_acceleration": {
       "mass_kg": 1555,
       "zero_to_100_kmh_seconds": 8.1,
-      "vehicle": "2013 IS 250",
-      "transmission": "Japanese 6-speed AT",
-      "source": "https://media.lexus.co.uk/wp-content/uploads/sites/3/pdf/IS-Gen3-UK-Launch-pack-2013.pdf"
+      "transmission": "Japanese 6-speed AT"
     },
     "copy-from": "engine_v6",
     "type": "vehicle_part",
@@ -147,9 +137,7 @@
     "typical_acceleration": {
       "mass_kg": 1579,
       "zero_to_100_kmh_seconds": 4.95,
-      "vehicle": "1993 Supra Turbo (0-100 estimate interpolated from measured 4.6 s to 60 mph and 11.1 s to 100 mph)",
-      "transmission": "Japanese 6-speed MT",
-      "source": "https://www.caranddriver.com/reviews/a15142755/toyota-supra-turbo-instrumented-test/"
+      "transmission": "Japanese 6-speed MT"
     },
     "copy-from": "engine_v6",
     "type": "vehicle_part",
@@ -176,9 +164,7 @@
     "typical_acceleration": {
       "mass_kg": 1620,
       "zero_to_100_kmh_seconds": 6.4,
-      "vehicle": "2018 Camry Grande V6",
-      "transmission": "Japanese 8-speed AT",
-      "source": "https://www.drivearabia.com/news/2018/03/26/comparo-2018-toyota-camry-grande-vs-honda-accord-2-0t-sport/"
+      "transmission": "Japanese 8-speed AT"
     },
     "copy-from": "engine_v6",
     "type": "vehicle_part",
@@ -204,9 +190,7 @@
     "typical_acceleration": {
       "mass_kg": 1496,
       "zero_to_100_kmh_seconds": 5.3,
-      "vehicle": "370Z Coupe 6MT",
-      "transmission": "Japanese 6-speed MT",
-      "source": "https://www.nissan.co.za/content/dam/Nissan/za/brochures/370Z.pdf"
+      "transmission": "Japanese 6-speed MT"
     },
     "copy-from": "engine_v6",
     "type": "vehicle_part",
@@ -232,9 +216,7 @@
     "typical_acceleration": {
       "mass_kg": 1830,
       "zero_to_100_kmh_seconds": 4.5,
-      "vehicle": "RC F (351 kW regional calibration)",
-      "transmission": "Japanese 8-speed AT",
-      "source": "https://media.lexus.co.uk/wp-content/uploads/sites/3/pdf/230707M-RC-F-Press-Pack.pdf"
+      "transmission": "Japanese 8-speed AT"
     },
     "copy-from": "engine_v8",
     "type": "vehicle_part",
@@ -260,9 +242,7 @@
     "typical_acceleration": {
       "mass_kg": 1673,
       "zero_to_100_kmh_seconds": 5.5,
-      "vehicle": "2018 Mustang EcoBoost Fastback (290 PS European calibration)",
-      "transmission": "American 10-speed AT",
-      "source": "https://media.ford.com/content/dam/fordmedia/Europe/documents/productReleases/Mustang/2018Ford_Mustang_Tech_Spec_EU.pdf"
+      "transmission": "American 10-speed AT"
     },
     "copy-from": "engine_inline4",
     "type": "vehicle_part",
@@ -289,9 +269,7 @@
     "typical_acceleration": {
       "mass_kg": 2555,
       "zero_to_100_kmh_seconds": 6.04,
-      "vehicle": "2024 F-150 Lariat LWB (four-wheel-drive auto test)",
-      "transmission": "American 10-speed AT",
-      "source": "https://www.carexpert.com.au/car-videos/watch/fr4TTPWR"
+      "transmission": "American 10-speed AT"
     },
     "copy-from": "engine_v6",
     "type": "vehicle_part",
@@ -318,9 +296,7 @@
     "typical_acceleration": {
       "mass_kg": 1867,
       "zero_to_100_kmh_seconds": 8.7,
-      "vehicle": "2011 Crown Victoria LX (239 hp calibration)",
-      "transmission": "American 4-speed AT",
-      "source": "https://www.wailing-engine.com/2012/02/review-2011-ford-crown-victoria-lx.html"
+      "transmission": "American 4-speed AT"
     },
     "copy-from": "engine_v8",
     "type": "vehicle_part",
@@ -346,9 +322,7 @@
     "typical_acceleration": {
       "mass_kg": 1592,
       "zero_to_100_kmh_seconds": 4.2,
-      "vehicle": "2019 Corvette Stingray Z51",
-      "transmission": "American 8-speed AT",
-      "source": "https://media.chevrolet.com/content/dam/Media/documents/INTL/chevrolet/2019/vehicles/corvette-stingray/Tech-Data-Chevrolet-Corvette-Stingray.pdf"
+      "transmission": "American 8-speed AT"
     },
     "copy-from": "engine_v8",
     "type": "vehicle_part",
@@ -374,9 +348,7 @@
     "typical_acceleration": {
       "mass_kg": 1734,
       "zero_to_100_kmh_seconds": 3.7,
-      "vehicle": "2019 Corvette Z06 Coupe (standard chassis, no Z07 launch claim)",
-      "transmission": "American 8-speed AT",
-      "source": "https://media.chevrolet.com/content/dam/Media/documents/INTL/chevrolet/2019/vehicles/corvette-z06/Tech-Data-Chevrolet-Corvette-Z06.pdf"
+      "transmission": "American 8-speed AT"
     },
     "copy-from": "engine_v8",
     "type": "vehicle_part",
@@ -403,9 +375,7 @@
     "typical_acceleration": {
       "mass_kg": 1463,
       "zero_to_100_kmh_seconds": 6.4,
-      "vehicle": "Golf VIII GTI (South African brochure tare mass)",
-      "transmission": "German 7-speed DCT",
-      "source": "https://www.tavcorvw.co.za/files/2021/10/golf-8-online-brochure.pdf"
+      "transmission": "German 7-speed DCT"
     },
     "copy-from": "engine_inline4",
     "type": "vehicle_part",
@@ -432,9 +402,7 @@
     "typical_acceleration": {
       "mass_kg": 1455,
       "zero_to_100_kmh_seconds": 6.8,
-      "vehicle": "2019 320d Sedan (DIN curb mass)",
-      "transmission": "German 8-speed AT",
-      "source": "https://www.press.bmwgroup.com/deutschland/article/attachment/T0299453DE/437353"
+      "transmission": "German 8-speed AT"
     },
     "copy-from": "diesel_engine_inline4",
     "type": "vehicle_part",
@@ -461,9 +429,7 @@
     "typical_acceleration": {
       "mass_kg": 1670,
       "zero_to_100_kmh_seconds": 4.4,
-      "vehicle": "2019 M340i xDrive Sedan (DIN curb mass)",
-      "transmission": "German 8-speed AT",
-      "source": "https://www.press.bmwgroup.com/portugal/article/attachment/T0302059PT/440563"
+      "transmission": "German 8-speed AT"
     },
     "copy-from": "engine_v6",
     "type": "vehicle_part",
@@ -490,9 +456,7 @@
     "typical_acceleration": {
       "mass_kg": 1590,
       "zero_to_100_kmh_seconds": 5.5,
-      "vehicle": "2019 330d Sedan (DIN curb mass)",
-      "transmission": "German 8-speed AT",
-      "source": "https://www.press.bmwgroup.com/greece/article/attachment/T0285690EL/416022"
+      "transmission": "German 8-speed AT"
     },
     "copy-from": "diesel_engine_v6",
     "type": "vehicle_part",
@@ -519,9 +483,7 @@
     "typical_acceleration": {
       "mass_kg": 2145,
       "zero_to_100_kmh_seconds": 4.8,
-      "vehicle": "2020 Cayenne GTS (without Sport Plus)",
-      "transmission": "German 8-speed AT",
-      "source": "https://newsroom.porsche.com/dam/jcr%3Aa526deab-5048-473d-9f6f-719be709a0ec/2020.06.03_PORSCHE_Infografik_Cayenne_GTS_EN_v3.pdf"
+      "transmission": "German 8-speed AT"
     },
     "copy-from": "engine_v8",
     "type": "vehicle_part",
@@ -548,9 +510,7 @@
     "typical_acceleration": {
       "mass_kg": 1365,
       "zero_to_100_kmh_seconds": 3.65,
-      "vehicle": "Enzo Ferrari (kerb weight, not dry weight)",
-      "transmission": "Italian 6-speed AMT",
-      "source": "https://asset.moto.it/pricelist/auto/1e6b33b4f088ba89c0909cb1bb4107d1/brochure-enzo-1.pdf"
+      "transmission": "Italian 6-speed AMT"
     },
     "copy-from": "engine_v12",
     "type": "vehicle_part",
@@ -576,9 +536,7 @@
     "typical_acceleration": {
       "mass_kg": 870,
       "zero_to_100_kmh_seconds": 19.5,
-      "vehicle": "1971 1302 S (stock 50 PS calibration)",
-      "transmission": "German 4-speed MT",
-      "source": "https://www.autoweek.nl/autotests/artikel/volkswagen-1302-s-1971-door-nostalgie-blijft-er-markt-voor-maar-was-toen-al-gedateerd/"
+      "transmission": "German 4-speed MT"
     },
     "copy-from": "engine_inline4",
     "type": "vehicle_part",

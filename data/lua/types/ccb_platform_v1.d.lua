@@ -5042,9 +5042,9 @@ local OvermapSpecialDefinition = {}
 ---@class VehiclePartAccelerationReference
 ---@field mass_kg integer Positive curb mass of the reference vehicle, excluding occupants.
 ---@field zero_to_100_kmh_seconds number Published or measured 0-100 km/h time; reference only, never an acceleration override.
----@field vehicle string Reference vehicle and calibration.
+---@field vehicle? string Optional reference vehicle and calibration; core data omits model names.
 ---@field transmission string Reference gearbox configuration.
----@field source string Source URL for the measurement and mass.
+---@field source? string Optional provenance; core reference sources are documented separately.
 
 ---@class VehiclePartTransmissionOptions
 ---@field type? 'MT'|'AT'|'DCT'|'AMT'|'CVT' Defaults to AT; only MT takes manual shift input.

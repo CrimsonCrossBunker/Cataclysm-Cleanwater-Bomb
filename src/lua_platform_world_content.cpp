@@ -2560,9 +2560,8 @@ void world_content_transaction::impl::install_vehicle_part_api( sol::table &cont
             ref.transmission = reference->get_or( "transmission", std::string() );
             ref.source = reference->get_or( "source", std::string() );
             if( ref.mass_kg <= 0 || !std::isfinite( ref.zero_to_100_kmh_seconds ) ||
-                ref.zero_to_100_kmh_seconds <= 0 || ref.vehicle.empty() || ref.transmission.empty() ||
-                ref.source.empty() ) {
-                throw std::invalid_argument( "acceleration reference requires positive mass/time and vehicle, transmission, source" );
+                ref.zero_to_100_kmh_seconds <= 0 || ref.transmission.empty() ) {
+                throw std::invalid_argument( "acceleration reference requires positive mass/time and transmission" );
             }
             value->typical_acceleration = std::move( ref );
         }

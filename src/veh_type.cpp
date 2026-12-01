@@ -523,13 +523,12 @@ void vpslot_engine::deserialize( const JsonObject &jo )
             engine_acceleration_reference result;
             result.mass_kg = ref.get_int( "mass_kg" );
             result.zero_to_100_kmh_seconds = ref.get_float( "zero_to_100_kmh_seconds" );
-            result.vehicle = ref.get_string( "vehicle" );
+            result.vehicle = ref.get_string( "vehicle", "" );
             result.transmission = ref.get_string( "transmission" );
-            result.source = ref.get_string( "source" );
+            result.source = ref.get_string( "source", "" );
             if( result.mass_kg <= 0 || !std::isfinite( result.zero_to_100_kmh_seconds ) ||
-                result.zero_to_100_kmh_seconds <= 0 || result.vehicle.empty() ||
-                result.transmission.empty() || result.source.empty() ) {
-                ref.throw_error( "Acceleration reference requires positive mass/time and vehicle, transmission, source" );
+                result.zero_to_100_kmh_seconds <= 0 || result.transmission.empty() ) {
+                ref.throw_error( "Acceleration reference requires positive mass/time and transmission" );
             }
             typical_acceleration = std::move( result );
         }
