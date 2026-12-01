@@ -893,7 +893,7 @@
       { "proficiency": "prof_blacksmithing" },
       { "proficiency": "prof_tempering", "skill_penalty": 1 }
     ],
-    "tools": [ [ [ "swage", -1 ] ], [ [ "metal_tank", -1 ] ], [ [ "water", -120 ], [ "water_clean", -120 ] ] ],
+    "tools": [ [ [ "swage", -1 ] ], [ [ "quench_tank_any", 1, "LIST" ] ], [ [ "water", -120 ], [ "water_clean", -120 ] ] ],
     "components": [ [ [ "steel_lump_any", 1, "LIST" ], [ "steel_chunk_any", 4, "LIST" ], [ "scrap", 20 ] ] ]
   },
   {
@@ -922,7 +922,7 @@
       [ [ "forge", 40 ], [ "oxy_torch", 40 ] ],
       [ [ "wire_draw_machine", 100 ] ],
       [ [ "swage", -1 ] ],
-      [ [ "metal_tank", -1 ] ],
+      [ [ "quench_tank_any", 1, "LIST" ] ],
       [ [ "water", -120 ], [ "water_clean", -120 ] ]
     ],
     "components": [

@@ -321,7 +321,7 @@
     "tools": [
       [ [ "forge", 100 ] ],
       [ [ "metalworking_tongs_any", 1, "LIST" ] ],
-      [ [ "metal_tank", -1 ] ],
+      [ [ "quench_tank_any", 1, "LIST" ] ],
       [ [ "water", -120 ], [ "water_clean", -120 ] ]
     ],
     "byproducts": [ [ "scrap", 2 ] ],

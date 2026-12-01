@@ -712,10 +712,33 @@
     "components": [ [ [ "rivets", 1 ] ] ]
   },
   {
+    "id": "quench_tank_any",
+    "type": "requirement",
+    "//": "Heat-resistant medium and large containers suitable for quenching heated metal",
+    "tools": [
+      [
+        [ "metal_tank", -1 ],
+        [ "metal_tank_large", -1 ],
+        [ "30gal_drum", -1 ],
+        [ "55gal_drum", -1 ],
+        [ "30gal_drum_aluminum", -1 ],
+        [ "55gal_drum_aluminum", -1 ],
+        [ "clay_watercont", -1 ],
+        [ "clay_watercont_no_lid", -1 ],
+        [ "pot_canning_clay", -1 ],
+        [ "pot_canning", -1 ],
+        [ "clay_hydria", -1 ],
+        [ "stock_pot", -1 ],
+        [ "dutch_oven", -1 ],
+        [ "bucket", -1 ]
+      ]
+    ]
+  },
+  {
     "id": "quench",
     "type": "requirement",
     "//": "Quenching hot metal items",
-    "tools": [ [ [ "water", 1 ], [ "water_clean", 1 ] ], [ [ "metal_tank", -1 ] ] ]
+    "tools": [ [ [ "water", 1 ], [ "water_clean", 1 ] ], [ [ "quench_tank_any", 1, "LIST" ] ] ]
   },
   {
     "id": "smelting_standard",
