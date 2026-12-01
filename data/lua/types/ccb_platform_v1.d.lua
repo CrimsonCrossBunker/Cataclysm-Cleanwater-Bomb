@@ -5039,6 +5039,23 @@ local OvermapSpecialDefinition = {}
 ---@field mass_kg integer Positive reference vehicle mass in kilograms.
 ---@field litres_per_100km number Positive combined city/highway fuel consumption at the reference mass.
 
+---@class VehiclePartAccelerationReference
+---@field mass_kg integer Positive curb mass of the reference vehicle, excluding occupants.
+---@field zero_to_100_kmh_seconds number Published or measured 0-100 km/h time; reference only, never an acceleration override.
+---@field vehicle? string Optional reference vehicle and calibration; core data omits model names.
+---@field transmission string Reference gearbox configuration.
+---@field source? string Optional provenance; core reference sources are documented separately.
+
+---@class VehiclePartTransmissionOptions
+---@field type? 'MT'|'AT'|'DCT'|'AMT'|'CVT' Defaults to AT; only MT takes manual shift input.
+---@field ratios? number[] Positive strictly descending forward ratios, at most 18; defaults to legacy six-speed ratios.
+---@field final_drive? number Positive final drive reduction.
+---@field reverse_ratio? number Positive reverse gear reduction.
+---@field efficiency? number Mechanical efficiency in (0, 1].
+---@field shift_seconds? number Torque interruption duration in [0, 1] seconds.
+---@field cvt_min_ratio? number Positive minimum continuously variable reduction.
+---@field cvt_max_ratio? number Maximum continuously variable reduction, at least cvt_min_ratio.
+
 ---@class VehiclePartDefinitionOptions
 ---@field id string Stable vehicle-part id.
 ---@field copy_from? string Existing vehicle-part id used as the patch base.
@@ -5057,6 +5074,16 @@ local OvermapSpecialDefinition = {}
 ---@field epower_watts? integer Electrical power in watts.
 ---@field energy_consumption_watts? integer Fuel-energy consumption in watts.
 ---@field typical_fuel_economy? VehiclePartFuelEconomyOptions Reference consumption for a liquid-fuel road engine.
+---@field typical_acceleration? VehiclePartAccelerationReference Detached real-world benchmark; never drives physics.
+---@field transmission? VehiclePartTransmissionOptions Installable transmission metadata replacing the inherited gearbox.
+---@field displacement_ml? integer Engine displacement in millilitres.
+---@field rated_rpm? integer Engine speed at rated power.
+---@field idle_rpm? integer Positive idle RPM; defaults to 750.
+---@field redline_rpm? integer RPM limiter threshold; zero derives a legacy default.
+---@field continuous_rpm? integer Sustained engine RPM; zero derives 90% of redline.
+---@field peak_torque_nm? integer Peak torque in newton metres.
+---@field peak_torque_rpm? integer Engine speed at peak torque.
+
 ---@field balloon_height? number Per-part balloon lift in kilograms.
 ---@field backfire_threshold? number Engine backfire threshold.
 ---@field backfire_frequency? integer Engine backfire frequency.
@@ -9604,6 +9631,8 @@ function CcbPlatformPresentation.notice_top(message) end
 ---@field enabled boolean
 ---@field removed boolean
 ---@field fake boolean
+---@field engine? table<string, any> Detached engine metadata, current rpm and optional typical_acceleration benchmark.
+---@field transmission? VehiclePartTransmissionOptions Detached gearbox ratios and type.
 ---@field features table<string, boolean>
 ---@field ammo? table<string, any>
 
@@ -9625,7 +9654,7 @@ function CcbPlatformPresentation.notice_top(message) end
 ---@field parts integer Current part count; part identity is exposed only by `vehicles.parts`.
 ---@field real_parts integer
 ---@field state table<string, any> Detached vehicle state.
----@field motion table<string, any> Detached motion state.
+---@field motion table<string, any> Detached motion state including transmission_gear (0 neutral), transmission_type and engine_load (0..1).
 ---@field lift table<string, any> Detached lift state.
 
 ---@class CcbVehicleSpawnOptions

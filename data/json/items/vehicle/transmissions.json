@@ -1,0 +1,313 @@
+[
+  {
+    "abstract": "road_transmission",
+    "type": "ITEM",
+    "name": { "str": "road vehicle transmission", "//~": "NO_I18N" },
+    "category": "veh_parts",
+    "looks_like": "alternator_car",
+    "volume": "40 L",
+    "price": "1800 USD",
+    "price_postapoc": "100 USD",
+    "material": [ "steel", "aluminum" ],
+    "symbol": ";",
+    "color": "light_gray",
+    "description": "A vehicle transmission.  Its ratios and final drive determine wheel torque and engine speed."
+  },
+  {
+    "id": "transmission_jp_mt4",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "Japanese 4-speed MT"
+    },
+    "weight": "45 kg"
+  },
+  {
+    "id": "transmission_jp_mt5",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "Japanese 5-speed MT"
+    },
+    "weight": "45 kg"
+  },
+  {
+    "id": "transmission_jp_mt6",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "Japanese 6-speed MT"
+    },
+    "weight": "45 kg"
+  },
+  {
+    "id": "transmission_jp_at4",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "Japanese 4-speed AT"
+    },
+    "weight": "85 kg"
+  },
+  {
+    "id": "transmission_jp_at5",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "Japanese 5-speed AT"
+    },
+    "weight": "85 kg"
+  },
+  {
+    "id": "transmission_jp_at6",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "Japanese 6-speed AT"
+    },
+    "weight": "85 kg"
+  },
+  {
+    "id": "transmission_jp_at7",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "Japanese 7-speed AT"
+    },
+    "weight": "85 kg"
+  },
+  {
+    "id": "transmission_jp_at8",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "Japanese 8-speed AT"
+    },
+    "weight": "85 kg"
+  },
+  {
+    "id": "transmission_jp_cvt",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "Japanese CVT"
+    },
+    "weight": "65 kg"
+  },
+  {
+    "id": "transmission_jp_cvt_heavy",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "Japanese heavy-duty CVT"
+    },
+    "weight": "65 kg"
+  },
+  {
+    "id": "transmission_jp_amt5",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "Japanese 5-speed AMT"
+    },
+    "weight": "65 kg"
+  },
+  {
+    "id": "transmission_de_mt4",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "German 4-speed MT"
+    },
+    "weight": "45 kg"
+  },
+  {
+    "id": "transmission_de_mt5",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "German 5-speed MT"
+    },
+    "weight": "45 kg"
+  },
+  {
+    "id": "transmission_de_mt6",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "German 6-speed MT"
+    },
+    "weight": "45 kg"
+  },
+  {
+    "id": "transmission_de_mt7",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "German 7-speed MT"
+    },
+    "weight": "45 kg"
+  },
+  {
+    "id": "transmission_de_at4",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "German 4-speed AT"
+    },
+    "weight": "85 kg"
+  },
+  {
+    "id": "transmission_de_at5",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "German 5-speed AT"
+    },
+    "weight": "85 kg"
+  },
+  {
+    "id": "transmission_de_at6",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "German 6-speed AT"
+    },
+    "weight": "85 kg"
+  },
+  {
+    "id": "transmission_de_at7",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "German 7-speed AT"
+    },
+    "weight": "85 kg"
+  },
+  {
+    "id": "transmission_de_at8",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "German 8-speed AT"
+    },
+    "weight": "85 kg"
+  },
+  {
+    "id": "transmission_de_at9",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "German 9-speed AT"
+    },
+    "weight": "85 kg"
+  },
+  {
+    "id": "transmission_de_dct6",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "German 6-speed DCT"
+    },
+    "weight": "65 kg"
+  },
+  {
+    "id": "transmission_de_dct7",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "German 7-speed DCT"
+    },
+    "weight": "65 kg"
+  },
+  {
+    "id": "transmission_us_mt3",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "American 3-speed MT"
+    },
+    "weight": "45 kg"
+  },
+  {
+    "id": "transmission_us_mt4",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "American 4-speed MT"
+    },
+    "weight": "45 kg"
+  },
+  {
+    "id": "transmission_us_mt5",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "American 5-speed MT"
+    },
+    "weight": "45 kg"
+  },
+  {
+    "id": "transmission_us_mt6",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "American 6-speed MT"
+    },
+    "weight": "45 kg"
+  },
+  {
+    "id": "transmission_us_at3",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "American 3-speed AT"
+    },
+    "weight": "85 kg"
+  },
+  {
+    "id": "transmission_us_at4",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "American 4-speed AT"
+    },
+    "weight": "85 kg"
+  },
+  {
+    "id": "transmission_us_at6",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "American 6-speed AT"
+    },
+    "weight": "85 kg"
+  },
+  {
+    "id": "transmission_us_at8",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "American 8-speed AT"
+    },
+    "weight": "85 kg"
+  },
+  {
+    "id": "transmission_us_at10",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "American 10-speed AT"
+    },
+    "weight": "85 kg"
+  },
+  {
+    "id": "transmission_it_amt6",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "Italian 6-speed AMT"
+    },
+    "weight": "65 kg"
+  }
+]

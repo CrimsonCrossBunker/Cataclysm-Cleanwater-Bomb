@@ -1041,6 +1041,18 @@ std::pair<std::string, nc_color> display::vehicle_cruise_text_color( const Chara
         vel_text = string_format( "%s < %s %s", three_digit_display( target ),
                                   three_digit_display( current ), velocity_units( VU_VEHICLE ) );
 
+        if( veh->uses_road_transmission() ) {
+            const std::string gear = veh->transmission_gear == 0 ? "N" :
+                                     veh->velocity < 0 ? "R" : std::to_string( veh->transmission_gear );
+            int rpm = 0;
+            for( const vpart_reference &vp : veh->get_avail_parts( "ENGINE" ) ) {
+                if( veh->is_engine_on( vp.part() ) ) {
+                    rpm = std::max( rpm, static_cast<int>( veh->engine_rpm( vp.part() ) ) );
+                }
+            }
+            vel_text += string_format( " %s%s %d rpm", veh->transmission().type, gear, rpm );
+        }
+
         const float strain = veh->strain( here );
         if( strain <= 0 ) {
             vel_color = c_light_blue;

@@ -152,6 +152,26 @@ struct engine_fuel_economy {
     double litres_per_100km;
 };
 
+struct engine_acceleration_reference {
+    int mass_kg = 0;
+    double zero_to_100_kmh_seconds = 0;
+    std::string vehicle;
+    std::string transmission;
+    std::string source;
+};
+
+struct vpslot_transmission {
+    std::string type = "AT";
+    std::vector<double> ratios = { 3.5, 2.1, 1.4, 1.0, 0.8, 0.65 };
+    double final_drive = 3.7;
+    double reverse_ratio = 3.2;
+    double efficiency = 0.9;
+    double shift_seconds = 0.25;
+    double cvt_min_ratio = 0.4;
+    double cvt_max_ratio = 2.5;
+    void deserialize( const JsonObject &jo );
+};
+
 struct vpslot_engine {
     bool was_loaded = false;
 
@@ -163,11 +183,15 @@ struct vpslot_engine {
     int m2c = 100;
     int displacement_ml = 0;
     int rated_rpm = 0;
+    int idle_rpm = 750;
+    int redline_rpm = 0;
+    int continuous_rpm = 0;
     int peak_torque_nm = 0;
     int peak_torque_rpm = 0;
     int altitude_compensation_m = 0;
     bool turbine = false;
     std::optional<engine_fuel_economy> typical_fuel_economy;
+    std::optional<engine_acceleration_reference> typical_acceleration;
     std::vector<std::string> exclusions;
     std::vector<itype_id> fuel_opts;
 
@@ -407,6 +431,7 @@ class vpart_info
         std::optional<vpslot_workbench> workbench_info;
         std::optional<vpslot_toolkit> toolkit_info;
         std::optional<vpslot_engine> engine_info;
+        std::optional<vpslot_transmission> transmission_info;
         std::optional<vpslot_wheel> wheel_info;
         std::optional<vpslot_rotor> rotor_info;
         std::optional<vpslot_propeller> propeller_info;

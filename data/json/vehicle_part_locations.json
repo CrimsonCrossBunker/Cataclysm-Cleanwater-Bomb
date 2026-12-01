@@ -1,4 +1,5 @@
 [
+  { "type": "vehicle_part_location", "id": "transmission", "name": "Transmission", "z_order": 4, "list_order": 8 },
   {
     "type": "vehicle_part_location",
     "id": "structure",

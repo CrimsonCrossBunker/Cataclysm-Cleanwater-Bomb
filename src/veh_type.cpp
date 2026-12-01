@@ -404,6 +404,13 @@ void vpart_info::load( const JsonObject &jo, const std::string_view src )
         engine_info->deserialize( jo );
     }
 
+    if( jo.has_object( "transmission" ) ) {
+        if( !transmission_info ) {
+            transmission_info.emplace();
+        }
+        transmission_info->deserialize( jo.get_object( "transmission" ) );
+    }
+
     if( has_flag( "WHEEL" ) ) {
         if( !wheel_info ) {
             wheel_info.emplace();
@@ -478,6 +485,14 @@ void vpslot_engine::deserialize( const JsonObject &jo )
     optional( jo, was_loaded, "m2c", m2c, 100 );
     optional( jo, was_loaded, "displacement_ml", displacement_ml, 0 );
     optional( jo, was_loaded, "rated_rpm", rated_rpm, 0 );
+    optional( jo, was_loaded, "idle_rpm", idle_rpm, 750 );
+    optional( jo, was_loaded, "redline_rpm", redline_rpm, 0 );
+    optional( jo, was_loaded, "continuous_rpm", continuous_rpm, 0 );
+    if( idle_rpm <= 0 || rated_rpm < 0 || redline_rpm < 0 || continuous_rpm < 0 ||
+        ( redline_rpm > 0 && redline_rpm <= idle_rpm ) ||
+        ( continuous_rpm > 0 && redline_rpm > 0 && continuous_rpm > redline_rpm ) ) {
+        jo.throw_error( "Invalid engine idle, continuous or redline RPM" );
+    }
     optional( jo, was_loaded, "peak_torque_nm", peak_torque_nm, 0 );
     optional( jo, was_loaded, "peak_torque_rpm", peak_torque_rpm, 0 );
     optional( jo, was_loaded, "altitude_compensation_m", altitude_compensation_m, 0 );
@@ -500,10 +515,59 @@ void vpslot_engine::deserialize( const JsonObject &jo )
         }
     }
     optional( jo, was_loaded, "muscle_power_factor", muscle_power_factor, 0 );
+    if( const std::optional<JsonValue> value = jo.get_member_opt( "typical_acceleration" ) ) {
+        if( value->test_null() ) {
+            typical_acceleration.reset();
+        } else {
+            const JsonObject ref = value->get_object();
+            engine_acceleration_reference result;
+            result.mass_kg = ref.get_int( "mass_kg" );
+            result.zero_to_100_kmh_seconds = ref.get_float( "zero_to_100_kmh_seconds" );
+            result.vehicle = ref.get_string( "vehicle", "" );
+            result.transmission = ref.get_string( "transmission" );
+            result.source = ref.get_string( "source", "" );
+            if( result.mass_kg <= 0 || !std::isfinite( result.zero_to_100_kmh_seconds ) ||
+                result.zero_to_100_kmh_seconds <= 0 || result.transmission.empty() ) {
+                ref.throw_error( "Acceleration reference requires positive mass/time and transmission" );
+            }
+            typical_acceleration = std::move( result );
+        }
+    }
     optional( jo, was_loaded, "exclusions", exclusions, string_reader{} );
     optional( jo, was_loaded, "fuel_options", fuel_opts, string_id_reader<itype> {} );
 
     was_loaded = true;
+}
+
+void vpslot_transmission::deserialize( const JsonObject &jo )
+{
+    jo.read( "type", type );
+    jo.read( "ratios", ratios );
+    jo.read( "final_drive", final_drive );
+    jo.read( "reverse_ratio", reverse_ratio );
+    jo.read( "efficiency", efficiency );
+    jo.read( "shift_seconds", shift_seconds );
+    jo.read( "cvt_min_ratio", cvt_min_ratio );
+    jo.read( "cvt_max_ratio", cvt_max_ratio );
+    if( type != "MT" && type != "AT" && type != "DCT" && type != "AMT" && type != "CVT" ) {
+        jo.throw_error_at( "type", "Expected MT, AT, DCT, AMT or CVT" );
+    }
+    const auto positive = []( double n ) {
+        return std::isfinite( n ) && n > 0;
+    };
+    if( ratios.empty() || ratios.size() > 18 || !positive( final_drive ) ||
+        !positive( reverse_ratio ) || !positive( efficiency ) || efficiency > 1 ||
+        !std::isfinite( shift_seconds ) || shift_seconds < 0 || shift_seconds > 1 ||
+        !positive( cvt_min_ratio ) || !positive( cvt_max_ratio ) || cvt_min_ratio > cvt_max_ratio ) {
+        jo.throw_error( "Invalid transmission ratios, efficiency or shift duration" );
+    }
+    double previous = std::numeric_limits<double>::max();
+    for( double ratio : ratios ) {
+        if( !positive( ratio ) || ratio >= previous ) {
+            jo.throw_error_at( "ratios", "Forward ratios must be positive, finite and strictly descending" );
+        }
+        previous = ratio;
+    }
 }
 
 void veh_ter_mod::deserialize( const JsonValue &jv )
@@ -1201,6 +1265,18 @@ int vpart_info::format_description( std::string &msg, const nc_color &format_col
         const engine_fuel_economy &economy = *engine_info->typical_fuel_economy;
         append_desc( string_format( _( "Typical combined fuel consumption: %1$.1f L/100 km at %2$d kg." ),
                                     economy.litres_per_100km, economy.mass_kg ) );
+    }
+
+    if( engine_info && engine_info->typical_acceleration ) {
+        const engine_acceleration_reference &reference = *engine_info->typical_acceleration;
+        append_desc( string_format(
+                         _( "Reference 0-100 km/h: approximately %1$.2f s at %2$d kg; actual performance depends on the vehicle." ),
+                         reference.zero_to_100_kmh_seconds, reference.mass_kg ) );
+    }
+    if( transmission_info ) {
+        append_desc( string_format( _( "Transmission: %1$s, %2$d forward ratios, final drive %3$.3f." ),
+                                    transmission_info->type, static_cast<int>( transmission_info->ratios.size() ),
+                                    transmission_info->final_drive ) );
     }
 
     if( rotor_info ) {

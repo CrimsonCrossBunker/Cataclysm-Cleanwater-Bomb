@@ -5062,6 +5062,9 @@ void vehicle::deserialize( const JsonObject &data )
         }
     }
     data.read( "cruise_velocity", cruise_velocity );
+    transmission_gear = std::clamp( data.get_int( "transmission_gear", 1 ), 0, 18 );
+    engine_load = std::clamp( data.get_float( "engine_load", 0.0 ), 0.0, 1.0 );
+    data.read( "last_transmission_shift", last_transmission_shift );
     data.read( "vertical_velocity", vertical_velocity );
     data.read( "engine_on", engine_on );
     data.read( "tracking_on", tracking_on );
@@ -5117,6 +5120,9 @@ void vehicle::deserialize( const JsonObject &data )
     data.read( "smart_controller", smart_controller_cfg );
     data.read( "vehicle_noise", vehicle_noise );
     data.read( "tags", tags );
+    if( transmission_part() >= 0 ) {
+        tags.insert( "TRANSMISSION_REQUIRED" );
+    }
     data.read( "labels", labels );
     data.read( "fuel_remainder", fuel_remainder );
     data.read( "fuel_used_last_turn", fuel_used_last_turn );
@@ -5200,6 +5206,9 @@ void vehicle::serialize( JsonOut &json ) const
         json.member( "flight_altitude_m", *flight_altitude_m );
     }
     json.member( "cruise_velocity", cruise_velocity );
+    json.member( "transmission_gear", transmission_gear );
+    json.member( "engine_load", engine_load );
+    json.member( "last_transmission_shift", last_transmission_shift );
     json.member( "vertical_velocity", vertical_velocity );
     json.member( "engine_on", engine_on );
     json.member( "tracking_on", tracking_on );

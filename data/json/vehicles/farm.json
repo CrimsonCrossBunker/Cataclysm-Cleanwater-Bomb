@@ -128,7 +128,7 @@
       { "x": -11, "y": 0, "parts": [ "plow" ] },
       { "x": -11, "y": 12, "parts": [ "plow" ] },
       { "x": -11, "y": -12, "parts": [ "plow" ] }
-    ],
+    , { "x": 6, "y": 0, "parts": [ "transmission_us_at6" ] }],
     "items": [
       { "x": 0, "y": 0, "chance": 60, "item_groups": [ "tools_tractor" ] },
       { "x": 0, "y": 0, "chance": 40, "item_groups": [ "soda_in_container" ] }
@@ -166,7 +166,7 @@
       { "x": 17, "y": 0, "parts": [ "reaper" ] },
       { "x": 17, "y": -12, "parts": [ "reaper" ] },
       { "x": 17, "y": 12, "parts": [ "reaper" ] }
-    ],
+    , { "x": 6, "y": 0, "parts": [ "transmission_us_at6" ] }],
     "items": [
       { "x": 0, "y": 0, "chance": 60, "item_groups": [ "tools_tractor" ] },
       { "x": 0, "y": 0, "chance": 40, "item_groups": [ "soda_in_container" ] }
@@ -204,7 +204,7 @@
       { "x": -12, "y": 0, "parts": [ "seed_drill" ] },
       { "x": -12, "y": 6, "parts": [ "frame#cross" ] },
       { "x": -12, "y": 12, "parts": [ "seed_drill" ] }
-    ],
+    , { "x": 6, "y": 0, "parts": [ "transmission_us_at6" ] }],
     "items": [
       { "x": 0, "y": 0, "chance": 60, "item_groups": [ "tools_tractor" ] },
       { "x": 0, "y": 0, "chance": 40, "item_groups": [ "soda_in_container" ] }

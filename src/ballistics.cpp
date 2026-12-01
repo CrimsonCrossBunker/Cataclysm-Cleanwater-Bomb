@@ -1,4 +1,5 @@
 #include "ballistics.h"
+#include "vehicle.h"
 
 #include <weakpoint.h>
 #include <algorithm>
@@ -406,6 +407,12 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
     }
 
     projectile &proj = attack.proj;
+    vehicle *cabin_vehicle = nullptr;
+    const Character *cabin_shooter = origin ? origin->as_character() : nullptr;
+    if( !in_veh && cabin_shooter && cabin_shooter->in_vehicle &&
+        cabin_shooter->pos_bub( *here ) == source ) {
+        cabin_vehicle = veh_pointer_or_null( here->veh_at( source ) );
+    }
     const auto &proj_effects = proj.proj_effects;
 
     const bool stream = proj_effects.count( ammo_effect_STREAM ) > 0 ||
@@ -605,6 +612,10 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
         int projectile_skip_calculation = range * projectile_skip_multiplier;
         int projectile_skip_current_frame = rng( 0, projectile_skip_calculation );
         bool has_momentum = true;
+        std::vector<int> cabin_windows = cabin_vehicle ?
+                                         cabin_vehicle->cabin_windows_on_ray( *here, *cabin_shooter, target_c ) :
+                                         std::vector<int>();
+        size_t next_cabin_window = 0;
         // Where the projectile actually stopped along the path (creature hit, lost
         // momentum, or obstacle). Used to clip the drawn flight line so a stopped
         // shot doesn't render a tracer all the way to max range (the "infinite
@@ -667,6 +678,44 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
                     // Turret is on the roof and can't hit anything inside
                     continue;
                 }
+            }
+
+            bool crossed_cabin_window = false;
+            while( cabin_vehicle && next_cabin_window < cabin_windows.size() ) {
+                const int window = cabin_windows[next_cabin_window];
+                const tripoint_bub_ms window_pos = cabin_vehicle->bub_part_pos( *here, window );
+                if( rl_dist( source, window_pos ) > rl_dist( source, tp ) ) {
+                    break;
+                }
+                ++next_cabin_window;
+                vehicle_part &glass = cabin_vehicle->part( window );
+                if( !glass.is_available() || glass.open ) {
+                    continue;
+                }
+                crossed_cabin_window = true;
+                damage_instance &impact = proj.multishot ? proj.shot_impact : proj.impact;
+                const float initial = impact.total_damage();
+                float remaining = initial;
+                const damage_unit *primary = nullptr;
+                for( const damage_unit &unit : impact ) {
+                    const float resistance = glass.info().damage_reduction.at( unit.type );
+                    remaining -= std::max( 0.0f, resistance - unit.res_pen );
+                    if( !primary || unit.amount > primary->amount ) {
+                        primary = &unit;
+                    }
+                }
+                if( primary && initial > 0 ) {
+                    cabin_vehicle->damage_direct( *here, glass, static_cast<int>( initial ), primary->type );
+                }
+                impact.mult_damage( initial > 0 ? std::max( 0.0f, remaining ) / initial : 0.0f );
+                if( remaining <= 0 ) {
+                    has_momentum = false;
+                    stop_idx = i;
+                    break;
+                }
+            }
+            if( !has_momentum ) {
+                break;
             }
 
             const bool contact_obstacle = proj_effects.count( ammo_effect_STOP_ON_CONTACT ) &&
@@ -795,7 +844,8 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
                         dt.first->onhit_effects( origin, attack.last_hit_critter );
                     }
                 }
-            } else if( in_veh != nullptr && veh_pointer_or_null( here->veh_at( tp ) ) == in_veh ) {
+            } else if( ( in_veh != nullptr && veh_pointer_or_null( here->veh_at( tp ) ) == in_veh ) ||
+                       ( crossed_cabin_window && veh_pointer_or_null( here->veh_at( tp ) ) == cabin_vehicle ) ) {
                 // Don't do anything, especially don't call map::shoot as this would damage the vehicle
             } else {
                 double it = here->shoot( tp, proj, !no_item_damage && tp == target_c );

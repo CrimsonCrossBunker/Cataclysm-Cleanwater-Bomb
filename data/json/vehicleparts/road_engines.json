@@ -1,6 +1,11 @@
 [
   {
     "id": "engine_i4_15t_road",
+    "typical_acceleration": {
+      "mass_kg": 1360,
+      "zero_to_100_kmh_seconds": 7.0,
+      "transmission": "Japanese 6-speed MT"
+    },
     "copy-from": "engine_inline4",
     "type": "vehicle_part",
     "item": "i4_15t_road_engine",
@@ -11,13 +16,23 @@
     "energy_consumption": "497133 W",
     "displacement_ml": 1498,
     "rated_rpm": 6000,
+    "idle_rpm": 750,
+    "redline_rpm": 6500,
+    "continuous_rpm": 5850,
+    "m2c": 95,
     "peak_torque_nm": 260,
+    "peak_torque_rpm": 1800,
     "altitude_compensation_m": 2000,
     "sub_size": [ 4, 4 ],
     "hardness": 36
   },
   {
     "id": "engine_h4_20t_road",
+    "typical_acceleration": {
+      "mass_kg": 1500,
+      "zero_to_100_kmh_seconds": 6.0,
+      "transmission": "Japanese 6-speed MT"
+    },
     "copy-from": "engine_inline4",
     "type": "vehicle_part",
     "item": "h4_20t_road_engine",
@@ -28,13 +43,23 @@
     "energy_consumption": "666160 W",
     "displacement_ml": 1998,
     "rated_rpm": 5600,
+    "idle_rpm": 750,
+    "redline_rpm": 6700,
+    "continuous_rpm": 6000,
+    "m2c": 95,
     "peak_torque_nm": 350,
+    "peak_torque_rpm": 2400,
     "altitude_compensation_m": 2000,
     "sub_size": [ 4, 5 ],
     "hardness": 36
   },
   {
     "id": "engine_h4_24t_road",
+    "typical_acceleration": {
+      "mass_kg": 1770,
+      "zero_to_100_kmh_seconds": 7.2,
+      "transmission": "Japanese CVT"
+    },
     "copy-from": "engine_inline4",
     "type": "vehicle_part",
     "item": "h4_24t_road_engine",
@@ -45,13 +70,23 @@
     "energy_consumption": "646273 W",
     "displacement_ml": 2387,
     "rated_rpm": 5600,
+    "idle_rpm": 750,
+    "redline_rpm": 6000,
+    "continuous_rpm": 5400,
+    "m2c": 95,
     "peak_torque_nm": 376,
+    "peak_torque_rpm": 2000,
     "altitude_compensation_m": 2000,
     "sub_size": [ 4, 5 ],
     "hardness": 38
   },
   {
     "id": "engine_i4_25_road",
+    "typical_acceleration": {
+      "mass_kg": 1555,
+      "zero_to_100_kmh_seconds": 8.7,
+      "transmission": "Japanese 8-speed AT"
+    },
     "copy-from": "engine_inline4",
     "type": "vehicle_part",
     "item": "i4_25_road_engine",
@@ -62,6 +97,10 @@
     "energy_consumption": "504590 W",
     "displacement_ml": 2487,
     "rated_rpm": 6600,
+    "idle_rpm": 750,
+    "redline_rpm": 6800,
+    "continuous_rpm": 6100,
+    "m2c": 95,
     "peak_torque_nm": 249,
     "peak_torque_rpm": 5000,
     "sub_size": [ 4, 4 ],
@@ -69,6 +108,11 @@
   },
   {
     "id": "engine_v6_25_road",
+    "typical_acceleration": {
+      "mass_kg": 1555,
+      "zero_to_100_kmh_seconds": 8.1,
+      "transmission": "Japanese 6-speed AT"
+    },
     "copy-from": "engine_v6",
     "type": "vehicle_part",
     "item": "v6_25_road_engine",
@@ -79,6 +123,10 @@
     "energy_consumption": "507077 W",
     "displacement_ml": 2499,
     "rated_rpm": 6400,
+    "idle_rpm": 750,
+    "redline_rpm": 6600,
+    "continuous_rpm": 5900,
+    "m2c": 95,
     "peak_torque_nm": 251,
     "peak_torque_rpm": 4800,
     "sub_size": [ 4, 5 ],
@@ -86,6 +134,11 @@
   },
   {
     "id": "engine_i6_30tt_road",
+    "typical_acceleration": {
+      "mass_kg": 1579,
+      "zero_to_100_kmh_seconds": 4.95,
+      "transmission": "Japanese 6-speed MT"
+    },
     "copy-from": "engine_v6",
     "type": "vehicle_part",
     "item": "i6_30tt_road_engine",
@@ -96,6 +149,10 @@
     "energy_consumption": "795413 W",
     "displacement_ml": 2997,
     "rated_rpm": 5600,
+    "idle_rpm": 750,
+    "redline_rpm": 6800,
+    "continuous_rpm": 6100,
+    "m2c": 95,
     "peak_torque_nm": 427,
     "peak_torque_rpm": 4000,
     "altitude_compensation_m": 2000,
@@ -104,6 +161,11 @@
   },
   {
     "id": "engine_v6_35_road",
+    "typical_acceleration": {
+      "mass_kg": 1620,
+      "zero_to_100_kmh_seconds": 6.4,
+      "transmission": "Japanese 8-speed AT"
+    },
     "copy-from": "engine_v6",
     "type": "vehicle_part",
     "item": "v6_35_road_engine",
@@ -114,6 +176,10 @@
     "energy_consumption": "748187 W",
     "displacement_ml": 3456,
     "rated_rpm": 6600,
+    "idle_rpm": 750,
+    "redline_rpm": 6800,
+    "continuous_rpm": 6100,
+    "m2c": 95,
     "peak_torque_nm": 362,
     "peak_torque_rpm": 4700,
     "sub_size": [ 5, 5 ],
@@ -121,6 +187,11 @@
   },
   {
     "id": "engine_v6_37_road",
+    "typical_acceleration": {
+      "mass_kg": 1496,
+      "zero_to_100_kmh_seconds": 5.3,
+      "transmission": "Japanese 6-speed MT"
+    },
     "copy-from": "engine_v6",
     "type": "vehicle_part",
     "item": "v6_37_road_engine",
@@ -131,6 +202,10 @@
     "energy_consumption": "825240 W",
     "displacement_ml": 3696,
     "rated_rpm": 7000,
+    "idle_rpm": 750,
+    "redline_rpm": 7500,
+    "continuous_rpm": 6750,
+    "m2c": 95,
     "peak_torque_nm": 366,
     "peak_torque_rpm": 5200,
     "sub_size": [ 5, 5 ],
@@ -138,6 +213,11 @@
   },
   {
     "id": "engine_v8_50_road",
+    "typical_acceleration": {
+      "mass_kg": 1830,
+      "zero_to_100_kmh_seconds": 4.5,
+      "transmission": "Japanese 8-speed AT"
+    },
     "copy-from": "engine_v8",
     "type": "vehicle_part",
     "item": "v8_50_road_engine",
@@ -148,6 +228,10 @@
     "energy_consumption": "1173233 W",
     "displacement_ml": 4969,
     "rated_rpm": 7100,
+    "idle_rpm": 750,
+    "redline_rpm": 7300,
+    "continuous_rpm": 6550,
+    "m2c": 95,
     "peak_torque_nm": 536,
     "peak_torque_rpm": 4800,
     "sub_size": [ 5, 5 ],
@@ -155,6 +239,11 @@
   },
   {
     "id": "engine_i4_23t_road",
+    "typical_acceleration": {
+      "mass_kg": 1673,
+      "zero_to_100_kmh_seconds": 5.5,
+      "transmission": "American 10-speed AT"
+    },
     "copy-from": "engine_inline4",
     "type": "vehicle_part",
     "item": "i4_23t_road_engine",
@@ -165,6 +254,10 @@
     "energy_consumption": "770557 W",
     "displacement_ml": 2261,
     "rated_rpm": 5500,
+    "idle_rpm": 750,
+    "redline_rpm": 6500,
+    "continuous_rpm": 5850,
+    "m2c": 95,
     "peak_torque_nm": 475,
     "peak_torque_rpm": 3000,
     "sub_size": [ 5, 4 ],
@@ -173,6 +266,11 @@
   },
   {
     "id": "engine_v6_35tt_road",
+    "typical_acceleration": {
+      "mass_kg": 2555,
+      "zero_to_100_kmh_seconds": 6.04,
+      "transmission": "American 10-speed AT"
+    },
     "copy-from": "engine_v6",
     "type": "vehicle_part",
     "item": "v6_35tt_road_engine",
@@ -183,6 +281,10 @@
     "energy_consumption": "994267 W",
     "displacement_ml": 3496,
     "rated_rpm": 6000,
+    "idle_rpm": 750,
+    "redline_rpm": 6250,
+    "continuous_rpm": 5600,
+    "m2c": 95,
     "peak_torque_nm": 678,
     "peak_torque_rpm": 3100,
     "sub_size": [ 5, 5 ],
@@ -191,6 +293,11 @@
   },
   {
     "id": "engine_v8_46_road",
+    "typical_acceleration": {
+      "mass_kg": 1867,
+      "zero_to_100_kmh_seconds": 8.7,
+      "transmission": "American 4-speed AT"
+    },
     "copy-from": "engine_v8",
     "type": "vehicle_part",
     "item": "v8_46_road_engine",
@@ -201,6 +308,10 @@
     "energy_consumption": "621417 W",
     "displacement_ml": 4601,
     "rated_rpm": 5000,
+    "idle_rpm": 750,
+    "redline_rpm": 5500,
+    "continuous_rpm": 4950,
+    "m2c": 95,
     "peak_torque_nm": 403,
     "peak_torque_rpm": 4000,
     "sub_size": [ 5, 5 ],
@@ -208,6 +319,11 @@
   },
   {
     "id": "engine_v8_62_ohv_road",
+    "typical_acceleration": {
+      "mass_kg": 1592,
+      "zero_to_100_kmh_seconds": 4.2,
+      "transmission": "American 8-speed AT"
+    },
     "copy-from": "engine_v8",
     "type": "vehicle_part",
     "item": "v8_62_ohv_road_engine",
@@ -218,6 +334,10 @@
     "energy_consumption": "1143407 W",
     "displacement_ml": 6162,
     "rated_rpm": 6000,
+    "idle_rpm": 750,
+    "redline_rpm": 6500,
+    "continuous_rpm": 5850,
+    "m2c": 95,
     "peak_torque_nm": 630,
     "peak_torque_rpm": 4600,
     "sub_size": [ 5, 5 ],
@@ -225,6 +345,11 @@
   },
   {
     "id": "engine_v8_62sc_road",
+    "typical_acceleration": {
+      "mass_kg": 1734,
+      "zero_to_100_kmh_seconds": 3.7,
+      "transmission": "American 8-speed AT"
+    },
     "copy-from": "engine_v8",
     "type": "vehicle_part",
     "item": "v8_62sc_road_engine",
@@ -235,6 +360,10 @@
     "energy_consumption": "1615683 W",
     "displacement_ml": 6162,
     "rated_rpm": 6400,
+    "idle_rpm": 750,
+    "redline_rpm": 6600,
+    "continuous_rpm": 5900,
+    "m2c": 95,
     "peak_torque_nm": 881,
     "peak_torque_rpm": 3600,
     "sub_size": [ 6, 5 ],
@@ -243,6 +372,11 @@
   },
   {
     "id": "engine_i4_20t_road",
+    "typical_acceleration": {
+      "mass_kg": 1463,
+      "zero_to_100_kmh_seconds": 6.4,
+      "transmission": "German 7-speed DCT"
+    },
     "copy-from": "engine_inline4",
     "type": "vehicle_part",
     "item": "i4_20t_road_engine",
@@ -253,6 +387,10 @@
     "energy_consumption": "600000 W",
     "displacement_ml": 1984,
     "rated_rpm": 5000,
+    "idle_rpm": 750,
+    "redline_rpm": 6800,
+    "continuous_rpm": 6100,
+    "m2c": 95,
     "peak_torque_nm": 370,
     "peak_torque_rpm": 1600,
     "sub_size": [ 4, 4 ],
@@ -261,6 +399,11 @@
   },
   {
     "id": "engine_i4_20td_road",
+    "typical_acceleration": {
+      "mass_kg": 1455,
+      "zero_to_100_kmh_seconds": 6.8,
+      "transmission": "German 8-speed AT"
+    },
     "copy-from": "diesel_engine_inline4",
     "type": "vehicle_part",
     "item": "i4_20td_road_engine",
@@ -271,6 +414,10 @@
     "energy_consumption": "388889 W",
     "displacement_ml": 1995,
     "rated_rpm": 4000,
+    "idle_rpm": 800,
+    "redline_rpm": 5000,
+    "continuous_rpm": 4500,
+    "m2c": 95,
     "peak_torque_nm": 400,
     "peak_torque_rpm": 1750,
     "sub_size": [ 4, 4 ],
@@ -279,6 +426,11 @@
   },
   {
     "id": "engine_i6_30t_road",
+    "typical_acceleration": {
+      "mass_kg": 1670,
+      "zero_to_100_kmh_seconds": 4.4,
+      "transmission": "German 8-speed AT"
+    },
     "copy-from": "engine_v6",
     "type": "vehicle_part",
     "item": "i6_30t_road_engine",
@@ -289,6 +441,10 @@
     "energy_consumption": "916667 W",
     "displacement_ml": 2998,
     "rated_rpm": 5500,
+    "idle_rpm": 750,
+    "redline_rpm": 7000,
+    "continuous_rpm": 6300,
+    "m2c": 95,
     "peak_torque_nm": 500,
     "peak_torque_rpm": 1800,
     "sub_size": [ 6, 4 ],
@@ -297,6 +453,11 @@
   },
   {
     "id": "engine_i6_30td_road",
+    "typical_acceleration": {
+      "mass_kg": 1590,
+      "zero_to_100_kmh_seconds": 5.5,
+      "transmission": "German 8-speed AT"
+    },
     "copy-from": "diesel_engine_v6",
     "type": "vehicle_part",
     "item": "i6_30td_road_engine",
@@ -307,6 +468,10 @@
     "energy_consumption": "541667 W",
     "displacement_ml": 2993,
     "rated_rpm": 4000,
+    "idle_rpm": 800,
+    "redline_rpm": 5000,
+    "continuous_rpm": 4500,
+    "m2c": 95,
     "peak_torque_nm": 580,
     "peak_torque_rpm": 1750,
     "sub_size": [ 6, 4 ],
@@ -315,6 +480,11 @@
   },
   {
     "id": "engine_v8_40tt_road",
+    "typical_acceleration": {
+      "mass_kg": 2145,
+      "zero_to_100_kmh_seconds": 4.8,
+      "transmission": "German 8-speed AT"
+    },
     "copy-from": "engine_v8",
     "type": "vehicle_part",
     "item": "v8_40tt_road_engine",
@@ -325,6 +495,10 @@
     "energy_consumption": "1126667 W",
     "displacement_ml": 3996,
     "rated_rpm": 6000,
+    "idle_rpm": 750,
+    "redline_rpm": 6800,
+    "continuous_rpm": 6100,
+    "m2c": 95,
     "peak_torque_nm": 620,
     "peak_torque_rpm": 1800,
     "sub_size": [ 5, 5 ],
@@ -333,6 +507,11 @@
   },
   {
     "id": "engine_v12_60_road",
+    "typical_acceleration": {
+      "mass_kg": 1365,
+      "zero_to_100_kmh_seconds": 3.65,
+      "transmission": "Italian 6-speed AMT"
+    },
     "copy-from": "engine_v12",
     "type": "vehicle_part",
     "item": "v12_60_road_engine",
@@ -343,6 +522,10 @@
     "energy_consumption": "1616667 W",
     "displacement_ml": 5998,
     "rated_rpm": 7800,
+    "idle_rpm": 950,
+    "redline_rpm": 8200,
+    "continuous_rpm": 7350,
+    "m2c": 95,
     "peak_torque_nm": 657,
     "peak_torque_rpm": 5500,
     "sub_size": [ 7, 5 ],
@@ -350,6 +533,11 @@
   },
   {
     "id": "engine_h4_16_air_road",
+    "typical_acceleration": {
+      "mass_kg": 870,
+      "zero_to_100_kmh_seconds": 19.5,
+      "transmission": "German 4-speed MT"
+    },
     "copy-from": "engine_inline4",
     "type": "vehicle_part",
     "item": "h4_16_air_road_engine",
@@ -360,6 +548,10 @@
     "energy_consumption": "123333 W",
     "displacement_ml": 1584,
     "rated_rpm": 4000,
+    "idle_rpm": 850,
+    "redline_rpm": 4500,
+    "continuous_rpm": 4050,
+    "m2c": 85,
     "peak_torque_nm": 103,
     "peak_torque_rpm": 2000,
     "sub_size": [ 4, 5 ],

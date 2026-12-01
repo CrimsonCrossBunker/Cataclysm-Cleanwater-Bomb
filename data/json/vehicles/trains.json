@@ -168,7 +168,7 @@
       { "x": 6, "y": -12, "parts": [ "xlframe#nw", "rail_wheel_steerable" ] },
       { "x": -6, "y": -12, "parts": [ "xlframe#sw", "rail_wheel" ] },
       { "x": 0, "y": -12, "parts": [ "xlframe#vertical" ] }
-    ]
+    , { "x": 0, "y": 0, "parts": [ "transmission_jp_mt5" ] }]
   },
   {
     "id": "motorized_draisine_6seats",
@@ -232,7 +232,7 @@
       { "x": -30, "y": -6, "parts": [ "xlframe", "xlhalfboard" ] },
       { "x": -24, "y": -12, "parts": [ "xlframe#vertical" ] },
       { "x": -30, "y": -12, "parts": [ "xlframe#sw", "rail_wheel" ] }
-    ],
+    , { "x": 0, "y": 0, "parts": [ "transmission_jp_mt5" ] }],
     "items": [  ],
     "zones": [  ]
   },
@@ -267,7 +267,7 @@
       },
       { "x": -4, "y": 0, "parts": [ "frame#vertical", "rail_wheel", "muffler", "box" ] },
       { "x": 8, "y": 0, "parts": [ "frame#vertical", "rail_wheel_steerable" ] }
-    ]
+    , { "x": 0, "y": 0, "parts": [ "transmission_jp_mt5" ] }]
   },
   {
     "id": "miniature_train_loco",

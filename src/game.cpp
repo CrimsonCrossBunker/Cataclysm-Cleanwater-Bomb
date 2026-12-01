@@ -2817,7 +2817,7 @@ tripoint_rel_omt game::mouse_edge_scrolling_overmap( input_context &ctxt )
 
 input_context get_default_mode_input_context()
 {
-    static input_context default_ctxt = [] {
+    static const auto make_context = []( bool driving ) {
         input_context ctxt( "DEFAULTMODE", keyboard_mode::keycode );
 #if defined(__ANDROID__)
         if( android_ui_mode::is_new_ui_build() )
@@ -2875,7 +2875,7 @@ input_context get_default_mode_input_context()
         ctxt.register_action( "zones" );
         ctxt.register_action( "inventory" );
         ctxt.register_action( "compare" );
-        ctxt.register_action( "organize" );
+        ctxt.register_action( driving ? "vehicle_shift_up" : "organize" );
         ctxt.register_action( "apply" );
         ctxt.register_action( "apply_wielded" );
         ctxt.register_action( "wear" );
@@ -2910,7 +2910,7 @@ input_context get_default_mode_input_context()
         ctxt.register_action( "sort_armor" );
         ctxt.register_action( "wait" );
         ctxt.register_action( "craft" );
-        ctxt.register_action( "recraft" );
+        ctxt.register_action( driving ? "vehicle_shift_down" : "recraft" );
         ctxt.register_action( "long_craft" );
         ctxt.register_action( "construct" );
         ctxt.register_action( "disassemble" );
@@ -2985,8 +2985,14 @@ input_context get_default_mode_input_context()
         ctxt.register_action( "CLICK_AND_DRAG" );
         ctxt.register_action( "SEC_SELECT" );
         return ctxt;
-    }();
-    return default_ctxt;
+    };
+    static input_context default_ctxt = make_context( false );
+    static input_context driving_ctxt = make_context( true );
+    bool driving = g && get_player_character().controlling_vehicle;
+#ifdef MP_ENABLED
+    driving = driving || ( cata_mp::is_client_mode() && cata_mp::client_ctrl_veh() );
+#endif
+    return driving ? driving_ctxt : default_ctxt;
 }
 
 vehicle *game::remoteveh()
