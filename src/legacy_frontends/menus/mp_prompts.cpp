@@ -151,7 +151,7 @@ std::optional<std::string> prompt_mp_text_imgui(
     return res;
 }
 
-mp_dialogue_prompt_result run_mp_dialogue_prompt_ui(
+static mp_dialogue_prompt_result run_mp_dialogue_prompt_ui(
     dialogue_window &d_win,
     const std::string &speaker_name,
     const std::vector<mp_dialogue_prompt_option> &options,
@@ -266,54 +266,74 @@ mp_dialogue_prompt_result run_mp_dialogue_prompt_ui(
     return result;
 }
 
-std::shared_ptr<dialogue_window> create_owned_dialogue_window(
-    const bool is_computer, const bool is_not_conversation, const std::string &remote_name )
+namespace
 {
-    auto window = std::make_shared<dialogue_window>();
-    window->is_computer = is_computer;
-    window->is_not_conversation = is_not_conversation;
-    if( !remote_name.empty() ) {
-        window->is_remote = true;
-        window->remote_name = remote_name;
-    }
-    return window;
-}
+std::shared_ptr<dialogue_window> g_active_mp_dialogue_win;
+} // namespace
 
-void update_client_dialogue_window(
-    std::shared_ptr<dialogue_window> &ui, const bool reset,
-    const cata_mp::dialogue_view_prompt &prompt )
+void sync_active_mp_dialogue_window(
+    const bool reset, const cata_mp::dialogue_view_prompt &prompt )
 {
-    if( reset ) {
-        ui = std::make_shared<dialogue_window>();
+    if( reset || !g_active_mp_dialogue_win ) {
+        g_active_mp_dialogue_win = std::make_shared<dialogue_window>();
     }
-    ui->is_computer = prompt.is_computer;
-    ui->is_not_conversation = prompt.is_not_conversation;
-    ui->is_remote = prompt.is_remote;
-    ui->remote_name = prompt.remote_name;
+    dialogue_window &ui = *g_active_mp_dialogue_win;
+    ui.is_computer = prompt.is_computer;
+    ui.is_not_conversation = prompt.is_not_conversation;
+    ui.is_remote = prompt.is_remote;
+    ui.remote_name = prompt.remote_name;
     if( !prompt.player_response.empty() ) {
-        ui->add_history_separator();
-        ui->add_to_history( prompt.player_response, _( "You" ), c_light_blue );
+        ui.add_history_separator();
+        ui.add_to_history( prompt.player_response, _( "You" ), c_light_blue );
     }
     if( prompt.append_challenge ) {
-        ui->add_history_separator();
+        ui.add_history_separator();
         std::string challenge = prompt.challenge;
         if( challenge.empty() || ( challenge.front() != '*' && challenge.front() != '&' ) ) {
             challenge = string_format( _( "\"%s\"" ), challenge );
         }
         challenge = uppercase_first_letter( challenge );
-        ui->clear_history_highlights();
+        ui.clear_history_highlights();
         if( !challenge.empty() && challenge.front() == '&' ) {
-            ui->add_to_history( challenge.substr( 1 ) );
+            ui.add_to_history( challenge.substr( 1 ) );
         } else if( !challenge.empty() && challenge.front() == '*' ) {
-            ui->add_to_history(
+            ui.add_to_history(
                 string_format( pgettext( "npc does something", "%s %s" ),
                                prompt.speaker_name, challenge.substr( 1 ) ) );
         } else {
-            ui->add_to_history(
+            ui.add_to_history(
                 challenge, prompt.speaker_name,
                 color_from_string( prompt.speaker_color, report_color_error::no ) );
         }
     }
+}
+
+void clear_active_mp_dialogue_window()
+{
+    g_active_mp_dialogue_win.reset();
+}
+
+mp_dialogue_prompt_result run_active_mp_dialogue_prompt_ui(
+    const bool is_computer,
+    const bool is_not_conversation,
+    const std::string &remote_name,
+    const std::string &speaker_name,
+    const std::vector<mp_dialogue_prompt_option> &options,
+    const std::function<bool()> &is_avatar_dead,
+    const std::function<bool( std::size_t )> &confirm_option_risk )
+{
+    if( !g_active_mp_dialogue_win ) {
+        g_active_mp_dialogue_win = std::make_shared<dialogue_window>();
+        g_active_mp_dialogue_win->is_computer = is_computer;
+        g_active_mp_dialogue_win->is_not_conversation = is_not_conversation;
+        if( !remote_name.empty() ) {
+            g_active_mp_dialogue_win->is_remote = true;
+            g_active_mp_dialogue_win->remote_name = remote_name;
+        }
+    }
+    return run_mp_dialogue_prompt_ui(
+               *g_active_mp_dialogue_win, speaker_name, options,
+               is_avatar_dead, confirm_option_risk );
 }
 
 } // namespace ccb::legacy_frontends::menus

@@ -82,7 +82,8 @@ class IInventoryPromptPort
             const std::vector<ccb::protocol::world_coord> &targets_bub,
             const std::vector<SelectedItemLocationRef> &selection,
             Pickup::pick_info *info,
-            const std::function<void( const item_location &, int )> &emit_selected ) = 0;
+            const std::function<void( const item_location &, int )> &emit_selected,
+            bool highlight_target ) = 0;
         virtual void inv_smoke_food_into(
             Character &you,
             std::int64_t total_capacity_ml,
@@ -238,7 +239,8 @@ void inv_pickup_into(
     const std::vector<ccb::protocol::world_coord> &targets_bub,
     const std::vector<SelectedItemLocationRef> &selection,
     Pickup::pick_info *info,
-    const std::function<void( const item_location &, int )> &emit_selected );
+    const std::function<void( const item_location &, int )> &emit_selected,
+    bool highlight_target = false );
 void inv_smoke_food_into(
     Character &you,
     std::int64_t total_capacity_ml,

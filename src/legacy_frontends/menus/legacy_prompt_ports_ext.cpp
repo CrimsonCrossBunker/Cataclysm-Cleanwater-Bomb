@@ -79,23 +79,6 @@ void emit_drop_locations(
     }
 }
 
-class LegacyMainUiBridgeHandle final : public sp::IScopedUiGuardHandle
-{
-    private:
-        scoped_main_ui_bridge guard_;
-};
-
-class LegacyComputerTerminalHandle final : public sp::IScopedUiGuardHandle
-{
-    public:
-        LegacyComputerTerminalHandle(
-            computer_terminal_window &win, std::function<void()> on_redraw ) :
-            guard_( win, std::move( on_redraw ) ) {}
-
-    private:
-        scoped_computer_terminal_ui guard_;
-};
-
 class LegacyGameplayBridgePort final : public sp::IGameplayBridgePort
 {
     public:
@@ -114,9 +97,6 @@ class LegacyGameplayBridgePort final : public sp::IGameplayBridgePort
                 menus::show_gameplay_wait_overlay( *g, wait_message );
             }
         }
-        bool is_imgui_clear_pending() override {
-            return menus::is_imgui_clear_pending();
-        }
         sp::ScreenDims2D gameplay_terrain_window_dims() override {
             const point dims = menus::gameplay_terrain_window_dims();
             return sp::ScreenDims2D{ dims.x, dims.y };
@@ -126,39 +106,6 @@ class LegacyGameplayBridgePort final : public sp::IGameplayBridgePort
         }
         void refresh_gameplay_pixel_minimap( const bool clear_before_refresh ) override {
             menus::refresh_gameplay_pixel_minimap( clear_before_refresh );
-        }
-        void init_curses_interface_bridge() override {
-            menus::init_curses_interface_bridge();
-        }
-        void shutdown_curses_interface_bridge() override {
-            menus::shutdown_curses_interface_bridge();
-        }
-        void set_curses_cursor_visibility_bridge( const int visibility ) override {
-            menus::set_curses_cursor_visibility_bridge( visibility );
-        }
-        void refresh_frontend_invalidated_bridge() override {
-            menus::refresh_frontend_invalidated_bridge();
-        }
-        void initialize_imgui_frontend_bridge() override {
-            menus::initialize_imgui_frontend_bridge();
-        }
-        bool has_curses_screen_bridge() override {
-            return menus::has_curses_screen_bridge();
-        }
-        bool supports_256_colors_bridge() override {
-            return menus::supports_256_colors_bridge();
-        }
-        void init_curses_color_pairs_bridge() override {
-            menus::init_curses_color_pairs_bridge();
-        }
-        void set_imgui_alloced_pair_count_bridge( const int count ) override {
-            menus::set_imgui_alloced_pair_count_bridge( count );
-        }
-        void reset_imgui_client_bridge() override {
-            menus::reset_imgui_client_bridge();
-        }
-        void prime_imgui_frame_bridge() override {
-            menus::prime_imgui_frame_bridge();
         }
         bool show_debug_error_prompt_ui(
             const std::string &formatted_report,
@@ -181,75 +128,6 @@ class LegacyGameplayBridgePort final : public sp::IGameplayBridgePort
             const std::string &rule_str,
             const std::vector<std::string> &matching_items ) override {
             menus::show_auto_pickup_rule_matches_ui( rule_str, matching_items );
-        }
-        std::unique_ptr<sp::IScopedUiGuardHandle> make_main_ui_bridge() override {
-            return std::make_unique<LegacyMainUiBridgeHandle>();
-        }
-        std::unique_ptr<sp::IScopedUiGuardHandle> make_computer_terminal_ui(
-            const sp::ComputerTerminalSessionId session_id,
-            std::function<void()> on_redraw ) override {
-            computer_terminal_window *const win = lookup_legacy_terminal_window( session_id );
-            if( win == nullptr ) {
-                return nullptr;
-            }
-            return std::make_unique<LegacyComputerTerminalHandle>(
-                       *win, std::move( on_redraw ) );
-        }
-        void draw_scent_map_on_terrain(
-            const scent_map &scent, const int div,
-            const world_coord &center ) override {
-            if( g != nullptr ) {
-                menus::draw_scent_map_on_terrain( *g, scent, div, to_bub( center ) );
-            }
-        }
-        void draw_terrain_printz(
-            const sp::ScreenPos2D &p, const sp::ColorAttrView &fg,
-            const std::string &text ) override {
-            if( g != nullptr ) {
-                menus::draw_terrain_printz(
-                    *g, point( p.col, p.row ), to_nc_color( fg ), text );
-            }
-        }
-        void draw_terrain_putch(
-            const sp::ScreenPos2D &p, const sp::ColorAttrView &fg,
-            const int ch ) override {
-            if( g != nullptr ) {
-                menus::draw_terrain_putch( *g, point( p.col, p.row ), to_nc_color( fg ), ch );
-            }
-        }
-        void draw_terrain_putch(
-            const sp::ScreenPos2D &p, const sp::ColorAttrView &fg,
-            const std::string &ch ) override {
-            if( g != nullptr ) {
-                menus::draw_terrain_putch( *g, point( p.col, p.row ), to_nc_color( fg ), ch );
-            }
-        }
-        void draw_terrain_creature_2d(
-            const Creature &critter, const sp::ScreenPos2D &origin,
-            const bool inverted ) override {
-            if( g != nullptr ) {
-                menus::draw_terrain_creature(
-                    *g, critter, point_bub_ms( origin.col, origin.row ), inverted );
-            }
-        }
-        void draw_terrain_creature_3d(
-            const Creature &critter, const world_coord &origin,
-            const bool inverted ) override {
-            if( g != nullptr ) {
-                menus::draw_terrain_creature( *g, critter, to_bub( origin ), inverted );
-            }
-        }
-        void draw_terrain_highlight_tile(
-            const map &here, const world_coord &p,
-            const std::optional<world_coord> &center ) override {
-            if( g == nullptr ) {
-                return;
-            }
-            std::optional<tripoint_bub_ms> legacy_center;
-            if( center.has_value() ) {
-                legacy_center = to_bub( *center );
-            }
-            menus::draw_terrain_highlight_tile( *g, here, to_bub( p ), legacy_center );
         }
 };
 

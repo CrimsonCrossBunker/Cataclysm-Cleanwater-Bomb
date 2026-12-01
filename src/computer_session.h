@@ -27,13 +27,13 @@ class computer_session
 
     private:
         computer &comp;
-        // Opaque terminal session id. This class assumes terminal size does not change.
-        std::uint64_t term_session_id_ = 0;
         const int left;
         const int top;
-        const int width;
-        const int height;
+        int width;
+        int height;
         std::vector<std::pair<int, std::string>> lines;
+
+        void use_loop();
 
         /** Returns true if the player successfully hacks the computer. Security = -1 defaults to
          *  the main system security. */

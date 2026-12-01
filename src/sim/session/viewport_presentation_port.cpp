@@ -208,12 +208,11 @@ bool is_valid_in_terrain_window( const int x, const int y )
     return false;
 }
 
-bool is_live_view_enabled( live_view &lv )
+void release_game_windows( const void *const game_ptr )
 {
-    if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->is_live_view_enabled( lv );
+    if( game_ptr != nullptr && g_viewport_presentation_port != nullptr ) {
+        g_viewport_presentation_port->release_game_windows( game_ptr );
     }
-    return false;
 }
 
 void panel_manager_init()
@@ -598,54 +597,25 @@ RgbaColor4 curses_color_to_rgba( const PresentationColorAttr &col )
     return RgbaColor4{};
 }
 
-ComputerTerminalSessionId open_computer_terminal_session()
+void render_terminal_screen(
+    const int left, const int top, const std::vector<std::pair<int, std::string>> &lines )
 {
     if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->open_computer_terminal_session();
-    }
-    return 0;
-}
-
-void close_computer_terminal_session( const ComputerTerminalSessionId session_id )
-{
-    if( session_id == 0 ) {
-        return;
-    }
-    if( g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->close_computer_terminal_session( session_id );
+        g_viewport_presentation_port->render_terminal_screen( left, top, lines );
     }
 }
 
-TerminalDims2D computer_terminal_session_dims( const ComputerTerminalSessionId session_id )
-{
-    if( session_id != 0 && g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->computer_terminal_session_dims( session_id );
-    }
-    return TerminalDims2D{ 78, 22 };
-}
-
-void refresh_computer_terminal_session(
-    const ComputerTerminalSessionId session_id, const int left, const int top,
-    const std::vector<std::pair<int, std::string>> &lines )
-{
-    if( session_id != 0 && g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->refresh_computer_terminal_session(
-            session_id, left, top, lines );
-    }
-}
-
-FrontendWindowsHandleId open_frontend_windows()
+void sync_mp_dialogue_view( const bool reset, const cata_mp::dialogue_view_prompt &prompt )
 {
     if( g_viewport_presentation_port != nullptr ) {
-        return g_viewport_presentation_port->open_frontend_windows();
+        g_viewport_presentation_port->sync_mp_dialogue_view( reset, prompt );
     }
-    return 0;
 }
 
-void close_frontend_windows( const FrontendWindowsHandleId windows_id )
+void clear_mp_dialogue_view()
 {
-    if( windows_id != 0 && g_viewport_presentation_port != nullptr ) {
-        g_viewport_presentation_port->close_frontend_windows( windows_id );
+    if( g_viewport_presentation_port != nullptr ) {
+        g_viewport_presentation_port->clear_mp_dialogue_view();
     }
 }
 

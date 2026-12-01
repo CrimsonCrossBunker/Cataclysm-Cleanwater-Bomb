@@ -145,17 +145,13 @@ void game::pickup_all()
 
 void game::pickup( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
-
-    // Highlight target
-    shared_ptr_fast<game::draw_callback_t> hilite_cb = make_shared_fast<game::draw_callback_t>( [&]() {
-        ccb::sim::prompts::draw_terrain_highlight_tile( here, { p.x(), p.y(), p.z() } );
-    } );
-    add_draw_callback( hilite_cb );
-
-    // Pick up items only from the selected tile
+    // Pick up items only from the selected tile (frontend highlights p during selection).
     drop_locations picked;
-    ccb::sim::prompts::inv_pickup_into( { { p.x(), p.y(), p.z() } }, {}, nullptr, [&picked]( const item_location & loc, const int qty ) { picked.emplace_back( loc, qty ); } );
+    ccb::sim::prompts::inv_pickup_into(
+        { { p.x(), p.y(), p.z() } }, {}, nullptr,
+    [&picked]( const item_location & loc, const int qty ) {
+        picked.emplace_back( loc, qty );
+    }, true );
     u.pick_up( picked );
 }
 void game::insert_item( drop_locations &targets )

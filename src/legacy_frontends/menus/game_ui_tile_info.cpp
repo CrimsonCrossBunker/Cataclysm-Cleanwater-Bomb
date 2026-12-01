@@ -14,8 +14,11 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 #include <vector>
+
+#include "sim/session/frontend_hooks.h"
 
 #if defined(__ANDROID__)
     #include "android_hud.h"
@@ -65,8 +68,11 @@
 #include "legacy_frontends/menus/game_tile_info_ui.h"
 #include "legacy_frontends/menus/iexamine_prompts.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
+#include "legacy_frontends/menus/legacy_prompt_ports.h"
+#include "legacy_frontends/menus/live_view.h"
 #include "legacy_frontends/menus/vehicle_ui.h"
 #include "lightmap.h"
+#include "line.h"
 #include "magic_enchantment.h"
 #include "map.h"
 #include "map_memory.h"
@@ -97,6 +103,7 @@
 #include "string_formatter.h"
 #include "talker.h"
 #include "timed_event.h"
+#include "tileray.h"
 #include "translation.h"
 #include "translations.h"
 #include "trap.h"
@@ -106,6 +113,7 @@
 #include "uistate.h"
 #include "value_ptr.h"
 #include "vehicle.h"
+#include "vehicle_control.h"
 #include "vpart_position.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
@@ -691,6 +699,7 @@ void init_curses_interface_bridge()
 
 void shutdown_curses_interface_bridge()
 {
+    ccb::sim::session::set_debug_ui_screen_ready( false );
     catacurses::endwin();
 }
 
@@ -784,44 +793,6 @@ void draw_scent_map_on_terrain( game &g_inst, const scent_map &scent, const int 
     }
 }
 
-void draw_terrain_printz( game &g_inst, const point &p, const nc_color &fg,
-                          const std::string &text )
-{
-    mvwprintz( game_windows( g_inst ).w_terrain, p, fg, "%s", text );
-}
-
-void draw_terrain_putch( game &g_inst, const point &p, const nc_color &fg, const int ch )
-{
-    mvwputch( game_windows( g_inst ).w_terrain, p, fg, ch );
-}
-
-void draw_terrain_putch( game &g_inst, const point &p, const nc_color &fg, const std::string &ch )
-{
-    mvwputch( game_windows( g_inst ).w_terrain, p, fg, ch );
-}
-
-void draw_terrain_creature( game &g_inst, const Creature &critter, const point_bub_ms &origin,
-                            const bool inverted )
-{
-    creature_ui::draw( critter, game_windows( g_inst ).w_terrain, origin, inverted );
-}
-
-void draw_terrain_creature( game &g_inst, const Creature &critter, const tripoint_bub_ms &origin,
-                            const bool inverted )
-{
-    creature_ui::draw( critter, game_windows( g_inst ).w_terrain, origin, inverted );
-}
-
-void draw_terrain_highlight_tile( game &g_inst, const map &here, const tripoint_bub_ms &p,
-                                  const std::optional<tripoint_bub_ms> &center )
-{
-    drawsq_params params = drawsq_params().highlight( true );
-    if( center ) {
-        params.center( *center );
-    }
-    map_draw_ui::drawsq( here, game_windows( g_inst ).w_terrain, p, params );
-}
-
 std::optional<tripoint_bub_ms> get_terrain_mouse_coordinates(
     const game &g_inst, const input_context &ctxt, const point &offset, const bool center_cursor )
 {
@@ -839,16 +810,44 @@ scoped_main_ui_bridge::scoped_main_ui_bridge()
 
 scoped_main_ui_bridge::~scoped_main_ui_bridge() = default;
 
+namespace
+{
+std::unordered_map<const game *, std::unique_ptr<game_frontend_windows>> &legacy_game_windows_map()
+{
+    static std::unordered_map<const game *, std::unique_ptr<game_frontend_windows>> map;
+    return map;
+}
+} // namespace
+
+void release_legacy_game_windows( const void *game_ptr )
+{
+    legacy_game_windows_map().erase( static_cast<const game *>( game_ptr ) );
+}
+
 } // namespace ccb::legacy_frontends::menus
 
 game_frontend_windows &game_windows( game &g_inst )
 {
-    return *g_inst.frontend_windows();
+    if( game_frontend_windows *const existing = g_inst.frontend_windows() ) {
+        return *existing;
+    }
+    auto &slot = ccb::legacy_frontends::menus::legacy_game_windows_map()[&g_inst];
+    if( !slot ) {
+        slot = std::make_unique<game_frontend_windows>();
+    }
+    return *slot;
 }
 
 const game_frontend_windows &game_windows( const game &g_inst )
 {
-    return *g_inst.frontend_windows();
+    if( const game_frontend_windows *const existing = g_inst.frontend_windows() ) {
+        return *existing;
+    }
+    auto &slot = ccb::legacy_frontends::menus::legacy_game_windows_map()[&g_inst];
+    if( !slot ) {
+        slot = std::make_unique<game_frontend_windows>();
+    }
+    return *slot;
 }
 
 namespace
@@ -2238,5 +2237,361 @@ void iexamine::vending( Character &you, const tripoint_bub_ms &examp )
         } else if( action == "QUIT" ) {
             break;
         }
+    }
+}
+
+namespace ccb::legacy_frontends::menus
+{
+
+static void draw_trail_between( const tripoint_bub_ms &start, const tripoint_bub_ms &end,
+                                const bool bDrawX )
+{
+    map &here = get_map();
+
+    std::vector<tripoint_bub_ms> pts;
+    avatar &player_character = get_avatar();
+    const tripoint_bub_ms pos = player_character.pos_bub( here );
+    tripoint_bub_ms center = pos + player_character.mind().view_offset;
+    if( start != end ) {
+        pts = line_to( start, end, 0, 0 );
+    } else {
+        pts.emplace_back( start );
+    }
+
+    g->draw_line( end, center, pts );
+    if( bDrawX ) {
+        char sym = 'X';
+        if( end.z() > center.z() ) {
+            sym = '^';
+        } else if( end.z() < center.z() ) {
+            sym = 'v';
+        }
+        const catacurses::window &w_ter = game_windows( *g ).w_terrain;
+        if( pts.empty() ) {
+            mvwputch( w_ter, point( POSX, POSY ), c_white, sym );
+        } else {
+            const point sp = pts.back().raw().xy() - player_character.mind().view_offset.xy().raw() +
+                             point( POSX - pos.x(), POSY - pos.y() );
+            mvwputch( w_ter, sp, c_white, sym );
+        }
+    }
+}
+
+void run_with_pickup_tile_highlight(
+    const ccb::protocol::world_coord &target_bub,
+    const std::function<void()> &fn )
+{
+    if( !fn ) {
+        return;
+    }
+    if( g == nullptr ) {
+        fn();
+        return;
+    }
+    const tripoint_bub_ms p( target_bub.x, target_bub.y, target_bub.z );
+    shared_ptr_fast<game::draw_callback_t> cb = make_shared_fast<game::draw_callback_t>( [p]() {
+        if( g != nullptr ) {
+            map_draw_ui::drawsq(
+                get_map(), game_windows( *g ).w_terrain, p, drawsq_params().highlight( true ) );
+        }
+    } );
+    g->add_draw_callback( cb );
+    fn();
+}
+
+void run_with_surroundings_trail_overlay(
+    const std::optional<ccb::protocol::world_coord> &path_start_bub,
+    const std::function<std::optional<ccb::protocol::world_coord>()> &get_path_end_bub,
+    const std::function<void()> &fn )
+{
+    if( !fn ) {
+        return;
+    }
+    if( g == nullptr ) {
+        fn();
+        return;
+    }
+    g->temp_exit_fullscreen();
+    shared_ptr_fast<game::draw_callback_t> draw_trail;
+    if( path_start_bub.has_value() && get_path_end_bub ) {
+        const tripoint_bub_ms start( path_start_bub->x, path_start_bub->y, path_start_bub->z );
+        draw_trail = make_shared_fast<game::draw_callback_t>( [start, &get_path_end_bub]() {
+            if( const std::optional<ccb::protocol::world_coord> end = get_path_end_bub() ) {
+                draw_trail_between( start, tripoint_bub_ms( end->x, end->y, end->z ), true );
+            }
+        } );
+        g->add_draw_callback( draw_trail );
+    }
+    fn();
+    g->reenter_fullscreen();
+}
+
+} // namespace ccb::legacy_frontends::menus
+
+bool game_tile_info_ui::handle_player_turn_action( game &g_inst )
+{
+    return g_inst.handle_action();
+}
+
+void game::draw_trail_to_square( const tripoint_rel_ms &t, bool bDrawX )
+{
+    ccb::legacy_frontends::menus::draw_trail_between( u.pos_bub(), u.pos_bub() + t, bDrawX );
+}
+
+void game::draw_async_anim_curses()
+{
+    map &here = get_map();
+    const tripoint_bub_ms pos = u.pos_bub( here );
+    const catacurses::window &w_ter = game_windows( *this ).w_terrain;
+
+    for( const auto &anim : async_anim_layer_curses ) {
+        const tripoint_bub_ms p = anim.first - u.mind().view_offset + tripoint( POSX - pos.x(), POSY - pos.y(),
+            -pos.z() );
+        mvwprintz( w_ter, p.xy().raw(), anim.second.second, "%s", anim.second.first );
+    }
+}
+
+void game::draw_blink_curses()
+{
+    map &here = get_map();
+    const tripoint_bub_ms pos = u.pos_bub( here );
+    const catacurses::window &w_ter = game_windows( *this ).w_terrain;
+
+    for( const auto &anim : blink_layer_curses ) {
+        const tripoint_bub_ms p = anim.first - u.mind().view_offset + tripoint( POSX - pos.x(), POSY - pos.y(),
+            -u.posz() );
+        mvwprintz( w_ter, p.xy().raw(), anim.second.second, "%s", anim.second.first );
+    }
+}
+
+void game::draw_vehicle_guidance()
+{
+    static const skill_id skill_driving_ui( "driving" );
+    map &here = get_map();
+    const vehicle *veh = controlled_vehicle( u, here );
+    if( !vehicle_guidance || !veh || is_looking || u.mind().view_offset.z() != 0 ||
+        veh->skidding || veh->is_flying_in_air() || veh->is_on_ramp ) {
+        return;
+    }
+    const tripoint_bub_ms origin = veh->pos_bub( here );
+    const tripoint_bub_ms center = u.pos_bub( here ) + u.mind().view_offset;
+    const double heading = to_radians( veh->face.dir() );
+    double left = 0.0;
+    double right = 0.0;
+    double front = 0.0;
+    double rear = 0.0;
+    for( const tripoint_abs_ms &p : veh->get_points() ) {
+        const tripoint_rel_ms d = here.get_bub( p ) - origin;
+        const double longitudinal = d.x() * std::cos( heading ) + d.y() * std::sin( heading );
+        const double lateral = -d.x() * std::sin( heading ) + d.y() * std::cos( heading );
+        left = std::min( left, lateral );
+        right = std::max( right, lateral );
+        rear = std::min( rear, longitudinal );
+        front = std::max( front, longitudinal );
+    }
+    const int steps = std::clamp( static_cast<int>( std::ceil( std::abs( veh->velocity ) /
+        vehicles::vmiph_per_tile ) ), 0, 60 );
+    const double skill = u.get_skill_level( skill_driving_ui );
+    const int uncertainty = std::clamp( static_cast<int>( std::ceil( steps /
+        ( 2.0 * ( skill + 1.0 ) ) ) ), 0, 6 );
+    std::set<tripoint_bub_ms> guides;
+    std::set<tripoint_bub_ms> estimate;
+    tripoint_bub_ms predicted = origin;
+    tileray ray = veh->face;
+    std::optional<vehicle_turning_arc> arc = veh->turning_arc;
+    if( !arc && veh->turn_dir != ray.dir() ) {
+        ray.init( veh->turn_dir );
+    }
+    for( int step = 0; step <= steps; ++step ) {
+        const double angle = to_radians( ray.dir() );
+        for( const double side : {
+                 left - 1.0, right + 1.0
+             } ) {
+            const tripoint_bub_ms p = predicted + point(
+                                          std::lround( front * std::cos( angle ) - side * std::sin( angle ) ),
+                                          std::lround( front * std::sin( angle ) + side * std::cos( angle ) ) );
+            guides.insert( p );
+        }
+        if( step == steps ) {
+            int min_x = INT_MAX;
+            int max_x = INT_MIN;
+            int min_y = INT_MAX;
+            int max_y = INT_MIN;
+            for( const double along : {
+                     rear, front
+                 } ) {
+                for( const double side : {
+                         left, right
+                     } ) {
+                    const point corner(
+                        std::lround( along * std::cos( angle ) - side * std::sin( angle ) ),
+                        std::lround( along * std::sin( angle ) + side * std::cos( angle ) ) );
+                    min_x = std::min( min_x, corner.x - uncertainty );
+                    max_x = std::max( max_x, corner.x + uncertainty );
+                    min_y = std::min( min_y, corner.y - uncertainty );
+                    max_y = std::max( max_y, corner.y + uncertainty );
+                }
+            }
+            for( int x = min_x; x <= max_x; ++x ) {
+                estimate.insert( predicted + point( x, min_y ) );
+                estimate.insert( predicted + point( x, max_y ) );
+            }
+            for( int y = min_y; y <= max_y; ++y ) {
+                estimate.insert( predicted + point( min_x, y ) );
+                estimate.insert( predicted + point( max_x, y ) );
+            }
+            break;
+        }
+        if( arc ) {
+            const units::angle next = ray.dir() + units::from_radians( arc->advance( angle ) );
+            ray.redirect( next );
+            if( arc->finished() ) {
+                arc.reset();
+            }
+        }
+        ray.advance( veh->velocity < 0 ? -1 : 1 );
+        predicted += point( ray.dx(), ray.dy() );
+    }
+    guides.insert( estimate.begin(), estimate.end() );
+    const catacurses::window &w_ter = game_windows( *this ).w_terrain;
+    for( const tripoint_bub_ms &p : guides ) {
+        if( !here.inbounds( p ) || !is_in_viewport( p ) || !u.sees( here, p ) ) {
+            continue;
+        }
+        if( use_tiles ) {
+            draw_highlight( p );
+        } else {
+            const point screen = p.xy().raw() - center.xy().raw() + point( POSX, POSY );
+            const nc_color col = estimate.count( p ) ? c_yellow : c_light_cyan;
+            mvwputch( w_ter, screen, col, estimate.count( p ) ? '?' : '+' );
+        }
+    }
+}
+
+void game::draw_critter( const Creature &critter, const tripoint_bub_ms &center )
+{
+    const map &here = get_map();
+
+    const tripoint_bub_ms critter_pos = critter.pos_bub( here );
+    const int my = POSY + ( critter_pos.y() - center.y() );
+    const int mx = POSX + ( critter_pos.x() - center.x() );
+    if( !is_valid_in_w_terrain( { mx, my } ) ) {
+        return;
+    }
+    if( critter_pos.z() != center.z() ) {
+        if( critter_pos.z() == center.z() - 1 &&
+            ( debug_mode || u.sees( here, critter ) ) &&
+            ccb::domains::maps::valid_move( here, critter_pos, critter_pos + tripoint::above, false, true ) ) {
+            init_draw_blink_curses( { critter_pos.xy(), center.z() }, "v", c_green_cyan );
+        }
+        if( critter_pos.z() == center.z() + 1 &&
+            ( debug_mode || u.sees( here, critter ) ) &&
+            ccb::domains::maps::valid_move( here, critter_pos, critter_pos + tripoint::below, false, true ) ) {
+            init_draw_blink_curses( { critter_pos.xy(), center.z() }, "^", c_green_cyan );
+        }
+        return;
+    }
+    const catacurses::window &w_ter = game_windows( *this ).w_terrain;
+    if( u.sees( here, critter ) || &critter == &u ) {
+        creature_ui::draw( critter, w_ter, center.xy(), false );
+        return;
+    }
+    const_dialogue d( get_const_talker_for( u ), get_const_talker_for( critter ) );
+    const enchant_cache::special_vision sees_with_special = u.enchantment_cache->get_vision( d );
+    if( !sees_with_special.is_empty() ) {
+        const enchant_cache::special_vision_descriptions special_vis_desc =
+            u.enchantment_cache->get_vision_description_struct( sees_with_special, d );
+        mvwputch( w_ter, point( mx, my ), special_vis_desc.color, special_vis_desc.symbol );
+    }
+}
+
+void game::draw_veh_dir_indicator( bool next )
+{
+    if( const std::optional<tripoint_rel_ms> indicator_offset = get_veh_dir_indicator_location(
+            next ) ) {
+        nc_color col = next ? c_white : c_dark_gray;
+        const point sp = indicator_offset->raw().xy() - u.mind().view_offset.xy().raw() + point( POSX, POSY );
+        mvwputch( game_windows( *this ).w_terrain, sp, col, 'X' );
+    }
+}
+
+void game::draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_variables &cache )
+{
+    const map &here = get_map();
+
+    if( !liveview.is_enabled() ) {
+#if defined( TILES )
+        if( is_draw_tiles_mode() ) {
+            draw_cursor( lp );
+            return;
+        }
+#endif
+        const tripoint_bub_ms view_center = u.pos_bub() + u.mind().view_offset;
+        visibility_type visibility = visibility_type::HIDDEN;
+        const bool inbounds = here.inbounds( lp );
+        if( inbounds ) {
+            visibility = ccb::domains::maps::get_visibility(
+                             here, ccb::domains::maps::apparent_light_at( here, lp, cache ), cache );
+        }
+        const catacurses::window &w_ter = game_windows( *this ).w_terrain;
+        if( visibility == visibility_type::CLEAR ) {
+            const Creature *const creature = get_creature_tracker().creature_at( lp, true );
+            if( creature != nullptr && u.sees( here, *creature ) ) {
+                creature_ui::draw( *creature, w_ter, view_center, true );
+            } else {
+                map_draw_ui::drawsq( here, w_ter, lp,
+                                     drawsq_params().highlight( true ).center( view_center ) );
+            }
+        } else {
+            std::string visibility_indicator;
+            nc_color visibility_indicator_color = c_white;
+            switch( visibility ) {
+                case visibility_type::CLEAR:
+                    break;
+                case visibility_type::BOOMER:
+                case visibility_type::BOOMER_DARK:
+                    visibility_indicator = '#';
+                    visibility_indicator_color = c_pink;
+                    break;
+                case visibility_type::DARK:
+                    visibility_indicator = '#';
+                    visibility_indicator_color = c_dark_gray;
+                    break;
+                case visibility_type::LIT:
+                    visibility_indicator = '#';
+                    visibility_indicator_color = c_light_gray;
+                    break;
+                case visibility_type::HIDDEN:
+                    visibility_indicator = 'x';
+                    visibility_indicator_color = c_white;
+                    break;
+            }
+
+            const tripoint_rel_ms screen_pos = point_rel_ms( POSX, POSY ) + lp - view_center;
+            mvwputch( w_ter, screen_pos.xy().raw(), visibility_indicator_color, visibility_indicator );
+        }
+    }
+}
+
+void game::display_scent()
+{
+    if( !use_tiles ) {
+        int div = 0;
+        const std::string prompt_msg = _( "Set scent map sensitivity to?" );
+        const std::optional<int> chosen_div =
+            ccb::legacy_frontends::menus::prompt_gameplay_query_int(
+                "game::display_scent", prompt_msg, false );
+        if( !chosen_div || *chosen_div != 0 ) {
+            return;
+        }
+        div = *chosen_div;
+        shared_ptr_fast<game::draw_callback_t> scent_cb = make_shared_fast<game::draw_callback_t>( [&]() {
+            const tripoint_bub_ms center = u.pos_bub() + u.mind().view_offset;
+            ccb::legacy_frontends::menus::draw_scent_map_on_terrain( *this, scent, div * 2, center );
+        } );
+        add_draw_callback( scent_cb );
+
+        ui_manager::redraw();
+        ccb::legacy_frontends::menus::wait_gameplay_any_key();
     }
 }

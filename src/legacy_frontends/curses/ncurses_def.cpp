@@ -362,6 +362,8 @@ void catacurses::resizeterm()
 
 // init_interface is defined in another cpp file, depending on build type:
 // wincurse.cpp for Windows builds without SDL and sdltiles.cpp for SDL builds.
+#include "sim/session/frontend_hooks.h"
+
 void catacurses::init_interface()
 {
     // ::endwin will free the pointer returned by ::initscr
@@ -369,6 +371,7 @@ void catacurses::init_interface()
     if( !stdscr ) {
         throw std::runtime_error( "initscr failed" );
     }
+    ccb::sim::session::set_debug_ui_screen_ready( true );
 #if !defined(USE_PDCURSES)
     newscr = window( std::shared_ptr<void>( ::newscr, []( void *const ) { } ) );
     if( !newscr ) {

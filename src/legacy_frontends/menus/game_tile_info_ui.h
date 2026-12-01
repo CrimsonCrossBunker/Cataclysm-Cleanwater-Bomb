@@ -59,6 +59,7 @@ struct game_tile_info_ui {
         const tripoint_bub_ms &lp, const catacurses::window &w_look,
         int column, int &line );
     static void draw_pixel_minimap( game &g_inst, const catacurses::window &w );
+    static bool handle_player_turn_action( game &g_inst );
 };
 
 #endif // CATA_SRC_LEGACY_FRONTENDS_MENUS_GAME_TILE_INFO_UI_H

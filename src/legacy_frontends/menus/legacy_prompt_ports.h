@@ -3,10 +3,14 @@
 #define CATA_SRC_LEGACY_FRONTENDS_MENUS_LEGACY_PROMPT_PORTS_H
 
 #include <cstdint>
+#include <functional>
 #include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
-class dialogue_window;
-struct computer_terminal_window;
+#include "protocol/handles.h"
 
 namespace ccb::sim::prompts
 {
@@ -17,10 +21,19 @@ struct VehMenuPromptSpec;
 namespace ccb::legacy_frontends::menus
 {
 
-std::uint64_t register_legacy_dialogue_window( std::shared_ptr<dialogue_window> win );
-std::shared_ptr<dialogue_window> &lookup_legacy_dialogue_window( std::uint64_t session_id );
-void release_legacy_dialogue_window( std::uint64_t session_id );
-computer_terminal_window *lookup_legacy_terminal_window( std::uint64_t session_id );
+void release_legacy_game_windows( const void *game_ptr );
+void run_with_pickup_tile_highlight(
+    const ccb::protocol::world_coord &target_bub,
+    const std::function<void()> &fn );
+void run_with_surroundings_trail_overlay(
+    const std::optional<ccb::protocol::world_coord> &path_start_bub,
+    const std::function<std::optional<ccb::protocol::world_coord>()> &get_path_end_bub,
+    const std::function<void()> &fn );
+void run_computer_terminal_session_ui(
+    const std::function<void( int width, int height )> &run_body,
+    const std::function<void()> &on_redraw );
+void render_active_computer_terminal(
+    int left, int top, const std::vector<std::pair<int, std::string>> &lines );
 ccb::sim::prompts::VehMenuPromptResult run_veh_menu_uilist(
     const ccb::sim::prompts::VehMenuPromptSpec &spec );
 bool camera_map_to_screen_delta( int &dx, int &dy );

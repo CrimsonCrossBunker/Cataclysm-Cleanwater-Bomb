@@ -109,8 +109,6 @@
     #include "mp_equipment.h"
 #endif
 
-static const skill_id skill_driving( "driving" );
-
 static int veh_lumi( vehicle &veh )
 {
     float veh_luminance = 0.0f;
@@ -243,24 +241,6 @@ void game::init_draw_async_anim_curses( const tripoint_bub_ms &p, const std::str
     async_anim_layer_curses[p] = anim;
 }
 
-void game::draw_async_anim_curses()
-{
-    map &here = get_map();
-    const tripoint_bub_ms pos = u.pos_bub( here );
-
-    // game::draw_async_anim_curses can be called multiple times, storing each animation to be played in async_anim_layer_curses
-    // Iterate through every animation in async_anim_layer
-    for( const auto &anim : async_anim_layer_curses ) {
-        const tripoint_bub_ms p = anim.first - u.mind().view_offset + tripoint( POSX - pos.x(), POSY - pos.y(),
-            -pos.z() );
-        const std::string ncstr = anim.second.first;
-        const nc_color nccol = anim.second.second;
-
-        ccb::sim::prompts::draw_terrain_printz(
-            { p.x(), p.y() }, { nccol.to_color_pair_index(), nccol.is_bold(), nccol.is_blink() }, ncstr );
-    }
-}
-
 bool game::void_async_anim_curses()
 {
     if( async_anim_layer_curses.empty() ) {
@@ -275,25 +255,6 @@ void game::init_draw_blink_curses( const tripoint_bub_ms &p, const std::string &
 {
     std::pair <std::string, nc_color> anim( ncstr, nccol );
     blink_layer_curses[p] = anim;
-}
-
-void game::draw_blink_curses()
-{
-    map &here = get_map();
-
-    // game::draw_blink_curses can be called multiple times, storing each animation to be played in blink_layer_curses
-    // Iterate through every animation in async_anim_layer
-    const tripoint_bub_ms pos = u.pos_bub( here );
-
-    for( const auto &anim : blink_layer_curses ) {
-        const tripoint_bub_ms p = anim.first - u.mind().view_offset + tripoint( POSX - pos.x(), POSY - pos.y(),
-            -u.posz() );
-        const std::string ncstr = anim.second.first;
-        const nc_color nccol = anim.second.second;
-
-        ccb::sim::prompts::draw_terrain_printz(
-            { p.x(), p.y() }, { nccol.to_color_pair_index(), nccol.is_bold(), nccol.is_blink() }, ncstr );
-    }
 }
 
 void game::void_blink_curses()
@@ -360,155 +321,6 @@ void game::vehicle_turning_assist()
     }
 }
 
-void game::draw_vehicle_guidance()
-{
-    map &here = get_map();
-    const vehicle *veh = controlled_vehicle( u, here );
-    if( !vehicle_guidance || !veh || is_looking || u.mind().view_offset.z() != 0 ||
-        veh->skidding || veh->is_flying_in_air() || veh->is_on_ramp ) {
-        return;
-    }
-    const tripoint_bub_ms origin = veh->pos_bub( here );
-    const tripoint_bub_ms center = u.pos_bub( here ) + u.mind().view_offset;
-    const double heading = to_radians( veh->face.dir() );
-    double left = 0.0;
-    double right = 0.0;
-    double front = 0.0;
-    double rear = 0.0;
-    for( const tripoint_abs_ms &p : veh->get_points() ) {
-        const tripoint_rel_ms d = here.get_bub( p ) - origin;
-        const double longitudinal = d.x() * std::cos( heading ) + d.y() * std::sin( heading );
-        const double lateral = -d.x() * std::sin( heading ) + d.y() * std::cos( heading );
-        left = std::min( left, lateral );
-        right = std::max( right, lateral );
-        rear = std::min( rear, longitudinal );
-        front = std::max( front, longitudinal );
-    }
-    // Match the movement engine's tile-step budget for one second.  Drag,
-    // acceleration, terrain and collisions can change the actual endpoint.
-    const int steps = std::clamp( static_cast<int>( std::ceil( std::abs( veh->velocity ) /
-        vehicles::vmiph_per_tile ) ), 0, 60 );
-    const double skill = u.get_skill_level( skill_driving );
-    const int uncertainty = std::clamp( static_cast<int>( std::ceil( steps /
-        ( 2.0 * ( skill + 1.0 ) ) ) ), 0, 6 );
-    std::set<tripoint_bub_ms> guides;
-    std::set<tripoint_bub_ms> estimate;
-    tripoint_bub_ms predicted = origin;
-    tileray ray = veh->face;
-    std::optional<vehicle_turning_arc> arc = veh->turning_arc;
-    if( !arc && veh->turn_dir != ray.dir() ) {
-        ray.init( veh->turn_dir );
-    }
-    for( int step = 0; step <= steps; ++step ) {
-        const double angle = to_radians( ray.dir() );
-        // Project the two sides of the vehicle along its predicted heading.
-        for( const double side : {
-                 left - 1.0, right + 1.0
-             } ) {
-            const tripoint_bub_ms p = predicted + point(
-                                          std::lround( front * std::cos( angle ) - side * std::sin( angle ) ),
-                                          std::lround( front * std::sin( angle ) + side * std::cos( angle ) ) );
-            guides.insert( p );
-        }
-        if( step == steps ) {
-            int min_x = INT_MAX;
-            int max_x = INT_MIN;
-            int min_y = INT_MAX;
-            int max_y = INT_MIN;
-            for( const double along : {
-                     rear, front
-                 } ) {
-                for( const double side : {
-                         left, right
-                     } ) {
-                    const point corner(
-                        std::lround( along * std::cos( angle ) - side * std::sin( angle ) ),
-                        std::lround( along * std::sin( angle ) + side * std::cos( angle ) ) );
-                    min_x = std::min( min_x, corner.x - uncertainty );
-                    max_x = std::max( max_x, corner.x + uncertainty );
-                    min_y = std::min( min_y, corner.y - uncertainty );
-                    max_y = std::max( max_y, corner.y + uncertainty );
-                }
-            }
-            for( int x = min_x; x <= max_x; ++x ) {
-                estimate.insert( predicted + point( x, min_y ) );
-                estimate.insert( predicted + point( x, max_y ) );
-            }
-            for( int y = min_y; y <= max_y; ++y ) {
-                estimate.insert( predicted + point( min_x, y ) );
-                estimate.insert( predicted + point( max_x, y ) );
-            }
-            break;
-        }
-        if( arc ) {
-            const units::angle next = ray.dir() + units::from_radians( arc->advance( angle ) );
-            ray.redirect( next );
-            if( arc->finished() ) {
-                arc.reset();
-            }
-        }
-        ray.advance( veh->velocity < 0 ? -1 : 1 );
-        predicted += point( ray.dx(), ray.dy() );
-    }
-    guides.insert( estimate.begin(), estimate.end() );
-    for( const tripoint_bub_ms &p : guides ) {
-        if( !here.inbounds( p ) || !is_in_viewport( p ) || !u.sees( here, p ) ) {
-            continue;
-        }
-        if( use_tiles ) {
-            draw_highlight( p );
-        } else {
-            const point screen = p.xy().raw() - center.xy().raw() + point( POSX, POSY );
-            const nc_color col = estimate.count( p ) ? c_yellow : c_light_cyan;
-            ccb::sim::prompts::draw_terrain_putch(
-                { screen.x, screen.y }, { col.to_color_pair_index(), col.is_bold(), col.is_blink() },
-                estimate.count( p ) ? '?' : '+' );
-        }
-    }
-}
-void game::draw_critter( const Creature &critter, const tripoint_bub_ms &center )
-{
-    const map &here = get_map();
-
-    const tripoint_bub_ms critter_pos = critter.pos_bub( here );
-    const int my = POSY + ( critter_pos.y() - center.y() );
-    const int mx = POSX + ( critter_pos.x() - center.x() );
-    if( !is_valid_in_w_terrain( { mx, my } ) ) {
-        return;
-    }
-    if( critter_pos.z() != center.z() ) {
-        if( critter_pos.z() == center.z() - 1 &&
-            ( debug_mode || u.sees( here, critter ) ) &&
-            ccb::domains::maps::valid_move( here,  critter_pos, critter_pos + tripoint::above, false, true ) ) {
-            // Monster is below
-            // TODO: Make this show something more informative than just green 'v'
-            // TODO: Allow looking at this mon with look command
-            init_draw_blink_curses( { critter_pos.xy(), center.z() }, "v", c_green_cyan );
-        }
-        if( critter_pos.z() == center.z() + 1 &&
-            ( debug_mode || u.sees( here, critter ) ) &&
-            ccb::domains::maps::valid_move( here,  critter_pos, critter_pos + tripoint::below, false, true ) ) {
-            // Monster is above
-            init_draw_blink_curses( { critter_pos.xy(), center.z() }, "^", c_green_cyan );
-        }
-        return;
-    }
-    if( u.sees( here, critter ) || &critter == &u ) {
-        ccb::sim::prompts::draw_terrain_creature_2d( critter, { center.x(), center.y() }, false );
-        return;
-    }
-    const_dialogue d( get_const_talker_for( u ), get_const_talker_for( critter ) );
-    const enchant_cache::special_vision sees_with_special = u.enchantment_cache->get_vision( d );
-    if( !sees_with_special.is_empty() ) {
-        const enchant_cache::special_vision_descriptions special_vis_desc =
-            u.enchantment_cache->get_vision_description_struct( sees_with_special, d );
-        const nc_color col = special_vis_desc.color;
-        ccb::sim::prompts::draw_terrain_putch(
-            { mx, my }, { col.to_color_pair_index(), col.is_bold(), col.is_blink() },
-            special_vis_desc.symbol );
-    }
-}
-
 std::optional<tripoint_rel_ms> game::get_veh_dir_indicator_location( bool next ) const
 {
     map &here = get_map();
@@ -548,16 +360,6 @@ std::optional<tripoint_rel_ms> game::get_veh_dir_indicator_location( bool next )
     return tripoint_rel_ms( static_cast<int>( r * face.x ), static_cast<int>( r * face.y ), u.posz() );
 }
 
-void game::draw_veh_dir_indicator( bool next )
-{
-    if( const std::optional<tripoint_rel_ms> indicator_offset = get_veh_dir_indicator_location(
-            next ) ) {
-        nc_color col = next ? c_white : c_dark_gray;
-        const point sp = indicator_offset->raw().xy() - u.mind().view_offset.xy().raw() + point( POSX, POSY );
-        ccb::sim::prompts::draw_terrain_putch(
-            { sp.x, sp.y }, { col.to_color_pair_index(), col.is_bold(), col.is_blink() }, 'X' );
-    }
-}
 void game::toggle_debug_hour_timer()
 {
     debug_hour_timer.toggle();

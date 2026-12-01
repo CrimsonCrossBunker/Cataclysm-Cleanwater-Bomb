@@ -88,15 +88,15 @@ struct mp_dialogue_prompt_result {
     std::string special_action;
 };
 
-std::shared_ptr<dialogue_window> create_owned_dialogue_window(
-    bool is_computer, bool is_not_conversation, const std::string &remote_name );
+void sync_active_mp_dialogue_window(
+    bool reset, const cata_mp::dialogue_view_prompt &prompt );
 
-void update_client_dialogue_window(
-    std::shared_ptr<dialogue_window> &ui, bool reset,
-    const cata_mp::dialogue_view_prompt &prompt );
+void clear_active_mp_dialogue_window();
 
-mp_dialogue_prompt_result run_mp_dialogue_prompt_ui(
-    dialogue_window &d_win,
+mp_dialogue_prompt_result run_active_mp_dialogue_prompt_ui(
+    bool is_computer,
+    bool is_not_conversation,
+    const std::string &remote_name,
     const std::string &speaker_name,
     const std::vector<mp_dialogue_prompt_option> &options,
     const std::function<bool()> &is_avatar_dead,

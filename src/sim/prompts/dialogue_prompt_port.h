@@ -63,8 +63,10 @@ class IDialoguePromptPort
             const std::vector<PromptMenuOption> &options, int *out_selected ) = 0;
         virtual std::optional<std::string> prompt_mp_text(
             const char *source, const PromptTextInputConfig &config ) = 0;
-        virtual MpDialoguePromptResult run_mp_dialogue_prompt_ui(
-            DialogueSessionId session_id,
+        virtual MpDialoguePromptResult prompt_mp_dialogue_choice(
+            bool is_computer,
+            bool is_not_conversation,
+            const std::string &remote_name,
             const std::string &speaker_name,
             const std::vector<MpDialoguePromptOption> &options,
             const std::function<bool()> &is_actor_dead,
@@ -126,8 +128,10 @@ std::optional<std::string> prompt_mp_text(
     const char *source, int width, const std::string &title,
     const std::string &default_val = {}, const std::string &desc = {} );
 
-MpDialoguePromptResult run_mp_dialogue_prompt_ui(
-    DialogueSessionId session_id,
+MpDialoguePromptResult prompt_mp_dialogue_choice(
+    bool is_computer,
+    bool is_not_conversation,
+    const std::string &remote_name,
     const std::string &speaker_name,
     const std::vector<MpDialoguePromptOption> &options,
     const std::function<bool()> &is_actor_dead,

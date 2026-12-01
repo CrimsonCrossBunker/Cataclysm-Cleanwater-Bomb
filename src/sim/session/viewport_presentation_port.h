@@ -15,21 +15,17 @@
 
 class Character;
 class Creature;
-class live_view;
 class monster;
 struct input_event;
 struct weather_printable;
 
+namespace cata_mp
+{
+struct dialogue_view_prompt;
+} // namespace cata_mp
+
 namespace ccb::sim::session
 {
-
-using ComputerTerminalSessionId = std::uint64_t;
-using FrontendWindowsHandleId = std::uint64_t;
-
-struct TerminalDims2D {
-    int width = 78;
-    int height = 22;
-};
 
 struct PresentationColorAttr {
     int color_pair_index = 0;
@@ -98,7 +94,7 @@ class IViewportPresentationPort
         virtual bool camera_screen_to_map_delta( int &dx, int &dy ) = 0;
         virtual bool is_in_viewport( const ccb::protocol::world_coord &p, int margin ) = 0;
         virtual bool is_valid_in_terrain_window( int x, int y ) = 0;
-        virtual bool is_live_view_enabled( live_view &lv ) = 0;
+        virtual void release_game_windows( const void *game_ptr ) = 0;
         virtual void panel_manager_init() = 0;
         virtual void ensure_mp_hud() = 0;
         virtual void mark_mp_hud_resize() = 0;
@@ -184,15 +180,11 @@ class IViewportPresentationPort
             const std::string &raw_tag ) = 0;
         virtual bool is_key_bound_in_spell_menu( char key ) = 0;
         virtual RgbaColor4 curses_color_to_rgba( const PresentationColorAttr &col ) = 0;
-        virtual ComputerTerminalSessionId open_computer_terminal_session() = 0;
-        virtual void close_computer_terminal_session( ComputerTerminalSessionId session_id ) = 0;
-        virtual TerminalDims2D computer_terminal_session_dims(
-            ComputerTerminalSessionId session_id ) = 0;
-        virtual void refresh_computer_terminal_session(
-            ComputerTerminalSessionId session_id, int left, int top,
-            const std::vector<std::pair<int, std::string>> &lines ) = 0;
-        virtual FrontendWindowsHandleId open_frontend_windows() = 0;
-        virtual void close_frontend_windows( FrontendWindowsHandleId windows_id ) = 0;
+        virtual void render_terminal_screen(
+            int left, int top, const std::vector<std::pair<int, std::string>> &lines ) = 0;
+        virtual void sync_mp_dialogue_view(
+            bool reset, const cata_mp::dialogue_view_prompt &prompt ) = 0;
+        virtual void clear_mp_dialogue_view() = 0;
         virtual void sync_music_volume() = 0;
 };
 
@@ -226,7 +218,7 @@ bool camera_map_to_screen_delta( int &dx, int &dy );
 bool camera_screen_to_map_delta( int &dx, int &dy );
 bool is_in_viewport( const ccb::protocol::world_coord &p, int margin = 0 );
 bool is_valid_in_terrain_window( int x, int y );
-bool is_live_view_enabled( live_view &lv );
+void release_game_windows( const void *game_ptr );
 void panel_manager_init();
 void ensure_mp_hud();
 void mark_mp_hud_resize();
@@ -306,14 +298,10 @@ std::string format_dialogue_keybind_tag(
     const std::string &category, const std::string &keybind, const std::string &raw_tag );
 bool is_key_bound_in_spell_menu( char key );
 RgbaColor4 curses_color_to_rgba( const PresentationColorAttr &col );
-ComputerTerminalSessionId open_computer_terminal_session();
-void close_computer_terminal_session( ComputerTerminalSessionId session_id );
-TerminalDims2D computer_terminal_session_dims( ComputerTerminalSessionId session_id );
-void refresh_computer_terminal_session(
-    ComputerTerminalSessionId session_id, int left, int top,
-    const std::vector<std::pair<int, std::string>> &lines );
-FrontendWindowsHandleId open_frontend_windows();
-void close_frontend_windows( FrontendWindowsHandleId windows_id );
+void render_terminal_screen(
+    int left, int top, const std::vector<std::pair<int, std::string>> &lines );
+void sync_mp_dialogue_view( bool reset, const cata_mp::dialogue_view_prompt &prompt );
+void clear_mp_dialogue_view();
 void sync_music_volume();
 
 } // namespace ccb::sim::session

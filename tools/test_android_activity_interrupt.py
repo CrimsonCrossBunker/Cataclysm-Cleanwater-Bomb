@@ -21,7 +21,7 @@ class ActivityInterruptTest(unittest.TestCase):
         tap = braced_block(source, source.index(
             "void handle_finger_input( uint32_t ticks )"))
         source = Path(os.environ.get("CCB_HANDLE_ACTION_SOURCE",
-                      ROOT / "src/handle_action.cpp")).read_text()
+                      ROOT / "src/legacy_frontends/input/handle_action.cpp")).read_text()
         route = braced_block(source, source.index(
             "if( player_character.has_destination() )",
             source.index("bool game::handle_action(")))
@@ -91,6 +91,10 @@ void handle_key_blocking_activity() {
     ++polls; if(cancel) avatar.abort_automove();
 }
 const int ACTION_NULL=0, m_info=0;
+namespace ccb::domains::character {
+int get_next_auto_move_direction(Avatar &a) { return a.get_next_auto_move_direction(); }
+void abort_automove(Avatar &a) { a.abort_automove(); }
+}
 const char *_(const char *s) { return s; }
 void add_msg(int, const char *) {}
 bool route_step() {

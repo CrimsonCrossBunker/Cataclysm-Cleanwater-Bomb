@@ -296,49 +296,14 @@ void show_auto_pickup_rule_matches_ui(
     const std::string &rule_str,
     const std::vector<std::string> &matching_items );
 
-class scoped_computer_terminal_ui
-{
-    public:
-        scoped_computer_terminal_ui(
-            computer_terminal_window &win, std::function<void()> on_redraw );
-        ~scoped_computer_terminal_ui();
-        scoped_computer_terminal_ui( const scoped_computer_terminal_ui & ) = delete;
-        scoped_computer_terminal_ui &operator=( const scoped_computer_terminal_ui & ) = delete;
-
-    private:
-        struct impl;
-        std::unique_ptr<impl> pimpl_;
-};
-
 game_frontend_windows *create_game_frontend_windows();
 void destroy_game_frontend_windows( game_frontend_windows *win );
-
-computer_terminal_window *create_computer_terminal_window();
-void destroy_computer_terminal_window( computer_terminal_window *win );
-int computer_terminal_window_width( const computer_terminal_window *win );
-int computer_terminal_window_height( const computer_terminal_window *win );
-void refresh_computer_terminal_window(
-    computer_terminal_window *win, int left, int top,
-    const std::vector<std::pair<int, std::string>> &lines );
 
 void display_messages_in_window(
     const catacurses::window &ipk_target, int left, int top, int right, int bottom );
 
 void draw_scent_map_on_terrain(
     game &g_inst, const scent_map &scent, int div, const tripoint_bub_ms &center );
-void draw_terrain_printz(
-    game &g_inst, const point &p, const nc_color &fg, const std::string &text );
-void draw_terrain_putch(
-    game &g_inst, const point &p, const nc_color &fg, int ch );
-void draw_terrain_putch(
-    game &g_inst, const point &p, const nc_color &fg, const std::string &ch );
-void draw_terrain_creature(
-    game &g_inst, const Creature &critter, const point_bub_ms &origin, bool inverted );
-void draw_terrain_creature(
-    game &g_inst, const Creature &critter, const tripoint_bub_ms &origin, bool inverted );
-void draw_terrain_highlight_tile(
-    game &g_inst, const map &here, const tripoint_bub_ms &p,
-    const std::optional<tripoint_bub_ms> &center = std::nullopt );
 std::optional<tripoint_bub_ms> get_terrain_mouse_coordinates(
     const game &g_inst, const input_context &ctxt, const point &offset,
     bool center_cursor = false );

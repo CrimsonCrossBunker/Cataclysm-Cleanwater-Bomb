@@ -188,7 +188,7 @@ class IVehicleMapPromptPort
             map &m,
             bool defer_action,
             int width,
-            const std::function<void( const std::function<std::optional<ccb::protocol::world_coord>()> & )> &attach_trail,
+            const std::optional<ccb::protocol::world_coord> &path_start,
             const std::function<void( const view_action & )> &emit_selection ) = 0;
         virtual void run_editmap_handle_action() = 0;
 };
@@ -315,7 +315,7 @@ void run_surroundings_menu(
     map &m,
     bool defer_action,
     int width,
-    const std::function<void( const std::function<std::optional<ccb::protocol::world_coord>()> & )> &attach_trail,
+    const std::optional<ccb::protocol::world_coord> &path_start,
     const std::function<void( const view_action & )> &emit_selection );
 void run_editmap_handle_action();
 

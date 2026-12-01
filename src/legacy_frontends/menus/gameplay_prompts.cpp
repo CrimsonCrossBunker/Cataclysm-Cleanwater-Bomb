@@ -669,6 +669,9 @@ bool is_imgui_clear_pending()
 
 void show_gameplay_wait_overlay( game &g_inst, const std::string &wait_message )
 {
+    if( is_imgui_clear_pending() ) {
+        ui_manager::redraw();
+    }
     ui_adaptor dummy( ui_adaptor::disable_uis_below {} );
     show_gameplay_progress_popup( g_inst, wait_message );
     ui_manager::redraw();

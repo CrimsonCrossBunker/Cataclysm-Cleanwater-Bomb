@@ -184,7 +184,8 @@ class LegacyInventoryPromptPort final : public sp::IInventoryPromptPort
             const std::vector<world_coord> &targets_bub,
             const std::vector<sp::SelectedItemLocationRef> &selection,
             Pickup::pick_info *const info,
-            const std::function<void( const item_location &, int )> &emit_selected ) override {
+            const std::function<void( const item_location &, int )> &emit_selected,
+            const bool highlight_target ) override {
             std::set<tripoint_bub_ms> target_set;
             for( const world_coord &wc : targets_bub ) {
                 target_set.insert( to_bub( wc ) );
@@ -196,14 +197,21 @@ class LegacyInventoryPromptPort final : public sp::IInventoryPromptPort
                     legacy_sel.emplace_back( *entry.loc, entry.count );
                 }
             }
-            if( info != nullptr ) {
-                emit_drop_locations(
-                    game_menus::inv::pickup( target_set, legacy_sel, *info ), emit_selected );
-            } else if( !legacy_sel.empty() ) {
-                emit_drop_locations(
-                    game_menus::inv::pickup( target_set, legacy_sel ), emit_selected );
+            const auto run_pickup = [&]() {
+                if( info != nullptr ) {
+                    emit_drop_locations(
+                        game_menus::inv::pickup( target_set, legacy_sel, *info ), emit_selected );
+                } else if( !legacy_sel.empty() ) {
+                    emit_drop_locations(
+                        game_menus::inv::pickup( target_set, legacy_sel ), emit_selected );
+                } else {
+                    emit_drop_locations( game_menus::inv::pickup( target_set ), emit_selected );
+                }
+            };
+            if( highlight_target && targets_bub.size() == 1 ) {
+                run_with_pickup_tile_highlight( targets_bub.front(), run_pickup );
             } else {
-                emit_drop_locations( game_menus::inv::pickup( target_set ), emit_selected );
+                run_pickup();
             }
         }
         void inv_smoke_food_into(
@@ -673,16 +681,19 @@ class LegacyVehicleMapPromptPort final : public sp::IVehicleMapPromptPort
             map &m,
             const bool defer_action,
             const int width,
-            const std::function<void( const std::function<std::optional<world_coord>()> & )> &attach_trail,
+            const std::optional<world_coord> &path_start,
             const std::function<void( const view_action & )> &emit_selection ) override {
             std::optional<tripoint_bub_ms> path_end = std::nullopt;
-            ::surroundings_menu vmenu( you, m, path_end, width );
-            if( attach_trail ) {
-                attach_trail( [&path_end]() {
-                    return from_opt_coord( path_end );
-                } );
-            }
-            const std::optional<view_action> sel = vmenu.execute( defer_action );
+            std::optional<view_action> sel;
+            run_with_surroundings_trail_overlay(
+                path_start,
+            [&path_end]() {
+                return from_opt_coord( path_end );
+            },
+            [&]() {
+                ::surroundings_menu vmenu( you, m, path_end, width );
+                sel = vmenu.execute( defer_action );
+            } );
             if( sel.has_value() && emit_selection ) {
                 emit_selection( *sel );
             }

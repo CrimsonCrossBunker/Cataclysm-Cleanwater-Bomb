@@ -51,7 +51,6 @@
 #include "json.h"
 #include "level_cache.h"
 #include "lightmap.h"
-#include "legacy_frontends/menus/live_view.h"
 #include "lua_platform_loader.h"
 #include "lua_platform_runtime.h"
 #include "magic.h"
@@ -291,67 +290,6 @@ std::optional<tripoint_bub_ms> game::look_debug()
 }
 ////////////////////////////////////////////////////////////////////////////////////////////
 
-void game::draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_variables &cache )
-{
-    const map &here = get_map();
-
-    if( !liveview.is_enabled() ) {
-#if defined( TILES )
-        if( is_draw_tiles_mode() ) {
-            draw_cursor( lp );
-            return;
-        }
-#endif
-        const tripoint_bub_ms view_center = u.pos_bub() + u.mind().view_offset;
-        visibility_type visibility = visibility_type::HIDDEN;
-        const bool inbounds = here.inbounds( lp );
-        if( inbounds ) {
-            visibility = ccb::domains::maps::get_visibility( here,  ccb::domains::maps::apparent_light_at( here,  lp, cache ), cache );
-        }
-        if( visibility == visibility_type::CLEAR ) {
-            const Creature *const creature = get_creature_tracker().creature_at( lp, true );
-            if( creature != nullptr && u.sees( here, *creature ) ) {
-                ccb::sim::prompts::draw_terrain_creature_3d(
-                    *creature, { view_center.x(), view_center.y(), view_center.z() }, true );
-            } else {
-                ccb::sim::prompts::draw_terrain_highlight_tile(
-                    here, { lp.x(), lp.y(), lp.z() },
-                    ccb::protocol::world_coord{ view_center.x(), view_center.y(), view_center.z() } );
-            }
-        } else {
-            std::string visibility_indicator;
-            nc_color visibility_indicator_color = c_white;
-            switch( visibility ) {
-                case visibility_type::CLEAR:
-                    // Already handled by the outer if statement
-                    break;
-                case visibility_type::BOOMER:
-                case visibility_type::BOOMER_DARK:
-                    visibility_indicator = '#';
-                    visibility_indicator_color = c_pink;
-                    break;
-                case visibility_type::DARK:
-                    visibility_indicator = '#';
-                    visibility_indicator_color = c_dark_gray;
-                    break;
-                case visibility_type::LIT:
-                    visibility_indicator = '#';
-                    visibility_indicator_color = c_light_gray;
-                    break;
-                case visibility_type::HIDDEN:
-                    visibility_indicator = 'x';
-                    visibility_indicator_color = c_white;
-                    break;
-            }
-
-            const tripoint_rel_ms screen_pos = point_rel_ms( POSX, POSY ) + lp - view_center;
-            ccb::sim::prompts::draw_terrain_putch(
-                { screen_pos.x(), screen_pos.y() },
-                { visibility_indicator_color.to_color_pair_index(), visibility_indicator_color.is_bold(), visibility_indicator_color.is_blink() },
-                visibility_indicator );
-        }
-    }
-}
 bool game::display_overlay_state( const action_id action )
 {
     return displaying_overlays && *displaying_overlays == action;
@@ -363,30 +301,6 @@ void game::display_toggle_overlay( const action_id action )
         displaying_overlays.reset();
     } else {
         displaying_overlays = action;
-    }
-}
-
-void game::display_scent()
-{
-    if( !use_tiles ) {
-        int div = 0;
-        const std::string prompt_msg = _( "Set scent map sensitivity to?" );
-        const std::optional<int> chosen_div =
-            ccb::sim::prompts::prompt_gameplay_query_int(
-                "game::display_scent", prompt_msg, false );
-        if( !chosen_div || *chosen_div != 0 ) {
-            return;
-        }
-        div = *chosen_div;
-        shared_ptr_fast<game::draw_callback_t> scent_cb = make_shared_fast<game::draw_callback_t>( [&]() {
-            const tripoint_bub_ms center = u.pos_bub() + u.mind().view_offset;
-            ccb::sim::prompts::draw_scent_map_on_terrain(
-                scent, div * 2, { center.x(), center.y(), center.z() } );
-        } );
-        add_draw_callback( scent_cb );
-
-        ccb::sim::prompts::redraw_gameplay_ui();
-        ccb::sim::prompts::wait_gameplay_any_key();
     }
 }
 

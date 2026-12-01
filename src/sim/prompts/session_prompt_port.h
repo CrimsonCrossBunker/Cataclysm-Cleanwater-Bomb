@@ -136,27 +136,11 @@ class ISessionPromptPort
         virtual ~ISessionPromptPort() = default;
 
         // Turn input and keybindings
-        virtual TurnInputSessionId open_turn_input_session( bool deathcam_mode ) = 0;
-        virtual void close_turn_input_session( TurnInputSessionId session_id ) = 0;
-        virtual std::string poll_turn_input_action(
-            TurnInputSessionId session_id, int timeout_ms ) = 0;
-        virtual void set_turn_input_timeout(
-            TurnInputSessionId session_id, int timeout_ms ) = 0;
-        virtual void reset_turn_input_timeout( TurnInputSessionId session_id ) = 0;
-        virtual std::string get_turn_input_category( TurnInputSessionId session_id ) = 0;
-        virtual std::string get_turn_input_desc(
-            TurnInputSessionId session_id, const std::string &action_id_str ) = 0;
-        virtual action_id display_turn_keybindings_menu(
-            TurnInputSessionId session_id, bool permit_execute_action ) = 0;
-        virtual std::optional<ccb::protocol::world_coord> get_turn_terrain_mouse_coord(
-            TurnInputSessionId session_id,
-            int offset_x,
-            int offset_y,
-            bool center_cursor ) = 0;
-        virtual void log_turn_unknown_command( TurnInputSessionId session_id ) = 0;
-        virtual std::optional<ccb::protocol::world_coord> get_active_gamepad_stick_delta() = 0;
-        virtual std::string poll_default_mode_action( int timeout_ms ) = 0;
+        virtual bool handle_player_turn_action() = 0;
         virtual action_id display_keybindings_menu( bool permit_execute_action ) = 0;
+        virtual void run_computer_terminal_ui(
+            const std::function<void( int width, int height )> &run_body,
+            const std::function<void()> &on_redraw ) = 0;
 
         // Interactive item/reload menus on active play session
         virtual void inv_map_splice_item_into(
@@ -184,23 +168,9 @@ class ISessionPromptPort
             LookAroundResponse &out_res,
             std::optional<view_action> *out_selection ) = 0;
 
-        // Dialogue and multiplayer dialogue sessions
+        // Dialogue sessions
         virtual void run_dialogue_conversation_loop(
             dialogue &d, const DialogueSessionUiConfig &cfg ) = 0;
-        virtual DialogueSessionId open_dialogue_ui_session(
-            const DialogueSessionUiConfig &cfg ) = 0;
-        virtual void close_dialogue_ui_session( DialogueSessionId session_id ) = 0;
-        virtual void run_dialogue_opt_into(
-            dialogue &d,
-            DialogueSessionId session_id,
-            const talk_topic &topic,
-            talk_topic &out_next ) = 0;
-        virtual void update_mp_dialogue_session(
-            DialogueSessionId session_id,
-            bool reset,
-            const cata_mp::dialogue_view_prompt &prompt ) = 0;
-        virtual void query_mp_client_dialogue_prompt(
-            DialogueSessionId session_id, const cata_mp::dialogue_view_prompt &prompt ) = 0;
 
         // Character, magic, martial arts, teleport, videogame, and session dialogs
         virtual spell *select_known_spell_ptr( known_magic &km, Character &guy ) = 0;
@@ -247,25 +217,11 @@ class ISessionPromptPort
         virtual bool prompt_worldgen_setup( WorldgenPromptData &data ) = 0;
 };
 
-TurnInputSessionId open_turn_input_session( bool deathcam_mode );
-void close_turn_input_session( TurnInputSessionId session_id );
-std::string poll_turn_input_action( TurnInputSessionId session_id, int timeout_ms = -1 );
-void set_turn_input_timeout( TurnInputSessionId session_id, int timeout_ms );
-void reset_turn_input_timeout( TurnInputSessionId session_id );
-std::string get_turn_input_category( TurnInputSessionId session_id );
-std::string get_turn_input_desc(
-    TurnInputSessionId session_id, const std::string &action_id_str );
-action_id display_turn_keybindings_menu(
-    TurnInputSessionId session_id, bool permit_execute_action = true );
-std::optional<ccb::protocol::world_coord> get_turn_terrain_mouse_coord(
-    TurnInputSessionId session_id,
-    int offset_x,
-    int offset_y,
-    bool center_cursor = true );
-void log_turn_unknown_command( TurnInputSessionId session_id );
-std::optional<ccb::protocol::world_coord> get_active_gamepad_stick_delta();
-std::string poll_default_mode_action( int timeout_ms );
+bool handle_player_turn_action();
 action_id display_keybindings_menu( bool permit_execute_action = false );
+void run_computer_terminal_ui(
+    const std::function<void( int width, int height )> &run_body,
+    const std::function<void()> &on_redraw );
 
 void inv_map_splice_item_into(
     const std::function<bool( const item & )> &filter,
@@ -292,16 +248,6 @@ void look_around_ext_into(
 
 void run_dialogue_conversation_loop(
     dialogue &d, const DialogueSessionUiConfig &cfg );
-DialogueSessionId open_dialogue_ui_session( const DialogueSessionUiConfig &cfg );
-void close_dialogue_ui_session( DialogueSessionId session_id );
-void run_dialogue_opt_into(
-    dialogue &d, DialogueSessionId session_id, const talk_topic &topic, talk_topic &out_next );
-void update_mp_dialogue_session(
-    DialogueSessionId session_id,
-    bool reset,
-    const cata_mp::dialogue_view_prompt &prompt );
-void query_mp_client_dialogue_prompt(
-    DialogueSessionId session_id, const cata_mp::dialogue_view_prompt &prompt );
 
 spell *select_known_spell_ptr( known_magic &km, Character &guy );
 std::optional<MartialStyleChoiceDto> query_martial_style_choice_dto(

@@ -37,6 +37,7 @@
 #include "filesystem.h"
 #include "get_version.h"
 #include "sim/prompts/gameplay_bridge_port.h"
+#include "sim/session/frontend_hooks.h"
 #include "mod_manager.h"
 #include "mp_gamestate.h"
 #include "options.h"
@@ -306,6 +307,16 @@ static std::vector<buffered_prompt_info> &buffered_prompts()
     return buffered_prompts;
 }
 
+namespace
+{
+std::atomic<bool> g_debug_ui_screen_ready{ false };
+} // namespace
+
+void ccb::sim::session::set_debug_ui_screen_ready( const bool ready ) noexcept
+{
+    g_debug_ui_screen_ready.store( ready, std::memory_order_relaxed );
+}
+
 static void debug_error_prompt(
     const char *filename,
     const char *line,
@@ -313,7 +324,7 @@ static void debug_error_prompt(
     const char *text,
     bool force )
 {
-    cata_assert( ccb::sim::prompts::has_curses_screen_bridge() );
+    cata_assert( g_debug_ui_screen_ready.load( std::memory_order_relaxed ) );
     cata_assert( filename != nullptr );
     cata_assert( line != nullptr );
     cata_assert( funcname != nullptr );
@@ -379,7 +390,7 @@ static void debug_error_prompt(
 
 void replay_buffered_debugmsg_prompts()
 {
-    if( buffered_prompts().empty() || !ccb::sim::prompts::has_curses_screen_bridge() ) {
+    if( buffered_prompts().empty() || !g_debug_ui_screen_ready.load( std::memory_order_relaxed ) ) {
         return;
     }
     for( const buffered_prompt_info &prompt : buffered_prompts() ) {
@@ -609,7 +620,7 @@ void realDebugmsg( const char *filename, const char *line, const char *funcname,
     // Show excessive repetition prompt once per excessive set
     bool excess_repetition = rep_folder.repeat_count == repetition_folder::repetition_threshold;
 
-    if( !ccb::sim::prompts::has_curses_screen_bridge() ) {
+    if( !g_debug_ui_screen_ready.load( std::memory_order_relaxed ) ) {
         buffered_prompts().push_back( {filename, line, funcname, contextual_text, false } );
         if( excess_repetition ) {
             // prepend excessive error repetition to original text then prompt

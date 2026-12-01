@@ -795,12 +795,6 @@ void game::handle_progress_ui()
                 ccb::sim::prompts::redraw_gameplay_ui();
             }
 
-            // Avoid redrawing the main UI every time due to invalidation
-            // If an ImGui window just closed and cleared the buffer, do a full
-            // redraw now before blocking UIs below.
-            if( ccb::sim::prompts::is_imgui_clear_pending() ) {
-                ccb::sim::prompts::redraw_gameplay_ui();
-            }
             ccb::sim::prompts::show_gameplay_wait_overlay( wait_message );
             first_redraw_since_waiting_started = false;
         }
@@ -1108,7 +1102,7 @@ bool game::do_avatar_action_loop()
 
                 {
                     save_pending_dimension_checkpoint();
-                    if( handle_action() ) {
+                    if( ccb::sim::prompts::handle_player_turn_action() ) {
                         ++moves_since_last_save;
                         ccb::domains::character::action_taken( u );
                         if( cata_mp::is_hosting() ) {

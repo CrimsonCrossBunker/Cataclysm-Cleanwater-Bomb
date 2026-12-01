@@ -28,6 +28,7 @@
 #include "action.h"
 #include "activity_actor_definitions.h"
 #include "sim/prompts/inventory_prompt_port.h"
+#include "sim/session/legacy_runtime_bridge.h"
 #include "android_ui_mode.h" // IWYU pragma: keep
 #include "auto_note.h"
 #include "auto_pickup.h"
@@ -146,7 +147,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
     // touching map/terrain or movement-mode state; the main-menu path can be
     // entered while those world objects are not ready for a regular action.
     if( act == ACTION_MANAGE_ANDROID_EXTRA_BUTTONS ) {
-        handle_android_extra_buttons_action();
+        ccb::sim::session::android_handle_extra_buttons();
         return false;
     }
 #endif

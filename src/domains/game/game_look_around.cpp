@@ -107,7 +107,6 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
-#include "sim/prompts/gameplay_bridge_port.h"
 #if defined(__ANDROID__)
 #endif
 #ifdef MP_ENABLED
@@ -116,8 +115,6 @@
     #include "mp_unload.h"
     #include "mp_equipment.h"
 #endif
-
-static void draw_trail( const tripoint_bub_ms &start, const tripoint_bub_ms &end, bool bDrawX );
 
 std::optional<std::vector<tripoint_bub_ms>> game::safe_route_to( Character &who,
         const tripoint_bub_ms &target, int threshold,
@@ -177,71 +174,20 @@ std::optional<std::vector<tripoint_bub_ms>> game::safe_route_to( Character &who,
     return shortest_route;
 }
 
-void draw_trail( const tripoint_bub_ms &start, const tripoint_bub_ms &end, const bool bDrawX )
-{
-    map &here = get_map();
-
-    std::vector<tripoint_bub_ms> pts;
-    avatar &player_character = get_avatar();
-    const tripoint_bub_ms pos = player_character.pos_bub( here );
-    tripoint_bub_ms center = pos + player_character.mind().view_offset;
-    if( start != end ) {
-        //Draw trail
-        pts = line_to( start, end, 0, 0 );
-    } else {
-        //Draw point
-        pts.emplace_back( start );
-    }
-
-    g->draw_line( end, center, pts );
-    if( bDrawX ) {
-        char sym = 'X';
-        if( end.z() > center.z() ) {
-            sym = '^';
-        } else if( end.z() < center.z() ) {
-            sym = 'v';
-        }
-        const ccb::sim::prompts::ColorAttrView fg{
-            c_white.to_color_pair_index(), c_white.is_bold(), c_white.is_blink()
-        };
-        if( pts.empty() ) {
-            ccb::sim::prompts::draw_terrain_putch( { POSX, POSY }, fg, sym );
-        } else {
-            const point sp = pts.back().raw().xy() - player_character.mind().view_offset.xy().raw() +
-                             point( POSX - pos.x(), POSY - pos.y() );
-            ccb::sim::prompts::draw_terrain_putch( { sp.x, sp.y }, fg, sym );
-        }
-    }
-}
-
-void game::draw_trail_to_square( const tripoint_rel_ms &t, bool bDrawX )
-{
-    ::draw_trail( u.pos_bub(), u.pos_bub() + t, bDrawX );
-}
 std::optional<view_action> game::list_surroundings( bool defer_action )
 {
-    defer_action = defer_action || ccb::domains::maps::observer_viewpoint( m,  u ).has_value();
-    temp_exit_fullscreen();
-    const std::optional<tripoint_bub_ms> path_start = ccb::domains::maps::observer_position( m,  u );
+    defer_action = defer_action || ccb::domains::maps::observer_viewpoint( m, u ).has_value();
+    const std::optional<tripoint_bub_ms> path_start = ccb::domains::maps::observer_position( m, u );
+    std::optional<ccb::protocol::world_coord> start_wc;
+    if( path_start ) {
+        start_wc = ccb::protocol::world_coord{ path_start->x(), path_start->y(), path_start->z() };
+    }
     std::optional<view_action> selection;
-    shared_ptr_fast<draw_callback_t> trail_cb;
     ccb::sim::prompts::run_surroundings_menu(
-        u, m, defer_action, 55,
-    [this, &path_start, &trail_cb](
-        const std::function<std::optional<ccb::protocol::world_coord>()> &get_end ) {
-        trail_cb = make_shared_fast<draw_callback_t>( [path_start, get_end]() {
-            if( path_start && get_end ) {
-                if( const std::optional<ccb::protocol::world_coord> wc = get_end() ) {
-                    draw_trail( *path_start, tripoint_bub_ms( wc->x, wc->y, wc->z ), true );
-                }
-            }
-        } );
-        add_draw_callback( trail_cb );
-    },
+        u, m, defer_action, 55, start_wc,
     [&selection]( const view_action &sel ) {
         selection = sel;
     } );
-    reenter_fullscreen();
     return selection;
 }
 

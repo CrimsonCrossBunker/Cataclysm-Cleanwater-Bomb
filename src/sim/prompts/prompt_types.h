@@ -19,19 +19,9 @@ namespace ccb::sim::prompts
 
 constexpr int PROMPT_CANCEL = -1027;
 
-using TurnInputSessionId = std::uint64_t;
-using DialogueSessionId = std::uint64_t;
-using ComputerTerminalSessionId = std::uint64_t;
-using FrontendWindowsHandleId = std::uint64_t;
-
 struct ScreenDims2D {
     int width = 0;
     int height = 0;
-};
-
-struct ScreenPos2D {
-    int col = 0;
-    int row = 0;
 };
 
 struct SelectedItemLocationRef {

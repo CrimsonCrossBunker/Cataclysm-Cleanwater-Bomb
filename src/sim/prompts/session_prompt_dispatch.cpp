@@ -7,131 +7,42 @@
 namespace ccb::sim::prompts
 {
 
-TurnInputSessionId open_turn_input_session( const bool deathcam_mode )
+bool handle_player_turn_action()
 {
-    if( ISessionPromptPort *const port = session_prompt_port() ) {
-        return port->open_turn_input_session( deathcam_mode );
-    }
-    return 0;
-}
-
-void close_turn_input_session( const TurnInputSessionId session_id )
-{
-    if( session_id == 0 ) {
-        return;
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return false;
     }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->close_turn_input_session( session_id );
+        return port->handle_player_turn_action();
     }
-}
-
-std::string poll_turn_input_action(
-    const TurnInputSessionId session_id, const int timeout_ms )
-{
-    if( session_id != 0 ) {
-        if( ISessionPromptPort *const port = session_prompt_port() ) {
-            return port->poll_turn_input_action( session_id, timeout_ms );
-        }
-    }
-    return "TIMEOUT";
-}
-
-void set_turn_input_timeout( const TurnInputSessionId session_id, const int timeout_ms )
-{
-    if( session_id != 0 ) {
-        if( ISessionPromptPort *const port = session_prompt_port() ) {
-            port->set_turn_input_timeout( session_id, timeout_ms );
-        }
-    }
-}
-
-void reset_turn_input_timeout( const TurnInputSessionId session_id )
-{
-    if( session_id != 0 ) {
-        if( ISessionPromptPort *const port = session_prompt_port() ) {
-            port->reset_turn_input_timeout( session_id );
-        }
-    }
-}
-
-std::string get_turn_input_category( const TurnInputSessionId session_id )
-{
-    if( session_id != 0 ) {
-        if( ISessionPromptPort *const port = session_prompt_port() ) {
-            return port->get_turn_input_category( session_id );
-        }
-    }
-    return {};
-}
-
-std::string get_turn_input_desc(
-    const TurnInputSessionId session_id, const std::string &action_id_str )
-{
-    if( session_id != 0 ) {
-        if( ISessionPromptPort *const port = session_prompt_port() ) {
-            return port->get_turn_input_desc( session_id, action_id_str );
-        }
-    }
-    return {};
-}
-
-action_id display_turn_keybindings_menu(
-    const TurnInputSessionId session_id, const bool permit_execute_action )
-{
-    if( session_id != 0 ) {
-        if( ISessionPromptPort *const port = session_prompt_port() ) {
-            return port->display_turn_keybindings_menu( session_id, permit_execute_action );
-        }
-    }
-    return static_cast<action_id>( 0 );
-}
-
-std::optional<ccb::protocol::world_coord> get_turn_terrain_mouse_coord(
-    const TurnInputSessionId session_id,
-    const int offset_x,
-    const int offset_y,
-    const bool center_cursor )
-{
-    if( session_id != 0 ) {
-        if( ISessionPromptPort *const port = session_prompt_port() ) {
-            return port->get_turn_terrain_mouse_coord(
-                       session_id, offset_x, offset_y, center_cursor );
-        }
-    }
-    return std::nullopt;
-}
-
-void log_turn_unknown_command( const TurnInputSessionId session_id )
-{
-    if( session_id != 0 ) {
-        if( ISessionPromptPort *const port = session_prompt_port() ) {
-            port->log_turn_unknown_command( session_id );
-        }
-    }
-}
-
-std::optional<ccb::protocol::world_coord> get_active_gamepad_stick_delta()
-{
-    if( ISessionPromptPort *const port = session_prompt_port() ) {
-        return port->get_active_gamepad_stick_delta();
-    }
-    return std::nullopt;
-}
-
-std::string poll_default_mode_action( const int timeout_ms )
-{
-    if( ISessionPromptPort *const port = session_prompt_port() ) {
-        return port->poll_default_mode_action( timeout_ms );
-    }
-    return "TIMEOUT";
+    return false;
 }
 
 action_id display_keybindings_menu( const bool permit_execute_action )
 {
+    if( active_scripted_prompt_driver() != nullptr ) {
+        return static_cast<action_id>( 0 );
+    }
     if( ISessionPromptPort *const port = session_prompt_port() ) {
         return port->display_keybindings_menu( permit_execute_action );
     }
     return static_cast<action_id>( 0 );
+}
+
+void run_computer_terminal_ui(
+    const std::function<void( int width, int height )> &run_body,
+    const std::function<void()> &on_redraw )
+{
+    if( !run_body ) {
+        return;
+    }
+    if( active_scripted_prompt_driver() == nullptr ) {
+        if( ISessionPromptPort *const port = session_prompt_port() ) {
+            port->run_computer_terminal_ui( run_body, on_redraw );
+            return;
+        }
+    }
+    run_body( 78, 22 );
 }
 
 void inv_map_splice_item_into(
@@ -239,57 +150,6 @@ void run_dialogue_conversation_loop(
 {
     if( ISessionPromptPort *const port = session_prompt_port() ) {
         port->run_dialogue_conversation_loop( d, cfg );
-    }
-}
-
-DialogueSessionId open_dialogue_ui_session( const DialogueSessionUiConfig &cfg )
-{
-    if( ISessionPromptPort *const port = session_prompt_port() ) {
-        return port->open_dialogue_ui_session( cfg );
-    }
-    return 0;
-}
-
-void close_dialogue_ui_session( const DialogueSessionId session_id )
-{
-    if( session_id == 0 ) {
-        return;
-    }
-    if( ISessionPromptPort *const port = session_prompt_port() ) {
-        port->close_dialogue_ui_session( session_id );
-    }
-}
-
-void run_dialogue_opt_into(
-    dialogue &d, const DialogueSessionId session_id,
-    const talk_topic &topic, talk_topic &out_next )
-{
-    if( session_id != 0 ) {
-        if( ISessionPromptPort *const port = session_prompt_port() ) {
-            port->run_dialogue_opt_into( d, session_id, topic, out_next );
-        }
-    }
-}
-
-void update_mp_dialogue_session(
-    const DialogueSessionId session_id,
-    const bool reset,
-    const cata_mp::dialogue_view_prompt &prompt )
-{
-    if( session_id != 0 ) {
-        if( ISessionPromptPort *const port = session_prompt_port() ) {
-            port->update_mp_dialogue_session( session_id, reset, prompt );
-        }
-    }
-}
-
-void query_mp_client_dialogue_prompt(
-    const DialogueSessionId session_id, const cata_mp::dialogue_view_prompt &prompt )
-{
-    if( session_id != 0 ) {
-        if( ISessionPromptPort *const port = session_prompt_port() ) {
-            port->query_mp_client_dialogue_prompt( session_id, prompt );
-        }
     }
 }
 

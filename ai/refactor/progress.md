@@ -554,3 +554,20 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - `G1`: `4,662 -> 4,682` (`+20 xfer`), `G4`: `4,878 -> 4,882` (`+4 xfer`)
   - `B0`: `156 -> 154` (`-2`), `H1_total`: `1,199 -> 1,199`, `F2`: `462 -> 462`
   - `R1`: `0` (cumulative `aa2034e0086..WORKTREE`)
+
+### [R4.H-B7c-1] Clear all remaining U5 bridges & opaque session handles, move turn-input loop and terrain overlays to legacy_frontends (2026-12-02)
+- **Capabilities advanced (§0.0)**:
+  - **Capability 1 (Engine Independence)**: Eliminated all remaining curses/ImGui/per-cell draw bridges (`init/shutdown/set_cursor/refresh/initialize_imgui/has_curses_screen/supports_256_colors/init_curses_color_pairs/set_imgui_alloced_pair_count/reset_imgui/prime_imgui/is_imgui_clear_pending/draw_scent_map_on_terrain/draw_terrain_*`), `ScopedMainUiBridge`, and `ScopedComputerTerminalUi` from `IGameplayBridgePort`; introduced downward L3→L1 hooks (`src/sim/session/frontend_hooks.h`: `set_debug_ui_screen_ready`, `set_sim_color_256_support`, `init_sim_color_tables`); relocated `init_colors()` into `src/legacy_frontends/imgui/color_ui.cpp`, 8 terrain overlay draw methods (`draw_async_anim_curses`, `draw_blink_curses`, `draw_vehicle_guidance`, `draw_critter`, `draw_veh_dir_indicator`, `draw_trail_between`/`draw_trail_to_square`, `draw_look_around_cursor`, `display_scent`) into `src/legacy_frontends/menus/game_ui_tile_info.cpp`, and the player turn-input loop (`game::get_player_input`, `game::handle_action`) into `src/legacy_frontends/input/handle_action.cpp` (retaining `src/handle_action.cpp` as a zero-include, zero-symbol tombstone solely because frozen `ai/ui-blocking-budget.json` / `check_ui_blocking.py` require the path to exist until WP7.2). Switched `game.cpp` to lazy frontend-owned `game_windows()` + `V1` `release_game_windows(this)` and removed `handle_android_extra_buttons_action` in favor of `ILegacyRuntimeBridgePort::android_handle_extra_buttons()`.
+  - **Capability 2 (Non-Blocking Rules — Transitional Pure-Data Prompt Ports)**: Eliminated all four opaque UI session handle families (`TurnInputSessionId`, `DialogueSessionId`, `ComputerTerminalSessionId`, `FrontendWindowsHandleId`) from SIM and prompt/presentation ports. Replaced `computer_session::term_session_id_` with `ISessionPromptPort::run_computer_terminal_ui(run_body, on_redraw)` + `V1` `render_terminal_screen(...)`; replaced `inventory_activity_client_state::dialogue_ui_session` with `V1` `sync_mp_dialogue_view` / `clear_mp_dialogue_view` + `IDialoguePromptPort::prompt_mp_dialogue_choice(...)`; converted `inv_pickup_into` (`highlight_target`) and `run_surroundings_menu` (`std::optional<world_coord> path_start`) to pure-data parameters; routed `do_turn.cpp` through `ISessionPromptPort::handle_player_turn_action()`.
+  - **Demonstration**: Dev `./cataclysm` built and linked cleanly; 16 `TILES=1 SOUND=1` spot-builds passed; standalone `ctest` `21/21` (including `sim_link_probe`, `sim_prompts`, `sim_session_ports`); `tools/test_android_activity_interrupt.py` `1/1`; live MCP `smoke_e2e.py` `18/18` and `scenario_regression.py --verify-determinism` `8/8 × 2` (`CROSS-RUN DETERMINISM CHECK PASSED`, 0 errors / 0 debugmsg).
+- **Net diff**: 53 files changed, ~836 insertions / ~1,892 deletions (`-1,056` net lines).
+- **New-caliber metrics (`check_refactor_completion.py --wp`)**:
+  - `U5`: `32 -> 0` (`-32`, **ALL U5 violations cleared!**)
+  - `U2`: `0` (unchanged)
+  - `U1`: `400 -> 346` (`-54`)
+  - `U3`: `54 -> 46` (`-8`)
+  - `U4`: `1076 -> 1071` (`-5`, cutover ok)
+  - `V1`: `14 -> 16`
+  - `B0`: `154 -> 135` (`-19`)
+  - `G1`: `4682 -> 4671` (`-11`), `G2`: `964 -> 962` (`-2`), `G3`: `455 -> 453` (`-2`), `G4`: `4882 -> 4877` (`-5`)
+  - `F2`: `462 -> 460` (`-2`), `H1_total`: `1199` (`+0`), `R1`: `0` (`aa2034e0086..WORKTREE`), `Overall: PASSED`.

@@ -35,6 +35,7 @@
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/dialogue_win.h"
+#include "legacy_frontends/menus/game_tile_info_ui.h"
 #include "legacy_frontends/menus/mp_prompts.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "legacy_frontends/menus/panels.h"
@@ -88,126 +89,19 @@ world_coord to_wc( const PointT &pt )
 class LegacySessionPromptPort final : public sp::ISessionPromptPort
 {
     public:
-        sp::TurnInputSessionId open_turn_input_session( const bool deathcam_mode ) override {
-            std::shared_ptr<input_context> ctxt;
-            if( deathcam_mode ) {
-                ctxt = std::make_shared<input_context>(
-                           "DEFAULTMODE", keyboard_mode::keycode );
-                ctxt->set_iso( true );
-                ccb::internal::combat_split::register_deathcam_actions( *ctxt );
-            } else {
-                ctxt = std::make_shared<input_context>( get_default_mode_input_context() );
-            }
-            const sp::TurnInputSessionId id = next_turn_input_id_++;
-            turn_inputs_.emplace( id, std::move( ctxt ) );
-            return id;
-        }
-
-        void close_turn_input_session( const sp::TurnInputSessionId session_id ) override {
-            turn_inputs_.erase( session_id );
-        }
-
-        std::string poll_turn_input_action(
-            const sp::TurnInputSessionId session_id, const int timeout_ms ) override {
-            const auto it = turn_inputs_.find( session_id );
-            if( it == turn_inputs_.end() || !it->second ) {
-                return "TIMEOUT";
-            }
-            return timeout_ms < 0
-                   ? it->second->handle_input()
-                   : it->second->handle_input( timeout_ms );
-        }
-
-        void set_turn_input_timeout(
-            const sp::TurnInputSessionId session_id, const int timeout_ms ) override {
-            const auto it = turn_inputs_.find( session_id );
-            if( it != turn_inputs_.end() && it->second ) {
-                it->second->set_timeout( timeout_ms );
-            }
-        }
-
-        void reset_turn_input_timeout( const sp::TurnInputSessionId session_id ) override {
-            const auto it = turn_inputs_.find( session_id );
-            if( it != turn_inputs_.end() && it->second ) {
-                it->second->reset_timeout();
-            }
-        }
-
-        std::string get_turn_input_category( const sp::TurnInputSessionId session_id ) override {
-#if defined(__ANDROID__)
-            const auto it = turn_inputs_.find( session_id );
-            if( it != turn_inputs_.end() && it->second ) {
-                return it->second->get_category();
-            }
-#else
-            ( void )session_id;
-#endif
-            return {};
-        }
-
-        std::string get_turn_input_desc(
-            const sp::TurnInputSessionId session_id, const std::string &action_id_str ) override {
-            const auto it = turn_inputs_.find( session_id );
-            if( it != turn_inputs_.end() && it->second ) {
-                return it->second->get_desc( action_id_str );
-            }
-            return {};
-        }
-
-        action_id display_turn_keybindings_menu(
-            const sp::TurnInputSessionId session_id, const bool permit_execute_action ) override {
-            const auto it = turn_inputs_.find( session_id );
-            if( it != turn_inputs_.end() && it->second ) {
-                return it->second->display_menu( permit_execute_action );
-            }
-            return ACTION_NULL;
-        }
-
-        std::optional<world_coord> get_turn_terrain_mouse_coord(
-            const sp::TurnInputSessionId session_id,
-            const int offset_x,
-            const int offset_y,
-            const bool center_cursor ) override {
-            const auto it = turn_inputs_.find( session_id );
-            if( g == nullptr || it == turn_inputs_.end() || !it->second ) {
-                return std::nullopt;
-            }
-            const std::optional<tripoint_bub_ms> res = get_terrain_mouse_coordinates(
-                        *g, *it->second, point( offset_x, offset_y ), center_cursor );
-            if( !res.has_value() ) {
-                return std::nullopt;
-            }
-            return to_wc( *res );
-        }
-
-        void log_turn_unknown_command( const sp::TurnInputSessionId session_id ) override {
-            const auto it = turn_inputs_.find( session_id );
-            if( it != turn_inputs_.end() && it->second ) {
-                ccb::internal::combat_split::log_unknown_command( *it->second );
-            }
-        }
-
-        std::optional<world_coord> get_active_gamepad_stick_delta() override {
-#if defined(TILES)
-            if( gamepad::is_active() ) {
-                const gamepad::direction dir = gamepad::get_left_stick_direction();
-                if( dir != gamepad::direction::NONE ) {
-                    const tripoint offset = gamepad::direction_to_offset( dir );
-                    return world_coord{ offset.x, offset.y, 0 };
-                }
-            }
-#endif
-            return std::nullopt;
-        }
-
-        std::string poll_default_mode_action( const int timeout_ms ) override {
-            input_context ctxt = get_default_mode_input_context();
-            return ctxt.handle_input( timeout_ms );
+        bool handle_player_turn_action() override {
+            return g != nullptr ? game_tile_info_ui::handle_player_turn_action( *g ) : false;
         }
 
         action_id display_keybindings_menu( const bool permit_execute_action ) override {
             input_context ctxt = get_default_mode_input_context();
             return ctxt.display_menu( permit_execute_action );
+        }
+
+        void run_computer_terminal_ui(
+            const std::function<void( int width, int height )> &run_body,
+            const std::function<void()> &on_redraw ) override {
+            menus::run_computer_terminal_session_ui( run_body, on_redraw );
         }
 
         void inv_map_splice_item_into(
@@ -336,46 +230,6 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
                     break;
                 }
             }
-        }
-
-        sp::DialogueSessionId open_dialogue_ui_session(
-            const sp::DialogueSessionUiConfig &cfg ) override {
-            return register_legacy_dialogue_window(
-                       menus::create_owned_dialogue_window(
-                           cfg.is_computer, cfg.is_not_conversation, cfg.remote_name ) );
-        }
-
-        void close_dialogue_ui_session( const sp::DialogueSessionId session_id ) override {
-            release_legacy_dialogue_window( session_id );
-        }
-
-        void run_dialogue_opt_into(
-            dialogue &d,
-            const sp::DialogueSessionId session_id,
-            const talk_topic &topic,
-            talk_topic &out_next ) override {
-            const std::shared_ptr<dialogue_window> &d_win =
-                lookup_legacy_dialogue_window( session_id );
-            if( d_win ) {
-                out_next = d.opt( *d_win, topic );
-            }
-        }
-
-        void update_mp_dialogue_session(
-            const sp::DialogueSessionId session_id,
-            const bool reset,
-            const cata_mp::dialogue_view_prompt &prompt ) override {
-            std::shared_ptr<dialogue_window> &ui = lookup_legacy_dialogue_window( session_id );
-            if( ui ) {
-                menus::update_client_dialogue_window( ui, reset, prompt );
-            }
-        }
-
-        void query_mp_client_dialogue_prompt(
-            const sp::DialogueSessionId session_id,
-            const cata_mp::dialogue_view_prompt &prompt ) override {
-            ( void )session_id;
-            ( void )prompt;
         }
 
         spell *select_known_spell_ptr( known_magic &km, Character &guy ) override {
@@ -641,10 +495,6 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
             }
             return true;
         }
-
-    private:
-        sp::TurnInputSessionId next_turn_input_id_ = 1;
-        std::unordered_map<sp::TurnInputSessionId, std::shared_ptr<input_context>> turn_inputs_;
 };
 
 LegacySessionPromptPort session_port_instance;

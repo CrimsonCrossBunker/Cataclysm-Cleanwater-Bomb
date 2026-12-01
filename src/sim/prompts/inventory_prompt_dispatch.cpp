@@ -161,13 +161,15 @@ void inv_pickup_into(
     const std::vector<ccb::protocol::world_coord> &targets_bub,
     const std::vector<SelectedItemLocationRef> &selection,
     Pickup::pick_info *const info,
-    const std::function<void( const item_location &, int )> &emit_selected )
+    const std::function<void( const item_location &, int )> &emit_selected,
+    const bool highlight_target )
 {
     if( active_scripted_prompt_driver() != nullptr ) {
         return;
     }
     if( IInventoryPromptPort *const port = inventory_prompt_port() ) {
-        port->inv_pickup_into( targets_bub, selection, info, emit_selected );
+        port->inv_pickup_into(
+            targets_bub, selection, info, emit_selected, highlight_target );
     }
 }
 

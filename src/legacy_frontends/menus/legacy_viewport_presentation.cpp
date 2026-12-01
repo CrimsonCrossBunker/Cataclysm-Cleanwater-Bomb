@@ -21,7 +21,7 @@
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
-#include "legacy_frontends/menus/live_view.h"
+#include "legacy_frontends/menus/mp_prompts.h"
 #include "legacy_frontends/menus/panels.h"
 #include "legacy_frontends/tileset_bridge.h"
 #include "loading_ui.h"
@@ -30,6 +30,7 @@
 #include "mp_gamestate.h"
 #include "output.h"
 #include "sdlsound.h"
+#include "sim/session/frontend_hooks.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "string_formatter.h"
 #include "translations.h"
@@ -170,6 +171,7 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
             return true;
         }
         void shutdown_curses_on_crash() override {
+            ccb::sim::session::set_debug_ui_screen_ready( false );
             ccb::legacy_frontends::shutdown_curses_on_crash();
         }
 
@@ -211,8 +213,8 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
         bool is_valid_in_terrain_window( const int x, const int y ) override {
             return ::is_valid_in_w_terrain( point_rel_ms( x, y ) );
         }
-        bool is_live_view_enabled( live_view &lv ) override {
-            return lv.is_enabled();
+        void release_game_windows( const void *const game_ptr ) override {
+            menus::release_legacy_game_windows( game_ptr );
         }
         void panel_manager_init() override {
             panel_manager::get_manager().init();
@@ -468,89 +470,26 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
             return ss::RgbaColor4{ 255, 255, 255, 255 };
 #endif
         }
-        ~LegacyViewportPresentationAdapter() override {
-            for( const auto &entry : term_windows_ ) {
-                menus::destroy_computer_terminal_window( entry.second );
-            }
-            for( const auto &entry : frontend_windows_ ) {
-                menus::destroy_game_frontend_windows( entry.second );
-            }
-        }
-
-        computer_terminal_window *find_terminal_window(
-            const ss::ComputerTerminalSessionId session_id ) const {
-            const auto it = term_windows_.find( session_id );
-            return it != term_windows_.end() ? it->second : nullptr;
-        }
-
-        ss::ComputerTerminalSessionId open_computer_terminal_session() override {
-            computer_terminal_window *const win = menus::create_computer_terminal_window();
-            if( win == nullptr ) {
-                return 0;
-            }
-            const ss::ComputerTerminalSessionId id = next_term_id_++;
-            term_windows_.emplace( id, win );
-            return id;
-        }
-        void close_computer_terminal_session(
-            const ss::ComputerTerminalSessionId session_id ) override {
-            const auto it = term_windows_.find( session_id );
-            if( it != term_windows_.end() ) {
-                menus::destroy_computer_terminal_window( it->second );
-                term_windows_.erase( it );
-            }
-        }
-        ss::TerminalDims2D computer_terminal_session_dims(
-            const ss::ComputerTerminalSessionId session_id ) override {
-            computer_terminal_window *const win = find_terminal_window( session_id );
-            return ss::TerminalDims2D{
-                menus::computer_terminal_window_width( win ),
-                menus::computer_terminal_window_height( win )
-            };
-        }
-        void refresh_computer_terminal_session(
-            const ss::ComputerTerminalSessionId session_id, const int left, const int top,
+        void render_terminal_screen(
+            const int left, const int top,
             const std::vector<std::pair<int, std::string>> &lines ) override {
-            computer_terminal_window *const win = find_terminal_window( session_id );
-            if( win != nullptr ) {
-                menus::refresh_computer_terminal_window( win, left, top, lines );
-            }
+            menus::render_active_computer_terminal( left, top, lines );
         }
-        ss::FrontendWindowsHandleId open_frontend_windows() override {
-            game_frontend_windows *const win = menus::create_game_frontend_windows();
-            if( win == nullptr ) {
-                return 0;
-            }
-            const ss::FrontendWindowsHandleId id = next_frontend_win_id_++;
-            frontend_windows_.emplace( id, win );
-            return id;
+        void sync_mp_dialogue_view(
+            const bool reset, const cata_mp::dialogue_view_prompt &prompt ) override {
+            menus::sync_active_mp_dialogue_window( reset, prompt );
         }
-        void close_frontend_windows( const ss::FrontendWindowsHandleId windows_id ) override {
-            const auto it = frontend_windows_.find( windows_id );
-            if( it != frontend_windows_.end() ) {
-                menus::destroy_game_frontend_windows( it->second );
-                frontend_windows_.erase( it );
-            }
+        void clear_mp_dialogue_view() override {
+            menus::clear_active_mp_dialogue_window();
         }
         void sync_music_volume() override {
             ::update_music_volume();
         }
-
-    private:
-        ss::ComputerTerminalSessionId next_term_id_ = 1;
-        std::unordered_map<ss::ComputerTerminalSessionId, computer_terminal_window *> term_windows_;
-        ss::FrontendWindowsHandleId next_frontend_win_id_ = 1;
-        std::unordered_map<ss::FrontendWindowsHandleId, game_frontend_windows *> frontend_windows_;
 };
 
 LegacyViewportPresentationAdapter viewport_presentation_adapter;
 
 } // namespace
-
-computer_terminal_window *lookup_legacy_terminal_window( const std::uint64_t session_id )
-{
-    return viewport_presentation_adapter.find_terminal_window( session_id );
-}
 
 void register_legacy_viewport_presentation() noexcept
 {

@@ -59,7 +59,6 @@ static bool confirm_dialogue_option_risk( const dialogue_view_option &option )
 }
 
 static void query_client_dialogue_prompt(
-    const ccb::sim::prompts::DialogueSessionId session_id,
     const dialogue_view_prompt &prompt )
 {
     if( prompt.options.empty() ) {
@@ -75,8 +74,10 @@ static void query_client_dialogue_prompt(
         ui_options.push_back( { opt.text, opt.color, opt.selectable, opt.quit_candidate } );
     }
     const ccb::sim::prompts::MpDialoguePromptResult res =
-        ccb::sim::prompts::run_mp_dialogue_prompt_ui(
-            session_id,
+        ccb::sim::prompts::prompt_mp_dialogue_choice(
+            prompt.is_computer,
+            prompt.is_not_conversation,
+            prompt.remote_name,
             prompt.speaker_name,
             ui_options,
     []() {
@@ -149,13 +150,6 @@ void client_update_inventory_activity_view()
     } else if( view.dialogue_prompt && !is_client_waiting_for_ack() &&
                get_avatar().get_moves() > 0 ) {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
-        if( view.dialogue_ui_session == 0 ) {
-            ccb::sim::prompts::DialogueSessionUiConfig ui_cfg;
-            ui_cfg.is_computer = view.dialogue_prompt->is_computer;
-            ui_cfg.is_not_conversation = view.dialogue_prompt->is_not_conversation;
-            ui_cfg.remote_name = view.dialogue_prompt->remote_name;
-            view.dialogue_ui_session = ccb::sim::prompts::open_dialogue_ui_session( ui_cfg );
-        }
         const auto prompt = view.dialogue_prompt;
         const auto send_choice = [&]( const auto & write_choice ) {
             if( view.active && !view.cancel_requested && view.pending_request == 0 &&
@@ -224,7 +218,7 @@ void client_update_inventory_activity_view()
                 } );
             }
         } else {
-            query_client_dialogue_prompt( view.dialogue_ui_session, *prompt );
+            query_client_dialogue_prompt( *prompt );
         }
     } else if( handle_client_pre_construction_prompts( view ) ) {
         return;

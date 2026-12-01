@@ -386,10 +386,6 @@ void do_deathcam_action( const action_id &act, avatar &player_character );
 void register_deathcam_actions( input_context &ctxt );
 void advance_sct_animations( map &here, creature_tracker &creatures, avatar &u );
 
-#if defined(__ANDROID__)
-    void handle_android_extra_buttons_action();
-#endif
-
 void action_pldrive( const tripoint_rel_ms &p );
 void action_pldrive( point_rel_ms d );
 void action_close( const std::optional<tripoint_bub_ms> &p = std::nullopt );

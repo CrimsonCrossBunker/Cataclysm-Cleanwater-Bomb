@@ -205,15 +205,17 @@ std::optional<std::string> prompt_mp_text(
     return prompt_mp_text( source, cfg );
 }
 
-MpDialoguePromptResult run_mp_dialogue_prompt_ui(
-    const DialogueSessionId session_id,
+MpDialoguePromptResult prompt_mp_dialogue_choice(
+    const bool is_computer,
+    const bool is_not_conversation,
+    const std::string &remote_name,
     const std::string &speaker_name,
     const std::vector<MpDialoguePromptOption> &options,
     const std::function<bool()> &is_actor_dead,
     const std::function<bool( std::size_t )> &confirm_option_risk )
 {
     IDialoguePromptPort *const port = dialogue_prompt_port();
-    if( session_id == 0 || port == nullptr || active_scripted_prompt_driver() != nullptr ) {
+    if( port == nullptr || active_scripted_prompt_driver() != nullptr ) {
         std::vector<PromptMenuOption> menu_opts;
         menu_opts.reserve( options.size() );
         for( std::size_t i = 0; i < options.size(); ++i ) {
@@ -239,8 +241,9 @@ MpDialoguePromptResult run_mp_dialogue_prompt_ui(
         res.selected_index = static_cast<std::size_t>( chosen );
         return res;
     }
-    return port->run_mp_dialogue_prompt_ui(
-               session_id, speaker_name, options, is_actor_dead, confirm_option_risk );
+    return port->prompt_mp_dialogue_choice(
+               is_computer, is_not_conversation, remote_name, speaker_name,
+               options, is_actor_dead, confirm_option_risk );
 }
 
 void pick_dialogue_map_item_into(

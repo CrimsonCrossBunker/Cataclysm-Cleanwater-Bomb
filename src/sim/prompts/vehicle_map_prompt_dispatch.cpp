@@ -448,7 +448,7 @@ void run_surroundings_menu(
     map &m,
     const bool defer_action,
     const int width,
-    const std::function<void( const std::function<std::optional<ccb::protocol::world_coord>()> & )> &attach_trail,
+    const std::optional<ccb::protocol::world_coord> &path_start,
     const std::function<void( const view_action & )> &emit_selection )
 {
     if( active_scripted_prompt_driver() != nullptr ) {
@@ -456,7 +456,7 @@ void run_surroundings_menu(
     }
     if( IVehicleMapPromptPort *const port = vehicle_map_prompt_port() ) {
         port->run_surroundings_menu(
-            you, m, defer_action, width, attach_trail, emit_selection );
+            you, m, defer_action, width, path_start, emit_selection );
     }
 }
 

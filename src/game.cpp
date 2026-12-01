@@ -55,10 +55,10 @@
 #include "past_achievements_info.h"
 #include "path_info.h"
 #include "player_control.h"
-#include "legacy_frontends/menus/gameplay_prompts.h"
 #include "power_network.h"
 #include "render_backend.h"
 #include "scent_map.h"
+#include "sim/session/viewport_presentation_port.h"
 #include "sim/world/content_database.h"
 #include "sim/world/sim_config.h"
 #include "sim/world/simulation_region.h"
@@ -152,8 +152,7 @@ game::game() :
     next_vehicle_uid( 1 ),
     last_mouse_edge_scroll( std::chrono::steady_clock::now() ),
     dimension_prefix( dimension_world_default ),
-    frontend_windows_( ccb::legacy_frontends::menus::create_game_frontend_windows(),
-                       &ccb::legacy_frontends::menus::destroy_game_frontend_windows )
+    frontend_windows_( nullptr, []( game_frontend_windows * ) {} )
 {
     current_map.set( &m );
     first_redraw_since_waiting_started = true;
@@ -199,6 +198,7 @@ game::game() :
 
 game::~game()
 {
+    ccb::sim::session::release_game_windows( this );
 #if defined(__ANDROID__)
     if( android_ui_mode::is_new_ui_build() ) {
         android_hud::clear_snapshot();

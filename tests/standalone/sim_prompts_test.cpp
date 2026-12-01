@@ -231,15 +231,11 @@ class MockGameplayPromptPort final : public IGameplayPromptPort
 class MockGameplayBridgePort final : public IGameplayBridgePort
 {
     public:
-        int guard_balance = 0;
         int dims_calls = 0;
 
         void show_gameplay_progress_popup( const std::string & /*msg*/ ) override {}
         void reset_gameplay_wait_popup() override {}
         void show_gameplay_wait_overlay( const std::string & /*msg*/ ) override {}
-        bool is_imgui_clear_pending() override {
-            return false;
-        }
         ScreenDims2D gameplay_terrain_window_dims() override {
             ++dims_calls;
             return ScreenDims2D{ 120, 40 };
@@ -248,21 +244,6 @@ class MockGameplayBridgePort final : public IGameplayBridgePort
             return true;
         }
         void refresh_gameplay_pixel_minimap( const bool /*clear*/ ) override {}
-        void init_curses_interface_bridge() override {}
-        void shutdown_curses_interface_bridge() override {}
-        void set_curses_cursor_visibility_bridge( const int /*visibility*/ ) override {}
-        void refresh_frontend_invalidated_bridge() override {}
-        void initialize_imgui_frontend_bridge() override {}
-        bool has_curses_screen_bridge() override {
-            return true;
-        }
-        bool supports_256_colors_bridge() override {
-            return true;
-        }
-        void init_curses_color_pairs_bridge() override {}
-        void set_imgui_alloced_pair_count_bridge( const int /*count*/ ) override {}
-        void reset_imgui_client_bridge() override {}
-        void prime_imgui_frame_bridge() override {}
         bool show_debug_error_prompt_ui(
             const std::string & /*rep*/, const std::string & /*err*/,
             const std::string & /*ins*/ ) override {
@@ -274,38 +255,6 @@ class MockGameplayBridgePort final : public IGameplayBridgePort
         void show_auto_pickup_rule_matches_ui(
             const std::string & /*rule*/,
             const std::vector<std::string> & /*items*/ ) override {}
-        std::unique_ptr<IScopedUiGuardHandle> make_main_ui_bridge() override {
-            return std::make_unique<MockUiGuardHandle>( guard_balance );
-        }
-        std::unique_ptr<IScopedUiGuardHandle> make_computer_terminal_ui(
-            const ComputerTerminalSessionId /*session_id*/,
-            std::function<void()> on_redraw ) override {
-            if( on_redraw ) {
-                on_redraw();
-            }
-            return std::make_unique<MockUiGuardHandle>( guard_balance );
-        }
-        void draw_scent_map_on_terrain(
-            const scent_map & /*s*/, const int /*div*/,
-            const world_coord & /*c*/ ) override {}
-        void draw_terrain_printz(
-            const ScreenPos2D & /*p*/, const ColorAttrView & /*fg*/,
-            const std::string & /*t*/ ) override {}
-        void draw_terrain_putch(
-            const ScreenPos2D & /*p*/, const ColorAttrView & /*fg*/,
-            const int /*ch*/ ) override {}
-        void draw_terrain_putch(
-            const ScreenPos2D & /*p*/, const ColorAttrView & /*fg*/,
-            const std::string & /*ch*/ ) override {}
-        void draw_terrain_creature_2d(
-            const Creature & /*c*/, const ScreenPos2D & /*o*/,
-            const bool /*inv*/ ) override {}
-        void draw_terrain_creature_3d(
-            const Creature & /*c*/, const world_coord & /*o*/,
-            const bool /*inv*/ ) override {}
-        void draw_terrain_highlight_tile(
-            const map & /*h*/, const world_coord & /*p*/,
-            const std::optional<world_coord> & /*c*/ ) override {}
 };
 
 class MockCampMissionPromptPort final : public ICampMissionPromptPort
@@ -505,7 +454,8 @@ class MockInventoryPromptPort final : public IInventoryPromptPort
             const std::vector<world_coord> & /*t*/,
             const std::vector<SelectedItemLocationRef> & /*s*/,
             Pickup::pick_info * /*i*/,
-            const std::function<void( const item_location &, int )> & /*e*/ ) override {}
+            const std::function<void( const item_location &, int )> & /*e*/,
+            bool /*highlight*/ ) override {}
         void inv_smoke_food_into(
             Character & /*y*/, std::int64_t, std::int64_t,
             const std::function<void( const item_location &, int )> & /*e*/ ) override {}
@@ -704,7 +654,7 @@ class MockVehicleMapPromptPort final : public IVehicleMapPromptPort
         }
         void run_surroundings_menu(
             avatar & /*y*/, map & /*m*/, bool, int,
-            const std::function<void( const std::function<std::optional<world_coord>()> & )> & /*a*/,
+            const std::optional<world_coord> & /*path_start*/,
             const std::function<void( const view_action & )> & /*e*/ ) override {}
         void run_editmap_handle_action() override {}
 };
@@ -827,10 +777,7 @@ void test_non_interactive_defaults()
 
     CHECK( gameplay_terrain_window_dims().width == 80 );
     CHECK( gameplay_terrain_window_dims().height == 24 );
-    CHECK( !is_imgui_clear_pending() );
     CHECK( !has_gameplay_pixel_minimap() );
-    CHECK( !has_curses_screen_bridge() );
-    CHECK( !supports_256_colors_bridge() );
     CHECK( select_camp_option_by_id( { { "rec_a", "Recipe A" } }, "Build" ).empty() );
     CHECK( !companion_choose_by_skills( {}, false ).has_value() );
     CHECK( !confirm_scripting_interaction( "lua::ok", "Confirm?" ) );
@@ -840,10 +787,6 @@ void test_non_interactive_defaults()
     CHECK( choose_scripting_simple_menu( "lua::simple", "Title", labels, false ) == 0 );
     CHECK( presentation_choose_ui( "lua::pres", "Choose", {} ) == -1 );
     CHECK( !canvas_ui_available() );
-    {
-        ScopedMainUiBridge main_guard;
-        ScopedComputerTerminalUi term_guard( 0, []() {} );
-    }
 
     item dummy_item_a;
     item dummy_item_b;
@@ -1037,16 +980,6 @@ void test_extended_ports_scripted_and_mock()
     const ScreenDims2D dims = gameplay_terrain_window_dims();
     CHECK( dims.width == 120 && dims.height == 40 );
     CHECK( mock_bridge.dims_calls == 1 );
-    bool redrawn = false;
-    {
-        ScopedMainUiBridge main_guard;
-        ScopedComputerTerminalUi term_guard( 1, [&redrawn]() {
-            redrawn = true;
-        } );
-        CHECK( mock_bridge.guard_balance == 2 );
-    }
-    CHECK( redrawn );
-    CHECK( mock_bridge.guard_balance == 0 );
 
     const std::vector<std::pair<std::string, std::string>> camp_opts = {
         { "rec_1", "First" },
