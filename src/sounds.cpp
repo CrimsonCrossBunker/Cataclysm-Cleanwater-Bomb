@@ -951,6 +951,11 @@ int sfx::set_channel_volume( channel channel, int volume )
 
 namespace
 {
+bool ambient_channel_active( sfx::channel channel )
+{
+    return sfx::is_channel_playing( channel ) && !sound_backend::is_reserved_fading_out( channel );
+}
+
 struct engine_loop_voice {
     std::string key;
     int64_t vehicle_id = 0;
@@ -1173,22 +1178,24 @@ void sfx::do_ambient()
     const int heard_volume = get_heard_volume( player_character.pos_bub() );
     const bool is_underground = player_character.posz() < 0;
     const bool is_sheltered = g->is_sheltered( player_character.pos_bub() );
+    static std::optional<bool> previous_sheltered;
     const bool night = is_night( calendar::turn );
     const bool weather_changed =
         get_weather().weather_id != previous_weather ||
-        !previous_is_night.has_value() || previous_is_night.value() != night;
+        !previous_is_night.has_value() || previous_is_night.value() != night ||
+        !previous_sheltered.has_value() || previous_sheltered.value() != is_sheltered;
     const season_type seas = season_of_year( calendar::turn );
     const std::string seas_str = season_str( seas );
     const bool indoors = !is_creature_outside( player_character );
     // Step in at night time / we are not indoors
     if( night && !is_sheltered &&
-        !is_channel_playing( channel::nighttime_outdoors_env ) && !is_deaf ) {
+        !ambient_channel_active( channel::nighttime_outdoors_env ) && !is_deaf ) {
         fade_audio_group( group::time_of_day, 1000 );
         play_ambient_variant_sound( "environment", "nighttime", seas_str,
                                     indoors, night, heard_volume,
                                     channel::nighttime_outdoors_env, 1000 );
         // Step in at day time / we are not indoors
-    } else if( !night && !is_channel_playing( channel::daytime_outdoors_env ) &&
+    } else if( !night && !ambient_channel_active( channel::daytime_outdoors_env ) &&
                !is_sheltered && !is_deaf ) {
         fade_audio_group( group::time_of_day, 1000 );
         play_ambient_variant_sound( "environment", "daytime", seas_str,
@@ -1196,7 +1203,7 @@ void sfx::do_ambient()
                                     channel::daytime_outdoors_env, 1000 );
     }
     // We are underground
-    if( ( is_underground && !is_channel_playing( channel::underground_env ) &&
+    if( ( is_underground && !ambient_channel_active( channel::underground_env ) &&
           !is_deaf ) || ( is_underground &&
                           weather_changed && !is_deaf ) ) {
         fade_audio_group( group::weather, 1000 );
@@ -1206,7 +1213,7 @@ void sfx::do_ambient()
                                     channel::underground_env, 1000 );
         // We are indoors
     } else if( ( is_sheltered && !is_underground &&
-                 !is_channel_playing( channel::indoors_env ) && !is_deaf ) ||
+                 !ambient_channel_active( channel::indoors_env ) && !is_deaf ) ||
                ( is_sheltered && !is_underground &&
                  weather_changed && !is_deaf ) ) {
         fade_audio_group( group::weather, 1000 );
@@ -1219,7 +1226,7 @@ void sfx::do_ambient()
     // We are indoors and it is also raining
     if( get_weather().weather_id->rains &&
         get_weather().weather_id->precip != precip_class::very_light &&
-        !is_underground && is_sheltered && !is_channel_playing( channel::indoors_rain_env ) ) {
+        !is_underground && is_sheltered && !ambient_channel_active( channel::indoors_rain_env ) ) {
         play_ambient_variant_sound( "environment", "indoors_rain", seas_str, indoors,
                                     night, heard_volume, channel::indoors_rain_env, 1000 );
     }
@@ -1239,7 +1246,7 @@ void sfx::do_ambient()
         };
         std::set<channel> active_channels;
         for( const channel &ch : outdoor_channels ) {
-            if( is_channel_playing( ch ) ) {
+            if( ambient_channel_active( ch ) ) {
                 active_channels.emplace( ch );
                 if( first_only ) {
                     return active_channels;
@@ -1330,6 +1337,7 @@ void sfx::do_ambient()
     // Keep track of weather to compare for next iteration
     previous_weather = get_weather().weather_id;
     previous_is_night = night;
+    previous_sheltered = is_sheltered;
 }
 
 // firing is the item that is fired. It may be the wielded gun, but it can also be an attached

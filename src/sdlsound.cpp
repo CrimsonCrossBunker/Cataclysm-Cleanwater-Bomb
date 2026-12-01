@@ -378,6 +378,12 @@ bool init_sound()
          i <= static_cast<int>( sfx::channel::outdoor_blizzard ); ++i ) {
         groups[i] = sfx::group::weather;
     }
+    for( const sfx::channel ch : {
+             sfx::channel::outdoors_portal_storm_env, sfx::channel::outdoors_clear_env,
+             sfx::channel::outdoors_cloudy_env, sfx::channel::outdoors_sunny_env
+         } ) {
+        groups[static_cast<size_t>( ch )] = sfx::group::weather;
+    }
     for( int i = static_cast<int>( sfx::channel::danger_extreme_theme );
          i <= static_cast<int>( sfx::channel::danger_low_theme ); ++i ) {
         groups[i] = sfx::group::context_themes;
@@ -1003,7 +1009,8 @@ void sfx::play_ambient_variant_sound( std::string_view id, std::string_view vari
     if( !check_sound( volume ) ) {
         return;
     }
-    if( is_channel_playing( channel ) ) {
+    const bool fading_out = sound_backend::is_reserved_fading_out( channel );
+    if( is_channel_playing( channel ) && !fading_out ) {
         return;
     }
     const sound_effect *eff = find_random_effect( std::string( id ), std::string( variant ),
@@ -1029,6 +1036,9 @@ void sfx::play_ambient_variant_sound( std::string_view id, std::string_view vari
     opts.volume = selected_sound_effect.volume *
                   get_option<int>( "SOUND_EFFECT_VOLUME" ) * volume / ( 100 * 100 );
     opts.pitch = is_pitched ? static_cast<float>( pitch ) : 1.0f;
+    if( fading_out ) {
+        sound_backend::stop_reserved( channel, 0 );
+    }
     sound_backend::play_reserved( effect_to_play, channel, opts );
 }
 
