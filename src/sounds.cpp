@@ -1059,11 +1059,31 @@ void vehicle_engine_loops( vehicle &veh, bool internal, int volume, units::angle
     }
     sfx::fade_audio_channel( high_channel, 120 );
     const std::string legacy_id = internal ? "engine_working_internal" : "engine_working_external";
-    const std::string variant = sfx::has_variant_sound( legacy_id, engine_id, season, indoors, night ) ?
-                                engine_id : family;
-    // Existing loop samples have no recorded RPM metadata; retain their nominal pitch.
+    std::string variant = family;
+    for( const std::string &identity : {
+             engine_id, engine->info().looks_like, family
+         } ) {
+        if( !identity.empty() &&
+            sfx::has_exact_variant_sound( legacy_id, identity, season, indoors, night ) ) {
+            variant = identity;
+            break;
+        }
+    }
+    double playback_rate = 1.0;
+    if( family == "combustion" || family == "electric" ) {
+        if( spec.rated_rpm > 0 ) {
+            // Legacy loops have no sample RPM metadata; map idle through redline to 1x through 2x.
+            playback_rate += normalized;
+        } else if( veh.velocity != 0 ) {
+            const int safe_speed = std::abs( veh.safe_velocity( get_map() ) );
+            if( safe_speed > 0 ) {
+                const double speed_ratio = std::abs( veh.velocity ) / static_cast<double>( safe_speed );
+                playback_rate = 1.0 / std::max( 0.5, 1.0 - speed_ratio );
+            }
+        }
+    }
     update_engine_voice( low_channel, voices[internal ? 0 : 2], veh, legacy_id, variant,
-                         season, indoors, night, volume, 1.0, angle );
+                         season, indoors, night, volume, playback_rate, angle );
 }
 } // namespace
 

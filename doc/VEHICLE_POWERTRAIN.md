@@ -147,9 +147,16 @@ For a shift transient, register the internal unbanded `<engine_id>/shift` varian
 Start and stop use external `<engine_id>/start` and `<engine_id>/stop`. If absent,
 the original `vehicle/gear_shift`, `engine_start`, `engine_stop`, and
 `engine_working_internal`/`engine_working_external` engine-ID/family fallbacks still
-play. No existing soundpack needs new files. This is RPM/load-driven layered sample
-playback; it does not implement a proprietary granular-synthesis engine or supply
-recordings from another game.
+play. Legacy loop selection checks the engine part ID, its `looks_like` ID, then its
+fuel family before allowing the soundpack's `default` variant. Legacy combustion
+and electric loops change playback rate continuously from 1x at idle to 2x at
+redline, including the RPM drop after an upshift. Engines without rated-RPM metadata
+retain the original speed/safe-speed pitch mapping. Both cabin and exterior loops
+follow this behavior; muscle and wind loops retain their original pitch. Legacy
+packs do not need separate low/mid/high recordings or new files.
+
+This is RPM/load-driven layered sample playback; it does not implement a
+proprietary granular-synthesis engine or supply recordings from another game.
 
 ## Cabin interactions
 
