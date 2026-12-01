@@ -1,5 +1,6 @@
 [
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_i4_15t_road",
     "typical_acceleration": {
       "mass_kg": 1360,
@@ -27,6 +28,7 @@
     "hardness": 36
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_h4_20t_road",
     "typical_acceleration": {
       "mass_kg": 1500,
@@ -54,6 +56,7 @@
     "hardness": 36
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_h4_24t_road",
     "typical_acceleration": {
       "mass_kg": 1770,
@@ -81,6 +84,7 @@
     "hardness": 38
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_i4_25_road",
     "typical_acceleration": {
       "mass_kg": 1555,
@@ -107,6 +111,7 @@
     "hardness": 36
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_v6_25_road",
     "typical_acceleration": {
       "mass_kg": 1555,
@@ -133,6 +138,7 @@
     "hardness": 38
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_i6_30tt_road",
     "typical_acceleration": {
       "mass_kg": 1579,
@@ -160,6 +166,7 @@
     "hardness": 40
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_v6_35_road",
     "typical_acceleration": {
       "mass_kg": 1620,
@@ -186,6 +193,7 @@
     "hardness": 40
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_v6_37_road",
     "typical_acceleration": {
       "mass_kg": 1496,
@@ -212,6 +220,7 @@
     "hardness": 42
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_v8_50_road",
     "typical_acceleration": {
       "mass_kg": 1830,
@@ -238,6 +247,7 @@
     "hardness": 44
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_i4_23t_road",
     "typical_acceleration": {
       "mass_kg": 1673,
@@ -265,6 +275,7 @@
     "altitude_compensation_m": 2000
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_v6_35tt_road",
     "typical_acceleration": {
       "mass_kg": 2555,
@@ -292,6 +303,7 @@
     "altitude_compensation_m": 2000
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_v8_46_road",
     "typical_acceleration": {
       "mass_kg": 1867,
@@ -318,6 +330,7 @@
     "hardness": 40
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_v8_62_ohv_road",
     "typical_acceleration": {
       "mass_kg": 1592,
@@ -344,6 +357,7 @@
     "hardness": 40
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_v8_62sc_road",
     "typical_acceleration": {
       "mass_kg": 1734,
@@ -371,6 +385,7 @@
     "altitude_compensation_m": 2000
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_i4_20t_road",
     "typical_acceleration": {
       "mass_kg": 1463,
@@ -398,6 +413,7 @@
     "altitude_compensation_m": 2000
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_i4_20td_road",
     "typical_acceleration": {
       "mass_kg": 1455,
@@ -425,6 +441,7 @@
     "altitude_compensation_m": 2000
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_i6_30t_road",
     "typical_acceleration": {
       "mass_kg": 1670,
@@ -452,6 +469,7 @@
     "altitude_compensation_m": 2000
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_i6_30td_road",
     "typical_acceleration": {
       "mass_kg": 1590,
@@ -479,6 +497,7 @@
     "altitude_compensation_m": 2000
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_v8_40tt_road",
     "typical_acceleration": {
       "mass_kg": 2145,
@@ -506,6 +525,7 @@
     "altitude_compensation_m": 2000
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_v12_60_road",
     "typical_acceleration": {
       "mass_kg": 1365,
@@ -532,6 +552,7 @@
     "hardness": 40
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_h4_16_air_road",
     "typical_acceleration": {
       "mass_kg": 870,

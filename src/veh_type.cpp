@@ -1252,7 +1252,8 @@ int vpart_info::format_description( std::string &msg, const nc_color &format_col
                          static_cast<int>( std::lround( shell_info->crumple_absorption * 100.0f ) ) ) );
     }
     if( engine_info && engine_info->peak_torque_nm > 0 ) {
-        append_desc( string_format( _( "Rated power: %.1f kW." ), units::to_watt( power ) / 1000.0 ) );
+        append_desc( string_format( _( "Rated engine/motor shaft power: %.1f kW (before transmission and driveline losses)." ),
+                                    units::to_watt( power ) / 1000.0 ) );
         if( engine_info->peak_torque_rpm > 0 ) {
             append_desc( string_format( _( "Peak torque: %1$d N·m at %2$d rpm." ),
                                         engine_info->peak_torque_nm, engine_info->peak_torque_rpm ) );
@@ -1608,6 +1609,10 @@ struct veh_proto_part_def_reader : generic_typed_reader<veh_proto_part_def_reade
         ret.variant = variant;
         ret.pos = pos;
 
+        ret.direction = jo.get_float( "direction", 0 );
+        if( !std::isfinite( ret.direction ) || ret.direction < 0 || ret.direction >= 360 ) {
+            jo.throw_error_at( "direction", "Part direction must be finite and in [0, 360)." );
+        }
         optional( jo, false, "ammo", ret.with_ammo, numeric_bound_reader{0, 100}, 0 );
         optional( jo, false, "ammo_types", ret.ammo_types, string_id_reader<itype> {} );
         optional( jo, false, "ammo_qty", ret.ammo_qty, { -1, -1 } );
@@ -1665,6 +1670,20 @@ void vehicle_prototype::load( const JsonObject &jo, std::string_view )
     optional( jo, was_loaded, "grid_scale", grid_scale, 1 );
     grid_scale = std::clamp( grid_scale, 1, 8 );
     optional( jo, was_loaded, "curb_mass", target_curb_mass, 0_gram );
+    optional( jo, was_loaded, "drive_layout", drive_layout, std::string() );
+    optional( jo, was_loaded, "engine_orientation", engine_orientation, std::string() );
+    optional( jo, was_loaded, "gear_selector", gear_selector, std::string() );
+    if( !drive_layout.empty() && drive_layout != "FWD" && drive_layout != "RWD" &&
+        drive_layout != "AWD" ) {
+        jo.throw_error_at( "drive_layout", "Expected FWD, RWD or AWD." );
+    }
+    if( !engine_orientation.empty() && engine_orientation != "longitudinal" &&
+        engine_orientation != "transverse" ) {
+        jo.throw_error_at( "engine_orientation", "Expected longitudinal or transverse." );
+    }
+    if( !gear_selector.empty() && gear_selector != "floor" && gear_selector != "column" ) {
+        jo.throw_error_at( "gear_selector", "Expected floor or column." );
+    }
 
     if( jo.has_member( "blueprint" ) ) {
         // currently unused, read to suppress unvisited members warning
@@ -1795,6 +1814,9 @@ void vehicle_prototype::save_vehicle_as_prototype( const vehicle &veh,
                 json.start_object();
                 json.member( "part" );
                 print_vp_with_variant( *vp );
+                if( vp->info().has_flag( "SELECTABLE_ORIENTATION" ) ) {
+                    json.member( "direction", units::to_degrees( vp->direction ) );
+                }
                 json.member( "fuel", vp->ammo_current().str() );
                 json.end_object();
                 continue;
@@ -1802,6 +1824,9 @@ void vehicle_prototype::save_vehicle_as_prototype( const vehicle &veh,
                 json.start_object();
                 json.member( "part" );
                 print_vp_with_variant( *vp );
+                if( vp->info().has_flag( "SELECTABLE_ORIENTATION" ) ) {
+                    json.member( "direction", units::to_degrees( vp->direction ) );
+                }
                 json.member( "ammo", 100 );
                 json.member( "ammo_types", vp->ammo_current().str() );
                 json.member( "ammo_qty" );
@@ -1816,12 +1841,21 @@ void vehicle_prototype::save_vehicle_as_prototype( const vehicle &veh,
                 json.start_object();
                 json.member( "part" );
                 print_vp_with_variant( *vp );
+                if( vp->info().has_flag( "SELECTABLE_ORIENTATION" ) ) {
+                    json.member( "direction", units::to_degrees( vp->direction ) );
+                }
                 json.member( "tools" );
                 json.start_array();
                 for( const item &it : veh.get_tools( *vp ) ) {
                     json.write_as_string( it.typeId().str() );
                 }
                 json.end_array();
+                json.end_object();
+            } else if( vp->info().has_flag( "SELECTABLE_ORIENTATION" ) ) {
+                json.start_object();
+                json.member( "part" );
+                print_vp_with_variant( *vp );
+                json.member( "direction", units::to_degrees( vp->direction ) );
                 json.end_object();
             } else {
                 print_vp_with_variant( *vp );
@@ -1926,6 +1960,7 @@ void vehicles::finalize_prototypes()
             } else {
                 vehicle_part &vp = blueprint.part( part_idx );
                 const vpart_info &vpi = vp.info();
+                vp.direction = units::from_degrees( pt.direction );
 
                 // try variant, if variant invalid default to first one
                 cata_assert( !vpi.variants.empty() );
@@ -2009,6 +2044,10 @@ void vehicles::finalize_prototypes()
             }
         }
         blueprint.enable_refresh();
+        if( !proto.drive_layout.empty() ) {
+            blueprint.configure_driveline( here, proto.drive_layout, proto.engine_orientation,
+                                           proto.gear_selector );
+        }
         blueprint.init_chassis_ballast( proto.target_curb_mass );
 
         for( vehicle_item_spawn &i : proto.item_spawns ) {

@@ -1857,6 +1857,7 @@ class vehicle
         // vehicle have fuel for are accounted.  If safe == true, then limit engine power to
         // their safe power.
         units::power total_power( map &here, bool fueled = true, bool safe = false ) const;
+        units::power wheel_power( map &here, bool fueled = true, bool safe = false ) const;
 
         // Get ground acceleration gained by combined power of all engines. If fueled == true,
         // then only engines which the vehicle has fuel for are included
@@ -1865,6 +1866,13 @@ class vehicle
         const vpslot_transmission &transmission() const;
         bool uses_road_transmission() const;
         double driven_wheel_radius() const;
+        std::vector<int> driven_wheels() const;
+        std::string drive_layout() const;
+        double driveline_efficiency() const;
+        double driven_axle_load( map &here, double acceleration ) const;
+        bool has_gear_selector() const;
+        void configure_driveline( map &here, const std::string &layout,
+                                  const std::string &orientation, const std::string &selector );
         int engine_redline( const vehicle_part &engine ) const;
         double engine_rpm( const vehicle_part &engine, double speed_mps = -1,
                            int gear = -1 ) const;

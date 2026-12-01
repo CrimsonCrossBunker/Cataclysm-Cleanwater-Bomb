@@ -501,6 +501,7 @@ struct vehicle_part_placement_data {
     std::pair<int, int> ammo_quantity = { -1, -1 };
     std::string fuel;
     std::vector<std::string> tools;
+    double direction = 0;
 };
 
 struct vehicle_item_data {
@@ -521,6 +522,9 @@ struct vehicle_zone_data {
 
 struct vehicle_data : definition_base {
     std::string copy_from;
+    std::optional<std::string> drive_layout;
+    std::optional<std::string> engine_orientation;
+    std::optional<std::string> gear_selector;
     std::optional<authored_text> name;
     std::string color_palette;
     bool color_palette_set = false;
@@ -1578,6 +1582,9 @@ void hash_definition( std::uint64_t &state, const vehicle_data &value )
 {
     hash_part( state, value.id );
     hash_part( state, value.copy_from );
+    hash_optional_string( state, value.drive_layout );
+    hash_optional_string( state, value.engine_orientation );
+    hash_optional_string( state, value.gear_selector );
     hash_optional_authored_text( state, value.name );
     hash_bool( state, value.color_palette_set );
     hash_part( state, value.color_palette );
@@ -1587,6 +1594,7 @@ void hash_definition( std::uint64_t &state, const vehicle_data &value )
         hash_part( state, part.part );
         hash_part( state, part.variant );
         hash_number( state, part.with_ammo );
+        hash_number( state, part.direction );
         hash_strings( state, part.ammo_types );
         hash_number( state, part.ammo_quantity.first );
         hash_number( state, part.ammo_quantity.second );
@@ -1601,6 +1609,7 @@ void hash_definition( std::uint64_t &state, const vehicle_data &value )
             hash_part( state, part.part );
             hash_part( state, part.variant );
             hash_number( state, part.with_ammo );
+            hash_number( state, part.direction );
             hash_strings( state, part.ammo_types );
             hash_number( state, part.ammo_quantity.first );
             hash_number( state, part.ammo_quantity.second );
@@ -1616,6 +1625,7 @@ void hash_definition( std::uint64_t &state, const vehicle_data &value )
             hash_part( state, part.part );
             hash_part( state, part.variant );
             hash_number( state, part.with_ammo );
+            hash_number( state, part.direction );
             hash_strings( state, part.ammo_types );
             hash_number( state, part.ammo_quantity.first );
             hash_number( state, part.ammo_quantity.second );
@@ -2896,6 +2906,21 @@ void world_content_transaction::impl::install_vehicle_api( sol::table &content )
         auto value = std::make_shared<vehicle_data>();
         value->id = options.get_or( "id", std::string() );
         value->copy_from = options.get_or( "copy_from", std::string() );
+        value->drive_layout = read_optional<std::string>( options, "drive_layout" );
+        value->engine_orientation = read_optional<std::string>( options, "engine_orientation" );
+        value->gear_selector = read_optional<std::string>( options, "gear_selector" );
+        if( value->drive_layout && !value->drive_layout->empty() && *value->drive_layout != "FWD" &&
+            *value->drive_layout != "RWD" && *value->drive_layout != "AWD" ) {
+            throw std::invalid_argument( "drive_layout must be FWD, RWD or AWD" );
+        }
+        if( value->engine_orientation && !value->engine_orientation->empty() && *value->engine_orientation != "longitudinal" &&
+            *value->engine_orientation != "transverse" ) {
+            throw std::invalid_argument( "engine_orientation must be longitudinal or transverse" );
+        }
+        if( value->gear_selector && !value->gear_selector->empty() && *value->gear_selector != "floor" &&
+            *value->gear_selector != "column" ) {
+            throw std::invalid_argument( "gear_selector must be floor or column" );
+        }
         value->name = read_optional_authored_text( options, "name" );
         if( const std::optional<std::string> palette = read_optional<std::string>(
                     options, "color_palette" ) ) {
@@ -2904,7 +2929,7 @@ void world_content_transaction::impl::install_vehicle_api( sol::table &content )
         }
         const auto read_part_placement = []( const sol::table & part ) {
             static const std::set<std::string> placement_fields = {
-                "x", "y", "part", "variant", "with_ammo", "ammo_types",
+                "x", "y", "part", "variant", "direction", "with_ammo", "ammo_types",
                 "ammo_quantity", "fuel", "tools"
             };
             require_known_table_keys( part, placement_fields,
@@ -2914,6 +2939,10 @@ void world_content_transaction::impl::install_vehicle_api( sol::table &content )
             parsed.position.y = part.get_or( "y", 0 );
             parsed.part = part.get_or( "part", std::string() );
             parsed.variant = part.get_or( "variant", std::string() );
+            parsed.direction = part.get_or( "direction", 0.0 );
+            if( !std::isfinite( parsed.direction ) || parsed.direction < 0 || parsed.direction >= 360 ) {
+                throw std::invalid_argument( "part direction must be finite and in [0, 360)" );
+            }
             parsed.with_ammo = part.get_or( "with_ammo", 0 );
             parsed.ammo_types = read_string_set(
                                     part.get<sol::optional<sol::table>>( "ammo_types" ),
@@ -4608,6 +4637,15 @@ void world_content_transaction::impl::apply_vehicle()
         native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         native.blueprint.reset();
+        if( source.drive_layout ) {
+            native.drive_layout = *source.drive_layout;
+        }
+        if( source.engine_orientation ) {
+            native.engine_orientation = *source.engine_orientation;
+        }
+        if( source.gear_selector ) {
+            native.gear_selector = *source.gear_selector;
+        }
         if( source.color_palette_set ) {
             native.color_palette = vpalette_id( source.color_palette );
         }
@@ -4617,6 +4655,7 @@ void world_content_transaction::impl::apply_vehicle()
             native_part.part = vpart_id( part.part );
             native_part.variant = part.variant;
             native_part.with_ammo = part.with_ammo;
+            native_part.direction = part.direction;
             for( const std::string &ammo : part.ammo_types ) {
                 native_part.ammo_types.emplace( ammo );
             }
@@ -4640,7 +4679,7 @@ void world_content_transaction::impl::apply_vehicle()
             if( !exact ) {
                 return true;
             }
-            if( existing.with_ammo != requested.with_ammo ||
+            if( existing.direction != requested.direction || existing.with_ammo != requested.with_ammo ||
                 existing.ammo_qty != requested.ammo_quantity ||
                 existing.fuel != itype_id( requested.fuel ) ||
                 existing.ammo_types.size() != requested.ammo_types.size() ||
@@ -4673,6 +4712,7 @@ void world_content_transaction::impl::apply_vehicle()
                 native_part.part = vpart_id( part.part );
                 native_part.variant = part.variant;
                 native_part.with_ammo = part.with_ammo;
+                native_part.direction = part.direction;
                 for( const std::string &ammo : part.ammo_types ) {
                     native_part.ammo_types.emplace( ammo );
                 }

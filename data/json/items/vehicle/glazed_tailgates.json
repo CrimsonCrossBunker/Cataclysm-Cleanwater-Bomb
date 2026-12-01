@@ -1,0 +1,34 @@
+[
+  {
+    "id": "door_trunk_glass",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "glazed tailgate"
+    },
+    "description": "A rear luggage-compartment door with a fixed glass window.",
+    "looks_like": "glass_sheet",
+    "material": [
+      "steel",
+      "glass"
+    ],
+    "weight": "12 kg",
+    "volume": "20 L"
+  },
+  {
+    "id": "hddoor_trunk_glass",
+    "copy-from": "road_transmission",
+    "type": "ITEM",
+    "name": {
+      "str": "heavy-duty glazed tailgate"
+    },
+    "description": "A rear luggage-compartment door with a fixed glass window.",
+    "looks_like": "glass_sheet",
+    "material": [
+      "steel",
+      "glass"
+    ],
+    "weight": "20 kg",
+    "volume": "20 L"
+  }
+]

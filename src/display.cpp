@@ -1052,6 +1052,9 @@ std::pair<std::string, nc_color> display::vehicle_cruise_text_color( const Chara
             }
             vel_text += string_format( " %s%s %d rpm", veh->transmission().type, gear, rpm );
         }
+        if( veh->tags.count( "DRIVELINE_REQUIRED" ) ) {
+            vel_text += " " + veh->drive_layout();
+        }
 
         const float strain = veh->strain( here );
         if( strain <= 0 ) {

@@ -90,13 +90,16 @@ std::vector<vehicle_part_sprite> vehicle::get_subtile_sprites( const tripoint_re
         entry.id = info.id;
         entry.subtile = vp.open && info.has_flag( VPFLAG_OPENABLE ) ? open_ :
                         vp.is_broken() ? broken : 0;
-        entry.rotation = angle_to_dir4( face.dir() - 270_degrees );
+        const units::angle orientation = info.has_flag( "SELECTABLE_ORIENTATION" ) ?
+                                         vp.direction : 0_degrees;
+        entry.rotation = angle_to_dir4( face.dir() - 270_degrees + orientation );
         entry.z_order = info.has_flag( VPFLAG_LIGHT ) ? std::max( info.location->z_order, 6 ) :
                         info.location->z_order;
-        entry.exact_angle_deg = to_degrees( face.dir() - 270_degrees );
+        entry.exact_angle_deg = to_degrees( face.dir() - 270_degrees + orientation );
         entry.offset_x = vp.world_offset[0].x - vp.precalc[0].x();
         entry.offset_y = vp.world_offset[0].y - vp.precalc[0].y();
-        const point size = effective_sub_size( vp );
+        const point size = info.has_flag( "SELECTABLE_ORIENTATION" ) ? info.sub_size :
+                           effective_sub_size( vp );
         entry.scale_x = visual_scale( size.y );
         entry.scale_y = visual_scale( size.x );
         if( info.location == vpart_location_engine_block ) {

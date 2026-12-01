@@ -457,7 +457,12 @@ std::optional<time_duration> validate_vehicle_work( Character &who, map &here, v
                                          *selection.direction < 0 || *selection.direction >= 360 ||
                                          !( info.has_flag( VPFLAG_CONE_LIGHT ) ||
                                             info.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ||
-                                            info.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) ) ) {
+                                            info.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ||
+                                            info.has_flag( "SELECTABLE_ORIENTATION" ) ) ) ) {
+                return std::nullopt;
+            }
+            if( info.has_flag( "SELECTABLE_ORIENTATION" ) &&
+                ( !selection.direction || ( *selection.direction != 0 && *selection.direction != 90 ) ) ) {
                 return std::nullopt;
             }
             requirements = info.install_requirements();
@@ -557,6 +562,16 @@ units::angle query_vehicle_part_direction( map &here, const vehicle &target, con
 units::angle query_vehicle_part_direction( map &here, const tripoint_bub_ms &position,
         const vpart_info &info, units::angle facing )
 {
+    if( info.has_flag( "SELECTABLE_ORIENTATION" ) ) {
+        uilist orientation;
+        orientation.text = _( "Select installation orientation" );
+        orientation.addentry( 0, true, 'l', _( "Longitudinal (front to rear)" ) );
+        orientation.addentry( 1, true, 't', _( "Transverse (side to side)" ) );
+        do {
+            orientation.query();
+        } while( orientation.ret < 0 );
+        return orientation.ret == 1 ? 90_degrees : 0_degrees;
+    }
     avatar &player_character = get_avatar();
     // Stash offset and set it to the location of the part so look_around will
     // start there.
@@ -2186,9 +2201,9 @@ void veh_interact::calc_overview( map &here )
     units::power epower = veh->net_battery_charge_rate( here, /* include_reactors = */ true );
     overview_headers["1_ENGINE"] = [this, &here]( const catacurses::window & w, int y ) {
         trim_and_print( w, point( 1, y ), getmaxx( w ) - 2, c_light_gray,
-                        string_format( _( "Engines: %sSafe %4d kW</color> %sMax %4d kW</color>" ),
-                                       health_color( true ), units::to_kilowatt( veh->total_power( here, true, true ) ),
-                                       health_color( false ), units::to_kilowatt( veh->total_power( here ) ) ) );
+                        string_format( _( "Power: %sShaft %4d kW</color> %sWheels %4d kW</color>" ),
+                                       health_color( true ), units::to_kilowatt( veh->total_power( here ) ),
+                                       health_color( false ), units::to_kilowatt( veh->wheel_power( here ) ) ) );
         right_print( w, y, 1, c_light_gray, _( "Fuel     Use" ) );
     };
     overview_headers["2_TANK"] = []( const catacurses::window & w, int y ) {

@@ -68,6 +68,7 @@
     "hardness": 44
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "diesel_engine_i6",
     "copy-from": "diesel_engine",
     "type": "vehicle_part",
@@ -104,6 +105,7 @@
     "hardness": 46
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "diesel_engine_inline4",
     "copy-from": "diesel_engine",
     "type": "vehicle_part",
@@ -140,6 +142,7 @@
     "hardness": 42
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "diesel_engine_inline1",
     "copy-from": "diesel_engine",
     "durability": 300,
@@ -175,6 +178,7 @@
     "hardness": 36
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "diesel_engine_v6",
     "copy-from": "diesel_engine",
     "type": "vehicle_part",
@@ -211,6 +215,7 @@
     "hardness": 44
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "diesel_engine_v8",
     "copy-from": "diesel_engine",
     "type": "vehicle_part",
@@ -247,6 +252,7 @@
     "hardness": 48
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_1cyl",
     "copy-from": "gasoline_engine",
     "type": "vehicle_part",
@@ -283,6 +289,7 @@
     "hardness": 28
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_1cyl_large",
     "copy-from": "gasoline_engine",
     "type": "vehicle_part",
@@ -319,6 +326,7 @@
     "hardness": 32
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_1cyl_med",
     "copy-from": "engine_1cyl_large",
     "type": "vehicle_part",
@@ -329,6 +337,7 @@
     "hardness": 28
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_1cyl_diesel_large",
     "type": "vehicle_part",
     "copy-from": "diesel_engine",
@@ -365,6 +374,7 @@
     "hardness": 34
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_1cyl_small",
     "copy-from": "gasoline_engine",
     "type": "vehicle_part",
@@ -431,6 +441,7 @@
     "hardness": 34
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_inline4",
     "copy-from": "gasoline_engine",
     "type": "vehicle_part",
@@ -467,6 +478,7 @@
     "hardness": 36
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_v12",
     "copy-from": "gasoline_engine",
     "type": "vehicle_part",
@@ -503,6 +515,7 @@
     "hardness": 46
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "diesel_engine_v12",
     "copy-from": "diesel_engine",
     "type": "vehicle_part",
@@ -539,6 +552,7 @@
     "hardness": 54
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_v6",
     "copy-from": "gasoline_engine",
     "type": "vehicle_part",
@@ -575,6 +589,7 @@
     "hardness": 38
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_v8",
     "copy-from": "gasoline_engine",
     "type": "vehicle_part",
@@ -611,6 +626,7 @@
     "hardness": 42
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_vtwin",
     "copy-from": "gasoline_engine",
     "type": "vehicle_part",

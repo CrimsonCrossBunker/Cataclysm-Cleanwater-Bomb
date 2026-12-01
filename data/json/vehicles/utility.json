@@ -61,6 +61,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "excavator",
     "color_palette": "construction_standard",
     "type": "vehicle",
@@ -125,6 +128,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "road_roller",
     "color_palette": "construction_standard",
     "type": "vehicle",
@@ -230,6 +236,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "forklift_diesel",
     "color_palette": "construction_standard",
     "type": "vehicle",
@@ -285,6 +294,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "trencher",
     "color_palette": "construction_standard",
     "type": "vehicle",

@@ -5114,6 +5114,7 @@ local VehiclePartDefinition = {}
 ---@field y integer Mount y coordinate.
 ---@field part string Vehicle-part id resolved after global finalization, including native auto-generated turrets.
 ---@field variant? string Vehicle-part variant id.
+---@field direction? number Part-relative orientation in degrees [0,360); selectable engines use 0 or 90.
 ---@field with_ammo? integer Ammo fill percentage.
 ---@field ammo_types? string[] Allowed ammo item ids.
 ---@field ammo_quantity? integer[] Two-element ammo quantity interval.
@@ -5141,6 +5142,9 @@ local VehiclePartDefinition = {}
 ---@field copy_from? string Existing or same-transaction vehicle id used as the patch base.
 ---@field name? string|LocalizedText Player-facing vehicle name; plural text is rejected. Omitted names inherit from copy_from or default to id.
 ---@field color_palette? string Existing vehicle-color-palette id.
+---@field drive_layout? "FWD"|"RWD"|"AWD"|"" Populate physical driveline components; empty clears an inherited profile.
+---@field engine_orientation? "longitudinal"|"transverse"|"" Prototype engine orientation; empty preserves explicit part directions.
+---@field gear_selector? "floor"|"column"|"" Populate a selector at the controls; empty uses floor.
 ---@field parts VehiclePartPlacementOptions[]
 ---@field items? VehicleItemPlacementOptions[]
 ---@field zones? VehicleZonePlacementOptions[]
@@ -9623,6 +9627,7 @@ function CcbPlatformPresentation.notice_top(message) end
 ---@field mount table<string, integer> Stable mount coordinates for diagnostics.
 ---@field position TripointCoord Current absolute map-square position.
 ---@field variant string
+---@field direction_degrees number Part-relative orientation, in degrees.
 ---@field hp integer
 ---@field durability integer
 ---@field damage_percent number
@@ -9631,7 +9636,7 @@ function CcbPlatformPresentation.notice_top(message) end
 ---@field enabled boolean
 ---@field removed boolean
 ---@field fake boolean
----@field engine? table<string, any> Detached engine metadata, current rpm and optional typical_acceleration benchmark.
+---@field engine? table<string, any> Detached engine metadata including rated_shaft_power_watts, current rpm and optional typical_acceleration benchmark.
 ---@field transmission? VehiclePartTransmissionOptions Detached gearbox ratios and type.
 ---@field features table<string, boolean>
 ---@field ammo? table<string, any>
@@ -9654,7 +9659,7 @@ function CcbPlatformPresentation.notice_top(message) end
 ---@field parts integer Current part count; part identity is exposed only by `vehicles.parts`.
 ---@field real_parts integer
 ---@field state table<string, any> Detached vehicle state.
----@field motion table<string, any> Detached motion state including transmission_gear (0 neutral), transmission_type and engine_load (0..1).
+---@field motion table<string, any> Detached motion state including gear/load, drive_layout, shaft_power_watts, wheel_power_watts and combined driveline_efficiency.
 ---@field lift table<string, any> Detached lift state.
 
 ---@class CcbVehicleSpawnOptions

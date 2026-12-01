@@ -220,3 +220,159 @@ the calibration used for the numeric benchmark; estimates remain explicitly labe
 | `engine_v8_40tt_road` | 2020 Cayenne GTS (without Sport Plus) | 2145 | 4.8 | [Source](https://newsroom.porsche.com/dam/jcr%3Aa526deab-5048-473d-9f6f-719be709a0ec/2020.06.03_PORSCHE_Infografik_Cayenne_GTS_EN_v3.pdf) |
 | `engine_v12_60_road` | Enzo Ferrari (kerb weight, not dry weight) | 1365 | 3.65 | [Source](https://asset.moto.it/pricelist/auto/1e6b33b4f088ba89c0909cb1bb4107d1/brochure-enzo-1.pdf) |
 | `engine_h4_16_air_road` | 1971 1302 S (stock 50 PS calibration) | 870 | 19.5 | [Source](https://www.autoweek.nl/autotests/artikel/volkswagen-1302-s-1971-door-nostalgie-blijft-er-markt-voor-maar-was-toen-al-gedateerd/) |
+
+
+## Physical drivelines, installation orientation and power accounting
+
+Engine `power` is rated **engine/motor shaft output before gearbox and driveline
+losses**. Keep manufacturer engine ratings in this field; do not pre-convert them
+to wheel power. Net engine ratings already include the auxiliaries specified by
+the rating procedure. Do not subtract an arbitrary second engine-output fraction.
+The vehicle overview displays available shaft and wheel output separately.
+
+For configured road vehicles:
+
+```text
+available shaft power = sum of the native condition/fuel-adjusted engine outputs
+available wheel power = shaft power * gearbox efficiency * driveline efficiency
+wheel force = RPM-dependent shaft torque * reduction / tyre radius
+              * gearbox efficiency * driveline efficiency * shift engagement
+```
+
+The legacy multi-engine power haircut does not additionally apply to road
+transmissions or physical drivelines. The differential contributes 0.97 efficiency;
+a working propeller shaft contributes 0.98 and a working transfer case 0.97.
+These are representative game constants, not measured losses for each production
+car. AWD adds actual component mass and a small mechanical loss; it does not
+multiply engine output. Maximum and sustained road-speed calculations consume the
+same available wheel-power calculation. Gear/RPM limits, air/rolling resistance,
+altitude, vehicle condition and installed accessories still matter. A benchmark
+acceleration or real maximum speed does not override the physical calculation.
+Matching a particular real car also requires its gearing, tyres, mass and aero.
+
+`vehicle` JSON and Platform `content.Vehicle(options)` accept:
+
+| Field | Values and behavior |
+| --- | --- |
+| `drive_layout` | `FWD`, `RWD`, `AWD`; expand into real installable driveline parts during prototype finalization. Empty disables inherited automatic configuration. |
+| `engine_orientation` | `longitudinal`, `transverse`; applies to tagged engines. Empty preserves explicit part directions. |
+| `gear_selector` | `floor`, `column`; places the selected shifter at the controls. Empty defaults to floor when configuring a driveline. |
+
+Omitted fields inherit a copied prototype. Shorthand configuration only operates
+on wheeled, powered land vehicles, after ordinary parts and replacements load.
+The resulting physical parts are included before the target curb-mass ballast is
+calculated. Exports contain the installed parts and their directions, not a second
+automatic configuration instruction. Prototype configuration affects newly spawned
+vehicles; it does not rebuild vehicles already in a save.
+
+`axle_differential` includes both half-shafts. Install it on a frame on the same
+fore-aft mount line as the axle's wheels, on the bottom deck. The nearest axle to
+a power unit is local. A remote powered axle needs a `drive_shaft`; driving several
+axles or taking remote drive from a transverse engine also needs `transfer_case`.
+Separate local front/rear motors can drive their own axles without inventing a
+propeller shaft. Removing or breaking the relevant parts removes that drive path.
+Installing any physical driveline component records `DRIVELINE_REQUIRED` in the
+existing saved vehicle tags: stripping all of them never restores implicit drive.
+Old saves/mod vehicles without this tag keep their previous implicit wheel drive.
+
+A floor `gear_shifter` or `gear_shifter_column` must be mounted at working controls.
+Without an available selector, manual and automatic gear changes stop; the current
+engaged gear remains. Older saved cars may need a selector installed. `-` and `=`
+retain their existing manual shift bindings. Column mounting changes the component
+and appearance, not the underlying shifting rules.
+
+`SELECTABLE_ORIENTATION` opts a vehicle part into an installation choice:
+longitudinal (0 degrees) or transverse (90 degrees), relative to the vehicle.
+Rectangular `sub_size` footprints rotate with this choice; the existing part sizes
+are retained. Live, remembered and workshop sprites use the same orientation.
+Per-part prototype objects accept `direction` in finite `[0,360)` degrees; tagged
+engines normally use 0/90. Save/load and prototype export preserve it. The native
+multiplayer work validator accepts only the two installation choices for tagged
+parts. Lua `VehiclePartPlacementOptions.direction` has the same angle convention.
+
+Detached vehicle motion snapshots expose `drive_layout` (`FWD`, `RWD`, `AWD` or
+`disconnected`), `shaft_power_watts`, `wheel_power_watts` and
+`driveline_efficiency` (combined gearbox and driveline efficiency). These are
+available-power values, not instantaneous throttle power; a disconnected required
+driveline or missing/broken required gearbox has zero available wheel power.
+Part snapshots expose `direction_degrees`; engine snapshots expose
+`rated_shaft_power_watts`, the unchanged rated metadata before condition or losses.
+
+Launch grip uses actual center of mass, wheelbase, driven axle loading and a
+representative 0.55 m center-of-gravity height. Acceleration transfers load rearward:
+FWD loses driven-axle grip, RWD gains it, AWD can use both axles. FWD shares front
+traction with steering; RWD is more susceptible to rear slip while accelerating
+through a low-grip turn. This is an approximation within the existing vehicle
+handling model, not independent tyre slip/temperature/suspension simulation.
+
+### Glazed tailgates, frunks and artist interfaces
+
+`door_trunk_glass` and `hddoor_trunk_glass` inherit trunk-door footprints, opening,
+locks and collision movement. SUVs, wagons and shooting brakes use them. They add
+`WINDOW`/`WINDSHIELD` so the closed rear glass participates in projectile damage.
+They are whole doors, not separately wound-down cabin windows. Frunks retain
+hood-shaped geometry and cargo/locking behavior, but no longer inherit the
+`ENGINE_HOOD` exception that prevented normal bump-opening.
+
+| Stable item / part ID | Item fallback | Vehicle-part fallback |
+| --- | --- | --- |
+| `door_trunk_glass`, `hddoor_trunk_glass` | `glass_sheet` | `hatchback_trunk` |
+| `gear_shifter`, `gear_shifter_column` | `vehicle_controls` | `controls` |
+| `axle_differential` | `wheel_mount_medium` | `wheel_mount_medium` |
+| `drive_shaft` | `muffler` | `muffler` |
+| `transfer_case` | `alternator_car` | `alternator_car` |
+
+Use ordinary item tile IDs and `vp_<part_id>` vehicle tiles. Glazed tailgates use
+the standard open/broken subtile mechanism and inherited variants; artists can
+supply closed/open/broken images for both IDs without changing code. No new file
+naming rule is required. Engine tiles continue to use their existing IDs/variants
+and rotate relative to the chassis; do not bake the vehicle heading into the art.
+
+### Prototype research and approximations
+
+Recognizable families guide configuration; a generic body is not claimed to be an
+exact production model. Examples: transverse FWD mainstream compacts/hatchbacks
+and minivans, longitudinal RWD front-engine sports cars and older large sedans,
+longitudinal boxer AWD variants, and AWD off-road/military vehicles. Rear-engine
+microcars retain rear drive; local front/rear electric motors retain their layout.
+The manufacturer sources below support these layout choices; generic vehicles and
+handling coefficients remain game approximations.
+
+- [Honda Civic specifications](https://www.honda.ca/content/det/H/media_gallery_root/LIVE/2015/pdf/civic_sedan_specs_en.pdf).
+- [Volkswagen Golf/GTI technical specifications, page 27](https://www.volkswagen.com.au/idhub/content/dam/onehub_pkw/importers/au/pdfs/showroom-brochures-live/golf/MY24_Golf_Full_Brochure.pdf).
+- [Honda Odyssey specifications](https://hondanews.com/en-US/honda-automobiles/releases/2024-honda-odyssey-specs).
+- [Ford Mustang technical specifications](https://www.fromtheroad.ford.com/content/dam/fordmediasite/us/en/library/2025/specs/2025_Mustang_Technical_Specs.pdf).
+- [Nissan 370Z press kit](https://usa.nissannews.com/en-US/releases/us-2020-nissan-370z-coupe-press-kit).
+- [Subaru Symmetrical AWD architecture](https://subaru-global.fellowroom.jp/technology/performance/drivetrain_awd.html).
+- [Toyota 4Runner capability](https://pressroom.toyota.com/2024-toyota-4runner-rugged-capability/).
+- [Ford Crown Victoria owner guide, column gearshift](https://www.fordservicecontent.com/Ford_Content/catalog/owner_guides/97croog1e.pdf).
+- [CARB: rated net flywheel horsepower](https://ww2.arb.ca.gov/sites/default/files/classic/msprog/ordiesel/faq/determinehpfaq.pdf).
+
+### North America sunken-helicopter mission
+
+The Old Guard representative's deep-water wreck lookup on the North America atlas
+is bounded to existing overmaps within 180 overmap tiles. It can reuse a wreck or
+place the original deep wreck into suitable already-generated lake terrain. Mission
+acceptance no longer synchronously generates surrounding atlas regions in search
+of a rare sufficiently deep lake. If none is available, the mission fails promptly
+with a message to explore a lake and retry; the representative charges nothing.
+The change does not flatten terrain, create a fake lake, or convert the wreck into
+a land/shallow-water mission. Other mission searches retain their existing rules.
+
+### Suggested manual acceptance
+
+1. Spawn a wagon/SUV: bump-open and close its glazed tailgate, check locks and
+   rear-window projectile damage. Bump-open each frunk family and check cargo access.
+2. Check a FWD compact, RWD sports car, AWD SUV and rear-engine microcar. Remove
+   selectors and attempt manual/automatic shifts; reinstall floor/column variants.
+3. Convert a front-engine RWD car to FWD/AWD by changing differentials and installing
+   the shaft/transfer components required by the route. Break/remove each component;
+   verify driven layout and traction change instead of regaining legacy implicit drive.
+4. Install a tagged rectangular engine both ways; check actual footprint, workshop,
+   rotated/remembered sprites, save/reload and host-validated installation.
+5. Compare shaft and wheel power with each layout. Compare launch traction and corner
+   behavior under matched tyres/mass, then acceleration and top speed with actual
+   gearing/aero. Reference acceleration is metadata, not a forced result.
+6. Accept the Old Guard sunken-helicopter mission with and without a suitable deep
+   lake in generated atlas regions. Check responsiveness, success target and charge,
+   or failure message/no charge followed by a successful retry after exploration.

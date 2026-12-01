@@ -1,5 +1,8 @@
 [
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_sedan_i4_15t",
     "copy-from": "car_sedan",
     "type": "vehicle",
@@ -8,6 +11,9 @@
     "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_15t_road" }, { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" } ]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_h4_20t",
     "copy-from": "car_sedan",
     "type": "vehicle",
@@ -16,14 +22,20 @@
     "replace_parts": [ { "from": "engine_inline4", "to": "engine_h4_20t_road" }, { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" } ]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "suv_h4_24t",
     "copy-from": "suv",
     "type": "vehicle",
     "name": "2.4 L Turbo SUV",
     "curb_mass": "2180 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_h4_24t_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_cvt_heavy" } ]
+    "replace_parts": [{"from": "engine_v6", "to": "engine_h4_24t_road"}, {"from": "transmission_us_at6", "to": "transmission_jp_cvt_heavy"}, {"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_sedan_i4_25",
     "copy-from": "car_sedan",
     "type": "vehicle",
@@ -32,6 +44,9 @@
     "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_25_road" }, { "from": "transmission_jp_at4", "to": "transmission_jp_at8" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_sports_v6_v6_25",
     "copy-from": "car_coupe_sports_v6",
     "type": "vehicle",
@@ -40,6 +55,9 @@
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_25_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_at6" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_sports_v12_i6_30tt",
     "copy-from": "car_coupe_sports_v12",
     "type": "vehicle",
@@ -48,14 +66,20 @@
     "replace_parts": [ { "from": "engine_v12", "to": "engine_i6_30tt_road" }, { "from": "transmission_it_amt6", "to": "transmission_jp_mt6" } ]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "suv_v6_35",
     "copy-from": "suv",
     "type": "vehicle",
     "name": "3.5 L V6 SUV",
     "curb_mass": "2180 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_at8" } ]
+    "replace_parts": [{"from": "engine_v6", "to": "engine_v6_35_road"}, {"from": "transmission_us_at6", "to": "transmission_jp_at8"}, {"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_sports_v6_v6_37",
     "copy-from": "car_coupe_sports_v6",
     "type": "vehicle",
@@ -64,6 +88,9 @@
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_37_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_mt6" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_v8_v8_50",
     "copy-from": "car_sedan_v8",
     "type": "vehicle",
@@ -72,6 +99,9 @@
     "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_50_road" }, { "from": "tank", "to": "tank_large" }, { "from": "transmission_us_at6", "to": "transmission_jp_at8" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_sports_v6_v6_35",
     "copy-from": "car_sedan_sports_v6",
     "type": "vehicle",
@@ -80,6 +110,9 @@
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_at8" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_sports_v6_v6_37",
     "copy-from": "car_sedan_sports_v6",
     "type": "vehicle",
@@ -88,6 +121,9 @@
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_37_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_mt6" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_luxury_v6_v6_25",
     "copy-from": "car_sedan_luxury_v6",
     "type": "vehicle",
@@ -96,6 +132,9 @@
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_25_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_at6" } ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_hatch_i4_15t",
     "copy-from": "car_hatch",
     "type": "vehicle",
@@ -104,6 +143,9 @@
     "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_15t_road" }, { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" } ]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_hatch_h4_20t",
     "copy-from": "car_hatch",
     "type": "vehicle",
@@ -112,6 +154,9 @@
     "replace_parts": [ { "from": "engine_inline4", "to": "engine_h4_20t_road" }, { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" } ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_coupe_i4_25",
     "copy-from": "car_coupe",
     "type": "vehicle",
@@ -120,6 +165,9 @@
     "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_25_road" }, { "from": "transmission_jp_at4", "to": "transmission_jp_at8" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sports_v6_37",
     "copy-from": "car_sports",
     "type": "vehicle",
@@ -128,6 +176,9 @@
     "replace_parts": [ { "from": "engine_v12", "to": "engine_v6_37_road" }, { "from": "transmission_it_amt6", "to": "transmission_jp_mt6" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_shootingbrake_v8_i6_30tt",
     "copy-from": "car_shootingbrake_v8",
     "type": "vehicle",
@@ -136,6 +187,9 @@
     "replace_parts": [ { "from": "engine_v8", "to": "engine_i6_30tt_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_mt6" } ]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_shootingbrake_long_v8_h4_24t",
     "copy-from": "car_shootingbrake_long_v8",
     "type": "vehicle",
@@ -144,6 +198,9 @@
     "replace_parts": [ { "from": "engine_v8", "to": "engine_h4_24t_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_cvt_heavy" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "4seat_pickup_v6_35",
     "copy-from": "4seat_pickup",
     "type": "vehicle",
@@ -152,6 +209,9 @@
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_at8" } ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_hatch_i4_20t",
     "copy-from": "car_hatch",
     "type": "vehicle",
@@ -160,6 +220,9 @@
     "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_20t_road" }, { "from": "transmission_jp_at4", "to": "transmission_de_dct7" } ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_hatch_i4_20td",
     "copy-from": "car_hatch_diesel",
     "type": "vehicle",
@@ -168,6 +231,9 @@
     "replace_parts": [ { "from": "diesel_engine_inline4", "to": "engine_i4_20td_road" }, { "from": "transmission_de_at6", "to": "transmission_de_at8" } ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_sedan_i4_20t",
     "copy-from": "car_sedan",
     "type": "vehicle",
@@ -176,6 +242,9 @@
     "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_20t_road" }, { "from": "transmission_jp_at4", "to": "transmission_de_dct7" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_i4_23t",
     "copy-from": "car_sedan",
     "type": "vehicle",
@@ -184,6 +253,9 @@
     "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_23t_road" }, { "from": "transmission_jp_at4", "to": "transmission_us_at10" } ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_sedan_i4_20td",
     "copy-from": "car_sedan_diesel_i4",
     "type": "vehicle",
@@ -192,6 +264,9 @@
     "replace_parts": [ { "from": "diesel_engine_inline4", "to": "engine_i4_20td_road" }, { "from": "transmission_de_at6", "to": "transmission_de_at8" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_i6_30t",
     "copy-from": "car_sedan_sports_v6",
     "type": "vehicle",
@@ -200,6 +275,9 @@
     "replace_parts": [ { "from": "engine_v6", "to": "engine_i6_30t_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_i6_30td",
     "copy-from": "car_sedan_diesel_v6",
     "type": "vehicle",
@@ -208,6 +286,9 @@
     "replace_parts": [ { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_v8_46",
     "copy-from": "car_sedan_v8",
     "type": "vehicle",
@@ -216,6 +297,9 @@
     "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_46_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at4" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_luxury_v8_40tt",
     "copy-from": "car_sedan_luxury_v6",
     "type": "vehicle",
@@ -224,6 +308,9 @@
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_40tt_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_luxury_i6_30td",
     "copy-from": "car_town_diesel",
     "type": "vehicle",
@@ -232,6 +319,9 @@
     "replace_parts": [ { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_i4_23t",
     "copy-from": "car_coupe",
     "type": "vehicle",
@@ -240,6 +330,9 @@
     "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_23t_road" }, { "from": "transmission_jp_at4", "to": "transmission_us_at10" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_v8_62_ohv",
     "copy-from": "car_coupe_muscle",
     "type": "vehicle",
@@ -248,6 +341,9 @@
     "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_62_ohv_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at8" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_v8_62sc",
     "copy-from": "car_coupe_muscle",
     "type": "vehicle",
@@ -256,6 +352,9 @@
     "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_62sc_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at8" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sports_i6_30t",
     "copy-from": "car_sports",
     "type": "vehicle",
@@ -264,6 +363,9 @@
     "replace_parts": [ { "from": "engine_v12", "to": "engine_i6_30t_road" }, { "from": "transmission_it_amt6", "to": "transmission_de_at8" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sports_v8_62_ohv",
     "copy-from": "car_sports",
     "type": "vehicle",
@@ -272,6 +374,9 @@
     "replace_parts": [ { "from": "engine_v12", "to": "engine_v8_62_ohv_road" }, { "from": "transmission_it_amt6", "to": "transmission_us_at8" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sports_v8_62sc",
     "copy-from": "car_sports",
     "type": "vehicle",
@@ -280,38 +385,53 @@
     "replace_parts": [ { "from": "engine_v12", "to": "engine_v8_62sc_road" }, { "from": "transmission_it_amt6", "to": "transmission_us_at8" } ]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "suv_v6_35tt",
     "copy-from": "suv",
     "type": "vehicle",
     "name": "3.5 L Twin-Turbo V6 SUV",
     "curb_mass": "2600 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35tt_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at10" } ]
+    "replace_parts": [{"from": "engine_v6", "to": "engine_v6_35tt_road"}, {"from": "transmission_us_at6", "to": "transmission_us_at10"}, {"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "suv_v8_40tt",
     "copy-from": "suv",
     "type": "vehicle",
     "name": "4.0 L Twin-Turbo V8 SUV",
     "curb_mass": "2220 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_40tt_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
+    "replace_parts": [{"from": "engine_v6", "to": "engine_v8_40tt_road"}, {"from": "transmission_us_at6", "to": "transmission_de_at8"}, {"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "suv_i6_30td",
     "copy-from": "4x4_car_diesel",
     "type": "vehicle",
     "name": "3.0 L Turbo Diesel I6 SUV",
     "curb_mass": "2350 kg",
-    "replace_parts": [ { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
+    "replace_parts": [{"from": "diesel_engine_v6", "to": "engine_i6_30td_road"}, {"from": "transmission_us_at6", "to": "transmission_de_at8"}, {"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "suv_v8_62_ohv",
     "copy-from": "suv",
     "type": "vehicle",
     "name": "6.2 L OHV V8 SUV",
     "curb_mass": "2650 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_62_ohv_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at8" } ]
+    "replace_parts": [{"from": "engine_v6", "to": "engine_v8_62_ohv_road"}, {"from": "transmission_us_at6", "to": "transmission_us_at8"}, {"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_i4_20t",
     "copy-from": "car",
     "type": "vehicle",
@@ -320,6 +440,9 @@
     "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_20t_road" }, { "from": "transmission_jp_at4", "to": "transmission_de_dct7" } ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_i4_20td",
     "copy-from": "car_diesel",
     "type": "vehicle",
@@ -328,6 +451,9 @@
     "replace_parts": [ { "from": "diesel_engine_inline4", "to": "engine_i4_20td_road" }, { "from": "transmission_de_at6", "to": "transmission_de_at8" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_town_v8_46",
     "copy-from": "car_town",
     "type": "vehicle",
@@ -336,6 +462,9 @@
     "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_46_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at4" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_shootingbrake_i6_30t",
     "copy-from": "car_shootingbrake_v8",
     "type": "vehicle",
@@ -344,6 +473,9 @@
     "replace_parts": [ { "from": "engine_v8", "to": "engine_i6_30t_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_shootingbrake_v8_40tt",
     "copy-from": "car_shootingbrake_v8",
     "type": "vehicle",
@@ -352,6 +484,9 @@
     "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_40tt_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "pickup_v6_35tt",
     "copy-from": "pickup",
     "type": "vehicle",
@@ -360,6 +495,9 @@
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35tt_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at10" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "pickup_v8_62_ohv",
     "copy-from": "pickup",
     "type": "vehicle",
@@ -368,6 +506,9 @@
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_62_ohv_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at8" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "4seat_pickup_v6_35tt",
     "copy-from": "4seat_pickup",
     "type": "vehicle",
@@ -376,6 +517,9 @@
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35tt_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at10" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "4seat_pickup_v8_62_ohv",
     "copy-from": "4seat_pickup",
     "type": "vehicle",
@@ -384,6 +528,9 @@
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_62_ohv_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at8" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_super_v12_60",
     "copy-from": "car_super_v12",
     "type": "vehicle",

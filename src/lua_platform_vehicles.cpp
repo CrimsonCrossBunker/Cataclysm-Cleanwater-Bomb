@@ -401,6 +401,11 @@ sol::table snapshot_motion(
     result["transmission_gear"] = entry.transmission_gear;
     result["transmission_type"] = entry.transmission().type;
     result["engine_load"] = entry.engine_load;
+    result["drive_layout"] = entry.drive_layout();
+    result["shaft_power_watts"] = units::to_watt( entry.total_power( here ) );
+    result["wheel_power_watts"] = units::to_watt( entry.wheel_power( here ) );
+    result["driveline_efficiency"] = entry.driveline_efficiency() *
+                                     ( entry.uses_road_transmission() ? entry.transmission().efficiency : 1.0 );
     result["moving"] = entry.is_moving();
     result["skidding"] = entry.skidding;
     result["facing"] = script_unit_value::from(
@@ -674,6 +679,7 @@ sol::table snapshot_live_part(
             coords::scale::map_square,
             position.raw() );
     result["variant"] = part.variant;
+    result["direction_degrees"] = units::to_degrees( part.direction );
     result["hp"] = part.hp();
     result["durability"] =
         definition.durability;
@@ -706,6 +712,7 @@ sol::table snapshot_live_part(
     if( definition.engine_info ) {
         const vpslot_engine &spec = *definition.engine_info;
         sol::table engine = lua.create_table();
+        engine["rated_shaft_power_watts"] = units::to_watt( definition.power );
         engine["displacement_ml"] = spec.displacement_ml;
         engine["rated_rpm"] = spec.rated_rpm;
         engine["idle_rpm"] = spec.idle_rpm;

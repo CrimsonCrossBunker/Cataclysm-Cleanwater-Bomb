@@ -1,5 +1,8 @@
 [
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "hearse",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -82,6 +85,9 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_jp_at4" ] }]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "pickup_technical",
     "color_palette": "military_standard",
     "type": "vehicle",
@@ -392,6 +398,9 @@
     ]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "armored_car_xedra_vanguard",
     "type": "vehicle",
     "name": "Vanguard Pharmaceuticals Armored Car",

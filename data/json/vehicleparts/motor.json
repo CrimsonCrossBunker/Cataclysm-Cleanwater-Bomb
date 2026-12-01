@@ -16,6 +16,7 @@
     "variants": [ { "symbols": "*", "symbols_broken": "#" } ]
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_electric_tiny",
     "copy-from": "engine_motor",
     "type": "vehicle_part",
@@ -41,6 +42,7 @@
     "hardness": 24
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_electric_small",
     "copy-from": "engine_motor",
     "type": "vehicle_part",
@@ -70,6 +72,7 @@
     "hardness": 28
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_electric",
     "copy-from": "engine_motor",
     "type": "vehicle_part",
@@ -108,6 +111,7 @@
     "hardness": 34
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_electric_large",
     "copy-from": "engine_motor",
     "type": "vehicle_part",
@@ -146,6 +150,7 @@
     "hardness": 38
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_electric_enhanced",
     "copy-from": "engine_motor",
     "type": "vehicle_part",
@@ -184,6 +189,7 @@
     "hardness": 38
   },
   {
+    "extend": { "flags": [ "SELECTABLE_ORIENTATION" ] },
     "id": "engine_electric_super",
     "copy-from": "engine_motor",
     "type": "vehicle_part",

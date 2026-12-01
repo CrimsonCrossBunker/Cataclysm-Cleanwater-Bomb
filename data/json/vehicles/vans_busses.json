@@ -1,5 +1,8 @@
 [
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "armored_car",
     "color_palette": "military_standard",
     "type": "vehicle",
@@ -142,6 +145,9 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "cube_van",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -246,6 +252,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "fridge_van",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -351,6 +360,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "cube_van_cheap",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -448,6 +460,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "hippie_van",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -533,6 +548,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "van_full-size",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -628,6 +646,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "van_full-size_hybrid",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -724,6 +745,9 @@
     ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "van_mini",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -819,6 +843,9 @@
     ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "van_mini_hybrid",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -915,6 +942,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "van_cargo",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -998,6 +1028,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "van_camper",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -1093,6 +1126,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "van_motorhome",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -1197,6 +1233,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "icecream_truck",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -1307,6 +1346,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "food_truck_taco",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -1420,6 +1462,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "food_truck",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -1560,6 +1605,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "food_truck_delivery_mission",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -1699,6 +1747,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "lux_rv",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -1877,6 +1928,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "surv_rv",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -2112,6 +2166,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "meth_lab",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -2242,6 +2299,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "rv",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -2375,6 +2435,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "limousine",
     "color_palette": "limo_standard",
     "type": "vehicle",
@@ -2514,6 +2577,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "schoolbus",
     "color_palette": "bus_standard",
     "type": "vehicle",
@@ -2658,6 +2724,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "bus_prison",
     "color_palette": "police_standard",
     "type": "vehicle",
@@ -2851,6 +2920,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "bus",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -3036,6 +3108,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "bus_rack",
     "copy-from": "bus",
     "color_palette": "bus_standard",
@@ -3051,6 +3126,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "bus_tour",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -3237,6 +3315,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "security_van",
     "color_palette": "swat_standard",
     "type": "vehicle",
@@ -3393,6 +3474,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "wienermobile",
     "color_palette": "wienermobile_standard",
     "type": "vehicle",
@@ -3505,6 +3589,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "prisoner_van_1",
     "color_palette": "police_standard",
     "type": "vehicle",

@@ -1,5 +1,8 @@
 [
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "rv_double_decker",
     "copy-from": "rv",
     "type": "vehicle",

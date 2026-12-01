@@ -550,6 +550,19 @@ void vehicle::thrust( map &here, int thd, int z )
     if( uses_road_transmission() && transmission_gear == 0 && thrusting ) {
         return;
     }
+    if( thrusting && engine_on && tags.count( "DRIVELINE_REQUIRED" ) && driven_wheels().empty() ) {
+        if( operator_character ) {
+            operator_character->add_msg_if_player( m_warning,
+                                                   _( "The driveline is disconnected.  Check the axle differentials, propeller shaft and transfer case." ) );
+        }
+        cruise_velocity = 0;
+        return;
+    }
+    if( thrusting && engine_on && uses_road_transmission() && !has_gear_selector() &&
+        operator_character && calendar::once_every( 10_seconds ) ) {
+        operator_character->add_msg_if_player( m_warning,
+                                               _( "The gear selector is missing or broken; the transmission cannot change gear." ) );
+    }
 
     int accel = ( is_aircraft( here ) && ( z != 0 || is_flying )
                   ? rotor_acceleration( here, true, std::abs( velocity ) )

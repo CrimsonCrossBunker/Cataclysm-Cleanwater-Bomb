@@ -1,5 +1,8 @@
 [
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "FM_early_pickup",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -102,6 +105,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "traveler_van_motorhome",
     "color_palette": "car_standard",
     "type": "vehicle",

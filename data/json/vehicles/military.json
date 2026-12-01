@@ -1,5 +1,8 @@
 [
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "aapc-gl",
     "color_palette": "military_standard",
     "type": "vehicle",
@@ -171,6 +174,9 @@
     ]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "aapc-mg",
     "color_palette": "military_standard",
     "type": "vehicle",
@@ -341,6 +347,9 @@
     ]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "apc",
     "color_palette": "military_standard",
     "type": "vehicle",
@@ -495,6 +504,9 @@
     "items": [ { "y": -5, "x": 18, "chance": 2, "items": [ "id_military" ] } ]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "apc-gl",
     "color_palette": "military_standard",
     "type": "vehicle",
@@ -650,6 +662,9 @@
     "items": [ { "y": -5, "x": 18, "chance": 2, "items": [ "id_military" ] } ]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "humvee",
     "color_palette": "military_standard",
     "type": "vehicle",
@@ -774,6 +789,9 @@
     ]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "humvee_gl",
     "color_palette": "military_standard",
     "type": "vehicle",
@@ -897,6 +915,9 @@
     ]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "humvee_tow",
     "color_palette": "military_standard",
     "type": "vehicle",
@@ -1023,6 +1044,9 @@
     ]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "military_cargo_truck",
     "color_palette": "military_standard",
     "type": "vehicle",
@@ -1160,6 +1184,9 @@
     ]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "military_cargo_truck_b",
     "color_palette": "military_standard",
     "type": "vehicle",

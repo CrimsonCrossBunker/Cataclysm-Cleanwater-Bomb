@@ -1731,6 +1731,18 @@ bool vehicle::is_structural_part_removed() const
 
 ret_val<void> vehicle::can_mount( const tripoint_rel_ms &dp, const vpart_info &vpi ) const
 {
+    if( vpi.has_flag( "DRIVE_DIFFERENTIAL" ) &&
+        std::none_of( parts.begin(), parts.end(), [&]( const vehicle_part &wheel ) {
+        return !wheel.removed && !wheel.is_fake && !wheel.has_flag( vp_flag::carried_flag ) &&
+               wheel.info().has_flag( VPFLAG_WHEEL ) && wheel.mount.x() == dp.x() &&
+               wheel.mount_level == dp.z();
+    } ) ) {
+        return ret_val<void>::make_failure( _( "Mount the differential on the same axle line as the wheels." ) );
+    }
+    if( dp.z() != 0 && ( vpi.has_flag( "DRIVE_DIFFERENTIAL" ) ||
+                        vpi.has_flag( "DRIVE_SHAFT" ) || vpi.has_flag( "TRANSFER_CASE" ) ) ) {
+        return ret_val<void>::make_failure( _( "Driveline components must be mounted on the chassis deck." ) );
+    }
     if( vpi.transmission_info && transmission_part() >= 0 ) {
         return ret_val<void>::make_failure( _( "This vehicle already has a transmission." ) );
     }
@@ -2268,6 +2280,10 @@ int vehicle::install_part( map &here, const tripoint_rel_ms &dp, vehicle_part &&
     vehicle_part &vp_installed = parts.emplace_back( std::move( vp ) );
     if( vpi.transmission_info ) {
         tags.insert( "TRANSMISSION_REQUIRED" );
+    }
+    if( vpi.has_flag( "DRIVE_DIFFERENTIAL" ) || vpi.has_flag( "DRIVE_SHAFT" ) ||
+        vpi.has_flag( "TRANSFER_CASE" ) ) {
+        tags.insert( "DRIVELINE_REQUIRED" );
     }
     vp_installed.enabled = enable;
     vp_installed.mount = dp.xy();
@@ -4559,6 +4575,13 @@ point vehicle::effective_sub_size( const point_rel_ms &mount, const vpart_info &
 
 point vehicle::effective_sub_size( const vehicle_part &vp ) const
 {
+    if( vp.info().has_flag( "SELECTABLE_ORIENTATION" ) ) {
+        point size = vp.info().sub_size;
+        if( std::abs( units::sin( vp.direction ) ) > 0.5 ) {
+            std::swap( size.x, size.y );
+        }
+        return size;
+    }
     return effective_sub_size( vp.mount, vp.info(), vp.variant, vp.mount_level );
 }
 
@@ -6292,10 +6315,25 @@ units::power vehicle::total_power_at_altitude( map &here, bool fueled, bool safe
     }
     pwr = std::max( 0_W, pwr );
 
-    if( count > 1 ) {
+    if( count > 1 && !uses_road_transmission() && !tags.count( "DRIVELINE_REQUIRED" ) ) {
         pwr = pwr * 4 / ( 4 + count - 1 );
     }
     return pwr;
+}
+
+units::power vehicle::wheel_power( map &here, bool fueled, bool safe ) const
+{
+    if( tags.count( "DRIVELINE_REQUIRED" ) && driven_wheels().empty() ) {
+        return 0_W;
+    }
+    const int gearbox_part = transmission_part();
+    if( uses_road_transmission() &&
+        ( ( gearbox_part < 0 && tags.count( "TRANSMISSION_REQUIRED" ) ) ||
+          ( gearbox_part >= 0 && !parts[gearbox_part].is_available() ) ) ) {
+        return 0_W;
+    }
+    const double gearbox = uses_road_transmission() ? transmission().efficiency : 1.0;
+    return total_power( here, fueled, safe ) * gearbox * driveline_efficiency();
 }
 
 bool vehicle::is_moving() const
@@ -6355,11 +6393,252 @@ bool vehicle::uses_road_transmission() const
     return false;
 }
 
+bool vehicle::has_gear_selector() const
+{
+    return std::any_of( parts.begin(), parts.end(), []( const vehicle_part &p ) {
+        return !p.removed && !p.is_fake && !p.has_flag( vp_flag::carried_flag ) &&
+               p.is_available() && p.info().has_flag( "GEAR_SELECTOR" );
+    } );
+}
+
+void vehicle::configure_driveline( map &here, const std::string &layout,
+                                  const std::string &orientation, const std::string &selector )
+{
+    if( wheelcache.empty() || engines.empty() || is_watercraft() || is_aircraft( here ) ) {
+        return;
+    }
+    int front = std::numeric_limits<int>::min();
+    std::map<int, point_rel_ms> axles;
+    for( const int p : wheelcache ) {
+        const vehicle_part &wheel = parts[p];
+        front = std::max( front, wheel.mount.x() );
+        axles.emplace( wheel.mount.x(), wheel.mount );
+    }
+    const point_rel_ms power_mount = parts[engines.front()].mount;
+    std::set<int> local_axles;
+    for( const int engine : engines ) {
+        int local_axle = axles.begin()->first;
+        for( const auto &axle : axles ) {
+            if( std::abs( axle.first - parts[engine].mount.x() ) <
+                std::abs( local_axle - parts[engine].mount.x() ) ) {
+                local_axle = axle.first;
+            }
+        }
+        local_axles.insert( local_axle );
+    }
+    for( const int p : engines ) {
+        if( !orientation.empty() && parts[p].info().has_flag( "SELECTABLE_ORIENTATION" ) ) {
+            parts[p].direction = orientation == "transverse" ? 90_degrees : 0_degrees;
+        }
+    }
+    bool remote = false;
+    for( const auto &axle : axles ) {
+        const bool selected = axles.size() == 1 || layout == "AWD" ||
+                              ( layout == "FWD" && axle.first == front ) ||
+                              ( layout == "RWD" && axle.first != front );
+        if( selected ) {
+            remote = remote || !local_axles.count( axle.first );
+            const int installed = install_part( here, tripoint_rel_ms( axle.second, 0 ),
+                                               vpart_id( "axle_differential" ) );
+            if( installed < 0 ) {
+                debugmsg( "Cannot install differential in prototype %s at %d,%d", name,
+                          axle.second.x(), axle.second.y() );
+            }
+        }
+    }
+    if( remote ) {
+        if( install_part( here, tripoint_rel_ms( power_mount, 0 ), vpart_id( "drive_shaft" ) ) < 0 ) {
+            debugmsg( "Cannot install propeller shaft in prototype %s", name );
+        }
+        const vehicle_part &power_unit = parts[engines.front()];
+        const bool transverse = power_unit.info().has_flag( "SELECTABLE_ORIENTATION" ) &&
+                                std::abs( units::sin( power_unit.direction ) ) > 0.5;
+        if( layout == "AWD" || transverse ) {
+            if( install_part( here, tripoint_rel_ms( power_mount, 0 ),
+                              vpart_id( "transfer_case" ) ) < 0 ) {
+                debugmsg( "Cannot install transfer case in prototype %s", name );
+            }
+        }
+    }
+    point_rel_ms control_mount;
+    bool found_controls = false;
+    for( const vehicle_part &p : parts ) {
+        if( !p.removed && p.info().has_flag( "CONTROLS" ) ) {
+            control_mount = p.mount;
+            found_controls = true;
+            break;
+        }
+    }
+    if( found_controls && !has_gear_selector() ) {
+        if( install_part( here, tripoint_rel_ms( control_mount, 0 ),
+                          vpart_id( selector == "column" ? "gear_shifter_column" : "gear_shifter" ) ) < 0 ) {
+            debugmsg( "Cannot install gear selector in prototype %s", name );
+        }
+    }
+    refresh();
+}
+
+std::vector<int> vehicle::driven_wheels() const
+{
+    std::vector<int> healthy;
+    std::set<int> axles;
+    for( const int p : wheelcache ) {
+        const vehicle_part &wheel = parts[p];
+        if( wheel.removed || wheel.is_fake || wheel.has_flag( vp_flag::carried_flag ) ) {
+            continue;
+        }
+        axles.insert( wheel.mount.x() );
+        if( wheel.is_available() ) {
+            healthy.push_back( p );
+        }
+    }
+    if( !tags.count( "DRIVELINE_REQUIRED" ) || axles.empty() ) {
+        return healthy;
+    }
+    const vehicle_part *engine = nullptr;
+    for( const int p : engines ) {
+        const vehicle_part &candidate = parts[p];
+        if( !candidate.has_flag( vp_flag::carried_flag ) && candidate.is_available() &&
+            ( !engine || candidate.info().power > engine->info().power ) ) {
+            engine = &candidate;
+        }
+    }
+    if( !engine ) {
+        return {};
+    }
+    std::set<int> local_axles;
+    for( const int p : engines ) {
+        const vehicle_part &source = parts[p];
+        if( source.has_flag( vp_flag::carried_flag ) || !source.is_available() ||
+            ( engine_on && !is_engine_on( source ) ) ) {
+            continue;
+        }
+        int local_axle = *axles.begin();
+        for( const int axle : axles ) {
+            if( std::abs( axle - source.mount.x() ) < std::abs( local_axle - source.mount.x() ) ) {
+                local_axle = axle;
+            }
+        }
+        local_axles.insert( local_axle );
+    }
+    std::set<int> differentials;
+    std::set<int> live_differentials;
+    bool shaft = false;
+    bool transfer = false;
+    bool transfer_present = false;
+    for( const vehicle_part &p : parts ) {
+        if( p.removed || p.is_fake || p.has_flag( vp_flag::carried_flag ) || p.mount_level != 0 ) {
+            continue;
+        }
+        if( p.info().has_flag( "DRIVE_DIFFERENTIAL" ) && axles.count( p.mount.x() ) ) {
+            differentials.insert( p.mount.x() );
+            if( p.is_available() ) {
+                live_differentials.insert( p.mount.x() );
+            }
+        }
+        shaft = shaft || ( p.is_available() && p.info().has_flag( "DRIVE_SHAFT" ) );
+        if( p.info().has_flag( "TRANSFER_CASE" ) ) {
+            transfer_present = true;
+            transfer = transfer || p.is_available();
+        }
+    }
+    const bool transverse = engine->info().has_flag( "SELECTABLE_ORIENTATION" ) &&
+                            std::abs( units::sin( engine->direction ) ) > 0.5;
+    const bool remote_drive = shaft &&
+                              ( ( differentials.size() <= 1 && !transverse && !transfer_present ) || transfer );
+    std::vector<int> result;
+    for( const int p : healthy ) {
+        const int axle = parts[p].mount.x();
+        if( live_differentials.count( axle ) && ( local_axles.count( axle ) || remote_drive ) ) {
+            result.push_back( p );
+        }
+    }
+    return result;
+}
+
+std::string vehicle::drive_layout() const
+{
+    const std::vector<int> driven = driven_wheels();
+    if( driven.empty() ) {
+        return "disconnected";
+    }
+    int front = std::numeric_limits<int>::min();
+    int rear = std::numeric_limits<int>::max();
+    for( const int p : wheelcache ) {
+        front = std::max( front, parts[p].mount.x() );
+        rear = std::min( rear, parts[p].mount.x() );
+    }
+    const double middle = ( static_cast<double>( front ) + rear ) / 2;
+    bool front_drive = false;
+    bool rear_drive = false;
+    for( const int p : driven ) {
+        front_drive = front_drive || parts[p].mount.x() > middle;
+        rear_drive = rear_drive || parts[p].mount.x() <= middle;
+    }
+    return front_drive && rear_drive ? "AWD" : front_drive ? "FWD" : "RWD";
+}
+
+double vehicle::driveline_efficiency() const
+{
+    if( !tags.count( "DRIVELINE_REQUIRED" ) ) {
+        return 1.0;
+    }
+    bool shaft = false;
+    bool transfer = false;
+    for( const vehicle_part &p : parts ) {
+        if( p.removed || p.is_fake || p.has_flag( vp_flag::carried_flag ) ||
+            p.mount_level != 0 || !p.is_available() ) {
+            continue;
+        }
+        shaft = shaft || p.info().has_flag( "DRIVE_SHAFT" );
+        transfer = transfer || p.info().has_flag( "TRANSFER_CASE" );
+    }
+    return 0.97 * ( shaft ? 0.98 : 1.0 ) * ( transfer ? 0.97 : 1.0 );
+}
+
+double vehicle::driven_axle_load( map &here, double acceleration ) const
+{
+    if( !tags.count( "DRIVELINE_REQUIRED" ) || wheelcache.empty() ) {
+        return 1.0;
+    }
+    int front = std::numeric_limits<int>::min();
+    int rear = std::numeric_limits<int>::max();
+    for( const int p : wheelcache ) {
+        front = std::max( front, parts[p].mount.x() );
+        rear = std::min( rear, parts[p].mount.x() );
+    }
+    if( front == rear ) {
+        return driven_wheels().empty() ? 0.0 : 1.0;
+    }
+    const double span = static_cast<double>( front ) - rear;
+    const double wheelbase = span / ( is_subtile() ? 8.0 : 1.0 );
+    const double static_front = std::clamp( ( local_center_of_mass( here ).x() - rear ) / span,
+                                          0.05, 0.95 );
+    const double direction = velocity < 0 || ( velocity == 0 && cruise_velocity < 0 ) ? -1 : 1;
+    // A representative road-car centre-of-gravity height; axle loads sum to total weight.
+    const double transfer = direction * acceleration * 0.55 / ( 9.81 * wheelbase );
+    const double front_load = std::clamp( static_front - transfer, 0.05, 0.95 );
+    const double middle = ( static_cast<double>( front ) + rear ) / 2;
+    int front_wheels = 0;
+    int rear_wheels = 0;
+    int driven_front = 0;
+    int driven_rear = 0;
+    for( const int p : wheelcache ) {
+        parts[p].mount.x() > middle ? ++front_wheels : ++rear_wheels;
+    }
+    for( const int p : driven_wheels() ) {
+        parts[p].mount.x() > middle ? ++driven_front : ++driven_rear;
+    }
+    return front_load * driven_front / std::max( 1, front_wheels ) +
+           ( 1 - front_load ) * driven_rear / std::max( 1, rear_wheels );
+}
+
 double vehicle::driven_wheel_radius() const
 {
     double radius = 0;
     int count = 0;
-    for( int p : wheelcache ) {
+    const std::vector<int> driven = driven_wheels();
+    for( int p : driven.empty() ? wheelcache : driven ) {
         const vehicle_part &wheel = parts[p];
         if( wheel.is_available() && wheel.get_base().type->wheel ) {
             radius += wheel.get_base().type->wheel->diameter * 0.0254 / 2.0;
@@ -6413,9 +6692,13 @@ double vehicle::engine_rpm( const vehicle_part &vp, double speed_mps, int gear )
 
 double vehicle::wheel_drive_force( map &here, double speed_mps, bool fueled ) const
 {
+    if( tags.count( "DRIVELINE_REQUIRED" ) && driven_wheels().empty() ) {
+        return 0;
+    }
     const double available_power = units::to_watt( total_power( here, fueled ) );
     if( !uses_road_transmission() ) {
-        return std::max( 0.0, available_power ) / std::max( 2.5, speed_mps );
+        return std::max( 0.0, available_power ) * driveline_efficiency() /
+               std::max( 2.5, speed_mps );
     }
     const int index = transmission_part();
     if( transmission_gear == 0 || ( index >= 0 && !parts[index].is_available() ) ||
@@ -6476,7 +6759,8 @@ double vehicle::wheel_drive_force( map &here, double speed_mps, bool fueled ) co
     }
     const double condition = rated_power > 0 ? std::clamp( available_power / rated_power, 0.0,
                              1.0 ) : 0;
-    return force * condition * box.efficiency * ( 1.0 - transmission_shift_loss );
+    return force * condition * box.efficiency * driveline_efficiency() *
+           ( 1.0 - transmission_shift_loss );
 }
 
 double vehicle::transmission_speed_limit( bool safe ) const
@@ -6512,6 +6796,9 @@ void vehicle::update_transmission( bool accelerating )
     }
     const vpslot_transmission &box = transmission();
     transmission_gear = std::clamp( transmission_gear, 0, static_cast<int>( box.ratios.size() ) );
+    if( !has_gear_selector() ) {
+        return;
+    }
     if( box.type == "MT" && !is_autodriving ) {
         return;
     }
@@ -6553,6 +6840,11 @@ bool vehicle::shift_transmission( Character &driver, int direction )
 {
     if( !uses_road_transmission() || transmission().type != "MT" ||
         ( direction != -1 && direction != 1 ) ) {
+        return false;
+    }
+    if( !has_gear_selector() ) {
+        driver.add_msg_if_player( m_warning,
+                                  _( "There is no working gear selector.  Install a floor or column shifter before changing gear." ) );
         return false;
     }
     const int next = std::clamp( transmission_gear + direction, 0,
@@ -6608,14 +6900,19 @@ int vehicle::ground_acceleration( map &here, const bool fueled, int at_vel_in_vm
     if( !( engine_on || skidding ) ) {
         return 0;
     }
-    if( uses_road_transmission() ) {
+    if( uses_road_transmission() || tags.count( "DRIVELINE_REQUIRED" ) ) {
         const double speed = std::abs( vmiph_to_mps( at_vel_in_vmi >= 0 ? at_vel_in_vmi : velocity ) );
         const double own_mass = std::max( 1.0, static_cast<double>( to_kilogram( total_mass( here ) ) ) );
         double mass = own_mass;
         if( is_towing() && tow_data.get_towed() ) {
             mass += to_kilogram( tow_data.get_towed()->total_mass( here ) );
         }
-        const double force = std::min( wheel_drive_force( here, speed, fueled ), own_mass * 9.81 * 0.85 );
+        const double drive = wheel_drive_force( here, speed, fueled );
+        double force = std::min( drive, own_mass * 9.81 * 0.85 );
+        for( int iteration = 0; iteration < 6; ++iteration ) {
+            const double grip = own_mass * 9.81 * 0.85 * driven_axle_load( here, force / mass );
+            force = ( force + std::min( drive, grip ) ) / 2;
+        }
         return mps_to_vmiph( force / mass );
     }
     int target_vmiph = std::max( { at_vel_in_vmi, 1000, max_velocity( here, fueled ) / 4 } );
@@ -6748,10 +7045,7 @@ int vehicle::current_acceleration( map &here, const bool fueled ) const
 // got it? quiz on Wednesday.
 int vehicle::max_ground_velocity( map &here, const bool fueled ) const
 {
-    int total_engine_w = units::to_watt( total_power( here, fueled ) );
-    if( uses_road_transmission() ) {
-        total_engine_w *= transmission().efficiency;
-    }
+    const int total_engine_w = units::to_watt( wheel_power( here, fueled ) );
     double c_rolling_drag = coeff_rolling_drag( here );
     double max_in_mps = simple_cubic_solution( coeff_air_drag(), c_rolling_drag,
                         c_rolling_drag * vehicles::rolling_constant_to_variable,
@@ -6832,10 +7126,7 @@ int vehicle::max_reverse_velocity( map &here, const bool fueled ) const
 // the same physics as max_ground_velocity, but with a smaller engine power
 int vehicle::safe_ground_velocity( map &here, const bool fueled ) const
 {
-    int effective_engine_w = units::to_watt( total_power( here, fueled, true ) );
-    if( uses_road_transmission() ) {
-        effective_engine_w *= transmission().efficiency;
-    }
+    const int effective_engine_w = units::to_watt( wheel_power( here, fueled, true ) );
     double c_rolling_drag = coeff_rolling_drag( here );
     double safe_in_mps = simple_cubic_solution( coeff_air_drag(), c_rolling_drag,
                          c_rolling_drag * vehicles::rolling_constant_to_variable,
@@ -8125,6 +8416,12 @@ float vehicle::steering_effectiveness( map &here ) const
         total_steering_capacity += ( 1.0f / steering.size() ) * part_steer_capacity;
     }
 
+    if( tags.count( "DRIVELINE_REQUIRED" ) && engine_on && engine_load > 0.5 &&
+        drive_layout() == "FWD" ) {
+        // Front tyres share their friction budget between driving and steering.
+        total_steering_capacity *= 1.0 - 0.2 * engine_load *
+                                   ( 1.0 - driven_axle_load( here, 2.0 ) );
+    }
     return total_steering_capacity;
 }
 
@@ -8139,7 +8436,11 @@ float vehicle::handling_difficulty( map &here ) const
     // TestVehicle but with bad steering (0.5 steer) = 5
     // TestVehicle but on fungal bed (0.5 friction) and bad steering = 10
     // TestVehicle but turned 90 degrees during this turn (0 align) = 10
-    const float diff_mod = ( 1.0f - steer ) + ( 1.0f - ktraction ) + ( 1.0f - aligned );
+    const float rear_slip = tags.count( "DRIVELINE_REQUIRED" ) && engine_on &&
+                            drive_layout() == "RWD" ?
+                            std::max( 0.0, engine_load - 0.5 ) * ( 1.0f - aligned ) *
+                            ( 1.0f - ktraction ) : 0.0;
+    const float diff_mod = ( 1.0f - steer ) + ( 1.0f - ktraction ) + ( 1.0f - aligned ) + rear_slip;
     return enchantment_cache.modify_value( enchant_vals::mod::TURNING_DIFFICULTY,
                                            velocity * diff_mod / vehicles::vmiph_per_tile );
 }

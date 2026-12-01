@@ -1,5 +1,11 @@
 [
-  { "id": "TRANSMISSION", "type": "json_flag", "requires_flag": "ENGINE", "info": "Transfers engine torque through its gear ratios to the wheels." },
+  {"id": "SELECTABLE_ORIENTATION", "type": "json_flag", "info": "Choose longitudinal or transverse orientation when installing this part."},
+  {"id": "TRANSFER_CASE", "type": "json_flag", "info": "Distributes drive to multiple axles and turns a transverse power take-off."},
+  {"id": "DRIVE_SHAFT", "type": "json_flag", "info": "Transfers torque between the power unit and a remote axle."},
+  {"id": "DRIVE_DIFFERENTIAL", "type": "json_flag", "info": "Connects the wheels on this axle to the driveline."},
+  {"id": "COLUMN_GEAR_SELECTOR", "type": "json_flag", "info": "A steering-column-mounted gear selector."},
+  {"id": "GEAR_SELECTOR", "type": "json_flag", "info": "A physical gear selector required to change transmission gears.", "requires_flag": "CONTROLS"},
+{ "id": "TRANSMISSION", "type": "json_flag", "requires_flag": "ENGINE", "info": "Transfers engine torque through its gear ratios to the wheels." },
   {
     "id": "SPLIT_HVAC_INDOOR",
     "type": "json_flag"

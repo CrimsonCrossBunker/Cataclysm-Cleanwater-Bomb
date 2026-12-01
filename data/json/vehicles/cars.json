@@ -86,6 +86,9 @@
     ]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "4x4_car",
     "copy-from": "4x4_car_abstract",
     "color_palette": "car_standard",
@@ -97,6 +100,9 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "4x4_car_diesel",
     "copy-from": "4x4_car_abstract",
     "color_palette": "car_standard",
@@ -108,6 +114,9 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "beetle",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -260,6 +269,9 @@
     ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car",
     "copy-from": "car_abstract",
     "color_palette": "car_standard",
@@ -288,6 +300,9 @@
     ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_diesel",
     "copy-from": "car_abstract",
     "color_palette": "car_standard",
@@ -299,6 +314,9 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_de_at6" ] }]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_rack",
     "copy-from": "car",
     "color_palette": "car_standard",
@@ -313,6 +331,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_luxury",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -401,6 +422,9 @@
     ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_anmlcmpt",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -533,6 +557,9 @@
     ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_hybrid_rack",
     "copy-from": "car_hybrid",
     "color_palette": "car_standard",
@@ -547,6 +574,9 @@
     ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_hybrid",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -635,6 +665,9 @@
     ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_mini",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -767,6 +800,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_micro",
     "copy-from": "car_micro_abstract",
     "color_palette": "car_standard",
@@ -780,6 +816,9 @@
     , { "x": -5, "y": 0, "parts": [ "transmission_jp_at4" ] }]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_micro_hybrid",
     "copy-from": "car_micro_abstract",
     "color_palette": "car_standard",
@@ -795,6 +834,9 @@
     , { "x": -5, "y": 0, "parts": [ "transmission_jp_mt5" ] }]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_micro_electric",
     "copy-from": "car_micro_abstract",
     "color_palette": "car_standard",
@@ -869,6 +911,9 @@
     ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "scompact",
     "copy-from": "scompact_abstract",
     "color_palette": "car_standard",
@@ -881,6 +926,9 @@
     , { "x": 5, "y": 0, "parts": [ "transmission_jp_mt5" ] }]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "scompact_hybrid",
     "copy-from": "scompact_abstract",
     "color_palette": "car_standard",
@@ -896,6 +944,9 @@
     , { "x": 5, "y": 0, "parts": [ "transmission_jp_mt5" ] }]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "scompact_electric",
     "copy-from": "scompact_abstract",
     "color_palette": "car_standard",
@@ -956,6 +1007,9 @@
     ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "scompact_tandem_stow",
     "copy-from": "scompact_tandem_abstract",
     "color_palette": "car_standard",
@@ -973,6 +1027,9 @@
     , { "x": 5, "y": 0, "parts": [ "transmission_jp_mt5" ] }]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "scompact_tandem_hboard",
     "copy-from": "scompact_tandem_abstract",
     "color_palette": "car_standard",
@@ -989,6 +1046,9 @@
     , { "x": 5, "y": 0, "parts": [ "transmission_jp_mt5" ] }]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "scompact_tandem_electric_stow",
     "copy-from": "scompact_tandem_abstract",
     "color_palette": "car_standard",
@@ -1008,6 +1068,9 @@
     ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "scompact_tandem_electric_hboard",
     "copy-from": "scompact_tandem_abstract",
     "color_palette": "car_standard",
@@ -1238,6 +1301,9 @@
     ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_hatch",
     "copy-from": "car_hatch_abstract",
     "color_palette": "car_standard",
@@ -1251,6 +1317,9 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_jp_at4" ] }]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_hatch_diesel",
     "copy-from": "car_hatch_abstract",
     "color_palette": "car_standard",
@@ -1264,6 +1333,9 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_de_at6" ] }]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_hatch_rack",
     "copy-from": "car_hatch",
     "color_palette": "car_standard",
@@ -1278,6 +1350,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sports",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -1349,6 +1424,7 @@
     ]
   },
   {
+    "replace_parts": [{"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}],
     "abstract": "car_shootingbrake_abstract",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -1411,6 +1487,10 @@
     ]
   },
   {
+    "replace_parts": [{"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}],
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_shootingbrake_v8",
     "copy-from": "car_shootingbrake_abstract",
     "color_palette": "car_standard",
@@ -1424,6 +1504,10 @@
     "items": [ { "x": -6, "y": -4, "chance": 2, "item_groups": [ "hunting_lodge_weapons" ] } ]
   },
   {
+    "replace_parts": [{"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}],
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_shootingbrake_v12",
     "copy-from": "car_shootingbrake_abstract",
     "color_palette": "car_standard",
@@ -1438,6 +1522,10 @@
     "items": [ { "x": -6, "y": -4, "chance": 5, "item_groups": [ "hunting_lodge_weapons" ] } ]
   },
   {
+    "replace_parts": [{"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}],
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_shootingbrake_electric",
     "copy-from": "car_shootingbrake_abstract",
     "color_palette": "car_standard",
@@ -1454,6 +1542,7 @@
     "items": [ { "x": -6, "y": -4, "chance": 5, "item_groups": [ "hunting_lodge_weapons" ] } ]
   },
   {
+    "replace_parts": [{"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}],
     "abstract": "car_shootingbrake_long_abstract",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -1521,6 +1610,10 @@
     ]
   },
   {
+    "replace_parts": [{"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}],
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_shootingbrake_long_v8",
     "copy-from": "car_shootingbrake_long_abstract",
     "color_palette": "car_standard",
@@ -1534,6 +1627,10 @@
     "items": [ { "x": -6, "y": -4, "chance": 2, "item_groups": [ "hunting_lodge_weapons" ] } ]
   },
   {
+    "replace_parts": [{"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}],
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_shootingbrake_long_v12",
     "copy-from": "car_shootingbrake_long_abstract",
     "color_palette": "car_standard",
@@ -1548,6 +1645,10 @@
     "items": [ { "x": -6, "y": -4, "chance": 5, "item_groups": [ "hunting_lodge_weapons" ] } ]
   },
   {
+    "replace_parts": [{"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}],
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_shootingbrake_long_electric",
     "copy-from": "car_shootingbrake_long_abstract",
     "color_palette": "car_standard",
@@ -1621,6 +1722,9 @@
     ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_sedan",
     "copy-from": "car_sedan_abstract",
     "color_palette": "car_standard",
@@ -1641,6 +1745,9 @@
     ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_sedan_diesel_i4",
     "copy-from": "car_sedan_abstract",
     "color_palette": "car_standard",
@@ -1658,6 +1765,9 @@
     "items": [ { "x": 0, "y": 4, "chance": 2, "item_groups": [ "fast_food" ] } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_diesel_v6",
     "copy-from": "car_sedan_abstract",
     "color_palette": "car_standard",
@@ -1675,6 +1785,9 @@
     "items": [ { "x": 0, "y": 4, "chance": 2, "item_groups": [ "fast_food" ] } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_v8",
     "copy-from": "car_sedan_abstract",
     "color_palette": "car_standard",
@@ -1697,6 +1810,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_sports_v12",
     "copy-from": "car_sedan_abstract",
     "color_palette": "car_standard",
@@ -1719,6 +1835,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_sports_v6",
     "copy-from": "car_sedan_abstract",
     "color_palette": "car_standard",
@@ -1741,6 +1860,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_luxury_v6",
     "copy-from": "car_sedan_abstract",
     "color_palette": "car_standard",
@@ -1758,6 +1880,9 @@
     "items": [ { "x": 0, "y": 4, "chance": 10, "item_groups": [ "suits" ] } ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_sedan_electric",
     "copy-from": "car_sedan_abstract",
     "color_palette": "car_standard",
@@ -1774,6 +1899,9 @@
     "items": [ { "x": 0, "y": 4, "chance": 2, "item_groups": [ "fast_food" ] } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_luxury_electric",
     "copy-from": "car_sedan_abstract",
     "color_palette": "car_standard",
@@ -1794,6 +1922,9 @@
     "items": [ { "x": 0, "y": 4, "chance": 10, "item_groups": [ "suits" ] } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_sports_electric",
     "copy-from": "car_sedan_abstract",
     "color_palette": "car_standard",
@@ -1898,6 +2029,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_town",
     "copy-from": "car_town_abstract",
     "color_palette": "car_standard",
@@ -1914,6 +2048,9 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_town_diesel",
     "copy-from": "car_town_abstract",
     "color_palette": "car_standard",
@@ -1930,6 +2067,9 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_town_budget",
     "copy-from": "car_town_abstract",
     "color_palette": "car_standard",
@@ -1947,6 +2087,9 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_town_budget_superior",
     "copy-from": "car_town_abstract",
     "color_palette": "car_standard",
@@ -1964,6 +2107,9 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_town_diesel_budget",
     "copy-from": "car_town_abstract",
     "color_palette": "car_standard",
@@ -2031,6 +2177,9 @@
     ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_coupe",
     "copy-from": "car_coupe_abstract",
     "color_palette": "car_standard",
@@ -2049,6 +2198,9 @@
     ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_coupe_diesel_i4",
     "copy-from": "car_coupe_abstract",
     "color_palette": "car_standard",
@@ -2067,6 +2219,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_diesel_v6",
     "copy-from": "car_coupe_abstract",
     "color_palette": "car_standard",
@@ -2085,6 +2240,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_muscle",
     "copy-from": "car_coupe_abstract",
     "color_palette": "car_standard",
@@ -2104,6 +2262,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_sports_v12",
     "copy-from": "car_coupe_abstract",
     "color_palette": "car_standard",
@@ -2123,6 +2284,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_sports_v6",
     "copy-from": "car_coupe_abstract",
     "color_palette": "car_standard",
@@ -2142,6 +2306,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_luxury_v6",
     "copy-from": "car_coupe_abstract",
     "color_palette": "car_standard",
@@ -2158,6 +2325,9 @@
     "items": [ { "x": 0, "y": 4, "chance": 10, "item_groups": [ "suits" ] } ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_coupe_electric",
     "copy-from": "car_coupe_abstract",
     "color_palette": "car_standard",
@@ -2174,6 +2344,9 @@
     "items": [ { "x": 0, "y": 4, "chance": 2, "item_groups": [ "fast_food" ] } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_luxury_electric",
     "copy-from": "car_coupe_abstract",
     "color_palette": "car_standard",
@@ -2190,6 +2363,9 @@
     "items": [ { "x": 0, "y": 4, "chance": 10, "item_groups": [ "suits" ] } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_sports_electric",
     "copy-from": "car_coupe_abstract",
     "color_palette": "car_standard",
@@ -2275,6 +2451,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_super_v12",
     "copy-from": "car_super_abstract",
     "color_palette": "car_standard",
@@ -2293,6 +2472,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_super_electric",
     "copy-from": "car_super_abstract",
     "color_palette": "car_standard",
@@ -2313,6 +2495,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_super_electric_alt",
     "copy-from": "car_super_abstract",
     "color_palette": "car_standard",
@@ -2333,6 +2518,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sports_electric",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -2407,6 +2595,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_racing_electric",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -2476,6 +2667,9 @@
     ]
   },
   {
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "electric_car",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -2631,6 +2825,10 @@
     ]
   },
   {
+    "replace_parts": [{"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}],
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "suv",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -2696,8 +2894,8 @@
         "parts": [ "frame_narrow#vertical", "halfboard#wheel_right", "wheel_mount_medium", "wheel" ]
       },
       { "x": -24, "y": -6, "parts": [ "frame_narrow#vertical" ] },
-      { "x": -24, "y": -4, "parts": [ "frame#horizontal_rear", "door_trunk" ] },
-      { "x": -24, "y": 4, "parts": [ "frame#horizontal_rear", "door_trunk" ] },
+      { "x": -24, "y": -4, "parts": [ "frame#horizontal_rear", "door_trunk_glass" ] },
+      { "x": -24, "y": 4, "parts": [ "frame#horizontal_rear", "door_trunk_glass" ] },
       { "x": -24, "y": 6, "parts": [ "frame_narrow#vertical" ] },
       { "x": -24, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -18, "y": 0, "parts": [ "frame_narrow#vertical" ] },
@@ -2729,6 +2927,10 @@
     ]
   },
   {
+    "replace_parts": [{"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}],
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "suv_electric",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -2796,8 +2998,8 @@
         "parts": [ "frame_narrow#vertical", "halfboard#wheel_right", "wheel_mount_medium", "wheel" ]
       },
       { "x": -24, "y": -6, "parts": [ "frame_narrow#vertical" ] },
-      { "x": -24, "y": -4, "parts": [ "xlframe#horizontal_rear", "door_trunk" ] },
-      { "x": -24, "y": 4, "parts": [ "xlframe#horizontal_rear", "door_trunk" ] },
+      { "x": -24, "y": -4, "parts": [ "xlframe#horizontal_rear", "door_trunk_glass" ] },
+      { "x": -24, "y": 4, "parts": [ "xlframe#horizontal_rear", "door_trunk_glass" ] },
       { "x": -24, "y": 6, "parts": [ "frame_narrow#vertical" ] },
       { "x": -24, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -18, "y": 0, "parts": [ "frame_narrow#vertical" ] },
@@ -2825,6 +3027,10 @@
     ]
   },
   {
+    "replace_parts": [{"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}],
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "suv_electric_rack",
     "copy-from": "suv_electric",
     "color_palette": "car_standard",
@@ -2839,6 +3045,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "surv_car",
     "color_palette": "car_standard",
     "type": "vehicle",

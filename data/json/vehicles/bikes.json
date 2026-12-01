@@ -202,6 +202,9 @@
     "parts": [ { "x": 8, "y": 0, "parts": [ "engine_inline4", "alternator_motorbike" ] } , { "x": 8, "y": 0, "parts": [ "transmission_jp_at4" ] }]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "quad_bike",
     "type": "vehicle",
     "name": "Quad Bike",

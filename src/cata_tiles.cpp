@@ -5222,7 +5222,8 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
             restore_on_out_of_scope restore_sx( pending_part_scale_x_ );
             restore_on_out_of_scope restore_sy( pending_part_scale_y_ );
             pending_part_offset_ = point( rem_x * tw / subtile_step, rem_y * th / subtile_step );
-            const point eff_sz = veh.effective_sub_size( vp );
+            const point eff_sz = vpi.has_flag( "SELECTABLE_ORIENTATION" ) ? vpi.sub_size :
+                                 veh.effective_sub_size( vp );
             pending_part_scale_x_ = std::clamp( static_cast<float>( eff_sz.y ) / 4.0f, 0.25f, 2.5f );
             pending_part_scale_y_ = std::clamp( static_cast<float>( eff_sz.x ) / 4.0f, 0.25f, 2.5f );
             if( get_option<bool>( "VEHICLE_PART_COLOR" ) ) {
@@ -5233,7 +5234,8 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
                                 : ( vp.is_broken() ? broken : 0 );
             int height_3d = 0;
             draw_from_id_string( "vp_" + vpi.id.str(), TILE_CATEGORY::VEHICLE_PART, empty_string,
-                                 screen_tile, subtile, 0, lit_level::LIT, false, height_3d, 0,
+                                 screen_tile, subtile, vpi.has_flag( "SELECTABLE_ORIENTATION" ) ?
+                                 angle_to_dir4( vp.direction ) : 0, lit_level::LIT, false, height_3d, 0,
                                  vp.variant );
             if( vpi.has_flag( VPFLAG_CARGO ) && !veh.get_items( vp ).empty() ) {
                 draw_item_highlight( screen_tile, height_3d );

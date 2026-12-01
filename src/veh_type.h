@@ -653,10 +653,11 @@ struct vehicle_prototype {
             std::pair<int, int> ammo_qty = { -1, -1 };
             itype_id fuel = itype_id::NULL_ID();
             std::vector<itype_id> tools;
+            double direction = 0;
 
             bool operator==( const part_def &other ) const {
                 return pos == other.pos && mount_level == other.mount_level && part == other.part &&
-                       variant == other.variant &&
+                       variant == other.variant && direction == other.direction &&
                        with_ammo == other.with_ammo && ammo_types == other.ammo_types && ammo_qty == other.ammo_qty &&
                        fuel == other.fuel && tools == other.tools;
             }
@@ -690,6 +691,9 @@ struct vehicle_prototype {
         /** Built during finalization: part-id string -> palette color-group index. */
         std::map<std::string, int> color_match;
 
+        std::string drive_layout;
+        std::string engine_orientation;
+        std::string gear_selector;
         shared_ptr_fast<vehicle> blueprint;
 
         void load( const JsonObject &jo, std::string_view src );

@@ -1,5 +1,8 @@
 [
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "flatbed_truck",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -121,6 +124,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "pickup",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -215,6 +221,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "extended_pickup",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -319,6 +328,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "4seat_pickup",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -418,6 +430,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "semi_truck",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -527,6 +542,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "semi_truck_scenario",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -765,6 +783,9 @@
     ]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "tatra_truck",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -898,6 +919,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "animalctrl",
     "color_palette": "car_standard",
     "type": "vehicle",
@@ -1001,6 +1025,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "underlift_tow_truck",
     "color_palette": "car_standard",
     "type": "vehicle",

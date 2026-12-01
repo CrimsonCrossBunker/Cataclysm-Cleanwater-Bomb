@@ -1,5 +1,8 @@
 [
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "ambulance",
     "color_palette": "ems_standard",
     "type": "vehicle",
@@ -101,6 +104,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_fbi",
     "color_palette": "swat_standard",
     "type": "vehicle",
@@ -178,6 +184,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "fire_engine",
     "color_palette": "firetruck_standard",
     "type": "vehicle",
@@ -380,6 +389,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "fire_truck",
     "color_palette": "firetruck_standard",
     "type": "vehicle",
@@ -535,6 +547,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "policecar",
     "color_palette": "police_standard",
     "type": "vehicle",
@@ -621,6 +636,9 @@
     "replace_parts": [ { "from": "transmission_us_at6", "to": "transmission_us_at4" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "policecar_k9",
     "color_palette": "police_standard",
     "type": "vehicle",
@@ -706,6 +724,9 @@
     "replace_parts": [ { "from": "transmission_us_at6", "to": "transmission_us_at4" } ]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "policesuv",
     "color_palette": "police_standard",
     "type": "vehicle",
@@ -776,8 +797,8 @@
         "parts": [ "frame_narrow#vertical", "halfboard#wheel_right", "wheel_mount_medium", "wheel" ]
       },
       { "x": -24, "y": -6, "parts": [ "frame_narrow#vertical" ] },
-      { "x": -24, "y": -4, "parts": [ "frame#horizontal_rear", "door_trunk" ] },
-      { "x": -24, "y": 4, "parts": [ "frame#horizontal_rear", "door_trunk" ] },
+      { "x": -24, "y": -4, "parts": [ "frame#horizontal_rear", "door_trunk_glass" ] },
+      { "x": -24, "y": 4, "parts": [ "frame#horizontal_rear", "door_trunk_glass" ] },
       { "x": -24, "y": 6, "parts": [ "frame_narrow#vertical" ] },
       { "x": -24, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -18, "y": 0, "parts": [ "frame_narrow#vertical" ] },
@@ -797,9 +818,12 @@
       { "x": -18, "y": 4, "chance": 4, "items": [ "jumper_cable" ] },
       { "x": -18, "y": 4, "chance": 100, "item_groups": [ "spare_tire_kit_small_jack" ] }
     ],
-    "replace_parts": [ { "from": "transmission_us_at6", "to": "transmission_us_at4" } ]
+    "replace_parts": [{"from": "transmission_us_at6", "to": "transmission_us_at4"}, {"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}]
   },
   {
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "policesuv_k9",
     "color_palette": "police_standard",
     "type": "vehicle",
@@ -870,8 +894,8 @@
         "parts": [ "frame_narrow#vertical", "halfboard#wheel_right", "wheel_mount_medium", "wheel" ]
       },
       { "x": -24, "y": -6, "parts": [ "frame_narrow#vertical" ] },
-      { "x": -24, "y": -4, "parts": [ "frame#horizontal_rear", "door_trunk" ] },
-      { "x": -24, "y": 4, "parts": [ "frame#horizontal_rear", "door_trunk" ] },
+      { "x": -24, "y": -4, "parts": [ "frame#horizontal_rear", "door_trunk_glass" ] },
+      { "x": -24, "y": 4, "parts": [ "frame#horizontal_rear", "door_trunk_glass" ] },
       { "x": -24, "y": 6, "parts": [ "frame_narrow#vertical" ] },
       { "x": -24, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -18, "y": 0, "parts": [ "frame_narrow#vertical" ] },
@@ -893,9 +917,12 @@
       { "x": -18, "y": 4, "chance": 3, "items": [ "jumper_cable" ] },
       { "x": -18, "y": 4, "chance": 100, "item_groups": [ "spare_tire_kit_small_jack" ] }
     ],
-    "replace_parts": [ { "from": "transmission_us_at6", "to": "transmission_us_at4" } ]
+    "replace_parts": [{"from": "transmission_us_at6", "to": "transmission_us_at4"}, {"from": "door_trunk", "to": "door_trunk_glass"}, {"from": "hddoor_trunk", "to": "hddoor_trunk_glass"}]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "police_k9tpt",
     "color_palette": "police_standard",
     "type": "vehicle",
@@ -995,6 +1022,9 @@
     "replace_parts": [ { "from": "transmission_us_at6", "to": "transmission_us_at4" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "truck_swat",
     "color_palette": "swat_standard",
     "type": "vehicle",
@@ -1144,6 +1174,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "column",
     "id": "policecar_old",
     "color_palette": "police_standard",
     "type": "vehicle",
