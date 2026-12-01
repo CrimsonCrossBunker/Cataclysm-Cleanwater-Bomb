@@ -192,7 +192,7 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
                 add_msg( m_bad, _( "You don't know any spells to cast." ) );
             } else if( recast && !who.progression().magic->knows_spell( who.progression().magic->last_spell ) ) {
                 add_msg( m_info, _( "Cast a spell first" ) );
-            } else if( recast || !( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
+            } else {
                 const spell_id selected = recast ? who.progression().magic->last_spell : who.progression().magic->select_spell( who ).id();
                 if( selected.is_valid() && who.progression().magic->knows_spell( selected ) ) {
                     who.progression().magic->last_spell = selected;
@@ -201,9 +201,6 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
             }
         }
         if( zone_editor ) {
-            if( ( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
-                return;
-            }
             if( zone_action_menu ) {
                 ccb::sim::prompts::display_zone_actions_ui( zone_editor );
             } else {
@@ -308,7 +305,7 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
                                      item_location( who, view.remote_controller_preview.get() ) :
                                      resolve_item_source( who, here, view.remote_controller );
         std::optional<vehicle_control_selection> selection;
-        if( target && source && !( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
+        if( target && source ) {
             const auto controls = target->get_avail_parts( "REMOTE_CONTROLS" );
             const auto electronics = target->get_avail_parts( "CTRL_ELECTRONIC" );
             if( !empty( controls ) || !empty( electronics ) ) {

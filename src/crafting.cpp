@@ -521,10 +521,7 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
     const recipe &rec, const Character &crafter, int batch, int from_step,
     const std::vector<attention_plan> &existing, const item *current_craft )
 {
-    // Non-interactive contexts (tests, scripted prompt drivers, or absent interactive port)
-    // cannot open the planning menu; behave like an NPC with implicit-wait plans.
-    if( test_mode || ccb::sim::prompts::crafting_prompt_port() == nullptr ||
-        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
+    if( test_mode ) {
         return std::vector<attention_plan> {};
     }
     const std::vector<recipe_step> &steps = rec.steps();
@@ -578,6 +575,7 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
                             _( "Step: %s (%s)\nWhat do you want to do?" ),
                             step.name.translated(),
                             to_string_approx( step_dur ) );
+        menu_cfg.fallback_retval = 0;
         std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts = {
             { 0, "wait", _( "Wait for it to finish" ), true, 'w' },
             { 1, "do_something", _( "Do something else" ), true, 'd' },

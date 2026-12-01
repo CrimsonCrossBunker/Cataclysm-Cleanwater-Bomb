@@ -428,7 +428,7 @@ loot_options::query_loot_result loot_options::query_loot()
             item_filter_rule_string( item_filter_type::FILTER ) + "\n\n",
             "item_filter", 0, false, true );
     if( !input.has_value() ) {
-        return ( ccb::sim::prompts::gameplay_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ? canceled : changed;
+        return canceled;
     }
     mark = *input;
     return changed;

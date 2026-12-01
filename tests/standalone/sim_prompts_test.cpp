@@ -780,13 +780,13 @@ void test_non_interactive_defaults()
 
     notify_combat_popup( "t", "msg" );
     notify_crafting_popup( "t", "msg", true );
-    CHECK( !notify_item_popup( "t", "msg", false ) );
+    CHECK( notify_item_popup( "t", "msg", false ) );
     notify_iexamine_popup( "t", "msg", false, true );
     notify_dialogue_popup( "t", "msg", 0 );
     notify_mp_popup( "t", "msg" );
-    CHECK( !notify_gameplay_popup( "t", "msg", 0 ) );
-    CHECK( !notify_gameplay_popup_getkey( "t", "msg" ) );
-    CHECK( !notify_gameplay_popup_ontop( "t", "msg" ) );
+    CHECK( notify_gameplay_popup( "t", "msg", 0 ) );
+    CHECK( notify_gameplay_popup_getkey( "t", "msg" ) );
+    CHECK( notify_gameplay_popup_ontop( "t", "msg" ) );
 
     PromptMenuOption header_opt;
     header_opt.retval = 1;

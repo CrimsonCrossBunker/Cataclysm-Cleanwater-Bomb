@@ -101,11 +101,8 @@ int choose_monexamine_menu( const char *source, const std::string &title,
 {
     std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.reserve( entries.size() );
-    const bool non_interactive =
-        ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
-        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr;
     for( size_t i = 0; i < entries.size(); ++i ) {
-        const int effective_retval = ( entries[i].enabled && entries[i].retval == -1 && non_interactive )
+        const int effective_retval = ( entries[i].enabled && entries[i].retval == -1 )
                                      ? static_cast<int>( i )
                                      : entries[i].retval;
         options.emplace_back(
@@ -1127,11 +1124,9 @@ bool monexamine::pay_bot( monster &z )
                 const std::string msg = string_format(
                     _( "Your friendship grows stronger!\n This %s will follow you for %s." ),
                     z.get_name(), to_string( z.get_effect_dur( effect_pet ) ) );
-                if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
-                    ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
+                if( ccb::sim::prompts::notify_gameplay_popup( "monexamine::pay_bot", msg ) ) {
                     add_msg( m_info, "%s", msg );
                 }
-                ccb::sim::prompts::notify_gameplay_popup( "monexamine::pay_bot", msg );
                 return true;
             }
             break;

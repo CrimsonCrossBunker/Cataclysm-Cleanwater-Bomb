@@ -92,9 +92,6 @@ sol::object look_around_position( sol::this_state lua )
 {
     map &here = require_active_map(
                     "services.targeting.look_around" );
-    if( ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
-        return sol::make_object( sol::state_view( lua ), sol::nil );
-    }
     return absolute_selection(
                sol::state_view( lua ), here,
                opt_bub( ccb::sim::prompts::look_around_simple() ) );
@@ -420,38 +417,25 @@ sol::table choose_interaction_entry(
             requested_entries, requested_options );
     int selected = -1;
     std::string selected_id;
-    if( test_mode && ccb::sim::prompts::active_scripted_prompt_driver() == nullptr ) {
-        if( !spec.allow_cancel ) {
-            const auto first = std::find_if( spec.choices.begin(), spec.choices.end(),
-            []( const prepared_interaction_choice & choice ) {
-                return choice.enabled;
-            } );
-            if( first != spec.choices.end() ) {
-                selected = static_cast<int>( first - spec.choices.begin() );
-                selected_id = first->id;
-            }
-        }
-    } else {
-        ccb::sim::prompts::PromptMenuConfig cfg;
-        cfg.title = spec.title;
-        cfg.allow_cancel = spec.allow_cancel;
-        cfg.hilight_disabled = spec.highlight_disabled;
-        cfg.desc_enabled = spec.desc_enabled;
-        std::vector<ccb::sim::prompts::PromptMenuOption> options;
-        options.reserve( spec.choices.size() );
-        for( std::size_t idx = 0; idx < spec.choices.size(); ++idx ) {
-            const prepared_interaction_choice &c = spec.choices[idx];
-            options.emplace_back(
-                static_cast<int>( idx ), c.id, c.label, c.enabled,
-                c.hotkey.value_or( -1 ), c.description );
-        }
-        const int chosen = ccb::sim::prompts::choose_scripting_menu(
-                               "lua_platform::choose", cfg, options );
-        if( chosen >= 0 && static_cast<std::size_t>( chosen ) < spec.choices.size() &&
-            spec.choices[static_cast<std::size_t>( chosen )].enabled ) {
-            selected = chosen;
-            selected_id = spec.choices[static_cast<std::size_t>( chosen )].id;
-        }
+    ccb::sim::prompts::PromptMenuConfig cfg;
+    cfg.title = spec.title;
+    cfg.allow_cancel = spec.allow_cancel;
+    cfg.hilight_disabled = spec.highlight_disabled;
+    cfg.desc_enabled = spec.desc_enabled;
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    options.reserve( spec.choices.size() );
+    for( std::size_t idx = 0; idx < spec.choices.size(); ++idx ) {
+        const prepared_interaction_choice &c = spec.choices[idx];
+        options.emplace_back(
+            static_cast<int>( idx ), c.id, c.label, c.enabled,
+            c.hotkey.value_or( -1 ), c.description );
+    }
+    const int chosen = ccb::sim::prompts::choose_scripting_menu(
+                           "lua_platform::choose", cfg, options );
+    if( chosen >= 0 && static_cast<std::size_t>( chosen ) < spec.choices.size() &&
+        spec.choices[static_cast<std::size_t>( chosen )].enabled ) {
+        selected = chosen;
+        selected_id = spec.choices[static_cast<std::size_t>( chosen )].id;
     }
     const bool accepted = selected >= 0;
     sol::state_view state( lua );

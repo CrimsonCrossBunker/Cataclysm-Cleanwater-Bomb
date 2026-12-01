@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "basecamp.h"
+#include "cached_options.h"
 #include "character_id.h"
 #include "color.h"
 #include "coordinates.h"
@@ -521,6 +522,9 @@ class LegacyScriptingPromptPort final : public sp::IScriptingPromptPort
             const std::vector<sp::PromptMenuOption> &options ) override {
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
             ( void )source;
+            if( test_mode ) {
+                return sp::detail::non_interactive_menu_fallback( config, options );
+            }
             if( cata::lua_platform::is_interaction_prompt_headless() ) {
                 std::vector<cata::lua_platform::prepared_interaction_choice> choices;
                 choices.reserve( options.size() );

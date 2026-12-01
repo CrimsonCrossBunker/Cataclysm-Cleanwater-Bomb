@@ -69,36 +69,6 @@ static void query_client_dialogue_prompt(
         return;
     }
 
-    if( ccb::sim::prompts::dialogue_prompt_port() == nullptr ||
-        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
-        std::vector<ccb::sim::prompts::PromptMenuOption> options;
-        options.reserve( prompt.options.size() );
-        for( std::size_t i = 0; i < prompt.options.size(); ++i ) {
-            options.emplace_back(
-                static_cast<int>( i ),
-                std::to_string( i ),
-                prompt.options[i].text,
-                prompt.options[i].selectable );
-        }
-        ccb::sim::prompts::PromptMenuConfig cfg;
-        cfg.title = prompt.speaker_name;
-        cfg.allow_cancel = true;
-        const int chosen = ccb::sim::prompts::choose_mp_menu(
-                               "mp_inventory_activity::dialogue_prompt", cfg, options );
-        if( chosen < 0 ||
-            static_cast<std::size_t>( chosen ) >= prompt.options.size() ||
-            !prompt.options[static_cast<std::size_t>( chosen )].selectable ||
-            !confirm_dialogue_option_risk( prompt.options[static_cast<std::size_t>( chosen )] ) ) {
-            inventory_activity_client_state &view = g->multiplayer_session().client_inventory_activity;
-            view.cancel_requested = true;
-            send_inventory_activity( "cancel" );
-            return;
-        }
-        client_choose_dialogue_response( prompt.session_id, prompt.response_revision,
-                                         static_cast<std::size_t>( chosen ) );
-        return;
-    }
-
     std::vector<ccb::sim::prompts::MpDialoguePromptOption> ui_options;
     ui_options.reserve( prompt.options.size() );
     for( const dialogue_view_option &opt : prompt.options ) {
@@ -198,11 +168,7 @@ void client_update_inventory_activity_view()
             }
         };
         if( prompt->trade ) {
-            if( ccb::sim::prompts::dialogue_prompt_port() == nullptr ||
-                ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
-                view.cancel_requested = true;
-                send_inventory_activity( "cancel" );
-            } else if( const auto choice = choose_npc_trade( *prompt->trade ) ) {
+            if( const auto choice = choose_npc_trade( *prompt->trade ) ) {
                 send_choice( [&]( JsonOut & out ) {
                     out.member( "npc_trade", *choice );
                 } );
@@ -242,11 +208,8 @@ void client_update_inventory_activity_view()
             } else {
                 avatar &who = get_avatar();
                 item_location item;
-                if( ccb::sim::prompts::dialogue_prompt_port() != nullptr &&
-                    ccb::sim::prompts::active_scripted_prompt_driver() == nullptr ) {
-                    ccb::sim::prompts::inv_titled_menu_into(
-                        who, _( "Offer what?" ), _( "You have no items to offer." ), item );
-                }
+                ccb::sim::prompts::inv_titled_menu_into(
+                    who, _( "Offer what?" ), _( "You have no items to offer." ), item );
                 const item_source source = item ? capture_item_source( who, item ) : item_source{};
                 send_choice( [&]( JsonOut & out ) {
                     out.member( "npc_item_offer" );

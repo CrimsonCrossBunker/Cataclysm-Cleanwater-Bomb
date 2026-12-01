@@ -311,9 +311,6 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
         }
         if( info.has_flag( VPFLAG_CONE_LIGHT ) || info.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ||
             info.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
-            if( ( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
-                return;
-            }
             const tripoint_bub_ms part_pos = here.get_bub( selection.position );
             selection.direction = ccb::sim::prompts::query_vehicle_part_direction_at_pos_deg(
                                       here, { part_pos.x(), part_pos.y(), part_pos.z() }, info,
@@ -474,9 +471,6 @@ void client_query_vehicle_control()
     }
     if( !target ) {
         add_msg( _( "No vehicle here to control." ) );
-        return;
-    }
-    if( ( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
         return;
     }
     const auto selection = query_owned_vehicle_menu( who, here, *target, position );

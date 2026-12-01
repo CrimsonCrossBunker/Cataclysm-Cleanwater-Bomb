@@ -68,7 +68,7 @@ bool notify_item_popup( const char *const source, const std::string &msg, const 
     if( IItemPromptPort *const port = item_prompt_port() ) {
         return port->notify_item_popup( source, msg, get_key );
     }
-    return false;
+    return true;
 }
 
 int choose_item_menu( const char *const source, const std::string &title,

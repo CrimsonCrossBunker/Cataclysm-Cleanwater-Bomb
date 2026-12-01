@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -103,6 +104,7 @@ struct PromptMenuConfig {
     bool allow_disabled = false;
     bool hilight_disabled = false;
     int initial_selected = 0;
+    std::optional<int> fallback_retval;
     std::vector<ccb::protocol::world_coord> points;
 };
 

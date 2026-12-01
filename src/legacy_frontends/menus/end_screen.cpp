@@ -36,8 +36,9 @@ class end_screen_ui_impl : public cataimgui::window
 
 static const ascii_art_id ascii_art_ascii_tombstone( "ascii_tombstone" );
 
-void end_screen_data::draw_end_screen_ui( bool actually_dead )
+std::string end_screen_data::draw_end_screen_ui( bool actually_dead )
 {
+    ( void )actually_dead;
     input_context ctxt;
     ctxt.register_action( "TEXT.CONFIRM" );
     ctxt.set_timeout( 50 );
@@ -50,11 +51,7 @@ void end_screen_data::draw_end_screen_ui( bool actually_dead )
             break;
         }
     }
-    if( actually_dead ) {
-        avatar &u = get_avatar();
-        const bool is_suicide = g->uquit == QUIT_SUICIDE;
-        get_event_bus().send<event_type::game_avatar_death>( u.getID(), u.identity().name, is_suicide, p_impl.text );
-    }
+    return p_impl.text;
 }
 
 void end_screen_ui_impl::draw_controls()

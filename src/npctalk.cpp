@@ -90,34 +90,8 @@ std::vector<int> npcs_select_menu( const std::vector<std::string> &names,
         return picked;
     }
     const int npc_count = names.size();
-    if( ( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
-        std::vector<ccb::sim::prompts::PromptMenuOption> options;
-        options.reserve( npc_count + 2 );
-        for( int i = 0; i < npc_count; ++i ) {
-            options.emplace_back( i, std::to_string( i ), names[i], npc_enabled( i ) );
-        }
-        options.emplace_back( npc_count, "everyone", _( "Everyone" ), true );
-        options.emplace_back( npc_count + 1, "finish", _( "Finish selection" ), true );
-        ccb::sim::prompts::PromptMenuConfig cfg;
-        cfg.text = prompt;
-        const int chosen_ret = ccb::sim::prompts::choose_dialogue_menu(
-                                   "npctalk::npcs_select_menu", cfg, options );
-        if( chosen_ret < 0 || chosen_ret > npc_count ) {
-            return picked;
-        }
-        if( chosen_ret == npc_count ) {
-            for( int i = 0; i < npc_count; ++i ) {
-                if( npc_enabled( i ) ) {
-                    picked.emplace_back( i );
-                }
-            }
-            return picked;
-        }
-        picked.push_back( chosen_ret );
-        return picked;
-    }
     int last_index = 0;
-    do {
+    for( int iter = 0; iter < 256; ++iter ) {
         std::vector<ccb::sim::prompts::PromptMenuOption> options;
         options.reserve( npc_count + 2 );
         for( int i = 0; i < npc_count; i++ ) {
@@ -157,7 +131,7 @@ std::vector<int> npcs_select_menu( const std::vector<std::string> &names,
             picked.push_back( ret );
         }
         last_index = fselected;
-    } while( true );
+    }
     return picked;
 }
 
@@ -395,7 +369,7 @@ std::optional<tripoint_bub_ms> prompt_query_tile( bool is_avatar, const std::str
         tripoint_bub_ms center, const std::string &message, int range, bool z_level )
 {
     std::optional<tripoint_bub_ms> loc;
-    if( is_avatar && !( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
+    if( is_avatar ) {
         if( type == "anywhere" ) {
             if( !message.empty() ) {
                 ccb::sim::prompts::show_dialogue_static_popup( message, true );

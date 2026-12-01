@@ -363,9 +363,6 @@ void mp_handle_pass_item( character_id target )
         add_msg( m_warning, _( "You need to be adjacent to your partner." ) );
         return;
     }
-    if( ( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
-        return;
-    }
     item_location source;
     ccb::sim::prompts::inv_titled_menu_into( giver, _( "Pass what?" ), _( "You have no items to pass." ), source );
     if( !source ) {

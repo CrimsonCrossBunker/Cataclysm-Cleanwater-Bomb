@@ -53,31 +53,16 @@ void blood_magic( Character *you, int cost )
             body_part_hp_bar_ui_text( bp ),
             hp_cur > cost,
             static_cast<int>( idx ) + 49 );
-        const bool non_interactive =
-            ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
-            ccb::sim::prompts::active_scripted_prompt_driver() != nullptr;
-        if( non_interactive ) {
-            opt.label = string_format( "%s (%s)", body_part_hp_bar_ui_text( bp ), hp.first );
-        } else {
-            opt.col2 = colorize( hp.first, hp.second );
-        }
+        opt.col2 = colorize( hp.first, hp.second );
         options.push_back( std::move( opt ) );
     }
-    const bool non_interactive =
-        ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
-        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr;
     ccb::sim::prompts::PromptMenuConfig cfg;
     cfg.text = _( "Choose part\nto draw blood from." );
-    cfg.allow_cancel = non_interactive;
-    int action = ccb::sim::prompts::choose_gameplay_menu(
-                     "magic::blood_magic", cfg, options );
-    if( non_interactive &&
-        ( action < 0 || static_cast<size_t>( action ) >= parts.size() ) ) {
+    cfg.allow_cancel = false;
+    const int action = ccb::sim::prompts::choose_gameplay_menu(
+                           "magic::blood_magic", cfg, options );
+    if( action < 0 || static_cast<size_t>( action ) >= parts.size() ) {
         return;
-    }
-    while( action < 0 || static_cast<size_t>( action ) >= parts.size() ) {
-        action = ccb::sim::prompts::choose_gameplay_menu(
-                     "magic::blood_magic", cfg, options );
     }
     you->mod_part_hp_cur( parts[action], -cost );
     you->mod_pain( std::max( 1, cost / 3 ) );
@@ -109,11 +94,7 @@ std::optional<tripoint_bub_ms> spell::select_target( Creature *source )
                 }
                 if( !target_is_valid ) {
                     if( ccb::sim::prompts::confirm_gameplay_yn( "magic::stop_targeting",
-                            _( "Stop targeting?  Time spent will be lost." ) ) ) {
-                        return std::nullopt;
-                    }
-                    if( ( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
-                          ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) &&
+                            _( "Stop targeting?  Time spent will be lost." ) ) ||
                         ++retry_tries >= 8 ) {
                         return std::nullopt;
                     }

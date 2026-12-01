@@ -368,12 +368,11 @@ bool ccb::domains::character::can_install_bionics( const Character &char_self,  
                                             body_part_name_as_heading( elem.first, 1 ),
                                             elem.second );
         }
-        { const std::string popup_msg_ = string_format( _( "Not enough space for bionic installation!%s" ), detailed_info );
-        if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
-            ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
+        const std::string popup_msg_ = string_format(
+            _( "Not enough space for bionic installation!%s" ), detailed_info );
+        if( ccb::sim::prompts::notify_gameplay_popup( "bionics::install_no_space", popup_msg_ ) ) {
             add_msg( m_info, "%s", popup_msg_ );
         }
-        ccb::sim::prompts::notify_gameplay_popup( "bionics::install_no_space", popup_msg_ ); }
         return false;
     }
 

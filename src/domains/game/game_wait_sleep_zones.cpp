@@ -33,7 +33,7 @@
 #include "current_map.h"
 #include "damage.h"
 #include "dialogue.h"
-#include "distraction_manager.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "enums.h"
 #include "faction.h"
 #include "fault.h"
@@ -160,10 +160,7 @@ bool game::cancel_activity_or_ignore_query( const distraction_type type, const s
     }
     if( action == "MANAGER" ) {
         u.cancel_activity();
-        if( ccb::sim::prompts::gameplay_prompt_port() != nullptr &&
-            ccb::sim::prompts::active_scripted_prompt_driver() == nullptr ) {
-            get_distraction_manager().show();
-        }
+        ccb::sim::prompts::show_distraction_manager_ui();
         return true;
     }
 

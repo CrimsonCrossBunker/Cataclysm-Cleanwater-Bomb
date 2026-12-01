@@ -10,16 +10,19 @@
 #include <vector>
 
 #include "action.h"
+#include "activity_type.h"
 #include "auto_note.h"
 #include "auto_pickup.h"
 #include "avatar.h"
 #include "bodygraph.h"
+#include "cached_options.h"
 #include "color.h"
 #include "coordinates.h"
 #include "debug_menu.h"
 #include "dialogue.h"
 #include "diary.h"
 #include "distraction_manager.h"
+#include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/combat/combat_internal.h"
 #include "domains/multiplayer/mp_internal.h"
@@ -29,11 +32,14 @@
 #include "help.h"
 #include "item_location.h"
 #include "iuse_software.h"
+#include "legacy_frontends/input/input.h"
 #include "legacy_frontends/input/input_context.h"
 #include "legacy_frontends/menus/dialogue_win.h"
 #include "legacy_frontends/menus/mp_prompts.h"
 #include "legacy_frontends/menus/gameplay_prompts.h"
 #include "legacy_frontends/menus/panels.h"
+#include "legacy_frontends/menus/ui_manager.h"
+#include "legacy_frontends/ui_prompt_hook.h"
 #include "legacy_frontends/worldfactory_ui.h"
 #include "magic.h"
 #include "martial_style_selection.h"
@@ -43,12 +49,14 @@
 #include "mp_inventory_activity.h"
 #include "npctalk_rules.h"
 #include "options.h"
+#include "output.h"
 #include "point.h"
 #include "ranged.h"
 #include "safemode_ui.h"
 #include "scores_ui.h"
 #include "sim/prompts/prompt_port_registry.h"
 #include "sim/prompts/session_prompt_port.h"
+#include "sim/prompts/vehicle_map_prompt_port.h"
 #include "translations.h"
 #include "type_id.h"
 #include "view_action.h"
@@ -456,8 +464,72 @@ class LegacySessionPromptPort final : public sp::ISessionPromptPort
             ::show_scores_ui();
         }
 
-        void show_end_screen_ui( end_screen_data &es, const bool actually_dead ) override {
-            es.draw_end_screen_ui( actually_dead );
+        std::string show_end_screen_ui( end_screen_data &es, const bool actually_dead ) override {
+            return es.draw_end_screen_ui( actually_dead );
+        }
+
+        void poll_activity_interrupt_ui( const int timeout ) override {
+            if( test_mode || ccb::core::has_active_ui_prompt_hook() ) {
+                return;
+            }
+            avatar &u = get_avatar();
+            const bool has_unfinished_activity = u.mind().activity && (
+                    u.mind().activity.id()->based_on() == based_on_type::NEITHER
+                    || u.mind().activity.moves_left > 0 );
+            if( has_unfinished_activity || u.has_destination()
+                || cata_mp::is_host_waiting_for_client() ) {
+                input_context ctxt = get_default_mode_input_context();
+                const std::string action = ctxt.handle_input( timeout );
+                if( cata_mp::is_hosting() && cata_mp::is_host_waiting_for_client() &&
+                    !action.empty() && action != "ANY_INPUT" && action != "TIMEOUT" ) {
+                    cata_mp::mp_log( "[cdda-mp] HOST-LOCKED-INPUT: action=\"" + action + "\"" );
+                }
+                if( cata_mp::is_client_mode() &&
+                    !action.empty() && action != "ANY_INPUT" && action != "TIMEOUT" ) {
+                    cata_mp::mp_log( "[cdda-mp] CLI-LOCKED-INPUT: action=\"" + action + "\"" );
+                }
+                bool refresh = true;
+                if( action == "pause" ) {
+                    if( u.mind().activity.is_interruptible_with_kb() ) {
+                        if( cata_mp::is_client_mode() ) {
+                            u.cancel_activity();
+                            ccb::domains::character::abort_automove( u );
+                            u.resume_backlog_activity();
+                        } else {
+                            g->cancel_activity_query( _( "Confirm:" ) );
+                        }
+                    }
+                } else if( action == "zoom_in" ) {
+                    g->zoom_in();
+                    g->mark_main_ui_adaptor_resize();
+                } else if( action == "zoom_out" ) {
+                    g->zoom_out();
+                    g->mark_main_ui_adaptor_resize();
+                } else if( action == "map" ) {
+                    sp::omap_display();
+                } else if( action == "player_data" ) {
+                    u.disp_info( true );
+                } else if( action == "morale" ) {
+                    ccb::domains::character::disp_morale( u );
+                } else if( action == "messages" ) {
+                    Messages::display_messages();
+                } else if( action == "help" ) {
+                    get_help().display_help();
+                } else if( action == "coop_chat" ) {
+                    cata_mp::mp_open_chat();
+                } else if( action == "coop_session" ) {
+                    cata_mp::mp_open_session_menu();
+                } else if( action != "HELP_KEYBINDINGS" ) {
+                    refresh = false;
+                }
+                if( refresh ) {
+                    ui_manager::redraw();
+                    refresh_display();
+                }
+            } else {
+                refresh_display();
+                inp_mngr.pump_events();
+            }
         }
 
         void show_bodygraph( const Character &u, const std::string &bg_id ) override {

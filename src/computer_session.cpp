@@ -265,10 +265,7 @@ void computer_session::use()
                 break;
 
             case ccb::domains::computer::computer_step_kind::choose_menu: {
-                if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
-                    ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
-                    ++fsm_state.headless_iters;
-                }
+                ++fsm_state.headless_iters;
                 std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
                 menu_opts.reserve( step.menu_options.size() );
                 for( const auto &opt : step.menu_options ) {
@@ -922,15 +919,9 @@ void computer_session::action_list_mutations( map & /*here*/, avatar & /*you*/ )
             item_options.emplace_back(
                 static_cast<int>( i ), std::to_string( i ), name, true, -2 );
         }
-        const bool non_interactive =
-            ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
-            ccb::sim::prompts::active_scripted_prompt_driver() != nullptr;
-        int iters = 0;
-        while( !non_interactive || iters++ < 32 ) {
+        for( int iters = 0; iters < 256; ++iters ) {
             ccb::sim::prompts::PromptMenuConfig item_cfg;
-            if( non_interactive ) {
-                item_cfg.text = category.id.str();
-            }
+            item_cfg.text = category.id.str();
             const int chosen = ccb::sim::prompts::choose_gameplay_menu(
                                    "computer_session::action_list_mutations_item",
                                    item_cfg, item_options );

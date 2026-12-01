@@ -212,18 +212,35 @@ MpDialoguePromptResult run_mp_dialogue_prompt_ui(
     const std::function<bool()> &is_actor_dead,
     const std::function<bool( std::size_t )> &confirm_option_risk )
 {
-    if( session_id == 0 || active_scripted_prompt_driver() != nullptr ) {
+    IDialoguePromptPort *const port = dialogue_prompt_port();
+    if( session_id == 0 || port == nullptr || active_scripted_prompt_driver() != nullptr ) {
+        std::vector<PromptMenuOption> menu_opts;
+        menu_opts.reserve( options.size() );
+        for( std::size_t i = 0; i < options.size(); ++i ) {
+            menu_opts.emplace_back(
+                static_cast<int>( i ),
+                std::to_string( i ),
+                options[i].text,
+                options[i].selectable );
+        }
+        PromptMenuConfig cfg;
+        cfg.title = speaker_name;
+        cfg.allow_cancel = true;
+        const int chosen = choose_mp_menu( "mp_inventory_activity::dialogue_prompt", cfg, menu_opts );
         MpDialoguePromptResult res;
-        res.cancelled = true;
+        if( chosen < 0 ||
+            static_cast<std::size_t>( chosen ) >= options.size() ||
+            !options[static_cast<std::size_t>( chosen )].selectable ||
+            ( confirm_option_risk && !confirm_option_risk( static_cast<std::size_t>( chosen ) ) ) ) {
+            res.cancelled = true;
+            return res;
+        }
+        res.cancelled = false;
+        res.selected_index = static_cast<std::size_t>( chosen );
         return res;
     }
-    if( IDialoguePromptPort *const port = dialogue_prompt_port() ) {
-        return port->run_mp_dialogue_prompt_ui(
-                   session_id, speaker_name, options, is_actor_dead, confirm_option_risk );
-    }
-    MpDialoguePromptResult res;
-    res.cancelled = true;
-    return res;
+    return port->run_mp_dialogue_prompt_ui(
+               session_id, speaker_name, options, is_actor_dead, confirm_option_risk );
 }
 
 void pick_dialogue_map_item_into(

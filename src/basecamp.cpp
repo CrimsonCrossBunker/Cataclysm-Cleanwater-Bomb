@@ -256,31 +256,20 @@ safe_reference<basecamp> basecamp::get_safe_reference()
 
 void basecamp::query_new_name( bool force )
 {
-    if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
-        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
-        const std::optional<std::string> res =
-            ccb::sim::prompts::prompt_gameplay_text_imgui(
-                "basecamp::query_new_name", 40, name, "", _( "Name this camp" ), "", 25 );
-        if( res.has_value() && !res->empty() ) {
-            name = *res;
-        } else if( name.empty() || force ) {
-            add_msg( m_info, "%s", _( "You need to input the base camp name." ) );
-            ccb::sim::prompts::notify_gameplay_popup(
-                "basecamp::query_new_name", _( "You need to input the base camp name." ) );
-        }
-        return;
-    }
     bool done = false;
     bool need_input = true;
     std::string text;
     do {
         const std::optional<std::string> res =
             ccb::sim::prompts::prompt_gameplay_text_imgui(
-                "basecamp::query_new_name", 40, "", "", _( "Name this camp" ), "", 25 );
+                "basecamp::query_new_name", 40, name, "", _( "Name this camp" ), "", 25 );
         if( !res.has_value() || res->empty() ) {
             if( name.empty() || force ) {
-                ccb::sim::prompts::notify_gameplay_popup(
-                    "basecamp::query_new_name", _( "You need to input the base camp name." ) );
+                if( ccb::sim::prompts::notify_gameplay_popup(
+                        "basecamp::query_new_name", _( "You need to input the base camp name." ) ) ) {
+                    add_msg( m_info, "%s", _( "You need to input the base camp name." ) );
+                    return;
+                }
             } else {
                 need_input = false;
             }

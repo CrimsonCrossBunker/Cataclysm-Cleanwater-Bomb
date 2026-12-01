@@ -205,10 +205,11 @@ void show_auto_pickup_rule_matches_ui(
     const std::string &rule_str,
     const std::vector<std::string> &matching_items )
 {
-    if( active_scripted_prompt_driver() == nullptr ) {
-        if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
-            port->show_auto_pickup_rule_matches_ui( rule_str, matching_items );
-        }
+    if( detail::try_scripted_notify( "auto_pickup::test_pattern", rule_str ) ) {
+        return;
+    }
+    if( IGameplayBridgePort *const port = gameplay_bridge_port() ) {
+        port->show_auto_pickup_rule_matches_ui( rule_str, matching_items );
     }
 }
 

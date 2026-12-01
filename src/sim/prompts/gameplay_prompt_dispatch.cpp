@@ -77,7 +77,7 @@ bool notify_gameplay_popup( const char *const source, const std::string &msg, co
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
         return port->notify_gameplay_popup( source, msg, flags );
     }
-    return false;
+    return true;
 }
 
 bool notify_gameplay_popup_getkey( const char *const source, const std::string &msg )
@@ -88,7 +88,7 @@ bool notify_gameplay_popup_getkey( const char *const source, const std::string &
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
         return port->notify_gameplay_popup_getkey( source, msg );
     }
-    return false;
+    return true;
 }
 
 bool notify_gameplay_popup_ontop( const char *const source, const std::string &msg )
@@ -99,7 +99,7 @@ bool notify_gameplay_popup_ontop( const char *const source, const std::string &m
     if( IGameplayPromptPort *const port = gameplay_prompt_port() ) {
         return port->notify_gameplay_popup_ontop( source, msg );
     }
-    return false;
+    return true;
 }
 
 int choose_gameplay_menu(

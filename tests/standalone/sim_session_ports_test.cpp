@@ -280,7 +280,11 @@ class MockSessionPromptPort final : public sp::ISessionPromptPort
         void show_scores_ui() override {
             ++calls;
         }
-        void show_end_screen_ui( end_screen_data & /*es*/, const bool /*dead*/ ) override {
+        std::string show_end_screen_ui( end_screen_data & /*es*/, const bool /*dead*/ ) override {
+            ++calls;
+            return "last words";
+        }
+        void poll_activity_interrupt_ui( const int /*timeout_ms*/ ) override {
             ++calls;
         }
         void show_bodygraph( const Character & /*u*/, const std::string & /*bg*/ ) override {

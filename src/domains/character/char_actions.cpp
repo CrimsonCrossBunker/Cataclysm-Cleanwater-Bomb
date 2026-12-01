@@ -196,66 +196,52 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
             lvl < type->level,
             '1'
         );
-        if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
-            ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
+        auto length = []( const std::pair<Character *, std::string> &elem ) {
+            return utf8_width( elem.first->disp_name() ) + utf8_width( elem.second );
+        };
+        auto max_length = [&length]( const std::map<Character *, std::string> &m ) {
+            auto max_ele = std::max_element( m.begin(),
+                                             m.end(), [&length]( const std::pair<Character *, std::string> &left,
+            const std::pair<Character *, std::string> &right ) {
+                return length( left ) < length( right );
+            } );
+            return max_ele == m.end() ? 0 : length( *max_ele );
+        };
+        auto get_text = [&]( const std::map<Character *, std::string> &m,
+                             const std::pair<Character *, std::string> &elem
+        ) {
+            const int elvl = elem.first->get_knowledge_level( skill );
+            const std::string lvl_text = skill ? string_format( _( " | current level: %d" ), elvl ) : "";
+            const std::string name_text = elem.first->disp_name() + elem.second;
+            return string_format( "%s%s", left_justify( name_text, max_length( m ) ), lvl_text );
+        };
+        auto add_header = [&options]( const std::string & str ) {
+            options.emplace_back( -1, "", "", false, -1 );
+            ccb::sim::prompts::PromptMenuOption hdr( -1, "", str, false, -1 );
+            hdr.header_yellow = true;
+            options.push_back( std::move( hdr ) );
+        };
+        if( !learners.empty() ) {
+            add_header( _( "Read until this character gains a level:" ) );
             for( const std::pair<Character *const, std::string> &elem : learners ) {
-                const int elvl = elem.first->get_knowledge_level( skill );
-                const std::string lvl_text = skill ? string_format( _( " | current level: %d" ), elvl ) : "";
                 options.emplace_back(
                     2 + elem.first->getID().get_value(),
                     std::to_string( elem.first->getID().get_value() ),
-                    elem.first->disp_name() + elem.second + lvl_text,
+                    get_text( learners, elem ),
                     true
                 );
             }
-        } else {
-            auto length = []( const std::pair<Character *, std::string> &elem ) {
-                return utf8_width( elem.first->disp_name() ) + utf8_width( elem.second );
-            };
-            auto max_length = [&length]( const std::map<Character *, std::string> &m ) {
-                auto max_ele = std::max_element( m.begin(),
-                                                 m.end(), [&length]( const std::pair<Character *, std::string> &left,
-                const std::pair<Character *, std::string> &right ) {
-                    return length( left ) < length( right );
-                } );
-                return max_ele == m.end() ? 0 : length( *max_ele );
-            };
-            auto get_text = [&]( const std::map<Character *, std::string> &m,
-                                 const std::pair<Character *, std::string> &elem
-            ) {
-                const int elvl = elem.first->get_knowledge_level( skill );
-                const std::string lvl_text = skill ? string_format( _( " | current level: %d" ), elvl ) : "";
-                const std::string name_text = elem.first->disp_name() + elem.second;
-                return string_format( "%s%s", left_justify( name_text, max_length( m ) ), lvl_text );
-            };
-            auto add_header = [&options]( const std::string & str ) {
-                options.emplace_back( -1, "", "", false, -1 );
-                ccb::sim::prompts::PromptMenuOption hdr( -1, "", str, false, -1 );
-                hdr.header_yellow = true;
-                options.push_back( std::move( hdr ) );
-            };
-            if( !learners.empty() ) {
-                add_header( _( "Read until this character gains a level:" ) );
-                for( const std::pair<Character *const, std::string> &elem : learners ) {
-                    options.emplace_back(
-                        2 + elem.first->getID().get_value(),
-                        std::to_string( elem.first->getID().get_value() ),
-                        get_text( learners, elem ),
-                        true
-                    );
-                }
+        }
+        if( !fun_learners.empty() ) {
+            add_header( _( "Reading for fun:" ) );
+            for( const std::pair<Character *const, std::string> &elem : fun_learners ) {
+                options.emplace_back( -1, "", get_text( fun_learners, elem ), false );
             }
-            if( !fun_learners.empty() ) {
-                add_header( _( "Reading for fun:" ) );
-                for( const std::pair<Character *const, std::string> &elem : fun_learners ) {
-                    options.emplace_back( -1, "", get_text( fun_learners, elem ), false );
-                }
-            }
-            if( !nonlearners.empty() ) {
-                add_header( _( "Not participating:" ) );
-                for( const std::pair<Character *const, std::string> &elem : nonlearners ) {
-                    options.emplace_back( -1, "", get_text( nonlearners, elem ), false );
-                }
+        }
+        if( !nonlearners.empty() ) {
+            add_header( _( "Not participating:" ) );
+            for( const std::pair<Character *const, std::string> &elem : nonlearners ) {
+                options.emplace_back( -1, "", get_text( nonlearners, elem ), false );
             }
         }
         ccb::sim::prompts::PromptMenuConfig cfg;

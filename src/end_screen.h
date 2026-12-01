@@ -16,7 +16,7 @@ struct const_dialogue;
 class end_screen_data
 {
     public:
-        void draw_end_screen_ui( bool actually_dead = true );
+        std::string draw_end_screen_ui( bool actually_dead = true );
 };
 
 struct end_screen {

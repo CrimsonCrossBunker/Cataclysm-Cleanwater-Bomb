@@ -294,11 +294,9 @@ bool ccb::domains::character::can_uninstall_bionic( const Character &char_self, 
     Character &player_character = get_player_character();
 
     const auto notify_uninstall_popup = []( const char *source, const std::string &msg ) {
-        if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
-            ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
+        if( ccb::sim::prompts::notify_gameplay_popup( source, msg ) ) {
             add_msg( m_info, "%s", msg );
         }
-        ccb::sim::prompts::notify_gameplay_popup( source, msg );
     };
 
     if( bio.is_included() ) {

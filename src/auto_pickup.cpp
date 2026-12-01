@@ -336,12 +336,6 @@ void rule::test_pattern() const
         return;
     }
 
-    if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
-        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
-        ccb::sim::prompts::notify_gameplay_popup( "auto_pickup::test_pattern", sRule );
-        return;
-    }
-
     //Loop through all itemfactory items
     //APU now ignores prefixes, bottled items and suffix combinations still not generated
     for( const itype *e : item_controller->all() ) {

@@ -197,11 +197,9 @@ void avatar::control_npc_menu( const bool debug )
     }
     if( followers.empty() ) {
         const std::string msg = _( "There's no one to take control of!" );
-        if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
-            ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
-            add_msg( m_info, msg );
+        if( ccb::sim::prompts::notify_gameplay_popup( "avatar::control_npc_menu", msg ) ) {
+            add_msg( m_info, "%s", msg );
         }
-        ccb::sim::prompts::notify_gameplay_popup( "avatar::control_npc_menu", msg );
         return;
     }
     std::vector<ccb::sim::prompts::PromptMenuOption> options;

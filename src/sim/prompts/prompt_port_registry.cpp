@@ -532,6 +532,9 @@ std::optional<int> try_scripted_int_input(
 int non_interactive_menu_fallback(
     const PromptMenuConfig &config, const std::vector<PromptMenuOption> &options )
 {
+    if( config.fallback_retval.has_value() ) {
+        return *config.fallback_retval;
+    }
     if( config.allow_cancel ) {
         return PROMPT_CANCEL;
     }

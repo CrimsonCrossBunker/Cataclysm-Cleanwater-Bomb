@@ -509,3 +509,20 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - `unittest` (`test_function_metrics`, `test_check_refactor_completion`, `test_rename_evasion`, `test_sim_link_wall`): `36/36 OK`.
   - `check_project_metadata.py`: PASSED.
   - Honest dry-run on `ce135d363a1` (refreshed into `ratchet.json["last"]`): `U1=420`, `U2=77` (`+72` port probes), `U3=55`, `U4=1,079` (`-24`), `U5=61` (`+61`, exact conservation `U4+U5+V1=1,150`), `V1=10` (`-37`), `R1=1` (caught `is_*_headless -> active_scripted_prompt_driver`), `B0=158`.
+
+## [R4.H-B7a] Clear all SIM U2 headless/port-probe branches and fix headless popup suppression
+
+- **§0.0 Capability progress**:
+  - **Capability 1 (engine independence) & Capability 2 (pure-data transitional prompt ports)**: Eliminated all 77 remaining `U2` branches across 23 SIM files (`5` `g_in_headless_turn` lines + `72` `*_prompt_port() == nullptr` / `active_scripted_prompt_driver()` / `has_interactive_prompt_ports()` probes). Moved interactive activity interrupt polling (`handle_key_blocking_activity`) out of `src/do_turn.cpp` into `LegacySessionPromptPort::poll_activity_interrupt_ui`, moved `event_type::game_avatar_death` emission back from `legacy_frontends/menus/end_screen.cpp` into SIM `game::bury_screen()`, and fixed a real headless bug where `notify_*_popup` returned `false` instead of `true` when unregistered (`port == nullptr`).
+  - **Demonstration**: Dev `./cataclysm` built and linked; `TILES=1 SOUND=1` spot-compiled `end_screen.cpp`, `legacy_prompt_ports_session.cpp`, `legacy_prompt_ports_ext.cpp`; standalone `ctest` `21/21` passed; `tools/dev_mcp/smoke_e2e.py` `18/18` passed (`0` errors); `tools/dev_mcp/scenario_regression.py --verify-determinism` `8/8 x 2` passed with cross-run determinism verified (`0` errors / `0` debugmsg).
+- **Line delta**: 38 files, `+467 / -506` (`-39` net lines).
+- **New-caliber metrics (`[R4.H-A4]` -> `[R4.H-B7a]`)**:
+  - `U2`: `77 -> 0` (`-77`, cleared to 0)
+  - `U1`: `420 -> 403` (`-17`)
+  - `U3`: `55 -> 54` (`-1`)
+  - `U4`: `1,079 -> 1,075` (`-4`)
+  - `U5`: `61 -> 61` (unchanged; next batch `B7b`)
+  - `V1`: `10 -> 10`
+  - `G1`: `4,669 -> 4,662` (`-7`), `G4`: `4,879 -> 4,878` (`-1`), `F2`: `463 -> 462` (`-1`)
+  - `B0`: `158 -> 156` (`-2`), `H1_total`: `1,199 -> 1,199`
+  - `R1`: `0` (cumulative `aa2034e0086..WORKTREE`)

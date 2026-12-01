@@ -64,10 +64,6 @@ static std::optional<int> choose_vehicle_part_direction( map &here, vehicle &veh
     const std::string dir_msg = string_format(
                                     _( "Choose a facing direction for the new %s and confirm, or cancel the installation." ),
                                     part.name() );
-    if( ( ccb::sim::prompts::dialogue_prompt_port() == nullptr || ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) ) {
-        notify_or_popup( "npctalk_funcs::choose_vehicle_part_direction", dir_msg );
-        return std::nullopt;
-    }
 
     avatar &player_character = get_avatar();
     const tripoint_rel_ms old_view_offset = player_character.mind().view_offset;

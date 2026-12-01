@@ -53,10 +53,10 @@
 #include "gamemode.h"
 #include "help.h"
 #include "legacy_frontends/input/input.h"
-#include "legacy_frontends/input/input_context.h"
 #include "input_replay.h"
 #include "item_wakeup.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "magic_enchantment.h"
 #include "map.h"
 #include "map_iterator.h"
@@ -222,7 +222,7 @@ bool cleanup_at_end()
                 cfg.title = _( "World end" );
                 cfg.allow_cancel = false;
 
-                while( !decided ) {
+                for( int attempt = 0; !decided && attempt < 16; ++attempt ) {
                     const int choice = ccb::sim::prompts::choose_gameplay_menu(
                                            "turn_handler::cleanup_at_end", cfg, options );
                     switch( choice ) {
@@ -235,18 +235,13 @@ bool cleanup_at_end()
                             decided = true;
                             break;
                         case 2:
-                            if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
-                                ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ||
-                                ccb::sim::prompts::confirm_gameplay_yn(
+                            if( ccb::sim::prompts::confirm_gameplay_yn(
                                     "turn_handler::cleanup_at_end_keep", buffer ) ) {
                                 decided = true;
                             }
                             break;
                         default:
-                            if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
-                                ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
-                                decided = true;
-                            }
+                            decided = true;
                             break;
                     }
                 }
@@ -301,20 +296,15 @@ bool cleanup_at_end()
 
 namespace
 {
-bool g_in_headless_turn = false;
 bool g_suppress_prefix_avatar_activity = false;
 
-struct headless_turn_scope {
-    bool prev_headless = false;
+struct prefix_activity_suppression_guard {
     bool prev_suppress = false;
-    explicit headless_turn_scope( bool suppress_prefix_activity ) noexcept
-        : prev_headless( g_in_headless_turn )
-        , prev_suppress( g_suppress_prefix_avatar_activity ) {
-        g_in_headless_turn = true;
+    explicit prefix_activity_suppression_guard( bool suppress_prefix_activity ) noexcept
+        : prev_suppress( g_suppress_prefix_avatar_activity ) {
         g_suppress_prefix_avatar_activity = suppress_prefix_activity;
     }
-    ~headless_turn_scope() noexcept {
-        g_in_headless_turn = prev_headless;
+    ~prefix_activity_suppression_guard() noexcept {
         g_suppress_prefix_avatar_activity = prev_suppress;
     }
 };
@@ -322,71 +312,7 @@ struct headless_turn_scope {
 
 void handle_key_blocking_activity( int timeout )
 {
-    if( test_mode || g_in_headless_turn ||
-        ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
-        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
-        return;
-    }
-    avatar &u = get_avatar();
-    const bool has_unfinished_activity = u.mind().activity && (
-            u.mind().activity.id()->based_on() == based_on_type::NEITHER
-            || u.mind().activity.moves_left > 0 );
-    // MP-locked host has no activity but should still be able to zoom, check
-    // inventory, see messages, etc. while waiting for the client to act.
-    if( has_unfinished_activity || u.has_destination()
-        || cata_mp::is_host_waiting_for_client() ) {
-        input_context ctxt = get_default_mode_input_context();
-        const std::string action = ctxt.handle_input( timeout );
-        if( cata_mp::is_hosting() && cata_mp::is_host_waiting_for_client() &&
-            !action.empty() && action != "ANY_INPUT" && action != "TIMEOUT" ) {
-            cata_mp::mp_log( "[cdda-mp] HOST-LOCKED-INPUT: action=\"" + action + "\"" );
-        }
-        if( cata_mp::is_client_mode() &&
-            !action.empty() && action != "ANY_INPUT" && action != "TIMEOUT" ) {
-            cata_mp::mp_log( "[cdda-mp] CLI-LOCKED-INPUT: action=\"" + action + "\"" );
-        }
-        bool refresh = true;
-        if( action == "pause" ) {
-            if( u.mind().activity.is_interruptible_with_kb() ) {
-                if( cata_mp::is_client_mode() ) {
-                    u.cancel_activity();
-                    ccb::domains::character::abort_automove( u );
-                    u.resume_backlog_activity();
-                } else {
-                    g->cancel_activity_query( _( "Confirm:" ) );
-                }
-            }
-        } else if( action == "zoom_in" ) {
-            g->zoom_in();
-            g->mark_main_ui_adaptor_resize();
-        } else if( action == "zoom_out" ) {
-            g->zoom_out();
-            g->mark_main_ui_adaptor_resize();
-        } else if( action == "map" ) {
-            ccb::sim::prompts::omap_display();
-        } else if( action == "player_data" ) {
-            u.disp_info( true );
-        } else if( action == "morale" ) {
-            ccb::domains::character::disp_morale( u );
-        } else if( action == "messages" ) {
-            Messages::display_messages();
-        } else if( action == "help" ) {
-            get_help().display_help();
-        } else if( action == "coop_chat" ) {
-            cata_mp::mp_open_chat();
-        } else if( action == "coop_session" ) {
-            cata_mp::mp_open_session_menu();
-        } else if( action != "HELP_KEYBINDINGS" ) {
-            refresh = false;
-        }
-        if( refresh ) {
-            ccb::sim::prompts::redraw_gameplay_ui();
-            refresh_display();
-        }
-    } else {
-        refresh_display();
-        inp_mngr.pump_events();
-    }
+    ccb::sim::prompts::poll_activity_interrupt_ui( timeout );
 }
 
 namespace
@@ -455,22 +381,24 @@ void update_avatar_power_display( avatar &u )
     u.power_prev_turn = u.get_power_level();
 }
 
-void process_avatar_activity( avatar &u )
+void process_avatar_activity( avatar &u, const bool poll_interrupt = true )
 {
     // Poll between actor calls, never inside one: cancellation may destroy
     // the currently running actor.  Some zone stages do not consume moves,
     // so waiting until the whole move budget is spent can starve input.
     static std::chrono::steady_clock::time_point last_poll = std::chrono::steady_clock::now();
     while( u.get_moves() > 0 && u.mind().activity ) {
-        const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
-        // A charge advances one tile per actor call.  Poll at every tile so a
-        // fast mount cannot consume all four steps before cancellation input.
-        if( u.mind().activity.id() == ACT_MOUNTED_CHARGE ||
-            now - last_poll >= std::chrono::milliseconds( 100 ) ) {
-            last_poll = now;
-            handle_key_blocking_activity( 0 );
-            if( !u.mind().activity || u.get_moves() <= 0 ) {
-                break;
+        if( poll_interrupt ) {
+            const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
+            // A charge advances one tile per actor call.  Poll at every tile so a
+            // fast mount cannot consume all four steps before cancellation input.
+            if( u.mind().activity.id() == ACT_MOUNTED_CHARGE ||
+                now - last_poll >= std::chrono::milliseconds( 100 ) ) {
+                last_poll = now;
+                handle_key_blocking_activity( 0 );
+                if( !u.mind().activity || u.get_moves() <= 0 ) {
+                    break;
+                }
             }
         }
         u.mind().activity.do_turn( u );
@@ -986,14 +914,14 @@ bool game::step_headless_turn( bool process_avatar_activities )
         return true;
     }
 
-    const headless_turn_scope headless_scope( !process_avatar_activities );
+    const prefix_activity_suppression_guard suppress_guard( true );
     simulate_turn_prefix();
     if( is_game_over() ) {
         return true;
     }
 
     if( process_avatar_activities && u.mind().activity ) {
-        process_avatar_activity( u );
+        process_avatar_activity( u, /*poll_interrupt=*/false );
         if( is_game_over() ) {
             return true;
         }

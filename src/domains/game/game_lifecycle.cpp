@@ -37,6 +37,7 @@
 #include "dialogue.h"
 #include "diary.h"
 #include "end_screen.h"
+#include "sim/prompts/session_prompt_port.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
@@ -435,15 +436,12 @@ bool game::is_game_over()
 
 void game::bury_screen() const
 {
-    if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
-        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
-        const bool is_suicide = uquit == QUIT_SUICIDE;
-        get_event_bus().send<event_type::game_avatar_death>( u.getID(), u.identity().name, is_suicide,
-                std::string() );
-    } else {
-        end_screen_data new_instance;
-        new_instance.draw_end_screen_ui();
-    }
+    end_screen_data new_instance;
+    const std::string last_words =
+        ccb::sim::prompts::show_end_screen_ui( new_instance, true );
+    const bool is_suicide = uquit == QUIT_SUICIDE;
+    get_event_bus().send<event_type::game_avatar_death>( u.getID(), u.identity().name, is_suicide,
+            last_words );
 
     sfx::do_player_death_hurt( u, true );
     sfx::fade_audio_group( sfx::group::weather, 2000 );
@@ -455,13 +453,9 @@ void game::bury_screen() const
 void game::death_screen()
 {
     gamemode->game_over();
-    if( ccb::sim::prompts::gameplay_prompt_port() == nullptr ||
-        ccb::sim::prompts::active_scripted_prompt_driver() != nullptr ) {
-        return;
-    }
     Messages::display_messages();
     u.get_avatar_diary()->death_entry();
-    show_scores_ui();
+    ccb::sim::prompts::show_scores_ui();
     disp_NPC_epilogues();
     display_faction_epilogues();
 }
