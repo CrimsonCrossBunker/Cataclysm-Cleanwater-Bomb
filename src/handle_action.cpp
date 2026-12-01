@@ -2255,6 +2255,14 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             return true;
         }
 
+        if( act == ACTION_VEHICLE_SHIFT_UP || act == ACTION_VEHICLE_SHIFT_DOWN ) {
+            if( cata_mp::client_ctrl_veh() ) {
+                mp_dispatch( R"({"type":"action","action":"shift_gear","direction":)" +
+                             std::to_string( act == ACTION_VEHICLE_SHIFT_UP ? 1 : -1 ) + "}" );
+            }
+            return true;
+        }
+
     }
 
     // Host waiting for client action: allow pure UI actions, block everything else.
@@ -3005,6 +3013,12 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
 
         case ACTION_VEHICLE_TURNING_ASSIST:
             vehicle_turning_assist();
+            break;
+
+        case ACTION_VEHICLE_SHIFT_UP:
+        case ACTION_VEHICLE_SHIFT_DOWN:
+            shift_vehicle_transmission( player_character, here,
+                                        act == ACTION_VEHICLE_SHIFT_UP ? 1 : -1 );
             break;
 
         case ACTION_VEHICLE_GUIDANCE:

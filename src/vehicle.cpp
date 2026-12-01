@@ -1731,6 +1731,9 @@ bool vehicle::is_structural_part_removed() const
 
 ret_val<void> vehicle::can_mount( const tripoint_rel_ms &dp, const vpart_info &vpi ) const
 {
+    if( vpi.transmission_info && transmission_part() >= 0 ) {
+        return ret_val<void>::make_failure( _( "This vehicle already has a transmission." ) );
+    }
     if( dp.z() < 0 || dp.z() > max_deck_level || pos_abs().z() + dp.z() > OVERMAP_HEIGHT ) {
         return ret_val<void>::make_failure(
                    //~ Original Chinese: 该楼层超出了载具可用的高度范围。
@@ -2263,6 +2266,9 @@ int vehicle::install_part( map &here, const tripoint_rel_ms &dp, vehicle_part &&
     // refresh will add them back if needed
     remove_fake_parts( here, true );
     vehicle_part &vp_installed = parts.emplace_back( std::move( vp ) );
+    if( vpi.transmission_info ) {
+        tags.insert( "TRANSMISSION_REQUIRED" );
+    }
     vp_installed.enabled = enable;
     vp_installed.mount = dp.xy();
     vp_installed.mount_level = dp.z();
@@ -5502,12 +5508,12 @@ static bool segment_hits_subtile_box( const double ax, const double ay,
                                       const double bx, const double by,
                                       const double cx, const double cy,
                                       const double hx, const double hy,
-                                      double &t_hit )
+                                      double &t_hit, double min_t = 0.05, double max_t = 0.95 )
 {
     const double dx = bx - ax;
     const double dy = by - ay;
-    double tmin = 0.05;
-    double tmax = 0.95;
+    double tmin = min_t;
+    double tmax = max_t;
     if( std::abs( dx ) < 1e-6 ) {
         if( ax < cx - hx || ax > cx + hx ) {
             return false;
@@ -5542,6 +5548,57 @@ static bool segment_hits_subtile_box( const double ax, const double ay,
     }
     t_hit = tmin;
     return true;
+}
+
+std::vector<int> vehicle::cabin_windows_on_ray( const map &here, const Character &who,
+        const tripoint_bub_ms &target ) const
+{
+    const int seat = find_passenger_part( who );
+    if( seat < 0 || target.z() != who.pos_bub( here ).z() ) {
+        return {};
+    }
+    const vehicle_part &from = parts[seat];
+    const double scale = std::max( 1, grid_scale );
+    const double fx = from.mount.x() / scale;
+    const double fy = from.mount.y() / scale;
+    const auto [target_x, target_y] = world_dir_to_local( pivot_rotation[0],
+                                      point_rel_ms( target.xy() - pos_bub( here ).xy() ) );
+    const double tx = target_x + pivot_anchor[0].x() / scale;
+    const double ty = target_y + pivot_anchor[0].y() / scale;
+    std::vector<std::pair<double, int>> hits;
+    for( int i = 0; i < part_count(); ++i ) {
+        const vehicle_part &vp = parts[i];
+        if( vp.removed || vp.is_fake || !vp.is_available() || vp.open ||
+            vp.mount_level != from.mount_level || vp.has_fault( fault_broken_window ) ||
+            !vp.info().has_flag( "WINDOW" ) ) {
+            continue;
+        }
+        bool door_open = false;
+        for( int at : parts_at_relative( vp.mount_pos3(), true, false ) ) {
+            const vehicle_part &door = parts[at];
+            if( door.info().has_flag( "DOOR" ) && !door.info().has_flag( "CABIN_WINDOW" ) && door.open ) {
+                door_open = true;
+                break;
+            }
+        }
+        if( door_open ) {
+            continue;
+        }
+        const point size = effective_sub_size( vp );
+        double at = 0;
+        if( segment_hits_subtile_box( fx, fy, tx, ty,
+                                      vp.mount.x() / scale, vp.mount.y() / scale,
+                                      is_subtile() ? std::max( 0.03, size.x / ( 2.0 * scale ) ) : 0.45,
+                                      is_subtile() ? std::max( 0.03, size.y / ( 2.0 * scale ) ) : 0.45, at, 0.0, 1.0 ) ) {
+            hits.emplace_back( at, i );
+        }
+    }
+    std::sort( hits.begin(), hits.end() );
+    std::vector<int> result;
+    for( const auto &hit : hits ) {
+        result.push_back( hit.second );
+    }
+    return result;
 }
 
 static bool is_openable_door_part( const vpart_info &vpi )
@@ -6264,10 +6321,300 @@ bool vehicle::can_use_rails( map &here ) const
     return is_wheel_on_rail;
 }
 
+int vehicle::transmission_part() const
+{
+    for( int i = 0; i < part_count(); ++i ) {
+        if( !parts[i].removed && !parts[i].is_fake && parts[i].info().transmission_info ) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+const vpslot_transmission &vehicle::transmission() const
+{
+    // Older saves and mod prototypes retain a usable automatic driveline.
+    static const vpslot_transmission legacy;
+    const int index = transmission_part();
+    return index >= 0 ? *parts[index].info().transmission_info : legacy;
+}
+
+bool vehicle::uses_road_transmission() const
+{
+    if( wheelcache.empty() || is_watercraft() || has_part( "ROTOR" ) || has_part( "BALLOON" ) ||
+        has_part( "PROPELLER" ) ) {
+        return false;
+    }
+    for( const int p : engines ) {
+        const vehicle_part &vp = parts[p];
+        if( is_engine_type_combustion( vp ) && vp.info().engine_info->rated_rpm > 0 &&
+            !vp.info().engine_info->turbine ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+double vehicle::driven_wheel_radius() const
+{
+    double radius = 0;
+    int count = 0;
+    for( int p : wheelcache ) {
+        const vehicle_part &wheel = parts[p];
+        if( wheel.is_available() && wheel.get_base().type->wheel ) {
+            radius += wheel.get_base().type->wheel->diameter * 0.0254 / 2.0;
+            ++count;
+        }
+    }
+    return count > 0 ? std::max( 0.1, radius / count ) : 0.3;
+}
+
+int vehicle::engine_redline( const vehicle_part &vp ) const
+{
+    const vpslot_engine &engine = *vp.info().engine_info;
+    return engine.redline_rpm > 0 ? engine.redline_rpm :
+           std::max( engine.idle_rpm + 1000, static_cast<int>( engine.rated_rpm * 1.12 ) );
+}
+
+double vehicle::engine_rpm( const vehicle_part &vp, double speed_mps, int gear ) const
+{
+    const vpslot_engine &engine = *vp.info().engine_info;
+    if( !engine_on || !is_engine_on( vp ) ) {
+        return 0;
+    }
+    if( speed_mps < 0 ) {
+        speed_mps = std::abs( vmiph_to_mps( velocity ) );
+    }
+    if( !uses_road_transmission() ) {
+        return std::max( engine.idle_rpm, engine.rated_rpm ) *
+               ( 0.3 + 0.7 * std::clamp( engine_load, 0.0, 1.0 ) );
+    }
+    const vpslot_transmission &box = transmission();
+    gear = gear < 0 ? transmission_gear : gear;
+    if( gear == 0 ) {
+        return engine.idle_rpm;
+    }
+    const double wheel_rpm = speed_mps * 60.0 / ( 2.0 * M_PI * driven_wheel_radius() );
+    double ratio = box.ratios[std::clamp( gear, 1, static_cast<int>( box.ratios.size() ) ) - 1];
+    if( velocity < 0 ) {
+        ratio = box.reverse_ratio;
+    } else if( box.type == "CVT" ) {
+        const double target = engine.idle_rpm + ( engine_redline( vp ) * 0.9 - engine.idle_rpm ) *
+                              std::clamp( engine_load, 0.15, 1.0 );
+        ratio = std::clamp( target / std::max( 1.0, wheel_rpm * box.final_drive ),
+                            box.cvt_min_ratio, box.cvt_max_ratio );
+    }
+    const double launch_rpm = speed_mps < 2.5 && engine_load > 0.6 ?
+                              std::min( engine_redline( vp ) * 0.45,
+                                        engine.peak_torque_rpm > 0 ? engine.peak_torque_rpm : engine.rated_rpm * 0.65 ) :
+                              engine.idle_rpm;
+    return std::max( launch_rpm, wheel_rpm * ratio * box.final_drive );
+}
+
+double vehicle::wheel_drive_force( map &here, double speed_mps, bool fueled ) const
+{
+    const double available_power = units::to_watt( total_power( here, fueled ) );
+    if( !uses_road_transmission() ) {
+        return std::max( 0.0, available_power ) / std::max( 2.5, speed_mps );
+    }
+    const int index = transmission_part();
+    if( transmission_gear == 0 || ( index >= 0 && !parts[index].is_available() ) ||
+        ( index < 0 && tags.count( "TRANSMISSION_REQUIRED" ) ) ) {
+        return 0;
+    }
+    const vpslot_transmission &box = transmission();
+    double force = 0;
+    double rated_power = 0;
+    for( int p : engines ) {
+        const vehicle_part &vp = parts[p];
+        if( !is_engine_on( vp ) || ( fueled && !engine_fuel_left( here, vp ) ) ) {
+            continue;
+        }
+        const double power = units::to_watt( part_vpower_w( here, vp ) );
+        rated_power += power;
+        if( !is_engine_type_combustion( vp ) || vp.info().engine_info->rated_rpm <= 0 ) {
+            force += power / std::max( 2.5, speed_mps );
+            continue;
+        }
+        const vpslot_engine &engine = *vp.info().engine_info;
+        const double redline = engine_redline( vp );
+        const double coupled_rpm = engine_rpm( vp, speed_mps );
+        if( coupled_rpm >= redline ) {
+            continue; // The ignition/fuel limiter cuts drive, rather than destroying the engine.
+        }
+        const double peak_at = engine.peak_torque_rpm > 0 ? engine.peak_torque_rpm :
+                               engine.rated_rpm * 0.65;
+        const double rated_torque = power * 60.0 / ( 2.0 * M_PI * engine.rated_rpm );
+        const double peak = std::max( rated_torque, engine.peak_torque_nm > 0 ?
+                                      engine.peak_torque_nm * power / std::max( 1.0,
+                                              static_cast<double>( units::to_watt( vp.info().power ) ) ) :
+                                      rated_torque * 1.12 );
+        // Clutch/converter slip allows launch; it never multiplies rated engine power.
+        const double rpm = std::max( coupled_rpm, std::min( peak_at, redline * 0.45 ) );
+        double torque;
+        if( rpm < peak_at ) {
+            torque = peak * ( 0.6 + 0.4 * std::clamp( ( rpm - engine.idle_rpm ) /
+                              std::max( 1.0, peak_at - engine.idle_rpm ), 0.0, 1.0 ) );
+        } else if( rpm < engine.rated_rpm ) {
+            torque = peak + ( rated_torque - peak ) * ( rpm - peak_at ) /
+                     std::max( 1.0, engine.rated_rpm - peak_at );
+        } else {
+            torque = rated_torque * ( 1.0 - 0.12 * ( rpm - engine.rated_rpm ) /
+                                      std::max( 1.0, redline - engine.rated_rpm ) );
+        }
+        double ratio = box.ratios[std::clamp( transmission_gear, 1,
+                                              static_cast<int>( box.ratios.size() ) ) - 1];
+        if( velocity < 0 ) {
+            ratio = box.reverse_ratio;
+        } else if( box.type == "CVT" ) {
+            const double wheel_rpm = speed_mps * 60.0 / ( 2.0 * M_PI * driven_wheel_radius() );
+            ratio = std::clamp( rpm / std::max( 1.0, wheel_rpm * box.final_drive ),
+                                box.cvt_min_ratio, box.cvt_max_ratio );
+        }
+        const double wheel_force = torque * ratio * box.final_drive / driven_wheel_radius();
+        force += std::min( wheel_force, power / std::max( 0.5, speed_mps ) );
+    }
+    const double condition = rated_power > 0 ? std::clamp( available_power / rated_power, 0.0,
+                             1.0 ) : 0;
+    return force * condition * box.efficiency * ( 1.0 - transmission_shift_loss );
+}
+
+double vehicle::transmission_speed_limit( bool safe ) const
+{
+    if( !uses_road_transmission() ) {
+        return std::numeric_limits<double>::max();
+    }
+    const vpslot_transmission &box = transmission();
+    const double ratio = ( box.type == "CVT" ? box.cvt_min_ratio : box.ratios.back() ) *
+                         box.final_drive;
+    double limit = std::numeric_limits<double>::max();
+    for( int p : engines ) {
+        const vehicle_part &vp = parts[p];
+        if( is_engine_on( vp ) && is_engine_type_combustion( vp ) &&
+            vp.info().engine_info->rated_rpm > 0 ) {
+            const int continuous = vp.info().engine_info->continuous_rpm;
+            const double rpm = safe ? ( continuous > 0 ? continuous : engine_redline( vp ) * 0.9 ) :
+                               engine_redline( vp );
+            limit = std::min( limit, rpm * 2.0 * M_PI * driven_wheel_radius() / ( 60.0 * ratio ) );
+        }
+    }
+    return limit;
+}
+
+void vehicle::update_transmission( bool accelerating )
+{
+    engine_load = accelerating ? std::clamp( std::abs( cruise_velocity - velocity ) / 1200.0,
+                  0.15, 1.0 ) : 0.0;
+    transmission_shift_loss = last_transmission_shift == calendar::turn ? transmission().shift_seconds :
+                              0;
+    if( !uses_road_transmission() ) {
+        return;
+    }
+    const vpslot_transmission &box = transmission();
+    transmission_gear = std::clamp( transmission_gear, 0, static_cast<int>( box.ratios.size() ) );
+    if( box.type == "MT" && !is_autodriving ) {
+        return;
+    }
+    if( box.type == "CVT" ) {
+        transmission_gear = 1;
+        return;
+    }
+    if( last_transmission_shift == calendar::turn ) {
+        return;
+    }
+    int selected = std::max( 1, transmission_gear );
+    for( int p : engines ) {
+        const vehicle_part &vp = parts[p];
+        if( !is_engine_on( vp ) || !is_engine_type_combustion( vp ) ) {
+            continue;
+        }
+        const double speed = std::abs( vmiph_to_mps( velocity ) );
+        const double redline = engine_redline( vp );
+        const double up = redline * ( accelerating && engine_load > 0.65 ? 0.94 : 0.45 );
+        const double down = redline * ( accelerating && engine_load > 0.65 ? 0.5 : 0.22 );
+        while( selected < static_cast<int>( box.ratios.size() ) &&
+               engine_rpm( vp, speed, selected ) > up ) {
+            ++selected;
+        }
+        while( selected > 1 && engine_rpm( vp, speed, selected ) < down &&
+               engine_rpm( vp, speed, selected - 1 ) < up * 0.95 ) {
+            --selected;
+        }
+        break;
+    }
+    if( selected != transmission_gear ) {
+        transmission_gear = selected;
+        last_transmission_shift = calendar::turn;
+        transmission_shift_loss = box.shift_seconds;
+    }
+}
+
+bool vehicle::shift_transmission( Character &driver, int direction )
+{
+    if( !uses_road_transmission() || transmission().type != "MT" ||
+        ( direction != -1 && direction != 1 ) ) {
+        return false;
+    }
+    const int next = std::clamp( transmission_gear + direction, 0,
+                                 static_cast<int>( transmission().ratios.size() ) );
+    if( next == transmission_gear ) {
+        return false;
+    }
+    if( next > 0 ) {
+        for( int p : engines ) {
+            const vehicle_part &vp = parts[p];
+            if( is_engine_on( vp ) && engine_rpm( vp, -1, next ) > engine_redline( vp ) ) {
+                driver.add_msg_if_player( m_warning, _( "That downshift would over-rev the engine." ) );
+                return false;
+            }
+        }
+    }
+    transmission_gear = next;
+    last_transmission_shift = calendar::turn;
+    transmission_shift_loss = transmission().shift_seconds;
+    driver.mod_moves( -25 );
+    if( next == 0 ) {
+        driver.add_msg_if_player( _( "You shift into neutral." ) );
+    } else {
+        driver.add_msg_if_player( _( "You shift into gear %d." ), next );
+    }
+    return true;
+}
+
+std::string vehicle::engine_sound_state( const vehicle_part &vp ) const
+{
+    if( last_transmission_shift == calendar::turn ) {
+        return "shift";
+    }
+    if( engine_rpm( vp ) >= engine_redline( vp ) * 0.98 ) {
+        return "limiter";
+    }
+    if( std::abs( velocity ) < 20 || transmission_gear == 0 ) {
+        return "idle";
+    }
+    if( engine_load > 0.6 ) {
+        return "acceleration";
+    }
+    if( engine_load < 0.05 ) {
+        return "overrun";
+    }
+    return "cruise";
+}
+
 int vehicle::ground_acceleration( map &here, const bool fueled, int at_vel_in_vmi ) const
 {
     if( !( engine_on || skidding ) ) {
         return 0;
+    }
+    if( uses_road_transmission() ) {
+        const double speed = std::abs( vmiph_to_mps( at_vel_in_vmi >= 0 ? at_vel_in_vmi : velocity ) );
+        const double own_mass = std::max( 1.0, static_cast<double>( to_kilogram( total_mass( here ) ) ) );
+        double mass = own_mass;
+        if( is_towing() && tow_data.get_towed() ) {
+            mass += to_kilogram( tow_data.get_towed()->total_mass( here ) );
+        }
+        const double force = std::min( wheel_drive_force( here, speed, fueled ), own_mass * 9.81 * 0.85 );
+        return mps_to_vmiph( force / mass );
     }
     int target_vmiph = std::max( { at_vel_in_vmi, 1000, max_velocity( here, fueled ) / 4 } );
     int cmps = vmiph_to_cmps( target_vmiph );
@@ -6400,6 +6747,9 @@ int vehicle::current_acceleration( map &here, const bool fueled ) const
 int vehicle::max_ground_velocity( map &here, const bool fueled ) const
 {
     int total_engine_w = units::to_watt( total_power( here, fueled ) );
+    if( uses_road_transmission() ) {
+        total_engine_w *= transmission().efficiency;
+    }
     double c_rolling_drag = coeff_rolling_drag( here );
     double max_in_mps = simple_cubic_solution( coeff_air_drag(), c_rolling_drag,
                         c_rolling_drag * vehicles::rolling_constant_to_variable,
@@ -6407,6 +6757,9 @@ int vehicle::max_ground_velocity( map &here, const bool fueled ) const
     add_msg_debug( debugmode::DF_VEHICLE,
                    "%s: power %d, c_air %3.2f, c_rolling %3.2f, max_in_mps %3.2f",
                    name, total_engine_w, coeff_air_drag(), c_rolling_drag, max_in_mps );
+    if( uses_road_transmission() ) {
+        max_in_mps = std::min( max_in_mps, transmission_speed_limit() );
+    }
     return mps_to_vmiph( max_in_mps );
 }
 
@@ -6478,11 +6831,14 @@ int vehicle::max_reverse_velocity( map &here, const bool fueled ) const
 int vehicle::safe_ground_velocity( map &here, const bool fueled ) const
 {
     int effective_engine_w = units::to_watt( total_power( here, fueled, true ) );
+    if( uses_road_transmission() ) {
+        effective_engine_w *= transmission().efficiency;
+    }
     double c_rolling_drag = coeff_rolling_drag( here );
     double safe_in_mps = simple_cubic_solution( coeff_air_drag(), c_rolling_drag,
                          c_rolling_drag * vehicles::rolling_constant_to_variable,
                          -effective_engine_w );
-    return mps_to_vmiph( safe_in_mps );
+    return mps_to_vmiph( std::min( safe_in_mps, transmission_speed_limit( true ) ) );
 }
 
 int vehicle::safe_rotor_velocity( map &here, const bool fueled ) const
@@ -8939,6 +9295,23 @@ int vehicle::discharge_battery( map &here, int amount, bool apply_loss )
 
 void vehicle::do_engine_damage( map &here, vehicle_part &vp, int strain )
 {
+    if( uses_road_transmission() && is_engine_type_combustion( vp ) &&
+        vp.info().engine_info->rated_rpm > 0 ) {
+        if( !is_engine_on( vp ) || !engine_fuel_left( here, vp ) ) {
+            return;
+        }
+        const double overrev = engine_rpm( vp ) / engine_redline( vp ) - 1.03;
+        const int continuous = vp.info().engine_info->continuous_rpm > 0 ?
+                               vp.info().engine_info->continuous_rpm : engine_redline( vp ) * 0.9;
+        // Normal high-load operation is supported. Wear is a gameplay rate, not a
+        // manufacturer failure statistic; mechanical overspeed is a separate risk.
+        if( overrev > 0 && x_in_y( std::min( 0.25, overrev * 0.1 ), 1.0 ) ) {
+            damage_direct( here, vp, std::max( 1, static_cast<int>( overrev * 20 ) ) );
+        } else if( engine_load > 0.95 && engine_rpm( vp ) > continuous && one_in( 3600 ) ) {
+            damage_direct( here, vp, 1 );
+        }
+        return;
+    }
     strain = std::min( 25, strain );
     if( is_engine_on( vp ) && !is_perpetual_type( vp ) && engine_fuel_left( here, vp ) &&
         rng( 1, 100 ) < strain ) {
@@ -8955,6 +9328,14 @@ void vehicle::do_engine_damage( map &here, vehicle_part &vp, int strain )
 void vehicle::idle( map &here, bool on_map )
 {
     avg_velocity = ( velocity + avg_velocity ) / 2;
+    if( uses_road_transmission() ) {
+        if( cruise_velocity == 0 || transmission_gear == 0 || !engine_on ) {
+            engine_load = 0;
+        }
+        for( int p : engines ) {
+            do_engine_damage( here, parts[p], 0 );
+        }
+    }
 
     power_parts( here );
     if( on_map && calendar::once_every( 1_minutes ) ) {
@@ -8966,7 +9347,7 @@ void vehicle::idle( map &here, bool on_map )
         // See the condition under which vehicle::thrust() is called in vehicle::gain_moves().
         if( !( ( vehicle_operator( *this, here ) || tags.count( "IN_CONTROL_OVERRIDE" ) ||
                  is_following || is_patrolling ) &&
-               cruise_velocity != 0 ) ) {
+               cruise_velocity != 0 && !( uses_road_transmission() && transmission_gear == 0 ) ) ) {
             int idle_rate = alternator_load;
             if( idle_rate < 10 ) {
                 idle_rate = 10;    // minimum idle is 1% of full throttle

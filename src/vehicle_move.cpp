@@ -535,6 +535,22 @@ void vehicle::thrust( map &here, int thd, int z )
         smart_controller_handle_turn( here, traction );
     }
 
+    update_transmission( thrusting );
+    const int gearbox = transmission_part();
+    if( thrusting && engine_on && uses_road_transmission() &&
+        ( ( gearbox < 0 && tags.count( "TRANSMISSION_REQUIRED" ) ) ||
+          ( gearbox >= 0 && !part( gearbox ).is_available() ) ) ) {
+        if( operator_character ) {
+            operator_character->add_msg_if_player( m_warning,
+                                                   _( "The %s cannot drive with a missing or broken transmission." ), name );
+        }
+        cruise_velocity = 0;
+        return;
+    }
+    if( uses_road_transmission() && transmission_gear == 0 && thrusting ) {
+        return;
+    }
+
     int accel = ( is_aircraft( here ) && ( z != 0 || is_flying )
                   ? rotor_acceleration( here, true, std::abs( velocity ) )
                   : current_acceleration( here ) ) * traction;
@@ -553,6 +569,10 @@ void vehicle::thrust( map &here, int thd, int z )
         return;
     }
     if( thrusting && accel == 0 ) {
+        if( uses_road_transmission() && engine_on && total_power( here ) > 0_W &&
+            ( transmission_part() < 0 || part( transmission_part() ).is_available() ) ) {
+            return;
+        }
         if( z != 0 && is_airship( here ) ) {
             // buoyant craft can still change altitude without engine power;
             // rotorcraft must not bypass engine-on checks this way
@@ -596,6 +616,25 @@ void vehicle::thrust( map &here, int thd, int z )
         vel_inc = .6 * vel_inc;
     }
 
+    if( thrusting && uses_road_transmission() ) {
+        const vpslot_transmission &box = transmission();
+        const double ratio = ( thd < 0 ? box.reverse_ratio : box.type == "CVT" ? box.cvt_min_ratio :
+                               box.ratios[std::clamp( transmission_gear, 1, static_cast<int>( box.ratios.size() ) ) - 1] ) *
+                             box.final_drive;
+        int limit = max_vel;
+        for( const vpart_reference &vp : get_avail_parts( "ENGINE" ) ) {
+            if( is_engine_on( vp.part() ) && is_engine_type_combustion( vp.part() ) ) {
+                limit = std::min( limit, mps_to_vmiph( engine_redline( vp.part() ) *
+                                                       2.0 * M_PI * driven_wheel_radius() / ( 60.0 * ratio ) ) );
+            }
+        }
+        if( thd > 0 ) {
+            vel_inc = std::min( vel_inc, std::max( 0, limit - velocity ) );
+        } else {
+            vel_inc = std::max( vel_inc, std::min( 0, -limit - velocity ) );
+        }
+    }
+
     //find ratio of used acceleration to maximum available, returned in tenths of a percent
     //so 1000 = 100% and 453 = 45.3%
     int load;
@@ -633,6 +672,8 @@ void vehicle::thrust( map &here, int thd, int z )
     if( thrusting && z != 0 && ( is_airship( here ) || engine_on ) ) {
         requested_z_change = z;
     }
+
+    engine_load = thrusting ? std::clamp( load / 1000.0, 0.0, 1.0 ) : 0.0;
 
     // only consume resources if engine accelerating
     if( load >= 1 && thrusting ) {
@@ -676,10 +717,12 @@ void vehicle::thrust( map &here, int thd, int z )
         if( !lifetime ) {
             return;
         }
-        //break the engines a bit, if going too fast.
+        // Non-road engines retain their existing strain model.
         const int strn = static_cast<int>( strain( here ) * strain( here ) * 100 );
         for( const int p : engines ) {
-            do_engine_damage( here, parts[p], strn );
+            if( !uses_road_transmission() ) {
+                do_engine_damage( here, parts[p], strn );
+            }
         }
     }
 
@@ -2169,9 +2212,7 @@ bool vehicle::change_speed_on_grade( map &here, const tripoint_bub_ms &from,
     const double train_mass = mass + ( towed ? to_kilogram( towed->total_mass( here ) ) : 0.0 );
     const bool rail = can_use_rails( here );
 
-    // Grade resistance is mg sin(theta). The stock engine model has no gear
-    // ratios or torque curves: estimate low-speed wheel force by limiting P/v
-    // at a crawl, then cap it by the traction available at the wheels.
+    // Grade resistance is mg sin(theta); drive force includes the current gearing.
     constexpr double gravity = 9.81;
     const double opposing = train_mass * gravity * grade / run_factor;
     const bool paved = here.has_flag_ter( ter_furn_flag::TFLAG_ROAD, from );
@@ -2179,8 +2220,7 @@ bool vehicle::change_speed_on_grade( map &here, const tripoint_bub_ms &from,
                         std::clamp( static_cast<double>( average_offroad_rating() ), 0.15, 0.7 );
     const double adhesion = grip * traction * mass * gravity / run_factor;
     const double crawl = has_engine_type( fuel_type_battery, true ) ? 1.5 : 2.5;
-    const double power = engine_on && !skidding ? units::to_watt( total_power( here ) ) : 0;
-    const double drive = std::max( 0.0, power ) / std::max( crawl, speed );
+    const double drive = engine_on && !skidding ? wheel_drive_force( here, speed ) : 0;
     const double available = std::min( drive, adhesion );
     const double distance = std::hypot( to.x() - from.x(), to.y() - from.y() );
     if( grade > 1.0 || grade < -1.0 ||

@@ -464,6 +464,13 @@ bool adjust_vehicle_cruise( Character &who, map &here, int direction )
     return true;
 }
 
+bool shift_vehicle_transmission( Character &who, map &here, int direction )
+{
+    vehicle *target = controlled_vehicle( who, here );
+    return target && target->can_control_on_land( who ) &&
+           target->shift_transmission( who, direction );
+}
+
 bool brake_vehicle( Character &who, map &here )
 {
     vehicle *target = controlled_vehicle( who, here );

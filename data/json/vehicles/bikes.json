@@ -66,7 +66,7 @@
       },
       { "x": 4, "y": 0, "parts": [ "frame#vertical_2", "wheel_mount_light_steerable", "wheel_motorbike_or" ] },
       { "x": -4, "y": 0, "parts": [ "xlframe#vertical", "muffler", "wheel_mount_light", "wheel_motorbike_or#rear" ] }
-    ]
+    , { "x": 0, "y": 0, "parts": [ "transmission_jp_amt5" ] }]
   },
   {
     "id": "motorcycle_enduro",
@@ -112,7 +112,7 @@
       },
       { "x": -4, "y": 0, "parts": [ "frame#vertical", "wheel_mount_light", "wheel_motorbike#rear", "muffler", "box" ] },
       { "x": 8, "y": 0, "parts": [ "frame#vertical", "wheel_mount_light_steerable", "wheel_motorbike" ] }
-    ]
+    , { "x": 0, "y": 0, "parts": [ "transmission_jp_mt5" ] }]
   },
   {
     "id": "motorcycle",
@@ -192,14 +192,14 @@
     "copy-from": "motorcycle_3wheel_abstract",
     "type": "vehicle",
     "curb_mass": "460 kg",
-    "parts": [ { "x": 8, "y": 0, "parts": [ "engine_vtwin", "alternator_motorbike" ] } ]
+    "parts": [ { "x": 8, "y": 0, "parts": [ "engine_vtwin", "alternator_motorbike" ] } , { "x": 8, "y": 0, "parts": [ "transmission_jp_mt5" ] }]
   },
   {
     "id": "motorcycle_3wheel_super",
     "copy-from": "motorcycle_3wheel_abstract",
     "type": "vehicle",
     "curb_mass": "485 kg",
-    "parts": [ { "x": 8, "y": 0, "parts": [ "engine_inline4", "alternator_motorbike" ] } ]
+    "parts": [ { "x": 8, "y": 0, "parts": [ "engine_inline4", "alternator_motorbike" ] } , { "x": 8, "y": 0, "parts": [ "transmission_jp_at4" ] }]
   },
   {
     "id": "quad_bike",
@@ -232,7 +232,7 @@
       { "x": 5, "y": -4, "parts": [ "frame#horizontal", "wheel_mount_light_steerable", "wheel_motorbike_or" ] },
       { "x": -5, "y": -4, "parts": [ "frame#horizontal", "wheel_mount_light", "wheel_motorbike_or#rear" ] },
       { "x": -5, "y": 4, "parts": [ "frame#horizontal", "wheel_mount_light", "wheel_motorbike_or#rear" ] }
-    ],
+    , { "x": 5, "y": 0, "parts": [ "transmission_jp_mt5" ] }],
     "items": [ { "x": -5, "y": 0, "chance": 10, "items": [ "helmet_motor" ] } ]
   },
   {
@@ -310,7 +310,7 @@
         ]
       },
       { "x": -4, "y": 0, "parts": [ "muffler" ] }
-    ]
+    , { "x": 0, "y": 0, "parts": [ "transmission_jp_amt5" ] }]
   },
   {
     "id": "scooter_electric",
@@ -357,7 +357,7 @@
       },
       { "x": -4, "y": 0, "parts": [ "frame#vertical", "wheel_mount_light", "wheel_motorbike#rear", "muffler" ] },
       { "x": 8, "y": 0, "parts": [ "frame#vertical", "wheel_mount_light_steerable", "wheel_motorbike" ] }
-    ]
+    , { "x": 0, "y": 0, "parts": [ "transmission_jp_at4" ] }]
   },
   {
     "id": "tandem",

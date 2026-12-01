@@ -1,4 +1,5 @@
 [
+  { "id": "TRANSMISSION", "type": "json_flag", "requires_flag": "ENGINE", "info": "Transfers engine torque through its gear ratios to the wheels." },
   {
     "id": "SPLIT_HVAC_INDOOR",
     "type": "json_flag"

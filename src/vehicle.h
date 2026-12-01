@@ -1579,6 +1579,8 @@ class vehicle
         std::vector<int> parts_at_subtile_world( const map &here, const tripoint_bub_ms &tile,
                 point sub, std::optional<int> deck_filter = std::nullopt ) const;
         int find_passenger_part( const Character &who ) const;
+        std::vector<int> cabin_windows_on_ray( const map &here, const Character &who,
+                                               const tripoint_bub_ms &target ) const;
         int find_interior_move_target( int from_part, const point_rel_ms &world_dir,
                                        int &blocking_door_part ) const;
         int find_exit_door_or_blocker( int from_part, const point_rel_ms &world_dir,
@@ -1859,6 +1861,18 @@ class vehicle
         // Get ground acceleration gained by combined power of all engines. If fueled == true,
         // then only engines which the vehicle has fuel for are included
         int ground_acceleration( map &here, bool fueled = true, int at_vel_in_vmi = -1 ) const;
+        int transmission_part() const;
+        const vpslot_transmission &transmission() const;
+        bool uses_road_transmission() const;
+        double driven_wheel_radius() const;
+        int engine_redline( const vehicle_part &engine ) const;
+        double engine_rpm( const vehicle_part &engine, double speed_mps = -1,
+                           int gear = -1 ) const;
+        double wheel_drive_force( map &here, double speed_mps, bool fueled = true ) const;
+        double transmission_speed_limit( bool safe = false ) const;
+        void update_transmission( bool accelerating );
+        bool shift_transmission( Character &driver, int direction );
+        std::string engine_sound_state( const vehicle_part &engine ) const;
         // Get water acceleration gained by combined power of all engines. If fueled == true,
         // then only engines which the vehicle has fuel for are included
         int water_acceleration( map &here, bool fueled = true, int at_vel_in_vmi = -1 ) const;
@@ -2711,6 +2725,10 @@ class vehicle
         int avg_velocity = 0;
         // velocity the vehicle is trying to achieve
         int cruise_velocity = 0;
+        int transmission_gear = 1;
+        double engine_load = 0.0;
+        time_point last_transmission_shift = calendar::before_time_starts;
+        double transmission_shift_loss = 0.0; // NOLINT(cata-serialize)
         // Only used for collisions, vehicle falls instantly
         int vertical_velocity = 0;
         // id of the om_vehicle struct corresponding to this vehicle

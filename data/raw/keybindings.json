@@ -1,5 +1,17 @@
 [
   {
+    "id": "vehicle_shift_down",
+    "category": "DEFAULTMODE",
+    "name": "Vehicle: shift down (manual transmission)",
+    "bindings": [ { "input_method": "keyboard_any", "key": [ "-", "KEYPAD_MINUS" ] } ]
+  },
+  {
+    "id": "vehicle_shift_up",
+    "category": "DEFAULTMODE",
+    "name": "Vehicle: shift up (manual transmission)",
+    "bindings": [ { "input_method": "keyboard_any", "key": "=" } ]
+  },
+  {
     "type": "keybinding",
     "id": "SELECT_ITEM",
     "category": "PET_ITEM_TRANSFER",

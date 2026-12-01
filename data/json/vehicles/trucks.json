@@ -111,7 +111,7 @@
       { "x": -52, "y": -5, "parts": [ "frame_narrow#horizontal", "door_trunk" ] },
       { "x": -52, "y": 0, "parts": [ "frame_narrow#horizontal", "door_trunk" ] },
       { "x": -52, "y": 5, "parts": [ "frame_narrow#horizontal", "door_trunk" ] }
-    ],
+    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
     "items": [
       { "x": 0, "y": -5, "chance": 1, "items": [ "roadmap" ] },
       { "x": 0, "y": -5, "chance": 2, "items": [ "beer", "beer", "beer", "beer", "beer", "beer" ] },
@@ -202,7 +202,7 @@
       },
       { "x": -28, "y": -4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] },
       { "x": -28, "y": 4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] }
-    ],
+    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
     "items": [
       { "x": 0, "y": -4, "chance": 90, "item_groups": [ "car_misc" ] },
       { "x": 0, "y": 4, "chance": 5, "item_groups": [ "snacks" ] },
@@ -306,7 +306,7 @@
       },
       { "x": -34, "y": -4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] },
       { "x": -34, "y": 4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] }
-    ],
+    , { "x": 18, "y": 0, "parts": [ "transmission_us_at6" ] }],
     "items": [
       { "x": 0, "y": -4, "chance": 90, "item_groups": [ "car_misc" ] },
       { "x": 0, "y": 4, "chance": 5, "item_groups": [ "snacks" ] },
@@ -405,7 +405,7 @@
       },
       { "x": -28, "y": -4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] },
       { "x": -28, "y": 4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] }
-    ],
+    , { "x": 18, "y": 0, "parts": [ "transmission_us_at6" ] }],
     "items": [
       { "x": 0, "y": -4, "chance": 90, "item_groups": [ "car_misc" ] },
       { "x": 0, "y": 4, "chance": 5, "item_groups": [ "snacks" ] },
@@ -514,7 +514,7 @@
       { "x": -36, "y": 0, "parts": [ "hdframe#cross" ] },
       { "x": -36, "y": 5, "parts": [ "hdframe#horizontal_rear", "wheel_mount_medium", "wheel_wide" ] },
       { "x": -36, "y": 7, "parts": [ "frame_narrow#vertical", "wheel_mount_medium", "wheel_wide" ] }
-    ],
+    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
     "items": [
       { "x": 0, "y": -5, "chance": 20, "items": [ "hat_ball" ] },
       { "x": 0, "y": 0, "chance": 25, "items": [ "id_science_transport_1" ] },
@@ -624,7 +624,7 @@
       { "x": -36, "y": 0, "parts": [ "hdframe#cross" ] },
       { "x": -36, "y": 5, "parts": [ "hdframe#horizontal_rear", "wheel_mount_medium", "wheel_wide" ] },
       { "x": -36, "y": 7, "parts": [ "frame_narrow#vertical", "wheel_mount_medium", "wheel_wide" ] }
-    ],
+    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
     "items": [
       { "x": 0, "y": -5, "chance": 20, "items": [ "hat_ball" ] },
       { "x": 0, "y": -5, "chance": 10, "items": [ "cig" ] },
@@ -977,7 +977,7 @@
         "y": 0,
         "parts": [ "frame#horizontal_front", "engine_v6", "alternator_truck", "hood#horizontal_front" ]
       }
-    ],
+    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
     "items": [
       { "x": 0, "y": -4, "chance": 25, "items": [ "file" ] },
       { "x": 0, "y": 4, "chance": 25, "items": [ "file" ] },
@@ -1089,7 +1089,7 @@
       { "x": -24, "y": 0, "parts": [ "hdframe#vertical", "beeper", "crane_medium_internal" ] },
       { "x": -24, "y": 5, "parts": [ "hdframe#vertical", "aisle#vertical", "wheel_mount_medium", "wheel_wide" ] },
       { "x": -24, "y": 7, "parts": [ "frame_narrow#vertical", "aisle#vertical", "wheel_mount_medium", "wheel_wide" ] }
-    ],
+    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
     "items": [
       { "x": 0, "y": -5, "chance": 1, "items": [ "roadmap" ] },
       { "x": 0, "y": 0, "chance": 30, "items": [ "folding_poncho" ] },
@@ -1202,6 +1202,6 @@
       { "x": -24, "y": 0, "parts": [ "frame#horizontal_rear", "beeper", "crane_medium_internal" ] },
       { "x": -24, "y": 5, "parts": [ "frame#horizontal_rear", "aisle#vertical", "wheel_mount_medium", "wheel_wide" ] },
       { "x": -24, "y": 7, "parts": [ "frame_narrow#vertical", "aisle#vertical", "wheel_mount_medium", "wheel_wide" ] }
-    ]
+    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }]
   }
 ]

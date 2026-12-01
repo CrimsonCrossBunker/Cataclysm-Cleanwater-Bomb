@@ -480,6 +480,12 @@ bool vehicle::start_engine( map &here, vehicle_part &vp, Character &player_chara
 
     std::string variant = vpi.id.str();
 
+    if( sfx::has_exact_variant_sound( "vehicle_engine_external", variant + "/start" ) ) {
+        sfx::play_variant_sound( "vehicle_engine_external", variant + "/start",
+                                 vpi.engine_info->noise_factor );
+        return true;
+    }
+
     if( sfx::has_variant_sound( "engine_start", variant ) ) {
         // has special sound variant for this vpart id
     } else if( vpi.fuel_type == fuel_type_muscle ) {
@@ -509,6 +515,12 @@ void vehicle::stop_engines( map &here )
                        _( "the engine go silent" ) );
 
         std::string variant = vp.info().id.str();
+
+        if( sfx::has_exact_variant_sound( "vehicle_engine_external", variant + "/stop" ) ) {
+            sfx::play_variant_sound( "vehicle_engine_external", variant + "/stop",
+                                     vp.info().engine_info->noise_factor );
+            continue;
+        }
 
         if( sfx::has_variant_sound( "engine_stop", variant ) ) {
             // has special sound variant for this vpart id
@@ -1269,9 +1281,9 @@ void vehicle::open_or_close( map &here, const int part_index, const bool opening
 {
     const auto part_open_or_close = [&]( const int parti, const bool opening ) {
         vehicle_part &prt = parts.at( parti );
-        // Open doors should never be locked.
+        // Opening a linked panel must never unlock another locked door.
         if( opening && prt.locked ) {
-            unlock( parti );
+            return;
         }
         const auto set_open = [&]( vehicle_part & vp ) {
             vp.open = opening;

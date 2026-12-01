@@ -459,6 +459,16 @@ struct vehicle_part_data : definition_base {
     bool fuel_options_set = false;
     std::optional<std::set<std::string>> engine_exclusions;
     std::optional<engine_fuel_economy> typical_fuel_economy;
+    std::optional<engine_acceleration_reference> typical_acceleration;
+    std::optional<vpslot_transmission> transmission;
+    std::optional<int> displacement_ml;
+    std::optional<int> rated_rpm;
+    std::optional<int> idle_rpm;
+    std::optional<int> redline_rpm;
+    std::optional<int> continuous_rpm;
+    std::optional<int> peak_torque_nm;
+    std::optional<int> peak_torque_rpm;
+
     std::map<std::string, float> damage_reduction;
     bool damage_reduction_set = false;
     std::string breaks_into;
@@ -1467,6 +1477,34 @@ void hash_definition( std::uint64_t &state, const vehicle_part_data &value )
         hash_part( state, "typical_fuel_economy" );
         hash_number( state, value.typical_fuel_economy->mass_kg );
         hash_number( state, value.typical_fuel_economy->litres_per_100km );
+    }
+    hash_optional_number( state, value.displacement_ml );
+    hash_optional_number( state, value.rated_rpm );
+    hash_optional_number( state, value.idle_rpm );
+    hash_optional_number( state, value.redline_rpm );
+    hash_optional_number( state, value.continuous_rpm );
+    hash_optional_number( state, value.peak_torque_nm );
+    hash_optional_number( state, value.peak_torque_rpm );
+    if( value.typical_acceleration ) {
+        hash_part( state, "typical_acceleration" );
+        hash_number( state, value.typical_acceleration->mass_kg );
+        hash_number( state, value.typical_acceleration->zero_to_100_kmh_seconds );
+        hash_part( state, value.typical_acceleration->vehicle );
+        hash_part( state, value.typical_acceleration->transmission );
+        hash_part( state, value.typical_acceleration->source );
+    }
+    if( value.transmission ) {
+        hash_part( state, "transmission" );
+        hash_part( state, value.transmission->type );
+        for( double ratio : value.transmission->ratios ) {
+            hash_number( state, ratio );
+        }
+        hash_number( state, value.transmission->final_drive );
+        hash_number( state, value.transmission->reverse_ratio );
+        hash_number( state, value.transmission->efficiency );
+        hash_number( state, value.transmission->shift_seconds );
+        hash_number( state, value.transmission->cvt_min_ratio );
+        hash_number( state, value.transmission->cvt_max_ratio );
     }
     hash_bool( state, value.damage_reduction_set );
     for( const auto &[damage, amount] : value.damage_reduction ) {
@@ -2499,6 +2537,68 @@ void world_content_transaction::impl::install_vehicle_part_api( sol::table &cont
                                              "and positive finite litres_per_100km" );
             }
             value->typical_fuel_economy = engine_fuel_economy{ static_cast<int>( *mass ), *consumption };
+        }
+        value->displacement_ml = read_optional<int>( options, "displacement_ml" );
+        value->rated_rpm = read_optional<int>( options, "rated_rpm" );
+        value->idle_rpm = read_optional<int>( options, "idle_rpm" );
+        value->redline_rpm = read_optional<int>( options, "redline_rpm" );
+        value->continuous_rpm = read_optional<int>( options, "continuous_rpm" );
+        value->peak_torque_nm = read_optional<int>( options, "peak_torque_nm" );
+        value->peak_torque_rpm = read_optional<int>( options, "peak_torque_rpm" );
+        if( const auto reference = read_optional<sol::table>( options, "typical_acceleration" ) ) {
+            require_known_table_keys( *reference, { "mass_kg", "zero_to_100_kmh_seconds", "vehicle", "transmission", "source" },
+                                      "acceleration reference" );
+            engine_acceleration_reference ref;
+            const double mass = reference->get_or( "mass_kg", 0.0 );
+            if( !std::isfinite( mass ) || mass <= 0 || mass > std::numeric_limits<int>::max() ||
+                std::trunc( mass ) != mass ) {
+                throw std::invalid_argument( "acceleration reference mass_kg must be a positive integer" );
+            }
+            ref.mass_kg = static_cast<int>( mass );
+            ref.zero_to_100_kmh_seconds = reference->get_or( "zero_to_100_kmh_seconds", 0.0 );
+            ref.vehicle = reference->get_or( "vehicle", std::string() );
+            ref.transmission = reference->get_or( "transmission", std::string() );
+            ref.source = reference->get_or( "source", std::string() );
+            if( ref.mass_kg <= 0 || !std::isfinite( ref.zero_to_100_kmh_seconds ) ||
+                ref.zero_to_100_kmh_seconds <= 0 || ref.vehicle.empty() || ref.transmission.empty() ||
+                ref.source.empty() ) {
+                throw std::invalid_argument( "acceleration reference requires positive mass/time and vehicle, transmission, source" );
+            }
+            value->typical_acceleration = std::move( ref );
+        }
+        if( const auto gearbox = read_optional<sol::table>( options, "transmission" ) ) {
+            require_known_table_keys( *gearbox, { "type", "ratios", "final_drive", "reverse_ratio", "efficiency", "shift_seconds", "cvt_min_ratio", "cvt_max_ratio" },
+                                      "transmission" );
+            vpslot_transmission box;
+            box.type = gearbox->get_or( "type", box.type );
+            if( const auto ratios = read_optional<sol::table>( *gearbox, "ratios" ) ) {
+                box.ratios = read_dense_array<double>( *ratios, "transmission ratios" );
+            }
+            box.final_drive = gearbox->get_or( "final_drive", box.final_drive );
+            box.reverse_ratio = gearbox->get_or( "reverse_ratio", box.reverse_ratio );
+            box.efficiency = gearbox->get_or( "efficiency", box.efficiency );
+            box.shift_seconds = gearbox->get_or( "shift_seconds", box.shift_seconds );
+            box.cvt_min_ratio = gearbox->get_or( "cvt_min_ratio", box.cvt_min_ratio );
+            box.cvt_max_ratio = gearbox->get_or( "cvt_max_ratio", box.cvt_max_ratio );
+            const auto positive = []( double n ) {
+                return std::isfinite( n ) && n > 0;
+            };
+            if( ( box.type != "MT" && box.type != "AT" && box.type != "DCT" && box.type != "AMT" &&
+                  box.type != "CVT" ) || box.ratios.empty() || box.ratios.size() > 18 ||
+                !positive( box.final_drive ) || !positive( box.reverse_ratio ) || !positive( box.efficiency ) ||
+                box.efficiency > 1 || !std::isfinite( box.shift_seconds ) || box.shift_seconds < 0 ||
+                box.shift_seconds > 1 || !positive( box.cvt_min_ratio ) || !positive( box.cvt_max_ratio ) ||
+                box.cvt_min_ratio > box.cvt_max_ratio ) {
+                throw std::invalid_argument( "invalid transmission type, ratios, efficiency or shift duration" );
+            }
+            double previous = std::numeric_limits<double>::max();
+            for( double ratio : box.ratios ) {
+                if( !positive( ratio ) || ratio >= previous ) {
+                    throw std::invalid_argument( "transmission ratios must be positive, finite and strictly descending" );
+                }
+                previous = ratio;
+            }
+            value->transmission = std::move( box );
         }
         value->balloon_height = read_optional<float>( options, "balloon_height" );
         value->backfire_threshold = read_optional<float>( options, "backfire_threshold" );
@@ -4275,7 +4375,9 @@ void world_content_transaction::impl::apply_vehicle_part( std::string &error )
         if( source.fuel_options_set || source.backfire_threshold ||
             source.backfire_frequency || source.damaged_power_factor ||
             source.noise_factor || source.m2c || source.muscle_power_factor ||
-            source.engine_exclusions || source.typical_fuel_economy ) {
+            source.engine_exclusions || source.typical_fuel_economy || source.typical_acceleration ||
+            source.displacement_ml || source.rated_rpm || source.idle_rpm || source.redline_rpm ||
+            source.continuous_rpm || source.peak_torque_nm || source.peak_torque_rpm ) {
             if( !native.engine_info ) {
                 native.engine_info.emplace();
             }
@@ -4298,6 +4400,37 @@ void world_content_transaction::impl::apply_vehicle_part( std::string &error )
             if( source.muscle_power_factor ) {
                 native.engine_info->muscle_power_factor = *source.muscle_power_factor;
             }
+            if( source.displacement_ml ) {
+                native.engine_info->displacement_ml = *source.displacement_ml;
+            }
+            if( source.rated_rpm ) {
+                native.engine_info->rated_rpm = *source.rated_rpm;
+            }
+            if( source.idle_rpm ) {
+                native.engine_info->idle_rpm = *source.idle_rpm;
+            }
+            if( source.redline_rpm ) {
+                native.engine_info->redline_rpm = *source.redline_rpm;
+            }
+            if( source.continuous_rpm ) {
+                native.engine_info->continuous_rpm = *source.continuous_rpm;
+            }
+            if( source.peak_torque_nm ) {
+                native.engine_info->peak_torque_nm = *source.peak_torque_nm;
+            }
+            if( source.peak_torque_rpm ) {
+                native.engine_info->peak_torque_rpm = *source.peak_torque_rpm;
+            }
+            if( source.typical_acceleration ) {
+                native.engine_info->typical_acceleration = source.typical_acceleration;
+            }
+            const vpslot_engine &engine = *native.engine_info;
+            if( engine.idle_rpm <= 0 || engine.rated_rpm < 0 || engine.redline_rpm < 0 ||
+                engine.continuous_rpm < 0 || ( engine.redline_rpm > 0 && engine.redline_rpm <= engine.idle_rpm ) ||
+                ( engine.continuous_rpm > 0 && engine.redline_rpm > 0 &&
+                  engine.continuous_rpm > engine.redline_rpm ) ) {
+                throw std::invalid_argument( "invalid engine idle, continuous or redline RPM" );
+            }
             if( source.typical_fuel_economy ) {
                 native.engine_info->typical_fuel_economy = source.typical_fuel_economy;
             }
@@ -4311,6 +4444,9 @@ void world_content_transaction::impl::apply_vehicle_part( std::string &error )
                     native.engine_info->fuel_opts.emplace_back( fuel );
                 }
             }
+        }
+        if( source.transmission ) {
+            native.transmission_info = source.transmission;
         }
         if( source.wheel ) {
             native.wheel_info.emplace();

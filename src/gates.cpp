@@ -669,6 +669,10 @@ bool doors::unlock_door( map &m, Creature &who, const tripoint_bub_ms &lockp )
     bool didit = false;
 
     if( const optional_vpart_position &vp = m.veh_at( lockp ) ) {
+        if( !who.as_character() ) {
+            return false;
+        }
+
         vehicle *const veh = &vp->vehicle();
         const int vpart = vp->part_index();
         const optional_vpart_position &vp_here = m.veh_at( who.pos_bub() );
@@ -750,6 +754,10 @@ bool doors::can_unlock_door( const map &m, const Creature &who, const tripoint_b
 {
     int unlockable = -1;
     if( const optional_vpart_position vp = m.veh_at( lockp ) ) {
+        if( !who.as_character() ) {
+            return false;
+        }
+
         const vehicle *const veh = &vp->vehicle();
         const optional_vpart_position &vp_here = m.veh_at( who.pos_bub() );
         const bool inside_vehicle = vp_here &&
