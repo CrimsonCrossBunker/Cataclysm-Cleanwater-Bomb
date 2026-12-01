@@ -4559,10 +4559,11 @@ point vehicle::effective_sub_size( const vehicle_part &vp ) const
 static bool engine_bay_component( const vehicle_part &component )
 {
     const vpart_info &info = component.info();
-    return component.is_engine() || component.is_battery() || component.is_tank() ||
-           component.is_fuel_store() || component.is_reactor() ||
-           info.has_flag( "ALTERNATOR" ) || info.has_flag( "SECURITY" ) ||
-           info.has_flag( VPFLAG_CARGO );
+    return !info.has_flag( "ENGINE_HOOD" ) &&
+           ( component.is_engine() || component.is_battery() || component.is_tank() ||
+             component.is_fuel_store() || component.is_reactor() ||
+             info.has_flag( "ALTERNATOR" ) || info.has_flag( "SECURITY" ) ||
+             info.has_flag( VPFLAG_CARGO ) );
 }
 
 bool vehicle::hood_covers_part( const vehicle_part &hood, const vehicle_part &component ) const

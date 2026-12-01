@@ -4943,14 +4943,37 @@ bool cata_tiles::draw_subtile_vpart_entry(
     std::string tile_id = has_direct_vpart_tile( *tileset_ptr, subtile_tile_id, entry.variant ) ?
                           subtile_tile_id : standard_tile_id;
     std::string variant = entry.variant;
+    if( info.has_flag( "ENGINE_HOOD" ) ) {
+        std::set<vpart_id> seen;
+        for( vpart_id id = entry.id; id.is_valid() && seen.insert( id ).second;
+             id = vpart_id( id->looks_like ) ) {
+            if( has_direct_vpart_tile( *tileset_ptr, "vp_subtile_" + id.str(), entry.variant ) ) {
+                tile_id = "vp_subtile_" + id.str();
+                break;
+            }
+            if( has_direct_vpart_tile( *tileset_ptr, "vp_" + id.str(), entry.variant ) ) {
+                tile_id = "vp_" + id.str();
+                break;
+            }
+        }
+    }
     if( info.has_flag( "ENGINE_HOOD" ) && ( entry.subtile == open_ || entry.subtile == broken ) ) {
         const std::string state = entry.subtile == open_ ? "open" : "broken";
-        if( const auto resolved = find_direct_vpart_subtile( *tileset_ptr, subtile_tile_id,
-                                  entry.variant, state ) ) {
-            tile_id = *resolved;
-            variant.clear();
-        } else if( const auto resolved = find_direct_vpart_subtile( *tileset_ptr, standard_tile_id,
-                                         entry.variant, state ) ) {
+        std::optional<std::string> resolved;
+        std::set<vpart_id> seen;
+        for( vpart_id id = entry.id; id.is_valid() && seen.insert( id ).second;
+             id = vpart_id( id->looks_like ) ) {
+            resolved = find_direct_vpart_subtile( *tileset_ptr, "vp_subtile_" + id.str(),
+                                                  entry.variant, state );
+            if( !resolved ) {
+                resolved = find_direct_vpart_subtile( *tileset_ptr, "vp_" + id.str(),
+                                                      entry.variant, state );
+            }
+            if( resolved ) {
+                break;
+            }
+        }
+        if( resolved ) {
             tile_id = *resolved;
             variant.clear();
         } else if( entry.subtile == open_ ) {

@@ -386,6 +386,8 @@ static std::optional<point_abs_ms> special_foundation_center( const tripoint_abs
     }
     std::vector<tripoint_om_omt> pending{ owner.local };
     std::set<tripoint_om_omt> seen{ owner.local };
+    const bool building = owner.om->ter( owner.local )->get_travel_cost_type() ==
+                          oter_travel_cost_type::structure;
     point lo = owner.local.xy().raw();
     point hi = lo;
     for( std::size_t i = 0; i < pending.size(); ++i ) {
@@ -396,7 +398,10 @@ static std::optional<point_abs_ms> special_foundation_center( const tripoint_abs
         hi.y = std::max( hi.y, p.y() );
         for( const point &step : four_cardinal_directions ) {
             const tripoint_om_omt next = p + step;
-            if( owner.om->mapgen_args( next ) == instance && seen.insert( next ).second ) {
+            // A farm's fields share its argument slot, but not the farmhouse's foundation.
+            if( owner.om->mapgen_args( next ) == instance &&
+                ( !building || owner.om->ter( next )->get_travel_cost_type() ==
+                  oter_travel_cost_type::structure ) && seen.insert( next ).second ) {
                 pending.push_back( next );
             }
         }

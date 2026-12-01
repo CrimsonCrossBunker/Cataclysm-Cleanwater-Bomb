@@ -2706,12 +2706,25 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
     if( mapped_highways || generate_city_streets ) {
         const auto footprint = north_america::wide_highway_footprint( origin, OMAPX, OMAPY,
                                mapped_highways, generate_city_streets );
+        const auto highway_sites = mapped_highways ?
+                                   north_america::highway_services( origin, OMAPX, OMAPY, generate_city_streets ) :
+                                   std::vector<north_america::highway_service_site> {};
+        std::unordered_set<tripoint_om_omt> service_lots;
+        for( const north_america::highway_service_site &site : highway_sites ) {
+            for( const point_abs_omt &lot : site.lots ) {
+                const point local = lot.raw() - origin.raw();
+                service_lots.insert( tripoint_om_omt( local.x, local.y, 0 ) );
+            }
+        }
         const auto bridges = north_america::wide_bridge_footprint( origin, OMAPX, OMAPY,
                              mapped_highways, generate_city_streets, footprint );
         for( int row = 0; row < OMAPY; ++row ) {
             for( int column = 0; column < OMAPX; ++column ) {
                 const unsigned char cell = footprint[row * OMAPX + column];
                 const tripoint_om_omt position( column, row, 0 );
+                if( service_lots.count( position ) ) {
+                    continue;
+                }
                 const north_america::wide_bridge_cell &bridge = bridges[row * OMAPX + column];
                 if( !cell && !bridge.present ) {
                     continue;
@@ -2768,10 +2781,10 @@ void overmap::place_atlas_roads( const std::vector<north_america::road_cell> &ne
             }
         }
         if( mapped_highways ) {
-            const overmap_special_id service( "s_gas_1" );
-            if( service.is_valid() ) {
-                for( const north_america::highway_service_site &site :
-                     north_america::highway_services( origin, OMAPX, OMAPY, generate_city_streets ) ) {
+            for( const north_america::highway_service_site &site :
+                 highway_sites ) {
+                const overmap_special_id &service = site.building;
+                if( service.is_valid() ) {
                     const point offset = site.position.raw() - origin.raw();
                     const tripoint_om_omt position( offset.x, offset.y, 0 );
                     const om_direction::type facing = site.facing.x > 0 ? om_direction::type::east :
@@ -3180,9 +3193,18 @@ pf::directed_path<point_om_omt> overmap::lay_out_connection(
     const overmap_connection &connection, const point_om_omt &source, const point_om_omt &dest,
     int z, const bool must_be_unexplored ) const
 {
+    static const overmap_connection_id local_road( "local_road" );
+    const bool protect_highway = north_america::active() && z == 0 && connection.id == local_road &&
+                                 ( settings->place_roads || settings->overmap_highway.has_value() );
+    const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
+    const point_abs_omt origin = project_to<coords::omt>( pos() );
     const pf::two_node_scoring_fn<point_om_omt> estimate =
     [&]( pf::directed_node<point_om_omt> cur, std::optional<pf::directed_node<point_om_omt >> prev ) {
         const oter_id id = ter( tripoint_om_omt( cur.pos, z ) );
+        if( protect_highway && !id->has_flag( oter_flags::bridge ) &&
+            north_america::controlled_highway_at( origin + cur.pos.raw(), city_streets ) ) {
+            return pf::node_score::rejected;
+        }
 
         const overmap_connection::subtype *subtype = connection.pick_subtype_for( id );
 
@@ -3400,6 +3422,17 @@ void overmap::build_special_connection( const point_om_omt &target,
                                         const cube_direction initial_dir )
 {
     static const overmap_connection_id local_road( "local_road" );
+    const bool protect_highway = north_america::active() && entrance.z() == 0 &&
+                                 connection.id == local_road &&
+                                 ( settings->place_roads || settings->overmap_highway.has_value() );
+    const bool city_streets = settings->city_spec && settings->get_settings_city().city_size > 0;
+    const point_abs_omt absolute = project_to<coords::omt>( pos() ) + entrance.xy().raw();
+    if( protect_highway &&
+        ( north_america::highway_service_connection_at( absolute, city_streets ) ||
+          ( !ter( entrance )->has_flag( oter_flags::bridge ) &&
+            north_america::controlled_highway_at( absolute, city_streets ) ) ) ) {
+        return;
+    }
     if( north_america::active() && entrance.z() == 0 && connection.id == local_road &&
         inbounds( entrance ) && !north_america::in_urban_footprint(
             project_to<coords::omt>( pos() ) + entrance.xy().raw() ) ) {
@@ -3411,7 +3444,9 @@ void overmap::build_special_connection( const point_om_omt &target,
                 const point_om_omt p( x, y );
                 const oter_id id = ter( tripoint_om_omt( p, 0 ) );
                 if( p != entrance.xy() && connection.has( id ) && id->is_linear() &&
-                    !id->has_flag( oter_flags::bridge ) && !mapped[y * OMAPX + x].mapped_wide_connections ) {
+                    !id->has_flag( oter_flags::bridge ) && !mapped[y * OMAPX + x].mapped_wide_connections &&
+                    ( !protect_highway || !north_america::controlled_highway_at(
+                          project_to<coords::omt>( pos() ) + p.raw(), city_streets ) ) ) {
                     roads.push_back( p );
                 }
             }

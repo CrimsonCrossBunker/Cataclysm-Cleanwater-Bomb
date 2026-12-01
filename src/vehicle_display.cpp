@@ -104,7 +104,8 @@ std::vector<vehicle_part_sprite> vehicle::get_subtile_sprites( const tripoint_re
             entry.scale_y = std::min( entry.scale_y, 0.72f );
         }
         entry.is_roof = roof;
-        entry.has_cargo = info.has_flag( VPFLAG_CARGO ) && !get_items( vp ).empty();
+        entry.has_cargo = info.has_flag( VPFLAG_CARGO ) && !get_items( vp ).empty() &&
+                          ( !info.has_flag( "ENGINE_HOOD" ) || vp.open || vp.is_broken() );
         entry.variant = vp.variant;
         entry.carried_furn = vp.get_base().get_var( "tied_down_furniture" );
         if( get_option<bool>( "VEHICLE_PART_COLOR" ) ) {
@@ -220,6 +221,8 @@ vpart_display vehicle::get_display_of_tile( const tripoint_rel_ms &dp, bool rota
     // if cargo has items color is inverted
     const int cargo_part = part_with_feature( dp, VPFLAG_CARGO, true );
     if( cargo_part >= 0 && !part_hidden_by_hood( cargo_part ) &&
+        ( !part( cargo_part ).info().has_flag( "ENGINE_HOOD" ) ||
+          part( cargo_part ).open || part( cargo_part ).is_broken() ) &&
         !get_items( part( cargo_part ) ).empty() ) {
         ret.has_cargo = true;
         ret.color = invert_color( ret.color );
