@@ -1030,7 +1030,12 @@
         "modified_bodyparts": [ { "lose": "foot_r" }, { "gain": "animal_paw_rabbit_r" } ]
       }
     ],
-    "wet_protection": [ { "part": "foot_l", "neutral": 10 }, { "part": "foot_r", "neutral": 10 } ]
+    "wet_protection": [
+      { "part": "foot_l", "neutral": 10 },
+      { "part": "foot_r", "neutral": 10 },
+      { "part": "animal_paw_rabbit_l", "neutral": 10 },
+      { "part": "animal_paw_rabbit_r", "neutral": 10 }
+    ]
   },
   {
     "type": "mutation",
@@ -1111,7 +1116,12 @@
         }
       ]
     ],
-    "wet_protection": [ { "part": "foot_l", "neutral": 10 }, { "part": "foot_r", "neutral": 10 } ]
+    "wet_protection": [
+      { "part": "foot_l", "neutral": 10 },
+      { "part": "foot_r", "neutral": 10 },
+      { "part": "animal_paw_l", "neutral": 10 },
+      { "part": "animal_paw_r", "neutral": 10 }
+    ]
   },
   {
     "type": "mutation",
@@ -1151,7 +1161,12 @@
         "modified_bodyparts": [ { "lose": "foot_r" }, { "gain": "hoof_r" } ]
       }
     ],
-    "wet_protection": [ { "part": "foot_l", "neutral": 10 }, { "part": "foot_r", "neutral": 10 } ]
+    "wet_protection": [
+      { "part": "foot_l", "neutral": 10 },
+      { "part": "foot_r", "neutral": 10 },
+      { "part": "hoof_l", "neutral": 10 },
+      { "part": "hoof_r", "neutral": 10 }
+    ]
   },
   {
     "type": "mutation",
@@ -1439,7 +1454,13 @@
       { "part": "leg_l", "neutral": 21 },
       { "part": "leg_r", "neutral": 21 },
       { "part": "foot_l", "neutral": 6 },
-      { "part": "foot_r", "neutral": 6 }
+      { "part": "foot_r", "neutral": 6 },
+      { "part": "tentacle_lower_front_l", "neutral": 9 },
+      { "part": "tentacle_lower_middle_l", "neutral": 9 },
+      { "part": "tentacle_lower_rear_l", "neutral": 9 },
+      { "part": "tentacle_lower_front_r", "neutral": 9 },
+      { "part": "tentacle_lower_middle_r", "neutral": 9 },
+      { "part": "tentacle_lower_rear_r", "neutral": 9 }
     ]
   },
   {
