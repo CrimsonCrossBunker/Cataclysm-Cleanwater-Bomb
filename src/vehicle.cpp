@@ -4935,7 +4935,7 @@ double vehicle::metric_length() const
             continue;
         }
         const double cx = static_cast<double>( vp.mount.x() ) * inv_scale;
-        const double hx = is_subtile() ? static_cast<double>( vp.info().sub_size.x ) / 16.0 : 0.5;
+        const double hx = is_subtile() ? static_cast<double>( effective_sub_size( vp ).x ) / 16.0 : 0.5;
         min_x = std::min( min_x, cx - hx );
         max_x = std::max( max_x, cx + hx );
     }
@@ -4955,7 +4955,7 @@ double vehicle::metric_width() const
             continue;
         }
         const double cy = static_cast<double>( vp.mount.y() ) * inv_scale;
-        const double hy = is_subtile() ? static_cast<double>( vp.info().sub_size.y ) / 16.0 : 0.5;
+        const double hy = is_subtile() ? static_cast<double>( effective_sub_size( vp ).y ) / 16.0 : 0.5;
         min_y = std::min( min_y, cy - hy );
         max_y = std::max( max_y, cy + hy );
     }
@@ -6641,11 +6641,47 @@ double vehicle::driven_wheel_radius() const
     for( int p : driven.empty() ? wheelcache : driven ) {
         const vehicle_part &wheel = parts[p];
         if( wheel.is_available() && wheel.get_base().type->wheel ) {
-            radius += wheel.get_base().type->wheel->diameter * 0.0254 / 2.0;
+            const auto &data = wheel.info().wheel_info;
+            radius += data && data->tire ? data->tire->diameter_m() / 2.0 :
+                      wheel.get_base().type->wheel->diameter * 0.0254 / 2.0;
             ++count;
         }
     }
     return count > 0 ? std::max( 0.1, radius / count ) : 0.3;
+}
+
+double vehicle::tire_grip( map &here, bool driven_only ) const
+{
+    const std::vector<int> wheels = driven_only ? driven_wheels() : wheelcache;
+    double grip = 0;
+    int count = 0;
+    for( const int index : wheels ) {
+        const vehicle_part &wheel = parts[index];
+        if( !wheel.is_available() || wheel.is_fake || wheel.has_flag( vp_flag::carried_flag ) ) {
+            continue;
+        }
+        const tripoint_bub_ms position = bub_part_pos( here, wheel );
+        const bool ice = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_THICK_ICE, position ) ||
+                         here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_THIN_ICE, position );
+        double coefficient = ice ? 0.85 * 0.25 : 0.85;
+        if( wheel.info().wheel_info && wheel.info().wheel_info->tire ) {
+            const vpslot_tire &tire = *wheel.info().wheel_info->tire;
+            if( ice ) {
+                coefficient = tire.ice_grip;
+            } else if( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_DIGGABLE, position ) ||
+                       !here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FLAT, position ) ) {
+                coefficient = tire.offroad_grip;
+            } else if( here.is_outside( position ) && get_weather().weather_id->rains &&
+                       get_weather().weather_id->precip != precip_class::none ) {
+                coefficient = tire.wet_grip;
+            } else {
+                coefficient = tire.dry_grip;
+            }
+        }
+        grip += coefficient;
+        ++count;
+    }
+    return count > 0 ? grip / count : 0.0;
 }
 
 int vehicle::engine_redline( const vehicle_part &vp ) const
@@ -6678,7 +6714,7 @@ double vehicle::engine_rpm( const vehicle_part &vp, double speed_mps, int gear )
     if( velocity < 0 ) {
         ratio = box.reverse_ratio;
     } else if( box.type == "CVT" ) {
-        const double target = engine.idle_rpm + ( engine_redline( vp ) * 0.9 - engine.idle_rpm ) *
+        const double target = engine.idle_rpm + ( engine.rated_rpm - engine.idle_rpm ) *
                               std::clamp( engine_load, 0.15, 1.0 );
         ratio = std::clamp( target / std::max( 1.0, wheel_rpm * box.final_drive ),
                             box.cvt_min_ratio, box.cvt_max_ratio );
@@ -6690,18 +6726,23 @@ double vehicle::engine_rpm( const vehicle_part &vp, double speed_mps, int gear )
     return std::max( launch_rpm, wheel_rpm * ratio * box.final_drive );
 }
 
-double vehicle::wheel_drive_force( map &here, double speed_mps, bool fueled ) const
+double vehicle::wheel_drive_force( map &here, double speed_mps, bool fueled, int gear,
+                                   bool safe ) const
 {
     if( tags.count( "DRIVELINE_REQUIRED" ) && driven_wheels().empty() ) {
         return 0;
     }
-    const double available_power = units::to_watt( total_power( here, fueled ) );
+    const double available_power = units::to_watt( total_power( here, fueled, safe ) );
+    const bool explicit_gear = gear >= 0;
+    const bool reverse = !explicit_gear && velocity < 0;
+    gear = explicit_gear ? gear : transmission_gear;
+    const double radius = driven_wheel_radius();
     if( !uses_road_transmission() ) {
         return std::max( 0.0, available_power ) * driveline_efficiency() /
                std::max( 2.5, speed_mps );
     }
     const int index = transmission_part();
-    if( transmission_gear == 0 || ( index >= 0 && !parts[index].is_available() ) ||
+    if( gear == 0 || ( index >= 0 && !parts[index].is_available() ) ||
         ( index < 0 && tags.count( "TRANSMISSION_REQUIRED" ) ) ) {
         return 0;
     }
@@ -6721,8 +6762,20 @@ double vehicle::wheel_drive_force( map &here, double speed_mps, bool fueled ) co
         }
         const vpslot_engine &engine = *vp.info().engine_info;
         const double redline = engine_redline( vp );
-        const double coupled_rpm = engine_rpm( vp, speed_mps );
-        if( coupled_rpm >= redline ) {
+        double ratio = reverse ? box.reverse_ratio :
+                       box.ratios[std::clamp( gear, 1, static_cast<int>( box.ratios.size() ) ) - 1];
+        const double wheel_rpm = speed_mps * 60.0 / ( 2.0 * M_PI * radius );
+        const double continuous = engine.continuous_rpm > 0 ? engine.continuous_rpm : redline * 0.9;
+        if( !reverse && box.type == "CVT" ) {
+            const double target = safe ? continuous : explicit_gear ? engine.rated_rpm :
+                                  engine.idle_rpm + ( engine.rated_rpm - engine.idle_rpm ) *
+                                  std::clamp( engine_load, 0.15, 1.0 );
+            ratio = std::clamp( target / std::max( 1.0, wheel_rpm * box.final_drive ),
+                                box.cvt_min_ratio, box.cvt_max_ratio );
+        }
+        const double coupled_rpm = std::max( static_cast<double>( engine.idle_rpm ),
+                                            wheel_rpm * ratio * box.final_drive );
+        if( coupled_rpm >= ( safe ? continuous : redline ) ) {
             continue; // The ignition/fuel limiter cuts drive, rather than destroying the engine.
         }
         const double peak_at = engine.peak_torque_rpm > 0 ? engine.peak_torque_rpm :
@@ -6745,22 +6798,13 @@ double vehicle::wheel_drive_force( map &here, double speed_mps, bool fueled ) co
             torque = rated_torque * ( 1.0 - 0.12 * ( rpm - engine.rated_rpm ) /
                                       std::max( 1.0, redline - engine.rated_rpm ) );
         }
-        double ratio = box.ratios[std::clamp( transmission_gear, 1,
-                                              static_cast<int>( box.ratios.size() ) ) - 1];
-        if( velocity < 0 ) {
-            ratio = box.reverse_ratio;
-        } else if( box.type == "CVT" ) {
-            const double wheel_rpm = speed_mps * 60.0 / ( 2.0 * M_PI * driven_wheel_radius() );
-            ratio = std::clamp( rpm / std::max( 1.0, wheel_rpm * box.final_drive ),
-                                box.cvt_min_ratio, box.cvt_max_ratio );
-        }
-        const double wheel_force = torque * ratio * box.final_drive / driven_wheel_radius();
+        const double wheel_force = torque * ratio * box.final_drive / radius;
         force += std::min( wheel_force, power / std::max( 0.5, speed_mps ) );
     }
     const double condition = rated_power > 0 ? std::clamp( available_power / rated_power, 0.0,
                              1.0 ) : 0;
     return force * condition * box.efficiency * driveline_efficiency() *
-           ( 1.0 - transmission_shift_loss );
+           ( explicit_gear ? 1.0 : 1.0 - transmission_shift_loss );
 }
 
 double vehicle::transmission_speed_limit( bool safe ) const
@@ -6785,7 +6829,7 @@ double vehicle::transmission_speed_limit( bool safe ) const
     return limit;
 }
 
-void vehicle::update_transmission( bool accelerating )
+void vehicle::update_transmission( map &here, bool accelerating )
 {
     engine_load = accelerating ? std::clamp( std::abs( cruise_velocity - velocity ) / 1200.0,
                   0.15, 1.0 ) : 0.0;
@@ -6795,6 +6839,14 @@ void vehicle::update_transmission( bool accelerating )
         return;
     }
     const vpslot_transmission &box = transmission();
+    if( accelerating ) {
+        const double speed = std::abs( vmiph_to_mps( velocity ) );
+        const double available = units::to_watt( wheel_power( here ) );
+        if( available > 0 ) {
+            engine_load = std::clamp( engine_load +
+                                     propulsion_power_w( here, speed, false, false ) / available, 0.0, 1.0 );
+        }
+    }
     transmission_gear = std::clamp( transmission_gear, 0, static_cast<int>( box.ratios.size() ) );
     if( !has_gear_selector() ) {
         return;
@@ -6810,7 +6862,26 @@ void vehicle::update_transmission( bool accelerating )
         return;
     }
     int selected = std::max( 1, transmission_gear );
+    const double speed = std::abs( vmiph_to_mps( velocity ) );
+    const double resistance = coeff_air_drag() * speed * speed +
+                              coeff_rolling_drag( here ) * ( speed + vehicles::rolling_constant_to_variable );
+    const double current_force = wheel_drive_force( here, speed, true, selected );
+    const bool power_shift = accelerating && velocity >= 0 &&
+                             ( engine_load > 0.65 || current_force < resistance * 1.10 );
+    if( power_shift ) {
+        double best_force = current_force;
+        for( int candidate = 1; candidate <= static_cast<int>( box.ratios.size() ); ++candidate ) {
+            const double force = wheel_drive_force( here, speed, true, candidate );
+            if( force > best_force * 1.03 ) {
+                best_force = force;
+                selected = candidate;
+            }
+        }
+    }
     for( int p : engines ) {
+        if( power_shift ) {
+            break;
+        }
         const vehicle_part &vp = parts[p];
         if( !is_engine_on( vp ) || !is_engine_type_combustion( vp ) ) {
             continue;
@@ -6908,9 +6979,10 @@ int vehicle::ground_acceleration( map &here, const bool fueled, int at_vel_in_vm
             mass += to_kilogram( tow_data.get_towed()->total_mass( here ) );
         }
         const double drive = wheel_drive_force( here, speed, fueled );
-        double force = std::min( drive, own_mass * 9.81 * 0.85 );
+        const double tire_friction = tire_grip( here );
+        double force = std::min( drive, own_mass * 9.81 * tire_friction );
         for( int iteration = 0; iteration < 6; ++iteration ) {
-            const double grip = own_mass * 9.81 * 0.85 * driven_axle_load( here, force / mass );
+            const double grip = own_mass * 9.81 * tire_friction * driven_axle_load( here, force / mass );
             force = ( force + std::min( drive, grip ) ) / 2;
         }
         return mps_to_vmiph( force / mass );
@@ -7043,20 +7115,41 @@ int vehicle::current_acceleration( map &here, const bool fueled ) const
 // c_air_drag * v^3 + c_rolling_drag * v^2 + c_rolling_drag * 33.3 * v - engine power = 0
 // solve for v with the simplified cubic equation solver
 // got it? quiz on Wednesday.
+double vehicle::road_speed_limit( map &here, bool fueled, bool safe ) const
+{
+    const double power = units::to_watt( wheel_power( here, fueled, safe ) );
+    if( power <= 0 ) {
+        return 0;
+    }
+    const double air = coeff_air_drag();
+    const double rolling = coeff_rolling_drag( here );
+    double upper = simple_cubic_solution( air, rolling,
+                                         rolling * vehicles::rolling_constant_to_variable, -power );
+    if( !uses_road_transmission() ) {
+        return std::max( 0.0, upper );
+    }
+    upper = std::min( upper, transmission_speed_limit( safe ) );
+    double lower = 0;
+    for( int iteration = 0; iteration < 28; ++iteration ) {
+        const double speed = ( lower + upper ) / 2.0;
+        const double resistance = air * speed * speed +
+                                  rolling * ( speed + vehicles::rolling_constant_to_variable );
+        double force = 0;
+        for( int gear = 1; gear <= static_cast<int>( transmission().ratios.size() ); ++gear ) {
+            force = std::max( force, wheel_drive_force( here, speed, fueled, gear, safe ) );
+        }
+        if( force >= resistance ) {
+            lower = speed;
+        } else {
+            upper = speed;
+        }
+    }
+    return lower;
+}
+
 int vehicle::max_ground_velocity( map &here, const bool fueled ) const
 {
-    const int total_engine_w = units::to_watt( wheel_power( here, fueled ) );
-    double c_rolling_drag = coeff_rolling_drag( here );
-    double max_in_mps = simple_cubic_solution( coeff_air_drag(), c_rolling_drag,
-                        c_rolling_drag * vehicles::rolling_constant_to_variable,
-                        -total_engine_w );
-    add_msg_debug( debugmode::DF_VEHICLE,
-                   "%s: power %d, c_air %3.2f, c_rolling %3.2f, max_in_mps %3.2f",
-                   name, total_engine_w, coeff_air_drag(), c_rolling_drag, max_in_mps );
-    if( uses_road_transmission() ) {
-        max_in_mps = std::min( max_in_mps, transmission_speed_limit() );
-    }
-    return mps_to_vmiph( max_in_mps );
+    return mps_to_vmiph( road_speed_limit( here, fueled, false ) );
 }
 
 // the same physics as ground velocity, but there's no rolling resistance so the math is easy
@@ -7126,12 +7219,7 @@ int vehicle::max_reverse_velocity( map &here, const bool fueled ) const
 // the same physics as max_ground_velocity, but with a smaller engine power
 int vehicle::safe_ground_velocity( map &here, const bool fueled ) const
 {
-    const int effective_engine_w = units::to_watt( wheel_power( here, fueled, true ) );
-    double c_rolling_drag = coeff_rolling_drag( here );
-    double safe_in_mps = simple_cubic_solution( coeff_air_drag(), c_rolling_drag,
-                         c_rolling_drag * vehicles::rolling_constant_to_variable,
-                         -effective_engine_w );
-    return mps_to_vmiph( std::min( safe_in_mps, transmission_speed_limit( true ) ) );
+    return mps_to_vmiph( road_speed_limit( here, fueled, true ) );
 }
 
 int vehicle::safe_rotor_velocity( map &here, const bool fueled ) const
@@ -7643,7 +7731,16 @@ double vehicle::coeff_rolling_drag( map &here ) const
     } else {
         // should really sum each wheel's c_rolling_resistance * its share of vehicle mass
         for( int wheel : wheelcache ) {
-            wheel_factor += parts[wheel].rolling_resistance();
+            const vehicle_part &part = parts[wheel];
+            const auto &data = part.info().wheel_info;
+            if( data && data->tire ) {
+                const double reference = sae_ratio * ( vehicles::rolling_constant_to_variable + 22.22 );
+                const double base = data->rolling_resistance;
+                const double faults = base > 0 ? part.rolling_resistance() / base : 1.0;
+                wheel_factor += faults * data->tire->rolling_coefficient / reference;
+            } else {
+                wheel_factor += part.rolling_resistance();
+            }
         }
         // mildly increasing rolling resistance for vehicles with more than 4 wheels and mildly
         // decrease it for vehicles with less
@@ -8416,6 +8513,10 @@ float vehicle::steering_effectiveness( map &here ) const
         total_steering_capacity += ( 1.0f / steering.size() ) * part_steer_capacity;
     }
 
+    if( !wheelcache.empty() && !is_flying && !is_watercraft() ) {
+        total_steering_capacity = std::clamp( total_steering_capacity *
+                                            static_cast<float>( tire_grip( here, false ) / 0.85 ), 0.0f, 1.0f );
+    }
     if( tags.count( "DRIVELINE_REQUIRED" ) && engine_on && engine_load > 0.5 &&
         drive_layout() == "FWD" ) {
         // Front tyres share their friction budget between driving and steering.
@@ -8428,7 +8529,9 @@ float vehicle::steering_effectiveness( map &here ) const
 float vehicle::handling_difficulty( map &here ) const
 {
     const float steer = std::max( 0.0f, steering_effectiveness( here ) );
-    const float ktraction = k_traction( here, here.vehicle_wheel_traction( *this ) );
+    const float tire_traction = wheelcache.empty() || is_flying || is_watercraft() ? 1.0f :
+                                std::min( 1.0f, static_cast<float>( tire_grip( here, false ) / 0.85 ) );
+    const float ktraction = k_traction( here, here.vehicle_wheel_traction( *this ) ) * tire_traction;
     const float aligned = std::max( 0.0f, 1.0f - ( face_vec() - dir_vec() ).magnitude() );
 
     // TestVehicle: perfect steering, moving on road at 100 mph (25 tiles per turn) = 0.0

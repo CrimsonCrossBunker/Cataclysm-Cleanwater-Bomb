@@ -1866,6 +1866,7 @@ class vehicle
         const vpslot_transmission &transmission() const;
         bool uses_road_transmission() const;
         double driven_wheel_radius() const;
+        double tire_grip( map &here, bool driven_only = true ) const;
         std::vector<int> driven_wheels() const;
         std::string drive_layout() const;
         double driveline_efficiency() const;
@@ -1876,9 +1877,11 @@ class vehicle
         int engine_redline( const vehicle_part &engine ) const;
         double engine_rpm( const vehicle_part &engine, double speed_mps = -1,
                            int gear = -1 ) const;
-        double wheel_drive_force( map &here, double speed_mps, bool fueled = true ) const;
+        double wheel_drive_force( map &here, double speed_mps, bool fueled = true,
+                                  int gear = -1, bool safe = false ) const;
+        double road_speed_limit( map &here, bool fueled, bool safe ) const;
         double transmission_speed_limit( bool safe = false ) const;
-        void update_transmission( bool accelerating );
+        void update_transmission( map &here, bool accelerating );
         bool shift_transmission( Character &driver, int direction );
         std::string engine_sound_state( const vehicle_part &engine ) const;
         // Get water acceleration gained by combined power of all engines. If fueled == true,

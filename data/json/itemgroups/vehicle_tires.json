@@ -1,0 +1,257 @@
+[
+  {
+    "type": "item_group",
+    "id": "automotive_tires_stock",
+    "subtype": "distribution",
+    "entries": [
+      {
+        "item": "wheel_175_65r14_all_season",
+        "prob": 35
+      },
+      {
+        "item": "wheel_185_65r15_all_season",
+        "prob": 35
+      },
+      {
+        "item": "wheel_195_65r15_all_season",
+        "prob": 35
+      },
+      {
+        "item": "wheel_205_55r16_all_season",
+        "prob": 35
+      },
+      {
+        "item": "wheel_215_55r17_all_season",
+        "prob": 35
+      },
+      {
+        "item": "wheel_225_55r17_all_season",
+        "prob": 35
+      },
+      {
+        "item": "wheel_225_50r17_all_season",
+        "prob": 35
+      },
+      {
+        "item": "wheel_235_50r18_all_season",
+        "prob": 35
+      },
+      {
+        "item": "wheel_235_55r18_all_season",
+        "prob": 35
+      },
+      {
+        "item": "wheel_235_55r19_all_season",
+        "prob": 35
+      },
+      {
+        "item": "wheel_245_45r18_all_season",
+        "prob": 35
+      },
+      {
+        "item": "wheel_245_40r19_all_season",
+        "prob": 35
+      },
+      {
+        "item": "wheel_255_45r20_all_season",
+        "prob": 35
+      },
+      {
+        "item": "wheel_265_50r20_all_season",
+        "prob": 35
+      },
+      {
+        "item": "wheel_235_55r17_all_season",
+        "prob": 35
+      },
+      {
+        "item": "wheel_195_55r16_summer",
+        "prob": 35
+      },
+      {
+        "item": "wheel_205_50r17_summer",
+        "prob": 35
+      },
+      {
+        "item": "wheel_215_45r17_summer",
+        "prob": 35
+      },
+      {
+        "item": "wheel_225_45r17_summer",
+        "prob": 35
+      },
+      {
+        "item": "wheel_225_40r18_summer",
+        "prob": 35
+      },
+      {
+        "item": "wheel_225_50r18_summer",
+        "prob": 35
+      },
+      {
+        "item": "wheel_235_45r18_summer",
+        "prob": 35
+      },
+      {
+        "item": "wheel_245_45r18_summer",
+        "prob": 35
+      },
+      {
+        "item": "wheel_245_40r19_summer",
+        "prob": 35
+      },
+      {
+        "item": "wheel_255_40r19_summer",
+        "prob": 35
+      },
+      {
+        "item": "wheel_275_40r19_summer",
+        "prob": 35
+      },
+      {
+        "item": "wheel_225_40r18_performance",
+        "prob": 35
+      },
+      {
+        "item": "wheel_225_40r19_performance",
+        "prob": 35
+      },
+      {
+        "item": "wheel_235_40r18_performance",
+        "prob": 35
+      },
+      {
+        "item": "wheel_245_40r18_performance",
+        "prob": 35
+      },
+      {
+        "item": "wheel_245_35r19_performance",
+        "prob": 35
+      },
+      {
+        "item": "wheel_255_35r19_performance",
+        "prob": 35
+      },
+      {
+        "item": "wheel_265_35r19_performance",
+        "prob": 35
+      },
+      {
+        "item": "wheel_265_35r20_performance",
+        "prob": 35
+      },
+      {
+        "item": "wheel_275_35r19_performance",
+        "prob": 35
+      },
+      {
+        "item": "wheel_275_30r20_performance",
+        "prob": 35
+      },
+      {
+        "item": "wheel_285_30r20_performance",
+        "prob": 35
+      },
+      {
+        "item": "wheel_295_35r20_performance",
+        "prob": 35
+      },
+      {
+        "item": "wheel_305_30r20_performance",
+        "prob": 35
+      },
+      {
+        "item": "wheel_285_40r22_performance",
+        "prob": 35
+      },
+      {
+        "item": "wheel_345_35r19_performance",
+        "prob": 35
+      },
+      {
+        "item": "wheel_245_40r18_semi_slick",
+        "prob": 5
+      },
+      {
+        "item": "wheel_255_35r19_semi_slick",
+        "prob": 5
+      },
+      {
+        "item": "wheel_275_35r19_semi_slick",
+        "prob": 5
+      },
+      {
+        "item": "wheel_305_30r20_semi_slick",
+        "prob": 5
+      },
+      {
+        "item": "wheel_245_40r18_slick",
+        "prob": 5
+      },
+      {
+        "item": "wheel_275_35r19_slick",
+        "prob": 5
+      },
+      {
+        "item": "wheel_305_30r20_slick",
+        "prob": 5
+      },
+      {
+        "item": "wheel_205_55r16_winter",
+        "prob": 35
+      },
+      {
+        "item": "wheel_225_45r17_winter",
+        "prob": 35
+      },
+      {
+        "item": "wheel_225_40r18_winter",
+        "prob": 35
+      },
+      {
+        "item": "wheel_245_40r19_winter",
+        "prob": 35
+      },
+      {
+        "item": "wheel_225_75r16_all_terrain",
+        "prob": 35
+      },
+      {
+        "item": "wheel_245_75r16_all_terrain",
+        "prob": 35
+      },
+      {
+        "item": "wheel_265_70r17_all_terrain",
+        "prob": 35
+      },
+      {
+        "item": "wheel_275_65r18_all_terrain",
+        "prob": 35
+      },
+      {
+        "item": "wheel_285_70r17_all_terrain",
+        "prob": 35
+      },
+      {
+        "item": "wheel_265_75r16_mud_terrain",
+        "prob": 5
+      },
+      {
+        "item": "wheel_285_70r17_mud_terrain",
+        "prob": 5
+      },
+      {
+        "item": "wheel_315_70r17_mud_terrain",
+        "prob": 5
+      },
+      {
+        "item": "wheel_235_45r17_performance",
+        "prob": 35
+      },
+      {
+        "item": "wheel_255_40r17_performance",
+        "prob": 35
+      }
+    ]
+  }
+]

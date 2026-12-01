@@ -709,6 +709,21 @@ sol::table snapshot_live_part(
     features["seat"] = part.is_seat();
     features["wheel"] = part.is_wheel();
     result["features"] = std::move( features );
+    if( definition.wheel_info && definition.wheel_info->tire ) {
+        const vpslot_tire &spec = *definition.wheel_info->tire;
+        sol::table tire = lua.create_table();
+        tire["width_mm"] = spec.width_mm;
+        tire["aspect_ratio"] = spec.aspect_ratio;
+        tire["rim_diameter_in"] = spec.rim_diameter_in;
+        tire["type"] = spec.type;
+        tire["overall_diameter_m"] = spec.diameter_m();
+        tire["rolling_coefficient"] = spec.rolling_coefficient;
+        tire["dry_grip"] = spec.dry_grip;
+        tire["wet_grip"] = spec.wet_grip;
+        tire["offroad_grip"] = spec.offroad_grip;
+        tire["ice_grip"] = spec.ice_grip;
+        result["tire"] = std::move( tire );
+    }
     if( definition.engine_info ) {
         const vpslot_engine &spec = *definition.engine_info;
         sol::table engine = lua.create_table();

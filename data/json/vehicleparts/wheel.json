@@ -226,6 +226,7 @@
     "variants": [ { "symbols": "B", "symbols_broken": "E" } ]
   },
   {
+    "tire": {"width_mm": 225, "aspect_ratio": 55, "rim_diameter_in": 17, "type": "all_season", "rolling_coefficient": 0.012, "dry_grip": 0.95, "wet_grip": 0.78, "offroad_grip": 0.55, "ice_grip": 0.12},
     "id": "wheel",
     "type": "vehicle_part",
     "item": "wheel",
@@ -261,6 +262,7 @@
     "variants": [ { "symbols": "0", "symbols_broken": "x" } ]
   },
   {
+    "tire": {"width_mm": 245, "aspect_ratio": 40, "rim_diameter_in": 18, "type": "slick", "rolling_coefficient": 0.016, "dry_grip": 1.42, "wet_grip": 0.18, "offroad_grip": 0.2, "ice_grip": 0.03},
     "id": "wheel_slick",
     "copy-from": "wheel",
     "type": "vehicle_part",
@@ -760,6 +762,7 @@
     "variants": [ { "symbols": "|", "symbols_broken": "x" } ]
   },
   {
+    "tire": {"width_mm": 265, "aspect_ratio": 70, "rim_diameter_in": 17, "type": "all_terrain", "rolling_coefficient": 0.018, "dry_grip": 0.85, "wet_grip": 0.66, "offroad_grip": 0.95, "ice_grip": 0.14},
     "id": "wheel_wide",
     "type": "vehicle_part",
     "item": "wheel_wide",
@@ -797,6 +800,7 @@
     "variants": [ { "symbols": "O", "symbols_broken": "x" } ]
   },
   {
+    "tire": {"width_mm": 265, "aspect_ratio": 70, "rim_diameter_in": 17, "type": "all_terrain", "rolling_coefficient": 0.018, "dry_grip": 0.85, "wet_grip": 0.66, "offroad_grip": 0.95, "ice_grip": 0.14},
     "id": "wheel_wide_or",
     "copy-from": "wheel_wide",
     "type": "vehicle_part",

@@ -1,5 +1,7 @@
 [
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -85,6 +87,8 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_jp_at4" ] }]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",

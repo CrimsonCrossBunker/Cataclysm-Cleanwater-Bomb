@@ -59,7 +59,7 @@ and grade mechanics still act on the vehicle. Removing a gearbox cuts drive;
 legacy vehicles with no gearbox entry retain a virtual six-speed automatic for
 save/mod compatibility. An installed broken gearbox cannot use that fallback.
 
-Safe speed combines sustained available power, drag and top-ratio continuous RPM.
+Safe speed combines sustained available power, drag and continuous RPM in the best usable gear.
 Normal operation up to the RPM limiter no longer causes the old frequent random
 road-engine durability damage just because road speed exceeds a power-derived
 threshold. Powered acceleration is limited by the engaged gear's redline speed.
@@ -376,3 +376,119 @@ a land/shallow-water mission. Other mission searches retain their existing rules
 6. Accept the Old Guard sunken-helicopter mission with and without a suitable deep
    lake in generated atlas regions. Check responsiveness, success target and charge,
    or failure message/no charge followed by a successful retry after exploration.
+
+
+## Tire geometry, compounds and factory fitments
+
+Road-speed estimation and actual wheel force use the full tire circumference.
+For example, `255/35 R19` means 255 mm nominal section width, sidewall height
+35% of that width, and a 19-inch rim. Its overall diameter is 0.6611 m, not
+0.4826 m. Legacy generic automotive wheels now have representative tire profiles;
+bicycles, rail wheels and other unprofiled wheels keep their existing inch diameter.
+Saved standard automotive wheels pick up corrected circumference from their part
+definition; old vehicles are not otherwise rebuilt or repaired.
+
+A wheel `vehicle_part` accepts this optional object:
+
+```json
+"tire": {
+  "width_mm": 255,
+  "aspect_ratio": 35,
+  "rim_diameter_in": 19,
+  "type": "performance",
+  "rolling_coefficient": 0.013,
+  "dry_grip": 1.12,
+  "wet_grip": 0.80,
+  "offroad_grip": 0.38,
+  "ice_grip": 0.06
+}
+```
+
+The three dimensions are required: width 100–600 mm, aspect ratio 15–100 percent,
+and rim diameter 10–30 integer inches. The formula is
+`rim_diameter_in * 0.0254 + 2 * width_mm * aspect_ratio / 100000` metres.
+The rolling coefficient must be finite in `(0, 0.1]`; each grip coefficient must be
+finite in `(0, 2]`. Compound labels are `all_season`, `summer`, `performance`,
+`semi_slick`, `slick`, `winter`, `all_terrain`, `mud_terrain`. These coefficients
+are authored gameplay approximations, not measurements for a branded tire.
+Omitting `tire` inherits it; JSON `null` clears it and restores legacy geometry.
+
+Launch grip, steering/handling and braking use the installed tires and current surface. Exposed rain
+uses wet grip; diggable/loose terrain uses off-road grip; thin/thick ice uses ice
+grip. Other hard surfaces use dry grip. Existing terrain traction penalties remain.
+The model does not simulate pressure distributions, compound temperature, wear
+heat cycles, hydroplaning or individual suspension travel. Nominal width controls
+wheel footprint/contact-area data and the full circumference via sidewall height;
+width alone does not grant a linear grip multiplier. Existing wheel faults still
+modify rolling resistance. Explicit tire coefficients replace the old nominal
+wheel rolling factor while retaining its fault multiplier.
+
+Maximum and sustained road-speed estimates search the usable forward gears with
+the same RPM-dependent wheel-force calculation used while driving, bounded by
+available shaft power, gearbox/driveline efficiency, tire circumference and RPM.
+An overdrive ratio cannot provide peak engine power at every road speed. A full
+load automatic chooses the gear with more wheel force, with hysteresis, instead
+of staying in an economical overdrive that cannot overcome drag. Low-load shifts
+retain the economical RPM strategy. Steady aerodynamic/rolling demand contributes
+to engine load even when road speed matches the cruise target; CVTs and engine
+sound/load state therefore do not drop to idle demand at high-speed equilibrium. Engine-off overview estimates no longer rely
+on live running-engine RPM. Manual gears remain under player control.
+
+Metric length and width now use each part's effective rotated footprint, matching
+the physical/rendering geometry. The previous raw-size envelope could count a
+fore-aft halfboard as excess width and inflate frontal area. Power ratings remain
+engine-shaft ratings; neither tire fitment nor a benchmark applies a speed boost.
+
+Vehicle JSON adds `front_tire` and `rear_tire`, each a wheel-part ID applied to
+factory wheels during finalization. The forward half of the wheelbase uses the
+front fitment; the rear half uses the rear fitment. Omission inherits, and empty
+strings keep authored wheel parts. Finalization preserves the authored parts for
+later inheritance/patching; export writes actual fitted wheel IDs. Fitment occurs
+before driveline hardware and curb-mass ballast. Existing vehicles keep their
+installed wheel IDs; new stock fitments apply to newly spawned vehicles.
+
+The content supplies 62 complete wheel/tire assemblies, from 14- to 22-inch rims,
+and eight compounds. Stable item and part IDs follow
+`wheel_<width>_<aspect>r<rim>_<type>`. Both use `looks_like: wheel`; artists can
+provide each item tile and `vp_<part_id>` without renderer changes. Loose-wheel
+item dimensions are rounded overall inches for compatibility; part tire metadata
+retains the precise rolling diameter. Tire widths and wheel masses remain data.
+
+133 powered passenger-car, SUV, van and pickup definitions receive front/rear
+fitments. Recognizable examples include the V8 sports sedan's staggered
+255/35 R19 front and 275/35 R19 rear wheels, 225/40 R18 performance hatchback
+wheels, the 3.7-litre sports coupe's 225/50 R18 front and 245/45 R18 rear wheels,
+and the twin-turbo 3.0-litre coupe's 235/45 R17 front and 255/40 R17 rear wheels.
+Generic bodies use representative contemporary sizing; optional production
+packages are not claimed to describe every trim. The V8 sports sedan curb mass
+is aligned with its 1830 kg reference instead of the smaller generic sedan.
+
+Commercial garages (all three small layouts and the combined fuel/repair site)
+and both car-dealer layouts have dedicated sheet-metal display racks stocked
+from `automotive_tires_stock`. Street tires are common; slick, semi-slick and mud
+variants are rarer. Stock appears in newly generated maps, without modifying
+existing save locations or blocking their shop entrances.
+
+Platform v1 `content.VehiclePart` accepts matching metadata as `wheel.tire` via
+`VehiclePartWheelOptions` and `VehiclePartTireOptions`; supplying a wheel object
+replaces inherited wheel-slot data. Tire dimensions are required in a supplied
+tire table. `content.Vehicle` accepts the same `front_tire`/`rear_tire` IDs.
+Detached part snapshots include `tire`, adding `overall_diameter_m` to the authored
+metadata. Existing handles, capabilities and detached-copy rules remain in force.
+
+Primary references for the geometry and example production fitments:
+
+- [Bridgestone tire size and aspect ratio guide](https://www.bridgestoneamericas.com/en/company/safety/choosing-tires/determining-tire-size).
+- [Tire Industry Association sidewall guide](https://www.tireindustry.org/resources/consumer-education/consumer-safety-overview/reading-a-tire-sidewall/).
+- [Lexus GS F manufacturer information](https://pressroom.lexus.com/2016-lexus-gs-f-debut/).
+- [Toyota Supra launch specification, wheels and tires](https://media.toyota.co.uk/wp-content/uploads/sites/5/pdf/Supra-Gen4-UK-launch-pack-1993.pdf).
+- [Nissan 370Z brochure](https://www.nissan.co.za/content/dam/Nissan/za/brochures/370Z.pdf).
+- [Volkswagen Golf/GTI specifications](https://www.volkswagen.com.au/idhub/content/dam/onehub_pkw/importers/au/pdfs/showroom-brochures-live/golf/MY24_Golf_Full_Brochure.pdf).
+- [Ford Mustang wheel/tire specifications](https://www.fromtheroad.ford.com/content/dam/fordmediasite/us/en/library/2025/specs/2025_Mustang_Technical_Specs.pdf).
+
+Manual acceptance should compare engine RPM and speed with both old generic and
+new precisely sized wheels, manual/automatic/CVT gearboxes, and matched engine
+condition/altitude. Check staggered factory wheels, fitment clearing/inheritance,
+workshop installation, rain/loose-ground/ice traction and braking, and new shop
+racks. The exact reported 262 km/h case still requires a gameplay rerun; static
+source/data review is not a measured before/after top-speed result.

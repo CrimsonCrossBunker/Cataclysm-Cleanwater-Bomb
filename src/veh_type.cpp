@@ -584,11 +584,53 @@ void veh_ter_mod::deserialize( const JsonValue &jv )
     move_penalty = ja.get_int( 1 );
 }
 
+bool vpslot_tire::is_valid() const
+{
+    const auto positive = []( float value ) {
+        return std::isfinite( value ) && value > 0;
+    };
+    return width_mm >= 100 && width_mm <= 600 && aspect_ratio >= 15 && aspect_ratio <= 100 &&
+           rim_diameter_in >= 10 && rim_diameter_in <= 30 &&
+           ( type == "all_season" || type == "summer" || type == "performance" ||
+             type == "semi_slick" || type == "slick" || type == "winter" ||
+             type == "all_terrain" || type == "mud_terrain" ) &&
+           positive( rolling_coefficient ) && rolling_coefficient <= 0.1f &&
+           positive( dry_grip ) && dry_grip <= 2 && positive( wet_grip ) && wet_grip <= 2 &&
+           positive( offroad_grip ) && offroad_grip <= 2 && positive( ice_grip ) && ice_grip <= 2;
+}
+
+double vpslot_tire::diameter_m() const
+{
+    return rim_diameter_in * 0.0254 + 2.0 * width_mm * aspect_ratio / 100000.0;
+}
+
+void vpslot_tire::deserialize( const JsonObject &jo )
+{
+    mandatory( jo, false, "width_mm", width_mm );
+    mandatory( jo, false, "aspect_ratio", aspect_ratio );
+    mandatory( jo, false, "rim_diameter_in", rim_diameter_in );
+    optional( jo, false, "type", type, std::string( "all_season" ) );
+    optional( jo, false, "rolling_coefficient", rolling_coefficient, 0.012f );
+    optional( jo, false, "dry_grip", dry_grip, 0.95f );
+    optional( jo, false, "wet_grip", wet_grip, 0.75f );
+    optional( jo, false, "offroad_grip", offroad_grip, 0.55f );
+    optional( jo, false, "ice_grip", ice_grip, 0.12f );
+    if( !is_valid() ) {
+        jo.throw_error( "Invalid tire dimensions, type, rolling coefficient or grip" );
+    }
+}
+
 void vpslot_wheel::deserialize( const JsonObject &jo )
 {
     optional( jo, was_loaded, "rolling_resistance", rolling_resistance, 1.f );
     optional( jo, was_loaded, "contact_area", contact_area, 1 );
     optional( jo, was_loaded, "wheel_offroad_rating", offroad_rating, 0.5f );
+    if( jo.has_null( "tire" ) ) {
+        tire.reset();
+    } else if( jo.has_object( "tire" ) ) {
+        tire.emplace();
+        tire->deserialize( jo.get_object( "tire" ) );
+    }
     optional( jo, was_loaded, "wheel_terrain_modifiers", terrain_modifiers,
               json_read_reader<veh_ter_mod> {} );
 
@@ -1245,6 +1287,13 @@ int vpart_info::format_description( std::string &msg, const nc_color &format_col
     append_desc( description.translated() );
     append_desc( string_format( _( "Footprint: %1$.3gm x %2$.3gm  Hardness: %3$d." ),
                                 sub_size.x * 0.125, sub_size.y * 0.125, hardness ) );
+    if( wheel_info && wheel_info->tire ) {
+        const vpslot_tire &tire = *wheel_info->tire;
+        append_desc( string_format( _( "Tire: %1$d/%2$d R%3$d.  Overall diameter: %4$.3f m." ),
+                                    tire.width_mm, tire.aspect_ratio, tire.rim_diameter_in, tire.diameter_m() ) );
+        append_desc( string_format( _( "Rolling coefficient: %.3f.  Dry/wet grip: %.2f/%.2f." ),
+                                    tire.rolling_coefficient, tire.dry_grip, tire.wet_grip ) );
+    }
     if( shell_info ) {
         append_desc( string_format(
                          _( "Body shell Cd: %1$.2f  Profile height: %2$.2fm  Crumple absorption: %3$d%%." ),
@@ -1673,6 +1722,8 @@ void vehicle_prototype::load( const JsonObject &jo, std::string_view )
     optional( jo, was_loaded, "drive_layout", drive_layout, std::string() );
     optional( jo, was_loaded, "engine_orientation", engine_orientation, std::string() );
     optional( jo, was_loaded, "gear_selector", gear_selector, std::string() );
+    optional( jo, was_loaded, "front_tire", front_tire, std::string() );
+    optional( jo, was_loaded, "rear_tire", rear_tire, std::string() );
     if( !drive_layout.empty() && drive_layout != "FWD" && drive_layout != "RWD" &&
         drive_layout != "AWD" ) {
         jo.throw_error_at( "drive_layout", "Expected FWD, RWD or AWD." );
@@ -1930,8 +1981,35 @@ void vehicles::finalize_prototypes()
         blueprint.name = proto.name.translated();
         blueprint.grid_scale = proto.grid_scale;
 
+        int front_axle = std::numeric_limits<int>::min();
+        int rear_axle = std::numeric_limits<int>::max();
+        for( const vehicle_prototype::part_def &pt : proto.parts ) {
+            if( pt.mount_level == 0 && pt.part.is_valid() && pt.part->has_flag( VPFLAG_WHEEL ) ) {
+                front_axle = std::max( front_axle, pt.pos.x() );
+                rear_axle = std::min( rear_axle, pt.pos.x() );
+            }
+        }
+        const double axle_middle = ( static_cast<double>( front_axle ) + rear_axle ) / 2.0;
         blueprint.suspend_refresh();
-        for( vehicle_prototype::part_def &pt : proto.parts ) {
+        for( vehicle_prototype::part_def &authored : proto.parts ) {
+            std::optional<vehicle_prototype::part_def> fitted;
+            if( ( !proto.front_tire.empty() || !proto.rear_tire.empty() ) &&
+                authored.part.is_valid() && authored.part->has_flag( VPFLAG_WHEEL ) ) {
+                fitted = authored;
+            }
+            vehicle_prototype::part_def &pt = fitted ? *fitted : authored;
+            if( pt.mount_level == 0 && pt.part.is_valid() && pt.part->has_flag( VPFLAG_WHEEL ) ) {
+                const std::string &fitment = pt.pos.x() > axle_middle ? proto.front_tire : proto.rear_tire;
+                if( !fitment.empty() ) {
+                    const vpart_id tire( fitment );
+                    if( !tire.is_valid() || !tire->has_flag( VPFLAG_WHEEL ) ) {
+                        debugmsg( "Vehicle prototype %s has invalid tire fitment %s", proto.id.str(), fitment );
+                    } else if( pt.part != tire ) {
+                        pt.part = tire;
+                        pt.variant.clear();
+                    }
+                }
+            }
             if( const vpart_migration *migration = vpart_migration::find_migration( pt.part ) ) {
                 debugmsg( "veh prototype '%s' needs fixing, part '%s' is migrated to '%s'",
                           proto.name, pt.part.str(), migration->part_id_new.str() );

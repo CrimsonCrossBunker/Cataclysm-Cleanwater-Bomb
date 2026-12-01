@@ -5056,6 +5056,24 @@ local OvermapSpecialDefinition = {}
 ---@field cvt_min_ratio? number Positive minimum continuously variable reduction.
 ---@field cvt_max_ratio? number Maximum continuously variable reduction, at least cvt_min_ratio.
 
+---@class VehiclePartTireOptions
+---@field width_mm integer Nominal section width, 100..600 mm.
+---@field aspect_ratio integer Sidewall height as a percentage of section width, 15..100.
+---@field rim_diameter_in integer Rim diameter, 10..30 inches.
+---@field type? 'all_season'|'summer'|'performance'|'semi_slick'|'slick'|'winter'|'all_terrain'|'mud_terrain'
+---@field rolling_coefficient? number Positive reference road rolling coefficient, at most 0.1.
+---@field dry_grip? number Positive dry-road friction coefficient, at most 2.
+---@field wet_grip? number Positive exposed wet-road friction coefficient, at most 2.
+---@field offroad_grip? number Positive loose-ground friction coefficient, at most 2.
+---@field ice_grip? number Positive ice friction coefficient, at most 2.
+
+---@class VehiclePartWheelOptions
+---@field rolling_resistance? number Nonnegative rolling-resistance multiplier.
+---@field contact_area? integer Positive native wheel contact area.
+---@field offroad_rating? number Native off-road rating.
+---@field terrain_modifiers? table<string, integer[]> Native terrain flag to override/penalty pair.
+---@field tire? VehiclePartTireOptions Exact tire dimensions and compound behavior; omission retains legacy wheel geometry for this wheel definition.
+
 ---@class VehiclePartDefinitionOptions
 ---@field id string Stable vehicle-part id.
 ---@field copy_from? string Existing vehicle-part id used as the patch base.
@@ -5067,6 +5085,7 @@ local OvermapSpecialDefinition = {}
 ---@field color? string Native color id.
 ---@field broken_color? string Native broken color id.
 ---@field fuel_type? string Existing fuel item id.
+---@field wheel? VehiclePartWheelOptions Optional wheel slot; replaces inherited wheel data.
 ---@field durability? integer Positive durability.
 ---@field size_ml? integer Cargo size in milliliters.
 ---@field damage_modifier? integer Native damage modifier.
@@ -5145,6 +5164,8 @@ local VehiclePartDefinition = {}
 ---@field drive_layout? "FWD"|"RWD"|"AWD"|"" Populate physical driveline components; empty clears an inherited profile.
 ---@field engine_orientation? "longitudinal"|"transverse"|"" Prototype engine orientation; empty preserves explicit part directions.
 ---@field gear_selector? "floor"|"column"|"" Populate a selector at the controls; empty uses floor.
+---@field front_tire? string Factory front-axle wheel-part id; omission inherits, empty keeps the authored wheel.
+---@field rear_tire? string Factory rear-axle wheel-part id; omission inherits, empty keeps the authored wheel.
 ---@field parts VehiclePartPlacementOptions[]
 ---@field items? VehicleItemPlacementOptions[]
 ---@field zones? VehicleZonePlacementOptions[]
@@ -9638,6 +9659,7 @@ function CcbPlatformPresentation.notice_top(message) end
 ---@field fake boolean
 ---@field engine? table<string, any> Detached engine metadata including rated_shaft_power_watts, current rpm and optional typical_acceleration benchmark.
 ---@field transmission? VehiclePartTransmissionOptions Detached gearbox ratios and type.
+---@field tire? VehiclePartTireOptions Detached tire data, plus overall_diameter_m.
 ---@field features table<string, boolean>
 ---@field ammo? table<string, any>
 

@@ -535,7 +535,7 @@ void vehicle::thrust( map &here, int thd, int z )
         smart_controller_handle_turn( here, traction );
     }
 
-    update_transmission( thrusting );
+    update_transmission( here, thrusting );
     const int gearbox = transmission_part();
     if( thrusting && engine_on && uses_road_transmission() &&
         ( ( gearbox < 0 && tags.count( "TRANSMISSION_REQUIRED" ) ) ||
@@ -646,18 +646,8 @@ void vehicle::thrust( map &here, int thd, int z )
         }
     }
     const int max_vel = traction * max_velocity( here );
-    // maximum braking is 20 mph/s, assumes high friction tires; reduce on thick ice
-    bool on_thick_ice = false;
-    for( const int wheel_idx : wheelcache ) {
-        const vehicle_part &wp = part( wheel_idx );
-        const tripoint_bub_ms pwp = bub_part_pos( here, wp );
-        if( here.ter( pwp ).obj().has_flag( ter_furn_flag::TFLAG_THICK_ICE ) ) {
-            on_thick_ice = true;
-            break;
-        }
-    }
-    const float ICE_BRAKE_FACTOR = 0.25f;
-    const int max_brake = static_cast<int>( 20 * 100 * ( on_thick_ice ? ICE_BRAKE_FACTOR : 1.0f ) );
+    const int max_brake = !wheelcache.empty() && !is_flying && !is_watercraft() ?
+                          mps_to_vmiph( 9.81 * tire_grip( here, false ) ) : 2000;
     //pos or neg if accelerator or brake
     int vel_inc = ( accel + ( thrusting ? 0 : max_brake ) ) * thd;
     // Reverse is only 60% acceleration, unless an electric motor is in use
@@ -722,6 +712,14 @@ void vehicle::thrust( map &here, int thd, int z )
         requested_z_change = z;
     }
 
+    if( thrusting && engine_on && uses_road_transmission() ) {
+        const double available = units::to_watt( wheel_power( here ) );
+        if( available > 0 ) {
+            const double road_load = propulsion_power_w( here, std::abs( vmiph_to_mps( velocity ) ),
+                                     false, false ) / available;
+            load = std::max( load, static_cast<int>( std::clamp( road_load, 0.0, 1.0 ) * 1000 ) );
+        }
+    }
     engine_load = thrusting ? std::clamp( load / 1000.0, 0.0, 1.0 ) : 0.0;
 
     // only consume resources if engine accelerating

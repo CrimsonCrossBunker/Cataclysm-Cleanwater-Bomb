@@ -385,6 +385,7 @@ struct vpart_wheel_data {
     int contact_area = 1;
     float offroad_rating = 0.5f;
     std::vector<vpart_wheel_terrain_modifier_data> terrain_modifiers;
+    std::optional<vpslot_tire> tire;
 };
 
 struct vpart_workbench_data {
@@ -525,6 +526,8 @@ struct vehicle_data : definition_base {
     std::optional<std::string> drive_layout;
     std::optional<std::string> engine_orientation;
     std::optional<std::string> gear_selector;
+    std::optional<std::string> front_tire;
+    std::optional<std::string> rear_tire;
     std::optional<authored_text> name;
     std::string color_palette;
     bool color_palette_set = false;
@@ -1531,6 +1534,19 @@ void hash_definition( std::uint64_t &state, const vehicle_part_data &value )
         hash_number( state, value.wheel->rolling_resistance );
         hash_number( state, value.wheel->contact_area );
         hash_number( state, value.wheel->offroad_rating );
+        hash_bool( state, value.wheel->tire.has_value() );
+        if( value.wheel->tire ) {
+            const vpslot_tire &tire = *value.wheel->tire;
+            hash_number( state, tire.width_mm );
+            hash_number( state, tire.aspect_ratio );
+            hash_number( state, tire.rim_diameter_in );
+            hash_part( state, tire.type );
+            hash_number( state, tire.rolling_coefficient );
+            hash_number( state, tire.dry_grip );
+            hash_number( state, tire.wet_grip );
+            hash_number( state, tire.offroad_grip );
+            hash_number( state, tire.ice_grip );
+        }
         for( const vpart_wheel_terrain_modifier_data &modifier :
              value.wheel->terrain_modifiers ) {
             hash_part( state, modifier.flag );
@@ -1585,6 +1601,8 @@ void hash_definition( std::uint64_t &state, const vehicle_data &value )
     hash_optional_string( state, value.drive_layout );
     hash_optional_string( state, value.engine_orientation );
     hash_optional_string( state, value.gear_selector );
+    hash_optional_string( state, value.front_tire );
+    hash_optional_string( state, value.rear_tire );
     hash_optional_authored_text( state, value.name );
     hash_bool( state, value.color_palette_set );
     hash_part( state, value.color_palette );
@@ -2791,6 +2809,22 @@ void world_content_transaction::impl::install_vehicle_part_api( sol::table &cont
             parsed.rolling_resistance = wheel->get_or( "rolling_resistance", 1.0f );
             parsed.contact_area = wheel->get_or( "contact_area", 1 );
             parsed.offroad_rating = wheel->get_or( "offroad_rating", 0.5f );
+            if( const sol::optional<sol::table> tire = wheel->get<sol::optional<sol::table>>( "tire" ) ) {
+                vpslot_tire spec;
+                spec.width_mm = tire->get<int>( "width_mm" );
+                spec.aspect_ratio = tire->get<int>( "aspect_ratio" );
+                spec.rim_diameter_in = tire->get<int>( "rim_diameter_in" );
+                spec.type = tire->get_or( "type", std::string( "all_season" ) );
+                spec.rolling_coefficient = tire->get_or( "rolling_coefficient", 0.012f );
+                spec.dry_grip = tire->get_or( "dry_grip", 0.95f );
+                spec.wet_grip = tire->get_or( "wet_grip", 0.75f );
+                spec.offroad_grip = tire->get_or( "offroad_grip", 0.55f );
+                spec.ice_grip = tire->get_or( "ice_grip", 0.12f );
+                if( !spec.is_valid() ) {
+                    throw std::invalid_argument( "Invalid tire dimensions, type, rolling coefficient or grip" );
+                }
+                parsed.tire = std::move( spec );
+            }
             if( const sol::optional<sol::table> modifiers =
                     wheel->get<sol::optional<sol::table>>( "terrain_modifiers" ) ) {
                 for( const auto &modifier : *modifiers ) {
@@ -2909,6 +2943,8 @@ void world_content_transaction::impl::install_vehicle_api( sol::table &content )
         value->drive_layout = read_optional<std::string>( options, "drive_layout" );
         value->engine_orientation = read_optional<std::string>( options, "engine_orientation" );
         value->gear_selector = read_optional<std::string>( options, "gear_selector" );
+        value->front_tire = read_optional<std::string>( options, "front_tire" );
+        value->rear_tire = read_optional<std::string>( options, "rear_tire" );
         if( value->drive_layout && !value->drive_layout->empty() && *value->drive_layout != "FWD" &&
             *value->drive_layout != "RWD" && *value->drive_layout != "AWD" ) {
             throw std::invalid_argument( "drive_layout must be FWD, RWD or AWD" );
@@ -3482,7 +3518,8 @@ bool world_content_transaction::validate( const runtime &owner_runtime,
             if( part.wheel &&
                 ( !std::isfinite( part.wheel->rolling_resistance ) ||
                   !std::isfinite( part.wheel->offroad_rating ) ||
-                  part.wheel->rolling_resistance < 0.0f || part.wheel->contact_area <= 0 ) ) {
+                  part.wheel->rolling_resistance < 0.0f || part.wheel->contact_area <= 0 ||
+                  ( part.wheel->tire && !part.wheel->tire->is_valid() ) ) ) {
                 throw std::runtime_error( "vehicle part '" + part.id +
                                           "' has invalid wheel data" );
             }
@@ -4482,6 +4519,7 @@ void world_content_transaction::impl::apply_vehicle_part( std::string &error )
             native.wheel_info->rolling_resistance = source.wheel->rolling_resistance;
             native.wheel_info->contact_area = source.wheel->contact_area;
             native.wheel_info->offroad_rating = source.wheel->offroad_rating;
+            native.wheel_info->tire = source.wheel->tire;
             native.wheel_info->terrain_modifiers.clear();
             for( const vpart_wheel_terrain_modifier_data &modifier :
                  source.wheel->terrain_modifiers ) {
@@ -4645,6 +4683,12 @@ void world_content_transaction::impl::apply_vehicle()
         }
         if( source.gear_selector ) {
             native.gear_selector = *source.gear_selector;
+        }
+        if( source.front_tire ) {
+            native.front_tire = *source.front_tire;
+        }
+        if( source.rear_tire ) {
+            native.rear_tire = *source.rear_tire;
         }
         if( source.color_palette_set ) {
             native.color_palette = vpalette_id( source.color_palette );

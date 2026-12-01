@@ -548,6 +548,8 @@
     ]
   },
   {
+    "front_tire": "wheel_265_70r17_all_terrain",
+    "rear_tire": "wheel_265_70r17_all_terrain",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -646,6 +648,8 @@
     ]
   },
   {
+    "front_tire": "wheel_265_70r17_all_terrain",
+    "rear_tire": "wheel_265_70r17_all_terrain",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -745,6 +749,8 @@
     ]
   },
   {
+    "front_tire": "wheel_265_70r17_all_terrain",
+    "rear_tire": "wheel_265_70r17_all_terrain",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -843,6 +849,8 @@
     ]
   },
   {
+    "front_tire": "wheel_265_70r17_all_terrain",
+    "rear_tire": "wheel_265_70r17_all_terrain",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -942,6 +950,8 @@
     ]
   },
   {
+    "front_tire": "wheel_265_70r17_all_terrain",
+    "rear_tire": "wheel_265_70r17_all_terrain",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -1028,6 +1038,8 @@
     ]
   },
   {
+    "front_tire": "wheel_265_70r17_all_terrain",
+    "rear_tire": "wheel_265_70r17_all_terrain",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -1126,6 +1138,8 @@
     ]
   },
   {
+    "front_tire": "wheel_265_70r17_all_terrain",
+    "rear_tire": "wheel_265_70r17_all_terrain",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2435,6 +2449,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",

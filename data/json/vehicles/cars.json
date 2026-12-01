@@ -86,6 +86,8 @@
     ]
   },
   {
+    "front_tire": "wheel_265_70r17_all_terrain",
+    "rear_tire": "wheel_265_70r17_all_terrain",
     "drive_layout": "AWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -100,6 +102,8 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }]
   },
   {
+    "front_tire": "wheel_265_70r17_all_terrain",
+    "rear_tire": "wheel_265_70r17_all_terrain",
     "drive_layout": "AWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -269,6 +273,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -300,6 +306,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -314,6 +322,8 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_de_at6" ] }]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -331,6 +341,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -422,6 +434,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -557,6 +571,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -574,6 +590,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -665,6 +683,8 @@
     ]
   },
   {
+    "front_tire": "wheel_195_65r15_all_season",
+    "rear_tire": "wheel_195_65r15_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -800,6 +820,8 @@
     ]
   },
   {
+    "front_tire": "wheel_175_65r14_all_season",
+    "rear_tire": "wheel_175_65r14_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -816,6 +838,8 @@
     , { "x": -5, "y": 0, "parts": [ "transmission_jp_at4" ] }]
   },
   {
+    "front_tire": "wheel_175_65r14_all_season",
+    "rear_tire": "wheel_175_65r14_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -834,6 +858,8 @@
     , { "x": -5, "y": 0, "parts": [ "transmission_jp_mt5" ] }]
   },
   {
+    "front_tire": "wheel_175_65r14_all_season",
+    "rear_tire": "wheel_175_65r14_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -911,6 +937,8 @@
     ]
   },
   {
+    "front_tire": "wheel_185_65r15_all_season",
+    "rear_tire": "wheel_185_65r15_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -926,6 +954,8 @@
     , { "x": 5, "y": 0, "parts": [ "transmission_jp_mt5" ] }]
   },
   {
+    "front_tire": "wheel_185_65r15_all_season",
+    "rear_tire": "wheel_185_65r15_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -944,6 +974,8 @@
     , { "x": 5, "y": 0, "parts": [ "transmission_jp_mt5" ] }]
   },
   {
+    "front_tire": "wheel_185_65r15_all_season",
+    "rear_tire": "wheel_185_65r15_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -1007,6 +1039,8 @@
     ]
   },
   {
+    "front_tire": "wheel_185_65r15_all_season",
+    "rear_tire": "wheel_185_65r15_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -1027,6 +1061,8 @@
     , { "x": 5, "y": 0, "parts": [ "transmission_jp_mt5" ] }]
   },
   {
+    "front_tire": "wheel_185_65r15_all_season",
+    "rear_tire": "wheel_185_65r15_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -1046,6 +1082,8 @@
     , { "x": 5, "y": 0, "parts": [ "transmission_jp_mt5" ] }]
   },
   {
+    "front_tire": "wheel_185_65r15_all_season",
+    "rear_tire": "wheel_185_65r15_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -1068,6 +1106,8 @@
     ]
   },
   {
+    "front_tire": "wheel_185_65r15_all_season",
+    "rear_tire": "wheel_185_65r15_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -1301,6 +1341,8 @@
     ]
   },
   {
+    "front_tire": "wheel_205_55r16_all_season",
+    "rear_tire": "wheel_205_55r16_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -1317,6 +1359,8 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_jp_at4" ] }]
   },
   {
+    "front_tire": "wheel_205_55r16_all_season",
+    "rear_tire": "wheel_205_55r16_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -1333,6 +1377,8 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_de_at6" ] }]
   },
   {
+    "front_tire": "wheel_205_55r16_all_season",
+    "rear_tire": "wheel_205_55r16_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -1350,6 +1396,8 @@
     ]
   },
   {
+    "front_tire": "wheel_255_35r19_performance",
+    "rear_tire": "wheel_275_35r19_performance",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -1486,6 +1534,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -1502,6 +1552,8 @@
     "items": [ { "x": -6, "y": -4, "chance": 2, "item_groups": [ "hunting_lodge_weapons" ] } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -1519,6 +1571,8 @@
     "items": [ { "x": -6, "y": -4, "chance": 5, "item_groups": [ "hunting_lodge_weapons" ] } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -1605,6 +1659,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -1621,6 +1677,8 @@
     "items": [ { "x": -6, "y": -4, "chance": 2, "item_groups": [ "hunting_lodge_weapons" ] } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -1638,6 +1696,8 @@
     "items": [ { "x": -6, "y": -4, "chance": 5, "item_groups": [ "hunting_lodge_weapons" ] } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -1714,6 +1774,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -1737,6 +1799,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -1757,6 +1821,8 @@
     "items": [ { "x": 0, "y": 4, "chance": 2, "item_groups": [ "fast_food" ] } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -1777,6 +1843,8 @@
     "items": [ { "x": 0, "y": 4, "chance": 2, "item_groups": [ "fast_food" ] } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -1802,6 +1870,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -1827,6 +1897,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -1852,6 +1924,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -1872,6 +1946,8 @@
     "items": [ { "x": 0, "y": 4, "chance": 10, "item_groups": [ "suits" ] } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -1891,6 +1967,8 @@
     "items": [ { "x": 0, "y": 4, "chance": 2, "item_groups": [ "fast_food" ] } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -1914,6 +1992,8 @@
     "items": [ { "x": 0, "y": 4, "chance": 10, "item_groups": [ "suits" ] } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2021,6 +2101,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2040,6 +2122,8 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2059,6 +2143,8 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2079,6 +2165,8 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2099,6 +2187,8 @@
     , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2169,6 +2259,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -2190,6 +2282,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -2211,6 +2305,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2232,6 +2328,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2254,6 +2352,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2276,6 +2376,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2298,6 +2400,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2317,6 +2421,8 @@
     "items": [ { "x": 0, "y": 4, "chance": 10, "item_groups": [ "suits" ] } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -2336,6 +2442,8 @@
     "items": [ { "x": 0, "y": 4, "chance": 2, "item_groups": [ "fast_food" ] } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2355,6 +2463,8 @@
     "items": [ { "x": 0, "y": 4, "chance": 10, "item_groups": [ "suits" ] } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2443,6 +2553,8 @@
     ]
   },
   {
+    "front_tire": "wheel_255_35r19_performance",
+    "rear_tire": "wheel_275_35r19_performance",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2464,6 +2576,8 @@
     ]
   },
   {
+    "front_tire": "wheel_255_35r19_performance",
+    "rear_tire": "wheel_275_35r19_performance",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2487,6 +2601,8 @@
     ]
   },
   {
+    "front_tire": "wheel_255_35r19_performance",
+    "rear_tire": "wheel_275_35r19_performance",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2510,6 +2626,8 @@
     ]
   },
   {
+    "front_tire": "wheel_255_35r19_performance",
+    "rear_tire": "wheel_275_35r19_performance",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2587,6 +2705,8 @@
     ]
   },
   {
+    "front_tire": "wheel_245_40r18_performance",
+    "rear_tire": "wheel_245_40r18_performance",
     "drive_layout": "RWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2659,6 +2779,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "FWD",
     "engine_orientation": "transverse",
     "gear_selector": "floor",
@@ -2817,6 +2939,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "AWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -2918,6 +3042,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "AWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",
@@ -3017,6 +3143,8 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
     "drive_layout": "AWD",
     "engine_orientation": "longitudinal",
     "gear_selector": "floor",

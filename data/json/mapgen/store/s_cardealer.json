@@ -23,7 +23,7 @@
         "be                     b",
         "beeeeeeeee             b",
         "b#fgfffff#             b",
-        "b#ndddddk#        aaaaab",
+        "b#ndRRddk#        aaaaab",
         "b#dddddlk#;            b",
         "b#kkkkddk####          b",
         "b#mldkddd#ji#          b",
@@ -47,9 +47,28 @@
         "n": "t_floor",
         ";": "t_gutter_downspout"
       },
-      "furniture": { "j": "f_sink", "k": "f_table", "l": "f_chair", "m": "f_locker" },
+      "furniture": {
+        "j": "f_sink",
+        "k": "f_table",
+        "l": "f_chair",
+        "m": "f_locker",
+        "R": "f_rack"
+      },
       "vendingmachines": { "n": { "lootable": true } },
-      "items": { "i": { "item": "SUS_toilet", "chance": 50 } },
+      "items": {
+        "i": {
+          "item": "SUS_toilet",
+          "chance": 50
+        },
+        "R": {
+          "item": "automotive_tires_stock",
+          "chance": 85,
+          "repeat": [
+            2,
+            4
+          ]
+        }
+      },
       "toilets": { "i": {  } },
       "place_loot": [
         { "group": "SUS_office_desk", "chance": 50, "x": 7, "y": 22 },

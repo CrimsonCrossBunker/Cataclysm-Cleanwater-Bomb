@@ -1,0 +1,1800 @@
+[
+  {
+    "id": "wheel_175_65r14_all_season",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "175/65 R14 all-season wheel"
+    },
+    "description": "A complete 175/65 R14 all-season tire and wheel assembly.",
+    "item": "wheel_175_65r14_all_season",
+    "looks_like": "wheel",
+    "sub_size": [
+      5,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 119,
+    "tire": {
+      "width_mm": 175,
+      "aspect_ratio": 65,
+      "rim_diameter_in": 14,
+      "type": "all_season",
+      "rolling_coefficient": 0.012,
+      "dry_grip": 0.95,
+      "wet_grip": 0.78,
+      "offroad_grip": 0.55,
+      "ice_grip": 0.12
+    },
+    "wheel_offroad_rating": 0.5
+  },
+  {
+    "id": "wheel_185_65r15_all_season",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "185/65 R15 all-season wheel"
+    },
+    "description": "A complete 185/65 R15 all-season tire and wheel assembly.",
+    "item": "wheel_185_65r15_all_season",
+    "looks_like": "wheel",
+    "sub_size": [
+      5,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 126,
+    "tire": {
+      "width_mm": 185,
+      "aspect_ratio": 65,
+      "rim_diameter_in": 15,
+      "type": "all_season",
+      "rolling_coefficient": 0.012,
+      "dry_grip": 0.95,
+      "wet_grip": 0.78,
+      "offroad_grip": 0.55,
+      "ice_grip": 0.12
+    },
+    "wheel_offroad_rating": 0.5
+  },
+  {
+    "id": "wheel_195_65r15_all_season",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "195/65 R15 all-season wheel"
+    },
+    "description": "A complete 195/65 R15 all-season tire and wheel assembly.",
+    "item": "wheel_195_65r15_all_season",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 133,
+    "tire": {
+      "width_mm": 195,
+      "aspect_ratio": 65,
+      "rim_diameter_in": 15,
+      "type": "all_season",
+      "rolling_coefficient": 0.012,
+      "dry_grip": 0.95,
+      "wet_grip": 0.78,
+      "offroad_grip": 0.55,
+      "ice_grip": 0.12
+    },
+    "wheel_offroad_rating": 0.5
+  },
+  {
+    "id": "wheel_205_55r16_all_season",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "205/55 R16 all-season wheel"
+    },
+    "description": "A complete 205/55 R16 all-season tire and wheel assembly.",
+    "item": "wheel_205_55r16_all_season",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 139,
+    "tire": {
+      "width_mm": 205,
+      "aspect_ratio": 55,
+      "rim_diameter_in": 16,
+      "type": "all_season",
+      "rolling_coefficient": 0.012,
+      "dry_grip": 0.95,
+      "wet_grip": 0.78,
+      "offroad_grip": 0.55,
+      "ice_grip": 0.12
+    },
+    "wheel_offroad_rating": 0.5
+  },
+  {
+    "id": "wheel_215_55r17_all_season",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "215/55 R17 all-season wheel"
+    },
+    "description": "A complete 215/55 R17 all-season tire and wheel assembly.",
+    "item": "wheel_215_55r17_all_season",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 146,
+    "tire": {
+      "width_mm": 215,
+      "aspect_ratio": 55,
+      "rim_diameter_in": 17,
+      "type": "all_season",
+      "rolling_coefficient": 0.012,
+      "dry_grip": 0.95,
+      "wet_grip": 0.78,
+      "offroad_grip": 0.55,
+      "ice_grip": 0.12
+    },
+    "wheel_offroad_rating": 0.5
+  },
+  {
+    "id": "wheel_225_55r17_all_season",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "225/55 R17 all-season wheel"
+    },
+    "description": "A complete 225/55 R17 all-season tire and wheel assembly.",
+    "item": "wheel_225_55r17_all_season",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 153,
+    "tire": {
+      "width_mm": 225,
+      "aspect_ratio": 55,
+      "rim_diameter_in": 17,
+      "type": "all_season",
+      "rolling_coefficient": 0.012,
+      "dry_grip": 0.95,
+      "wet_grip": 0.78,
+      "offroad_grip": 0.55,
+      "ice_grip": 0.12
+    },
+    "wheel_offroad_rating": 0.5
+  },
+  {
+    "id": "wheel_225_50r17_all_season",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "225/50 R17 all-season wheel"
+    },
+    "description": "A complete 225/50 R17 all-season tire and wheel assembly.",
+    "item": "wheel_225_50r17_all_season",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 153,
+    "tire": {
+      "width_mm": 225,
+      "aspect_ratio": 50,
+      "rim_diameter_in": 17,
+      "type": "all_season",
+      "rolling_coefficient": 0.012,
+      "dry_grip": 0.95,
+      "wet_grip": 0.78,
+      "offroad_grip": 0.55,
+      "ice_grip": 0.12
+    },
+    "wheel_offroad_rating": 0.5
+  },
+  {
+    "id": "wheel_235_50r18_all_season",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "235/50 R18 all-season wheel"
+    },
+    "description": "A complete 235/50 R18 all-season tire and wheel assembly.",
+    "item": "wheel_235_50r18_all_season",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 160,
+    "tire": {
+      "width_mm": 235,
+      "aspect_ratio": 50,
+      "rim_diameter_in": 18,
+      "type": "all_season",
+      "rolling_coefficient": 0.012,
+      "dry_grip": 0.95,
+      "wet_grip": 0.78,
+      "offroad_grip": 0.55,
+      "ice_grip": 0.12
+    },
+    "wheel_offroad_rating": 0.5
+  },
+  {
+    "id": "wheel_235_55r18_all_season",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "235/55 R18 all-season wheel"
+    },
+    "description": "A complete 235/55 R18 all-season tire and wheel assembly.",
+    "item": "wheel_235_55r18_all_season",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 160,
+    "tire": {
+      "width_mm": 235,
+      "aspect_ratio": 55,
+      "rim_diameter_in": 18,
+      "type": "all_season",
+      "rolling_coefficient": 0.012,
+      "dry_grip": 0.95,
+      "wet_grip": 0.78,
+      "offroad_grip": 0.55,
+      "ice_grip": 0.12
+    },
+    "wheel_offroad_rating": 0.5
+  },
+  {
+    "id": "wheel_235_55r19_all_season",
+    "copy-from": "wheel_wide_or",
+    "type": "vehicle_part",
+    "name": {
+      "str": "235/55 R19 all-season wheel"
+    },
+    "description": "A complete 235/55 R19 all-season tire and wheel assembly.",
+    "item": "wheel_235_55r19_all_season",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 160,
+    "tire": {
+      "width_mm": 235,
+      "aspect_ratio": 55,
+      "rim_diameter_in": 19,
+      "type": "all_season",
+      "rolling_coefficient": 0.012,
+      "dry_grip": 0.95,
+      "wet_grip": 0.78,
+      "offroad_grip": 0.55,
+      "ice_grip": 0.12
+    },
+    "wheel_offroad_rating": 0.5
+  },
+  {
+    "id": "wheel_245_45r18_all_season",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "245/45 R18 all-season wheel"
+    },
+    "description": "A complete 245/45 R18 all-season tire and wheel assembly.",
+    "item": "wheel_245_45r18_all_season",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 167,
+    "tire": {
+      "width_mm": 245,
+      "aspect_ratio": 45,
+      "rim_diameter_in": 18,
+      "type": "all_season",
+      "rolling_coefficient": 0.012,
+      "dry_grip": 0.95,
+      "wet_grip": 0.78,
+      "offroad_grip": 0.55,
+      "ice_grip": 0.12
+    },
+    "wheel_offroad_rating": 0.5
+  },
+  {
+    "id": "wheel_245_40r19_all_season",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "245/40 R19 all-season wheel"
+    },
+    "description": "A complete 245/40 R19 all-season tire and wheel assembly.",
+    "item": "wheel_245_40r19_all_season",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 167,
+    "tire": {
+      "width_mm": 245,
+      "aspect_ratio": 40,
+      "rim_diameter_in": 19,
+      "type": "all_season",
+      "rolling_coefficient": 0.012,
+      "dry_grip": 0.95,
+      "wet_grip": 0.78,
+      "offroad_grip": 0.55,
+      "ice_grip": 0.12
+    },
+    "wheel_offroad_rating": 0.5
+  },
+  {
+    "id": "wheel_255_45r20_all_season",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "255/45 R20 all-season wheel"
+    },
+    "description": "A complete 255/45 R20 all-season tire and wheel assembly.",
+    "item": "wheel_255_45r20_all_season",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 173,
+    "tire": {
+      "width_mm": 255,
+      "aspect_ratio": 45,
+      "rim_diameter_in": 20,
+      "type": "all_season",
+      "rolling_coefficient": 0.012,
+      "dry_grip": 0.95,
+      "wet_grip": 0.78,
+      "offroad_grip": 0.55,
+      "ice_grip": 0.12
+    },
+    "wheel_offroad_rating": 0.5
+  },
+  {
+    "id": "wheel_265_50r20_all_season",
+    "copy-from": "wheel_wide_or",
+    "type": "vehicle_part",
+    "name": {
+      "str": "265/50 R20 all-season wheel"
+    },
+    "description": "A complete 265/50 R20 all-season tire and wheel assembly.",
+    "item": "wheel_265_50r20_all_season",
+    "looks_like": "wheel",
+    "sub_size": [
+      7,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 180,
+    "tire": {
+      "width_mm": 265,
+      "aspect_ratio": 50,
+      "rim_diameter_in": 20,
+      "type": "all_season",
+      "rolling_coefficient": 0.012,
+      "dry_grip": 0.95,
+      "wet_grip": 0.78,
+      "offroad_grip": 0.55,
+      "ice_grip": 0.12
+    },
+    "wheel_offroad_rating": 0.5
+  },
+  {
+    "id": "wheel_235_55r17_all_season",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "235/55 R17 all-season wheel"
+    },
+    "description": "A complete 235/55 R17 all-season tire and wheel assembly.",
+    "item": "wheel_235_55r17_all_season",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 160,
+    "tire": {
+      "width_mm": 235,
+      "aspect_ratio": 55,
+      "rim_diameter_in": 17,
+      "type": "all_season",
+      "rolling_coefficient": 0.012,
+      "dry_grip": 0.95,
+      "wet_grip": 0.78,
+      "offroad_grip": 0.55,
+      "ice_grip": 0.12
+    },
+    "wheel_offroad_rating": 0.5
+  },
+  {
+    "id": "wheel_195_55r16_summer",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "195/55 R16 summer wheel"
+    },
+    "description": "A complete 195/55 R16 summer tire and wheel assembly.",
+    "item": "wheel_195_55r16_summer",
+    "looks_like": "wheel",
+    "sub_size": [
+      5,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 133,
+    "tire": {
+      "width_mm": 195,
+      "aspect_ratio": 55,
+      "rim_diameter_in": 16,
+      "type": "summer",
+      "rolling_coefficient": 0.0125,
+      "dry_grip": 1.02,
+      "wet_grip": 0.76,
+      "offroad_grip": 0.42,
+      "ice_grip": 0.07
+    },
+    "wheel_offroad_rating": 0.35
+  },
+  {
+    "id": "wheel_205_50r17_summer",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "205/50 R17 summer wheel"
+    },
+    "description": "A complete 205/50 R17 summer tire and wheel assembly.",
+    "item": "wheel_205_50r17_summer",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 139,
+    "tire": {
+      "width_mm": 205,
+      "aspect_ratio": 50,
+      "rim_diameter_in": 17,
+      "type": "summer",
+      "rolling_coefficient": 0.0125,
+      "dry_grip": 1.02,
+      "wet_grip": 0.76,
+      "offroad_grip": 0.42,
+      "ice_grip": 0.07
+    },
+    "wheel_offroad_rating": 0.35
+  },
+  {
+    "id": "wheel_215_45r17_summer",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "215/45 R17 summer wheel"
+    },
+    "description": "A complete 215/45 R17 summer tire and wheel assembly.",
+    "item": "wheel_215_45r17_summer",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 146,
+    "tire": {
+      "width_mm": 215,
+      "aspect_ratio": 45,
+      "rim_diameter_in": 17,
+      "type": "summer",
+      "rolling_coefficient": 0.0125,
+      "dry_grip": 1.02,
+      "wet_grip": 0.76,
+      "offroad_grip": 0.42,
+      "ice_grip": 0.07
+    },
+    "wheel_offroad_rating": 0.35
+  },
+  {
+    "id": "wheel_225_45r17_summer",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "225/45 R17 summer wheel"
+    },
+    "description": "A complete 225/45 R17 summer tire and wheel assembly.",
+    "item": "wheel_225_45r17_summer",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 153,
+    "tire": {
+      "width_mm": 225,
+      "aspect_ratio": 45,
+      "rim_diameter_in": 17,
+      "type": "summer",
+      "rolling_coefficient": 0.0125,
+      "dry_grip": 1.02,
+      "wet_grip": 0.76,
+      "offroad_grip": 0.42,
+      "ice_grip": 0.07
+    },
+    "wheel_offroad_rating": 0.35
+  },
+  {
+    "id": "wheel_225_40r18_summer",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "225/40 R18 summer wheel"
+    },
+    "description": "A complete 225/40 R18 summer tire and wheel assembly.",
+    "item": "wheel_225_40r18_summer",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 153,
+    "tire": {
+      "width_mm": 225,
+      "aspect_ratio": 40,
+      "rim_diameter_in": 18,
+      "type": "summer",
+      "rolling_coefficient": 0.0125,
+      "dry_grip": 1.02,
+      "wet_grip": 0.76,
+      "offroad_grip": 0.42,
+      "ice_grip": 0.07
+    },
+    "wheel_offroad_rating": 0.35
+  },
+  {
+    "id": "wheel_225_50r18_summer",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "225/50 R18 summer wheel"
+    },
+    "description": "A complete 225/50 R18 summer tire and wheel assembly.",
+    "item": "wheel_225_50r18_summer",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 153,
+    "tire": {
+      "width_mm": 225,
+      "aspect_ratio": 50,
+      "rim_diameter_in": 18,
+      "type": "summer",
+      "rolling_coefficient": 0.0125,
+      "dry_grip": 1.02,
+      "wet_grip": 0.76,
+      "offroad_grip": 0.42,
+      "ice_grip": 0.07
+    },
+    "wheel_offroad_rating": 0.35
+  },
+  {
+    "id": "wheel_235_45r18_summer",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "235/45 R18 summer wheel"
+    },
+    "description": "A complete 235/45 R18 summer tire and wheel assembly.",
+    "item": "wheel_235_45r18_summer",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 160,
+    "tire": {
+      "width_mm": 235,
+      "aspect_ratio": 45,
+      "rim_diameter_in": 18,
+      "type": "summer",
+      "rolling_coefficient": 0.0125,
+      "dry_grip": 1.02,
+      "wet_grip": 0.76,
+      "offroad_grip": 0.42,
+      "ice_grip": 0.07
+    },
+    "wheel_offroad_rating": 0.35
+  },
+  {
+    "id": "wheel_245_45r18_summer",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "245/45 R18 summer wheel"
+    },
+    "description": "A complete 245/45 R18 summer tire and wheel assembly.",
+    "item": "wheel_245_45r18_summer",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 167,
+    "tire": {
+      "width_mm": 245,
+      "aspect_ratio": 45,
+      "rim_diameter_in": 18,
+      "type": "summer",
+      "rolling_coefficient": 0.0125,
+      "dry_grip": 1.02,
+      "wet_grip": 0.76,
+      "offroad_grip": 0.42,
+      "ice_grip": 0.07
+    },
+    "wheel_offroad_rating": 0.35
+  },
+  {
+    "id": "wheel_245_40r19_summer",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "245/40 R19 summer wheel"
+    },
+    "description": "A complete 245/40 R19 summer tire and wheel assembly.",
+    "item": "wheel_245_40r19_summer",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 167,
+    "tire": {
+      "width_mm": 245,
+      "aspect_ratio": 40,
+      "rim_diameter_in": 19,
+      "type": "summer",
+      "rolling_coefficient": 0.0125,
+      "dry_grip": 1.02,
+      "wet_grip": 0.76,
+      "offroad_grip": 0.42,
+      "ice_grip": 0.07
+    },
+    "wheel_offroad_rating": 0.35
+  },
+  {
+    "id": "wheel_255_40r19_summer",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "255/40 R19 summer wheel"
+    },
+    "description": "A complete 255/40 R19 summer tire and wheel assembly.",
+    "item": "wheel_255_40r19_summer",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 173,
+    "tire": {
+      "width_mm": 255,
+      "aspect_ratio": 40,
+      "rim_diameter_in": 19,
+      "type": "summer",
+      "rolling_coefficient": 0.0125,
+      "dry_grip": 1.02,
+      "wet_grip": 0.76,
+      "offroad_grip": 0.42,
+      "ice_grip": 0.07
+    },
+    "wheel_offroad_rating": 0.35
+  },
+  {
+    "id": "wheel_275_40r19_summer",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "275/40 R19 summer wheel"
+    },
+    "description": "A complete 275/40 R19 summer tire and wheel assembly.",
+    "item": "wheel_275_40r19_summer",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 187,
+    "tire": {
+      "width_mm": 275,
+      "aspect_ratio": 40,
+      "rim_diameter_in": 19,
+      "type": "summer",
+      "rolling_coefficient": 0.0125,
+      "dry_grip": 1.02,
+      "wet_grip": 0.76,
+      "offroad_grip": 0.42,
+      "ice_grip": 0.07
+    },
+    "wheel_offroad_rating": 0.35
+  },
+  {
+    "id": "wheel_225_40r18_performance",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "225/40 R18 performance wheel"
+    },
+    "description": "A complete 225/40 R18 performance tire and wheel assembly.",
+    "item": "wheel_225_40r18_performance",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 153,
+    "tire": {
+      "width_mm": 225,
+      "aspect_ratio": 40,
+      "rim_diameter_in": 18,
+      "type": "performance",
+      "rolling_coefficient": 0.013,
+      "dry_grip": 1.12,
+      "wet_grip": 0.8,
+      "offroad_grip": 0.38,
+      "ice_grip": 0.06
+    },
+    "wheel_offroad_rating": 0.3
+  },
+  {
+    "id": "wheel_225_40r19_performance",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "225/40 R19 performance wheel"
+    },
+    "description": "A complete 225/40 R19 performance tire and wheel assembly.",
+    "item": "wheel_225_40r19_performance",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 153,
+    "tire": {
+      "width_mm": 225,
+      "aspect_ratio": 40,
+      "rim_diameter_in": 19,
+      "type": "performance",
+      "rolling_coefficient": 0.013,
+      "dry_grip": 1.12,
+      "wet_grip": 0.8,
+      "offroad_grip": 0.38,
+      "ice_grip": 0.06
+    },
+    "wheel_offroad_rating": 0.3
+  },
+  {
+    "id": "wheel_235_40r18_performance",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "235/40 R18 performance wheel"
+    },
+    "description": "A complete 235/40 R18 performance tire and wheel assembly.",
+    "item": "wheel_235_40r18_performance",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 160,
+    "tire": {
+      "width_mm": 235,
+      "aspect_ratio": 40,
+      "rim_diameter_in": 18,
+      "type": "performance",
+      "rolling_coefficient": 0.013,
+      "dry_grip": 1.12,
+      "wet_grip": 0.8,
+      "offroad_grip": 0.38,
+      "ice_grip": 0.06
+    },
+    "wheel_offroad_rating": 0.3
+  },
+  {
+    "id": "wheel_245_40r18_performance",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "245/40 R18 performance wheel"
+    },
+    "description": "A complete 245/40 R18 performance tire and wheel assembly.",
+    "item": "wheel_245_40r18_performance",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 167,
+    "tire": {
+      "width_mm": 245,
+      "aspect_ratio": 40,
+      "rim_diameter_in": 18,
+      "type": "performance",
+      "rolling_coefficient": 0.013,
+      "dry_grip": 1.12,
+      "wet_grip": 0.8,
+      "offroad_grip": 0.38,
+      "ice_grip": 0.06
+    },
+    "wheel_offroad_rating": 0.3
+  },
+  {
+    "id": "wheel_245_35r19_performance",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "245/35 R19 performance wheel"
+    },
+    "description": "A complete 245/35 R19 performance tire and wheel assembly.",
+    "item": "wheel_245_35r19_performance",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 167,
+    "tire": {
+      "width_mm": 245,
+      "aspect_ratio": 35,
+      "rim_diameter_in": 19,
+      "type": "performance",
+      "rolling_coefficient": 0.013,
+      "dry_grip": 1.12,
+      "wet_grip": 0.8,
+      "offroad_grip": 0.38,
+      "ice_grip": 0.06
+    },
+    "wheel_offroad_rating": 0.3
+  },
+  {
+    "id": "wheel_255_35r19_performance",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "255/35 R19 performance wheel"
+    },
+    "description": "A complete 255/35 R19 performance tire and wheel assembly.",
+    "item": "wheel_255_35r19_performance",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 173,
+    "tire": {
+      "width_mm": 255,
+      "aspect_ratio": 35,
+      "rim_diameter_in": 19,
+      "type": "performance",
+      "rolling_coefficient": 0.013,
+      "dry_grip": 1.12,
+      "wet_grip": 0.8,
+      "offroad_grip": 0.38,
+      "ice_grip": 0.06
+    },
+    "wheel_offroad_rating": 0.3
+  },
+  {
+    "id": "wheel_265_35r19_performance",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "265/35 R19 performance wheel"
+    },
+    "description": "A complete 265/35 R19 performance tire and wheel assembly.",
+    "item": "wheel_265_35r19_performance",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 180,
+    "tire": {
+      "width_mm": 265,
+      "aspect_ratio": 35,
+      "rim_diameter_in": 19,
+      "type": "performance",
+      "rolling_coefficient": 0.013,
+      "dry_grip": 1.12,
+      "wet_grip": 0.8,
+      "offroad_grip": 0.38,
+      "ice_grip": 0.06
+    },
+    "wheel_offroad_rating": 0.3
+  },
+  {
+    "id": "wheel_265_35r20_performance",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "265/35 R20 performance wheel"
+    },
+    "description": "A complete 265/35 R20 performance tire and wheel assembly.",
+    "item": "wheel_265_35r20_performance",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 180,
+    "tire": {
+      "width_mm": 265,
+      "aspect_ratio": 35,
+      "rim_diameter_in": 20,
+      "type": "performance",
+      "rolling_coefficient": 0.013,
+      "dry_grip": 1.12,
+      "wet_grip": 0.8,
+      "offroad_grip": 0.38,
+      "ice_grip": 0.06
+    },
+    "wheel_offroad_rating": 0.3
+  },
+  {
+    "id": "wheel_275_35r19_performance",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "275/35 R19 performance wheel"
+    },
+    "description": "A complete 275/35 R19 performance tire and wheel assembly.",
+    "item": "wheel_275_35r19_performance",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 187,
+    "tire": {
+      "width_mm": 275,
+      "aspect_ratio": 35,
+      "rim_diameter_in": 19,
+      "type": "performance",
+      "rolling_coefficient": 0.013,
+      "dry_grip": 1.12,
+      "wet_grip": 0.8,
+      "offroad_grip": 0.38,
+      "ice_grip": 0.06
+    },
+    "wheel_offroad_rating": 0.3
+  },
+  {
+    "id": "wheel_275_30r20_performance",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "275/30 R20 performance wheel"
+    },
+    "description": "A complete 275/30 R20 performance tire and wheel assembly.",
+    "item": "wheel_275_30r20_performance",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 187,
+    "tire": {
+      "width_mm": 275,
+      "aspect_ratio": 30,
+      "rim_diameter_in": 20,
+      "type": "performance",
+      "rolling_coefficient": 0.013,
+      "dry_grip": 1.12,
+      "wet_grip": 0.8,
+      "offroad_grip": 0.38,
+      "ice_grip": 0.06
+    },
+    "wheel_offroad_rating": 0.3
+  },
+  {
+    "id": "wheel_285_30r20_performance",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "285/30 R20 performance wheel"
+    },
+    "description": "A complete 285/30 R20 performance tire and wheel assembly.",
+    "item": "wheel_285_30r20_performance",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 194,
+    "tire": {
+      "width_mm": 285,
+      "aspect_ratio": 30,
+      "rim_diameter_in": 20,
+      "type": "performance",
+      "rolling_coefficient": 0.013,
+      "dry_grip": 1.12,
+      "wet_grip": 0.8,
+      "offroad_grip": 0.38,
+      "ice_grip": 0.06
+    },
+    "wheel_offroad_rating": 0.3
+  },
+  {
+    "id": "wheel_295_35r20_performance",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "295/35 R20 performance wheel"
+    },
+    "description": "A complete 295/35 R20 performance tire and wheel assembly.",
+    "item": "wheel_295_35r20_performance",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 201,
+    "tire": {
+      "width_mm": 295,
+      "aspect_ratio": 35,
+      "rim_diameter_in": 20,
+      "type": "performance",
+      "rolling_coefficient": 0.013,
+      "dry_grip": 1.12,
+      "wet_grip": 0.8,
+      "offroad_grip": 0.38,
+      "ice_grip": 0.06
+    },
+    "wheel_offroad_rating": 0.3
+  },
+  {
+    "id": "wheel_305_30r20_performance",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "305/30 R20 performance wheel"
+    },
+    "description": "A complete 305/30 R20 performance tire and wheel assembly.",
+    "item": "wheel_305_30r20_performance",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 207,
+    "tire": {
+      "width_mm": 305,
+      "aspect_ratio": 30,
+      "rim_diameter_in": 20,
+      "type": "performance",
+      "rolling_coefficient": 0.013,
+      "dry_grip": 1.12,
+      "wet_grip": 0.8,
+      "offroad_grip": 0.38,
+      "ice_grip": 0.06
+    },
+    "wheel_offroad_rating": 0.3
+  },
+  {
+    "id": "wheel_285_40r22_performance",
+    "copy-from": "wheel_wide_or",
+    "type": "vehicle_part",
+    "name": {
+      "str": "285/40 R22 performance wheel"
+    },
+    "description": "A complete 285/40 R22 performance tire and wheel assembly.",
+    "item": "wheel_285_40r22_performance",
+    "looks_like": "wheel",
+    "sub_size": [
+      7,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 194,
+    "tire": {
+      "width_mm": 285,
+      "aspect_ratio": 40,
+      "rim_diameter_in": 22,
+      "type": "performance",
+      "rolling_coefficient": 0.013,
+      "dry_grip": 1.12,
+      "wet_grip": 0.8,
+      "offroad_grip": 0.38,
+      "ice_grip": 0.06
+    },
+    "wheel_offroad_rating": 0.3
+  },
+  {
+    "id": "wheel_345_35r19_performance",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "345/35 R19 performance wheel"
+    },
+    "description": "A complete 345/35 R19 performance tire and wheel assembly.",
+    "item": "wheel_345_35r19_performance",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 235,
+    "tire": {
+      "width_mm": 345,
+      "aspect_ratio": 35,
+      "rim_diameter_in": 19,
+      "type": "performance",
+      "rolling_coefficient": 0.013,
+      "dry_grip": 1.12,
+      "wet_grip": 0.8,
+      "offroad_grip": 0.38,
+      "ice_grip": 0.06
+    },
+    "wheel_offroad_rating": 0.3
+  },
+  {
+    "id": "wheel_245_40r18_semi_slick",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "245/40 R18 semi-slick wheel"
+    },
+    "description": "A complete 245/40 R18 semi-slick tire and wheel assembly.",
+    "item": "wheel_245_40r18_semi_slick",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 167,
+    "tire": {
+      "width_mm": 245,
+      "aspect_ratio": 40,
+      "rim_diameter_in": 18,
+      "type": "semi_slick",
+      "rolling_coefficient": 0.015,
+      "dry_grip": 1.28,
+      "wet_grip": 0.48,
+      "offroad_grip": 0.28,
+      "ice_grip": 0.04
+    },
+    "wheel_offroad_rating": 0.2
+  },
+  {
+    "id": "wheel_255_35r19_semi_slick",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "255/35 R19 semi-slick wheel"
+    },
+    "description": "A complete 255/35 R19 semi-slick tire and wheel assembly.",
+    "item": "wheel_255_35r19_semi_slick",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 173,
+    "tire": {
+      "width_mm": 255,
+      "aspect_ratio": 35,
+      "rim_diameter_in": 19,
+      "type": "semi_slick",
+      "rolling_coefficient": 0.015,
+      "dry_grip": 1.28,
+      "wet_grip": 0.48,
+      "offroad_grip": 0.28,
+      "ice_grip": 0.04
+    },
+    "wheel_offroad_rating": 0.2
+  },
+  {
+    "id": "wheel_275_35r19_semi_slick",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "275/35 R19 semi-slick wheel"
+    },
+    "description": "A complete 275/35 R19 semi-slick tire and wheel assembly.",
+    "item": "wheel_275_35r19_semi_slick",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 187,
+    "tire": {
+      "width_mm": 275,
+      "aspect_ratio": 35,
+      "rim_diameter_in": 19,
+      "type": "semi_slick",
+      "rolling_coefficient": 0.015,
+      "dry_grip": 1.28,
+      "wet_grip": 0.48,
+      "offroad_grip": 0.28,
+      "ice_grip": 0.04
+    },
+    "wheel_offroad_rating": 0.2
+  },
+  {
+    "id": "wheel_305_30r20_semi_slick",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "305/30 R20 semi-slick wheel"
+    },
+    "description": "A complete 305/30 R20 semi-slick tire and wheel assembly.",
+    "item": "wheel_305_30r20_semi_slick",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 207,
+    "tire": {
+      "width_mm": 305,
+      "aspect_ratio": 30,
+      "rim_diameter_in": 20,
+      "type": "semi_slick",
+      "rolling_coefficient": 0.015,
+      "dry_grip": 1.28,
+      "wet_grip": 0.48,
+      "offroad_grip": 0.28,
+      "ice_grip": 0.04
+    },
+    "wheel_offroad_rating": 0.2
+  },
+  {
+    "id": "wheel_245_40r18_slick",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "245/40 R18 slick wheel"
+    },
+    "description": "A complete 245/40 R18 slick tire and wheel assembly.",
+    "item": "wheel_245_40r18_slick",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 167,
+    "tire": {
+      "width_mm": 245,
+      "aspect_ratio": 40,
+      "rim_diameter_in": 18,
+      "type": "slick",
+      "rolling_coefficient": 0.016,
+      "dry_grip": 1.42,
+      "wet_grip": 0.18,
+      "offroad_grip": 0.2,
+      "ice_grip": 0.03
+    },
+    "wheel_offroad_rating": 0.1
+  },
+  {
+    "id": "wheel_275_35r19_slick",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "275/35 R19 slick wheel"
+    },
+    "description": "A complete 275/35 R19 slick tire and wheel assembly.",
+    "item": "wheel_275_35r19_slick",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 187,
+    "tire": {
+      "width_mm": 275,
+      "aspect_ratio": 35,
+      "rim_diameter_in": 19,
+      "type": "slick",
+      "rolling_coefficient": 0.016,
+      "dry_grip": 1.42,
+      "wet_grip": 0.18,
+      "offroad_grip": 0.2,
+      "ice_grip": 0.03
+    },
+    "wheel_offroad_rating": 0.1
+  },
+  {
+    "id": "wheel_305_30r20_slick",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "305/30 R20 slick wheel"
+    },
+    "description": "A complete 305/30 R20 slick tire and wheel assembly.",
+    "item": "wheel_305_30r20_slick",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 207,
+    "tire": {
+      "width_mm": 305,
+      "aspect_ratio": 30,
+      "rim_diameter_in": 20,
+      "type": "slick",
+      "rolling_coefficient": 0.016,
+      "dry_grip": 1.42,
+      "wet_grip": 0.18,
+      "offroad_grip": 0.2,
+      "ice_grip": 0.03
+    },
+    "wheel_offroad_rating": 0.1
+  },
+  {
+    "id": "wheel_205_55r16_winter",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "205/55 R16 winter wheel"
+    },
+    "description": "A complete 205/55 R16 winter tire and wheel assembly.",
+    "item": "wheel_205_55r16_winter",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 139,
+    "tire": {
+      "width_mm": 205,
+      "aspect_ratio": 55,
+      "rim_diameter_in": 16,
+      "type": "winter",
+      "rolling_coefficient": 0.014,
+      "dry_grip": 0.9,
+      "wet_grip": 0.82,
+      "offroad_grip": 0.65,
+      "ice_grip": 0.28
+    },
+    "wheel_offroad_rating": 0.65
+  },
+  {
+    "id": "wheel_225_45r17_winter",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "225/45 R17 winter wheel"
+    },
+    "description": "A complete 225/45 R17 winter tire and wheel assembly.",
+    "item": "wheel_225_45r17_winter",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 153,
+    "tire": {
+      "width_mm": 225,
+      "aspect_ratio": 45,
+      "rim_diameter_in": 17,
+      "type": "winter",
+      "rolling_coefficient": 0.014,
+      "dry_grip": 0.9,
+      "wet_grip": 0.82,
+      "offroad_grip": 0.65,
+      "ice_grip": 0.28
+    },
+    "wheel_offroad_rating": 0.65
+  },
+  {
+    "id": "wheel_225_40r18_winter",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "225/40 R18 winter wheel"
+    },
+    "description": "A complete 225/40 R18 winter tire and wheel assembly.",
+    "item": "wheel_225_40r18_winter",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 153,
+    "tire": {
+      "width_mm": 225,
+      "aspect_ratio": 40,
+      "rim_diameter_in": 18,
+      "type": "winter",
+      "rolling_coefficient": 0.014,
+      "dry_grip": 0.9,
+      "wet_grip": 0.82,
+      "offroad_grip": 0.65,
+      "ice_grip": 0.28
+    },
+    "wheel_offroad_rating": 0.65
+  },
+  {
+    "id": "wheel_245_40r19_winter",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "245/40 R19 winter wheel"
+    },
+    "description": "A complete 245/40 R19 winter tire and wheel assembly.",
+    "item": "wheel_245_40r19_winter",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 167,
+    "tire": {
+      "width_mm": 245,
+      "aspect_ratio": 40,
+      "rim_diameter_in": 19,
+      "type": "winter",
+      "rolling_coefficient": 0.014,
+      "dry_grip": 0.9,
+      "wet_grip": 0.82,
+      "offroad_grip": 0.65,
+      "ice_grip": 0.28
+    },
+    "wheel_offroad_rating": 0.65
+  },
+  {
+    "id": "wheel_225_75r16_all_terrain",
+    "copy-from": "wheel_wide_or",
+    "type": "vehicle_part",
+    "name": {
+      "str": "225/75 R16 all-terrain wheel"
+    },
+    "description": "A complete 225/75 R16 all-terrain tire and wheel assembly.",
+    "item": "wheel_225_75r16_all_terrain",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 153,
+    "tire": {
+      "width_mm": 225,
+      "aspect_ratio": 75,
+      "rim_diameter_in": 16,
+      "type": "all_terrain",
+      "rolling_coefficient": 0.018,
+      "dry_grip": 0.85,
+      "wet_grip": 0.66,
+      "offroad_grip": 0.95,
+      "ice_grip": 0.14
+    },
+    "wheel_offroad_rating": 0.8
+  },
+  {
+    "id": "wheel_245_75r16_all_terrain",
+    "copy-from": "wheel_wide_or",
+    "type": "vehicle_part",
+    "name": {
+      "str": "245/75 R16 all-terrain wheel"
+    },
+    "description": "A complete 245/75 R16 all-terrain tire and wheel assembly.",
+    "item": "wheel_245_75r16_all_terrain",
+    "looks_like": "wheel",
+    "sub_size": [
+      7,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 167,
+    "tire": {
+      "width_mm": 245,
+      "aspect_ratio": 75,
+      "rim_diameter_in": 16,
+      "type": "all_terrain",
+      "rolling_coefficient": 0.018,
+      "dry_grip": 0.85,
+      "wet_grip": 0.66,
+      "offroad_grip": 0.95,
+      "ice_grip": 0.14
+    },
+    "wheel_offroad_rating": 0.8
+  },
+  {
+    "id": "wheel_265_70r17_all_terrain",
+    "copy-from": "wheel_wide_or",
+    "type": "vehicle_part",
+    "name": {
+      "str": "265/70 R17 all-terrain wheel"
+    },
+    "description": "A complete 265/70 R17 all-terrain tire and wheel assembly.",
+    "item": "wheel_265_70r17_all_terrain",
+    "looks_like": "wheel",
+    "sub_size": [
+      7,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 180,
+    "tire": {
+      "width_mm": 265,
+      "aspect_ratio": 70,
+      "rim_diameter_in": 17,
+      "type": "all_terrain",
+      "rolling_coefficient": 0.018,
+      "dry_grip": 0.85,
+      "wet_grip": 0.66,
+      "offroad_grip": 0.95,
+      "ice_grip": 0.14
+    },
+    "wheel_offroad_rating": 0.8
+  },
+  {
+    "id": "wheel_275_65r18_all_terrain",
+    "copy-from": "wheel_wide_or",
+    "type": "vehicle_part",
+    "name": {
+      "str": "275/65 R18 all-terrain wheel"
+    },
+    "description": "A complete 275/65 R18 all-terrain tire and wheel assembly.",
+    "item": "wheel_275_65r18_all_terrain",
+    "looks_like": "wheel",
+    "sub_size": [
+      7,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 187,
+    "tire": {
+      "width_mm": 275,
+      "aspect_ratio": 65,
+      "rim_diameter_in": 18,
+      "type": "all_terrain",
+      "rolling_coefficient": 0.018,
+      "dry_grip": 0.85,
+      "wet_grip": 0.66,
+      "offroad_grip": 0.95,
+      "ice_grip": 0.14
+    },
+    "wheel_offroad_rating": 0.8
+  },
+  {
+    "id": "wheel_285_70r17_all_terrain",
+    "copy-from": "wheel_wide_or",
+    "type": "vehicle_part",
+    "name": {
+      "str": "285/70 R17 all-terrain wheel"
+    },
+    "description": "A complete 285/70 R17 all-terrain tire and wheel assembly.",
+    "item": "wheel_285_70r17_all_terrain",
+    "looks_like": "wheel",
+    "sub_size": [
+      7,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 194,
+    "tire": {
+      "width_mm": 285,
+      "aspect_ratio": 70,
+      "rim_diameter_in": 17,
+      "type": "all_terrain",
+      "rolling_coefficient": 0.018,
+      "dry_grip": 0.85,
+      "wet_grip": 0.66,
+      "offroad_grip": 0.95,
+      "ice_grip": 0.14
+    },
+    "wheel_offroad_rating": 0.8
+  },
+  {
+    "id": "wheel_265_75r16_mud_terrain",
+    "copy-from": "wheel_wide_or",
+    "type": "vehicle_part",
+    "name": {
+      "str": "265/75 R16 mud-terrain wheel"
+    },
+    "description": "A complete 265/75 R16 mud-terrain tire and wheel assembly.",
+    "item": "wheel_265_75r16_mud_terrain",
+    "looks_like": "wheel",
+    "sub_size": [
+      7,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 180,
+    "tire": {
+      "width_mm": 265,
+      "aspect_ratio": 75,
+      "rim_diameter_in": 16,
+      "type": "mud_terrain",
+      "rolling_coefficient": 0.024,
+      "dry_grip": 0.73,
+      "wet_grip": 0.48,
+      "offroad_grip": 1.12,
+      "ice_grip": 0.12
+    },
+    "wheel_offroad_rating": 0.9
+  },
+  {
+    "id": "wheel_285_70r17_mud_terrain",
+    "copy-from": "wheel_wide_or",
+    "type": "vehicle_part",
+    "name": {
+      "str": "285/70 R17 mud-terrain wheel"
+    },
+    "description": "A complete 285/70 R17 mud-terrain tire and wheel assembly.",
+    "item": "wheel_285_70r17_mud_terrain",
+    "looks_like": "wheel",
+    "sub_size": [
+      7,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 194,
+    "tire": {
+      "width_mm": 285,
+      "aspect_ratio": 70,
+      "rim_diameter_in": 17,
+      "type": "mud_terrain",
+      "rolling_coefficient": 0.024,
+      "dry_grip": 0.73,
+      "wet_grip": 0.48,
+      "offroad_grip": 1.12,
+      "ice_grip": 0.12
+    },
+    "wheel_offroad_rating": 0.9
+  },
+  {
+    "id": "wheel_315_70r17_mud_terrain",
+    "copy-from": "wheel_wide_or",
+    "type": "vehicle_part",
+    "name": {
+      "str": "315/70 R17 mud-terrain wheel"
+    },
+    "description": "A complete 315/70 R17 mud-terrain tire and wheel assembly.",
+    "item": "wheel_315_70r17_mud_terrain",
+    "looks_like": "wheel",
+    "sub_size": [
+      7,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 214,
+    "tire": {
+      "width_mm": 315,
+      "aspect_ratio": 70,
+      "rim_diameter_in": 17,
+      "type": "mud_terrain",
+      "rolling_coefficient": 0.024,
+      "dry_grip": 0.73,
+      "wet_grip": 0.48,
+      "offroad_grip": 1.12,
+      "ice_grip": 0.12
+    },
+    "wheel_offroad_rating": 0.9
+  },
+  {
+    "id": "wheel_235_45r17_performance",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "235/45 R17 performance wheel"
+    },
+    "description": "A complete 235/45 R17 performance tire and wheel assembly.",
+    "item": "wheel_235_45r17_performance",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      2
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 160,
+    "tire": {
+      "width_mm": 235,
+      "aspect_ratio": 45,
+      "rim_diameter_in": 17,
+      "type": "performance",
+      "rolling_coefficient": 0.013,
+      "dry_grip": 1.12,
+      "wet_grip": 0.8,
+      "offroad_grip": 0.38,
+      "ice_grip": 0.06
+    },
+    "wheel_offroad_rating": 0.3
+  },
+  {
+    "id": "wheel_255_40r17_performance",
+    "copy-from": "wheel",
+    "type": "vehicle_part",
+    "name": {
+      "str": "255/40 R17 performance wheel"
+    },
+    "description": "A complete 255/40 R17 performance tire and wheel assembly.",
+    "item": "wheel_255_40r17_performance",
+    "looks_like": "wheel",
+    "sub_size": [
+      6,
+      3
+    ],
+    "rolling_resistance": 1.0,
+    "contact_area": 173,
+    "tire": {
+      "width_mm": 255,
+      "aspect_ratio": 40,
+      "rim_diameter_in": 17,
+      "type": "performance",
+      "rolling_coefficient": 0.013,
+      "dry_grip": 1.12,
+      "wet_grip": 0.8,
+      "offroad_grip": 0.38,
+      "ice_grip": 0.06
+    },
+    "wheel_offroad_rating": 0.3
+  }
+]
