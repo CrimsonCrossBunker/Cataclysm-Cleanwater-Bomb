@@ -56,9 +56,8 @@ effect_source::effect_source( const Creature *creature )
         return;
     }
 
-    const monster *const monster = creature->as_monster();
-    if( monster != nullptr ) {
-        this->mfac = monster->faction;
+    if( creature->monster_type_id().has_value() ) {
+        this->mfac = creature->get_monster_faction();
         return;
     } else {
         debugmsg( "effect_source constructor couldn't extract anything from provided creature" );

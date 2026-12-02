@@ -7,6 +7,16 @@ static const json_character_flag
 json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS( "TEMPORARY_SHAPESHIFT_NO_HANDS" );
 
 
+bool Character::check_open_door_schizo_hallucination() const
+{
+    return capabilities().requires_prompts && ccb::domains::character::schizo_symptoms( *this, 50 );
+}
+
+bool Character::allow_vehicle_door_open_theft( vehicle &veh ) const
+{
+    return veh.handle_potential_theft( *this );
+}
+
 bool map::open_door( Creature const &u, const tripoint_bub_ms &p, const bool inside,
                      const bool check_only )
 {
@@ -27,9 +37,7 @@ bool map::open_door( Creature const &u, const tripoint_bub_ms &p, const bool ins
                            "open_door", ter.id.str() );
             ter_set( p, ter.open );
 
-            if( const Character *ch = u.as_character();
-                ch != nullptr && ch->capabilities().requires_prompts &&
-                ccb::domains::character::schizo_symptoms( *ch, 50 ) &&
+            if( u.check_open_door_schizo_hallucination() &&
                 !ter.has_flag( ter_furn_flag::TFLAG_TRANSPARENT ) ) {
                 tripoint_bub_ms mp = p + point_rel_ms( -2 * u.pos_bub().xy().raw() ) + tripoint_rel_ms{ 2 * p.x(), 2 * p.y(), p.z() };
                 g->spawn_hallucination( mp );
@@ -57,8 +65,7 @@ bool map::open_door( Creature const &u, const tripoint_bub_ms &p, const bool ins
         const int openable = ccb::domains::vehicles::interaction::next_part_to_open( vp->vehicle(),  vp->part_index(), creature_outside );
         if( openable >= 0 ) {
             if( !check_only ) {
-                if( const Character *ch = u.as_character();
-                    ch != nullptr && !vp->vehicle().handle_potential_theft( *ch ) ) {
+                if( !u.allow_vehicle_door_open_theft( vp->vehicle() ) ) {
                     return false;
                 }
                 ccb::domains::vehicles::interaction::open_all_at( vp->vehicle(),  *this, openable );

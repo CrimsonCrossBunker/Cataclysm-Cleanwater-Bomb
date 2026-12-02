@@ -132,7 +132,8 @@ bool refitting( int value )
 const repair_item_actor *repair_method( const item &tool, const std::string &method )
 {
     const use_function *use = tool.get_use( method );
-    return use ? dynamic_cast<const repair_item_actor *>( use->get_actor_ptr() ) : nullptr;
+    const iuse_actor *actor = use ? use->get_actor_ptr() : nullptr;
+    return actor ? actor->get_repair_item_actor() : nullptr;
 }
 
 bool supplies( const vehicle &target, const vehicle_part &part, const repair_tool_source &source )

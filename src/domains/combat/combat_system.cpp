@@ -46,8 +46,8 @@ void record_combat_event( ccb::sim::WorldMutationLog *const log, const Character
     ev.kind = ccb::sim::DomainEventKind::combat_hit;
     ev.actor = actor_ref;
     if( victim ) {
-        if( const Character *ch = victim->as_character() ) {
-            ev.target = protocol::entity_ref::from_character( ch->getID().get_value() );
+        if( const std::optional<int> target_id = victim->character_stable_id() ) {
+            ev.target = protocol::entity_ref::from_character( *target_id );
             log->entity_changed( ev.target );
         }
     }
@@ -166,9 +166,7 @@ protocol::CommandResult CombatSystem::execute_melee( Character &actor, map &here
                                ? static_cast<std::int64_t>( before - actor.get_moves() )
                                : 0;
     if( spent > 0 && victim_ref ) {
-        if( npc *npc_victim = victim_ref->as_npc() ) {
-            npc_victim->on_attacked( actor );
-        }
+        victim_ref->on_attacked( actor );
     }
     record_combat_event( log, actor, victim_ref, intent.origin, intent.target, spent, "melee" );
     return protocol::CommandResult::applied( spent );

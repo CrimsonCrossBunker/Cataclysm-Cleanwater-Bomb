@@ -540,15 +540,14 @@ bool npc::enough_time_to_reload( const item &gun ) const
     const int distance = rl_dist( pos_bub(), target->pos_bub() );
     const float target_speed = target->speed_rating();
     const float turns_til_reached = distance / target_speed;
-    if( target->capabilities().is_character_archetype() ) {
-        const Character &foe = dynamic_cast<const Character &>( *target );
-        const item_location weapon = foe.get_wielded_item();
+    if( const Character *foe = target->as_character() ) {
+        const item_location weapon = foe->get_wielded_item();
         // TODO: Allow reloading if the player has a low accuracy gun
-        if( sees( here, foe ) && weapon && weapon->is_gun() && rltime > 200 &&
+        if( sees( here, *foe ) && weapon && weapon->is_gun() && rltime > 200 &&
             ccb::domains::items::gun_range( *(weapon),  true ) > distance + turns_til_reloaded / target_speed ) {
             // Don't take longer than 2 turns if player has a gun
             add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s is shy about reloading with &s standing right there.",
-                           identity_.name, foe.identity().name );
+                           identity_.name, foe->identity().name );
             return false;
         }
     }

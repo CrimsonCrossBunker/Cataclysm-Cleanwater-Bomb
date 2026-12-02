@@ -196,9 +196,7 @@ void zone_activity_actor::do_turn( player_activity &act, Character &you )
     // If we got here without restarting the activity, it means we're done
     add_msg( m_info, _( "%s sorted out every item possible." ), you.disp_name( false, true ) );
     if( !ccb::domains::character::is_player_controlled( you ) ) {
-        if( npc *guy = you.as_npc() ) {
-            guy->revert_after_activity();
-        }
+        you.revert_after_activity();
     }
     act.set_to_null();
 }

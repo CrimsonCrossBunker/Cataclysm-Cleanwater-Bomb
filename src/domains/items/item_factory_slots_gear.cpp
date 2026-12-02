@@ -220,7 +220,7 @@ struct generic_result_reader : generic_typed_reader < generic_result_reader > {
     std::pair < std::pair < itype_id, std::string>, int > get_next( const JsonValue &jv ) const {
         std::pair < std::pair < itype_id, std::string>, int > ret;
         // "yeast": 2,
-        if( const JsonMember *jm = dynamic_cast < const JsonMember * >( &jv ) ) {
+        if( const JsonMember *jm = jv.as_json_member() ) {
             ret.first.first = itype_id( jm->name() );
             jm->read( ret.second );
             return ret;

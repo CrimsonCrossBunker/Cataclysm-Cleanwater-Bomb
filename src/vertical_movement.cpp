@@ -326,10 +326,7 @@ std::optional<tripoint_abs_ms> ledge_peek_position( const Character &who, const 
 
 static bool is_yieldable_stair_occupant( const Creature &blocker )
 {
-    const npc *person = blocker.as_npc();
-    const monster *mon = blocker.as_monster();
-    return ( person && !ccb::domains::character::is_player_controlled( *person ) &&
-             !person->is_enemy() ) || ( mon && mon->friendly == -1 );
+    return blocker.yields_stairs_passage();
 }
 
 std::vector<tripoint_abs_ms> peek_destinations( const Character &who, const map &here,
@@ -619,6 +616,11 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
     return false;
 }
 
+bool Character::is_blocking_other_player_stairs( const Character &who ) const
+{
+    return this != &who && ccb::domains::character::is_player_controlled( *this );
+}
+
 namespace
 {
 
@@ -681,8 +683,7 @@ bool populate_vertical_terrain_option( Character &who, const map &here, int dire
     } else if( const auto stairs = g->find_stairs( here, vertical.z(), pos ) ) {
         choices.landing = here.get_abs( *stairs );
         if( const Creature *blocker = get_creature_tracker().creature_at( *stairs ) ) {
-            const Character *person = blocker->as_character();
-            if( person && person != &who && ccb::domains::character::is_player_controlled( *person ) ) {
+            if( blocker->is_blocking_other_player_stairs( who ) ) {
                 prompt.title = _( "Another player is blocking the stairs." );
                 return true;
             }

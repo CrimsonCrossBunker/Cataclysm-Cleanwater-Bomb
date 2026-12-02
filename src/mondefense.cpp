@@ -46,6 +46,24 @@ void mdefense::none( monster &, Creature *, const dealt_projectile_attack * )
 {
 }
 
+bool Character::avoids_electric_melee_shock() const
+{
+    // Players/NPCs can avoid the shock if they wear non-conductive gear on their hands
+    if( !inventory_state().worn.hands_conductive() ) {
+        return true;
+    }
+    // Players/NPCs can avoid the shock by using non-conductive weapons
+    if( get_wielded_item() && !ccb::domains::items::conductive( *get_wielded_item() ) ) {
+        if( body_state().reach_attacking ) {
+            return true;
+        }
+        if( used_weapon() ) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void mdefense::zapback( monster &m, Creature *const source,
                         dealt_projectile_attack const *proj )
 {
@@ -59,20 +77,8 @@ void mdefense::zapback( monster &m, Creature *const source,
         return;
     }
 
-    if( const Character *const foe = dynamic_cast<Character *>( source ) ) {
-        // Players/NPCs can avoid the shock if they wear non-conductive gear on their hands
-        if( !foe->inventory_state().worn.hands_conductive() ) {
-            return;
-        }
-        // Players/NPCs can avoid the shock by using non-conductive weapons
-        if( foe->get_wielded_item() && !ccb::domains::items::conductive( *(foe->get_wielded_item()) ) ) {
-            if( foe->body_state().reach_attacking ) {
-                return;
-            }
-            if( foe->used_weapon() ) {
-                return;
-            }
-        }
+    if( source->avoids_electric_melee_shock() ) {
+        return;
     }
 
     if( source->is_elec_immune() ) {

@@ -250,10 +250,7 @@ std::function<bool( const Creature & )> basic_creature_filter( std::string filte
     switch( flag ) {
         default:
             return [filter]( const Creature & a ) {
-                std::string name = a.disp_name();
-                if( const monster *mon = a.as_monster() ) {
-                    name = mon->name();
-                }
+                const std::string name = a.stack_display_name();
                 return lcmatch( remove_color_tags( name ), filter );
             };
     }

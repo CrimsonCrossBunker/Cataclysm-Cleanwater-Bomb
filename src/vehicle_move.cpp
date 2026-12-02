@@ -2770,7 +2770,6 @@ units::angle ccb::domains::maps::shake_vehicle( map &map_self,  vehicle &veh, co
         }
 
         Character *psg = dynamic_cast<Character *>( rider );
-        monster *pet = dynamic_cast<monster *>( rider );
 
         bool throw_from_seat = false;
         int dmg = d_vel * rng_float( 1.0f, 2.0f );
@@ -2791,10 +2790,7 @@ units::angle ccb::domains::maps::shake_vehicle( map &map_self,  vehicle &veh, co
                 move_resist -= resist_penalty;
             }
         } else {
-            int pet_resist = 0;
-            if( pet != nullptr ) {
-                pet_resist = static_cast<int>( to_kilogram( pet->get_weight() ) * 200 );
-            }
+            const int pet_resist = static_cast<int>( to_kilogram( rider->get_weight() ) * 200 );
             move_resist = std::max( 100, pet_resist );
         }
         const int belt_idx = veh.part_with_feature( ps, VPFLAG_SEATBELT, true );
@@ -2815,7 +2811,7 @@ units::angle ccb::domains::maps::shake_vehicle( map &map_self,  vehicle &veh, co
                                             _( "<npcname> takes %d damage by the power of the "
                                                "impact!" ), dmg );
             } else {
-                pet->apply_damage( nullptr, bodypart_id( "torso" ), dmg );
+                rider->apply_damage( nullptr, bodypart_id( "torso" ), dmg );
             }
         }
 
@@ -2848,7 +2844,7 @@ units::angle ccb::domains::maps::shake_vehicle( map &map_self,  vehicle &veh, co
             } else {
                 add_msg_if_player_sees( part_pos, m_bad,
                                         _( "The %s is hurled from %s's by the power of the impact!" ),
-                                        pet->disp_name(), veh.name );
+                                        rider->disp_name(), veh.name );
             }
             ///\EFFECT_STR reduces distance thrown from seat in a vehicle impact
             g->fling_creature( rider, direction + rng_float( -30_degrees, 30_degrees ),

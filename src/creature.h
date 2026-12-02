@@ -4,6 +4,7 @@
 
 #include <array>
 #include <climits>
+#include <cstdint>
 #include <functional>
 #include <list>
 #include <map>
@@ -12,6 +13,7 @@
 #include <queue>
 #include <set>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -54,7 +56,9 @@ class map;
 class monster;
 class nc_color;
 class npc;
+class spell;
 class talker;
+class vehicle;
 
 enum class event_type : int;
 
@@ -63,6 +67,7 @@ namespace enchant_vals
 enum class mod : int;
 }  // namespace enchant_vals
 
+struct creature_render_view;
 struct creature_ui;
 struct dealt_projectile_attack;
 struct field_immunity_data;
@@ -276,6 +281,76 @@ class Creature : public viewer
         virtual std::unique_ptr<const_talker> make_const_talker() const;
         virtual void translocate( const std::set<tripoint_bub_ms> &targets );
 
+        // Polymorphic actor dispatch (WP5.6d)
+        virtual std::string_view script_actor_kind() const { return "creature"; }
+        virtual std::optional<int> character_stable_id() const { return std::nullopt; }
+        virtual std::optional<mtype_id> monster_type_id() const { return std::nullopt; }
+        virtual std::optional<uint64_t> ensure_monster_uid() { return std::nullopt; }
+        virtual std::string_view creature_bodytype() const { return "human"; }
+        virtual bool has_multi_part_anatomy() const { return false; }
+        virtual bool is_limb_broken( const bodypart_id & ) const { return false; }
+        virtual void on_attacked( const Creature &, bool = true ) {}
+        virtual void make_angry() {}
+        virtual void on_missed_invisible_target( const Creature & ) {}
+        virtual void bind_monster_as_ally( monster & ) const {}
+        virtual void make_friendly_to_player( int = -1 ) {}
+        virtual void hurt_all_parts( int, Creature * ) {}
+        virtual void claim_vehicle_ownership( vehicle & ) const {}
+        virtual void process_in_field( map & ) {}
+        virtual void emit_ranged_attack_event( const Character &, const itype_id &, const itype_id &, bool ) const {}
+        virtual units::volume get_volume() const;
+        virtual bool is_grabbing( bodypart_str_id ) { return false; }
+        virtual void populate_render_view( creature_render_view &, FacingDirection ) const {}
+        virtual bool can_converse_with_player() const { return false; }
+        virtual std::string stack_display_name() const { return disp_name(); }
+        virtual bool is_friendly_monster() const { return false; }
+        virtual bool is_hostile_monster_to( const Character & ) const { return false; }
+        virtual bool yields_stairs_passage() const { return false; }
+        virtual bool matches_gun_targeting_mask( bool, bool, bool ) const { return false; }
+        virtual bool counts_for_kill_morale() const { return false; }
+        virtual bool was_hit_by_player() const { return false; }
+        virtual void mark_ranged_hit_by_player() {}
+        virtual bool is_monster_of_species( const species_id & ) const { return false; }
+        virtual bool can_be_recursively_pushed() const { return false; }
+        virtual bool uses_hostile_monster_target_power_bonus() const { return false; }
+        virtual bool can_embed_projectile() const { return false; }
+        virtual bool wields_gun_item() const { return false; }
+        virtual float limb_block_score( const bodypart_id & ) const { return 0.0f; }
+        virtual bool ignores_projectile_attacker( const Creature &attacker ) const;
+        virtual std::optional<bool> monster_ignores_this_attacker( const monster & ) const { return std::nullopt; }
+        virtual double ranged_stance_factor() const { return 1.0; }
+        virtual float threat_difficulty_rating() const { return 0.0f; }
+        virtual void report_multi_projectile_hit( int, const std::string &, const std::string & ) const {}
+        virtual void on_triggered_trap( const trap &, const tripoint_bub_ms & ) {}
+        virtual void on_gate_hit_message( const std::string & ) const {}
+        virtual int sum_character_part_hp() const { return 0; }
+        virtual bool is_hard_to_hit_character() const { return false; }
+        virtual double modify_weakpoint_coverage( double base ) const { return base; }
+        virtual float weakpoint_attack_skill( const weakpoint_attack & ) const { return 0.0f; }
+        virtual float weakpoint_family_proficiency( const Creature & ) const { return 0.0f; }
+        virtual float character_family_modifier( const weakpoint_families & ) const { return 0.0f; }
+        virtual std::string describe_stairs_blocker() const;
+        virtual std::string blocking_gate_message() const;
+        virtual bool blocks_player_automove_npc() const { return false; }
+        virtual bool is_swap_character_priority() const { return false; }
+        virtual std::string display_name_and_activity() const;
+        virtual void mark_hit_by_player_if_not_hostile() {}
+        virtual bool is_guaranteed_hostile_npc() const { return false; }
+        virtual void suppress_corpse_and_death_message() {}
+        virtual double eye_level_stance_multiplier( const map & ) const { return 1.0; }
+        virtual bool bypasses_ground_traps() const { return false; }
+        virtual void notify_spotted_trap( const tripoint_bub_ms &, const trap & ) {}
+        virtual bool is_controlling_vehicle( const map &, const vehicle & ) const { return false; }
+        virtual bool is_boarded_in_vehicle() const { return false; }
+        virtual bool has_dimensional_anchor() const { return false; }
+        virtual void apply_weather_turn( map &, const weather_type_id & ) {}
+        virtual void emit_spell_cast_event( const spell & ) const {}
+        virtual bool avoids_electric_melee_shock() const { return false; }
+        virtual bool apply_blast_character_if_applicable( Creature *, const tripoint_abs_ms &, float ) { return false; }
+        virtual bool check_open_door_schizo_hallucination() const { return false; }
+        virtual bool allow_vehicle_door_open_theft( vehicle & ) const { return true; }
+        virtual bool is_blocking_other_player_stairs( const Character & ) const { return false; }
+
         virtual bool is_npc() const {
             return false;
         }
@@ -369,6 +444,8 @@ class Creature : public viewer
             FRIENDLY,
             ANY
         };
+
+        virtual Attitude attitude_perceived_by( const Character & ) const;
 
         /**
          * Simplified attitude string for unlocalized needs.

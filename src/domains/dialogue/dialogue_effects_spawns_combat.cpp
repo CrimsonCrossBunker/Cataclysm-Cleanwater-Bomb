@@ -397,8 +397,8 @@ bool resolve_spawn_monster_targets( const spawn_monster_spec &spec, dialogue &d,
             candidates = g->get_creatures_if( is_hostile_target );
         }
         for( Creature *copy : candidates ) {
-            if( const monster *mon = copy->as_monster() ) {
-                target_mtypes.push_back( mon->type->id );
+            if( const std::optional<mtype_id> mon_type = copy->monster_type_id() ) {
+                target_mtypes.push_back( *mon_type );
             }
         }
         if( target_mtypes.empty() ) {
@@ -460,7 +460,7 @@ void execute_spawn_monster_effect( const spawn_monster_spec &spec, const map &he
             if( g->spawn_hallucination( spawn_point, target_mtype, lifespan ) ) {
                 if( Creature *critter = get_creature_tracker().creature_at( spawn_point ) ) {
                     if( spec.friendly ) {
-                        critter->as_monster()->friendly = -1;
+                        critter->make_friendly_to_player();
                     }
                     spawns++;
                     if( get_avatar().sees( here, *critter ) ) {

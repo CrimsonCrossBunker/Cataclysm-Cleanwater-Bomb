@@ -349,7 +349,7 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
         // special guidebook effect: print a misc. hint when read
         if( reader != &actor ) {
             actor.add_msg_if_player( m_info, fail_messages[0] );
-            dynamic_cast<const npc &>( *reader ).say( get_hint() );
+            reader->say_line( get_hint() );
         } else {
             actor.add_msg_if_player( m_info, get_hint() );
         }

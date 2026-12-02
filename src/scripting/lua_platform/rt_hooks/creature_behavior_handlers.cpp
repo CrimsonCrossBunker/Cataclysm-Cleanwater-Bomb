@@ -47,8 +47,8 @@ std::optional<bool> invoke_behavior_condition_handler(
         payload["subject"] = sol::lua_nil;
     } else {
         payload["subject_kind"] = subject->capabilities().requires_prompts ? "avatar" :
-                                  subject->as_npc() != nullptr ? "npc" :
-                                  subject->capabilities().is_monster_archetype() ? "monster" : "creature";
+                                  subject->script_actor_kind() == "npc" ? "npc" :
+                                  subject->monster_type_id().has_value() ? "monster" : "creature";
         payload["subject"] = platform_creature_handle( *owner, *subject );
     }
 
@@ -144,8 +144,8 @@ std::optional<double> invoke_behavior_score_handler(
         payload["subject"] = sol::lua_nil;
     } else {
         payload["subject_kind"] = subject->capabilities().requires_prompts ? "avatar" :
-                                  subject->as_npc() != nullptr ? "npc" :
-                                  subject->capabilities().is_monster_archetype() ? "monster" : "creature";
+                                  subject->script_actor_kind() == "npc" ? "npc" :
+                                  subject->monster_type_id().has_value() ? "monster" : "creature";
         payload["subject"] = platform_creature_handle( *owner, *subject );
     }
 

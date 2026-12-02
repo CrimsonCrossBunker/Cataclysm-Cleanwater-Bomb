@@ -423,9 +423,7 @@ static void execute_grapple_action( Character &attacker, Creature &target,
     attacker.mod_stamina( -plan.stamina_cost );
     attacker.mod_moves( -plan.move_cost );
     attacker.add_effect( technique.grapple_cooldown_effect(), technique.grapple_cooldown );
-    if( npc *const npc_victim = target.as_npc() ) {
-        npc_victim->on_attacked( attacker );
-    }
+    target.on_attacked( attacker );
     if( technique.grapple_action == "hold" ) {
         for( Creature &other : g->all_creatures() ) {
             if( other.has_effect( effect_martial_grapple ) &&

@@ -176,8 +176,8 @@ void repair_item_activity_actor::finish( player_activity &act, Character &who )
     }
 
     const use_function *use_fun = used_tool->get_use( iuse_name );
-    const repair_item_actor *actor = dynamic_cast<const repair_item_actor *>
-                                     ( use_fun->get_actor_ptr() );
+    const iuse_actor *actor_ptr = use_fun != nullptr ? use_fun->get_actor_ptr() : nullptr;
+    const repair_item_actor *actor = actor_ptr != nullptr ? actor_ptr->get_repair_item_actor() : nullptr;
     if( actor == nullptr ) {
         debugmsg( "iuse_actor type descriptor and actual type mismatch" );
         act.set_to_null();

@@ -104,8 +104,7 @@ bool reconcile_task_manager(
         task.awaiting_reconciliation = true;
         return false;
     }
-    const npc *const manager_as_npc = manager->as_npc();
-    if( !manager->capabilities().requires_prompts && manager_as_npc == nullptr ) {
+    if( !manager->can_manage_basecamp() ) {
         retire_invalid_reconcile_task( camp, st, task,
                                        "manager has an unsupported Character subtype", error );
         return false;
@@ -120,8 +119,8 @@ bool reconcile_task_manager(
                                        "manager identity or authorization is not live", error );
         return false;
     }
-    const std::uint64_t manager_generation = manager_as_npc == nullptr ? 0 :
-        manager_as_npc->platform_identity_generation();
+    const std::uint64_t manager_generation = !manager_npc ? 0 :
+        manager_npc->platform_identity_generation();
     if( manager_generation != task.manager_identity_generation ) {
         if( rebind_actor_generations ) {
             task.manager_identity_generation = manager_generation;

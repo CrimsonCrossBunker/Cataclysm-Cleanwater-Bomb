@@ -53,7 +53,7 @@ Character *resolve_manager( basecamp &camp, const game_handle &handle,
     if( manager == nullptr ) {
         return nullptr;
     }
-    if( !manager->capabilities().requires_prompts && manager->as_npc() == nullptr ) {
+    if( !manager->can_manage_basecamp() ) {
         error = game_handle_error{
             "wrong_subtype", "The camp manager must be an avatar or NPC Character"
         };
@@ -104,8 +104,7 @@ npc_ptr resolve_worker( basecamp &camp, const game_handle &handle,
 
 std::uint64_t persistent_character_identity_generation( const Character &value )
 {
-    const npc *entry = value.as_npc();
-    return entry == nullptr ? 0 : entry->platform_identity_generation();
+    return value.platform_identity_gen();
 }
 
 camp_page_options read_camp_page_options(

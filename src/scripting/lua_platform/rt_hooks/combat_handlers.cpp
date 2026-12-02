@@ -14,6 +14,7 @@ static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_downed( "downed" );
 static const efftype_id effect_martial_grapple( "martial_grapple" );
 
+static const flag_id json_flag_DISABLE_FLIGHT( "DISABLE_FLIGHT" );
 static const json_character_flag json_flag_CANNOT_ATTACK( "CANNOT_ATTACK" );
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
 static const json_character_flag json_flag_PHASE_MOVEMENT( "PHASE_MOVEMENT" );
@@ -290,13 +291,14 @@ std::optional<bool> invoke_technique_condition_handler(
     if( target ) {
         sol::table selected = owner->lua->create_table();
         selected["creature"] = platform_creature_handle( *owner, *target );
-        selected["kind"] = ( target->capabilities().is_character_archetype() && !target->capabilities().requires_prompts ) ? "npc" : target->capabilities().is_monster_archetype() ? "monster" : "avatar";
+        selected["kind"] = ( target->has_multi_part_anatomy() && !target->capabilities().requires_prompts ) ? "npc" :
+                           target->monster_type_id().has_value() ? "monster" : "avatar";
         selected["hostile"] = target->attitude_to( character ) == Creature::Attitude::HOSTILE;
         selected["alive"] = !target->is_dead_state();
         selected["downed"] = target->is_on_ground() || target->has_effect( effect_downed );
-        const monster *const creature = target->as_monster();
-        selected["flying"] = creature && creature->flies();
-        selected["bodytype"] = creature ? creature->type->bodytype : "human";
+        selected["flying"] = target->has_flag( mon_flag_FLIES ) &&
+                             !target->has_effect_with_flag( json_flag_DISABLE_FLIGHT );
+        selected["bodytype"] = std::string( target->creature_bodytype() );
         selected["armed"] = target->has_weapon();
         selected["adjacent"] = character.is_adjacent( target, false );
         selected["weight_kg"] = units::to_kilogram( target->get_weight() );

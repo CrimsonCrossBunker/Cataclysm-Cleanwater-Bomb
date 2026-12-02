@@ -128,8 +128,6 @@ bool Creature::will_be_cramped_in_vehicle_tile( map &here, const tripoint_abs_ms
         return false;
     }
 
-    const monster *mon = as_monster();
-
     vehicle &veh = vp_there->vehicle();
 
     std::vector<vehicle_part *> cargo_parts;
@@ -162,12 +160,7 @@ bool Creature::will_be_cramped_in_vehicle_tile( map &here, const tripoint_abs_ms
             free_cargo *= 1.2;
         }
         const creature_size size = get_size();
-        units::volume critter_volume;
-        if( mon ) {
-            critter_volume = mon->get_volume();
-        } else if( const Character *you = as_character() )  {
-            critter_volume = you->get_total_volume();
-        }
+        const units::volume critter_volume = get_volume();
 
         if( critter_volume > free_cargo ) {
             return true;
@@ -175,9 +168,9 @@ bool Creature::will_be_cramped_in_vehicle_tile( map &here, const tripoint_abs_ms
 
         // free_cargo * 0.75 < critter_volume && critter_volume <= free_cargo
         if( free_cargo * 0.75 < critter_volume ) {
-            if( !mon || !( mon->type->bodytype == "snake" || mon->type->bodytype == "blob" ||
-                           mon->type->bodytype == "fish" ||
-                           has_flag( mon_flag_PLASTIC ) || has_flag( mon_flag_SMALL_HIDER ) ) ) {
+            const std::string_view bodytype = creature_bodytype();
+            if( !( bodytype == "snake" || bodytype == "blob" || bodytype == "fish" ||
+                   has_flag( mon_flag_PLASTIC ) || has_flag( mon_flag_SMALL_HIDER ) ) ) {
                 return true;
             }
         }
@@ -410,4 +403,14 @@ std::unique_ptr<talker> get_talker_for( Creature *me )
         return std::make_unique<talker>();
     }
     return get_talker_for( *me );
+}
+
+units::volume Creature::get_volume() const
+{
+    return 0_ml;
+}
+
+std::string Creature::display_name_and_activity() const
+{
+    return disp_name();
 }

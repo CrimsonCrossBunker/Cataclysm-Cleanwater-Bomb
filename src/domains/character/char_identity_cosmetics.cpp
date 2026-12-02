@@ -318,12 +318,17 @@ std::string Character::disp_name( bool possessive, bool capitalize_first ) const
     return display_name( possessive, capitalize_first );
 }
 
+bool npc::has_npc_class_title() const
+{
+    return myclass != npc_class_id::NULL_ID();
+}
+
 std::string ccb::domains::character::disp_profession( const Character &char_self )
 {
     if( !char_self.identity().custom_profession.empty() ) {
         return char_self.identity().custom_profession;
     }
-    if( const npc *guy = char_self.as_npc(); guy != nullptr && guy->myclass != npc_class_id::NULL_ID() ) {
+    if( char_self.has_npc_class_title() ) {
         if( char_self.identity().play_name_suffix ) {
             return char_self.identity().play_name_suffix.value();
         }

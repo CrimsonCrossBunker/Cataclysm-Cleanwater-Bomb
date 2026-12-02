@@ -451,9 +451,10 @@ void npc::die( map *here, Creature *nkiller )
         add_msg_if_player_sees( *this, _( "%s dies!" ), get_name() );
     }
 
-    if( Character *ch = dynamic_cast<Character *>( killer ) ) {
-        get_event_bus().send<event_type::character_kills_character>( ch->getID(), getID(), get_name(),
-            myclass.c_str() );
+    if( const std::optional<int> killer_id = killer != nullptr ? killer->character_stable_id() :
+        std::nullopt ) {
+        get_event_bus().send<event_type::character_kills_character>( character_id( *killer_id ), getID(),
+            get_name(), myclass.c_str() );
     }
     Character &player_character = get_player_character();
     if( killer == &player_character ) {

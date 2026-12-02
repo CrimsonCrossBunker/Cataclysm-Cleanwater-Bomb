@@ -446,14 +446,7 @@ void ccb::domains::maps::kill_creature( map &map_self,  const tripoint_bub_ms &p
     Creature *tmp_critter = get_creature_tracker().creature_at( map_self.get_abs( p ), true );
     if( tmp_critter && !tmp_critter->capabilities().requires_prompts ) {
         if( remove_corpse ) {
-            if( monster *mon = tmp_critter->as_monster(); mon != nullptr ) {
-                mon->death_drops = false;
-                mon->no_corpse_quiet = true;
-
-            } else if( npc *npc = tmp_critter->as_npc(); npc != nullptr ) {
-                npc->identity().death_drops = false;
-                npc->quiet_death = true;
-            }
+            tmp_critter->suppress_corpse_and_death_message();
         }
         tmp_critter->die( (&map_self), nullptr );
     }

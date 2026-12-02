@@ -321,6 +321,7 @@ class link_up_actor : public iuse_actor
         bool supports_owned_activation() const override {
             return true;
         }
+        const link_up_actor *get_link_up_actor() const override { return this; }
         std::optional<int> use_with_choices( Character *who, item &it, map *here,
                                              const tripoint_bub_ms &pos,
                                              const item_activation_choices &choices ) const override;

@@ -66,7 +66,7 @@ static const trait_id trait_THRESH_MYCUS( "THRESH_MYCUS" );
 
 namespace
 {
-bool fungal_player( const Character &who )
+bool fungal_player( const Creature &who )
 {
     return who.capabilities().controllable_by_player;
 }
@@ -130,11 +130,12 @@ void fungal_effects::fungalize( const tripoint_bub_ms &p, Creature *origin, doub
             if( !context || ( origin && !live_origin ) ) {
                 return;
             }
-            if( monster *source_monster = live_origin ? live_origin->as_monster() : nullptr ) {
-                spore->make_ally( *source_monster );
-            } else if( Character *source = live_origin ? live_origin->as_character() : nullptr;
-                       source && fungal_player( *source ) && source->has_trait( trait_THRESH_MYCUS ) ) {
-                spore->friendly = 1000;
+            if( live_origin != nullptr ) {
+                if( live_origin->monster_type_id().has_value() ) {
+                    live_origin->bind_monster_as_ally( *spore );
+                } else if( fungal_player( *live_origin ) && live_origin->has_trait( trait_THRESH_MYCUS ) ) {
+                    spore->friendly = 1000;
+                }
             }
         }
     } else {

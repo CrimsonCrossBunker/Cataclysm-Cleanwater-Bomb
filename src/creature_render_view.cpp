@@ -57,6 +57,48 @@ entity_render_view capture_monster_overlay_view( const monster &mon )
     return view;
 }
 
+void Character::populate_render_view( creature_render_view &view,
+                                      const FacingDirection facing_override ) const
+{
+    view.character = capture_character_render_view( *this, facing_override );
+    view.character_result = true;
+}
+
+void monster::populate_render_view( creature_render_view &view,
+                                    const FacingDirection /*facing_override*/ ) const
+{
+    view.rotation = facing == FacingDirection::RIGHT ? 0 :
+                    facing == FacingDirection::LEFT ? -1 : -2;
+    if( view.rotation < -1 ) {
+        return;
+    }
+    view.body = type->id.str();
+    view.species = type->species.empty() ? std::string{} :
+                   type->species.begin()->str();
+    if( has_effect( efftype_id( "ridden" ) ) ) {
+        view.ridden_body = "rid_" + view.body;
+        if( mounted_player ) {
+            view.rider = capture_character_render_view( *mounted_player, FacingDirection::NONE );
+        }
+    }
+    Creature *summoner = has_flag( mon_flag_COPY_SUMMONER_LOOK ) ? get_summoner() : nullptr;
+    if( summoner ) {
+        view.body.clear();
+        if( const std::optional<mtype_id> summoner_mtype = summoner->monster_type_id() ) {
+            view.body = summoner_mtype->str();
+        } else {
+            summoner->populate_render_view( view, facing );
+        }
+        view.ridden_body.clear();
+    } else if( has_flag( mon_flag_COPY_AVATAR_LOOK ) ) {
+        view.body.clear();
+        view.ridden_body.clear();
+        view.character = capture_character_render_view( get_avatar(), facing );
+        // Retain the legacy copy-avatar branch's false result after drawing.
+    }
+    view.monster_overlays = capture_monster_overlay_view( *this );
+}
+
 std::optional<creature_render_view> capture_creature_render_view( const map &here,
         Character &you, const Creature *critter, const tripoint_bub_ms &p, bool invisible )
 {
@@ -81,45 +123,9 @@ std::optional<creature_render_view> capture_creature_render_view( const map &her
         view.body = you.enchantment_cache->get_vision_description_struct( vision, d ).id;
         return view;
     }
-    if( const monster *mon = dynamic_cast<const monster *>( critter ) ) {
-        view.rotation = mon->facing == FacingDirection::RIGHT ? 0 :
-                        mon->facing == FacingDirection::LEFT ? -1 : -2;
-        if( view.rotation < -1 ) {
-            return view;
-        }
-        view.body = mon->type->id.str();
-        view.species = mon->type->species.empty() ? std::string{} :
-                       mon->type->species.begin()->str();
-        if( mon->has_effect( efftype_id( "ridden" ) ) ) {
-            view.ridden_body = "rid_" + view.body;
-            if( mon->mounted_player ) {
-                view.rider = capture_character_render_view( *mon->mounted_player, FacingDirection::NONE );
-            }
-        }
-        Creature *summoner = mon->has_flag( mon_flag_COPY_SUMMONER_LOOK ) ? mon->get_summoner() : nullptr;
-        if( summoner ) {
-            view.body.clear();
-            if( const Character *ch = summoner->as_character() ) {
-                view.character = capture_character_render_view( *ch, mon->facing );
-                view.character_result = true;
-            }
-            if( const monster *other = summoner->as_monster() ) {
-                view.body = other->type->id.str();
-            }
-            view.ridden_body.clear();
-        } else if( mon->has_flag( mon_flag_COPY_AVATAR_LOOK ) ) {
-            view.body.clear();
-            view.ridden_body.clear();
-            view.character = capture_character_render_view( get_avatar(), mon->facing );
-            // Retain the legacy copy-avatar branch's false result after drawing.
-        }
-        view.monster_overlays = capture_monster_overlay_view( *mon );
-        view.disposition = capture_creature_disposition( here, you, *mon );
-    }
-    if( const Character *ch = dynamic_cast<const Character *>( critter ) ) {
-        view.character = capture_character_render_view( *ch, FacingDirection::NONE );
-        view.character_result = true;
-        view.disposition = capture_creature_disposition( here, you, *ch );
+    critter->populate_render_view( view, FacingDirection::NONE );
+    if( view.character.has_value() || view.monster_overlays.has_value() ) {
+        view.disposition = capture_creature_disposition( here, you, *critter );
     }
     return view;
 }

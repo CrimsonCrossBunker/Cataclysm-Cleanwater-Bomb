@@ -300,9 +300,7 @@ void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character
                 worker.add_msg_if_npc( m_bad,
                                        _( "%s thanks you for the meal, but when they see what's in the meal their attitude suddenly changes!" ),
                                        worker.get_name() );
-                if( npc *guy = worker.as_npc() ) {
-                    guy->mutiny();
-                }
+                worker.on_camp_mutiny();
                 // Food specifically does not go back in the larder.
                 break;
             case PARASITES:

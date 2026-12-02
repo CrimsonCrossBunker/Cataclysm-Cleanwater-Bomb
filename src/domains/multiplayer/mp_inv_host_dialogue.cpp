@@ -314,8 +314,7 @@ struct owned_dialogue_session {
             session.reason = offer.replacement_source ? offer.refused_reason : _( "No item was offered." );
             return finish_modal( who, here );
         }
-        auto *interlocutor = dynamic_cast<talker_npc *>( session.actor( true ) );
-        npc *recipient = interlocutor ? interlocutor->get_npc() : nullptr;
+        npc *recipient = session.actor( true ) ? session.actor( true )->get_npc() : nullptr;
         if( !recipient || !can_offer_npc_item( who, *recipient, here ) ) {
             session.reason = _( "Move closer to hand over the item." );
             return finish_modal( who, here );
@@ -351,7 +350,9 @@ struct owned_dialogue_session {
         const character_action_guard donor( who );
         const character_action_guard recipient_lifetime( *recipient );
         const tripoint_abs_ms recipient_position = recipient->pos_abs();
-        const npc_item_offer_result result = interlocutor->offer_item(
+        talker_npc recipient_talker( recipient );
+        recipient_talker.bind_interlocutor( who.getID(), &who );
+        const npc_item_offer_result result = recipient_talker.offer_item(
                 loc, offer.use_item, replacing ? std::optional<bool>( true ) : std::nullopt );
         if( !donor || !recipient_lifetime || !participants_alive() ) {
             cancel();
@@ -653,18 +654,15 @@ void start_owned_dialogue( Character &who, map &here, const JsonObject &request,
             return;
         }
         Creature *critter = get_creature_tracker().creature_at( here.get_bub( target_pos ) );
-        if( npc *guy = critter ? critter->as_npc() : nullptr ) {
-            if( guy == &who || guy->is_dead() || guy->is_hallucination() ||
-                is_player_proxy( *guy ) || !can_address_dialogue_target( here, who, *guy ) ) {
+        if( critter != nullptr && critter->can_converse_with_player() ) {
+            const diag_value *proxy_tag = critter->maybe_get_value( "mp_proxy" );
+            const bool proxy = proxy_tag != nullptr && proxy_tag->is_str() && proxy_tag->str() == "1";
+            if( critter == &who || critter->is_dead_state() ||
+                ( critter->has_multi_part_anatomy() && ( critter->is_hallucination() || proxy ) ) ||
+                !can_address_dialogue_target( here, who, *critter ) ) {
                 return;
             }
-            beta = get_talker_for( *guy );
-        } else if( monster *mon = critter ? critter->as_monster() : nullptr ) {
-            if( mon->is_dead() || !mon->has_flag( mon_flag_CONVERSATION ) ||
-                mon->type->chat_topics.empty() || !can_address_dialogue_target( here, who, *mon ) ) {
-                return;
-            }
-            beta = get_talker_for( *mon );
+            beta = critter->make_talker();
         }
     }
     if( !beta ) {

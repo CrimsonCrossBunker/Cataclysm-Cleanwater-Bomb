@@ -241,13 +241,7 @@ static void append_game_chat_menu_entries( const Character &player_character,
         game_chat_context &ctx )
 {
     auto format_chat_title = []( const Creature * guy ) {
-        if( const npc *guy_npc = guy->as_npc() ) {
-            return guy_npc->name_and_activity();
-        }
-        if( guy->capabilities().is_monster_archetype() ) {
-            return guy->disp_name();
-        }
-        return std::string();
+        return guy->display_name_and_activity();
     };
     if( !ctx.available.empty() ) {
         const std::string title = format_chat_title( ctx.available.front() );
@@ -334,11 +328,7 @@ bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat
         if( const npc *npc_guy = guy.as_npc(); npc_guy != nullptr && cata_mp::is_player_proxy( *npc_guy ) ) {
             return false;
         }
-        const monster *mon_guy = guy.as_monster();
-        return ( ( guy.capabilities().is_character_archetype() && !guy.capabilities().requires_prompts ) ||
-                 ( mon_guy != nullptr &&
-                   mon_guy->has_flag( mon_flag_CONVERSATION ) &&
-                   !mon_guy->type->chat_topics.empty() ) ) &&
+        return guy.can_converse_with_player() &&
                player_character.posz() == guy.posz() &&
                player_character.sees( here, guy.pos_bub( here ) ) &&
                rl_dist( player_character.pos_abs(), guy.pos_abs() ) <= SEEX * 2;

@@ -1395,7 +1395,7 @@ bool gun_actor::call( monster &z ) const
     } else {
         target = z.attack_target();
         aim_at = target ? target->pos_bub( here ) : tripoint_bub_ms::zero;
-        if( !target || !z.sees( here, *target ) || ( !target->capabilities().is_monster_archetype() && !z.aggro_character ) ) {
+        if( !target || !z.sees( here, *target ) || ( !target->monster_type_id().has_value() && !z.aggro_character ) ) {
             if( !target_moving_vehicles ) {
                 return false;
             }
@@ -1441,9 +1441,9 @@ bool gun_actor::try_target( monster &z, Creature &target ) const
         return false;
     }
 
-    const bool require_targeting = ( require_targeting_player && target.capabilities().requires_prompts ) ||
-                                   ( require_targeting_npc && target.capabilities().is_character_archetype() && !target.capabilities().requires_prompts ) ||
-                                   ( require_targeting_monster && target.capabilities().is_monster_archetype() );
+    const bool require_targeting = target.matches_gun_targeting_mask(
+                                       require_targeting_player, require_targeting_npc,
+                                       require_targeting_monster );
     const bool not_targeted = require_targeting && !z.has_effect( effect_targeted );
     const bool not_laser_locked = require_targeting && laser_lock &&
                                   !target.has_effect( effect_was_laserlocked );

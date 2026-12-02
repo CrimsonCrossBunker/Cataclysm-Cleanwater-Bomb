@@ -178,7 +178,7 @@ bool mattack::formblob( monster *z )
             continue;
         }
 
-        if( critter->capabilities().is_character_archetype() ) {
+        if( critter->has_multi_part_anatomy() ) {
             // If we hit the player or some NPC, cover them with slime
             didit = true;
             // TODO: Add some sort of a resistance/dodge roll
@@ -186,7 +186,11 @@ bool mattack::formblob( monster *z )
             break;
         }
 
-        monster &othermon = *( dynamic_cast<monster *>( critter ) );
+        monster *othermon_ptr = creatures.creature_at<monster>( dest );
+        if( othermon_ptr == nullptr ) {
+            continue;
+        }
+        monster &othermon = *othermon_ptr;
         // Hit a monster.  If it's a blob, give it our speed.  Otherwise, blobify it?
         if( othermon.type->in_species( species_SLIME ) ) {
             if( othermon.type->id == mon_blob_brain ) {

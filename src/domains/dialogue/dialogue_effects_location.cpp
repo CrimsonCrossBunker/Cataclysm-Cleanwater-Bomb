@@ -53,9 +53,10 @@ bool search_location_variable_target( map &here, const tripoint_abs_ms &abs_ms,
             }
         } else if( search_type_val == "monster" ) {
             Creature *tmp_critter = get_creature_tracker().creature_at( here.get_abs( search_loc ) );
-            if( const monster *mon = tmp_critter ? tmp_critter->as_monster() : nullptr;
-                mon != nullptr && ( mon->type->id.c_str() == cur_search_target ||
-                                    cur_search_target.empty() ) ) {
+            if( const std::optional<mtype_id> mon_type =
+                    tmp_critter ? tmp_critter->monster_type_id() : std::nullopt;
+                mon_type && ( mon_type->c_str() == cur_search_target ||
+                              cur_search_target.empty() ) ) {
                 target_pos = here.get_abs( search_loc );
                 found = true;
                 g->despawn_nonlocal_monsters();
@@ -64,8 +65,7 @@ bool search_location_variable_target( map &here, const tripoint_abs_ms &abs_ms,
         } else if( search_type_val == "species" ) {
             Creature *tmp_critter = get_creature_tracker().creature_at( here.get_abs( search_loc ) );
             const species_id species_target( cur_search_target );
-            if( tmp_critter != nullptr && tmp_critter->capabilities().is_monster_archetype() &&
-                ( tmp_critter->in_species( species_target ) || cur_search_target.empty() ) ) {
+            if( tmp_critter != nullptr && tmp_critter->is_monster_of_species( species_target ) ) {
                 target_pos = here.get_abs( search_loc );
                 found = true;
                 g->despawn_nonlocal_monsters();

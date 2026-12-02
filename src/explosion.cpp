@@ -390,9 +390,7 @@ static void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, 
         }
         add_msg_debug( debugmode::DF_EXPLOSION, "Blast hits %s with force %.1f", critter->disp_name(),
                        force );
-        if( Character *pl = critter->as_character() ) {
-            apply_blast_character_damage( *pl, mutable_source, pt_abs, force );
-        } else {
+        if( !critter->apply_blast_character_if_applicable( mutable_source, pt_abs, force ) ) {
             const double dmg = ccb::sim::combat::DamagePlan::blast_non_character_damage_base(
                                    force, critter->get_armor_type( damage_bash, bodypart_id( "torso" ) ) );
             const int actual_dmg = rng_float( dmg * 2, dmg * 3 );
@@ -1103,6 +1101,13 @@ void process_explosions()
 }
 
 } // namespace explosion_handler
+
+bool Character::apply_blast_character_if_applicable( Creature *source, const tripoint_abs_ms &pt,
+        float force )
+{
+    explosion_handler::apply_blast_character_damage( *this, source, pt, force );
+    return true;
+}
 
 // This is only ever used to zero the cloud values, which is what makes it work.
 fragment_cloud &fragment_cloud::operator=( const float &value )

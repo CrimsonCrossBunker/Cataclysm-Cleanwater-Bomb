@@ -529,3 +529,60 @@ std::unique_ptr<const_talker> monster::make_const_talker() const
 {
     return std::make_unique<talker_monster_const>( this );
 }
+
+std::optional<mtype_id> monster::monster_type_id() const
+{
+    return type->id;
+}
+
+std::optional<uint64_t> monster::ensure_monster_uid()
+{
+    ensure_uid();
+    return static_cast<uint64_t>( uid().get_value() );
+}
+
+std::string_view monster::creature_bodytype() const
+{
+    return type->bodytype;
+}
+
+void monster::bind_monster_as_ally( monster &victim ) const
+{
+    victim.make_ally( *this );
+}
+
+void Character::bind_monster_as_ally( monster &victim ) const
+{
+    victim.friendly = -1;
+}
+
+void monster::make_friendly_to_player( const int duration )
+{
+    friendly = duration;
+}
+
+bool monster::can_converse_with_player() const
+{
+    return has_flag( mon_flag_CONVERSATION ) && !type->chat_topics.empty();
+}
+
+std::string monster::stack_display_name() const
+{
+    return get_name();
+}
+
+bool monster::is_hostile_monster_to( const Character &ch ) const
+{
+    return attitude( &ch ) == MATT_ATTACK;
+}
+
+bool monster::is_monster_of_species( const species_id &spec ) const
+{
+    return spec.is_empty() || in_species( spec );
+}
+
+void monster::suppress_corpse_and_death_message()
+{
+    death_drops = false;
+    no_corpse_quiet = true;
+}

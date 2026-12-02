@@ -498,6 +498,13 @@ void ccb::domains::character::did_hit( Character &char_self,  Creature &target )
     char_self.enchantment_cache->cast_hit_you( char_self, target );
 }
 
+void monster::on_missed_invisible_target( const Creature &target )
+{
+    if( has_effect( effect_stumbled_into_invisible ) ) {
+        stumble_invis( target, false );
+    }
+}
+
 void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
                         float /*difficulty*/, dealt_projectile_attack const *const proj )
 {
@@ -507,13 +514,11 @@ void Character::on_hit( map *here, Creature *source, bodypart_id bp_hit,
     }
 
     // Creature attacking an invisible player will remain aware of their location as long as they keep hitting something
-    if( capabilities().requires_prompts && source->capabilities().is_monster_archetype() && source->has_effect( effect_stumbled_into_invisible ) ) {
-        source->as_monster()->stumble_invis( *this, false );
+    if( capabilities().requires_prompts ) {
+        source->on_missed_invisible_target( *this );
     }
 
-    if( npc *guy = as_npc() ) {
-        guy->on_attacked( *source );
-    }
+    on_attacked( *source );
 
     bool u_see = get_player_view().sees( *here, *this );
     const units::energy trigger_cost_base = bio_ods->power_trigger;

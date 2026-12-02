@@ -585,16 +585,16 @@ void spell::cast_spell_effect( const tripoint_bub_ms &target ) const
     type->effect( *this, fake_avatar, target );
 }
 
+void Character::emit_spell_cast_event( const spell &sp ) const
+{
+    get_event_bus().send<event_type::character_casts_spell>( getID(), sp.id(), sp.spell_class(),
+            sp.get_difficulty( *this ), sp.energy_cost( *this ), sp.casting_time( *this ),
+            sp.damage( *this ) );
+}
+
 void spell::cast_spell_effect( Creature &source, const tripoint_bub_ms &target ) const
 {
-    Character *caster = source.as_character();
-    if( caster ) {
-        character_id c_id = caster->getID();
-        // send casting to the event bus
-        get_event_bus().send<event_type::character_casts_spell>( c_id, this->id(), this->spell_class(),
-                this->get_difficulty( source ), this->energy_cost( *caster ), this->casting_time( *caster ),
-                this->damage( source ) );
-    }
+    source.emit_spell_cast_event( *this );
 
     type->effect( *this, source, target );
 }

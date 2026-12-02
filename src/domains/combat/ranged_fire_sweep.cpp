@@ -734,18 +734,28 @@ int ccb::domains::character::fire_gun_impl( Character &char_self, map &here,
     return curshot;
 }
 
+void monster::emit_ranged_attack_event( const Character &attacker, const itype_id &weapon_id,
+                                        const itype_id &ammo_id, const bool is_thrown ) const
+{
+    const cata::event e = cata::event::make<event_type::character_ranged_attacks_monster>(
+                              attacker.getID(), weapon_id, ammo_id, is_thrown, type->id );
+    get_event_bus().send_with_talker( const_cast<Character *>( &attacker ),
+                                      const_cast<monster *>( this ), e );
+}
+
+void Character::emit_ranged_attack_event( const Character &attacker, const itype_id &weapon_id,
+        const itype_id &ammo_id, const bool is_thrown ) const
+{
+    const cata::event e = cata::event::make<event_type::character_ranged_attacks_character>(
+                              attacker.getID(), weapon_id, ammo_id, is_thrown, getID(), get_name() );
+    get_event_bus().send_with_talker( const_cast<Character *>( &attacker ),
+                                      const_cast<Character *>( this ), e );
+}
+
 void send_ranged_attack_event( Character &attacker, Creature &target,
                                const itype_id &weapon_id, const itype_id &ammo_id,
                                const bool is_thrown )
 {
-    if( monster *const m = target.as_monster() ) {
-        const cata::event e = cata::event::make<event_type::character_ranged_attacks_monster>(
-                                  attacker.getID(), weapon_id, ammo_id, is_thrown, m->type->id );
-        get_event_bus().send_with_talker( &attacker, m, e );
-    } else if( Character *const c = target.as_character() ) {
-        const cata::event e = cata::event::make<event_type::character_ranged_attacks_character>(
-                                  attacker.getID(), weapon_id, ammo_id, is_thrown, c->getID(), c->get_name() );
-        get_event_bus().send_with_talker( &attacker, c, e );
-    }
+    target.emit_ranged_attack_event( attacker, weapon_id, ammo_id, is_thrown );
 }
 

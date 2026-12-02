@@ -935,8 +935,7 @@ bool _friend_match_filter_character( Character const & beta, Character const & g
                 return true;
             }
             if( beta.capabilities().requires_prompts ) {
-                const npc *guy_npc = guy.as_npc();
-                return guy_npc != nullptr && guy_npc->guaranteed_hostile();
+                return guy.is_guaranteed_hostile_npc();
             }
             return false;
         case character_filter::any:

@@ -161,8 +161,7 @@ void kill_tracker::notify( const cata::event &event )
     // Remote player bodies also appear in the legacy follower list. Their
     // persistent server-assigned proxy marker prevents credit leaking to host,
     // including between admission and connection-state publication.
-    const npc *npc_killer = killer->as_npc();
-    const bool player_proxy = npc_killer && cata_mp::is_player_proxy( *npc_killer );
+    const bool player_proxy = killer->is_mp_player_proxy();
     const bool local_follower = !killer->capabilities().requires_prompts && !player_proxy &&
                                 g->get_follower_list().count( id ) != 0;
     const bool receives_practice = killer->capabilities().requires_prompts || player_proxy || local_follower;

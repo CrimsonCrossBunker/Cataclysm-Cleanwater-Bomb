@@ -550,7 +550,7 @@ bool ccb::domains::character::has_fire( const Character &char_self,  const int q
     if( !ccb::domains::character::find_firestarter_with_charges( char_self,  quantity ).is_null() ) {
         return true;
     }
-    if( char_self.capabilities().is_ai_controlled() ) {
+    if( char_self.allows_ai_molotov_fire_source() ) {
         // HACK: Allow AI NPCs to use their Molotovs; players need a real fire source.
         return true;
     }

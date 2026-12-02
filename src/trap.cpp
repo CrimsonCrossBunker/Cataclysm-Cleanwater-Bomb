@@ -358,6 +358,11 @@ void trap::trigger( const tripoint_bub_ms &pos, item &item ) const
     trigger( pos, nullptr, &item );
 }
 
+void Character::on_triggered_trap( const trap &tr, const tripoint_bub_ms &/*pos*/ )
+{
+    get_event_bus().send<event_type::character_triggers_trap>( getID(), tr.id );
+}
+
 void trap::trigger( const tripoint_bub_ms &pos, Creature *creature,
                     item *triggering_item ) const
 {
@@ -383,10 +388,7 @@ void trap::trigger( const tripoint_bub_ms &pos, Creature *creature,
         here.remove_trap( pos );
     }
     if( is_real_creature ) {
-        if( Character *ch = creature->as_character() ) {
-            get_event_bus().send<event_type::character_triggers_trap>(
-                ch->getID(), id );
-        }
+        creature->on_triggered_trap( *this, pos );
     }
 }
 

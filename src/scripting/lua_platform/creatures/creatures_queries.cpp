@@ -83,7 +83,8 @@ static bool query_kind_matches(
         return true;
     }
     if( kind == "character" ) {
-        return candidate.capabilities().is_character_archetype();
+        const std::string kind_str = creature_kind( candidate );
+        return kind_str == "avatar" || kind_str == "npc" || kind_str == "character";
     }
     if( kind == "avatar" ) {
         return candidate.capabilities().requires_prompts;
@@ -91,7 +92,7 @@ static bool query_kind_matches(
     if( kind == "npc" ) {
         return creature_kind( candidate ) == "npc";
     }
-    return candidate.capabilities().is_monster_archetype();
+    return creature_kind( candidate ) == "monster";
 }
 
 static std::string creature_size_name( const creature_size size )
@@ -121,8 +122,8 @@ static game_handle_locator creature_locator( Creature &creature )
     locator.x = position.x();
     locator.y = position.y();
     locator.z = position.z();
-    if( Character *character = creature.as_character() ) {
-        locator.stable_id = character->getID().get_value();
+    if( const std::optional<int> stable_id = creature.character_stable_id() ) {
+        locator.stable_id = *stable_id;
     }
     return locator;
 }
@@ -263,8 +264,7 @@ sol::table creature_has_flag(
     }
     if( monster_flag ) {
         const mon_flag_str_id flag_sid( requested.value() );
-        const bool has_mon_flag = resolved.value->capabilities().is_monster_archetype() &&
-                                  flag_sid.is_valid() &&
+        const bool has_mon_flag = flag_sid.is_valid() &&
                                   resolved.value->has_flag( flag_sid.id() );
         return make_game_value_result( state, sol::make_object( state, has_mon_flag ) );
     }
@@ -310,12 +310,8 @@ sol::table creature_has_body_type(
         return make_game_error_result( state, *resolved.error );
     }
     bool matches = false;
-    if( const monster *entry = resolved.value->as_monster() ) {
-        matches = entry->type->bodytype == requested;
-    } else if( resolved.value->capabilities().is_character_archetype() ) {
-        // This mirrors talker_character_const::bodytype until Characters
-        // gain a native body-type property.
-        matches = requested == "human";
+    if( creature_kind( *resolved.value ) != "creature" ) {
+        matches = resolved.value->creature_bodytype() == requested;
     }
     return make_game_value_result(
                state, sol::make_object( state, matches ) );
@@ -557,7 +553,7 @@ sol::table monsters_seeing_position(
     map &here = get_map();
     const tripoint_bub_ms origin = here.get_bub( tripoint_abs_ms( position.to_native() ) );
     const std::vector<Creature *> monsters = g->get_creatures_if( [&]( const Creature & candidate ) {
-        return candidate.capabilities().is_monster_archetype() && candidate.posz() == origin.z() &&
+        return creature_kind( candidate ) == "monster" && candidate.posz() == origin.z() &&
                candidate.sees( here, origin ) && rl_dist( origin, candidate.pos_bub( here ) ) <= radius;
     } );
     for( Creature *monster : monsters ) {
@@ -573,16 +569,8 @@ namespace cata::lua_platform::detail
 
 std::string creature_kind( const Creature &creature )
 {
-    if( creature.capabilities().requires_prompts ) {
-        return "avatar";
-    }
-    if( creature.as_npc() != nullptr ) {
-        return "npc";
-    }
-    if( creature.capabilities().is_monster_archetype() ) {
-        return "monster";
-    }
-    return "creature";
+    const std::string_view kind = creature.script_actor_kind();
+    return kind == "character" ? "creature" : std::string( kind );
 }
 
 } // namespace cata::lua_platform::detail

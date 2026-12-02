@@ -202,8 +202,8 @@ game_handle make_creature_handle(
     locator.x = position.x();
     locator.y = position.y();
     locator.z = position.z();
-    if( Character *character = creature.as_character() ) {
-        locator.stable_id = character->getID().get_value();
+    if( const std::optional<int> stable_id = creature.character_stable_id() ) {
+        locator.stable_id = *stable_id;
     }
     return game_handle::from_creature(
                creature, std::move( locator ),

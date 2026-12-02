@@ -435,7 +435,7 @@ void Character::randomize( const bool random_scenario, bool play_now )
 
     const scenario *scenario_from = capabilities().requires_prompts ? get_scenario() :
                                     scenario::generic();
-    identity_.prof = scenario_from->weighted_random_profession( is_npc() );
+    identity_.prof = scenario_from->weighted_random_profession( uses_npc_chargen_tables() );
     identity_.play_name_suffix = identity_.prof->gender_appropriate_name( identity_.male );
     ccb::domains::character::zero_all_skills( *this );
 
@@ -456,7 +456,7 @@ void Character::randomize( const bool random_scenario, bool play_now )
 
     set_body();
     ccb::domains::character::randomize_hobbies( *this );
-    if( is_npc() ) {
+    if( uses_npc_chargen_tables() ) {
         const trait_id background = identity_.prof->pick_background();
         if( !background.is_empty() ) {
             set_mutation( background );
@@ -484,17 +484,14 @@ void Character::randomize( const bool random_scenario, bool play_now )
     ccb::domains::character::randomize_cosmetics( *this );
     ccb::domains::character::reset_cardio_acc( *this );
 
-    if( is_npc() ) {
+    if( uses_npc_chargen_tables() ) {
         for( const trait_and_var &cur : trait_group::traits_from( Trait_group_NPC_starting_traits ) ) {
             if( !ccb::domains::character::has_conflicting_trait( *this, cur.trait ) ) {
                 set_mutation( cur.trait, cur.trait->variant( cur.variant ) );
             }
         }
-        as_npc()->randomize_personality();
-        as_npc()->generate_personality_traits();
-        initialize();
+        finalize_random_npc_setup();
         ccb::domains::character::add_profession_items( *this );
-        as_npc()->catchup_skills();
     }
 }
 
@@ -575,7 +572,7 @@ void ccb::domains::character::add_profession_items( Character &char_self, bool i
 void ccb::domains::character::randomize_hobbies( Character &char_self )
 {
     char_self.identity().hobbies.clear();
-    std::vector<profession_id> choices = get_scenario()->permitted_hobbies( char_self.is_npc() );
+    std::vector<profession_id> choices = get_scenario()->permitted_hobbies( char_self.uses_npc_chargen_tables() );
     choices.erase( std::remove_if( choices.begin(), choices.end(),
     [&char_self]( const string_id<profession> &hobby ) {
         return !char_self.identity().prof->allows_hobby( hobby );

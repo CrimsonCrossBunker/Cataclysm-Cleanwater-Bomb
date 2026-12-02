@@ -37,7 +37,8 @@ const field_type_str_id field_fd_fire( "fd_fire" );
 const firestarter_actor *firestarter_for( const item_location &tool )
 {
     const use_function *use = tool ? tool->type->get_use( "firestarter" ) : nullptr;
-    return use ? dynamic_cast<const firestarter_actor *>( use->get_actor_ptr() ) : nullptr;
+    const iuse_actor *actor = use ? use->get_actor_ptr() : nullptr;
+    return actor ? actor->get_firestarter_actor() : nullptr;
 }
 
 bool available_fireplace_supply( Character &who, const item_location &loc )

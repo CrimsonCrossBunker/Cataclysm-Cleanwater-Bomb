@@ -341,13 +341,16 @@ void Character::assign_activity( const player_activity &act )
 #endif
 
     if( mind_.activity ) {
-        if( npc *guy = as_npc() ) {
-            ccb::domains::character::cancel_stashed_activity( *this );
-            guy->set_attitude( NPCATT_ACTIVITY );
-            guy->set_mission( NPC_MISSION_ACTIVITY );
-            guy->current_activity_id = mind_.activity.id();
-        }
+        on_sleep_activity_reset();
     }
+}
+
+void npc::on_sleep_activity_reset()
+{
+    ccb::domains::character::cancel_stashed_activity( *this );
+    set_attitude( NPCATT_ACTIVITY );
+    set_mission( NPC_MISSION_ACTIVITY );
+    current_activity_id = mind_.activity.id();
 }
 
 bool Character::has_activity( const activity_id &type ) const

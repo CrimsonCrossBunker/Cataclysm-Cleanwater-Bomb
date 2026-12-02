@@ -356,8 +356,8 @@ bool ccb::domains::vehicles::autopilot::precollision_check( vehicle &veh_self,  
         }
         bool its_a_pet = false;
         if( Creature *creature = creatures.creature_at( {elem, veh_self.sm_pos.z()} ) ) {
-            if( const Character *person = creature->as_character() ) {
-                if( person == followed || ( person->body_state().in_vehicle && ovp && &ovp->vehicle() == (&veh_self) ) ) {
+            if( creature->is_swap_character_priority() ) {
+                if( creature == followed || ( creature->is_boarded_in_vehicle() && ovp && &ovp->vehicle() == &veh_self ) ) {
                     continue;
                 }
                 stop = true;

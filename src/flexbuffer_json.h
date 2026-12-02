@@ -179,6 +179,7 @@ class JsonValue : Json
         JsonValue &operator=( JsonValue && ) noexcept = default;
 
         virtual ~JsonValue() = default;
+        virtual const JsonMember *as_json_member() const { return nullptr; }
 
         // NOLINTNEXTLINE(google-explicit-constructor)
         operator std::string() const;
@@ -534,6 +535,7 @@ class JsonMember : public JsonValue
         bool is_member() const override {
             return true;
         }
+        const JsonMember *as_json_member() const override { return this; }
 
     private:
         flexbuffers::String name_;

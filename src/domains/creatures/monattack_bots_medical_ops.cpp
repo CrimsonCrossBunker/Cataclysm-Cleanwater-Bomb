@@ -31,7 +31,7 @@ bool mattack::nurse_check_up( monster *z )
     tripoint_bub_ms tmp_pos( z->pos_bub() + point( 12, 12 ) );
     map &here = get_map();
     for( Creature *critter : ccb::domains::maps::get_creatures_in_radius( here,  z->pos_bub(), 6 ) ) {
-        if( !critter->capabilities().is_monster_archetype() && z->sees( here, *critter ) &&
+        if( critter->has_multi_part_anatomy() && z->sees( here, *critter ) &&
             here.clear_path( z->pos_bub(), critter->pos_bub(), 10, 0,
                              100 ) ) { // no need to scan players we can't reach
             if( rl_dist( z->pos_bub(), critter->pos_bub() ) < rl_dist( z->pos_bub(), tmp_pos ) ) {
@@ -178,14 +178,14 @@ bool mattack::nurse_operate( monster *z )
         // Check if target is already grabbed by something else
         if( target->has_effect( effect_grabbed ) ) {
             for( Creature *critter : ccb::domains::maps::get_creatures_in_radius( here,  target->pos_bub(), 1 ) ) {
-                monster *mon = dynamic_cast<monster *>( critter );
-                if( mon != nullptr && mon != z ) {
-                    if( mon->type->id != mon_nursebot_defective ) {
+                const std::optional<mtype_id> mon_id = critter->monster_type_id();
+                if( mon_id && critter != z ) {
+                    if( *mon_id != mon_nursebot_defective ) {
                         sounds::sound( z->pos_bub(), 8, sounds::sound_t::electronic_speech,
                                        string_format(
                                            _( "a soft robotic voice say, \"Unhand this patient immediately!  If you keep interfering with the procedure I'll be forced to call law enforcement.\"" ) ) );
                         // Try to push the perpetrator away
-                        z->push_to( mon->pos_bub(), 6, 0 );
+                        z->push_to( critter->pos_bub(), 6, 0 );
                     } else {
                         sounds::sound( z->pos_bub(), 8, sounds::sound_t::electronic_speech,
                                        string_format(
@@ -453,7 +453,7 @@ bool mattack::bio_op_impale( monster *z )
         do_bleed = true;
     }
 
-    if( target->capabilities().is_monster_archetype() ) {
+    if( !target->has_multi_part_anatomy() ) {
         // Handle mons earlier - less to check for
         target->deal_damage( z, bodypart_id( "torso" ), damage_instance( damage_stab, dam ) );
         if( do_bleed ) {

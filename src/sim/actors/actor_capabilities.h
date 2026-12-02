@@ -44,16 +44,6 @@ struct ActorCapabilities {
                                           bool swims, bool bashes, bool flies ) noexcept;
     static ActorCapabilities for_observer() noexcept;
 
-    constexpr bool is_character_archetype() const noexcept {
-        return archetype == ActorArchetype::character;
-    }
-    constexpr bool is_monster_archetype() const noexcept {
-        return archetype == ActorArchetype::monster;
-    }
-    constexpr bool is_ai_controlled() const noexcept {
-        return !controllable_by_player;
-    }
-
     bool operator==( const ActorCapabilities &other ) const noexcept;
     bool operator!=( const ActorCapabilities &other ) const noexcept;
 };

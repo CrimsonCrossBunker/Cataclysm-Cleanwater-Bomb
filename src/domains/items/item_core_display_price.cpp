@@ -471,7 +471,7 @@ std::string item::display_name( unsigned int quantity, bool color_faults,
         }
     } else if( is_tool() && has_flag( flag_USES_NEARBY_AMMO ) ) {
         show_amt = true;
-        amount = ammo_remaining( player_character.as_character() );
+        amount = ammo_remaining( &player_character );
     } else if( !ammo_types().empty() ) {
         // anything that can be reloaded including tools, magazines, guns and auxiliary gunmods
         // but excluding bows etc., which have ammo, but can't be reloaded

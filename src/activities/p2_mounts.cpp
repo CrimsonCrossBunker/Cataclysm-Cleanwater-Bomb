@@ -338,9 +338,7 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
             who.progression().martial_arts_data->start_technique_cooldown( tec_mounted_charge, cooldown );
             cooldown_started = true;
         }
-        if( npc *const person = target->as_npc() ) {
-            person->make_angry();
-        }
+        target->make_angry();
         if( !landing || struck_monster == nullptr ) {
             stop( act );
             return;

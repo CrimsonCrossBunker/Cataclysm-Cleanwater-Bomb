@@ -98,26 +98,47 @@ class monster : public Creature
         ccb::sim::ActorCapabilities capabilities() const override;
         std::unique_ptr<talker> make_talker() override;
         std::unique_ptr<const_talker> make_const_talker() const override;
-        bool is_monster() const override {
-            return true;
-        }
-        monster *as_monster() override {
-            return this;
-        }
-        const monster *as_monster() const override {
-            return this;
-        }
+        bool is_monster() const override { return true; }
+        monster *as_monster() override { return this; }
+        const monster *as_monster() const override { return this; }
+        std::string_view script_actor_kind() const override { return "monster"; }
+        std::optional<mtype_id> monster_type_id() const override;
+        std::optional<uint64_t> ensure_monster_uid() override;
+        std::string_view creature_bodytype() const override;
+        void on_missed_invisible_target( const Creature &target ) override;
+        void bind_monster_as_ally( monster &victim ) const override;
+        void make_friendly_to_player( int duration = -1 ) override;
+        void process_in_field( map &here ) override;
+        void emit_ranged_attack_event( const Character &attacker, const itype_id &weapon_id, const itype_id &ammo_id, bool is_thrown ) const override;
+        void populate_render_view( creature_render_view &view, FacingDirection facing ) const override;
+        bool can_converse_with_player() const override;
+        std::string stack_display_name() const override;
+        bool is_friendly_monster() const override { return friendly != 0; }
+        bool is_hostile_monster_to( const Character &ch ) const override;
+        bool yields_stairs_passage() const override { return friendly == -1; }
+        bool matches_gun_targeting_mask( bool, bool, bool monsters ) const override { return monsters; }
+        bool counts_for_kill_morale() const override { return true; }
+        void mark_ranged_hit_by_player() override;
+        bool is_monster_of_species( const species_id &spec ) const override;
+        bool can_be_recursively_pushed() const override { return true; }
+        bool uses_hostile_monster_target_power_bonus() const override { return true; }
+        bool can_embed_projectile() const override { return true; }
+        bool ignores_projectile_attacker( const Creature &attacker ) const override;
+        float threat_difficulty_rating() const override;
+        void report_multi_projectile_hit( int count, const std::string &proj_name, const std::string &dam_desc ) const override;
+        std::string describe_stairs_blocker() const override;
+        std::string blocking_gate_message() const override;
+        Attitude attitude_perceived_by( const Character &observer ) const override;
+        float weakpoint_attack_skill( const weakpoint_attack & ) const override;
+        float weakpoint_family_proficiency( const Creature &attacker ) const override;
+        void suppress_corpse_and_death_message() override;
 
-        const monster_uid &uid() const {
-            return uid_;
-        }
+        const monster_uid &uid() const { return uid_; }
         void ensure_uid();
         // Transfer between active and overmap storage without creating a new entity.
         monster copy_for_persistence() const;
 
-        mfaction_id get_monster_faction() const override {
-            return faction.id();
-        }
+        mfaction_id get_monster_faction() const override { return faction.id(); }
         void gravity_check() override;
         void gravity_check( map *here ) override;
         void poly( const mtype_id &id );
@@ -138,7 +159,7 @@ class monster : public Creature
         creature_size get_size() const override;
         units::mass get_weight() const override;
         units::mass weight_capacity() const override;
-        units::volume get_volume() const;
+        units::volume get_volume() const override;
         int get_hp( const bodypart_id & ) const override;
         int get_hp() const override;
         int get_hp_max( const bodypart_id & ) const override;
@@ -451,7 +472,7 @@ class monster : public Creature
 
         void add_grab( bodypart_str_id bp );
         void remove_grab( bodypart_str_id bp );
-        bool is_grabbing( bodypart_str_id bp );
+        bool is_grabbing( bodypart_str_id bp ) override;
 
         monster_horde_attraction get_horde_attraction();
         void set_horde_attraction( monster_horde_attraction mha );
@@ -731,17 +752,9 @@ class monster : public Creature
         time_point pathfinding_cd = calendar::turn;
         time_duration pathfinding_backoff = 2_seconds;
 
-        bool can_pathfind() const {
-            return pathfinding_cd <= calendar::turn;
-        }
-        void reset_pathfinding_cd() {
-            pathfinding_cd = calendar::turn;
-            pathfinding_backoff = 2_seconds;
-        }
-        void increment_pathfinding_cd() {
-            pathfinding_cd = calendar::turn + pathfinding_backoff;
-            pathfinding_backoff = std::min( pathfinding_backoff * 2, 10_seconds );
-        }
+        bool can_pathfind() const { return pathfinding_cd <= calendar::turn; }
+        void reset_pathfinding_cd() { pathfinding_cd = calendar::turn; pathfinding_backoff = 2_seconds; }
+        void increment_pathfinding_cd() { pathfinding_cd = calendar::turn + pathfinding_backoff; pathfinding_backoff = std::min( pathfinding_backoff * 2, 10_seconds ); }
 
         /** patrol points for monsters that can pathfind and have a patrol route! **/
         std::vector<tripoint_abs_ms> patrol_route;

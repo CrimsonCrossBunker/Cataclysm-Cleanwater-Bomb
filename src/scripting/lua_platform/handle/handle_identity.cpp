@@ -258,12 +258,11 @@ game_handle game_handle::from_creature(
         }
         result.npc_stable_id_ = npc_value->getID().get_value();
         result.locator_.stable_id = *result.npc_stable_id_;
-    } else if( Character *character = value.as_character();
-               character != nullptr && character->capabilities().requires_prompts ) {
-        result.avatar_stable_id_ = character->getID().get_value();
+    } else if( value.capabilities().requires_prompts ) {
+        result.avatar_stable_id_ = value.character_stable_id().value_or( -1 );
         result.locator_.stable_id = *result.avatar_stable_id_;
-    } else if( monster *monster_value = value.as_monster() ) {
-        result.locator_.stable_id = monster_value->uid().get_value();
+    } else if( const std::optional<uint64_t> mon_uid = value.ensure_monster_uid() ) {
+        result.locator_.stable_id = static_cast<std::int64_t>( *mon_uid );
     }
     return result;
 }

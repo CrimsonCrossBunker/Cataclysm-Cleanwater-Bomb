@@ -110,10 +110,9 @@ class item_quality_reader : public generic_typed_reader<item_quality_reader>
             } else if( val.test_string() ) {
                 // Bare string: "COOK" (used in "delete" context)
                 return { quality_id( val.get_string() ), itype::item_quality{ 0, 1.0f } };
-            } else if( val.is_member() ) {
+            } else if( const JsonMember *jm = val.as_json_member() ) {
                 // Map format: { "CUT": 1 }
-                const JsonMember &jm = dynamic_cast<const JsonMember &>( val );
-                return { quality_id( jm.name() ),
+                return { quality_id( jm->name() ),
                          itype::item_quality{ static_cast<int>( val.get_float() ), 1.0f } };
             }
             val.throw_error( "quality entry must be an array, object, or string" );

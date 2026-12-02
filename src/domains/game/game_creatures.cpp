@@ -6,6 +6,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -141,7 +142,11 @@ T *game::critter_by_id( const character_id &id )
 {
     if( id == sim_world().u.getID() ) {
         // player is always alive, therefore no is-dead check
-        return dynamic_cast<T *>( &sim_world().u );
+        if constexpr( std::is_convertible_v<avatar *, T *> ) {
+            return &sim_world().u;
+        } else {
+            return nullptr;
+        }
     }
     return find_npc( id );
 }
@@ -157,7 +162,7 @@ bool game::swap_critters( Creature &a, Creature &b )
     Creature *lhs = &a;
     Creature *rhs = &b;
 
-    if( !rhs->capabilities().is_monster_archetype() && lhs->capabilities().is_monster_archetype() ) {
+    if( rhs->is_swap_character_priority() && !lhs->is_swap_character_priority() ) {
         std::swap( lhs, rhs ); // LHS will always be a character if either is a character
     }
 
@@ -197,8 +202,8 @@ bool game::swap_critters( Creature &a, Creature &b )
         return false;
     }
 
-    if( lhs->capabilities().is_monster_archetype() ) { // then we have two monsters.
-        if( !rhs->capabilities().is_monster_archetype() || lhs == rhs ) {
+    if( !lhs->is_swap_character_priority() ) { // then we have two monsters.
+        if( rhs->is_swap_character_priority() || lhs == rhs ) {
             debugmsg( "Couldn't swap two monsters" );
             return false;
         }
@@ -212,7 +217,7 @@ bool game::swap_critters( Creature &a, Creature &b )
     Character *lhs_as_char = static_cast< Character * >( lhs );
 
     // Case: character swaps with monster.
-    if( rhs->capabilities().is_monster_archetype() ) {
+    if( !rhs->is_swap_character_priority() ) {
         if( lhs_as_char->body_state().in_vehicle ) { // unboard lhs always...
             ccb::domains::maps::unboard_vehicle( here,  lhs_cached_pos );
         }

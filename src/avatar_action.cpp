@@ -305,20 +305,59 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
     ccb::domains::character::drench( you,  100, flags, false );
 }
 
-static float rate_critter( const Creature &c )
+static std::string multi_projectile_count_description( const int hit_count )
 {
-    const npc *np = dynamic_cast<const npc *>( &c );
-    if( np != nullptr ) {
-        item_location wielded = np->get_wielded_item();
-        if( wielded ) {
-            return ccb::domains::character::evaluate_weapon( *(np),  *wielded );
-        } else {
-            return ccb::domains::character::unarmed_value( *(np) );
-        }
-    }
+    // Building a phrase to summarize the fragment effects.
+    // Target, Number of impacts, total amount of damage, proportion of deflected fragments.
+    const std::map<int, std::string> impact_count_descriptions = {
+        { 1, _( "a" ) }, { 2, _( "several" ) }, { 5, _( "many" ) },
+        { 20, _( "a large number of" ) }, { 100, _( "a huge number of" ) },
+        { INT_MAX, _( "an immense number of" ) }
+    };
+    return std::find_if(
+               impact_count_descriptions.begin(), impact_count_descriptions.end(),
+    [hit_count]( const std::pair<int, std::string> &desc ) {
+        return desc.first >= hit_count;
+    } )->second;
+}
 
-    const monster *m = dynamic_cast<const monster *>( &c );
-    return m->type->get_total_difficulty();
+void avatar::report_multi_projectile_hit( const int count, const std::string &proj_name,
+        const std::string &dam_desc ) const
+{
+    const std::string impact_count = multi_projectile_count_description( count );
+    //~ Phrase describing getting hit by multiple projectiles, i.e. "You are hit by many bomb fragments, dealing 50 damage."
+    add_msg( _( "You are hit by %s %s, %s." ), impact_count, proj_name, dam_desc );
+}
+
+void npc::report_multi_projectile_hit( const int count, const std::string &proj_name,
+                                       const std::string &dam_desc ) const
+{
+    const std::string impact_count = multi_projectile_count_description( count );
+    //~ Phrase describing getting hit by multiple projectiles, i.e. "Fred Johnson is hit by many bomb fragments, dealing 50 damage."
+    add_msg_if_npc( _( "<npcname> is hit by %s %s, %s." ), impact_count, proj_name, dam_desc );
+}
+
+void monster::report_multi_projectile_hit( const int count, const std::string &proj_name,
+        const std::string &dam_desc ) const
+{
+    const std::string impact_count = multi_projectile_count_description( count );
+    //~ Phrase describing getting hit by multiple projectiles, i.e. "The zombie is hit by many bomb fragments, dealing 50 damage."
+    add_msg( _( "%s is hit by %s %s, %s." ), disp_name( false, true ), impact_count, proj_name,
+             dam_desc );
+}
+
+float npc::threat_difficulty_rating() const
+{
+    item_location wielded = get_wielded_item();
+    if( wielded ) {
+        return ccb::domains::character::evaluate_weapon( *this, *wielded );
+    }
+    return ccb::domains::character::unarmed_value( *this );
+}
+
+float monster::threat_difficulty_rating() const
+{
+    return type->get_total_difficulty();
 }
 
 void avatar_action::autoattack( avatar &you, map &m )
@@ -339,11 +378,8 @@ void avatar_action::autoattack( avatar &you, map &m )
         if( !ccb::domains::character::can_reach_attack( you,  *c ) ) { // target on different z-level
             return true;
         }
-        const npc *guy = c->as_npc();
-        if( !guy ) {
-            return false;
-        }
-        return !guy->is_enemy();
+        return c->script_actor_kind() == "npc" &&
+               c->attitude_perceived_by( you ) != Creature::Attitude::HOSTILE;
     } ), critters.end() );
     if( critters.empty() ) {
         add_msg( m_info, _( "No hostile creature in reach.  Waiting a turn." ) );
@@ -355,7 +391,7 @@ void avatar_action::autoattack( avatar &you, map &m )
 
     Creature &best = **std::max_element( critters.begin(), critters.end(),
     []( const Creature * l, const Creature * r ) {
-        return rate_critter( *l ) > rate_critter( *r );
+        return l->threat_difficulty_rating() > r->threat_difficulty_rating();
     } );
 
     const tripoint_rel_ms diff = best.pos_bub() - you.pos_bub();

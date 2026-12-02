@@ -339,6 +339,24 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( map &mp, const int z_a
     return find_or_make_stairs( sim_world().u, mp, z_after, rope_ladder, peeking, pos, nullptr );
 }
 
+std::string Creature::describe_stairs_blocker() const
+{
+    //~ %s is some monster
+    return string_format( _( "There's a %s in the way!" ), get_name() );
+}
+
+std::string monster::describe_stairs_blocker() const
+{
+    //~ %s is some monster
+    return string_format( _( "There's a %s in the way!" ), get_name() );
+}
+
+std::string npc::describe_stairs_blocker() const
+{
+    //~ %s is the name of hostile NPC
+    return string_format( _( "%s is in the way!" ), get_name() );
+}
+
 namespace
 {
 
@@ -350,22 +368,12 @@ bool confirm_stairs_blocker( Character &who, const tripoint_bub_ms &stairs_pos, 
     if( !blocking_creature ) {
         return true;
     }
-    npc *guy = blocking_creature->as_npc();
-    monster *mon = blocking_creature->as_monster();
     if( blocking_creature != &who && blocking_creature->capabilities().controllable_by_player ) {
         who.add_msg_if_player( _( "Another player is blocking the stairs." ) );
         return false;
     }
-    bool would_move = ( guy && !guy->is_enemy() ) || ( mon && mon->friendly == -1 );
-    std::string cr_name = blocking_creature->get_name();
-    std::string msg;
-    if( guy ) {
-        //~ %s is the name of hostile NPC
-        msg = string_format( _( "%s is in the way!" ), cr_name );
-    } else {
-        //~ %s is some monster
-        msg = string_format( _( "There's a %s in the way!" ), cr_name );
-    }
+    const bool would_move = blocking_creature->yields_stairs_passage();
+    const std::string msg = blocking_creature->describe_stairs_blocker();
 
     if( ( peeking && !would_move )
         || ( !would_move && !( choices ? choices->allow_blocker : local_input &&

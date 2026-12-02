@@ -424,7 +424,7 @@ float monster::rate_target_impl( Creature &c, float best, bool smart, bool alrea
     float power = c.power_rating();
     // Their attitude to us and not ours to them, so that bobcats won't get gunned down
     power = observed_monster_target_power( power,
-                                           c.capabilities().is_monster_archetype() &&
+                                           c.uses_hostile_monster_target_power_bonus() &&
                                            c.attitude_to( *this ) == Attitude::HOSTILE );
 
     if( power > 0 ) {
@@ -500,7 +500,7 @@ void monster::anger_hostile_seen( const monster_plan &mon_plan )
             add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by seeing you", name() );
         } else {
             add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by seeing %s", name(),
-                           mon_plan.target->as_npc()->identity().name );
+                           mon_plan.target->get_name() );
         }
         aggro_character = true;
     }
@@ -661,11 +661,10 @@ static void plan_monster_reachable_and_swarm( monster &mon, map &here,
             if( !seen_levels.test( other->posz() + OVERMAP_DEPTH ) ) {
                 return;
             }
-            monster *mon_ptr = dynamic_cast<monster *>( other );
-            if( mon_ptr == nullptr ) {
+            if( other->script_actor_kind() != "monster" ) {
                 return;
             }
-            const float rating = mon.rate_target( *mon_ptr, mon_plan.dist, mon_plan.smart_planning );
+            const float rating = mon.rate_target( *other, mon_plan.dist, mon_plan.smart_planning );
             monster_target_selection selection( { mon_plan.dist, valid_targets, mon_plan.fleeing },
                                                 monster_target_kind::reachable_monster, rating );
             if( selection.request() == monster_target_request::tie_draw ) {
@@ -673,7 +672,7 @@ static void plan_monster_reachable_and_swarm( monster &mon, map &here,
             }
             const monster_target_choice choice = selection.result();
             if( choice.selected ) {
-                mon_plan.target = mon_ptr;
+                mon_plan.target = other;
             }
             mon_plan.dist = choice.state.best;
             valid_targets = choice.state.valid_targets;
@@ -721,11 +720,10 @@ static void plan_monster_reachable_and_swarm( monster &mon, map &here,
             if( !seen_levels.test( other->posz() + OVERMAP_DEPTH ) ) {
                 return;
             }
-            monster *mon_ptr = dynamic_cast<monster *>( other );
-            if( mon_ptr == nullptr ) {
+            if( other->script_actor_kind() != "monster" ) {
                 return;
             }
-            const float rating = mon.rate_target( *mon_ptr, mon_plan.dist, mon_plan.smart_planning );
+            const float rating = mon.rate_target( *other, mon_plan.dist, mon_plan.smart_planning );
             mon.morale = morale_after_group_observation( mon.morale, rating, mon_plan.group_morale );
             const monster_swarm_action swarm_action = choose_monster_swarm_action( rating,
                     mon_plan.dist, mon.wandf, mon_plan.swarms );
@@ -738,7 +736,7 @@ static void plan_monster_reachable_and_swarm( monster &mon, map &here,
                     mon.wandf = 2;
                     mon_plan.target = nullptr;
                 } else if( swarm_action == monster_swarm_action::follow_ally ) {
-                    mon_plan.target = mon_ptr;
+                    mon_plan.target = other;
                     mon_plan.dist = rating;
                 }
             }
@@ -910,8 +908,7 @@ void monster::plan()
     if( type->has_special_attack( "OPERATE" ) && has_effect( effect_operating ) ) {
         friendly = 100;
         for( Creature *critter : ccb::domains::maps::get_creatures_in_radius( here, pos_bub(), 6 ) ) {
-            anger = ( critter->capabilities().is_monster_archetype() &&
-                      critter->in_species( species_ZOMBIE ) ) ? 100 : 0;
+            anger = critter->in_species( species_ZOMBIE ) ? 100 : 0;
         }
     }
 
@@ -1120,7 +1117,7 @@ static monster_step_selection select_monster_move_step( monster &mon, map &here,
                 break;
             }
             if( att == Creature::Attitude::FRIENDLY &&
-                ( target->capabilities().is_character_archetype() ||
+                ( target->has_multi_part_anatomy() ||
                   target->has_flag( mon_flag_QUEEN ) ) ) {
                 continue;
             }
@@ -2279,7 +2276,7 @@ bool monster::push_to( const tripoint_bub_ms &p, const int boost, const size_t d
         Creature *critter_recur = creatures.creature_at( dest );
         if( !( critter_recur == nullptr || critter_recur->is_hallucination() ) ) {
             // Try to push recursively
-            if( !critter_recur->capabilities().is_monster_archetype() ) {
+            if( !critter_recur->can_be_recursively_pushed() ) {
                 continue;
             }
 

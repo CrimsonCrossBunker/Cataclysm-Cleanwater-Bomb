@@ -109,9 +109,7 @@ namespace multi_activity_actor
 void check_npc_revert( Character &you )
 {
     if( !ccb::domains::character::is_player_controlled( you ) ) {
-        if( npc *guy = you.as_npc() ) {
-            guy->revert_after_activity();
-        }
+        you.revert_after_activity();
     }
 }
 } //namespace multi_activity_actor

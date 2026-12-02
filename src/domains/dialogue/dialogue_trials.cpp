@@ -364,8 +364,7 @@ int calc_spell_training_cost( const Character &teacher, const Character &student
 
 int ccb::domains::character::calc_spell_training_cost( const Character &char_self,  const bool knows, int difficulty, int level )
 {
-    const npc *n = char_self.as_npc();
-    if( !n || n->is_player_ally() ) {
+    if( char_self.is_player_ally_character() ) {
         return 0;
     }
     return calc_spell_training_cost_gen( knows, difficulty, level );

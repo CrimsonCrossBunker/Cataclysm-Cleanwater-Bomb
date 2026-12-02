@@ -96,8 +96,7 @@ static int creature_select_menu( const std::vector < Creature * > &talker_list,
     options.reserve( talker_list.size() + ( everyone ? 1 : 0 ) );
     for( int i = 0; i < npc_count; ++i ) {
         const Creature *elem = talker_list[i];
-        const npc *npc_elem = elem->as_npc();
-        const std::string label = npc_elem ? npc_elem->name_and_activity() : elem->disp_name();
+        const std::string label = elem->display_name_and_activity();
         options.push_back( { std::to_string( i ), label, true } );
     }
     if( npc_count > 1 && everyone ) {

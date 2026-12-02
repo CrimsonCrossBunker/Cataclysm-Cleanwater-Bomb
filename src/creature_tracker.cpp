@@ -391,7 +391,7 @@ bool creature_tracker::is_present( const Creature *creature ) const
     if( creature->capabilities().requires_prompts ) {
         return true;
     }
-    if( creature->is_monster() ) {
+    if( creature->monster_type_id().has_value() ) {
         if( const auto iter = monsters_by_location.find( creature->pos_abs() );
             iter != monsters_by_location.end() ) {
             if( static_cast<const Creature *>( iter->second.get() ) == creature ) {

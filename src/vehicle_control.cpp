@@ -597,6 +597,11 @@ void vehicle_control_selection::deserialize( const JsonObject &data )
     }
 }
 
+bool Character::is_controlling_vehicle( const map &here, const vehicle &target ) const
+{
+    return target.player_in_control( here, *this );
+}
+
 bool remote_vehicle_accessible( const Character &who, map &here, const vehicle &target,
                                 const item_location &controller )
 {
@@ -609,8 +614,7 @@ bool remote_vehicle_accessible( const Character &who, map &here, const vehicle &
         return false;
     }
     return g->get_creatures_if( [&]( const Creature & creature ) {
-        const Character *other = creature.as_character();
-        return other && other != &who && target.player_in_control( here, *other );
+        return &creature != &who && creature.is_controlling_vehicle( here, target );
     } ).empty();
 }
 
@@ -809,8 +813,7 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
         return false;
     }
     return g->get_creatures_if( [&]( const Creature & creature ) {
-        const Character *other = creature.as_character();
-        return other && other != &who && target.player_in_control( here, *other );
+        return &creature != &who && creature.is_controlling_vehicle( here, target );
     } ).empty();
 }
 

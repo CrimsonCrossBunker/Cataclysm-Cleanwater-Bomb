@@ -1945,13 +1945,11 @@ void ccb::domains::maps::player_in_field( map &map_self,  Character &you )
                              nullptr );
             }
         }
-        if( const int chance = std::get<0>( ft->npc_complain_data ) ) {
-            if( npc *you_npc = you.as_npc(); you_npc != nullptr && chance > 0 && one_in( chance ) ) {
-                const auto &npc_complain_data = ft->npc_complain_data;
-                you_npc->complain_about( std::get<1>( npc_complain_data ),
-                                         std::get<2>( npc_complain_data ),
-                                         std::get<3>( npc_complain_data ).translated() );
-            }
+        if( const int chance = std::get<0>( ft->npc_complain_data ); chance > 0 && one_in( chance ) ) {
+            const auto &npc_complain_data = ft->npc_complain_data;
+            you.complain_if_autonomous( std::get<1>( npc_complain_data ),
+                                        std::get<2>( npc_complain_data ),
+                                        std::get<3>( npc_complain_data ).translated() );
         }
     }
 }
@@ -2010,13 +2008,19 @@ void ccb::domains::maps::maybe_apply_field_effect( const map &map_self,  const s
 
 }
 
+void Character::process_in_field( map &here )
+{
+    ccb::domains::maps::player_in_field( here, *this );
+}
+
+void monster::process_in_field( map &here )
+{
+    ccb::domains::maps::monster_in_field( here, *this );
+}
+
 void ccb::domains::maps::creature_in_field( map &map_self,  Creature &critter )
 {
-    if( monster *mon = critter.as_monster() ) {
-        ccb::domains::maps::monster_in_field( map_self,  *mon );
-    } else if( Character *you = critter.as_character() ) {
-        ccb::domains::maps::player_in_field( map_self,  *you );
-    }
+    critter.process_in_field( map_self );
 
     field &curfield = map_self.get_field( critter.pos_bub() );
     for( auto &field_entry_it : curfield ) {

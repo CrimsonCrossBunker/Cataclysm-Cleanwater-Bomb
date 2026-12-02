@@ -182,17 +182,16 @@ bool npc::is_ally( const Character &p ) const
             }
         }
     } else {
-        const npc &guy = dynamic_cast<const npc &>( p );
-        if( identity_.my_fac && guy.get_faction() && identity_.my_fac->id == guy.get_faction()->id ) {
+        if( identity_.my_fac && p.get_faction() && identity_.my_fac->id == p.get_faction()->id ) {
             return true;
         }
         if( identity_.faction_api_version < 2 ) {
             Character &player_character = get_player_character();
-            if( is_ally( player_character ) && guy.is_ally( player_character ) ) {
+            if( is_ally( player_character ) && p.is_ally( player_character ) ) {
                 return true;
             }
             if( get_attitude_group( get_attitude() ) ==
-                guy.get_attitude_group( guy.get_attitude() ) ) {
+                get_attitude_group( p.get_attitude() ) ) {
                 return true;
             }
         }
@@ -337,14 +336,14 @@ Creature::Attitude npc::attitude_to( const Creature &other ) const
         return player_character.attitude_to( other );
     }
 
-    if( other.capabilities().is_character_archetype() && !other.capabilities().requires_prompts ) {
+    if( other.script_actor_kind() == "npc" ) {
         // Hostile NPCs are also hostile towards player's allies
         if( is_enemy() && other.attitude_to( player_character ) == Attitude::FRIENDLY ) {
             return Attitude::HOSTILE;
         }
 
         return Attitude::NEUTRAL;
-    } else if( other.capabilities().requires_prompts ) {
+    } else if( other.script_actor_kind() == "avatar" ) {
         // For now, make it symmetric.
         return other.attitude_to( *this );
     }

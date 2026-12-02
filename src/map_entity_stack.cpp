@@ -92,14 +92,7 @@ void map_entity_stack<item>::make_name_cache()
 template<>
 void map_entity_stack<Creature>::make_name_cache()
 {
-    std::string mon_name;
-    if( get_selected_entity()->capabilities().is_monster_archetype() ) {
-        mon_name = get_selected_entity()->get_name();
-    } else {
-        mon_name = get_selected_entity()->disp_name();
-    }
-
-    entities[selected_index].cached_name = mon_name;
+    entities[selected_index].cached_name = get_selected_entity()->stack_display_name();
 }
 
 template<>
@@ -318,12 +311,7 @@ bool map_entity_stack<item>::compare( const map_entity_stack<item> &rhs,
 
 static std::string mon_name( const map_entity_stack<Creature> &map_stack )
 {
-    const Creature *critter = map_stack.get_selected_entity();
-    if( critter->capabilities().is_monster_archetype() ) {
-        return critter->get_name();
-    } else {
-        return critter->disp_name();
-    }
+    return map_stack.get_selected_entity()->stack_display_name();
 }
 
 

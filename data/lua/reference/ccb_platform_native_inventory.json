@@ -1109,7 +1109,7 @@
         "namespace": "global",
         "source": {
           "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-          "line": 655
+          "line": 654
         },
         "direct_roots": [
           "GameHandle"
@@ -9951,7 +9951,7 @@
       "registration_name": "GameHandle",
       "registration": {
         "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-        "line": 661,
+        "line": 660,
         "installer": "shared.install_game_handle_api",
         "namespace": "global"
       },
@@ -9995,7 +9995,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 665
+                "line": 664
               }
             ]
           },
@@ -10012,7 +10012,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 669
+                "line": 668
               }
             ]
           },
@@ -10029,7 +10029,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 663
+                "line": 662
               }
             ]
           },
@@ -10046,7 +10046,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 666
+                "line": 665
               }
             ]
           },
@@ -10185,7 +10185,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 674
+                "line": 673
               }
             ]
           },
@@ -10202,7 +10202,7 @@
             "evidence": [
               {
                 "path": "src/scripting/lua_platform/lua_platform_handle.cpp",
-                "line": 664
+                "line": 663
               }
             ]
           }

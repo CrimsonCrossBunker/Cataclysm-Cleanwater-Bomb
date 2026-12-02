@@ -533,8 +533,7 @@ bool avatar::is_ally( const Character &p ) const
     if( p.getID() == getID() ) {
         return true;
     }
-    const npc &guy = dynamic_cast<const npc &>( p );
-    return guy.is_ally( *this );
+    return p.is_ally( *this );
 }
 
 bool avatar::is_obeying( const Character &p ) const
@@ -542,8 +541,7 @@ bool avatar::is_obeying( const Character &p ) const
     if( p.getID() == getID() ) {
         return true;
     }
-    const npc &guy = dynamic_cast<const npc &>( p );
-    return guy.is_obeying( *this );
+    return p.is_obeying( *this );
 }
 
 bool avatar::cant_see( const tripoint_bub_ms &p ) const

@@ -197,7 +197,7 @@ static Character *resolve_create_manager( const game_handle &handle,
     if( manager == nullptr ) {
         return nullptr;
     }
-    if( !manager->capabilities().requires_prompts && manager->as_npc() == nullptr ) {
+    if( !manager->can_manage_basecamp() ) {
         error = game_handle_error{
             "wrong_subtype", "The camp manager must be an avatar or NPC Character"
         };

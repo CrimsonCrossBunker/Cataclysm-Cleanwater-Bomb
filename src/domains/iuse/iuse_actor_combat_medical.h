@@ -28,6 +28,7 @@ class firestarter_actor : public iuse_actor
 
         /** Tool qualities needed, e.g. "fine bolt turning 1". **/
         std::map<quality_id, int> qualities_needed;
+        const firestarter_actor *get_firestarter_actor() const override { return this; }
 
         enum class start_type : int {
             NONE,
@@ -120,6 +121,7 @@ class salvage_actor : public iuse_actor
         bool supports_owned_activation() const override {
             return true;
         }
+        const salvage_actor *get_salvage_actor() const override { return this; }
         bool valid_activation_choices( const item_activation_choices &choices ) const override;
         bool query_salvage_choices( Character &who, const item &tool,
                                     item_activation_choices &choices ) const override;
@@ -425,6 +427,7 @@ class repair_item_actor : public iuse_actor
         int tool_quality = 0;
         /** Move cost for every attempt */
         int move_cost = 0;
+        const repair_item_actor *get_repair_item_actor() const override { return this; }
 
         enum attempt_hint : int {
             AS_SUCCESS = 0,     // Success, but can retry

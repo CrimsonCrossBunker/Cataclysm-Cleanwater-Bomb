@@ -378,10 +378,10 @@ void build_construction_activity_actor::complete_construction( player_activity &
     partial_con *pc = ccb::domains::maps::partial_con_at( here,  terp );
     if( !pc ) {
         debugmsg( "No partial construction found at activity placement in complete_construction()" );
-        if( npc *guy = you.as_npc() ) {
-            guy->current_activity_id = activity_id::NULL_ID();
-            guy->revert_after_activity();
-            guy->set_moves( 0 );
+        you.clear_npc_activity_id();
+        you.revert_after_activity();
+        if( you.tracks_activity_output_items() ) {
+            you.set_moves( 0 );
         }
         return;
     }

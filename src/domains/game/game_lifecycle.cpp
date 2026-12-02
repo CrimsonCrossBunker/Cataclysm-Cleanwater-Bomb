@@ -372,9 +372,10 @@ bool game::is_game_over()
 
     if( sim_world().uquit == QUIT_DIED || sim_world().uquit == QUIT_WATCH ) {
         Creature *player_killer = sim_world().u.get_killer();
-        if( const Character *killer_ch = player_killer != nullptr ? player_killer->as_character() : nullptr ) {
+        if( const std::optional<int> killer_id = player_killer != nullptr ?
+            player_killer->character_stable_id() : std::nullopt ) {
             events().send<event_type::character_kills_character>(
-                killer_ch->getID(), sim_world().u.getID(), sim_world().u.get_name(), "" );
+                character_id( *killer_id ), sim_world().u.getID(), sim_world().u.get_name(), "" );
         }
         events().send<event_type::character_dies>( sim_world().u.getID() );
         events().send<event_type::avatar_dies>();

@@ -451,13 +451,14 @@ void handle_remote_melee( remote_player_session &recipient, npc *remote, const J
                                target && target == mp_session().replication.entity_ids.find_monster(
                                    static_cast<uint32_t>( monster_id ), tracker );
         } else if( !player.empty() ) {
-            const Character *target_ch = target != nullptr ? target->as_character() : nullptr;
-            identity_matches = target_ch != nullptr &&
-                               partner_identity( target_ch->getID() ).str() == player;
+            const std::optional<int> target_id = target != nullptr ? target->character_stable_id() : std::nullopt;
+            identity_matches = target_id.has_value() &&
+                               partner_identity( character_id( *target_id ) ).str() == player;
         } else if( npc_id >= 0 ) {
-            const npc *target_npc = target != nullptr ? target->as_npc() : nullptr;
-            identity_matches = target_npc != nullptr &&
-                               target_npc->getID().get_value() == npc_id;
+            identity_matches = target != nullptr &&
+                               target->can_converse_with_player() &&
+                               target->has_multi_part_anatomy() &&
+                               target->character_stable_id() == npc_id;
         } else {
             identity_matches = intent.action == melee_action::reach;
         }

@@ -184,6 +184,12 @@ bool teleport::teleport_creature( Creature &critter, int min_distance, int max_d
     return teleport_to_point( critter, new_pos, safe, add_teleglow );
 }
 
+bool Character::has_dimensional_anchor() const
+{
+    return worn_with_flag( json_flag_DIMENSIONAL_ANCHOR ) ||
+           has_effect_with_flag( json_flag_DIMENSIONAL_ANCHOR );
+}
+
 namespace
 {
 
@@ -277,10 +283,8 @@ bool resolve_telefrag_collisions( Creature &critter, Character *p, map &here,
             return false;
         }
         // If the thing that was going to be teleported into has a dimensional anchor, abort.
-        if( Character *poor_char = poor_soul->as_character(); poor_char != nullptr &&
-            ( poor_char->worn_with_flag( json_flag_DIMENSIONAL_ANCHOR ) ||
-              poor_char->has_effect_with_flag( json_flag_DIMENSIONAL_ANCHOR ) ) ) {
-            poor_char->add_msg_if_player( m_warning, _( "You feel disjointed." ) );
+        if( poor_soul->has_dimensional_anchor() ) {
+            poor_soul->add_msg_if_player( m_warning, _( "You feel disjointed." ) );
             return false;
         }
         if( force ) {

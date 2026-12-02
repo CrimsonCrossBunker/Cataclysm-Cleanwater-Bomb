@@ -891,6 +891,55 @@ class npc : public Character
         const npc *as_npc() const override {
             return this;
         }
+        bool has_autonomous_ai() const;
+        std::string_view script_actor_kind() const override { return "npc"; }
+        bool can_converse_with_player() const override { return true; }
+        bool yields_stairs_passage() const override;
+        bool matches_gun_targeting_mask( bool, bool npcs, bool ) const override { return npcs; }
+        bool counts_for_kill_morale() const override { return hit_by_player; }
+        bool was_hit_by_player() const override { return hit_by_player; }
+        bool ignores_projectile_attacker( const Creature &attacker ) const override;
+        float threat_difficulty_rating() const override;
+        void report_multi_projectile_hit( int count, const std::string &proj_name, const std::string &dam_desc ) const override;
+        void on_gate_hit_message( const std::string &door_name ) const override;
+        std::string describe_stairs_blocker() const override;
+        bool blocks_player_automove_npc() const override { return true; }
+        Attitude attitude_perceived_by( const Character &observer ) const override;
+        bool simulates_stamina_and_cardio() const override;
+        bool respects_npc_needs_option() const override;
+        bool tracks_activity_output_items() const override;
+        bool uses_zone_npc_rules() const override;
+        bool rejects_marloss_food() const override;
+        bool allows_ai_molotov_fire_source() const override;
+        bool uses_npc_chargen_tables() const override { return true; }
+        void finalize_random_npc_setup() override;
+        bool counts_as_npc_for_missions() const override;
+        bool uses_npc_activity_catchup() const override;
+        bool allows_unwitnessed_vehicle_theft() const override;
+        bool triggers_grab_theft_prompt() const override;
+        bool allows_local_disassembly_prep() const override;
+        bool can_manage_basecamp() const override { return true; }
+        void on_sleep_activity_reset() override;
+        void complain_if_autonomous( const std::string &issue, const time_duration &dur, const std::string &snippet, bool force = false ) override;
+        void mark_hit_by_player_if_not_hostile() override;
+        void on_camp_mutiny() override;
+        void say_line( const std::string &line ) const override;
+        void clear_npc_activity_id() override;
+        std::string display_name_and_activity() const override;
+        bool is_player_ally_character() const override;
+        const faction_price_rule *find_trade_price_rules( const item &it, const Character *customer = nullptr ) const override;
+        bool is_npc_dead_state() const override;
+        std::string get_zeus_faction_id() const override;
+        bool has_npc_class_title() const override;
+        bool can_provide_npc_trade_services() const override { return true; }
+        std::string_view trade_party_kind() const override { return "npc"; }
+        bool is_guaranteed_hostile_npc() const override { return guaranteed_hostile(); }
+        void suppress_corpse_and_death_message() override;
+        uint64_t platform_identity_gen() const override;
+        bool is_in_safe_space() const override;
+        bool is_mp_player_proxy() const override;
+        bool is_harvest_self_care_goal() const override;
+        void configure_script_death_flags( std::optional<bool> remove_corpse, std::optional<bool> suppress_msg ) override;
         void load_npc_template( const string_id < npc_template > &ident );
         void npc_dismount();
         weak_ptr_fast < monster > chosen_mount;
@@ -992,13 +1041,13 @@ class npc : public Character
         int hostile_anger_level() const;
         int hostile_anger_level( character_id who ) const;
         // Called if the player attacks us
-        void make_angry();
+        void make_angry() override;
         /*
         * Angers and makes the NPC consider the creature an attacker
         * if the creature is a player and the NPC is not already hostile
         * towards the player.
         */
-        void on_attacked( const Creature &attacker, bool intentional = true );
+        void on_attacked( const Creature &attacker, bool intentional = true ) override;
         int assigned_missions_value() const;
         // State checks
         // We want to kill/mug/etc the player
@@ -1528,7 +1577,7 @@ class npc : public Character
         }
         npc_attitude get_previous_attitude();
         npc_mission get_previous_mission() const;
-        void revert_after_activity();
+        void revert_after_activity() override;
         // Craft related stuff
         void do_npc_craft( const std::optional < tripoint_bub_ms > &loc = std::nullopt,
                            const recipe_id &goto_recipe = recipe_id() );

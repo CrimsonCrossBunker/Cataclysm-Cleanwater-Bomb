@@ -634,8 +634,8 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
         return std::nullopt;
     }
 
-    npc *foe = dynamic_cast<npc *>( target );
-    if( foe != nullptr && !foe->is_enemy() ) {
+    if( target->blocks_player_automove_npc() &&
+        target->attitude_perceived_by( *p ) != Creature::Attitude::HOSTILE ) {
         const std::string prompt_msg = string_format( _( "Do you really want to shock %s?" ),
             target->disp_name() );
         const ccb::protocol::ChoiceAnswer *const shock_ans = ccb::sim::ChoiceSession::query_active(
@@ -678,9 +678,7 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
                                   target->disp_name() );
     }
 
-    if( foe != nullptr ) {
-        foe->on_attacked( *p );
-    }
+    target->on_attacked( *p );
 
     return 1;
 }

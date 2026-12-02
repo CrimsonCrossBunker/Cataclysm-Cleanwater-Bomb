@@ -25,6 +25,10 @@ class item;
 class map;
 class monster;
 class npc;
+class firestarter_actor;
+class link_up_actor;
+class repair_item_actor;
+class salvage_actor;
 struct cable_link_selection;
 struct iteminfo;
 struct item_activation_choices;
@@ -316,6 +320,10 @@ class iuse_actor
                 const tripoint_bub_ms &, const item_activation_choices & ) const;
 
         virtual void info( const item &, std::vector<iteminfo> & ) const {}
+        virtual const repair_item_actor *get_repair_item_actor() const { return nullptr; }
+        virtual const link_up_actor *get_link_up_actor() const { return nullptr; }
+        virtual const firestarter_actor *get_firestarter_actor() const { return nullptr; }
+        virtual const salvage_actor *get_salvage_actor() const { return nullptr; }
         /**
          * Returns a deep copy of this object. Example implementation:
          * \code

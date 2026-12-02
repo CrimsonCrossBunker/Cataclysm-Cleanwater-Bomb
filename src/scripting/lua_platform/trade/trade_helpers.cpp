@@ -77,13 +77,12 @@ void hash_trade_optional_int( std::uint64_t &value,
 
 void hash_trade_faction_inputs( std::uint64_t &value, const Character &party )
 {
-    const npc *entry = party.as_npc();
-    if( entry == nullptr ) {
+    if( !party.can_provide_npc_trade_services() ) {
         hash_trade_part( value, "no_faction" );
         return;
     }
-    hash_trade_part( value, entry->get_fac_id().str() );
-    const faction *entry_faction = entry->get_faction();
+    hash_trade_part( value, party.identity().fac_id.str() );
+    const faction *entry_faction = party.get_faction();
     if( entry_faction == nullptr ) {
         hash_trade_part( value, "missing_faction" );
         return;
@@ -108,8 +107,8 @@ void hash_trade_faction_inputs( std::uint64_t &value, const Character &party )
 void hash_trade_npc_inputs( std::uint64_t &value, const Character &party )
 {
     const npc *entry = party.as_npc();
-    hash_trade_part( value, entry != nullptr ? "npc" :
-                     party.capabilities().requires_prompts ? "avatar" : "character" );
+    hash_trade_part( value, party.capabilities().requires_prompts ? "avatar" :
+                     party.trade_party_kind() );
     hash_trade_integer( value, party.get_int() );
     hash_trade_integer( value, party.get_skill_level( skill_speech ) );
     if( entry != nullptr ) {
@@ -165,16 +164,14 @@ void hash_trade_item_inputs( std::uint64_t &value, const item &entry,
     hash_trade_integer( value, ccb::domains::items::price( entry,  true ) );
     hash_trade_integer( value, ccb::domains::items::price_no_contents( entry,  true ) );
     const auto hash_party_rule = [&]( const char *label, const Character &party_chr ) {
-        if( const npc *party = party_chr.as_npc() ) {
-            if( const faction_price_rule *rule = party->get_price_rules( entry ) ) {
-                hash_trade_part( value, label );
-                hash_trade_part( value, rule->itype.str() );
-                hash_trade_part( value, rule->item_group.str() );
-                hash_trade_integer( value, rule->markup );
-                hash_trade_integer( value, rule->premium );
-                hash_trade_optional_double( value, rule->fixed_adj );
-                hash_trade_optional_int( value, rule->price );
-            }
+        if( const faction_price_rule *rule = party_chr.find_trade_price_rules( entry ) ) {
+            hash_trade_part( value, label );
+            hash_trade_part( value, rule->itype.str() );
+            hash_trade_part( value, rule->item_group.str() );
+            hash_trade_integer( value, rule->markup );
+            hash_trade_integer( value, rule->premium );
+            hash_trade_optional_double( value, rule->fixed_adj );
+            hash_trade_optional_int( value, rule->price );
         }
     };
     hash_party_rule( "buyer_rule", pricing_buyer );

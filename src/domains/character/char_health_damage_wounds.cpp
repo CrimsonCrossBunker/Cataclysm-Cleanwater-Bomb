@@ -552,9 +552,7 @@ void Character::on_hurt( Creature *source, bool disturb /*= true*/ )
 
     // If we actually know the source, and the source is the player, flag the NPC as being unjustly attacked
     if( source && source == &get_player_character() ) {
-        if( npc *guy = as_npc(); guy != nullptr && !guy->guaranteed_hostile() ) {
-            guy->hit_by_player = true;
-        }
+        mark_hit_by_player_if_not_hostile();
     }
 
     if( has_trait( trait_ADRENALINE ) && !has_effect( effect_adrenaline ) &&

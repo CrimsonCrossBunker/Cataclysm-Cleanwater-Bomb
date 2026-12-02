@@ -805,3 +805,35 @@ void ccb::domains::character::set_check_encumbrance( Character &char_self,  bool
 {
     char_self.body_state().check_encumbrance = new_check;
 }
+
+std::optional<int> Character::character_stable_id() const
+{
+    const character_id id = getID();
+    return id.is_valid() ? std::optional<int>( id.get_value() ) : std::nullopt;
+}
+
+void Character::hurt_all_parts( const int dam, Creature *const source )
+{
+    hurtall( dam, source );
+}
+
+units::volume Character::get_volume() const
+{
+    return get_total_volume();
+}
+
+bool Character::wields_gun_item() const
+{
+    const item_location weapon = get_wielded_item();
+    return weapon && weapon->is_gun();
+}
+
+bool Character::is_boarded_in_vehicle() const
+{
+    return body_state_.in_vehicle;
+}
+
+bool Character::is_npc_dead_state() const
+{
+    return is_dead_state();
+}

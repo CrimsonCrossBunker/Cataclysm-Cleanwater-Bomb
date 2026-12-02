@@ -368,8 +368,8 @@ bodypart_id Creature::select_body_part( int min_hit, int max_hit, bool can_attac
                                         int hit_roll ) const
 {
     add_msg_debug( debugmode::DF_CREATURE, "hit roll = %d", hit_roll );
-    if( !capabilities().is_monster_archetype() && !can_attack_high ) {
-        can_attack_high = as_character()->is_on_ground();
+    if( !can_attack_high ) {
+        can_attack_high = is_on_ground();
     }
 
     return anatomy( get_all_body_parts() ).select_body_part( min_hit, max_hit, can_attack_high,

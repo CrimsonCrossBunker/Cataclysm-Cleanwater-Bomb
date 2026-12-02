@@ -157,16 +157,15 @@ bool dialogue_session::participants_live() const noexcept
                 if( participant.kind == "avatar" && !creature->capabilities().requires_prompts ) {
                     return false;
                 }
-                if( participant.kind == "npc" && creature->as_npc() == nullptr ) {
+                if( participant.kind == "npc" && creature->script_actor_kind() != "npc" ) {
                     return false;
                 }
-                if( participant.kind == "monster" && !creature->capabilities().is_monster_archetype() ) {
+                if( participant.kind == "monster" && !creature->monster_type_id().has_value() ) {
                     return false;
                 }
                 if( participant.stable_id ) {
-                    const Character *character = creature->as_character();
-                    if( character == nullptr ||
-                        character->getID().get_value() != *participant.stable_id ) {
+                    const std::optional<int> stable_id = creature->character_stable_id();
+                    if( !stable_id || *stable_id != *participant.stable_id ) {
                         return false;
                     }
                 }

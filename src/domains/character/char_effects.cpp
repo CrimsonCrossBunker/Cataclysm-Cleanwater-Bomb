@@ -525,9 +525,7 @@ void Character::process_effects()
     // Being stuck in tight spaces sucks. TODO: could be expanded to apply to non-vehicle conditions.
     if( will_be_cramped_in_vehicle_tile( here, pos_abs() ) ) {
         if( !has_effect( effect_narcosis ) ) {
-            if( npc *guy = as_npc() ) {
-                guy->complain_about( "cramped_vehicle", 30_minutes, "<cramped_vehicle>", false );
-            }
+            complain_if_autonomous( "cramped_vehicle", 30_minutes, "<cramped_vehicle>", false );
         }
     } else {
         remove_effect( effect_cramped_space );

@@ -246,20 +246,23 @@ target_handler::trajectory target_handler::mode_spell( Character &you, spell &ca
 }
 
 
+void monster::mark_ranged_hit_by_player()
+{
+    add_effect( effect_hit_by_player, 10_minutes );
+}
+
 void mark_ranged_target( Character &you, bool harmful )
 {
     // TODO: all of this should be moved into on-hit code
     const auto lt_ptr = you.mind().last_target.lock();
-    if( npc *const guy = dynamic_cast < npc * >( lt_ptr.get() ) ) {
-        if( harmful ) {
-            if( !guy->guaranteed_hostile() ) {
-                // TODO: get rid of this. Or combine it with effect_hit_by_player
-                guy->hit_by_player = true; // used for morale penalty
-            }
-        }
-    } else if( lt_ptr && lt_ptr->capabilities().is_monster_archetype() ) {
-        lt_ptr->add_effect( effect_hit_by_player, 10_minutes );
+    if( !lt_ptr ) {
+        return;
     }
+    if( harmful ) {
+        // TODO: get rid of this. Or combine it with effect_hit_by_player
+        lt_ptr->mark_hit_by_player_if_not_hostile();
+    }
+    lt_ptr->mark_ranged_hit_by_player();
 }
 
 

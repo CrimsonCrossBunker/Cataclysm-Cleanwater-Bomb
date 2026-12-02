@@ -240,3 +240,168 @@ void npc::on_missed_technique_attack( Character &attacker )
 {
     on_attacked( attacker );
 }
+
+bool npc::has_autonomous_ai() const
+{
+    return !has_native_player_control() && !cata_mp::is_player_proxy( *this );
+}
+
+bool npc::yields_stairs_passage() const
+{
+    return !is_enemy() && has_autonomous_ai();
+}
+
+bool npc::simulates_stamina_and_cardio() const
+{
+    return !has_autonomous_ai();
+}
+
+bool npc::respects_npc_needs_option() const
+{
+    return has_autonomous_ai();
+}
+
+bool npc::tracks_activity_output_items() const
+{
+    return has_autonomous_ai();
+}
+
+bool npc::uses_zone_npc_rules() const
+{
+    return has_autonomous_ai();
+}
+
+bool npc::rejects_marloss_food() const
+{
+    return has_autonomous_ai();
+}
+
+bool npc::allows_ai_molotov_fire_source() const
+{
+    return has_autonomous_ai();
+}
+
+void npc::finalize_random_npc_setup()
+{
+    randomize_personality();
+    generate_personality_traits();
+    initialize();
+    catchup_skills();
+}
+
+bool npc::counts_as_npc_for_missions() const
+{
+    return has_autonomous_ai();
+}
+
+bool npc::uses_npc_activity_catchup() const
+{
+    return has_autonomous_ai();
+}
+
+bool npc::allows_unwitnessed_vehicle_theft() const
+{
+    return has_autonomous_ai();
+}
+
+bool npc::triggers_grab_theft_prompt() const
+{
+    return has_autonomous_ai();
+}
+
+bool npc::allows_local_disassembly_prep() const
+{
+    return has_autonomous_ai();
+}
+
+void npc::complain_if_autonomous( const std::string &issue, const time_duration &dur,
+                                   const std::string &snippet, const bool force )
+{
+    complain_about( issue, dur, snippet, force );
+}
+
+void npc::mark_hit_by_player_if_not_hostile()
+{
+    if( !guaranteed_hostile() ) {
+        hit_by_player = true;
+    }
+}
+
+void npc::on_camp_mutiny()
+{
+    mutiny();
+}
+
+void npc::say_line( const std::string &line ) const
+{
+    say( line );
+}
+
+void npc::clear_npc_activity_id()
+{
+    current_activity_id = activity_id::NULL_ID();
+}
+
+std::string npc::display_name_and_activity() const
+{
+    return name_and_activity();
+}
+
+bool npc::is_player_ally_character() const
+{
+    return is_player_ally();
+}
+
+const faction_price_rule *npc::find_trade_price_rules( const item &it,
+        const Character *const customer ) const
+{
+    return get_price_rules( it, customer );
+}
+
+bool npc::is_npc_dead_state() const
+{
+    return is_dead();
+}
+
+std::string npc::get_zeus_faction_id() const
+{
+    return get_faction_id().str();
+}
+
+void npc::suppress_corpse_and_death_message()
+{
+    identity().death_drops = false;
+    quiet_death = true;
+}
+
+uint64_t npc::platform_identity_gen() const
+{
+    return platform_identity_generation();
+}
+
+bool npc::is_in_safe_space() const
+{
+    return is_safe();
+}
+
+bool npc::is_mp_player_proxy() const
+{
+    return cata_mp::is_player_proxy( *this );
+}
+
+bool npc::is_harvest_self_care_goal() const
+{
+    const std::string &goal = get_committed_goal();
+    return goal == "eat_food" || goal == "drink_water";
+}
+
+void npc::configure_script_death_flags( const std::optional<bool> remove_corpse,
+                                        const std::optional<bool> suppress_msg )
+{
+    if( remove_corpse ) {
+        spawn_corpse = !*remove_corpse;
+    }
+    if( suppress_msg ) {
+        quiet_death = *suppress_msg;
+    }
+}

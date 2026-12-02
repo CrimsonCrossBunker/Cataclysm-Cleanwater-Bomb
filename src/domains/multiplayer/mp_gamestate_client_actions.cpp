@@ -403,12 +403,12 @@ void client_request_melee( const tripoint_bub_ms &target, melee_action action,
                 return; // Wait for an identified host snapshot before targeting it.
             }
             out.member( "target_monster", id );
-        } else if( Character *person = victim->as_character() ) {
-            const player_id id = partner_identity( person->getID() );
+        } else if( const std::optional<int> char_id = victim->character_stable_id() ) {
+            const player_id id = partner_identity( character_id( *char_id ) );
             if( id.valid() ) {
                 out.member( "target_player", id.str() );
             } else {
-                out.member( "target_npc", person->getID().get_value() );
+                out.member( "target_npc", *char_id );
             }
         }
     }

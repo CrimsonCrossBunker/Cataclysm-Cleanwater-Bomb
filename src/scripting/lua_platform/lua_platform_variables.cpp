@@ -260,7 +260,7 @@ void install_actor_variable_writes(
         require_active_callback( has_active_callback, "services.variables.set_string_notifying" );
         const auto resolved = handle.resolve_creature( current_runtime_generation(),
                               current_world_generation() );
-        if( !resolved || !resolved.value->capabilities().is_character_archetype() ) {
+        if( !resolved || !resolved.value->has_multi_part_anatomy() ) {
             throw std::runtime_error( "services.variables.set_string_notifying requires a live Character" );
         }
         dialogue context( get_talker_for( *resolved.value ), nullptr );

@@ -113,7 +113,7 @@ static const trait_id trait_WATERSLEEP( "WATERSLEEP" );
 
 bool ccb::domains::character::needs_food( const Character &char_self )
 {
-    return !( char_self.capabilities().is_ai_controlled() && get_option<bool>( "NO_NPC_FOOD" ) );
+    return !( char_self.respects_npc_needs_option() && get_option<bool>( "NO_NPC_FOOD" ) );
 }
 
 

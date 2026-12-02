@@ -408,10 +408,10 @@ std::vector < Creature * > ccb::domains::character::get_targetable_creatures( co
             in_range = false;
         }
 #ifdef MP_ENABLED
-        const npc *critter_npc = critter.as_npc();
+        const std::optional<int> critter_char_id = critter.character_stable_id();
         bool valid_target = (&char_self) != &critter && origin != critter.pos_abs() &&
                             char_self.attitude_to( critter ) != Creature::Attitude::FRIENDLY &&
-                            !( critter_npc != nullptr && cata_mp::is_partner_npc( critter_npc->getID() ) );
+                            !( critter_char_id && cata_mp::is_partner_npc( character_id( *critter_char_id ) ) );
 #else
         bool valid_target = (&char_self) != &critter && origin != critter.pos_abs() &&
                             attitude_to( critter ) != Creature::Attitude::FRIENDLY;
@@ -484,47 +484,49 @@ std::string ccb::domains::character::short_description( const Character &char_se
 
 
 
-Creature::Attitude Character::attitude_to( const Creature &other ) const
+Creature::Attitude Creature::attitude_perceived_by( const Character & ) const
 {
-    const monster *m = dynamic_cast < const monster * >( &other );
-    if( m != nullptr ) {
-        if( m->friendly != 0 ) {
-            return Attitude::FRIENDLY;
-        }
-        switch( m->attitude( const_cast < Character * >( this ) ) ) {
-            // player probably does not want to harm them, but doesn't care much at all.
-            case MATT_FOLLOW:
-            case MATT_FPASSIVE:
-            case MATT_IGNORE:
-            case MATT_FLEE:
-                return Attitude::NEUTRAL;
-            // player does not want to harm those.
-            case MATT_FRIEND:
-                return Attitude::FRIENDLY;
-            case MATT_ATTACK:
-                return Attitude::HOSTILE;
-            case MATT_NULL:
-            case NUM_MONSTER_ATTITUDES:
-                break;
-        }
+    return Attitude::NEUTRAL;
+}
 
-        return Attitude::NEUTRAL;
-    }
-
-    const npc *p = dynamic_cast < const npc * >( &other );
-    if( p != nullptr ) {
-        if( p->is_enemy() ) {
-            return Attitude::HOSTILE;
-        } else if( p->is_player_ally() ) {
-            return Attitude::FRIENDLY;
-        } else {
-            return Attitude::NEUTRAL;
-        }
-    } else if( &other == this ) {
+Creature::Attitude monster::attitude_perceived_by( const Character &observer ) const
+{
+    if( friendly != 0 ) {
         return Attitude::FRIENDLY;
+    }
+    switch( attitude( const_cast < Character * >( &observer ) ) ) {
+        // player probably does not want to harm them, but doesn't care much at all.
+        case MATT_FOLLOW:
+        case MATT_FPASSIVE:
+        case MATT_IGNORE:
+        case MATT_FLEE:
+            return Attitude::NEUTRAL;
+        // player does not want to harm those.
+        case MATT_FRIEND:
+            return Attitude::FRIENDLY;
+        case MATT_ATTACK:
+            return Attitude::HOSTILE;
+        case MATT_NULL:
+        case NUM_MONSTER_ATTITUDES:
+            break;
     }
 
     return Attitude::NEUTRAL;
+}
+
+Creature::Attitude npc::attitude_perceived_by( const Character & ) const
+{
+    if( is_enemy() ) {
+        return Attitude::HOSTILE;
+    } else if( is_player_ally() ) {
+        return Attitude::FRIENDLY;
+    }
+    return Attitude::NEUTRAL;
+}
+
+Creature::Attitude Character::attitude_to( const Creature &other ) const
+{
+    return &other == this ? Attitude::FRIENDLY : other.attitude_perceived_by( *this );
 }
 
 npc_attitude Character::get_attitude() const

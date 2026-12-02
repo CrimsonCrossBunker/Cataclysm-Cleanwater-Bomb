@@ -218,11 +218,7 @@ void iexamine_helper::handle_harvest( Character &you, item_location source, bool
         source.pos_abs() != origin ) {
         return;
     }
-    bool self_care = false;
-    if( const npc *worker = you.as_npc() ) {
-        self_care = worker->get_committed_goal() == "eat_food" ||
-                    worker->get_committed_goal() == "drink_water";
-    }
+    const bool self_care = you.is_harvest_self_care_goal();
     if( self_care && source->is_food() &&
         ( you.get_hunger() > 0 || ccb::domains::character::has_calorie_deficit( you ) ) &&
         ccb::domains::character::will_eat( you,  *source ).success() ) {

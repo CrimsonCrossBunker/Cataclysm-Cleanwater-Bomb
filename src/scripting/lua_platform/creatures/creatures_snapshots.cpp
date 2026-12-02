@@ -111,7 +111,7 @@ static sol::table snapshot_character(
     result["id"] = character.getID().get_value();
     result["name"] = character.get_name();
     result["avatar"] = character.capabilities().requires_prompts;
-    result["npc"] = character.as_npc() != nullptr;
+    result["npc"] = character.trade_party_kind() == "npc";
     result["male"] = character.identity().male;
     result["cash"] = character.identity().cash;
     result["faction_id"] = character.get_faction_id().str();
@@ -148,10 +148,9 @@ static sol::table snapshot_character(
 
     sol::table environment = lua.create_table();
     environment["outside"] = is_creature_outside( character );
-    const npc *person = character.as_npc();
     environment["safe_space"] =
         overmap_buffer.is_safe( character.pos_abs_omt() ) &&
-        ( person == nullptr || person->is_safe() );
+        character.is_in_safe_space();
     const std::pair<int, int> climate_control = character.climate_control_strength();
     environment["climate_control_heat"] = climate_control.first;
     environment["climate_control_chill"] = climate_control.second;
@@ -160,7 +159,7 @@ static sol::table snapshot_character(
     result["temperature"] = character_temperature_state( lua, character );
 
     sol::table npc_state = lua.create_table();
-    if( person != nullptr ) {
+    if( const npc *person = character.as_npc() ) {
         npc_state["present"] = true;
         npc_state["enemy"] = person->is_enemy();
         npc_state["following"] = person->is_following();

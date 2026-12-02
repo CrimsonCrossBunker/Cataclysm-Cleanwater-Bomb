@@ -96,8 +96,8 @@ native_callback_talker snapshot_native_callback_talker( const const_talker &valu
     if( const Creature *creature = value.get_const_creature() ) {
         result.entity = native_callback_entity( creature );
         result.kind = detail::creature_kind( *creature );
-        if( const Character *character = creature->as_character() ) {
-            result.stable_id = character->getID().get_value();
+        if( const std::optional<int> stable_id = creature->character_stable_id() ) {
+            result.stable_id = *stable_id;
         }
     } else if( const item_location *location = value.get_const_item() ) {
         result.kind = "item";
@@ -245,8 +245,7 @@ bool dispatch_avatar_fatal( Character &character, const Creature *killer )
 
 bool dispatch_npc_fatal( Character &character, const Creature *killer )
 {
-    const npc *npc_value = character.as_npc();
-    if( npc_value == nullptr ) {
+    if( character.script_actor_kind() != "npc" ) {
         return false;
     }
     // npc::die() calls this at the synchronous fatal boundary before its
@@ -303,7 +302,7 @@ void dispatch_native_npc_spawn(
     // A spawn producer must prove the concrete NPC subtype and identity
     // before a safe-reference payload is published.  An invalid or already
     // dead Character is not a recoverable NPC event.
-    if( npc.as_npc() == nullptr || !npc.getID().is_valid() || npc.is_dead_state() ) {
+    if( npc.script_actor_kind() != "npc" || !npc.getID().is_valid() || npc.is_dead_state() ) {
         return;
     }
     const bool has_creature_spawn = has_native_hook( "on_creature_spawn" );

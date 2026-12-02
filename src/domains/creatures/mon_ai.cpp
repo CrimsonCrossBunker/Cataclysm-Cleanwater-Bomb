@@ -156,31 +156,30 @@ bool monster::is_fleeing( Character &u ) const
 
 Creature::Attitude monster::attitude_to( const Creature &other ) const
 {
-    const monster *m = other.as_monster();
-    const Character *p = other.as_character();
-    if( m != nullptr ) {
-        if( m == this ) {
+    if( other.monster_type_id().has_value() ) {
+        if( &other == this ) {
             return Attitude::FRIENDLY;
         }
 
-        mf_attitude faction_att = faction.obj().attitude( m->faction );
-        if( ( friendly != 0 && m->friendly != 0 ) ||
-            ( friendly == 0 && m->friendly == 0 && faction_att == MFA_FRIENDLY ) ) {
+        const bool other_friendly = other.is_friendly_monster();
+        mf_attitude faction_att = faction.obj().attitude( other.get_monster_faction() );
+        if( ( friendly != 0 && other_friendly ) ||
+            ( friendly == 0 && !other_friendly && faction_att == MFA_FRIENDLY ) ) {
             // Friendly (to player) monsters are friendly to each other
             // Unfriendly monsters go by faction attitude
             return Attitude::FRIENDLY;
             // NOLINTNEXTLINE(bugprone-branch-clone)
-        } else if( friendly == 0 && m->friendly == 0 && faction_att == MFA_HATE ) {
+        } else if( friendly == 0 && !other_friendly && faction_att == MFA_HATE ) {
             // Stuff that hates a specific faction will always attack that faction
             return Attitude::HOSTILE;
-        } else if( ( friendly == 0 && m->friendly == 0 && faction_att == MFA_NEUTRAL ) ||
+        } else if( ( friendly == 0 && !other_friendly && faction_att == MFA_NEUTRAL ) ||
                    morale < 0 || anger < 10 ) {
             // Stuff that won't attack is neutral to everything
             return Attitude::NEUTRAL;
         } else {
             return Attitude::HOSTILE;
         }
-    } else if( p != nullptr ) {
+    } else if( const Character *p = other.as_character() ) {
         switch( attitude( p ) ) {
             case MATT_FRIEND:
                 return Attitude::FRIENDLY;

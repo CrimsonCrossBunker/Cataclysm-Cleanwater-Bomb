@@ -251,6 +251,13 @@ class avatar : public Character
         faction *get_faction() const override;
         bool is_ally( const Character &p ) const override;
         bool is_obeying( const Character &p ) const override;
+        std::string_view script_actor_kind() const override { return "avatar"; }
+        bool matches_gun_targeting_mask( bool players, bool, bool ) const override { return players; }
+        void report_multi_projectile_hit( int count, const std::string &proj_name, const std::string &dam_desc ) const override;
+        void on_gate_hit_message( const std::string &door_name ) const override;
+        bool triggers_grab_theft_prompt() const override { return true; }
+        bool allows_local_disassembly_prep() const override;
+        bool can_manage_basecamp() const override { return true; }
 
         // Set in npc::talk_to_you for use in further NPC interactions
         bool dialogue_by_radio = false;

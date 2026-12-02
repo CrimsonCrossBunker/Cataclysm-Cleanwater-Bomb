@@ -238,12 +238,24 @@ const std::vector<tripoint_bub_ms> &ccb::domains::maps::trap_locations( const ma
 }
 
 
+bool Character::bypasses_ground_traps() const
+{
+    return body_state().in_vehicle || has_effect( effect_gliding );
+}
+
+void Character::notify_spotted_trap( const tripoint_bub_ms &trap_pos, const trap &tr )
+{
+    if( !ccb::domains::character::knows_trap( *this, trap_pos ) ) {
+        add_msg_if_player( _( "You've spotted a %1$s!" ), tr.name() );
+        ccb::domains::character::add_known_trap( *this, trap_pos, tr );
+    }
+}
+
 void ccb::domains::maps::creature_on_trap( const map &map_self,  Creature &c, const bool may_avoid )
 {
     // gliding or boarded in a vehicle means the player is above the trap
     // like a flying monster and can never trigger the trap.
-    const Character *const you = c.as_character();
-    if( you != nullptr && ( you->body_state().in_vehicle || you->has_effect( effect_gliding ) ) ) {
+    if( c.bypasses_ground_traps() ) {
         return;
     }
 
@@ -292,10 +304,8 @@ static void maybe_trigger_trap_impl( const map &here, const tripoint_bub_ms &tra
     }
 
     if( !tr.has_flag( json_flag_UNDODGEABLE ) && may_avoid && c.avoid_trap( trap_pos, tr ) ) {
-        Character *const pl = c.as_character();
-        if( !tr.is_always_invisible() && pl && !ccb::domains::character::knows_trap( *( pl ), trap_pos ) ) {
-            pl->add_msg_if_player( _( "You've spotted a %1$s!" ), tr.name() );
-            ccb::domains::character::add_known_trap( *( pl ), trap_pos, tr );
+        if( !tr.is_always_invisible() ) {
+            c.notify_spotted_trap( trap_pos, tr );
         }
         return;
     }

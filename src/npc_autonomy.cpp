@@ -346,12 +346,7 @@ double npc::autonomous_armor_score( const item &it ) const
     static const damage_type_id bullet( "bullet" );
     bool ranged_threat = false;
     if( const Creature *enemy = current_target() ) {
-        if( const Character *person = enemy->as_character() ) {
-            const item_location enemy_weapon = person->get_wielded_item();
-            ranged_threat = enemy_weapon && enemy_weapon->is_gun();
-        } else {
-            ranged_threat = enemy->has_flag( mon_flag_RANGED_ATTACKER );
-        }
+        ranged_threat = enemy->wields_gun_item() || enemy->has_flag( mon_flag_RANGED_ATTACKER );
     }
     double protection = 0;
     double warmth = 0;

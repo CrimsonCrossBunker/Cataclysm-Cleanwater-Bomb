@@ -104,41 +104,48 @@ static const flag_id json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
 static const skill_id skill_gun( "gun" );
 using ccb::internal::combat_split::do_aim;
 
-// Returns whether the target is currently ignoring the attacker.
-static bool target_ignores_projectile_attacker( const Creature &target, const Creature &attacker )
+bool Creature::ignores_projectile_attacker( const Creature &attacker ) const
 {
-    if( const monster *mon = target.as_monster() ) {
-        if( const Character *character_attacker = attacker.as_character() ) {
-            switch( mon->attitude( character_attacker ) ) {
-                case MATT_FRIEND:
-                case MATT_FPASSIVE:
-                case MATT_IGNORE:
-                    return true;
-                case MATT_FLEE:
-                case MATT_FOLLOW:
-                case MATT_ATTACK:
-                    return false;
-                case MATT_NULL:
-                case NUM_MONSTER_ATTITUDES:
-                    return true;
-            }
+    return attitude_to( attacker ) != Attitude::HOSTILE;
+}
+
+std::optional<bool> Character::monster_ignores_this_attacker( const monster &mon ) const
+{
+    switch( mon.attitude( this ) ) {
+        case MATT_FRIEND:
+        case MATT_FPASSIVE:
+        case MATT_IGNORE:
+            return true;
+        case MATT_FLEE:
+        case MATT_FOLLOW:
+        case MATT_ATTACK:
+            return false;
+        case MATT_NULL:
+        case NUM_MONSTER_ATTITUDES:
+            return true;
+    }
+    return true;
+}
+
+bool monster::ignores_projectile_attacker( const Creature &attacker ) const
+{
+    return attacker.monster_ignores_this_attacker( *this ).value_or(
+               Creature::ignores_projectile_attacker( attacker ) );
+}
+
+bool npc::ignores_projectile_attacker( const Creature &attacker ) const
+{
+    if( attacker.capabilities().requires_prompts ) {
+        switch( get_attitude() ) {
+            case NPCATT_KILL:
+            case NPCATT_FLEE:
+            case NPCATT_FLEE_TEMP:
+                return false;
+            default:
+                return true;
         }
     }
-
-    if( const npc *target_npc = target.as_npc() ) {
-        if( attacker.capabilities().requires_prompts ) {
-            switch( target_npc->get_attitude() ) {
-                case NPCATT_KILL:
-                case NPCATT_FLEE:
-                case NPCATT_FLEE_TEMP:
-                    return false;
-                default:
-                    return true;
-            }
-        }
-    }
-
-    return target.attitude_to( attacker ) != Creature::Attitude::HOSTILE;
+    return Creature::ignores_projectile_attacker( attacker );
 }
 
 double projectile_target_mobility_weight( const Creature &target, const map &here,
@@ -154,7 +161,7 @@ double projectile_target_mobility_weight( const Creature &target, const map &her
 
     if( attacker != nullptr && target.sees( here, *attacker ) ) {
         double awareness_weight = 0.25;
-        if( target_ignores_projectile_attacker( target, *attacker ) ) {
+        if( target.ignores_projectile_attacker( *attacker ) ) {
             awareness_weight *= 0.5;
         }
         target_weight += awareness_weight;
@@ -193,17 +200,19 @@ double occupied_tile_fraction( creature_size target_size )
     return 0.5;
 }
 
+double Character::ranged_stance_factor() const
+{
+    if( is_crouching() || ( has_effect( effect_quadruped_full ) && is_running() ) ) {
+        return 0.6;
+    } else if( is_prone() ) {
+        return 0.25;
+    }
+    return 1.0;
+}
+
 double Creature::ranged_target_size() const
 {
-    double stance_factor = 1.0;
-    if( const Character *character = this->as_character() ) {
-        if( character->is_crouching() || ( character->has_effect( effect_quadruped_full ) &&
-                                           character->is_running() ) ) {
-            stance_factor = 0.6;
-        } else if( character->is_prone() ) {
-            stance_factor = 0.25;
-        }
-    }
+    const double stance_factor = ranged_stance_factor();
     if( has_flag( mon_flag_HARDTOSHOOT ) ) {
         switch( get_size() ) {
             case creature_size::tiny:

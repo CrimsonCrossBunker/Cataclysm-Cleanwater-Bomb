@@ -260,17 +260,22 @@ bodypart_id anatomy::select_body_part( int min_hit, int max_hit, bool can_attack
     return *ret;
 }
 
+float Character::limb_block_score( const bodypart_id &bp ) const
+{
+    float block_score = get_part( bp )->get_limb_score( *this, limb_score_block );
+    // Weigh shielded bodyparts higher
+    block_score *= worn_with_flag( flag_BLOCK_WHILE_WORN, bp ) ? 5 : 1;
+    return block_score;
+}
+
 bodypart_id anatomy::select_blocking_part( const Creature *blocker, bool arm, bool leg,
         bool nonstandard ) const
 {
     weighted_float_list<bodypart_id> block_scores;
     for( const bodypart_id &bp : cached_bps ) {
-        float block_score = bp->get_limb_score( limb_score_block );
-        if( const Character *u = dynamic_cast<const Character *>( blocker ) ) {
-            block_score = u->get_part( bp )->get_limb_score( *blocker, limb_score_block );
-            // Weigh shielded bodyparts higher
-            block_score *= u->worn_with_flag( flag_BLOCK_WHILE_WORN, bp ) ? 5 : 1;
-        }
+        const float block_score = blocker != nullptr && blocker->has_multi_part_anatomy()
+                                  ? blocker->limb_block_score( bp )
+                                  : bp->get_limb_score( limb_score_block );
 
         // Filter out nonblocking / broken limbs
         if( block_score == 0 ) {

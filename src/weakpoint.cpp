@@ -387,6 +387,45 @@ weakpoint_attack::type_of_melee_attack( const damage_instance &damage )
     return attack_type::NONE;
 }
 
+float Character::weakpoint_attack_skill( const weakpoint_attack &atk ) const
+{
+    switch( atk.type ) {
+        case weakpoint_attack::attack_type::MELEE_BASH:
+        case weakpoint_attack::attack_type::MELEE_STAB:
+            return ccb::domains::character::melee_weakpoint_skill( *this, *atk.weapon );
+        case weakpoint_attack::attack_type::MELEE_CUT:
+            // Skill with cutting weapons improves the chance to hit weak points.
+            return ccb::domains::character::melee_weakpoint_skill( *this, *atk.weapon ) +
+                   0.1f * get_skill_level( damage_cut->skill );
+        case weakpoint_attack::attack_type::PROJECTILE:
+            return atk.is_thrown
+                   ? ccb::domains::character::throw_weakpoint_skill( *this )
+                   : ccb::domains::character::ranged_weakpoint_skill( *this, *atk.weapon );
+        default:
+            return 0.0f;
+    }
+}
+
+float monster::weakpoint_attack_skill( const weakpoint_attack & ) const
+{
+    return weakpoint_skill();
+}
+
+float Character::character_family_modifier( const weakpoint_families &fams ) const
+{
+    return fams.modifier( *this );
+}
+
+float monster::weakpoint_family_proficiency( const Creature &attacker ) const
+{
+    return attacker.character_family_modifier( type->families );
+}
+
+double Character::modify_weakpoint_coverage( const double base ) const
+{
+    return enchantment_cache->modify_value( enchant_vals::mod::WEAKPOINT_ACCURACY, base );
+}
+
 void weakpoint_attack::compute_wp_skill()
 {
     // Check if there's no source.
@@ -395,38 +434,11 @@ void weakpoint_attack::compute_wp_skill()
         return;
     }
     // Compute the base attacker skill.
-    float attacker_skill = 0.0f;
-    const monster *mon_att = source->as_monster();
-    const Character *chr_att = source->as_character();
-    if( mon_att != nullptr ) {
-        attacker_skill = mon_att->weakpoint_skill();
-    } else if( chr_att != nullptr ) {
-        switch( type ) {
-            case attack_type::MELEE_BASH:
-            case attack_type::MELEE_STAB:
-                attacker_skill = ccb::domains::character::melee_weakpoint_skill( *(chr_att),  *weapon );
-                break;
-            case attack_type::MELEE_CUT:
-                // Skill with cutting weapons improves the chance to hit weak points.
-                attacker_skill = ccb::domains::character::melee_weakpoint_skill( *(chr_att),  *weapon ) +
-                                 0.1f * chr_att->get_skill_level( damage_cut->skill );
-                break;
-            case attack_type::PROJECTILE:
-                attacker_skill = is_thrown
-                                 ? ccb::domains::character::throw_weakpoint_skill( *(chr_att) )
-                                 : ccb::domains::character::ranged_weakpoint_skill( *(chr_att),  *weapon );
-                break;
-            default:
-                attacker_skill = 0.0f;
-                break;
-        }
-    }
+    const float attacker_skill = source->weakpoint_attack_skill( *this );
     // Compute the proficiency skill.
-    float proficiency_skill = 0.0f;
-    const monster *mon_tar = target->as_monster();
-    if( chr_att != nullptr && mon_tar != nullptr ) {
-        proficiency_skill = mon_tar->type->families.modifier( *chr_att );
-    }
+    const float proficiency_skill = target != nullptr
+                                    ? target->weakpoint_family_proficiency( *source )
+                                    : 0.0f;
     // Combine attacker skill and proficiency boni.
     wp_skill = attacker_skill + proficiency_skill;
 }
@@ -565,13 +577,9 @@ float weakpoint::hit_chance( const weakpoint_attack &attack ) const
         // exceeding the difficulty.
         diff = attack.wp_skill - difficulty.of( attack );
         difficulty_mult = 0.5f * ( 1.0f + erf( diff / ( 2.0f * sqrt( 2.0f ) ) ) );
-        if( const Character *source_ch = attack.source != nullptr ?
-                                         attack.source->as_character() : nullptr ) {
-            final_coverage = source_ch->enchantment_cache->modify_value(
-                                 enchant_vals::mod::WEAKPOINT_ACCURACY, coverage );
-        } else {
-            final_coverage = coverage;
-        }
+        final_coverage = attack.source != nullptr
+                         ? attack.source->modify_weakpoint_coverage( coverage )
+                         : coverage;
     } else {
         // Use erfc if the wp does not benefit the attacker.
         diff = attack.wp_skill - std::max( difficulty.of( attack ) + 10.0f, 10.0f );

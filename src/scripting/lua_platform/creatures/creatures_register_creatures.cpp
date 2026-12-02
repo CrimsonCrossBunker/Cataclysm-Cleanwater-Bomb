@@ -41,10 +41,7 @@ void register_creatures_query_functions(
             return make_game_error_result( state, *resolved.error );
         }
         const Creature &creature = *resolved.value;
-        const Character *const character = creature.as_character();
-        const monster *const mon = creature.as_monster();
-        const units::volume volume = character ? character->get_total_volume() :
-                                     mon ? mon->get_volume() : 0_ml;
+        const units::volume volume = creature.get_volume();
         return make_game_value_result(
                    state, sol::make_object( state, units::to_milliliter( volume ) ) );
     } );

@@ -209,8 +209,8 @@ struct use_context_data {
             return {};
         }
         const tripoint_abs_ms absolute = character->pos_abs();
-        const std::string scope = character->capabilities().requires_prompts ? "avatar" :
-                                  character->as_npc() != nullptr ? "npc" : "character";
+        const std::string scope( character->capabilities().requires_prompts ? "avatar" :
+                                 character->trade_party_kind() );
         return cata::lua_platform::game_handle::from_creature( *character, {
             scope, character->getID().get_value(),
             absolute.x(), absolute.y(), absolute.z(), {}
@@ -363,8 +363,8 @@ struct computer_access_context {
     cata::lua_platform::game_handle character_handle() const {
         Character &character = require_character();
         const tripoint_abs_ms absolute = character.pos_abs();
-        const char *subtype = character.capabilities().requires_prompts ? "avatar" :
-                              character.as_npc() != nullptr ? "npc" : "character";
+        const std::string subtype( character.capabilities().requires_prompts ? "avatar" :
+                                   character.trade_party_kind() );
         return cata::lua_platform::game_handle::from_creature( character, {
             subtype, character.getID().get_value(),
             absolute.x(), absolute.y(), absolute.z(), {}

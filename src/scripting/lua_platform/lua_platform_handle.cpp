@@ -199,9 +199,8 @@ std::optional<game_handle_error> game_handle::validation_error(
                 return dead_error( kind_ );
             }
             if( avatar_stable_id_ ) {
-                const Character *character = creature_->as_character();
-                if( character == nullptr || !character->capabilities().requires_prompts ||
-                    character->getID().get_value() != *avatar_stable_id_ ) {
+                if( !creature_->capabilities().requires_prompts ||
+                    creature_->character_stable_id().value_or( -1 ) != *avatar_stable_id_ ) {
                     return game_handle_error{
                         "stale_avatar_identity",
                         "GameHandle avatar identity changed after control transfer"

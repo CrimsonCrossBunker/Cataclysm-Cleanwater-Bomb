@@ -340,7 +340,7 @@ static sol::table spawn_monster_population(
             g->spawn_hallucination( point, type, lifespan() ) ) {
             if( Creature *critter = get_creature_tracker().creature_at( point ) ) {
                 if( options.friendly ) {
-                    critter->as_monster()->friendly = -1;
+                    critter->make_friendly_to_player( -1 );
                 }
                 ++spawned;
                 if( get_avatar().sees( *here, *critter ) ) {
@@ -394,7 +394,7 @@ static bool spawn_hostile_hallucination(
     const avatar &observer = get_avatar();
     const tripoint_bub_ms origin = observer.pos_bub();
     const std::vector<Creature *> candidates = g->get_creatures_if( [&]( const Creature & candidate ) {
-        return candidate.capabilities().is_monster_archetype() && candidate.pos_bub() != origin &&
+        return candidate.monster_type_id().has_value() && candidate.pos_bub() != origin &&
                std::round( rl_dist_exact( origin, candidate.pos_bub() ) ) <= target_range &&
                observer.attitude_to( candidate ) == Creature::Attitude::HOSTILE;
     } );
@@ -402,7 +402,7 @@ static bool spawn_hostile_hallucination(
         return false;
     }
     const int choice = candidates.size() == 1 ? 0 : rng( 0, candidates.size() - 1 );
-    const mtype_id type = candidates[choice]->as_monster()->type->id;
+    const mtype_id type = *candidates[choice]->monster_type_id();
     const std::optional<time_duration> lifespan = duration == 0_turns ?
         std::nullopt : std::optional<time_duration>( duration );
     tripoint_bub_ms point;

@@ -94,11 +94,10 @@ static bool has_combat_action_window( const npc &who, const npc_short_term_cache
             return false;
         }
         const tripoint_bub_ms enemy_pos = enemy.pos_bub( here );
-        if( const monster *mon = enemy.as_monster() ) {
-            if( mon->has_flag( mon_flag_RANGED_ATTACKER ) && here.sees( enemy_pos, here_pos, -1 ) ) {
-                return false;
-            }
-        } else if( const Character *shooter = enemy.as_character() ) {
+        if( enemy.has_flag( mon_flag_RANGED_ATTACKER ) && here.sees( enemy_pos, here_pos, -1 ) ) {
+            return false;
+        }
+        if( const Character *shooter = enemy.as_character() ) {
             const item_location gun = shooter->get_wielded_item();
             if( gun && gun->is_gun() && ccb::domains::items::ammo_sufficient( *(gun),  shooter ) &&
                 here.sees( enemy_pos, here_pos, ccb::domains::items::gun_range( *(gun),  shooter ) ) ) {

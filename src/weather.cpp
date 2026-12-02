@@ -533,6 +533,13 @@ static void apply_weather_to_player( map &terrain, const weather_type_id &w, Cha
     apply_glare( w, target );
 }
 
+void Character::apply_weather_turn( map &here, const weather_type_id &w )
+{
+    if( capabilities().requires_prompts || g->player_controls().is_claimed( *this ) ) {
+        apply_weather_to_player( here, w, *this );
+    }
+}
+
 void handle_weather_effects( const weather_type_id &w )
 {
     map &here = get_map();
@@ -551,10 +558,7 @@ void handle_weather_effects( const weather_type_id &w )
                 continue;
             }
             const swap_map context( *terrain );
-            if( Character *player = actor.as_character();
-                player && ( player->capabilities().requires_prompts || g->player_controls().is_claimed( *player ) ) ) {
-                apply_weather_to_player( *terrain, w, *player );
-            }
+            actor.apply_weather_turn( *terrain, w );
             ccb::domains::maps::maybe_apply_field_effect( *(terrain),  w->passive_effect, actor );
         }
         get_weather().lightning_active = false;

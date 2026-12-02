@@ -400,7 +400,7 @@ requirement_check_result multi_zone_activity_actor::check_requirements( Characte
         std::vector<tripoint_bub_ms> loot_zone_spots;
         std::vector<tripoint_bub_ms> combined_spots;
         for( const tripoint_bub_ms &elem : mgr.get_point_set_loot(
-                 you.pos_abs(), MAX_VIEW_DISTANCE, you.capabilities().is_ai_controlled(), fac_id,
+                 you.pos_abs(), MAX_VIEW_DISTANCE, you.uses_zone_npc_rules(), fac_id,
                  &query ) ) {
             loot_zone_spots.emplace_back( elem );
             combined_spots.emplace_back( elem );
@@ -622,12 +622,9 @@ void migration_cancel_activity_actor::do_turn( player_activity &act, Character &
     revert( act, who );
 
     // Ensure that neither avatars nor npcs end up in an invalid state
-    if( npc *npc_who = who.as_npc() ) {
-        npc_who->revert_after_activity();
-    } else {
-        ccb::domains::character::clear_destination( who );
-        who.mind().backlog.clear();
-    }
+    who.revert_after_activity();
+    ccb::domains::character::clear_destination( who );
+    who.mind().backlog.clear();
 }
 
 void migration_cancel_activity_actor::revert( player_activity &, Character &who )

@@ -365,45 +365,32 @@ void test_actor_capabilities()
 
     const ActorCapabilities human = ActorCapabilities::for_humanoid_character();
     assert( human.archetype == ActorArchetype::character );
-    assert( human.is_character_archetype() );
-    assert( !human.is_monster_archetype() );
     assert( human.controllable_by_player );
-    assert( !human.is_ai_controlled() );
     assert( human.requires_prompts );
     assert( human.opens_doors && human.uses_items && human.wears_equipment );
 
     const ActorCapabilities remote = ActorCapabilities::for_remote_player();
     assert( remote.archetype == ActorArchetype::character );
-    assert( remote.is_character_archetype() );
-    assert( !remote.is_monster_archetype() );
     assert( remote.controllable_by_player );
-    assert( !remote.is_ai_controlled() );
     assert( !remote.requires_prompts );
     assert( remote != human );
 
     const ActorCapabilities npc_caps = ActorCapabilities::for_autonomous_npc();
     assert( npc_caps.archetype == ActorArchetype::character );
-    assert( npc_caps.is_character_archetype() );
-    assert( !npc_caps.is_monster_archetype() );
     assert( !npc_caps.controllable_by_player );
-    assert( npc_caps.is_ai_controlled() );
     assert( !npc_caps.requires_prompts );
     assert( npc_caps.opens_doors && npc_caps.uses_items );
     assert( npc_caps != remote );
 
     const ActorCapabilities mon = ActorCapabilities::for_monster( true, false, true, true, false );
     assert( mon.archetype == ActorArchetype::monster );
-    assert( !mon.is_character_archetype() );
-    assert( mon.is_monster_archetype() );
-    assert( mon.is_ai_controlled() );
+    assert( !mon.controllable_by_player );
     assert( !mon.requires_prompts );
     assert( mon.opens_doors && !mon.climbs_stairs && mon.swims && mon.can_bash && !mon.flies );
 
     const ActorCapabilities obs = ActorCapabilities::for_observer();
     assert( obs.archetype == ActorArchetype::observer );
-    assert( !obs.is_character_archetype() );
-    assert( !obs.is_monster_archetype() );
-    assert( !obs.is_ai_controlled() );
+    assert( obs.controllable_by_player );
     assert( !obs.requires_prompts );
 }
 

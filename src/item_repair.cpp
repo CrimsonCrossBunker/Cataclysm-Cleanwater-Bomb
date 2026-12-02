@@ -297,7 +297,8 @@ std::vector<tool_option> tools_for( Character &you, const item_location &target 
             continue;
         }
         for( const auto &[method, use] : tool->type->use_methods ) {
-            const repair_item_actor *actor = dynamic_cast<const repair_item_actor *>( use.get_actor_ptr() );
+            const iuse_actor *raw_actor = use.get_actor_ptr();
+            const repair_item_actor *actor = raw_actor ? raw_actor->get_repair_item_actor() : nullptr;
             if( actor && actor->can_repair_target( you, *target, false, false ) ) {
                 const bool available = actor->can_use_tool( you, *tool, false ) &&
                                        actor->can_repair_target( you, *target, false, true );
@@ -314,8 +315,8 @@ bool start( Character &you, const item_location &target, const tool_option &opti
         return false;
     }
     const use_function *use = option.tool->get_use( option.method );
-    const repair_item_actor *actor = use ? dynamic_cast<const repair_item_actor *>(
-                                         use->get_actor_ptr() ) : nullptr;
+    const iuse_actor *raw_actor = use ? use->get_actor_ptr() : nullptr;
+    const repair_item_actor *actor = raw_actor ? raw_actor->get_repair_item_actor() : nullptr;
     if( !actor || target->damage() <= target->degradation() ||
         !actor->can_use_tool( you, *option.tool, true ) ||
         !actor->can_repair_target( you, *target, true, true ) ) {

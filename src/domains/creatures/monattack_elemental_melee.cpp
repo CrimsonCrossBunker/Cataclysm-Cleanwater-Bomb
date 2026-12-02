@@ -431,11 +431,10 @@ bool mattack::resurrect( monster *z )
             z->remove_effect( effect_raising );
         }
         const bool allies = g->get_creature_if( [&]( const Creature & critter ) {
-            const monster *const zed = dynamic_cast<const monster *>( &critter );
-            return zed && zed != z && zed->type->has_flag( mon_flag_REVIVES ) &&
-                   zed->type->in_species( species_ZOMBIE ) &&
-                   z->attitude_to( *zed ) == Creature::Attitude::FRIENDLY &&
-                   ccb::internal::mon_split::within_target_range( z, zed, 10 );
+            return &critter != z && critter.has_flag( mon_flag_REVIVES ) &&
+                   critter.in_species( species_ZOMBIE ) &&
+                   z->attitude_to( critter ) == Creature::Attitude::FRIENDLY &&
+                   ccb::internal::mon_split::within_target_range( z, &critter, 10 );
         } );
         z->anger = allies ? 5 : 100;
         return false;

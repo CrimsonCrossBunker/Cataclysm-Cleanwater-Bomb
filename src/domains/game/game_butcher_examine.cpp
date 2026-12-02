@@ -290,8 +290,9 @@ butcher_tile_candidates collect_butcher_candidates(
     if( !salvage_tools.empty() ) {
         item *usable = ccb::domains::items::get_usable_item( *salvage_tools.front(), salvage_string );
         out.salvage_source = locate_cutting_tool( u, *usable );
-        out.salvage_iuse = dynamic_cast<const salvage_actor *>(
-                               usable->get_use( salvage_string )->get_actor_ptr() );
+        const use_function *salvage_use = usable->get_use( salvage_string );
+        const iuse_actor *salvage_raw = salvage_use ? salvage_use->get_actor_ptr() : nullptr;
+        out.salvage_iuse = salvage_raw ? salvage_raw->get_salvage_actor() : nullptr;
     }
 
     out.corpses.reserve( items.size() );

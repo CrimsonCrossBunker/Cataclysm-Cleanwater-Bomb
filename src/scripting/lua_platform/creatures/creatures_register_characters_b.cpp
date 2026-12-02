@@ -293,9 +293,7 @@ void register_character_query_services(
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
-        const npc *npc_char = character->as_npc();
-        const bool safe = npc_char != nullptr ?
-                          npc_char->is_safe() : true;
+        const bool safe = character->is_in_safe_space();
         return make_game_value_result(
                    state, sol::make_object( state, safe ) );
     } );

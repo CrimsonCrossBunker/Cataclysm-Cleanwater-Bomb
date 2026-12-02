@@ -51,8 +51,7 @@ bool nearby_character_attitude_matches(
                 return true;
             }
             if( observer.capabilities().requires_prompts ) {
-                const npc *candidate_npc = candidate.as_npc();
-                return candidate_npc != nullptr && candidate_npc->guaranteed_hostile();
+                return candidate.is_guaranteed_hostile_npc();
             }
             return false;
     }

@@ -260,10 +260,8 @@ void ccb::domains::character::apply_murder_penalties( Character &char_self,  Cre
         add_msg( _( "A cold shock of guilt washes over you." ) );
         player_character.add_morale( morale_killer_has_killed, -15, 0, 1_days, 1_hours );
     }
-    const npc *victim_npc = victim->as_npc();
-    if( victim->capabilities().is_monster_archetype() ||
-        ( victim_npc != nullptr && victim_npc->hit_by_player ) ) {
-        if( victim_npc != nullptr && victim_npc->hit_by_player ) {
+    if( victim->counts_for_kill_morale() ) {
+        if( victim->was_hit_by_player() ) {
             ccb::domains::character::record_mental_metric_guilt_kill( player_character );
         }
         int morale_effect = -90;

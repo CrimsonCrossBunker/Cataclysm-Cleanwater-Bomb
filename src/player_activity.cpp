@@ -301,7 +301,7 @@ void advance_activity_moves( player_activity &act, Character &you )
         // Allow them to fast-forward time-based activities proportionally.
         const int base_progress = 100;
         // A remote player's NPC body follows the same clock as the avatar.
-        const bool npc_catchup = you.capabilities().is_ai_controlled();
+        const bool npc_catchup = you.uses_npc_activity_catchup();
         const int npc_bonus = npc_catchup ? std::max( 0, you.get_moves() - base_progress ) : 0;
         const int progress = base_progress + npc_bonus;
         if( act.moves_left >= progress ) {
@@ -747,3 +747,8 @@ bool resume_for_multi_activities( Character &you )
 }
 
 } // namespace activity_helpers
+
+bool avatar::allows_local_disassembly_prep() const
+{
+    return !cata_mp::is_client_mode();
+}

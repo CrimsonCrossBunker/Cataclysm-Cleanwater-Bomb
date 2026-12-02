@@ -387,18 +387,35 @@ bool doors::open_immediately( map &here, Character &who, const tripoint_bub_ms &
     return true;
 }
 
+std::string Creature::blocking_gate_message() const
+{
+    if( capabilities().requires_prompts ) {
+        return _( "There's some buffoon in the way!" );
+    }
+    return string_format( _( "%s is in the way!" ), disp_name() );
+}
+
+std::string monster::blocking_gate_message() const
+{
+    // TODO: Houseflies, mosquitoes, etc shouldn't count
+    return string_format( _( "The %s is in the way!" ), get_name() );
+}
+
+void npc::on_gate_hit_message( const std::string &door_name ) const
+{
+    add_msg_if_player_sees( *this, _( "The %1$s hits the %2$s." ), door_name, get_name() );
+}
+
+void avatar::on_gate_hit_message( const std::string &door_name ) const
+{
+    add_msg( m_bad, _( "The %s hits you." ), door_name );
+}
+
 bool doors::check_mon_blocking_door( const Creature &who, const tripoint_abs_ms &p )
 {
     const Creature *const mon = get_creature_tracker().creature_at( p );
     if( mon ) {
-        if( mon->capabilities().requires_prompts ) {
-            who.add_msg_if_player( m_info, _( "There's some buffoon in the way!" ) );
-        } else if( mon->capabilities().is_monster_archetype() ) {
-            // TODO: Houseflies, mosquitoes, etc shouldn't count
-            who.add_msg_if_player( m_info, _( "The %s is in the way!" ), mon->get_name() );
-        } else {
-            who.add_msg_if_player( m_info, _( "%s is in the way!" ), mon->disp_name() );
-        }
+        who.add_msg_if_player( m_info, mon->blocking_gate_message() );
         return true;
     }
     return false;
@@ -432,11 +449,7 @@ bool doors::forced_door_closing( const tripoint_bub_ms &p,
         if( bash_dmg <= 0 ) {
             return false;
         }
-        if( npc_or_player->capabilities().is_character_archetype() && !npc_or_player->capabilities().requires_prompts && can_see ) {
-            add_msg( _( "The %1$s hits the %2$s." ), door_name, npc_or_player->get_name() );
-        } else if( npc_or_player->capabilities().requires_prompts ) {
-            add_msg( m_bad, _( "The %s hits you." ), door_name );
-        }
+        npc_or_player->on_gate_hit_message( door_name );
         if( npc_or_player->mind().activity ) {
             npc_or_player->cancel_activity();
         }

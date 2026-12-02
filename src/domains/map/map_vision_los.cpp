@@ -278,6 +278,18 @@ int ccb::domains::maps::obstacle_coverage( const map &map_self,  const tripoint_
 }
 
 
+double Character::eye_level_stance_multiplier( const map &here ) const
+{
+    if( !ccb::domains::maps::observer_standing( here, *this ) ) {
+        if( is_crouching() ) {
+            return 0.5;
+        } else if( is_prone() ) {
+            return 0.275;
+        }
+    }
+    return 1.0;
+}
+
 int ccb::domains::maps::ledge_coverage( const map &map_self,  const Creature &viewer, const tripoint_bub_ms &target_p )
 {
     tripoint_bub_ms viewer_p = ccb::domains::maps::observer_position( map_self,  viewer );
@@ -305,14 +317,7 @@ int ccb::domains::maps::ledge_coverage( const map &map_self,  const Creature &vi
             break;
     }
     // Viewer eye level crouch / prone multipliers
-    const Character *viewer_ch = viewer.as_character();
-    if( viewer_ch && !ccb::domains::maps::observer_standing( map_self,  *viewer_ch ) ) {
-        if( viewer_ch->is_crouching() ) {
-            eye_level *= 0.5;
-        } else if( viewer_ch->is_prone() ) {
-            eye_level *= 0.275;
-        }
-    }
+    eye_level *= viewer.eye_level_stance_multiplier( map_self );
     // Viewer eye level is higher when standing on furniture
     const furn_id &viewer_furn = map_self.furn( viewer_p );
     if( viewer_furn.obj().id ) {

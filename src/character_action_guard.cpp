@@ -24,8 +24,7 @@ Character *character_action_guard::get() const
     if( !who || who->getID() != identity ) {
         return nullptr;
     }
-    const npc *npc_value = who->as_npc();
-    if( !allow_dead && ( npc_value ? npc_value->is_dead() : who->is_dead_state() ) ) {
+    if( !allow_dead && who->is_npc_dead_state() ) {
         return nullptr;
     }
     if( npc_owner && ( current_npc_lifetimes() != npc_owner ||

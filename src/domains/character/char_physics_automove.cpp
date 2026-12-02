@@ -225,7 +225,7 @@ std::function < bool( const tripoint_bub_ms & ) > Character::get_path_avoid() co
 
     return [this, &here]( const tripoint_bub_ms & p ) {
         Creature *critter = get_creature_tracker().creature_at( p, true );
-        return critter && critter->capabilities().is_character_archetype() && !critter->capabilities().requires_prompts && this->sees( here, *critter );
+        return critter && critter->blocks_player_automove_npc() && this->sees( here, *critter );
     };
 }
 

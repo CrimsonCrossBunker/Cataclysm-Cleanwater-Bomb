@@ -2013,9 +2013,8 @@ public:
             default_weight ) {};
 
     std::pair<K, V> get_next( const JsonValue &val ) const {
-        if( val.is_member() ) {
-            const JsonMember &jm = dynamic_cast<const JsonMember &>( val );
-            return std::pair<K, V>( jm.name(), static_cast<V>( val.get_float() ) );
+        if( const JsonMember *jm = val.as_json_member() ) {
+            return std::pair<K, V>( jm->name(), static_cast<V>( val.get_float() ) );
         } else if( val.test_object() ) {
             JsonObject inline_pair = val.get_object();
             if( !( ( inline_pair.size() == 1 && default_weight.has_value() ) || inline_pair.size() == 2 ) ) {
@@ -2065,7 +2064,7 @@ public:
     static_assert( key_from_json_string<K>::valid, "Type K must have a known conversion from string" );
 
     std::pair<K, V> get_next( const JsonValue &jv ) const {
-        const JsonMember *jm = dynamic_cast<const JsonMember *>( &jv );
+        const JsonMember *jm = jv.as_json_member();
         if( jm == nullptr ) {
             jv.throw_error( "not part of a JsonObject" );
         }

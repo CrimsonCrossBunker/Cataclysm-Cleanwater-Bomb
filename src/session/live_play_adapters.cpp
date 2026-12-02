@@ -32,6 +32,15 @@
 #include "sim/world/world_runtime.h"
 #include "type_id.h"
 
+int Character::sum_character_part_hp() const
+{
+    int total = 0;
+    for( const bodypart_id &bp : get_all_body_parts() ) {
+        total += std::max( 0, get_part_hp_cur( bp ) );
+    }
+    return total;
+}
+
 namespace ccb::session
 {
 namespace
@@ -103,12 +112,8 @@ bool resolve_target( actor_handle actor, const world_coord &target, Character *&
 
 int total_hp( const Creature &target )
 {
-    if( const Character *ch = target.as_character() ) {
-        int total = 0;
-        for( const bodypart_id &bp : ch->get_all_body_parts() ) {
-            total += std::max( 0, ch->get_part_hp_cur( bp ) );
-        }
-        return total;
+    if( target.has_multi_part_anatomy() ) {
+        return target.sum_character_part_hp();
     }
     return std::max( 0, target.get_hp() );
 }
@@ -184,11 +189,10 @@ class live_body_adapter final : public sim::body::creature_body_iface
 void record_hit( Creature &victim, int dealt, sim::combat::attack_resolution_info &info,
                  live_body_adapter &body )
 {
-    if( monster *mon = victim.as_monster() ) {
-        mon->ensure_uid();
-        info.defender = entity_ref::from_monster( static_cast<std::uint64_t>( mon->uid().get_value() ) );
-    } else if( const Character *ch = victim.as_character(); ch && ch->getID().is_valid() ) {
-        info.defender = entity_ref::from_character( ch->getID().get_value() );
+    if( const std::optional<std::uint64_t> mon_uid = victim.ensure_monster_uid() ) {
+        info.defender = entity_ref::from_monster( *mon_uid );
+    } else if( const std::optional<int> char_id = victim.character_stable_id() ) {
+        info.defender = entity_ref::from_character( *char_id );
     }
     info.defender_pos = to_wc( victim.pos_abs() );
     const bool killed = victim.is_dead_state();
@@ -421,9 +425,8 @@ class live_combat_adapter final : public sim::combat::combat_world_iface
 
     private:
         static shared_ptr_fast<monster> pin_at_monster( Creature *c ) {
-            if( monster *m = c ? c->as_monster() : nullptr ) {
-                m->ensure_uid();
-                return get_creature_tracker().find_by_uid( m->uid().get_value() );
+            if( const std::optional<std::uint64_t> uid = c ? c->ensure_monster_uid() : std::nullopt ) {
+                return get_creature_tracker().find_by_uid( static_cast<int64_t>( *uid ) );
             }
             return nullptr;
         }

@@ -207,7 +207,8 @@ bool vehicle::handle_potential_theft( Character const &you, bool check_only, boo
                rl_dist( elem->pos_bub( here ), you.pos_bub( here ) ) < MAX_VIEW_DISTANCE &&
                elem->sees( here, you );
     } );
-    if( !has_owner() || ( witnesses.empty() && ( has_old_owner() || you.capabilities().is_ai_controlled() ) ) ) {
+    if( !has_owner() ||
+        ( witnesses.empty() && ( has_old_owner() || you.allows_unwitnessed_vehicle_theft() ) ) ) {
         if( !has_owner() ||
             // if there is a marker for having been stolen, but 15 minutes have passed, then
             // officially transfer ownership

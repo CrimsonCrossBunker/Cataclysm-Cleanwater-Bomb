@@ -238,7 +238,7 @@ fetch_required_activity_actor::requirements_map( Character &you,
         combined_spots.push_back( elem );
     }
     for( const tripoint_bub_ms &elem : mgr.get_point_set_loot(
-             you.pos_abs(), distance, you.capabilities().is_ai_controlled(),
+             you.pos_abs(), distance, you.uses_zone_npc_rules(),
              ccb::internal::crafting_split::act_item_fac_id( you ), &query ) ) {
         if( std::find( already_there_spots.begin(), already_there_spots.end(),
                        elem ) != already_there_spots.end() ) {

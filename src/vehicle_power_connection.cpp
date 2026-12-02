@@ -287,6 +287,12 @@ std::optional<appliance_connection_selection> query_appliance_connection( Charac
     return selection;
 }
 
+static const link_up_actor *link_up_actor_for( const use_function *use )
+{
+    const iuse_actor *use_actor = use ? use->get_actor_ptr() : nullptr;
+    return use_actor ? use_actor->get_link_up_actor() : nullptr;
+}
+
 bool execute_appliance_connection( Character &who, map &here,
                                    const appliance_connection_selection &selection )
 {
@@ -306,8 +312,7 @@ bool execute_appliance_connection( Character &who, map &here,
     }
     static const itype_id power_cord( "power_cord" );
     const use_function *use = power_cord->get_use( "link_up" );
-    const link_up_actor *link = use ? dynamic_cast<const link_up_actor *>( use->get_actor_ptr() ) :
-                                nullptr;
+    const link_up_actor *link = link_up_actor_for( use );
     if( !link || !link->supports_vehicle_port_link() ) {
         return false;
     }

@@ -2486,10 +2486,9 @@ std::vector < weak_ptr_fast < Creature>> target_ui::list_friendlies_in_lof()
             Creature *cr = creatures.creature_at( p, true );
             if( cr && you->sees( here, *cr ) ) {
                 Creature::Attitude a = cr->attitude_to( *this->you );
-                if(
-                    ( cr->capabilities().is_character_archetype() && !cr->capabilities().requires_prompts && a != Creature::Attitude::HOSTILE ) ||
-                    ( ( !cr->capabilities().is_character_archetype() || cr->capabilities().requires_prompts ) && a == Creature::Attitude::FRIENDLY )
-                ) {
+                const bool is_non_player_char = cr->script_actor_kind() == "npc";
+                if( ( is_non_player_char && a != Creature::Attitude::HOSTILE ) ||
+                    ( !is_non_player_char && a == Creature::Attitude::FRIENDLY ) ) {
                     ret.emplace_back( g->shared_from( *cr ) );
                 }
             }

@@ -368,15 +368,14 @@ projectile_attack_aim compute_ballistics_aim( const projectile &proj_arg, const 
     range_out = rl_dist( source, target_arg );
     Creature *target_critter = creatures.creature_at( target_arg );
     bool hard_to_hit_bypass = false;
-    const Character *target_ch = target_critter != nullptr ? target_critter->as_character() : nullptr;
 
     if( target_critter != nullptr ) {
         if( target_critter->has_flag( mon_flag_HARDTOSHOOT ) ||
-            ( target_ch != nullptr && target_ch->has_flag( json_flag_HARDTOHIT ) ) ) {
+            target_critter->is_hard_to_hit_character() ) {
             hard_to_hit_bypass = proj_arg.proj_effects.count( ammo_effect_WIDE ) ||
                                  x_in_y( proj_arg.count + proj_arg.shot_spread * 2, 1000 );
             if( hard_to_hit_bypass ) {
-                target_size_out = target_ch != nullptr ? target_critter->ranged_target_size() :
+                target_size_out = target_critter->has_multi_part_anatomy() ? target_critter->ranged_target_size() :
                                   occupied_tile_fraction( target_critter->get_size() );
                 add_msg_debug( debugmode::DF_RANGED,
                                "Shot spread or WIDE ammo effect negates HARDTOSHOOT/HARDTOHIT.  Target size %.2f",
@@ -406,7 +405,8 @@ projectile_attack_aim compute_ballistics_aim( const projectile &proj_arg, const 
     }
 
     projectile_attack_aim aim = projectile_attack_roll( shot_dispersion, range_out, target_size_out );
-    if( target_ch != nullptr && target_ch->has_flag( json_flag_HARDTOHIT ) && !hard_to_hit_bypass ) {
+    if( target_critter != nullptr && target_critter->is_hard_to_hit_character() &&
+        !hard_to_hit_bypass ) {
         projectile_attack_aim lucky_aim = projectile_attack_roll( shot_dispersion, range_out, target_size_out );
         if( ccb::sim::combat::HitRoll::apply_hard_to_hit_reroll( aim.missed_by, lucky_aim.missed_by ) >
             aim.missed_by ) {
@@ -575,8 +575,8 @@ void resolve_projectile_creature_hit( const ballistics_shot_context &ctx,
     critter.deal_projectile_attack( here, ctx.null_source ? nullptr : origin, attack,
                                     cur_missed_by, print_messages, wp_attack );
 
-    if( npc *guy = critter.as_npc() ) {
-        guy->on_attacked( *origin, tp == target_arg );
+    if( origin != nullptr ) {
+        critter.on_attacked( *origin, tp == target_arg );
     }
 
     if( attack.last_hit_critter == nullptr ) {
@@ -667,8 +667,10 @@ void publish_projectile_combat_event( const ballistics_shot_context &ctx,
     ev.commit.kind = wp_attack.is_thrown
                      ? ccb::sim::combat::CombatKind::thrown
                      : ccb::sim::combat::CombatKind::ranged;
-    if( const Character *ch = origin != nullptr ? origin->as_character() : nullptr ) {
-        ev.commit.attacker = ccb::protocol::entity_ref::from_character( ch->getID().get_value() );
+    if( origin != nullptr ) {
+        if( const std::optional<int> attacker_id = origin->character_stable_id() ) {
+            ev.commit.attacker = ccb::protocol::entity_ref::from_character( *attacker_id );
+        }
     }
     const tripoint_abs_ms src_abs = here->get_abs( source );
     const tripoint_abs_ms imp_abs = here->get_abs( tp );
@@ -915,6 +917,11 @@ void handle_projectile_bounce( dealt_projectile_attack &attack, const projectile
 }
 
 } // namespace
+
+bool Character::is_hard_to_hit_character() const
+{
+    return has_flag( json_flag_HARDTOHIT );
+}
 
 void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_arg,
                         map *here, const tripoint_bub_ms &source, const tripoint_bub_ms &target_arg,

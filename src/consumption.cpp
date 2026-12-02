@@ -1044,7 +1044,7 @@ ret_val<edible_rating> ccb::domains::character::can_eat( const Character &char_s
     if( edible || drinkable ) {
         // Consumption EOCs run too late to refuse the food without ingesting it.
         if( food.has_flag( json_flag_MARLOSS ) ) {
-            if( char_self.capabilities().is_ai_controlled() ) {
+            if( char_self.rejects_marloss_food() ) {
                 return ret_val<edible_rating>::make_failure( _( "That doesn't look edible to you." ) );
             }
             if( char_self.has_trait( trait_MARLOSS_AVOID ) ) {

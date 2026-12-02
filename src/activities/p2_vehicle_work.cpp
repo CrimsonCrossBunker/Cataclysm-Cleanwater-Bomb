@@ -248,11 +248,9 @@ void vehicle_activity_actor::finish( player_activity &act, Character &you )
     // was completely dismantled, otherwise the vehicle still exist and
     // is to be examined again.
     if( act.is_null() ) {
-        if( you.capabilities().is_ai_controlled() ) {
-            if( npc *you_as_npc = you.as_npc() ) {
-                you_as_npc->revert_after_activity();
-                you_as_npc->set_moves( 0 );
-            }
+        if( you.tracks_activity_output_items() ) {
+            you.revert_after_activity();
+            you.set_moves( 0 );
         }
         return;
     }
@@ -578,14 +576,14 @@ void complete_vehicle_remove( player_activity &act, Character &you, map &here, v
             }
         }
     }
-    if( you.capabilities().is_ai_controlled() ) {
+    if( you.tracks_activity_output_items() ) {
         for( item &it : resulting_items ) {
             activity_helpers::mark_activity_item( it, you );
         }
     }
     std::vector<item_location> locs = put_into_vehicle_or_drop_ret_locs( you,
                                       item_drop_reason::deliberate, resulting_items );
-    if( you.capabilities().is_ai_controlled() ) {
+    if( you.tracks_activity_output_items() ) {
         for( const item_location &itl : locs ) {
             you.inventory_state().may_activity_occupancy_after_end_items_loc.push_back( itl );
         }

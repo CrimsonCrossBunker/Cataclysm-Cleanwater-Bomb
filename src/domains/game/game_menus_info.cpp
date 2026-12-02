@@ -334,9 +334,7 @@ void handle_npc_menu_examine_and_combat( avatar &u, npc &who, const int choice )
         ccb::domains::character::body_window( who, _( "Limbs of: " ) + who.disp_name(), true, precise,
                                               0, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f );
     } else if( choice == npc_choice_examine_status ) {
-        const npc *who_npc = who.as_npc();
-        if( debug_mode || ( who_npc != nullptr && ( who_npc->op_of_u.trust >= 5 ||
-                                              who.is_friendly( u ) ) ) ||
+        if( debug_mode || who.op_of_u.trust >= 5 || who.is_friendly( u ) ||
             who.in_sleep_state() ) {
             ccb::sim::prompts::show_bodygraph( who, "" );
         } else {

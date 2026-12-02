@@ -475,14 +475,14 @@ void vpslot_engine::deserialize( const JsonObject &jo )
 
 void veh_ter_mod::deserialize( const JsonValue &jv )
 {
-    if( !jv.is_member() ) {
+    const JsonMember *jm = jv.as_json_member();
+    if( jm == nullptr ) {
         jv.throw_error( "Invalid format" );
     }
 
-    const JsonMember &jm = dynamic_cast<const JsonMember &>( jv );
-    JsonArray ja = jm.get_array();
+    JsonArray ja = jm->get_array();
 
-    terrain_flag = jm.name();
+    terrain_flag = jm->name();
     move_override = ja.get_int( 0 );
     move_penalty = ja.get_int( 1 );
 }

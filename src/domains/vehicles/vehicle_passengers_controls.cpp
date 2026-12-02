@@ -305,14 +305,15 @@ void vehicle::unboard_all( map &here ) const
 int vehicle::get_passenger_count( bool hostile ) const
 {
     int count = 0;
+    const Character &player_character = get_avatar();
     for( const rider_data &rd : get_riders() ) {
-        if( const npc *psg_npc = rd.psg->as_npc(); psg_npc != nullptr && psg_npc->is_enemy() == hostile ) {
+        if( rd.psg->script_actor_kind() == "npc" &&
+            ( rd.psg->attitude_perceived_by( player_character ) == Creature::Attitude::HOSTILE ) ==
+            hostile ) {
             count++;
         }
-        if( rd.psg->capabilities().is_monster_archetype() &&
-            ( rd.psg->as_monster()->attitude( &get_avatar() ) == monster_attitude::MATT_ATTACK )
-            ==
-            hostile ) {
+        if( rd.psg->monster_type_id().has_value() &&
+            rd.psg->is_hostile_monster_to( player_character ) == hostile ) {
             count++;
         }
     }

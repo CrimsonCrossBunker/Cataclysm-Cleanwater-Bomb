@@ -388,10 +388,7 @@ void ccb::domains::character::do_skill_rust( Character &char_self )
 
 static std::optional<mtype_id> monster_type_of( const Creature *c )
 {
-    if( const monster *mon = dynamic_cast<const monster *>( c ) ) {
-        return mon->type->id;
-    }
-    return std::nullopt;
+    return c ? c->monster_type_id() : std::nullopt;
 }
 
 bool ccb::domains::character::knows_creature_type( const Character &char_self,  const Creature *c )

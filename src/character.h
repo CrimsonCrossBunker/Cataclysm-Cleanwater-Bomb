@@ -81,6 +81,7 @@ class recipe;
 class recipe_subset;
 class spell;
 struct character_ui;
+struct faction_price_rule;
 enum class recipe_filter_flags : int;
 enum class steed_type : int;
 enum npc_attitude : int;
@@ -136,6 +137,72 @@ class Character : public Creature, public visitable
         Character *as_character() override { return this; }
         const Character *as_character() const override { return this; }
         bool is_npc() const override { return false; }
+        std::string_view script_actor_kind() const override { return "character"; }
+        std::optional<int> character_stable_id() const override;
+        bool has_multi_part_anatomy() const override { return true; }
+        void bind_monster_as_ally( monster &victim ) const override;
+        void hurt_all_parts( int dam, Creature *source ) override;
+        void claim_vehicle_ownership( vehicle &veh ) const override;
+        void process_in_field( map &here ) override;
+        void emit_ranged_attack_event( const Character &attacker, const itype_id &weapon_id, const itype_id &ammo_id, bool is_thrown ) const override;
+        units::volume get_volume() const override;
+        void populate_render_view( creature_render_view &view, FacingDirection facing ) const override;
+        bool wields_gun_item() const override;
+        float limb_block_score( const bodypart_id &bp ) const override;
+        std::optional<bool> monster_ignores_this_attacker( const monster &mon ) const override;
+        double ranged_stance_factor() const override;
+        void on_triggered_trap( const trap &tr, const tripoint_bub_ms &pos ) override;
+        int sum_character_part_hp() const override;
+        bool is_hard_to_hit_character() const override;
+        double modify_weakpoint_coverage( double base ) const override;
+        float weakpoint_attack_skill( const weakpoint_attack &atk ) const override;
+        float character_family_modifier( const weakpoint_families &fams ) const override;
+        bool is_swap_character_priority() const override { return true; }
+        virtual void revert_after_activity() {}
+        virtual bool simulates_stamina_and_cardio() const { return true; }
+        virtual bool respects_npc_needs_option() const { return false; }
+        virtual bool tracks_activity_output_items() const { return false; }
+        virtual bool uses_zone_npc_rules() const { return false; }
+        virtual bool rejects_marloss_food() const { return false; }
+        virtual bool allows_ai_molotov_fire_source() const { return false; }
+        virtual bool uses_npc_chargen_tables() const { return false; }
+        virtual void finalize_random_npc_setup() {}
+        virtual bool counts_as_npc_for_missions() const { return false; }
+        virtual bool uses_npc_activity_catchup() const { return false; }
+        virtual bool allows_unwitnessed_vehicle_theft() const { return false; }
+        virtual bool triggers_grab_theft_prompt() const { return false; }
+        virtual bool allows_local_disassembly_prep() const { return false; }
+        virtual bool can_manage_basecamp() const { return false; }
+        virtual void on_sleep_activity_reset() {}
+        virtual void complain_if_autonomous( const std::string &, const time_duration &, const std::string &, bool = false ) {}
+        virtual void on_camp_mutiny() {}
+        virtual void say_line( const std::string & ) const {}
+        virtual void clear_npc_activity_id() {}
+        virtual bool is_player_ally_character() const { return true; }
+        virtual const faction_price_rule *find_trade_price_rules( const item &, const Character * = nullptr ) const { return nullptr; }
+        virtual bool is_npc_dead_state() const;
+        virtual std::string get_zeus_faction_id() const { return std::string(); }
+        virtual bool has_npc_class_title() const { return false; }
+        virtual bool can_provide_npc_trade_services() const { return false; }
+        virtual std::string_view trade_party_kind() const { return "character"; }
+        double eye_level_stance_multiplier( const map &here ) const override;
+        bool bypasses_ground_traps() const override;
+        void notify_spotted_trap( const tripoint_bub_ms &trap_pos, const trap &tr ) override;
+        bool is_controlling_vehicle( const map &here, const vehicle &target ) const override;
+        bool is_boarded_in_vehicle() const override;
+        bool has_dimensional_anchor() const override;
+        void apply_weather_turn( map &here, const weather_type_id &w ) override;
+        void emit_spell_cast_event( const spell &sp ) const override;
+        bool avoids_electric_melee_shock() const override;
+        bool apply_blast_character_if_applicable( Creature *source, const tripoint_abs_ms &pt, float force ) override;
+        bool check_open_door_schizo_hallucination() const override;
+        bool allow_vehicle_door_open_theft( vehicle &veh ) const override;
+        bool is_blocking_other_player_stairs( const Character &who ) const override;
+        virtual uint64_t platform_identity_gen() const { return 0; }
+        virtual bool is_in_safe_space() const { return true; }
+        virtual bool is_mp_player_proxy() const { return false; }
+        virtual bool is_harvest_self_care_goal() const { return false; }
+        virtual void configure_script_death_flags( std::optional<bool>, std::optional<bool> ) {}
         virtual void deserialize( const JsonObject &jsobj ) = 0;
         virtual void serialize( JsonOut &jsout ) const = 0;
 
@@ -350,7 +417,7 @@ class Character : public Creature, public visitable
         float get_limb_score( const limb_score_id &score, const bp_type &bp = bp_type::num_types, int override_encumb = -1, int override_wounds = -1 ) const;
         int get_working_arm_count() const;
         int get_working_leg_count() const;
-        bool is_limb_broken( const bodypart_id &limb ) const;
+        bool is_limb_broken( const bodypart_id &limb ) const override;
         void hurtall( int dam, Creature *source, bool disturb = true );
         void on_hurt( Creature *source, bool disturb = true );
         void heal_bp( bodypart_id bp, int dam ) override;

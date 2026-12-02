@@ -173,23 +173,19 @@ bool resolve_target_creature( const world_target &target, resolved_creature &out
     if( !c || c->is_dead_state() ) {
         return fail_b( err, "No living creature at target coordinates" );
     }
-    if( monster *m = c->as_monster() ) {
-        m->ensure_uid();
-        out.keep_mon = get_creature_tracker().find_by_uid( m->uid().get_value() );
-        out.creature = out.mon = m;
-        out.handle = make_handle( entity_kind::monster, m->uid().get_value() );
-        return true;
+    if( const std::optional<std::uint64_t> mon_uid = c->ensure_monster_uid() ) {
+        out.creature = out.mon = resolve_monster( *mon_uid, out.keep_mon, err );
+        out.handle = make_handle( entity_kind::monster, static_cast<std::int64_t>( *mon_uid ) );
+        return out.creature != nullptr;
     }
-    Character *ch = c->as_character();
-    if( !ch || !ch->getID().is_valid() ) {
+    const std::optional<int> char_id = c->character_stable_id();
+    if( !char_id ) {
         return fail_b( err, "Character has invalid id" );
     }
-    if( !ch->capabilities().requires_prompts ) {
-        out.keep_npc = overmap_buffer.find_npc( ch->getID() );
-    }
-    out.creature = out.character = ch;
-    out.handle = make_handle( entity_kind::character, ch->getID().get_value() );
-    return true;
+    out.creature = out.character =
+                       resolve_character( static_cast<std::int64_t>( *char_id ), out.keep_npc, err );
+    out.handle = make_handle( entity_kind::character, *char_id );
+    return out.creature != nullptr;
 }
 
 template<typename Fn>
@@ -314,9 +310,9 @@ bool live_zeus_adapter::inspect_target( const world_target &target,
         { "hp", "HP", "stats", static_cast<std::int64_t>( rc.character->get_hp() ), true },
         { "moves", "Moves", "stats", static_cast<std::int64_t>( rc.character->get_moves() ), false }
     };
-    if( const npc *guy = rc.character->as_npc() ) {
-        out_snapshot.fields.push_back( { "faction", "Faction", "ai", guy->get_faction_id().str(), true } );
-        out_snapshot.fields.push_back( { "attitude", "Attitude", "ai", npc_attitude_id( guy->get_attitude() ), true } );
+    if( const std::string faction_str = rc.character->get_zeus_faction_id(); !faction_str.empty() ) {
+        out_snapshot.fields.push_back( { "faction", "Faction", "ai", faction_str, true } );
+        out_snapshot.fields.push_back( { "attitude", "Attitude", "ai", npc_attitude_id( rc.character->get_attitude() ), true } );
     }
     return true;
 }

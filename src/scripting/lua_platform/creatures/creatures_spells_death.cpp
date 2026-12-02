@@ -227,23 +227,14 @@ sol::table die_character(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    npc *const character_npc = character->as_npc();
-    const bool is_npc_actor = character_npc != nullptr;
-    if( character_npc != nullptr ) {
-        if( options.remove_corpse ) {
-            character_npc->spawn_corpse = !*options.remove_corpse;
-        }
-        if( options.suppress_message ) {
-            character_npc->quiet_death = *options.suppress_message;
-        }
-    }
+    character->configure_script_death_flags( options.remove_corpse, options.suppress_message );
     // Fatal/death handlers may remove an NPC. Retain active storage through
     // the call and verify the native identity before reading its result.
     const shared_ptr_fast<Character> retained = g->shared_from( *character );
     const safe_reference<Creature> reference = character->get_safe_reference();
     const character_id identity = character->getID();
-    const auto is_dead = [is_npc_actor]( const Character & who ) {
-        return is_npc_actor ? static_cast<const npc &>( who ).is_dead() : who.is_dead_state();
+    const auto is_dead = []( const Character & who ) {
+        return who.is_npc_dead_state();
     };
     const auto revalidate_character = [&]() -> Character * {
         Creature *remaining = reference.get();

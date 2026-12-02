@@ -214,7 +214,7 @@ void ccb::domains::maps::drop_furniture( map &map_self,  const tripoint_bub_ms &
                                         _( "Falling %s hits <npcname>" ),
                                         furn_name );
         // TODO: A chance to dodge/uncanny dodge
-        if( !critter->capabilities().is_monster_archetype() ) {
+        if( critter->has_multi_part_anatomy() ) {
             // FIXME: Hardcoded damage types
             critter->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bash, rng( dmg / 3, dmg ),
                                   0, 0.5f ) );
@@ -326,7 +326,7 @@ void ccb::domains::maps::drop_items( map &map_self,  const tripoint_bub_ms &p )
             }
             // Did we hit at all? Then run the message.
             if( creature_hit_chance < 100 ) {
-                if( hit_part.is_valid() && !creature_below->capabilities().is_monster_archetype() ) {
+                if( hit_part.is_valid() && creature_below->has_multi_part_anatomy() ) {
                     //~First positional argument: Item name. Second: Name of a person (e.g. "Jane") or player (e.g. "you"). Third: Body part name, accusative.
                     const std::string msg = _( "Falling %1$s hits %2$s on the %3$s for %4$i damage!" );
                     add_msg_if_player_sees( creature_below->pos_bub(), msg,
@@ -484,7 +484,7 @@ bool displace_monster_under_falling_player( map &map_self, const Creature &c,
     }
     // Only player-controlled characters can land on and displace a zombie.
     Creature *critter = creatures.creature_at( below, true );
-    if( critter == nullptr || !critter->capabilities().is_monster_archetype() ) {
+    if( critter == nullptr || critter->has_multi_part_anatomy() ) {
         return false;
     }
 

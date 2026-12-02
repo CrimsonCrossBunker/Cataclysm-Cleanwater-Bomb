@@ -228,15 +228,14 @@ sol::table event_to_lua( runtime &owner, const cata::event &event,
             return;
         }
         sol::table snapshot = owner.lua->create_table();
-        const monster *mon = creature->capabilities().is_monster_archetype() ?
-                             creature->as_monster() : nullptr;
+        const std::optional<mtype_id> mon_type = creature->monster_type_id();
         snapshot["kind"] = cata::lua_platform::detail::creature_kind( *creature );
         snapshot["dead"] = creature->is_dead_state();
         snapshot["position"] = script_tripoint_coord::from_native(
                                    coords::origin::abs, coords::scale::map_square, creature->pos_abs().raw() );
         sol::table species = owner.lua->create_table();
-        if( mon != nullptr ) {
-            for( const species_id &id : mon->type->species ) {
+        if( mon_type ) {
+            for( const species_id &id : ( *mon_type )->species ) {
                 species.add( id.str() );
             }
         }
@@ -336,13 +335,13 @@ cata::lua_platform::game_handle platform_creature_handle( const runtime &owner,
     const tripoint_abs_ms position = creature.pos_abs();
     cata::lua_platform::game_handle_locator locator;
     locator.scope = creature.capabilities().requires_prompts ? "avatar" :
-                    creature.as_npc() != nullptr ? "npc" :
-                    creature.capabilities().is_character_archetype() ? "character" : "monster";
+                    creature.script_actor_kind() == "npc" ? "npc" :
+                    creature.has_multi_part_anatomy() ? "character" : "monster";
     locator.x = position.x();
     locator.y = position.y();
     locator.z = position.z();
-    if( const Character *character = creature.as_character() ) {
-        locator.stable_id = character->getID().get_value();
+    if( const std::optional<int> stable_id = creature.character_stable_id() ) {
+        locator.stable_id = *stable_id;
     }
     return cata::lua_platform::game_handle::from_creature(
                mutable_creature, std::move( locator ), owner.handle_runtime(),

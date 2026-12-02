@@ -415,7 +415,7 @@ void mission::on_creature_death( Creature &poor_dead_dude )
         return;
     }
     const character_id dead_id = dead_character->getID();
-    const bool was_npc = dead_character->capabilities().is_ai_controlled();
+    const bool was_npc = dead_character->counts_as_npc_for_missions();
     const auto affected = snapshot_missions();
     // NPC-backed remote players own quests too. Release the actual dead
     // character's active tasks, never the local avatar's or another player's.
