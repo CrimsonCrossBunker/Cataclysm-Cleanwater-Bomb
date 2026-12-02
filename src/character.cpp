@@ -5477,6 +5477,7 @@ void Character::recalculate_bodyparts()
             body[bp] = bodypart( bp );
         }
     }
+    drench_mut_calc();
     tally_organic_size();
     recalc_limb_energy_usage();
 
