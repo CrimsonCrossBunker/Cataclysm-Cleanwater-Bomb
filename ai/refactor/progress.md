@@ -680,3 +680,23 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
 - `U1=0`, `U2=0`, `U3=0`, `U5=0`, `V1=163`, `B0=5` (`external_ui_lib=0`), `R1=0` (cumulative `b7e84b59c0b..HEAD`)
 - `G1`: `4529` → `4496`, `G2`: `944` → `940`, `G3`: `449` → `443`, `G4`: `4873` → `4817`
 - `T1`: `668` → `668`, `T2`: `425` → `421`, `F1`: `134` → `132`, `F2`: `458` → `455`, `S2`: `78` → `77`, `H1_total`: `1195` → `1188`
+
+### WP5.1 — Combat & Ballistics Pipeline (`[R5.1]`)
+- **Capability Advanced (§0.0 #1 & #3)**: Extracted pure L1 combat/ballistics calculation and event-bus contracts (`src/sim/combat/combat_pipeline.{h,cpp}`: `BallisticsTrace`, `HitRoll`, `BlastCellPlan`, `DamagePlan`, `DamageCommit`, `CombatEvent`, `ICombatEventSubscriber`, `CombatEventBus`, `ScopedCombatEventSubscriber`) tested without launching the world (`tests/standalone/combat_pipeline_test.cpp`, 22/22 standalone `ctest` passing including `sim_link_probe`), and refactored all 11 combat/ballistics/explosion monolith functions into staged pure-calculation → commit → `CombatEvent` pipelines.
+- **Files Changed**:
+  - Added pure L1 `src/sim/combat/combat_pipeline.{h,cpp}` and standalone test `tests/standalone/combat_pipeline_test.cpp` (registered in `tests/standalone/CMakeLists.txt`).
+  - Rewrote all 3 F1 (`>= 300L`) and all 8 remaining F2 (`>= 150L`) combat functions across `src/ballistics.cpp` (`projectile_attack` 593L → staged helpers + removed `dynamic_cast<monster *>`), `src/domains/combat/melee_attack.cpp` (`melee_attack_abstract` 385L), `src/domains/combat/ranged_fire_sweep.cpp` (`fire_gun_impl` 327L), `src/explosion.cpp` (`do_blast` 228L, `emp_blast` 173L), `src/domains/combat/melee_defense_effects.cpp` (`block_hit` 257L), `src/domains/combat/melee_technique_exec.cpp` (`perform_technique` 233L), `src/domains/combat/ranged_gun_fire.cpp` (`handle_gun_damage` 221L), `src/domains/combat/melee_reach_smash.cpp` (`smash` 203L), `src/domains/combat/ranged_throwing.cpp` (`throw_item` 192L), and `src/domains/combat/melee_techniques.cpp` (`use_grapple_technique` 168L).
+  - Fixed test state pollution in `tests/item_countdown_test.cpp` (`countdown_explosion_fields_without_character_source` missing `clear_avatar()` after preceding `clear_map_and_put_player_underground()` tests).
+- **Metrics (New Caliber)**:
+  - Libclang `function_metrics.py --compile-commands compile_commands.json` on all 11 WP5.1 files: `>=300 = 0` (-3 F1), `>=150 = 0` (-11 F2), `T2` -1 (`dynamic_cast<monster *>` removed in `ballistics.cpp`).
+  - `check_arch_boundaries.py --check --strict-target`: 0 errors / 0 warnings.
+  - `check_ui_blocking.py --check`: 0 errors.
+  - `check_project_metadata.py`: PASS.
+  - `check_rename_evasion.py --wp-base 18305374713`: `R1 = 0` (PASS).
+  - `check_sim_link_wall.py --obj-dir build/obj-dev`: `B0 = 5` (unchanged).
+- **Verification**:
+  - Dev build (`RELEASE=0 NOOPT=1 DEBUGSYMS=`): PASS.
+  - Standalone `ctest`: 22/22 PASS (`combat_pipeline`, `sim_link_probe`).
+  - Runtime MCP `smoke_e2e.py`: 18/18 PASS.
+  - `scenario_regression.py --verify-determinism`: 8/8 × 2 PASS (0 errors / 0 debugmsg).
+  - Focused Catch2 (`[melee]~[.]`, `[ranged]~[.],[explosion]~[.]` with `--rng-seed 1` — 33/33 cases, 466,241 assertions): PASS, 0 new failures.

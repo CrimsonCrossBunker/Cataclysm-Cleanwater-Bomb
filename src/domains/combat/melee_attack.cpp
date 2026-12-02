@@ -39,6 +39,7 @@
 #include "color.h"
 #include "coordinates.h"
 #include "creature.h"
+#include "sim/combat/combat_pipeline.h"
 #include "sim/world/choice_session.h"
 #include "creature_tracker.h"
 #include "damage.h"
@@ -271,394 +272,420 @@ void ccb::domains::character::reduce_moves_from_attack( Character &char_self,  i
     char_self.mod_moves( forced_movecost >= 0 ? -forced_movecost : -move_cost * ( 1 / weary_mult ) );
 }
 
-bool ccb::domains::character::melee_attack_abstract( Character &char_self,  Creature &t, bool allow_special,
-                                       const matec_id &force_technique,
-                                       bool allow_unarmed, int forced_movecost,
-                                       const std::optional<std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id>>
-                                       &validated_technique )
+namespace
 {
-    map &here = get_map();
 
-    // Prevent player from melee-attacking creatures that are swimming under terrain.
-    if( t.is_underwater() ) {
-        const tripoint_bub_ms tpos = t.pos_bub( here );
-        if( here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, tpos ) ) {
-            if( char_self.capabilities().requires_prompts ) {
-                char_self.add_msg_if_player( m_info, _( "You can't reach that through the solid surface." ) );
+bool handle_mounted_mech_melee( Character &char_self, Creature &t, const int forced_movecost,
+                                bool &handled_out )
+{
+    handled_out = false;
+    if( !char_self.is_mounted() ) {
+        return false;
+    }
+    monster *const mons = char_self.body_state().mounted_creature.get();
+    if( !mons->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+        return false;
+    }
+    handled_out = true;
+    if( !mons->check_mech_powered() ) {
+        add_msg( m_bad, _( "The %s has dead batteries and will not move its arms." ),
+                 mons->get_name() );
+        return false;
+    }
+    if( mons->type->has_special_attack( "SMASH" ) && one_in( 3 ) ) {
+        add_msg( m_info, _( "The %s hisses as its hydraulic arm pumps forward!" ),
+                 mons->get_name() );
+        mattack::smash_specific( mons, &t );
+    } else {
+        mons->use_mech_power( 2_kJ );
+        mons->melee_attack( t );
+    }
+    char_self.mod_moves( forced_movecost >= 0 ? -forced_movecost : -mons->type->attack_cost );
+    return true;
+}
+
+bool confirm_slow_melee_weapon( Character &char_self, const item &cur_weap, const int move_cost )
+{
+    if( !char_self.capabilities().requires_prompts || move_cost <= 300 ||
+        calendar::turn <= char_self.mind().melee_warning_turn ) {
+        return true;
+    }
+    const std::string prompt = string_format(
+                                   _( "<color_light_red>Attacking with your %1$s will take a long time.  "
+                                      "Are you sure you want to continue?</color>" ),
+                                   cur_weap.display_name() );
+    const std::vector<ccb::protocol::ChoiceOption> opts = {
+        { "YES", _( "Yes" ), true },
+        { "NO", _( "No" ), true },
+        { "IGNORE", _( "Ignore" ), true }
+    };
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one( "melee::slow_weapon_warning", prompt, opts ) );
+    const std::string action = ( ans != nullptr && !ans->cancelled && !ans->selected_id.empty() )
+                               ? ans->selected_id : std::string( "NO" );
+    if( action == "NO" ) {
+        return false;
+    }
+    if( action == "IGNORE" ) {
+        if( char_self.mind().melee_warning_turn == calendar::turn_zero ||
+            char_self.mind().melee_warning_turn <= calendar::turn ) {
+            char_self.mind().melee_warning_turn = calendar::turn + 50_turns;
+        }
+    }
+    return true;
+}
+
+void resolve_melee_miss( Character &char_self, map &here, Creature &t, item_location &cur_weapon,
+                         const item &cur_weap, const bool can_train_melee,
+                         const int skill_training_cap, const bool has_validated_technique,
+                         int &move_cost )
+{
+    const int stumble_pen = stumble( char_self, cur_weapon );
+    sfx::generate_melee_sound( cur_weap, char_self.pos_bub(), t.pos_bub(), false, false );
+    const ma_technique miss_recovery =
+        char_self.progression().martial_arts_data->get_miss_recovery( char_self );
+    Character &player_character = get_player_character();
+
+    if( char_self.capabilities().requires_prompts ) {
+        if( one_in( 2 ) ) {
+            const std::string reason_for_miss = ccb::domains::character::get_miss_reason( char_self );
+            if( !reason_for_miss.empty() ) {
+                add_msg( reason_for_miss );
             }
-            return false;
+        }
+        if( miss_recovery.id != tec_none ) {
+            add_msg( miss_recovery.avatar_message.translated(), t.disp_name() );
+        } else if( stumble_pen >= 60 ) {
+            add_msg( m_bad, _( "You miss and stumble with the momentum." ) );
+        } else if( stumble_pen >= 10 ) {
+            add_msg( _( "You swing wildly and miss." ) );
+        } else {
+            add_msg( _( "You miss." ) );
+        }
+    } else if( player_character.sees( here, char_self ) ) {
+        if( miss_recovery.id != tec_none ) {
+            char_self.add_msg_if_npc( miss_recovery.npc_message.translated(), t.disp_name() );
+        } else if( stumble_pen >= 60 ) {
+            add_msg( _( "%s misses and stumbles with the momentum." ), char_self.get_name() );
+        } else if( stumble_pen >= 10 ) {
+            add_msg( _( "%s swings wildly and misses." ), char_self.get_name() );
+        } else {
+            add_msg( _( "%s misses." ), char_self.get_name() );
         }
     }
 
-    if( !ccb::domains::character::enough_working_legs( char_self ) ) {
-        if( !ccb::domains::character::movement_mode_is( char_self,  move_mode_prone ) ) {
-            char_self.add_msg_if_player( m_bad, _( "Your broken legs cannot hold you and you fall down." ) );
-            char_self.set_movement_mode( move_mode_prone );
-            return false;
+    if( can_train_melee ) {
+        t.times_combatted_player++;
+        melee_train( char_self, 2, std::min( 5, skill_training_cap ), skill_training_cap, cur_weap,
+                     attack_vector_id::NULL_ID() );
+    }
+    move_cost = ccb::sim::combat::DamagePlan::melee_miss_move_cost(
+                    move_cost, stumble_pen, miss_recovery.id != tec_none );
+    char_self.progression().martial_arts_data->ma_onmiss_effects( char_self );
+    if( has_validated_technique ) {
+        t.on_missed_technique_attack( char_self );
+    }
+}
+
+void apply_melee_venom_traits( Character &char_self, Creature &t, const item_location &cur_weapon,
+                               const dealt_damage_instance &dealt_special_dam )
+{
+    bool has_edged_damage = false;
+    for( const damage_type &dt : damage_type::get_all() ) {
+        if( dt.melee_only && dt.edged && dealt_special_dam.type_damage( dt.id ) > 0 ) {
+            has_edged_damage = true;
+            break;
         }
+    }
+    if( !has_edged_damage && ( cur_weapon || !has_edged_damage ) ) {
+        return;
+    }
+    if( char_self.has_trait( trait_POISONOUS ) ) {
+        t.apply_character_venom( false );
+        if( t.is_immune_effect( effect_venom_player1 ) ) {
+            char_self.add_msg_if_player( m_bad, _( "The %s is not affected by your venom" ), t.disp_name() );
+        } else {
+            char_self.add_msg_if_player( m_good, _( "You poison %s!" ), t.disp_name() );
+            if( x_in_y( 1, 10 ) ) {
+                t.add_effect( effect_stunned, 1_turns );
+            }
+        }
+    } else if( char_self.has_trait( trait_POISONOUS2 ) ) {
+        t.apply_character_venom( true );
+        if( t.is_immune_effect( effect_venom_player2 ) ) {
+            char_self.add_msg_if_player( m_bad, _( "The %s is not affected by your venom" ), t.disp_name() );
+        } else {
+            char_self.add_msg_if_player( m_good, _( "You inject your venom into %s!" ), t.disp_name() );
+            if( x_in_y( 1, 4 ) ) {
+                t.add_effect( effect_stunned, 1_turns );
+            }
+        }
+    }
+}
+
+ccb::sim::combat::DamageCommit resolve_melee_hit(
+    Character &char_self, map &here, Creature &t, item_location &cur_weapon, item &cur_weap,
+    const ccb::sim::combat::HitRoll &hit_roll, const bool allow_special,
+    const matec_id &force_technique,
+    const std::optional<std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id>> &validated_technique,
+    const bool can_train_melee, const int skill_training_cap, int &move_cost )
+{
+    ccb::sim::combat::DamageCommit commit;
+    commit.kind = ccb::sim::combat::CombatKind::melee;
+    commit.critical = hit_roll.critical;
+    melee::melee_stats.hit_count += 1;
+    Character &player_character = get_player_character();
+    const bool seen = player_character.sees( here, t );
+    if( hit_roll.critical ) {
+        melee::melee_stats.actual_crit_count += 1;
+    }
+    const bodypart_id &target_bp = t.select_body_part( -1, -1, char_self.can_attack_high(),
+                                   hit_roll.hit_spread );
+    commit.body_part_id = target_bp.id().str();
+
+    std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id> attack;
+    if( validated_technique ) {
+        attack = *validated_technique;
+    } else if( !force_technique.str().empty() ) {
+        attack = std::make_tuple( force_technique, attack_vector_id::NULL_ID(),
+                                  sub_bodypart_str_id::NULL_ID() );
+    } else if( allow_special ) {
+        attack = char_self.pick_technique( t, cur_weapon, hit_roll.critical, false, false );
+    } else {
+        attack = std::make_tuple( tec_none, attack_vector_id::NULL_ID(), sub_bodypart_str_id::NULL_ID() );
+    }
+    matec_id attack_id;
+    attack_vector_id vector_id;
+    sub_bodypart_str_id contact_area;
+    std::tie( attack_id, vector_id, contact_area ) = attack;
+    commit.technique_id = attack_id.str();
+
+    if( contact_area != sub_bodypart_str_id::NULL_ID() && vector_id->armor_bonus ) {
+        item *worn_weap = char_self.inventory_state().worn.current_unarmed_weapon( contact_area );
+        cur_weapon = worn_weap ? item_location( char_self, worn_weap ) : item_location();
+        cur_weap = cur_weapon ? *cur_weapon : null_item_reference();
+        add_msg_debug( debugmode::DF_MELEE, "Vector allows armor damage calculation, chosen weapon %s",
+                       cur_weap.display_name() );
+    }
+
+    damage_instance d;
+    ccb::domains::character::roll_all_damage(
+        char_self, hit_roll.critical, d, false, cur_weap, vector_id, contact_area, &t, target_bp );
+    practice_mounted_melee( char_self, cur_weap );
+
+    const double stance_mult = ccb::sim::combat::DamagePlan::melee_stance_multiplier(
+                                   ccb::domains::items::reach_range( cur_weap, char_self ).first > 1 &&
+                                   !char_self.body_state().reach_attacking &&
+                                   cur_weap.has_flag( flag_POLEARM ),
+                                   char_self.is_on_ground(),
+                                   char_self.is_crouching(),
+                                   char_self.has_effect( effect_natural_stance ),
+                                   char_self.unarmed_attack(),
+                                   char_self.has_flag( json_flag_PSEUDOPOD_GRASP ) );
+    if( stance_mult != 1.0 ) {
+        d.mult_damage( stance_mult );
+    }
+
+    const ma_technique &technique = attack_id.obj();
+    if( technique.id != tec_none ) {
+        char_self.perform_technique( technique, t, d, move_cost, cur_weapon );
+    }
+
+    if( ccb::domains::character::has_active_bionic( char_self, bio_cqb ) &&
+        !char_self.progression().martial_arts_data->knows_selected_style() ) {
+        const int learn_boost = char_self.has_flag( json_flag_CBQ_LEARN_BONUS ) ? 2 : 1;
+        if( one_in( ( 1400 - ( char_self.get_int() * 50 ) ) / learn_boost ) ) {
+            char_self.progression().martial_arts_data->learn_current_style_CQB(
+                char_self.capabilities().requires_prompts );
+        }
+    }
+
+    if( !t.is_dead_state() ) {
+        std::string specialmsg;
+        if( !t.is_hallucination() ) {
+            specialmsg = ccb::domains::character::melee_special_effects( char_self, t, d, cur_weap );
+        }
+        dealt_damage_instance dealt_dam;
+        dealt_damage_instance dealt_special_dam;
+        if( allow_special ) {
+            ccb::domains::character::perform_special_attacks( char_self, t, dealt_special_dam );
+        }
+        weakpoint_attack wp_atk;
+        wp_atk.weapon = &cur_weap;
+        t.deal_melee_hit( &char_self, hit_roll.hit_spread, hit_roll.critical, d, dealt_dam, wp_atk,
+                          &target_bp );
+        apply_melee_venom_traits( char_self, t, cur_weapon, dealt_special_dam );
+
+        commit.quiet = char_self.is_quiet();
+        if( !commit.quiet ) {
+            commit.noise_volume = char_self.enchantment_cache->modify_value(
+                                      enchant_vals::mod::ATTACK_NOISE, 8 );
+            sounds::sound( char_self.pos_bub(), commit.noise_volume, sounds::sound_t::combat, _( "whack!" ) );
+        }
+        t.emit_melee_hit_sfx( cur_weap, char_self.pos_bub() );
+        commit.dealt_damage = dealt_dam.total_damage();
+        melee::melee_stats.damage_amount += commit.dealt_damage;
+
+        if( can_train_melee ) {
+            t.times_combatted_player++;
+            melee_train( char_self, 5, std::min( 10, skill_training_cap ), skill_training_cap, cur_weap,
+                         vector_id );
+        }
+        if( seen || player_character.sees( here, t ) ) {
+            std::string message = melee_message( technique, char_self, dealt_dam );
+            player_hit_message( &char_self, message, t, commit.dealt_damage, hit_roll.critical,
+                                technique.id != tec_none, dealt_dam.wp_hit );
+        } else {
+            char_self.add_msg_player_or_npc( m_good, _( "You hit something." ),
+                                             _( "<npcname> hits something." ) );
+        }
+        if( !specialmsg.empty() ) {
+            char_self.add_msg_if_player( m_neutral, specialmsg );
+        }
+        if( hit_roll.critical ) {
+            char_self.progression().martial_arts_data->ma_oncrit_effects( char_self );
+        }
+    }
+
+    t.check_dead_state( &here );
+    commit.target_killed = t.is_dead_state();
+    if( commit.target_killed ) {
+        char_self.progression().martial_arts_data->ma_onkill_effects( char_self );
+    }
+    if( !t.is_hallucination() ) {
+        ccb::domains::character::handle_melee_wear( char_self, cur_weapon );
+    }
+    return commit;
+}
+
+void finalize_melee_attack_costs_and_events(
+    Character &char_self, map &here, Creature &t, const item &cur_weap,
+    const ccb::sim::combat::HitRoll &hit_roll, ccb::sim::combat::DamageCommit &commit,
+    const int forced_movecost, const int move_cost, const bool has_validated_technique )
+{
+    const int deft_bonus = !hit_roll.hit && char_self.has_trait( trait_DEFT ) ? 50 : 0;
+    const int base_stam = ccb::domains::character::get_base_melee_stamina_cost( char_self );
+    const int total_stam = char_self.enchantment_cache->modify_value(
+                               enchant_vals::mod::MELEE_STAMINA_CONSUMPTION,
+                               ccb::domains::character::get_total_melee_stamina_cost( char_self ) );
+
+    for( const weapon_category_id &cat : wielded_weapon_categories( char_self ) ) {
+        for( const proficiency_id &prof : cat->category_proficiencies() ) {
+            char_self.practice_proficiency( prof, 1_seconds );
+        }
+    }
+    ccb::domains::character::burn_energy_arms( char_self, std::min( -50, total_stam + deft_bonus ) );
+    add_msg_debug( debugmode::DF_MELEE, "Stamina burn base/total (capped at -50): %d/%d", base_stam,
+                   total_stam + deft_bonus );
+    ccb::domains::character::reduce_moves_from_attack(
+        char_self, forced_movecost, has_validated_technique ? std::max( 1, move_cost ) : move_cost );
+    char_self.progression().martial_arts_data->ma_onattack_effects( char_self );
+    char_self.check_dead_state( &here );
+    ccb::domains::character::did_hit( char_self, t );
+    t.on_after_character_melee( here, char_self );
+
+    if( ccb::sim::combat::default_combat_event_bus().subscriber_count() > 0 ) {
+        ccb::sim::combat::CombatEvent ev;
+        ev.kind = hit_roll.hit ? ccb::sim::combat::CombatEventKind::attack_hit
+                  : ccb::sim::combat::CombatEventKind::attack_missed;
+        ev.hit = hit_roll;
+        commit.attacker = ccb::protocol::entity_ref::from_character( char_self.getID().get_value() );
+        commit.weapon_id = cur_weap.is_null() ? std::string() : cur_weap.typeId().str();
+        commit.moves_spent = move_cost;
+        ev.commit = commit;
+        ccb::sim::combat::default_combat_event_bus().publish( ev );
+    }
+
+    cata::lua_platform::dispatch_native_hook(
+    "on_creature_melee_attacked", {
+        { "attacker", static_cast<const Character *>( &char_self ) },
+        { "target", static_cast<const Creature *>( &t ) },
+        { "weapon", static_cast<const item *>( &cur_weap ) },
+        { "success", hit_roll.hit }
+    } );
+}
+
+} // namespace
+
+bool ccb::domains::character::melee_attack_abstract( Character &char_self, Creature &t,
+        bool allow_special, const matec_id &force_technique, bool allow_unarmed,
+        int forced_movecost,
+        const std::optional<std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id>>
+        &validated_technique )
+{
+    map &here = get_map();
+    if( t.is_underwater() &&
+        here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, t.pos_bub( here ) ) ) {
+        if( char_self.capabilities().requires_prompts ) {
+            char_self.add_msg_if_player( m_info, _( "You can't reach that through the solid surface." ) );
+        }
+        return false;
+    }
+    if( !ccb::domains::character::enough_working_legs( char_self ) &&
+        !ccb::domains::character::movement_mode_is( char_self, move_mode_prone ) ) {
+        char_self.add_msg_if_player( m_bad, _( "Your broken legs cannot hold you and you fall down." ) );
+        char_self.set_movement_mode( move_mode_prone );
+        return false;
     }
 
     char_self.recalculate_enchantment_cache();
-
     melee::melee_stats.attack_count += 1;
+
     float attack_roll = char_self.hit_roll();
     if( validated_technique ) {
         attack_roll += std::get<0>( *validated_technique )->hit_bonus( char_self );
     } else if( force_technique.is_valid() ) {
         attack_roll += force_technique->hit_bonus( char_self );
     }
-    int hit_spread = t.deal_melee_attack( (&char_self), attack_roll );
-    // Optional visual lunge of the attacker toward the target (tiles build only).
+    const int hit_spread = t.deal_melee_attack( &char_self, attack_roll );
     ccb::sim::session::draw_creature_attack( char_self, t );
     if( !t.capabilities().requires_prompts ) {
-        // TODO: Per-NPC tracking? Right now monster hit by either npc or player will draw aggro...
-        t.add_effect( effect_hit_by_player, 10_minutes ); // Flag as attacked by us for AI
-    }
-    if( char_self.is_mounted() ) {
-        auto *mons = char_self.body_state().mounted_creature.get();
-        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-            if( !mons->check_mech_powered() ) {
-                add_msg( m_bad, _( "The %s has dead batteries and will not move its arms." ),
-                         mons->get_name() );
-                return false;
-            }
-            if( mons->type->has_special_attack( "SMASH" ) && one_in( 3 ) ) {
-                add_msg( m_info, _( "The %s hisses as its hydraulic arm pumps forward!" ),
-                         mons->get_name() );
-                mattack::smash_specific( mons, &t );
-            } else {
-                mons->use_mech_power( 2_kJ );
-                mons->melee_attack( t );
-            }
-            char_self.mod_moves( forced_movecost >= 0 ? -forced_movecost : -mons->type->attack_cost );
-            return true;
-        }
+        t.add_effect( effect_hit_by_player, 10_minutes );
     }
 
-    // Fighting is hard work
-    ccb::domains::character::set_activity_level( char_self,  EXTRA_EXERCISE );
+    bool mech_handled = false;
+    const bool mech_result = handle_mounted_mech_melee( char_self, t, forced_movecost, mech_handled );
+    if( mech_handled ) {
+        return mech_result;
+    }
 
+    ccb::domains::character::set_activity_level( char_self, EXTRA_EXERCISE );
     item_location cur_weapon = allow_unarmed ? char_self.used_weapon() : char_self.get_wielded_item();
     item cur_weap = cur_weapon ? *cur_weapon : null_item_reference();
 
     int move_cost = char_self.attack_speed( cur_weap );
-    if( ccb::domains::items::attack_time( cur_weap,  char_self ) > move_cost * 20 ) {
+    if( ccb::domains::items::attack_time( cur_weap, char_self ) > move_cost * 20 ) {
         add_msg( m_bad, _( "This weapon is too unwieldy to attack with!" ) );
         return false;
     }
-
-    if( char_self.capabilities().requires_prompts && move_cost > 300 && calendar::turn > char_self.mind().melee_warning_turn ) {
-        const std::string prompt = string_format(
-                                       _( "<color_light_red>Attacking with your %1$s will take a long time.  "
-                                          "Are you sure you want to continue?</color>" ),
-                                       cur_weap.display_name() );
-        const std::vector<ccb::protocol::ChoiceOption> opts = {
-            { "YES", _( "Yes" ), true },
-            { "NO", _( "No" ), true },
-            { "IGNORE", _( "Ignore" ), true }
-        };
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            ccb::protocol::ChoiceSpec::select_one( "melee::slow_weapon_warning", prompt, opts ) );
-        const std::string action = ( ans != nullptr && !ans->cancelled && !ans->selected_id.empty() )
-                                   ? ans->selected_id : std::string( "NO" );
-
-        if( action == "NO" ) {
-            return false;
-        }
-        if( action == "IGNORE" ) {
-            if( char_self.mind().melee_warning_turn == calendar::turn_zero || char_self.mind().melee_warning_turn <= calendar::turn ) {
-                char_self.mind().melee_warning_turn = calendar::turn + 50_turns;
-            }
-        }
+    if( !confirm_slow_melee_weapon( char_self, cur_weap, move_cost ) ) {
+        return false;
     }
 
     const bool hits = hit_spread >= 0;
-
     const int skill_training_cap = t.emit_character_melee_attack_event( char_self, cur_weap.typeId(), hits );
-    // Practice melee and relevant weapon skill (if any) except when using CQB bionic, if the creature is a hallucination, if the creature cannot move,
-    // if the creature cannot take damage, or if the monster has already trained someone an excessive number of times.
-    const bool can_train_melee = !ccb::domains::character::has_active_bionic( char_self,  bio_cqb ) &&
+    const bool can_train_melee = !ccb::domains::character::has_active_bionic( char_self, bio_cqb ) &&
                                  !t.is_hallucination() &&
                                  !t.has_flag( json_flag_CANNOT_MOVE ) &&
                                  !t.has_flag( json_flag_CANNOT_TAKE_DAMAGE ) &&
                                  t.times_combatted_player <= 100;
-    Character &player_character = get_player_character();
-    if( !hits ) {
-        int stumble_pen = stumble( char_self, cur_weapon );
-        sfx::generate_melee_sound( cur_weap, char_self.pos_bub(), t.pos_bub(), false, false );
 
-        const ma_technique miss_recovery = char_self.progression().martial_arts_data->get_miss_recovery( char_self );
-
-        if( char_self.capabilities().requires_prompts ) { // Only display messages if this is the player
-
-            if( one_in( 2 ) ) {
-                const std::string reason_for_miss = ccb::domains::character::get_miss_reason( char_self );
-                if( !reason_for_miss.empty() ) {
-                    add_msg( reason_for_miss );
-                }
-            }
-
-            if( miss_recovery.id != tec_none ) {
-                add_msg( miss_recovery.avatar_message.translated(), t.disp_name() );
-            } else if( stumble_pen >= 60 ) {
-                add_msg( m_bad, _( "You miss and stumble with the momentum." ) );
-            } else if( stumble_pen >= 10 ) {
-                add_msg( _( "You swing wildly and miss." ) );
-            } else {
-                add_msg( _( "You miss." ) );
-            }
-        } else if( player_character.sees( here, char_self ) ) {
-            if( miss_recovery.id != tec_none ) {
-                char_self.add_msg_if_npc( miss_recovery.npc_message.translated(), t.disp_name() );
-            } else if( stumble_pen >= 60 ) {
-                add_msg( _( "%s misses and stumbles with the momentum." ), char_self.get_name() );
-            } else if( stumble_pen >= 10 ) {
-                add_msg( _( "%s swings wildly and misses." ), char_self.get_name() );
-            } else {
-                add_msg( _( "%s misses." ), char_self.get_name() );
-            }
-        }
-
-        if( can_train_melee ) {
-            t.times_combatted_player++;
-            melee_train( char_self, 2, std::min( 5, skill_training_cap ), skill_training_cap, cur_weap,
-                         attack_vector_id::NULL_ID() );
-        }
-
-        // Cap stumble penalty, heavy weapons are quite weak already
-        move_cost += std::min( 60, stumble_pen );
-        if( miss_recovery.id != tec_none ) {
-            move_cost /= 2;
-        }
-
-        // trigger martial arts on-miss effects
-        char_self.progression().martial_arts_data->ma_onmiss_effects( char_self );
-        if( validated_technique ) {
-            t.on_missed_technique_attack( char_self );
-        }
+    const bool critical_hit = hits &&
+                              ccb::domains::character::scored_crit( char_self, t.dodge_roll(), cur_weap );
+    const ccb::sim::combat::HitRoll hit_roll =
+        ccb::sim::combat::HitRoll::from_melee( hit_spread, critical_hit );
+    ccb::sim::combat::DamageCommit commit;
+    if( !hit_roll.hit ) {
+        resolve_melee_miss( char_self, here, t, cur_weapon, cur_weap, can_train_melee,
+                            skill_training_cap, validated_technique.has_value(), move_cost );
     } else {
-        melee::melee_stats.hit_count += 1;
-        // Remember if we see the monster at start - it may change
-        const bool seen = player_character.sees( here, t );
-        // Start of attacks.
-        const bool critical_hit = ccb::domains::character::scored_crit( char_self,  t.dodge_roll(), cur_weap );
-        if( critical_hit ) {
-            melee::melee_stats.actual_crit_count += 1;
-        }
-        // select target body part
-        const bodypart_id &target_bp = t.select_body_part( -1, -1, char_self.can_attack_high(),
-            hit_spread );
-
-        const bool has_force_technique = !force_technique.str().empty();
-
-        // Pick an attack + vector + contact area set
-        // tuple matec_id, attack_vector, std::vector<sub_bodypart_str_id> ?
-        // We need the tech for tech data, chosen vector to decide on the weapon <-> just use sbp_dummy for weapon techs?
-        std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id> attack;
-
-        // Pick our attack
-        // Unarmed needs a defined technique
-        if( validated_technique ) {
-            attack = *validated_technique;
-        } else if( has_force_technique ) {
-            attack = std::make_tuple( force_technique, attack_vector_id::NULL_ID(),
-                                      sub_bodypart_str_id::NULL_ID() );
-        } else if( allow_special ) {
-            attack = char_self.pick_technique( t, cur_weapon, critical_hit, false, false );
-        } else {
-            attack = std::make_tuple( tec_none, attack_vector_id::NULL_ID(), sub_bodypart_str_id::NULL_ID() );
-        }
-        // Unpack our data
-        matec_id attack_id;
-        attack_vector_id vector_id;
-        sub_bodypart_str_id contact_area;
-        std::tie( attack_id, vector_id, contact_area ) = attack;
-
-        // If no weapon is selected, use highest layer of clothing for attack vector instead.
-        if( contact_area != sub_bodypart_str_id::NULL_ID() ) {
-            // todo: simplify this by using item_location everywhere
-            // so only cur_weapon = worn.current_unarmed_weapon remains
-            // Check if our vector allows armor-derived damage
-            if( vector_id->armor_bonus ) {
-                item *worn_weap = char_self.inventory_state().worn.current_unarmed_weapon( contact_area );
-                cur_weapon = worn_weap ? item_location( char_self, worn_weap ) : item_location();
-                cur_weap = cur_weapon ? *cur_weapon : null_item_reference();
-                add_msg_debug( debugmode::DF_MELEE, "Vector allows armor damage calculation, chosen weapon %s",
-                               cur_weap.display_name() );
-            }
-        }
-
-        damage_instance d;
-        ccb::domains::character::roll_all_damage( char_self,  critical_hit, d, false, cur_weap, vector_id, contact_area, &t, target_bp );
-        practice_mounted_melee( char_self, cur_weap );
-
-        // polearms and pikes (but not spears) do less damage to adjacent targets
-        // In the case of a weapon like a glaive or a naginata, the wielder
-        // lacks the room to build up momentum on a slash.
-        // In the case of a pike, the mass of the pole behind the wielder
-        // should they choose to employ it up close will unbalance them.
-        if( ccb::domains::items::reach_range( cur_weap,  char_self ).first > 1 && !char_self.body_state().reach_attacking &&
-            cur_weap.has_flag( flag_POLEARM ) ) {
-            d.mult_damage( 0.7 );
-        }
-        // being prone affects how much leverage you can use to deal damage
-        // quadrupeds don't mind as much, tentacles and goo-limbs even less
-        if( char_self.is_on_ground() )  {
-            if( char_self.has_flag( json_flag_PSEUDOPOD_GRASP ) ) {
-                d.mult_damage( 0.8 );
-            }
-            d.mult_damage( 0.3 );
-        } else if( char_self.is_crouching() && ( !char_self.has_effect( effect_natural_stance ) && !char_self.unarmed_attack() ) &&
-                   !char_self.has_flag( json_flag_PSEUDOPOD_GRASP ) ) {
-            d.mult_damage( 0.8 );
-        }
-
-        const ma_technique &technique = attack_id.obj();
-
-        // Handles effects as well; not done in melee_affect_*
-        if( technique.id != tec_none ) {
-            char_self.perform_technique( technique, t, d, move_cost, cur_weapon );
-        }
-
-        //player has a very small chance, based on their intelligence, to learn a style whilst using the CQB bionic
-        if( ccb::domains::character::has_active_bionic( char_self,  bio_cqb ) && !char_self.progression().martial_arts_data->knows_selected_style() ) {
-            /** @EFFECT_INT slightly increases chance to learn techniques when using CQB bionic */
-            // Enhanced Memory Banks bionic doubles chance to learn martial art
-            const int learn_boost = char_self.has_flag( json_flag_CBQ_LEARN_BONUS ) ? 2 : 1;
-            if( one_in( ( 1400 - ( char_self.get_int() * 50 ) ) / learn_boost ) ) {
-                char_self.progression().martial_arts_data->learn_current_style_CQB( char_self.capabilities().requires_prompts );
-            }
-        }
-
-        // Proceed with melee attack.
-        if( !t.is_dead_state() ) {
-
-            std::string specialmsg;
-            // Handles speed penalties to monster & us, etc
-            if( !t.is_hallucination() ) {
-                specialmsg = ccb::domains::character::melee_special_effects( char_self,  t, d, cur_weap );
-            }
-
-            // gets overwritten with the dealt damage values
-            dealt_damage_instance dealt_dam;
-            dealt_damage_instance dealt_special_dam;
-            if( allow_special ) {
-                ccb::domains::character::perform_special_attacks( char_self,  t, dealt_special_dam );
-            }
-            weakpoint_attack attack;
-            attack.weapon = &cur_weap;
-            t.deal_melee_hit( (&char_self), hit_spread, critical_hit, d, dealt_dam, attack, &target_bp );
-            bool has_edged_damage = false;
-            for( const damage_type &dt : damage_type::get_all() ) {
-                if( dt.melee_only && dt.edged && dealt_special_dam.type_damage( dt.id ) > 0 ) {
-                    has_edged_damage = true;
-                    break;
-                }
-            }
-
-            if( has_edged_damage || ( !cur_weapon && has_edged_damage ) ) {
-                if( char_self.has_trait( trait_POISONOUS ) ) {
-                    t.apply_character_venom( false );
-                    if( t.is_immune_effect( effect_venom_player1 ) ) {
-                        char_self.add_msg_if_player( m_bad, _( "The %s is not affected by your venom" ), t.disp_name() );
-                    } else {
-                        char_self.add_msg_if_player( m_good, _( "You poison %s!" ), t.disp_name() );
-                        if( x_in_y( 1, 10 ) ) {
-                            t.add_effect( effect_stunned, 1_turns );
-                        }
-                    }
-                } else if( char_self.has_trait( trait_POISONOUS2 ) ) {
-                    t.apply_character_venom( true );
-                    if( t.is_immune_effect( effect_venom_player2 ) ) {
-                        char_self.add_msg_if_player( m_bad, _( "The %s is not affected by your venom" ), t.disp_name() );
-                    } else {
-                        char_self.add_msg_if_player( m_good, _( "You inject your venom into %s!" ), t.disp_name() );
-                        if( x_in_y( 1, 4 ) ) {
-                            t.add_effect( effect_stunned, 1_turns );
-                        }
-                    }
-                }
-            }
-            // Make a rather quiet sound, to alert any nearby monsters
-            if( !char_self.is_quiet() ) { // check martial arts silence
-                //sound generated later
-                int volume = char_self.enchantment_cache->modify_value( enchant_vals::mod::ATTACK_NOISE, 8 );
-                sounds::sound( char_self.pos_bub(), volume, sounds::sound_t::combat, _( "whack!" ) );
-            }
-            t.emit_melee_hit_sfx( cur_weap, char_self.pos_bub() );
-            int dam = dealt_dam.total_damage();
-            melee::melee_stats.damage_amount += dam;
-
-            if( can_train_melee ) {
-                t.times_combatted_player++;
-                melee_train( char_self, 5, std::min( 10, skill_training_cap ), skill_training_cap, cur_weap,
-                             vector_id );
-            }
-
-            // Treat monster as seen if we see it before or after the attack
-            if( seen || player_character.sees( here, t ) ) {
-                std::string message = melee_message( technique, char_self, dealt_dam );
-                player_hit_message( (&char_self), message, t, dam, critical_hit, technique.id != tec_none,
-                                    dealt_dam.wp_hit );
-            } else {
-                char_self.add_msg_player_or_npc( m_good, _( "You hit something." ),
-                                       _( "<npcname> hits something." ) );
-            }
-
-            if( !specialmsg.empty() ) {
-                char_self.add_msg_if_player( m_neutral, specialmsg );
-            }
-
-            if( critical_hit ) {
-                // trigger martial arts on-crit effects
-                char_self.progression().martial_arts_data->ma_oncrit_effects( char_self );
-            }
-
-        }
-
-        t.check_dead_state( &here );
-
-        if( t.is_dead_state() ) {
-            // trigger martial arts on-kill effects
-            char_self.progression().martial_arts_data->ma_onkill_effects( char_self );
-        }
-
-        if( !t.is_hallucination() ) {
-            ccb::domains::character::handle_melee_wear( char_self,  cur_weapon );
-        }
+        commit = resolve_melee_hit( char_self, here, t, cur_weapon, cur_weap, hit_roll,
+                                    allow_special, force_technique, validated_technique,
+                                    can_train_melee, skill_training_cap, move_cost );
     }
 
-    /** @EFFECT_MELEE reduces stamina cost of melee attacks */
-    const int deft_bonus = !hits && char_self.has_trait( trait_DEFT ) ? 50 : 0;
-    const int base_stam = ccb::domains::character::get_base_melee_stamina_cost( char_self );
-    const int total_stam = char_self.enchantment_cache->modify_value(
-                               enchant_vals::mod::MELEE_STAMINA_CONSUMPTION,
-                               ccb::domains::character::get_total_melee_stamina_cost( char_self ) );
-
-    // Train weapon proficiencies
-    for( const weapon_category_id &cat : wielded_weapon_categories( char_self ) ) {
-        for( const proficiency_id &prof : cat->category_proficiencies() ) {
-            char_self.practice_proficiency( prof, 1_seconds );
-        }
-    }
-    ccb::domains::character::burn_energy_arms( char_self,  std::min( -50, total_stam + deft_bonus ) );
-    add_msg_debug( debugmode::DF_MELEE, "Stamina burn base/total (capped at -50): %d/%d", base_stam,
-                   total_stam + deft_bonus );
-    ccb::domains::character::reduce_moves_from_attack( char_self,  forced_movecost, validated_technique ? std::max( 1,
-            move_cost ) : move_cost );
-    // trigger martial arts on-attack effects
-    char_self.progression().martial_arts_data->ma_onattack_effects( char_self );
-    // some things (shattering weapons) can harm the attacking creature.
-    char_self.check_dead_state( &here );
-    ccb::domains::character::did_hit( char_self,  t );
-    t.on_after_character_melee( here, char_self );
-    cata::lua_platform::dispatch_native_hook(
-    "on_creature_melee_attacked", {
-        { "attacker", static_cast<const Character *>( (&char_self) ) },
-        { "target", static_cast<const Creature *>( &t ) },
-        { "weapon", static_cast<const item *>( &cur_weap ) },
-        { "success", hits }
-    } );
+    finalize_melee_attack_costs_and_events( char_self, here, t, cur_weap, hit_roll, commit,
+                                            forced_movecost, move_cost, validated_technique.has_value() );
     return true;
 }
 

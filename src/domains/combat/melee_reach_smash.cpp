@@ -119,6 +119,99 @@ bool melee::has_revivable_corpse( map &here, const tripoint_bub_ms &target )
     } );
 }
 
+static bool try_smash_field( Character &char_self, map &here, const tripoint_bub_ms &smashp,
+                             const std::map<damage_type_id, int> &smash_damage,
+                             Character::smash_result &ret )
+{
+    for( const auto &field : here.field_at( smashp ) ) {
+        const field_type_id type = field.first;
+        const std::optional<map_fd_bash_info> &bash_info = type->bash_info;
+        if( !bash_info ) {
+            continue;
+        }
+        const int damage = bash_info->damage_to( smash_damage );
+        if( ( damage <= 0 && one_in( 10 ) ) || type->indestructible ) {
+            add_msg( m_neutral, _( "You don't seem to be damaging the %s." ), type->get_name() );
+            ret.did_smash = true;
+        } else if( damage > 0 && x_in_y( damage, bash_info->hp() ) ) {
+            sounds::sound( smashp, bash_info->sound_vol, sounds::sound_t::combat, bash_info->sound, true,
+                           "smash", "field" );
+            here.remove_field( smashp, type );
+            here.spawn_items( smashp, item_group::items_from( bash_info->drop_group, calendar::turn ) );
+            if( !bash_info->destroyed_field.first.is_null() ) {
+                here.add_field( smashp, bash_info->destroyed_field.first, bash_info->destroyed_field.second );
+            }
+            char_self.mod_moves( -bash_info->fd_bash_move_cost );
+            add_msg( m_info, bash_info->field_bash_msg_success.translated() );
+            ret.did_smash = true;
+            ret.success = true;
+        } else {
+            sounds::sound( smashp, bash_info->sound_fail_vol, sounds::sound_t::combat, bash_info->sound_fail,
+                           true, "smash", "field" );
+            ret.can_smash = damage > 0;
+            ret.did_smash = true;
+        }
+        if( ret.did_smash && !bash_info->hit_field.first.is_null() ) {
+            here.add_field( smashp, bash_info->hit_field.first, bash_info->hit_field.second );
+        }
+        return true;
+    }
+    return false;
+}
+
+static void handle_glass_weapon_shatter( Character &char_self, map &here,
+        item_location &weapon )
+{
+    if( !weapon ) {
+        return;
+    }
+    const int glass_portion = weapon->made_of( material_glass );
+    float glass_fraction = glass_portion / static_cast<float>( weapon->type->mat_portion_total );
+    if( std::isnan( glass_fraction ) || glass_fraction > 1.f ) {
+        glass_fraction = 0.f;
+    }
+    const int vol = weapon->volume() * glass_fraction / 250_ml;
+    if( glass_portion && rng( 0, vol + 3 ) < vol ) {
+        add_msg( m_bad, _( "Your %s shatters!" ), weapon->tname() );
+        ccb::domains::items::spill_contents( *weapon, char_self.pos_bub() );
+        sounds::sound( char_self.pos_bub(), 24, sounds::sound_t::combat, "CRACK!", true, "smash",
+                       "glass" );
+        char_self.deal_damage( nullptr, bodypart_id( "hand_r" ),
+                               damage_instance( damage_cut, rng( 0, vol ) ) );
+        if( vol > 20 ) {
+            // Hurt left arm too, if it was big
+            char_self.deal_damage( nullptr, bodypart_id( "hand_l" ),
+                                   damage_instance( damage_cut, rng( 0, static_cast<int>( vol * .5 ) ) ) );
+        }
+        char_self.remove_weapon();
+        char_self.check_dead_state( &here );
+    }
+}
+
+static void emit_smash_feedback( map &here, const tripoint_bub_ms &smashp,
+                                 const bash_params &bash_result, Character::smash_result &ret )
+{
+    const ccb::protocol::world_coord smash_wc{ smashp.x(), smashp.y(), smashp.z() };
+    const ccb::sim::session::PresentationColorAttr gray_col{
+        c_light_gray.to_color_pair_index(), c_light_gray.is_bold(), c_light_gray.is_blink()
+    };
+    if( bash_result.success ) {
+        ret.success = true;
+        ccb::sim::session::draw_async_anim( smash_wc, "bash_complete", "X", gray_col );
+    } else if( bash_result.did_bash ) {
+        ccb::sim::session::draw_async_anim( smash_wc, "bash_effective", "/", gray_col );
+    } else {
+        ccb::sim::session::draw_async_anim( smash_wc, "bash_ineffective" );
+        if( one_in( 10 ) ) {
+            if( here.has_furn( smashp ) && here.furn( smashp ).obj().bash ) {
+                add_msg( m_neutral, _( "You don't seem to be damaging the %s." ), here.furnname( smashp ) );
+            } else {
+                add_msg( m_neutral, _( "You don't seem to be damaging the %s." ), here.tername( smashp ) );
+            }
+        }
+    }
+}
+
 Character::smash_result ccb::domains::character::smash( Character &char_self,  map &here, tripoint_bub_ms &smashp,
         std::optional<bool> vehicle_theft )
 {
@@ -128,28 +221,21 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
     const tripoint_abs_ms origin = char_self.pos_abs();
     if( char_self.is_mounted() ) {
         auto *mons = char_self.body_state().mounted_creature.get();
-        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-            if( !mons->check_mech_powered() ) {
-                add_msg( m_bad, _( "Your %s refuses to move as its batteries have been drained." ),
-                         mons->get_name() );
-                return ret;
-            }
+        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) && !mons->check_mech_powered() ) {
+            add_msg( m_bad, _( "Your %s refuses to move as its batteries have been drained." ),
+                     mons->get_name() );
+            return ret;
         }
     }
     const int move_cost = !char_self.is_armed() ? 80 :
-                          ccb::domains::items::attack_time( *(char_self.get_wielded_item()),  char_self ) * 0.8;
-    bool mech_smash = false;
-    if( char_self.is_mounted() ) {
-        mech_smash = true;
-    }
+                          ccb::domains::items::attack_time( *( char_self.get_wielded_item() ), char_self ) * 0.8;
+    const bool mech_smash = char_self.is_mounted();
 
     bool smash_floor = false;
     if( smashp.z() != char_self.posz() ) {
         if( smashp.z() > char_self.posz() ) {
-            // TODO: Knock on the ceiling
             return ret;
         }
-
         smashp.z() = char_self.posz();
         smash_floor = true;
     }
@@ -166,40 +252,7 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
         }
     }
     std::map<damage_type_id, int> smash_damage = char_self.smash_ability();
-    for( const auto &field : here.field_at( smashp ) ) {
-        const field_type_id type = field.first;
-        const std::optional<map_fd_bash_info> &bash_info = type->bash_info;
-        if( !bash_info ) {
-            continue;
-        }
-        const int damage = bash_info->damage_to( smash_damage );
-        if( ( damage <= 0 && one_in( 10 ) ) || type->indestructible ) {
-            add_msg( m_neutral, _( "You don't seem to be damaging the %s." ), type->get_name() );
-            ret.did_smash = true;
-        } else if( damage > 0 && x_in_y( damage, bash_info->hp() ) ) {
-            sounds::sound( smashp, bash_info->sound_vol, sounds::sound_t::combat, bash_info->sound, true,
-                           "smash",
-                           "field" );
-            here.remove_field( smashp, type );
-            here.spawn_items( smashp, item_group::items_from( bash_info->drop_group, calendar::turn ) );
-            if( !bash_info->destroyed_field.first.is_null() ) {
-                here.add_field( smashp, bash_info->destroyed_field.first, bash_info->destroyed_field.second );
-            }
-            char_self.mod_moves( - bash_info->fd_bash_move_cost );
-            add_msg( m_info, bash_info->field_bash_msg_success.translated() );
-            ret.did_smash = true;
-            ret.success = true;
-        } else {
-            sounds::sound( smashp, bash_info->sound_fail_vol, sounds::sound_t::combat, bash_info->sound_fail,
-                           true, "smash",
-                           "field" );
-
-            ret.can_smash = damage > 0;
-            ret.did_smash = true;
-        }
-        if( ret.did_smash && !bash_info->hit_field.first.is_null() ) {
-            here.add_field( smashp, bash_info->hit_field.first, bash_info->hit_field.second );
-        }
+    if( try_smash_field( char_self, here, smashp, smash_damage, ret ) ) {
         return ret;
     }
 
@@ -224,100 +277,48 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
 
     if( !char_self.has_weapon() ) {
         std::pair<bodypart_id, int> best_part_to_smash = ccb::domains::character::best_part_to_smash( char_self );
-        if( best_part_to_smash.first != bodypart_str_id::NULL_ID() && ccb::domains::maps::is_bashable( here,  smashp ) ) {
+        if( best_part_to_smash.first != bodypart_str_id::NULL_ID() && ccb::domains::maps::is_bashable( here, smashp ) ) {
             std::string name_to_bash = _( "thing" );
-            if( ccb::domains::maps::is_bashable_furn( here,  smashp ) ) {
+            if( ccb::domains::maps::is_bashable_furn( here, smashp ) ) {
                 name_to_bash = here.furnname( smashp );
-            } else if( ccb::domains::maps::is_bashable_ter( here,  smashp ) ) {
+            } else if( ccb::domains::maps::is_bashable_ter( here, smashp ) ) {
                 name_to_bash = here.tername( smashp );
             }
             if( !best_part_to_smash.first->smash_message.empty() ) {
                 add_msg( best_part_to_smash.first->smash_message, name_to_bash );
             } else {
-                //~ %1$s - bodypart name in accusative, %2$s - furniture/terrain name
                 add_msg( _( "You use your %1$s to smash the %2$s." ),
                          body_part_name_accusative( best_part_to_smash.first ), name_to_bash );
             }
         }
     }
 
-    const bash_params bash_result = ccb::domains::maps::bash( here,  smashp, smash_damage, false, false, smash_floor );
+    const bash_params bash_result = ccb::domains::maps::bash( here, smashp, smash_damage, false, false, smash_floor );
     if( !actor || !context || char_self.pos_abs() != origin ) {
         return ret;
     }
     ret.can_smash = bash_result.can_bash;
-    // Weariness scaling
     float weary_mult = 1.0f;
     item_location weapon = char_self.used_weapon();
     if( bash_result.did_bash ) {
         ret.did_smash = true;
         if( !mech_smash ) {
-            ccb::domains::character::set_activity_level( char_self,  MODERATE_EXERCISE );
-            ccb::domains::character::handle_melee_wear( char_self,  weapon );
+            ccb::domains::character::set_activity_level( char_self, MODERATE_EXERCISE );
+            ccb::domains::character::handle_melee_wear( char_self, weapon );
             if( !actor || !context || char_self.pos_abs() != origin ) {
                 return ret;
             }
-            weary_mult = 1.0f / ccb::domains::character::exertion_adjusted_move_multiplier( char_self,  MODERATE_EXERCISE );
-
+            weary_mult = 1.0f / ccb::domains::character::exertion_adjusted_move_multiplier( char_self, MODERATE_EXERCISE );
             const int mod_sta = 2 * ccb::domains::character::get_standard_stamina_cost( char_self );
-            ccb::domains::character::burn_energy_arms( char_self,  mod_sta );
-
+            ccb::domains::character::burn_energy_arms( char_self, mod_sta );
             if( static_cast<int>( char_self.get_skill_level( skill_melee ) ) == 0 ) {
                 char_self.practice( skill_melee, rng( 0, 1 ) * rng( 0, 1 ) );
             }
-            if( weapon ) {
-                const int glass_portion = weapon->made_of( material_glass );
-                float glass_fraction = glass_portion / static_cast<float>( weapon->type->mat_portion_total );
-                if( std::isnan( glass_fraction ) || glass_fraction > 1.f ) {
-                    glass_fraction = 0.f;
-                }
-                const int vol = weapon->volume() * glass_fraction / 250_ml;
-                if( glass_portion && rng( 0, vol + 3 ) < vol ) {
-                    add_msg( m_bad, _( "Your %s shatters!" ), weapon->tname() );
-                    ccb::domains::items::spill_contents( *(weapon),  char_self.pos_bub() );
-                    sounds::sound( char_self.pos_bub(), 24, sounds::sound_t::combat, "CRACK!", true, "smash",
-                                   "glass" );
-                    char_self.deal_damage( nullptr, bodypart_id( "hand_r" ), damage_instance( damage_cut,
-                            rng( 0,
-                                 vol ) ) );
-                    if( vol > 20 ) {
-                        // Hurt left arm too, if it was big
-                        char_self.deal_damage( nullptr, bodypart_id( "hand_l" ), damage_instance( damage_cut,
-                                rng( 0, static_cast<int>( vol * .5 ) ) ) );
-                    }
-                    char_self.remove_weapon();
-                    char_self.check_dead_state( &here );
-                }
-            }
+            handle_glass_weapon_shatter( char_self, here, weapon );
         }
         char_self.mod_moves( -move_cost * weary_mult );
         char_self.body_state().recoil = MAX_RECOIL;
-
-        const ccb::protocol::world_coord smash_wc{ smashp.x(), smashp.y(), smashp.z() };
-        const ccb::sim::session::PresentationColorAttr gray_col{
-            c_light_gray.to_color_pair_index(), c_light_gray.is_bold(), c_light_gray.is_blink()
-        };
-        if( bash_result.success ) {
-            ret.success = true;
-            // Bash results in destruction of target
-            ccb::sim::session::draw_async_anim( smash_wc, "bash_complete", "X", gray_col );
-        } else if( bash_result.did_bash ) {
-            // Bash effective but target not yet destroyed
-            ccb::sim::session::draw_async_anim( smash_wc, "bash_effective", "/", gray_col );
-        } else {
-            // Bash not effective
-            ccb::sim::session::draw_async_anim( smash_wc, "bash_ineffective" );
-            if( one_in( 10 ) ) {
-                if( here.has_furn( smashp ) && here.furn( smashp ).obj().bash ) {
-                    // %s is the smashed furniture
-                    add_msg( m_neutral, _( "You don't seem to be damaging the %s." ), here.furnname( smashp ) );
-                } else {
-                    // %s is the smashed terrain
-                    add_msg( m_neutral, _( "You don't seem to be damaging the %s." ), here.tername( smashp ) );
-                }
-            }
-        }
-
+        emit_smash_feedback( here, smashp, bash_result, ret );
     } else {
         add_msg( _( "There's nothing there to smash!" ) );
     }

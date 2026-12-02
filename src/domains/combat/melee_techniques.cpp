@@ -287,45 +287,48 @@ int ccb::domains::character::active_technique_range( const Character &char_self,
     return 1;
 }
 
-static bool use_grapple_technique( Character &attacker, Creature &target,
-                                   const ma_technique &technique )
+static bool validate_grapple_target_and_state( Character &attacker, Creature &target,
+        const ma_technique &technique, const monster *creature, const Character *person )
 {
     if( attacker.capabilities().requires_prompts && attacker.get_grab_type() != object_type::NONE ) {
         attacker.add_msg_if_player( m_info, _( "Release the object you are dragging before grappling." ) );
         return false;
     }
-    Creature *const victim = &target;
-    const monster *const creature = target.as_monster();
-    const Character *const person = target.as_character();
-    if( victim->is_hallucination() || victim->has_flag( mon_flag_IMMOBILE ) ||
-        victim->has_flag( json_flag_CANNOT_MOVE ) || victim->has_flag( mon_flag_PLASTIC ) ||
+    if( target.is_hallucination() || target.has_flag( mon_flag_IMMOBILE ) ||
+        target.has_flag( json_flag_CANNOT_MOVE ) || target.has_flag( mon_flag_PLASTIC ) ||
         ( creature && ( creature->type->bodytype == "blob" || creature->type->bodytype == "snake" ||
                         creature->type->bodytype == "fish" ) ) ||
         ( person && ( person->is_mounted() || person->body_state().in_vehicle ||
                       person->has_effect( effect_incorporeal ) ) ) ||
-        victim->has_effect( effect_ridden ) ||
-        victim->has_effect( effect_harnessed ) ||
-        victim->has_effect( effect_tied ) ) {
+        target.has_effect( effect_ridden ) ||
+        target.has_effect( effect_harnessed ) ||
+        target.has_effect( effect_tied ) ) {
         attacker.add_msg_if_player( m_info, _( "You cannot get a safe grappling grip on this target." ) );
         return false;
     }
-    if( victim->is_immune_effect( effect_martial_grapple ) ||
-        victim->has_flag( json_flag_CANNOT_GAIN_EFFECTS ) ) {
+    if( target.is_immune_effect( effect_martial_grapple ) ||
+        target.has_flag( json_flag_CANNOT_GAIN_EFFECTS ) ) {
         return false;
     }
-    const bool holding = victim->has_effect( effect_martial_grapple ) &&
-                         victim->get_effect( effect_martial_grapple ).get_source().get_character_id() == attacker.getID();
+    const bool holding = target.has_effect( effect_martial_grapple ) &&
+                         target.get_effect( effect_martial_grapple ).get_source().get_character_id() == attacker.getID();
     if( technique.grapple_action != "hold" && !holding ) {
         attacker.add_msg_if_player( m_info, _( "You must first establish your own grappling grip." ) );
         return false;
     }
-    if( technique.grapple_action == "hold" && victim->has_effect( effect_martial_grapple ) &&
+    if( technique.grapple_action == "hold" && target.has_effect( effect_martial_grapple ) &&
         !holding ) {
         return false;
     }
-    const int size_difference = static_cast<int>( victim->get_size() ) -
+    return true;
+}
+
+static bool build_grapple_plan( Character &attacker, Creature &target,
+                                const ma_technique &technique,
+                                cata::lua_platform::grapple_plan &plan )
+{
+    const int size_difference = static_cast<int>( target.get_size() ) -
                                 static_cast<int>( attacker.get_size() );
-    cata::lua_platform::grapple_plan plan;
     if( !technique.lua_platform_grapple_handler.empty() ) {
         const std::optional<cata::lua_platform::grapple_plan> scripted =
             cata::lua_platform::invoke_technique_grapple_handler(
@@ -337,9 +340,9 @@ static bool use_grapple_technique( Character &attacker, Creature &target,
         plan = *scripted;
     } else {
         const float capacity = std::max( 1.0f, ( attacker.get_str() * 10.0f +
-            attacker.get_skill_level( skill_unarmed ) * 5.0f ) *
+                                         attacker.get_skill_level( skill_unarmed ) * 5.0f ) *
                                          technique.grapple_power / 100.0f );
-        const float load = units::to_kilogram( victim->get_weight() ) / capacity;
+        const float load = units::to_kilogram( target.get_weight() ) / capacity;
         plan.allowed = size_difference <= 1 && load <= 1.0f;
         if( plan.allowed ) {
             plan.stamina_cost = technique.grapple_stamina +
@@ -364,54 +367,65 @@ static bool use_grapple_technique( Character &attacker, Creature &target,
                                     _( "You lack the stamina to grapple a target of this weight." ) );
         return false;
     }
-    map &here = get_map();
-    const tripoint_abs_ms previous_absolute = attacker.pos_abs();
-    const tripoint_rel_ms direction = target.pos_bub() - attacker.pos_bub();
-    const tripoint_bub_ms retreat = attacker.pos_bub() - direction;
+    return true;
+}
+
+static bool check_grapple_space_and_restraints( Character &attacker, Creature &target,
+        const ma_technique &technique, const monster *creature, const Character *person,
+        map &here, const tripoint_bub_ms &retreat )
+{
     if( technique.grapple_action != "hold" ) {
         for( const efftype_id &restraint : {
                  effect_beartrap, effect_webbed,
                  effect_lightsnare, effect_heavysnare,
                  effect_crushed, effect_in_pit
              } ) {
-            if( attacker.has_effect( restraint ) || victim->has_effect( restraint ) ) {
+            if( attacker.has_effect( restraint ) || target.has_effect( restraint ) ) {
                 attacker.add_msg_if_player( m_info,
                                             _( "A restraint prevents you from completing the technique." ) );
                 return false;
             }
         }
         if( attacker.has_effect_with_flag( flag_EFFECT_IMPEDING ) ||
-            victim->has_effect_with_flag( flag_EFFECT_IMPEDING ) ) {
+            target.has_effect_with_flag( flag_EFFECT_IMPEDING ) ) {
+            return false;
+        }
+        if( here.impassable( retreat ) || !ccb::domains::maps::has_floor_or_support( here, retreat ) ||
+            get_creature_tracker().creature_at( retreat, true ) ||
+            !ccb::domains::maps::valid_move( here, attacker.pos_bub(), retreat, false, true ) ||
+            here.veh_at( retreat ) || here.veh_at( attacker.pos_bub() ) ||
+            here.veh_at( target.pos_bub() ) ||
+            ( technique.grapple_action == "drag" &&
+              ( ( creature && !creature->can_move_to( attacker.pos_bub() ) ) ||
+                ( person && here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, attacker.pos_bub() ) ) ||
+                here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, retreat ) ||
+                attacker.has_effect( effect_grabbed ) ||
+                attacker.has_effect( effect_beartrap ) ||
+                attacker.has_effect( effect_tied ) ||
+                attacker.has_flag( json_flag_CANNOT_MOVE ) ) ) ) {
+            attacker.add_msg_if_player( m_info,
+                                        _( "There is no safe, clear space behind you for this technique." ) );
             return false;
         }
     }
-    if( technique.grapple_action != "hold" &&
-        ( here.impassable( retreat ) || !ccb::domains::maps::has_floor_or_support( here,  retreat ) ||
-          get_creature_tracker().creature_at( retreat, true ) ||
-          !ccb::domains::maps::valid_move( here,  attacker.pos_bub(), retreat, false, true ) ||
-          here.veh_at( retreat ) || here.veh_at( attacker.pos_bub() ) ||
-          here.veh_at( victim->pos_bub() ) ||
-          ( technique.grapple_action == "drag" &&
-            ( ( creature && !creature->can_move_to( attacker.pos_bub() ) ) ||
-              ( person && here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, attacker.pos_bub() ) ) ||
-              here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, retreat ) ||
-              attacker.has_effect( effect_grabbed ) ||
-              attacker.has_effect( effect_beartrap ) ||
-              attacker.has_effect( effect_tied ) ||
-              attacker.has_flag( json_flag_CANNOT_MOVE ) ) ) ) ) {
-        attacker.add_msg_if_player( m_info,
-                                    _( "There is no safe, clear space behind you for this technique." ) );
-        return false;
-    }
-    if( technique.grapple_action == "throw" && victim->is_immune_effect( effect_downed ) ) {
+    if( technique.grapple_action == "throw" && target.is_immune_effect( effect_downed ) ) {
         attacker.add_msg_if_player( m_info, _( "This target cannot be thrown off its feet." ) );
         return false;
     }
+    return true;
+}
+
+static void execute_grapple_action( Character &attacker, Creature &target,
+                                    const ma_technique &technique,
+                                    const cata::lua_platform::grapple_plan &plan,
+                                    map &here, const tripoint_bub_ms &retreat,
+                                    const tripoint_abs_ms &previous_absolute )
+{
     attacker.mod_stamina( -plan.stamina_cost );
     attacker.mod_moves( -plan.move_cost );
     attacker.add_effect( technique.grapple_cooldown_effect(), technique.grapple_cooldown );
-    if( npc *const person = victim->as_npc() ) {
-        person->on_attacked( attacker );
+    if( npc *const npc_victim = target.as_npc() ) {
+        npc_victim->on_attacked( attacker );
     }
     if( technique.grapple_action == "hold" ) {
         for( Creature &other : g->all_creatures() ) {
@@ -420,41 +434,62 @@ static bool use_grapple_technique( Character &attacker, Creature &target,
                 other.remove_effect( effect_martial_grapple );
             }
         }
-        victim->add_effect( effect_source( &attacker ), effect_martial_grapple,
-                            time_duration::from_turns( plan.duration_turns ) );
+        target.add_effect( effect_source( &attacker ), effect_martial_grapple,
+                           time_duration::from_turns( plan.duration_turns ) );
         attacker.add_msg_player_or_npc( _( "You establish a grappling grip on %s!" ),
-                                        _( "<npcname> establishes a grappling grip on %s!" ), victim->disp_name() );
+                                        _( "<npcname> establishes a grappling grip on %s!" ), target.disp_name() );
     } else if( technique.grapple_action == "drag" ) {
         const tripoint_bub_ms previous = attacker.pos_bub();
         attacker.setpos( here, retreat );
-        ccb::domains::character::set_underwater( attacker,  false );
-        victim->setpos( here, previous );
-        ccb::domains::maps::creature_on_trap( here,  attacker );
-        ccb::domains::maps::creature_on_trap( here,  *victim );
+        ccb::domains::character::set_underwater( attacker, false );
+        target.setpos( here, previous );
+        ccb::domains::maps::creature_on_trap( here, attacker );
+        ccb::domains::maps::creature_on_trap( here, target );
         attacker.add_msg_player_or_npc( _( "You step back, dragging %s with you!" ),
-                                        _( "<npcname> steps back, dragging %s along!" ), victim->disp_name() );
+                                        _( "<npcname> steps back, dragging %s along!" ), target.disp_name() );
     } else {
-        victim->remove_effect( effect_martial_grapple );
-        victim->setpos( here, retreat );
-        victim->add_effect( effect_source( &attacker ), effect_downed,
-                            time_duration::from_turns( plan.duration_turns ) );
-        victim->deal_damage( &attacker, bodypart_id( "torso" ), damage_instance( damage_bash,
-                plan.damage ) );
-        victim->check_dead_state( &here );
-        ccb::domains::maps::creature_on_trap( here,  *victim );
+        target.remove_effect( effect_martial_grapple );
+        target.setpos( here, retreat );
+        target.add_effect( effect_source( &attacker ), effect_downed,
+                           time_duration::from_turns( plan.duration_turns ) );
+        target.deal_damage( &attacker, bodypart_id( "torso" ), damage_instance( damage_bash,
+                            plan.damage ) );
+        target.check_dead_state( &here );
+        ccb::domains::maps::creature_on_trap( here, target );
         attacker.add_msg_player_or_npc( _( "You throw %s to the ground!" ),
-                                        _( "<npcname> throws %s to the ground!" ), victim->disp_name() );
+                                        _( "<npcname> throws %s to the ground!" ), target.disp_name() );
     }
     if( attacker.capabilities().requires_prompts ) {
-        victim->add_effect( effect_hit_by_player, 1_minutes );
+        target.add_effect( effect_hit_by_player, 1_minutes );
     }
     attacker.practice( skill_unarmed, 3 );
-    if( technique.grapple_action == "drag" ) {
-        if( attacker.capabilities().requires_prompts ) {
-            g->update_map( attacker );
-            cata_event_dispatch::avatar_moves( previous_absolute, attacker, here );
-        }
+    if( technique.grapple_action == "drag" && attacker.capabilities().requires_prompts ) {
+        g->update_map( attacker );
+        cata_event_dispatch::avatar_moves( previous_absolute, attacker, here );
     }
+}
+
+static bool use_grapple_technique( Character &attacker, Creature &target,
+                                   const ma_technique &technique )
+{
+    const monster *const creature = target.as_monster();
+    const Character *const person = target.as_character();
+    if( !validate_grapple_target_and_state( attacker, target, technique, creature, person ) ) {
+        return false;
+    }
+    cata::lua_platform::grapple_plan plan;
+    if( !build_grapple_plan( attacker, target, technique, plan ) ) {
+        return false;
+    }
+    map &here = get_map();
+    const tripoint_abs_ms previous_absolute = attacker.pos_abs();
+    const tripoint_rel_ms direction = target.pos_bub() - attacker.pos_bub();
+    const tripoint_bub_ms retreat = attacker.pos_bub() - direction;
+    if( !check_grapple_space_and_restraints( attacker, target, technique, creature, person, here,
+            retreat ) ) {
+        return false;
+    }
+    execute_grapple_action( attacker, target, technique, plan, here, retreat, previous_absolute );
     return true;
 }
 

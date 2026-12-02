@@ -39,6 +39,7 @@
 #include "projectile.h"
 #include "ranged.h"
 #include "rng.h"
+#include "sim/combat/combat_pipeline.h"
 #include "sounds.h"
 #include "translations.h"
 #include "trap.h"
@@ -337,20 +338,35 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
                        wp_attack );
 }
 
-void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_arg,
-                        map *here, const tripoint_bub_ms &source, const tripoint_bub_ms &target_arg,
-                        const dispersion_sources &dispersion, Creature *origin, const vehicle *in_veh,
-                        const weakpoint_attack &wp_attack )
+namespace
 {
-    const bool do_animation = get_option<bool>( "ANIMATION_PROJECTILES" );
 
-    double range = rl_dist( source, target_arg );
+struct ballistics_shot_context {
+    bool do_animation = false;
+    bool stream = false;
+    char bullet = '*';
+    bool no_item_damage = false;
+    bool do_draw_line = false;
+    bool async_anim = false;
+    bool null_source = false;
+    bool is_bullet = false;
+    bool no_overshoot = false;
+    double range = 0.0;
+    double extend_to_range = 0.0;
+    std::string custom_bullet_sprite;
+    tripoint_bub_ms target;
+    std::vector<tripoint_bub_ms> trajectory;
+    ccb::sim::combat::HitRoll hit_roll;
+};
 
-    creature_tracker &creatures = get_creature_tracker();
-    Creature *target_critter = creatures.creature_at( target_arg );
-    double target_size;
+projectile_attack_aim compute_ballistics_aim( const projectile &proj_arg, const map &here,
+        const tripoint_bub_ms &source, const tripoint_bub_ms &target_arg,
+        const dispersion_sources &dispersion, Creature *origin, const weakpoint_attack &wp_attack,
+        double &range_out, double &target_size_out )
+{
+    range_out = rl_dist( source, target_arg );
+    Creature *target_critter = get_creature_tracker().creature_at( target_arg );
     bool hard_to_hit_bypass = false;
-
     const Character *target_ch = target_critter != nullptr ? target_critter->as_character() : nullptr;
 
     if( target_critter != nullptr ) {
@@ -359,87 +375,70 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
             hard_to_hit_bypass = proj_arg.proj_effects.count( ammo_effect_WIDE ) ||
                                  x_in_y( proj_arg.count + proj_arg.shot_spread * 2, 1000 );
             if( hard_to_hit_bypass ) {
-                /* Ammo with ammo_effect_WIDE ignores mon_flag_HARDTOSHOOT.
-                Multishots have a chance to do this as well. At the time
-                of this writing, birshot is 350 pellets and 350 dispersion,
-                so it's basically guaranteed unless there's a choke or
-                something, and buckshot comes out to around 61%.
-                */
-                target_size = target_ch != nullptr ? target_critter->ranged_target_size() :
-                              occupied_tile_fraction( target_critter->get_size() );
+                target_size_out = target_ch != nullptr ? target_critter->ranged_target_size() :
+                                  occupied_tile_fraction( target_critter->get_size() );
                 add_msg_debug( debugmode::DF_RANGED,
-                               "Shot spread or WIDE ammo effect negates HARDTOSHOOT/HARDTOHIT.  Target size %.2f", target_size );
+                               "Shot spread or WIDE ammo effect negates HARDTOSHOOT/HARDTOHIT.  Target size %.2f",
+                               target_size_out );
             } else {
-                target_size = target_critter->ranged_target_size();
+                target_size_out = target_critter->ranged_target_size();
                 add_msg_debug( debugmode::DF_RANGED,
-                               "HARDTOSHOOT/HARDTOHIT targets are harder to hit.  Target size: %.2f", target_size );
+                               "HARDTOSHOOT/HARDTOHIT targets are harder to hit.  Target size: %.2f",
+                               target_size_out );
             }
         } else {
-            target_size = target_critter->ranged_target_size();
-            add_msg_debug( debugmode::DF_RANGED, "Target creature size: %.2f", target_size );
+            target_size_out = target_critter->ranged_target_size();
+            add_msg_debug( debugmode::DF_RANGED, "Target creature size: %.2f", target_size_out );
         }
     } else {
-        target_size = here->ranged_target_size( target_arg );
-        add_msg_debug( debugmode::DF_RANGED, "Target size for tile: %.2f", target_size );
+        target_size_out = here.ranged_target_size( target_arg );
+        add_msg_debug( debugmode::DF_RANGED, "Target size for tile: %.2f", target_size_out );
     }
 
     dispersion_sources shot_dispersion = dispersion;
     if( target_critter != nullptr && !wp_attack.is_thrown &&
         !proj_arg.proj_effects.count( ammo_effect_MAGIC ) ) {
-        const double target_weight = projectile_target_mobility_weight( *target_critter, *here, origin );
+        const double target_weight = projectile_target_mobility_weight( *target_critter, here, origin );
         shot_dispersion.add_multiplier( target_weight );
         add_msg_debug( debugmode::DF_RANGED, "Target mobility/awareness dispersion multiplier: %.3f",
                        target_weight );
     }
 
-    projectile_attack_aim aim = projectile_attack_roll( shot_dispersion, range, target_size );
-
+    projectile_attack_aim aim = projectile_attack_roll( shot_dispersion, range_out, target_size_out );
     if( target_ch != nullptr && target_ch->has_flag( json_flag_HARDTOHIT ) && !hard_to_hit_bypass ) {
-        projectile_attack_aim lucky_aim = projectile_attack_roll( shot_dispersion, range, target_size );
-        // If the target is lucky, choose the result that misses by more.
-        if( lucky_aim.missed_by > aim.missed_by ) {
+        projectile_attack_aim lucky_aim = projectile_attack_roll( shot_dispersion, range_out, target_size_out );
+        if( ccb::sim::combat::HitRoll::apply_hard_to_hit_reroll( aim.missed_by, lucky_aim.missed_by ) >
+            aim.missed_by ) {
             aim = lucky_aim;
         }
     }
+    return aim;
+}
 
-    attack.proj = proj_arg;
-    attack.last_hit_critter = nullptr;
-    attack.dealt_dam = dealt_damage_instance();
-    attack.end_point = source;
-    attack.missed_by = aim.missed_by;
+ballistics_shot_context build_ballistics_trace( const projectile &proj_arg, map *here,
+        const tripoint_bub_ms &source, const tripoint_bub_ms &target_arg,
+        const projectile_attack_aim &aim, const double initial_range, const double target_size,
+        const weakpoint_attack &wp_attack )
+{
+    ballistics_shot_context ctx;
+    const auto &proj_effects = proj_arg.proj_effects;
+    ctx.do_animation = get_option<bool>( "ANIMATION_PROJECTILES" );
+    ctx.stream = proj_effects.count( ammo_effect_STREAM ) > 0 ||
+                 proj_effects.count( ammo_effect_STREAM_TINY ) > 0 ||
+                 proj_effects.count( ammo_effect_STREAM_BIG ) > 0 ||
+                 proj_effects.count( ammo_effect_JET ) > 0;
+    ctx.bullet = ctx.stream ? '#' : '*';
+    ctx.no_item_damage = proj_effects.count( ammo_effect_NO_ITEM_DAMAGE ) > 0;
+    ctx.do_draw_line = proj_effects.count( ammo_effect_DRAW_AS_LINE ) > 0 ||
+                       get_option<bool>( "BULLETS_AS_LASERS" );
+    ctx.async_anim = ctx.do_animation && get_option<bool>( "ANIMATION_PROJECTILES_ASYNC" );
+    ctx.null_source = proj_effects.count( ammo_effect_NULL_SOURCE ) > 0;
+    ctx.is_bullet = proj_arg.speed >= 200 &&
+                    !proj_effects.count( ammo_effect_NO_PENETRATE_OBSTACLES );
+    ctx.hit_roll = ccb::sim::combat::HitRoll::from_ballistics(
+                       aim.missed_by, aim.missed_by_tiles, aim.dispersion, target_size, wp_attack.is_thrown );
 
-    // No suicidal shots
-    if( source == target_arg ) {
-        debugmsg( "Projectile_attack targeted own square." );
-        return;
-    }
-
-    projectile &proj = attack.proj;
-    const auto &proj_effects = proj.proj_effects;
-
-    const bool stream = proj_effects.count( ammo_effect_STREAM ) > 0 ||
-                        proj_effects.count( ammo_effect_STREAM_TINY ) > 0 ||
-                        proj_effects.count( ammo_effect_STREAM_BIG ) > 0 ||
-                        proj_effects.count( ammo_effect_JET ) > 0;
-    const char bullet = stream ? '#' : '*';
-    const bool no_item_damage = proj_effects.count( ammo_effect_NO_ITEM_DAMAGE ) > 0;
-    const bool do_draw_line = proj_effects.count( ammo_effect_DRAW_AS_LINE ) > 0 ||
-                              get_option<bool>( "BULLETS_AS_LASERS" );
-    // Play projectile animations asynchronously (register + return) instead of
-    // blocking the main thread per shot, so many units firing in one turn don't
-    // stutter. Gated on its own option; off = legacy synchronous behaviour.
-    const bool async_anim = do_animation &&
-                            get_option<bool>( "ANIMATION_PROJECTILES_ASYNC" );
-    const bool null_source = proj_effects.count( ammo_effect_NULL_SOURCE ) > 0;
-    // Determines whether it can penetrate obstacles
-    const bool is_bullet = proj_arg.speed >= 200 &&
-                           !proj_effects.count( ammo_effect_NO_PENETRATE_OBSTACLES );
-
-    // Look up an ammo/throw-specific flight sprite, mirroring CBN. Falls back to
-    // the generic '*'/'#'/'`' sprite when no per-item art exists. The source
-    // weapon is available via wp_attack.weapon (set by both the gun and throw
-    // paths), so no signature change is needed here.
-    const item &drop = proj.get_drop();
+    const item &drop = proj_arg.get_drop();
     const std::string item_id = drop.is_null() ? std::string() : drop.typeId().str();
     std::string ammo_id;
     if( wp_attack.weapon ) {
@@ -448,489 +447,509 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
             ammo_id = ammo_type.str();
         }
     }
-    const std::string custom_bullet_sprite =
-        ccb::sim::session::find_bullet_sprite_id(
-            item_id, wp_attack.is_thrown, ammo_id );
+    ctx.custom_bullet_sprite = ccb::sim::session::find_bullet_sprite_id(
+                                   item_id, wp_attack.is_thrown, ammo_id );
 
-    // If we were targeting a tile rather than a monster, don't overshoot
-    // Unless the target was a wall, then we are aiming high enough to overshoot
-    const bool no_overshoot = proj_effects.count( ammo_effect_NO_OVERSHOOT ) ||
-                              ( !wp_attack.sweeping &&
-                                creatures.creature_at( here->get_abs( target_arg ) ) == nullptr &&
-                                here->passable( target_arg ) );
+    ctx.no_overshoot = proj_effects.count( ammo_effect_NO_OVERSHOOT ) ||
+                       ( !wp_attack.sweeping &&
+                         get_creature_tracker().creature_at( here->get_abs( target_arg ) ) == nullptr &&
+                         here->passable( target_arg ) );
+    ctx.range = initial_range;
+    ctx.extend_to_range = ctx.no_overshoot ? ctx.range : proj_arg.range;
+    ctx.target = target_arg;
 
-    double extend_to_range = no_overshoot ? range : proj_arg.range;
-
-    tripoint_bub_ms target = target_arg;
-    std::vector<tripoint_bub_ms> trajectory;
     if( aim.missed_by_tiles >= 1.0 ) {
-        // We missed enough to target a different tile
-        double dx = target_arg.x() - source.x();
-        double dy = target_arg.y() - source.y();
+        const double dx = target_arg.x() - source.x();
+        const double dy = target_arg.y() - source.y();
         units::angle rad = units::atan2( dy, dx );
-
-        // cap wild misses at +/- 30 degrees
-        units::angle dispersion_angle =
+        const units::angle dispersion_angle =
             std::min( units::from_arcmin( aim.dispersion ), 30_degrees );
         rad += ( one_in( 2 ) ? 1 : -1 ) * dispersion_angle;
 
-        // TODO: This should also represent the miss on z axis
-        const int offset = std::min<int>( range, std::sqrt( aim.missed_by_tiles ) );
-        int new_range = no_overshoot ?
-                        range + rng( -offset, offset ) :
-                        rng( range - offset, proj_arg.range );
+        const int offset = ccb::sim::combat::BallisticsTrace::clamped_miss_range_offset(
+                               ctx.range, aim.missed_by_tiles );
+        int new_range = ctx.no_overshoot ?
+                        ctx.range + rng( -offset, offset ) :
+                        rng( ctx.range - offset, proj_arg.range );
         new_range = std::max( new_range, 1 );
 
-        target.x() = std::clamp( source.x() + roll_remainder( new_range * cos( rad ) ), 0, MAPSIZE_X - 1 );
-        target.y() = std::clamp( source.y() + roll_remainder( new_range * sin( rad ) ), 0, MAPSIZE_Y - 1 );
-
-        if( target == source ) {
-            target.x() = source.x() + sgn( dx );
-            target.y() = source.y() + sgn( dy );
+        ctx.target.x() = std::clamp( source.x() + roll_remainder( new_range * cos( rad ) ), 0, MAPSIZE_X - 1 );
+        ctx.target.y() = std::clamp( source.y() + roll_remainder( new_range * sin( rad ) ), 0, MAPSIZE_Y - 1 );
+        if( ctx.target == source ) {
+            ctx.target.x() = source.x() + sgn( dx );
+            ctx.target.y() = source.y() + sgn( dy );
         }
+        ctx.range = trig_dist( source, ctx.target );
+        ctx.extend_to_range = ctx.range;
 
-        // Don't extend range further, miss here can mean hitting the ground near the target
-        range = trig_dist( source, target );
-        extend_to_range = range;
-
-        if( reality_bubble().inbounds( here->get_abs( target ) ) ) {
-            const tripoint_bub_ms bub_target = reality_bubble().get_bub( here->get_abs( target ) );
+        if( reality_bubble().inbounds( here->get_abs( ctx.target ) ) ) {
+            const tripoint_bub_ms bub_target = reality_bubble().get_bub( here->get_abs( ctx.target ) );
             sfx::play_variant_sound( "bullet_hit", "hit_wall", sfx::get_heard_volume( bub_target ),
                                      sfx::get_heard_angle( bub_target ) );
         }
-        // TODO: Z dispersion
     }
 
-    //Use find clear path to draw the trajectory with optimal initial tile offsets.
-    trajectory = ccb::domains::maps::find_clear_path( *(here),  source, target );
-
+    ctx.trajectory = ccb::domains::maps::find_clear_path( *here, source, ctx.target );
     add_msg_debug( debugmode::DF_RANGED,
                    "missed_by_tiles: %.2f; missed_by: %.2f; target (orig/hit): %s/%s",
                    aim.missed_by_tiles, aim.missed_by, target_arg.to_string_writable(),
-                   target.to_string_writable() );
-
-    // Trace the trajectory, doing damage in order
-    tripoint_bub_ms &tp = attack.end_point;
-
-    // Add the first point to the trajectory
-    trajectory.insert( trajectory.begin(), source );
+                   ctx.target.to_string_writable() );
+    ctx.trajectory.insert( ctx.trajectory.begin(), source );
 
     static emit_id muzzle_smoke( "emit_smaller_smoke_plume" );
     if( proj_effects.count( ammo_effect_MUZZLE_SMOKE ) ) {
-        here->emit_field( trajectory.front(), muzzle_smoke );
+        here->emit_field( ctx.trajectory.front(), muzzle_smoke );
+    }
+    if( !ctx.no_overshoot && ctx.range < ctx.extend_to_range ) {
+        std::vector<tripoint_bub_ms> ext = continue_line( ctx.trajectory, ctx.extend_to_range - ctx.range );
+        ctx.trajectory.reserve( ctx.trajectory.size() + ext.size() );
+        ctx.trajectory.insert( ctx.trajectory.end(), ext.begin(), ext.end() );
+    }
+    return ctx;
+}
+
+void apply_pellet_shot_spread( const ballistics_shot_context &ctx, const projectile &proj,
+                               map *here, const tripoint_bub_ms &source,
+                               const tripoint_bub_ms &target_arg, const tripoint_bub_ms &first_p,
+                               tripoint_bub_ms &target_c, std::vector<tripoint_bub_ms> &t_copy,
+                               double &spread )
+{
+    if( proj.shot_spread <= 0 ) {
+        return;
+    }
+    double sample = rng_normal( -proj.shot_spread, proj.shot_spread );
+    sample = sample >= 0 ? sample : -sample;
+    const units::angle arc = std::min( units::from_arcmin( sample ), 30_degrees );
+    spread = tan( arc / 2 ) * 2.0;
+    const double max_spread = spread * ( t_copy.size() - 1 );
+    if( max_spread >= 1.0 ) {
+        const double dx = target_c.x() - source.x();
+        const double dy = target_c.y() - source.y();
+        units::angle d = units::atan2( dy, dx );
+        d += ( one_in( 2 ) ? 1 : -1 ) * arc;
+        target_c.x() = std::clamp( source.x() + roll_remainder( ctx.range * cos( d ) ), 0, MAPSIZE_X - 1 );
+        target_c.y() = std::clamp( source.y() + roll_remainder( ctx.range * sin( d ) ), 0, MAPSIZE_Y - 1 );
+        if( target_c == source ) {
+            target_c.x() = source.x() + sgn( dx );
+            target_c.y() = source.y() + sgn( dy );
+        }
+        t_copy = ccb::domains::maps::find_clear_path( *here, first_p, target_c );
+        t_copy.insert( t_copy.begin(), first_p );
+        t_copy.insert( t_copy.begin(), source );
+        if( !ctx.no_overshoot && ctx.range < ctx.extend_to_range ) {
+            std::vector<tripoint_bub_ms> ext = continue_line( t_copy, ctx.extend_to_range - ctx.range );
+            t_copy.reserve( t_copy.size() + ext.size() );
+            t_copy.insert( t_copy.end(), ext.begin(), ext.end() );
+        }
+    }
+    add_msg_debug( debugmode::DF_RANGED,
+                   "shot_spread: %d; spread roll/max_spread: %.2f/%.2f; target (orig/hit): %s/%s",
+                   proj.shot_spread, spread, max_spread,
+                   target_arg.to_string_writable(), target_c.to_string_writable() );
+}
+
+void rescale_projectile_damage( projectile &proj, const double scale, const bool first,
+                                const int distance, double &point_blank_rescale )
+{
+    if( proj.count > 1 ) {
+        proj.shot_impact.mult_damage( scale );
+        if( first && distance <= 1 ) {
+            point_blank_rescale = scale;
+        }
+    } else {
+        proj.impact.mult_damage( scale );
+    }
+}
+
+void resolve_projectile_creature_hit( const ballistics_shot_context &ctx,
+                                      dealt_projectile_attack &attack, projectile &proj,
+                                      map *here, Creature *origin, Creature &critter,
+                                      const tripoint_bub_ms &tp, const tripoint_bub_ms &target_arg,
+                                      const std::vector<tripoint_bub_ms> &t_copy,
+                                      const double cur_missed_by, const bool print_messages,
+                                      const weakpoint_attack &wp_attack, const size_t step_idx,
+                                      bool &has_momentum, size_t &stop_idx )
+{
+    critter.deal_projectile_attack( here, ctx.null_source ? nullptr : origin, attack,
+                                    cur_missed_by, print_messages, wp_attack );
+
+    if( npc *guy = critter.as_npc() ) {
+        guy->on_attacked( *origin, tp == target_arg );
     }
 
-    if( !no_overshoot && range < extend_to_range ) {
-        // Continue line is very "stiff" when the original range is short
-        // TODO: Make it use a more distant point for more realistic extended lines
-        std::vector<tripoint_bub_ms> trajectory_extension = continue_line( trajectory,
-            extend_to_range - range );
-        trajectory.reserve( trajectory.size() + trajectory_extension.size() );
-        trajectory.insert( trajectory.end(), trajectory_extension.begin(), trajectory_extension.end() );
+    if( attack.last_hit_critter == nullptr ) {
+        return;
     }
+    const field_type_id blood_type = critter.bloodType();
+    if( blood_type ) {
+        const size_t bt_len = blood_trail_len( attack.dealt_dam.total_damage() );
+        if( bt_len > 0 ) {
+            const tripoint_bub_ms &dest = move_along_line( tp, t_copy, bt_len );
+            ccb::domains::maps::add_splatter_trail( *here, blood_type, tp, dest );
+        }
+    }
+    if( here == &reality_bubble() ) {
+        sfx::do_projectile_hit( *attack.last_hit_critter );
+    }
+    if( proj.proj_effects.count( ammo_effect_EXCESS_PEN ) &&
+        attack.dealt_dam.total_damage() >= attack.last_hit_critter->get_hp_max() ) {
+        const double size_mult = ccb::sim::combat::BallisticsTrace::excess_penetration_scale(
+                                     static_cast<int>( attack.last_hit_critter->get_size() ) );
+        proj.shot_impact.mult_damage( size_mult, true );
+    } else {
+        has_momentum = false;
+        stop_idx = step_idx;
+    }
+}
+
+void render_projectile_flight_and_vfx( const ballistics_shot_context &ctx, map *here,
+                                       const tripoint_bub_ms &source, const tripoint_bub_ms &tp,
+                                       std::vector<tripoint_bub_ms> &t_copy, const size_t traj_len,
+                                       const size_t stop_idx, const projectile &proj,
+                                       const weakpoint_attack &wp_attack )
+{
+    if( ctx.do_animation && ctx.do_draw_line && traj_len > 2 ) {
+        const size_t draw_len = ccb::sim::combat::BallisticsTrace::clipped_draw_length( traj_len, stop_idx );
+        t_copy.erase( t_copy.begin() );
+        t_copy.resize( draw_len );
+        std::vector<ccb::protocol::world_coord> t_wc;
+        t_wc.reserve( t_copy.size() );
+        for( const tripoint_bub_ms &pt : t_copy ) {
+            t_wc.push_back( { pt.x(), pt.y(), pt.z() } );
+        }
+        if( ctx.async_anim ) {
+            ccb::sim::session::draw_bullet_async( t_wc, ctx.bullet, true, ctx.custom_bullet_sprite );
+        } else {
+            ccb::sim::session::draw_bullet_line( t_wc, ctx.bullet, ctx.custom_bullet_sprite );
+        }
+    } else if( ctx.async_anim && !ctx.do_draw_line && here == &reality_bubble() ) {
+        const size_t draw_len = std::min( traj_len, stop_idx );
+        const size_t end_idx = std::min( t_copy.size(), draw_len + 1 );
+        if( end_idx > 1 ) {
+            std::vector<ccb::protocol::world_coord> dot_wc;
+            dot_wc.reserve( end_idx - 1 );
+            for( size_t idx = 1; idx < end_idx; ++idx ) {
+                dot_wc.push_back( { t_copy[idx].x(), t_copy[idx].y(), t_copy[idx].z() } );
+            }
+            ccb::sim::session::draw_bullet_async( dot_wc, ctx.bullet, false, ctx.custom_bullet_sprite );
+        }
+    }
+
+    if( ctx.do_animation && !wp_attack.is_thrown && here == &reality_bubble() ) {
+        const bool energy_beam = proj.proj_effects.count( ammo_effect_LASER ) > 0 ||
+                                 proj.proj_effects.count( ammo_effect_PLASMA ) > 0 ||
+                                 proj.proj_effects.count( ammo_effect_LIGHTNING ) > 0;
+        if( ctx.do_draw_line || energy_beam ) {
+            play_beam_vfx( source, tp, proj.proj_effects );
+        } else if( ctx.is_bullet ) {
+            play_tracer_vfx( source, tp );
+        }
+        play_impact_spark_vfx( tp );
+    }
+}
+
+void publish_projectile_combat_event( const ballistics_shot_context &ctx,
+                                      const dealt_projectile_attack &attack,
+                                      const map *here, const tripoint_bub_ms &source,
+                                      const tripoint_bub_ms &tp, const Creature *origin,
+                                      const weakpoint_attack &wp_attack )
+{
+    if( ccb::sim::combat::default_combat_event_bus().subscriber_count() == 0 ) {
+        return;
+    }
+    ccb::sim::combat::CombatEvent ev;
+    ev.kind = attack.last_hit_critter != nullptr
+              ? ccb::sim::combat::CombatEventKind::attack_hit
+              : ccb::sim::combat::CombatEventKind::projectile_impact;
+    ev.hit = ctx.hit_roll;
+    ev.commit.kind = wp_attack.is_thrown
+                     ? ccb::sim::combat::CombatKind::thrown
+                     : ccb::sim::combat::CombatKind::ranged;
+    if( const Character *ch = origin != nullptr ? origin->as_character() : nullptr ) {
+        ev.commit.attacker = ccb::protocol::entity_ref::from_character( ch->getID().get_value() );
+    }
+    const tripoint_abs_ms src_abs = here->get_abs( source );
+    const tripoint_abs_ms imp_abs = here->get_abs( tp );
+    ev.commit.origin = { src_abs.x(), src_abs.y(), src_abs.z() };
+    ev.commit.impact_pos = { imp_abs.x(), imp_abs.y(), imp_abs.z() };
+    ev.commit.dealt_damage = attack.dealt_dam.total_damage();
+    ev.commit.headshot = attack.headshot;
+    ev.commit.target_killed = attack.last_hit_critter != nullptr &&
+                              attack.last_hit_critter->is_dead_state();
+    ccb::sim::combat::default_combat_event_bus().publish( ev );
+}
+
+bool step_pellet_tile_impact( const ballistics_shot_context &ctx, dealt_projectile_attack &attack,
+                              projectile &proj, map *here,
+                              const tripoint_bub_ms &target_arg, const tripoint_bub_ms &target_c,
+                              const tripoint_bub_ms &tp, const projectile_attack_aim &aim,
+                              Creature *origin, const vehicle *in_veh,
+                              const weakpoint_attack &wp_attack,
+                              const std::vector<tripoint_bub_ms> &t_copy, const size_t step_idx,
+                              const int distance, const double spread, const bool first,
+                              bool &print_messages, bool &multishot, double &point_blank_rescale,
+                              bool &has_momentum, size_t &stop_idx )
+{
+    const auto &proj_effects = proj.proj_effects;
+    const bool contact_obstacle = proj_effects.count( ammo_effect_STOP_ON_CONTACT ) &&
+                                  here->impassable( tp );
+    Creature *critter = get_creature_tracker().creature_at( tp );
+    if( origin == critter ) {
+        critter = nullptr;
+    }
+    if( wp_attack.protect_friendlies && origin && critter &&
+        ( origin->attitude_to( *critter ) != Creature::Attitude::HOSTILE ||
+          critter->attitude_to( *origin ) == Creature::Attitude::FRIENDLY ) ) {
+        stop_idx = step_idx;
+        return false;
+    }
+    if( critter != nullptr && critter->digging() && distance > 1 ) {
+        critter = nullptr;
+    }
+    attack.last_hit_critter = nullptr;
+    double cur_missed_by = ccb::sim::combat::BallisticsTrace::effective_missed_by(
+                               aim.missed_by, spread, distance );
+    if( critter != nullptr && tp != target_arg ) {
+        cur_missed_by = std::max( rng_float( 0.1, 1.5 - aim.missed_by ) /
+                                  critter->ranged_target_size(), 0.4 );
+    }
+    if( first && proj.count > 1 && distance > 1 ) {
+        multishot = true;
+        proj.multishot = true;
+        print_messages = false;
+    }
+    if( critter != nullptr && cur_missed_by < 1.0 ) {
+        if( critter->is_underwater() &&
+            here->has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, critter->pos_bub() ) &&
+            !here->has_flag( ter_furn_flag::TFLAG_THIN_ICE, critter->pos_bub() ) ) {
+            const double it = ccb::domains::maps::shoot( *here, tp, proj, !ctx.no_item_damage && tp == target_c );
+            if( it > 0 ) {
+                rescale_projectile_damage( proj, it, first, distance, point_blank_rescale );
+            }
+            if( origin != nullptr ) {
+                origin->add_msg_if_player( m_info, _( "Your shot is blocked by the surface." ) );
+            }
+            return true;
+        }
+        if( in_veh != nullptr && veh_pointer_or_null( here->veh_at( tp ) ) == in_veh &&
+            critter->capabilities().requires_prompts ) {
+            return true;
+        }
+        if( critter->attitude_to( *origin ) == Creature::Attitude::FRIENDLY &&
+            origin->check_avoid_friendly_fire() ) {
+            return true;
+        }
+        resolve_projectile_creature_hit(
+            ctx, attack, proj, here, origin, *critter, tp, target_arg, t_copy,
+            cur_missed_by, print_messages, wp_attack, step_idx, has_momentum, stop_idx );
+    } else if( in_veh != nullptr && veh_pointer_or_null( here->veh_at( tp ) ) == in_veh ) {
+        // Do not damage shooter's own vehicle
+    } else {
+        const double it = ccb::domains::maps::shoot( *here, tp, proj, !ctx.no_item_damage && tp == target_c );
+        if( it > 0 ) {
+            rescale_projectile_damage( proj, it, first, distance, point_blank_rescale );
+        } else {
+            has_momentum = false;
+            stop_idx = step_idx;
+        }
+    }
+    if( proj_effects.count( ammo_effect_STOP_ON_CONTACT ) &&
+        ( contact_obstacle || ( critter && !critter->is_underwater() ) ) ) {
+        has_momentum = false;
+        stop_idx = step_idx;
+    }
+    return true;
+}
+
+void run_single_pellet_trace( const ballistics_shot_context &ctx, const projectile &proj_arg,
+                              dealt_projectile_attack &attack, map *here,
+                              const tripoint_bub_ms &source, const tripoint_bub_ms &target_arg,
+                              const projectile_attack_aim &aim, Creature *origin,
+                              const vehicle *in_veh, const weakpoint_attack &wp_attack,
+                              const tripoint_bub_ms &first_p, const bool first,
+                              bool &print_messages, bool &multishot, double &point_blank_rescale )
+{
+    projectile &proj = attack.proj;
+    tripoint_bub_ms &tp = attack.end_point;
+    tripoint_bub_ms prev_point = source;
+    proj = proj_arg;
+    proj.multishot = multishot;
+    tripoint_bub_ms target_c = ctx.target;
+    std::vector<tripoint_bub_ms> t_copy = ctx.trajectory;
+    double spread = 0.0;
+
+    apply_pellet_shot_spread( ctx, proj, here, source, target_arg, first_p, target_c, t_copy, spread );
+
+    const auto boundary = std::find_if( t_copy.begin(), t_copy.end(), [here](
+    const tripoint_bub_ms & point ) {
+        return !here->inbounds( point );
+    } );
+    t_copy.erase( boundary, t_copy.end() );
+    size_t traj_len = t_copy.size();
+    while( traj_len > 0 && rl_dist( source, t_copy[traj_len - 1] ) > proj_arg.range ) {
+        --traj_len;
+    }
+
+    const float projectile_skip_multiplier = 0.1f;
+    int projectile_skip_calculation = ctx.range * projectile_skip_multiplier;
+    int projectile_skip_current_frame = rng( 0, projectile_skip_calculation );
+    bool has_momentum = true;
+    size_t stop_idx = traj_len > 0 ? traj_len - 1 : 0;
+
+    for( size_t i = 1; i < traj_len && ( has_momentum || ctx.stream ); ++i ) {
+        tp = t_copy[i];
+        const int distance = rl_dist( source, tp );
+        if( !first && distance <= 1 ) {
+            prev_point = tp;
+            proj.shot_impact.mult_damage( point_blank_rescale );
+            continue;
+        }
+        if( tp.z() != prev_point.z() ) {
+            tripoint_bub_ms floor1 = prev_point;
+            tripoint_bub_ms floor2 = tp;
+            if( floor1.z() < floor2.z() ) {
+                floor1 += tripoint::above;
+            } else {
+                floor2 += tripoint::above;
+            }
+            if( ccb::domains::maps::has_floor_or_water( *here, floor1 ) &&
+                ccb::domains::maps::has_floor_or_water( *here, floor2 ) ) {
+                tp = prev_point;
+                traj_len = --i;
+                break;
+            }
+        }
+        if( first && ctx.do_animation && !ctx.do_draw_line && !ctx.async_anim ) {
+            if( projectile_skip_current_frame >= projectile_skip_calculation ) {
+                if( here == &reality_bubble() ) {
+                    std::vector<ccb::protocol::world_coord> traj_wc;
+                    traj_wc.reserve( ctx.trajectory.size() );
+                    for( const tripoint_bub_ms &pt : ctx.trajectory ) {
+                        traj_wc.push_back( { pt.x(), pt.y(), pt.z() } );
+                    }
+                    ccb::sim::session::draw_bullet(
+                        { tp.x(), tp.y(), tp.z() }, static_cast<int>( i ),
+                        traj_wc, ctx.bullet, ctx.custom_bullet_sprite );
+                }
+                projectile_skip_current_frame = 0;
+                projectile_skip_calculation =
+                    std::max( static_cast<size_t>( ctx.range ), i ) * projectile_skip_multiplier;
+            } else {
+                projectile_skip_current_frame++;
+            }
+        }
+        if( in_veh != nullptr ) {
+            const optional_vpart_position other = here->veh_at( tp );
+            if( in_veh == veh_pointer_or_null( other ) && other->is_inside() ) {
+                continue;
+            }
+        }
+        if( !step_pellet_tile_impact(
+                ctx, attack, proj, here, target_arg, target_c, tp, aim, origin, in_veh,
+                wp_attack, t_copy, i, distance, spread, first, print_messages, multishot,
+                point_blank_rescale, has_momentum, stop_idx ) ) {
+            break;
+        }
+        if( ( !has_momentum || traj_len == size_t( 2 ) ) && proj.count > 1 && distance <= 1 ) {
+            proj.count = 1;
+        }
+        if( ( !has_momentum || !ctx.is_bullet ) && here->impassable( tp ) ) {
+            traj_len = i;
+            break;
+        }
+        prev_point = tp;
+    }
+
+    if( here->impassable( tp ) ) {
+        tp = prev_point;
+    }
+    if( first ) {
+        render_projectile_flight_and_vfx( ctx, here, source, tp, t_copy, traj_len, stop_idx, proj, wp_attack );
+    }
+    drop_or_embed_projectile( here, attack, proj, wp_attack.is_thrown );
+    apply_ammo_effects( ctx.null_source ? nullptr : origin, tp, proj.proj_effects,
+                        attack.dealt_dam.total_damage() );
+    const explosion_data &expl = proj.get_custom_explosion();
+    if( expl.power > 0.0f ) {
+        explosion_handler::explosion( ctx.null_source ? nullptr : origin, here, tp, expl );
+    }
+    publish_projectile_combat_event( ctx, attack, here, source, tp, origin, wp_attack );
+}
+
+void handle_projectile_bounce( dealt_projectile_attack &attack, const projectile &proj,
+                               map *here, const tripoint_bub_ms &tp,
+                               const dispersion_sources &dispersion, Creature *origin,
+                               const vehicle *in_veh )
+{
+    if( !proj.proj_effects.count( ammo_effect_BOUNCE ) ) {
+        return;
+    }
+    Creature *mon_ptr = g->get_creature_if( [&]( const Creature & z ) {
+        if( &z == origin ) {
+            return false;
+        }
+        if( rl_dist( z.pos_bub( *here ), tp ) <= 4 && here->sees( z.pos_bub( *here ), tp, -1 ) ) {
+            for( const auto &it : attack.targets_hit ) {
+                if( &z == it.first ) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return false;
+    } );
+    if( mon_ptr ) {
+        Creature &z = *mon_ptr;
+        attack.targets_hit[&z].first += 0;
+        add_msg( _( "The attack bounced to %s!" ), z.get_name() );
+        projectile_attack( attack, proj, here, tp, z.pos_bub(), dispersion, origin, in_veh );
+        if( here == &reality_bubble() ) {
+            sfx::play_variant_sound( "fire_gun", "bio_lightning_tail",
+                                     sfx::get_heard_volume( z.pos_bub() ),
+                                     sfx::get_heard_angle( z.pos_bub() ) );
+        }
+    }
+}
+
+} // namespace
+
+void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_arg,
+                        map *here, const tripoint_bub_ms &source, const tripoint_bub_ms &target_arg,
+                        const dispersion_sources &dispersion, Creature *origin, const vehicle *in_veh,
+                        const weakpoint_attack &wp_attack )
+{
+    double initial_range = 0.0;
+    double target_size = 1.0;
+    const projectile_attack_aim aim = compute_ballistics_aim(
+                                          proj_arg, *here, source, target_arg, dispersion, origin,
+                                          wp_attack, initial_range, target_size );
+
+    attack.proj = proj_arg;
+    attack.last_hit_critter = nullptr;
+    attack.dealt_dam = dealt_damage_instance();
+    attack.end_point = source;
+    attack.missed_by = aim.missed_by;
+
+    if( source == target_arg ) {
+        debugmsg( "Projectile_attack targeted own square." );
+        return;
+    }
+
+    const ballistics_shot_context ctx = build_ballistics_trace(
+                                            proj_arg, here, source, target_arg, aim,
+                                            initial_range, target_size, wp_attack );
 
     bool first = true;
     bool print_messages = true;
     bool multishot = false;
-    // If the proj hits a ter/furn at point-blank and is not stopped, rescale shot_impact for all projs.
     double point_blank_rescale = 1.0;
-    tripoint_bub_ms first_p = trajectory[1];
-    for( int j = 0; j < proj.count; ++j ) {
-        tripoint_bub_ms prev_point = source;
-        proj = proj_arg;
-        proj.multishot = multishot;
-        tripoint_bub_ms target_c = target;
-        std::vector<tripoint_bub_ms> t_copy = trajectory;
-        double spread = 0;
-        // calculate dispersion from shot_spread
-        if( proj.shot_spread > 0 ) {
-            double sample = rng_normal( -proj.shot_spread, proj.shot_spread );
-            sample = sample >= 0 ? sample : -sample;
-            units::angle arc = std::min( units::from_arcmin( sample ), 30_degrees );
-            spread = tan( arc / 2 ) * 2.0;
-            double max_spread = spread * ( t_copy.size() - 1 );
-            if( max_spread >= 1.0 ) {
-                double dx = target_c.x() - source.x();
-                double dy = target_c.y() - source.y();
-                units::angle d = units::atan2( dy, dx );
-                d += ( one_in( 2 ) ? 1 : -1 ) * arc;
-                target_c.x() = std::clamp( source.x() + roll_remainder( range * cos( d ) ),
-                                           0, MAPSIZE_X - 1 );
-                target_c.y() = std::clamp( source.y() + roll_remainder( range * sin( d ) ),
-                                           0, MAPSIZE_Y - 1 );
-                if( target_c == source ) {
-                    target_c.x() = source.x() + sgn( dx );
-                    target_c.y() = source.y() + sgn( dy );
-                }
-                t_copy = ccb::domains::maps::find_clear_path( *(here),  first_p, target_c );
-                // point-blank tile should be the same
-                t_copy.insert( t_copy.begin(), first_p );
-                t_copy.insert( t_copy.begin(), source );
-                if( !no_overshoot && range < extend_to_range ) {
-                    std::vector<tripoint_bub_ms> extension = continue_line( t_copy,
-                        extend_to_range - range );
-                    t_copy.reserve( t_copy.size() + extension.size() );
-                    t_copy.insert( t_copy.end(), extension.begin(), extension.end() );
-                }
-            }
-            add_msg_debug( debugmode::DF_RANGED,
-                           "shot_spread: %d; spread roll/max_spread: %.2f/%.2f; target (orig/hit): %s/%s",
-                           proj.shot_spread, spread, max_spread,
-                           target_arg.to_string_writable(), target_c.to_string_writable() );
-        }
-        const auto boundary = std::find_if( t_copy.begin(), t_copy.end(), [here](
-        const tripoint_bub_ms & point ) {
-            return !here->inbounds( point );
-        } );
-        t_copy.erase( boundary, t_copy.end() );
-        // Range can be 0
-        size_t traj_len = t_copy.size();
-        while( traj_len > 0 && rl_dist( source, t_copy[traj_len - 1] ) > proj_arg.range ) {
-            --traj_len;
-        }
-
-        const float projectile_skip_multiplier = 0.1f;
-        // Randomize the skip so that bursts look nicer
-        int projectile_skip_calculation = range * projectile_skip_multiplier;
-        int projectile_skip_current_frame = rng( 0, projectile_skip_calculation );
-        bool has_momentum = true;
-        // Where the projectile actually stopped along the path (creature hit, lost
-        // momentum, or obstacle). Used to clip the drawn flight line so a stopped
-        // shot doesn't render a tracer all the way to max range (the "infinite
-        // penetration" look). Defaults to the full length; narrowed on stop.
-        size_t stop_idx = traj_len > 0 ? traj_len - 1 : 0;
-
-        for( size_t i = 1; i < traj_len && ( has_momentum || stream ); ++i ) {
-            tp = t_copy[i];
-            int distance = rl_dist( source, tp );
-            // no spread at point-blank, skip point-blank calculate
-            if( !first && distance <= 1 ) {
-                prev_point = tp;
-                proj.shot_impact.mult_damage( point_blank_rescale );
-                continue;
-            }
-
-            if( tp.z() != prev_point.z() ) {
-                tripoint_bub_ms floor1 = prev_point;
-                tripoint_bub_ms floor2 = tp;
-
-                if( floor1.z() < floor2.z() ) {
-                    floor1 += tripoint::above;
-                } else {
-                    floor2 += tripoint::above;
-                }
-                // We only stop the bullet if there are two floors in a row
-                // this allow the shooter to shoot adjacent enemies from rooftops.
-                if( ccb::domains::maps::has_floor_or_water( *(here),  floor1 ) && ccb::domains::maps::has_floor_or_water( *(here),  floor2 ) ) {
-                    // Currently strictly no shooting through floor
-                    // TODO: Bash the floor
-                    tp = prev_point;
-                    traj_len = --i;
-                    break;
-                }
-            }
-
-            // Drawing the bullet uses player g->u, and not player p, because it's drawn
-            // relative to YOUR position, which may not be the gunman's position.
-            // Synchronous dot path only: the async path registers the whole flight
-            // path once after the loop instead of drawing (and sleeping) per tile.
-            if( first && do_animation && !do_draw_line && !async_anim ) {
-                // TODO: Make this draw thrown item/launched grenade/arrow
-                if( projectile_skip_current_frame >= projectile_skip_calculation ) {
-                    // TODO: Refine so overlapping maps are handled.
-                    if( here == &reality_bubble() ) {
-                        std::vector<ccb::protocol::world_coord> traj_wc;
-                        traj_wc.reserve( trajectory.size() );
-                        for( const tripoint_bub_ms &pt : trajectory ) {
-                            traj_wc.push_back( { pt.x(), pt.y(), pt.z() } );
-                        }
-                        ccb::sim::session::draw_bullet(
-                            { tp.x(), tp.y(), tp.z() }, static_cast<int>( i ),
-                            traj_wc, bullet, custom_bullet_sprite );
-                    }
-                    projectile_skip_current_frame = 0;
-                    // If we missed recalculate the skip factor so they spread out.
-                    projectile_skip_calculation =
-                        std::max( static_cast<size_t>( range ), i ) * projectile_skip_multiplier;
-                } else {
-                    projectile_skip_current_frame++;
-                }
-            }
-
-            if( in_veh != nullptr ) {
-                const optional_vpart_position other = here->veh_at( tp );
-                if( in_veh == veh_pointer_or_null( other ) && other->is_inside() ) {
-                    // Turret is on the roof and can't hit anything inside
-                    continue;
-                }
-            }
-
-            const bool contact_obstacle = proj_effects.count( ammo_effect_STOP_ON_CONTACT ) &&
-                                          here->impassable( tp );
-            Creature *critter = creatures.creature_at( tp );
-            if( origin == critter ) {
-                // No hitting self with "weird" attacks.
-                critter = nullptr;
-            }
-            if( wp_attack.protect_friendlies && origin && critter &&
-                ( origin->attitude_to( *critter ) != Creature::Attitude::HOSTILE ||
-                  critter->attitude_to( *origin ) == Creature::Attitude::FRIENDLY ) ) {
-                stop_idx = i;
-                break;
-            }
-
-            monster *mon = dynamic_cast<monster *>( critter );
-            // ignore non-point-blank digging targets (since they are underground)
-            if( mon != nullptr && mon->digging() &&
-                distance > 1 ) {
-                critter = nullptr;
-                mon = nullptr;
-            }
-
-            // Reset hit critter from the last iteration
-            attack.last_hit_critter = nullptr;
-
-            // If we shot us a monster...
-            // TODO: add size effects to accuracy
-            // If there's a monster in the path of our bullet, and either our aim was true,
-            //  OR it's not the monster we were aiming at and we were lucky enough to hit it
-            double cur_missed_by = std::min( 1.0, aim.missed_by + spread * std::max( distance - 1, 0 ) );
-
-            // unintentional hit on something other than our actual target
-            // don't re-roll for the actual target, we already decided on a missed_by value for that
-            // at the start, misses should stay as misses
-            if( critter != nullptr && tp != target_arg ) {
-                // Unintentional hit
-                cur_missed_by = std::max( rng_float( 0.1, 1.5 - aim.missed_by ) /
-                                          critter->ranged_target_size(), 0.4 );
-            }
-            // If the attack is shot, once we're past point-blank,
-            // don't print normal hit msg.
-            if( first && proj.count > 1 && distance > 1 ) {
-                multishot = true;
-                proj.multishot = true;
-                print_messages = false;
-            }
-
-            if( critter != nullptr && cur_missed_by < 1.0 ) {
-                // Prevent shots from hitting underwater creatures that are beneath surface (except thin ice);
-                // treat the shot as hitting the terrain instead.
-                if( critter->is_underwater() &&
-                    here->has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, critter->pos_bub() ) &&
-                    !here->has_flag( ter_furn_flag::TFLAG_THIN_ICE, critter->pos_bub() ) ) {
-                    double it = ccb::domains::maps::shoot( *(here),  tp, proj, !no_item_damage && tp == target_c );
-                    if( it > 0 ) {
-                        if( proj.count > 1 ) {
-                            proj.shot_impact.mult_damage( it );
-                            if( first && distance <= 1 ) {
-                                point_blank_rescale = it;
-                            }
-                        } else {
-                            proj.impact.mult_damage( it );
-                        }
-                    }
-                    if( origin != nullptr ) {
-                        origin->add_msg_if_player( m_info, _( "Your shot is blocked by the surface." ) );
-                    }
-                    continue;
-                }
-                if( in_veh != nullptr && veh_pointer_or_null( here->veh_at( tp ) ) == in_veh &&
-                    critter->capabilities().requires_prompts ) {
-                    // Turret either was aimed by the player (who is now ducking) and shoots from above
-                    // Or was just IFFing, giving lots of warnings and time to get out of the line of fire
-                    continue;
-                }
-                // avoid friendly fire
-                if( critter->attitude_to( *origin ) == Creature::Attitude::FRIENDLY &&
-                    origin->check_avoid_friendly_fire() ) {
-                    continue;
-                }
-                critter->deal_projectile_attack( here, null_source ? nullptr : origin, attack, cur_missed_by,
-                                                 print_messages, wp_attack );
-
-                if( npc *guy = critter->as_npc() ) {
-                    // A hit on the originally targeted tile is treated as deliberate;
-                    // hitting a different tile along the trajectory is a stray shot.
-                    const bool intentional = tp == target_arg;
-                    guy->on_attacked( *origin, intentional );
-                }
-
-                // Critter can still dodge the projectile
-                // In this case hit_critter won't be set
-                if( attack.last_hit_critter != nullptr ) {
-                    const field_type_id blood_type = critter->bloodType();
-                    if( blood_type ) {
-                        const size_t bt_len = blood_trail_len( attack.dealt_dam.total_damage() );
-                        if( bt_len > 0 ) {
-                            const tripoint_bub_ms &dest = move_along_line( tp, t_copy, bt_len );
-                            ccb::domains::maps::add_splatter_trail( *(here),  blood_type, tp, dest );
-                        }
-                    }
-                    // TODO: Refine to account for overlapping maps
-                    if( here == &reality_bubble() ) {
-                        sfx::do_projectile_hit( *attack.last_hit_critter );
-                    }
-                    // If the projectile has excess penetration, and would one-shot the enemy, make it continue through the trajectory.
-                    // TODO: Add creature armor and armor penetration to condition.
-                    // TODO: Extend trajectory for targeted monster being first monster hit.
-                    // TODO: Take into account creature physicality, in a more realistic way.
-                    if( proj.proj_effects.count( ammo_effect_EXCESS_PEN ) &&
-                        ( attack.dealt_dam.total_damage() >= attack.last_hit_critter->get_hp_max() ) ) {
-                        // Reduces the projectile's damage based on the creature's size
-                        // Numbers are roughly based on civil war journals, where a cannon shot would penetrate through about 3-4 people.
-                        double size_mult =
-                            0.8 * ( 1 / ( static_cast<double>( attack.last_hit_critter->get_size() ) ) );
-                        proj.shot_impact.mult_damage( size_mult, true );
-                    } else {
-                        has_momentum = false;
-                        // Bullet stops on this creature; clip the drawn line here.
-                        stop_idx = i;
-                    }
-                }
-            } else if( in_veh != nullptr && veh_pointer_or_null( here->veh_at( tp ) ) == in_veh ) {
-                // Don't do anything, especially don't call map::shoot as this would damage the vehicle
-            } else {
-                double it = ccb::domains::maps::shoot( *(here),  tp, proj, !no_item_damage && tp == target_c );
-                if( it > 0 ) {
-                    // even if it's a shot, as we will never use impact after point-blank,
-                    // we should always tweak shot_impact instead of impact.
-                    if( proj.count > 1 ) {
-                        proj.shot_impact.mult_damage( it );
-                        if( first && distance <= 1 ) {
-                            point_blank_rescale = it;
-                        }
-                    } else {
-                        proj.impact.mult_damage( it );
-                    }
-                } else {
-                    has_momentum = false;
-                    // Round hit terrain/furniture hard enough to stop; clip here.
-                    stop_idx = i;
-                }
-            }
-            // A heavy sling round falls at the first occupied tile even when the
-            // creature avoids impact damage. It must never fly through the front rank.
-            if( proj_effects.count( ammo_effect_STOP_ON_CONTACT ) &&
-                ( contact_obstacle || ( critter && !critter->is_underwater() ) ) ) {
-                has_momentum = false;
-                stop_idx = i;
-            }
-
-            if( ( !has_momentum || traj_len == size_t( 2 ) ) && proj.count > 1 && distance <= 1 ) {
-                // Track that we hit an obstacle while wadded up,
-                // to cancel out of applying the other projectiles.
-                proj.count = 1;
-            }
-
-            if( ( !has_momentum || !is_bullet ) && here->impassable( tp ) ) {
-                // Don't let flamethrowers go through walls
-                // TODO: Let them go through bars
-                traj_len = i;
-                break;
-            }
-            prev_point = tp;
-        }
-        // Done with the trajectory!
-        if( first && do_animation && do_draw_line && traj_len > 2 ) {
-            // Clip the drawn line to where the projectile actually stopped, so a
-            // shot halted by a creature/obstacle doesn't streak to max range.
-            const size_t draw_len = std::min( traj_len, stop_idx );
-            t_copy.erase( t_copy.begin() );
-            t_copy.resize( draw_len > 0 ? draw_len : traj_len );
-            // Draw the whole flight path at once as a gun line of rotated tracer sprites.
-            std::vector<ccb::protocol::world_coord> t_wc;
-            t_wc.reserve( t_copy.size() );
-            for( const tripoint_bub_ms &pt : t_copy ) {
-                t_wc.push_back( { pt.x(), pt.y(), pt.z() } );
-            }
-            if( async_anim ) {
-                ccb::sim::session::draw_bullet_async( t_wc, bullet, /*as_line=*/true, custom_bullet_sprite );
-            } else {
-                ccb::sim::session::draw_bullet_line( t_wc, bullet, custom_bullet_sprite );
-            }
-        } else if( first && async_anim && !do_draw_line && here == &reality_bubble() ) {
-            // Async moving-dot path: register the clipped flight path once and let
-            // it sweep in the background instead of drawing+sleeping per tile. Match
-            // the line path's clipping — skip the shooter's own tile (index 0) and
-            // run through the impact tile (stop_idx) — so both visual modes agree on
-            // which tiles the projectile occupies.
-            const size_t draw_len = std::min( traj_len, stop_idx );
-            const size_t end_idx = std::min( t_copy.size(), draw_len + 1 );
-            if( end_idx > 1 ) {
-                std::vector<ccb::protocol::world_coord> dot_wc;
-                dot_wc.reserve( end_idx - 1 );
-                for( size_t idx = 1; idx < end_idx; ++idx ) {
-                    dot_wc.push_back( { t_copy[idx].x(), t_copy[idx].y(), t_copy[idx].z() } );
-                }
-                ccb::sim::session::draw_bullet_async( dot_wc, bullet, /*as_line=*/false, custom_bullet_sprite );
-            }
-        }
-
-        if( here->impassable( tp ) ) {
-            tp = prev_point;
-        }
-
-        // Light-overlay combat VFX, once per shot (first projectile of the count),
-        // matching the sprite animation's own gating. tp is now the resolved impact
-        // tile. These are firearm / energy-weapon visuals, so skip them entirely for
-        // thrown items (a flung rock or knife is not a bullet) — the thrown item's
-        // own flight sprite already animates, and grenades handle their explosion
-        // separately. An energy shot (laser / plasma / lightning) or any line-drawn
-        // shot gets a coloured beam; a normal visible bullet gets a faint tracer;
-        // every (non-thrown) impact gets a small spark.
-        if( first && do_animation && !wp_attack.is_thrown && here == &reality_bubble() ) {
-            const bool energy_beam = proj_effects.count( ammo_effect_LASER ) > 0 ||
-                                     proj_effects.count( ammo_effect_PLASMA ) > 0 ||
-                                     proj_effects.count( ammo_effect_LIGHTNING ) > 0;
-            if( do_draw_line || energy_beam ) {
-                play_beam_vfx( source, tp, proj_effects );
-            } else if( is_bullet ) {
-                play_tracer_vfx( source, tp );
-            }
-            play_impact_spark_vfx( tp );
-        }
-
-        drop_or_embed_projectile( here, attack, proj, wp_attack.is_thrown );
-
-        int dealt_damage = attack.dealt_dam.total_damage();
-        apply_ammo_effects( null_source ? nullptr : origin, tp, proj.proj_effects, dealt_damage );
-        const explosion_data &expl = proj.get_custom_explosion();
-        if( expl.power > 0.0f ) {
-            explosion_handler::explosion( null_source ? nullptr : origin, here, tp,
-                                          proj.get_custom_explosion() );
-        }
+    const tripoint_bub_ms first_p = ctx.trajectory[1];
+    for( int j = 0; j < attack.proj.count; ++j ) {
+        run_single_pellet_trace(
+            ctx, proj_arg, attack, here, source, target_arg, aim, origin, in_veh, wp_attack,
+            first_p, first, print_messages, multishot, point_blank_rescale );
         first = false;
     }
 
-    // TODO: Move this outside now that we have hit point in return values?
-    if( proj.proj_effects.count( ammo_effect_BOUNCE ) ) {
-        Creature *mon_ptr = g->get_creature_if( [&]( const Creature & z ) {
-            if( &z == origin ) {
-                return false;
-            }
-            // search for creatures in radius 4 around impact site
-            if( rl_dist( z.pos_bub( *here ), tp ) <= 4 &&
-                here->sees( z.pos_bub( *here ), tp, -1 ) ) {
-                // don't hit targets that have already been hit
-                for( auto it : attack.targets_hit ) {
-                    if( &z == it.first ) {
-                        return false;
-                    }
-                }
-                return true;
-            }
-            return false;
-        } );
-        if( mon_ptr ) {
-            Creature &z = *mon_ptr;
-            attack.targets_hit[&z].first += 0;
-            add_msg( _( "The attack bounced to %s!" ), z.get_name() );
-            projectile_attack( attack, proj, here, tp, z.pos_bub(), dispersion, origin, in_veh );
-            // TODO: Refine to handle overlapping maps
-            if( here == &reality_bubble() ) {
-                sfx::play_variant_sound( "fire_gun", "bio_lightning_tail",
-                                         sfx::get_heard_volume( z.pos_bub() ), sfx::get_heard_angle( z.pos_bub() ) );
-            }
-        }
-    }
+    handle_projectile_bounce( attack, attack.proj, here, attack.end_point, dispersion, origin, in_veh );
 }

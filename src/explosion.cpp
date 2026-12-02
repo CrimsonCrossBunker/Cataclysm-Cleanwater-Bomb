@@ -1,4 +1,5 @@
 #include "explosion.h"
+#include "sim/combat/combat_pipeline.h"
 #include "sim/session/viewport_presentation_port.h" // IWYU pragma: associated
 #include "fragment_cloud.h" // IWYU pragma: associated
 
@@ -209,103 +210,70 @@ float gurney_spherical( const double charge, const double mass )
                                          -0.5 ) * TYPICAL_GURNEY_CONSTANT );
 }
 
-// (C1001) Compiler Internal Error on Visual Studio 2015 with Update 2
-static void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, const float power,
-                      const float distance_factor, const bool fire,
-                      const explosion_light_str_id &light_effect = explosion_light_str_id() )
+static void propagate_blast_wave( map *m, const tripoint_bub_ms &p, const float power,
+                                  const float distance_factor, const bool fire,
+                                  std::set<tripoint_bub_ms> &closed,
+                                  std::set<tripoint_bub_ms> &bashed,
+                                  std::map<tripoint_bub_ms, float> &dist_map )
 {
     const float tile_dist = 1.0f;
     const float diag_dist = trigdist ? M_SQRT2 * tile_dist : 1.0f * tile_dist;
-    const float zlev_dist = 2.0f; // Penalty for going up/down
-    // 7 3 5
-    // 1 . 2
-    // 6 4 8
-    // 9 and 10 are up and down
+    const float zlev_dist = 2.0f;
     static constexpr std::array<int, 10> x_offset = { -1, 1,  0, 0,  1, -1, -1, 1, 0, 0 };
     static constexpr std::array<int, 10> y_offset = { 0, 0, -1, 1, -1,  1, -1, 1, 0, 0 };
     static constexpr std::array<int, 10> z_offset = { 0, 0,  0, 0,  0,  0,  0, 0, 1, -1 };
-    const size_t max_index = 10;
 
-    ccb::domains::maps::bash( *(m),  p, fire ? power : ( 2 * power ), true, false, false );
-
-    std::priority_queue< std::pair<float, tripoint_bub_ms>, std::vector< std::pair<float, tripoint_bub_ms> >, pair_greater_cmp_first >
-    open;
-    std::set<tripoint_bub_ms> closed;
-    std::set<tripoint_bub_ms> bashed{ p };
-    std::map<tripoint_bub_ms, float> dist_map;
+    ccb::domains::maps::bash( *m, p, fire ? power : ( 2 * power ), true, false, false );
+    std::priority_queue<std::pair<float, tripoint_bub_ms>,
+        std::vector<std::pair<float, tripoint_bub_ms>>, pair_greater_cmp_first> open;
+    bashed.insert( p );
     open.emplace( 0.0f, p );
     dist_map[p] = 0.0f;
-    // Find all points to blast
+
     while( !open.empty() ) {
-        // Add some random factor to effective distance to make it look cooler
         const float distance = open.top().first * rng_float( 1.0f, 1.2f );
         const tripoint_bub_ms pt = open.top().second;
         open.pop();
-
         if( closed.count( pt ) != 0 ) {
             continue;
         }
-
         closed.insert( pt );
-
-        const float force = power * std::pow( distance_factor, distance );
-        if( force <= 1.0f ) {
+        const float force = ccb::sim::combat::DamagePlan::blast_force( power, distance_factor, distance );
+        if( force <= 1.0f || ( m->impassable( pt ) && pt != p ) ) {
             continue;
         }
-
-        if( m->impassable( pt ) && pt != p ) {
-            // Don't propagate further
-            continue;
-        }
-
-        // Those will be used for making "shaped charges"
-        // Don't check up/down (for now) - this will make 2D/3D balancing easier
         int empty_neighbors = 0;
         for( size_t i = 0; i < 8; i++ ) {
-            tripoint_bub_ms dest( pt + tripoint_rel_ms( x_offset[i], y_offset[i], z_offset[i] ) );
-            if( closed.count( dest ) == 0 && ccb::domains::maps::valid_move( *(m),  pt, dest, false, true ) ) {
+            const tripoint_bub_ms dest( pt + tripoint_rel_ms( x_offset[i], y_offset[i], z_offset[i] ) );
+            if( closed.count( dest ) == 0 && ccb::domains::maps::valid_move( *m, pt, dest, false, true ) ) {
                 empty_neighbors++;
             }
         }
-
         empty_neighbors = std::max( 1, empty_neighbors );
-        // Iterate over all neighbors. Bash all of them, propagate to some
-        for( size_t i = 0; i < max_index; i++ ) {
-            tripoint_bub_ms dest( pt + tripoint_rel_ms( x_offset[i], y_offset[i], z_offset[i] ) );
+        for( size_t i = 0; i < 10; i++ ) {
+            const tripoint_bub_ms dest( pt + tripoint_rel_ms( x_offset[i], y_offset[i], z_offset[i] ) );
             if( closed.count( dest ) != 0 || !m->inbounds( dest ) ) {
                 continue;
             }
-
             if( bashed.count( dest ) == 0 ) {
                 bashed.insert( dest );
-                // Up to 200% bonus for shaped charge
-                // But not if the explosion is fiery, then only half the force and no bonus
-                const float bash_force = !fire ?
-                                         force + ( 2 * force / empty_neighbors ) :
-                                         force / 2;
+                const float bash_force =
+                    ccb::sim::combat::DamagePlan::blast_bash_force( force, empty_neighbors, fire );
                 if( z_offset[i] == 0 ) {
-                    // Horizontal - no floor bashing
-                    ccb::domains::maps::bash( *(m),  dest, bash_force, true, false, false, nullptr, false );
+                    ccb::domains::maps::bash( *m, dest, bash_force, true, false, false, nullptr, false );
                 } else if( z_offset[i] > 0 ) {
-                    // Should actually bash through the floor first, but that's not really possible yet
-                    ccb::domains::maps::bash( *(m),  dest, bash_force, true, false, true, nullptr, false );
-                } else if( !ccb::domains::maps::valid_move( *(m),  pt, dest, false, true ) ) {
-                    // Only bash through floor if it doesn't exist
-                    // Bash the current tile's floor, not the one's below
-                    ccb::domains::maps::bash( *(m),  pt, bash_force, true, false, true, nullptr, false );
+                    ccb::domains::maps::bash( *m, dest, bash_force, true, false, true, nullptr, false );
+                } else if( !ccb::domains::maps::valid_move( *m, pt, dest, false, true ) ) {
+                    ccb::domains::maps::bash( *m, pt, bash_force, true, false, true, nullptr, false );
                 }
             }
-
-            float next_dist = distance;
-            next_dist += ( x_offset[i] == 0 || y_offset[i] == 0 ) ? tile_dist : diag_dist;
+            float next_dist = distance + ( ( x_offset[i] == 0 || y_offset[i] == 0 ) ? tile_dist : diag_dist );
             if( z_offset[i] != 0 ) {
-                if( !ccb::domains::maps::valid_move( *(m),  pt, dest, false, true ) ) {
+                if( !ccb::domains::maps::valid_move( *m, pt, dest, false, true ) ) {
                     continue;
                 }
-
                 next_dist += zlev_dist;
             }
-
             if( dist_map.count( dest ) == 0 || dist_map[dest] > next_dist ) {
                 open.emplace( next_dist, dest );
                 dist_map[dest] = next_dist;
@@ -316,68 +284,103 @@ static void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, 
     for( const tripoint_bub_ms &pos : bashed ) {
         const tripoint_bub_ms below = pos + tripoint::below;
         const ter_t ter_below = m->ter( below ).obj();
-
-        if( m->ter( pos ).id() == ter_t_open_air ) {
-            if( ter_below.has_flag( "NATURAL_UNDERGROUND" ) ) {
-                m->ter_set( pos, ter_below.roof );
-            }
+        if( m->ter( pos ).id() == ter_t_open_air && ter_below.has_flag( "NATURAL_UNDERGROUND" ) ) {
+            m->ter_set( pos, ter_below.roof );
         }
     }
+}
 
-    // Draw the explosion, but only if the explosion center is within the reality bubble
+static void render_blast_visuals( map *m, const tripoint_bub_ms &p, const float power,
+                                  const float distance_factor,
+                                  const std::set<tripoint_bub_ms> &closed,
+                                  const std::map<tripoint_bub_ms, float> &dist_map,
+                                  const explosion_light_str_id &light_effect )
+{
     map &bubble_map = reality_bubble();
-    if( bubble_map.inbounds( m->get_abs( p ) ) ) {
-        std::map<tripoint_bub_ms, nc_color> explosion_colors;
-        for( const tripoint_bub_ms &pt : closed ) {
-            const tripoint_bub_ms bubble_pos( bubble_map.get_bub( m->get_abs( pt ) ) );
-
-            if( !bubble_map.inbounds( bubble_pos ) ) {
-                continue;
-            }
-            if( m->impassable( pt ) ) {
-                continue;
-            }
-
-            const float force = power * std::pow( distance_factor, dist_map.at( pt ) );
-            nc_color col = c_red;
-            if( force < 10 ) {
-                col = c_white;
-            } else if( force < 30 ) {
-                col = c_yellow;
-            }
-
-            explosion_colors[bubble_pos] = col;
-        }
-
-        draw_custom_explosion( explosion_colors, std::nullopt, light_effect,
-                               bubble_map.get_bub( m->get_abs( p ) ) );
+    if( !bubble_map.inbounds( m->get_abs( p ) ) ) {
+        return;
     }
+    std::map<tripoint_bub_ms, nc_color> explosion_colors;
+    for( const tripoint_bub_ms &pt : closed ) {
+        const tripoint_bub_ms bubble_pos( bubble_map.get_bub( m->get_abs( pt ) ) );
+        if( !bubble_map.inbounds( bubble_pos ) || m->impassable( pt ) ) {
+            continue;
+        }
+        const float force = ccb::sim::combat::DamagePlan::blast_force( power, distance_factor,
+                            dist_map.at( pt ) );
+        const int tier = ccb::sim::combat::DamagePlan::blast_color_tier( force );
+        explosion_colors[bubble_pos] = tier == 0 ? c_white : ( tier == 1 ? c_yellow : c_red );
+    }
+    draw_custom_explosion( explosion_colors, std::nullopt, light_effect,
+                           bubble_map.get_bub( m->get_abs( p ) ) );
+}
+
+static void apply_blast_character_damage( Character &pl, Creature *mutable_source,
+        const tripoint_abs_ms &pt_abs, const float force )
+{
+    if( reality_bubble().inbounds( pt_abs ) ) {
+        pl.add_msg_player_or_npc( m_bad, _( "You're caught in the explosion!" ),
+                                  _( "<npcname> is caught in the explosion!" ) );
+    }
+    struct blastable_part {
+        bodypart_id bp;
+        float low_mul = 0.0f;
+        float high_mul = 0.0f;
+        float armor_mul = 0.0f;
+    };
+    static const std::array<blastable_part, 6> blast_parts = { {
+            { bodypart_id( "torso" ), 2.0f, 3.0f, 0.5f },
+            { bodypart_id( "head" ),  2.0f, 3.0f, 0.5f },
+            { bodypart_id( "leg_l" ), 2.0f, 3.5f, 0.4f },
+            { bodypart_id( "leg_r" ), 2.0f, 3.5f, 0.4f },
+            { bodypart_id( "arm_l" ), 2.0f, 3.5f, 0.4f },
+            { bodypart_id( "arm_r" ), 2.0f, 3.5f, 0.4f },
+        }
+    };
+    for( const blastable_part &blp : blast_parts ) {
+        const int part_dam = rng( force * blp.low_mul, force * blp.high_mul );
+        const std::string hit_part_name = body_part_name_accusative( blp.bp );
+        const damage_instance dmg_instance = damage_instance( damage_bash, part_dam, 0, blp.armor_mul );
+        const dealt_damage_instance result = pl.deal_damage( mutable_source, blp.bp, dmg_instance );
+        const int res_dmg = result.total_damage();
+        add_msg_debug( debugmode::DF_EXPLOSION, "%s for %d raw, %d actual", hit_part_name, part_dam,
+                       res_dmg );
+        if( res_dmg > 0 ) {
+            pl.add_msg_if_player( m_bad, _( "Your %1$s is hit for %2$d damage!" ), hit_part_name, res_dmg );
+        }
+    }
+}
+
+// (C1001) Compiler Internal Error on Visual Studio 2015 with Update 2
+static void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, const float power,
+                      const float distance_factor, const bool fire,
+                      const explosion_light_str_id &light_effect = explosion_light_str_id() )
+{
+    std::set<tripoint_bub_ms> closed;
+    std::set<tripoint_bub_ms> bashed;
+    std::map<tripoint_bub_ms, float> dist_map;
+    propagate_blast_wave( m, p, power, distance_factor, fire, closed, bashed, dist_map );
+    render_blast_visuals( m, p, power, distance_factor, closed, dist_map, light_effect );
 
     creature_tracker &creatures = get_creature_tracker();
     Creature *mutable_source = source == nullptr ? nullptr : creatures.creature_at( source->pos_abs() );
     for( const tripoint_bub_ms &pt : closed ) {
-        const float force = power * std::pow( distance_factor, dist_map.at( pt ) );
+        const float force = ccb::sim::combat::DamagePlan::blast_force( power, distance_factor,
+                            dist_map.at( pt ) );
         if( force < 1.0f ) {
-            // Too weak to matter
             continue;
         }
-
         if( m->has_items( pt ) ) {
-            ccb::domains::maps::smash_items( *(m),  pt, force, _( "force of the explosion" ) );
+            ccb::domains::maps::smash_items( *m, pt, force, _( "force of the explosion" ) );
         }
-
         if( fire ) {
-            int intensity = ( force > 50.0f ) + ( force > 100.0f );
-            if( force > 10.0f || x_in_y( force, 10.0f ) ) {
-                intensity++;
-            }
+            const bool random_ignite = !( force > 10.0f ) && x_in_y( force, 10.0f );
+            const int intensity = ccb::sim::combat::DamagePlan::blast_fire_intensity( force, random_ignite );
             m->add_field( pt, fd_fire, intensity );
         }
-
         if( const optional_vpart_position vp = m->veh_at( pt ) ) {
-            // TODO: Make this weird unit used by vehicle::damage more sensible
-            ccb::domains::vehicles::collision::damage( vp->vehicle(),  *m, vp->part_index(), force,
-                                  fire ? damage_heat : damage_bash, false );
+            ccb::domains::vehicles::collision::damage( vp->vehicle(), *m, vp->part_index(), force,
+                    fire ? damage_heat : damage_bash, false );
         }
 
         const tripoint_abs_ms pt_abs = m->get_abs( pt );
@@ -385,60 +388,30 @@ static void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, 
         if( critter == nullptr ) {
             continue;
         }
-
         add_msg_debug( debugmode::DF_EXPLOSION, "Blast hits %s with force %.1f", critter->disp_name(),
                        force );
-
-        Character *pl = critter->as_character();
-        if( pl == nullptr ) {
-            const double dmg = std::max( force - critter->get_armor_type( damage_bash,
-                                         bodypart_id( "torso" ) ) / 2.0, 0.0 );
+        if( Character *pl = critter->as_character() ) {
+            apply_blast_character_damage( *pl, mutable_source, pt_abs, force );
+        } else {
+            const double dmg = ccb::sim::combat::DamagePlan::blast_non_character_damage_base(
+                                   force, critter->get_armor_type( damage_bash, bodypart_id( "torso" ) ) );
             const int actual_dmg = rng_float( dmg * 2, dmg * 3 );
             critter->apply_damage( mutable_source, bodypart_id( "torso" ), actual_dmg );
             critter->check_dead_state( m );
             add_msg_debug( debugmode::DF_EXPLOSION, "Blast hits %s for %d damage", critter->disp_name(),
                            actual_dmg );
-            continue;
         }
+    }
 
-        // Print messages for all NPCs
-        if( bubble_map.inbounds( pt_abs ) ) {
-            pl->add_msg_player_or_npc( m_bad, _( "You're caught in the explosion!" ),
-                                       _( "<npcname> is caught in the explosion!" ) );
-        }
-
-        struct blastable_part {
-            bodypart_id bp;
-            float low_mul = 0.0f;
-            float high_mul = 0.0f;
-            float armor_mul = 0.0f;
-        };
-
-        static const std::array<blastable_part, 6> blast_parts = { {
-                { bodypart_id( "torso" ), 2.0f, 3.0f, 0.5f },
-                { bodypart_id( "head" ),  2.0f, 3.0f, 0.5f },
-                // Hit limbs harder so that it hurts more without being much more deadly
-                { bodypart_id( "leg_l" ), 2.0f, 3.5f, 0.4f },
-                { bodypart_id( "leg_r" ), 2.0f, 3.5f, 0.4f },
-                { bodypart_id( "arm_l" ), 2.0f, 3.5f, 0.4f },
-                { bodypart_id( "arm_r" ), 2.0f, 3.5f, 0.4f },
-            }
-        };
-
-        for( const blastable_part &blp : blast_parts ) {
-            const int part_dam = rng( force * blp.low_mul, force * blp.high_mul );
-            const std::string hit_part_name = body_part_name_accusative( blp.bp );
-            // FIXME: Hardcoded damage type
-            const damage_instance dmg_instance = damage_instance( damage_bash, part_dam, 0, blp.armor_mul );
-            const dealt_damage_instance result = pl->deal_damage( mutable_source, blp.bp, dmg_instance );
-            const int res_dmg = result.total_damage();
-
-            add_msg_debug( debugmode::DF_EXPLOSION, "%s for %d raw, %d actual", hit_part_name, part_dam,
-                           res_dmg );
-            if( res_dmg > 0 ) {
-                pl->add_msg_if_player( m_bad, _( "Your %1$s is hit for %2$d damage!" ), hit_part_name, res_dmg );
-            }
-        }
+    if( ccb::sim::combat::default_combat_event_bus().subscriber_count() > 0 ) {
+        ccb::sim::combat::CombatEvent ev;
+        ev.kind = ccb::sim::combat::CombatEventKind::explosion_blast;
+        ev.commit.kind = ccb::sim::combat::CombatKind::explosion;
+        const tripoint_abs_ms center_abs = m->get_abs( p );
+        ev.commit.origin = { center_abs.x(), center_abs.y(), center_abs.z() };
+        ev.commit.impact_pos = ev.commit.origin;
+        ev.commit.raw_damage = static_cast<int>( power );
+        ccb::sim::combat::default_combat_event_bus().publish( ev );
     }
 }
 
@@ -811,10 +784,112 @@ void scrambler_blast( const tripoint_bub_ms &p )
     }
 }
 
+static void emp_affect_monster( map &here, const tripoint_bub_ms &p, monster &critter,
+                                const bool sight )
+{
+    if( critter.has_flag( mon_flag_ELECTRONIC ) ) {
+        const int size_bucket = critter.get_size() == creature_size::tiny ? 0 :
+                                ( critter.get_size() == creature_size::small ? 1 : 2 );
+        const int deact_chance = ccb::sim::combat::DamagePlan::emp_deactivation_chance( size_bucket );
+        const itype_id mon_item_id = critter.type->revert_to_itype;
+        if( !mon_item_id.is_empty() && deact_chance != 0 && one_in( deact_chance ) ) {
+            if( sight ) {
+                add_msg( _( "The %s beeps erratically and deactivates!" ), critter.name() );
+            }
+            here.add_item_or_charges( p, critter.to_item() );
+            for( auto &ammodef : critter.ammo ) {
+                if( ammodef.second > 0 ) {
+                    here.spawn_item( p, ammodef.first, 1, ammodef.second, calendar::turn );
+                }
+            }
+            g->remove_zombie( critter );
+        } else {
+            if( sight ) {
+                add_msg( _( "The EMP blast fries the %s!" ), critter.name() );
+            }
+            const int dam = dice( 10, 10 );
+            critter.apply_damage( nullptr, bodypart_id( "torso" ), dam );
+            critter.check_dead_state( &here );
+            if( !critter.is_dead() && one_in( 6 ) ) {
+                critter.make_friendly();
+            }
+        }
+    } else if( critter.has_flag( mon_flag_ELECTRIC_FIELD ) ) {
+        if( !critter.has_effect( effect_emp ) ) {
+            if( sight ) {
+                add_msg( m_good, _( "The %s's electrical field momentarily goes out!" ), critter.name() );
+            }
+            critter.add_effect( effect_emp, 3_minutes );
+        } else {
+            const int dam = dice( 3, 5 );
+            if( sight ) {
+                add_msg( m_good, _( "The %s's disabled electrical field reverses polarity!" ),
+                         critter.name() );
+                add_msg( m_good, _( "It takes %d damage." ), dam );
+            }
+            critter.add_effect( effect_emp, 1_minutes );
+            critter.apply_damage( nullptr, bodypart_id( "torso" ), dam );
+            critter.check_dead_state( &here );
+        }
+    } else if( sight ) {
+        add_msg( _( "The %s is unaffected by the EMP blast." ), critter.name() );
+    }
+}
+
+static void emp_affect_character( Character &affected )
+{
+    const character_action_guard lifetime( affected );
+    if( affected.get_power_level() > 0_kJ &&
+        !affected.has_flag( json_flag_EMP_IMMUNE ) &&
+        !affected.has_flag( json_flag_EMP_ENERGYDRAIN_IMMUNE ) ) {
+        affected.add_msg_player_or_npc( m_bad, _( "The EMP blast drains your power." ),
+                                        _( "The EMP blast drains <npcname>'s power." ) );
+        const int max_drain = affected.get_power_level() > 1000_kJ ? 1000 :
+                              units::to_kilojoule( affected.get_power_level() );
+        ccb::domains::character::mod_power_level( affected,
+                units::from_kilojoule( static_cast<std::int64_t>( -rng( 1 + max_drain / 3, max_drain ) ) ) );
+    }
+    item_location weapon = affected.get_wielded_item();
+    if( weapon && weapon->typeId() == itype_e_handcuffs && weapon->charges > 0 ) {
+        weapon->unset_flag( json_flag_NO_UNWIELD );
+        weapon->charges = 0;
+        weapon->active = false;
+        affected.add_msg_player_or_npc( m_good,
+                                        _( "The %s on your wrists spark briefly, then release your hands!" ),
+                                        _( "The %s on <npcname>'s wrists spark briefly, then release their hands!" ),
+                                        weapon->tname() );
+    }
+    for( item_location &it : affected.all_items_loc() ) {
+        if( !lifetime ) {
+            break;
+        }
+        if( !it ) {
+            continue;
+        }
+        if( it->has_flag( flag_ELECTRONIC ) && !it->is_broken() &&
+            !affected.has_flag( json_flag_EMP_IMMUNE ) ) {
+            affected.add_msg_player_or_npc( m_bad, _( "The EMP blast fries your %s!" ),
+                                            _( "The EMP blast fries <npcname>'s %s!" ), it->tname() );
+            it->deactivate();
+            if( !lifetime ) {
+                break;
+            }
+            if( !it ) {
+                continue;
+            }
+            item &electronic_item = *it.get_item();
+            if( get_option<bool>( "GAME_EMP" ) ) {
+                ccb::domains::items::set_fault( electronic_item, fault_emp_reboot );
+            } else {
+                ccb::domains::items::set_random_fault_of_type( electronic_item, "shorted" );
+            }
+        }
+    }
+}
+
 void emp_blast( const tripoint_bub_ms &p )
 {
     map &here = get_map();
-
     Character &player_character = get_player_character();
     const bool sight = player_character.sees( here, p );
     if( here.has_flag( ter_furn_flag::TFLAG_CONSOLE, p ) ) {
@@ -824,11 +899,9 @@ void emp_blast( const tripoint_bub_ms &p )
         here.furn_set( p, furn_f_machinery_electronic );
         return;
     }
-    // TODO: More terrain effects.
     const ter_id &t = here.ter( p );
-    if( t == ter_t_card_science || t == ter_t_card_military ||
-        t == ter_t_card_industrial ) {
-        int rn = rng( 1, 100 );
+    if( t == ter_t_card_science || t == ter_t_card_military || t == ter_t_card_industrial ) {
+        const int rn = rng( 1, 100 );
         if( rn > 92 || rn < 40 ) {
             if( sight ) {
                 add_msg( _( "The card reader is rendered non-functional." ) );
@@ -845,145 +918,40 @@ void emp_blast( const tripoint_bub_ms &p )
                 }
             }
         }
-        if( rn >= 40 && rn <= 80 ) {
-            if( sight ) {
-                add_msg( _( "Nothing happens." ) );
-            }
+        if( rn >= 40 && rn <= 80 && sight ) {
+            add_msg( _( "Nothing happens." ) );
         }
     }
     if( monster *const mon_ptr = get_creature_tracker().creature_at<monster>( p ) ) {
-        monster &critter = *mon_ptr;
-        if( critter.has_flag( mon_flag_ELECTRONIC ) ) {
-            int deact_chance = 0;
-            const itype_id mon_item_id = critter.type->revert_to_itype;
-            switch( critter.get_size() ) {
-                case creature_size::tiny:
-                    deact_chance = 6;
-                    break;
-                case creature_size::small:
-                    deact_chance = 3;
-                    break;
-                default:
-                    // Currently not used, I have no idea what chances bigger bots should have,
-                    // Maybe export this to json?
-                    break;
-            }
-            if( !mon_item_id.is_empty() && deact_chance != 0 && one_in( deact_chance ) ) {
-                if( sight ) {
-                    add_msg( _( "The %s beeps erratically and deactivates!" ), critter.name() );
-                }
-                here.add_item_or_charges( p, critter.to_item() );
-                for( auto &ammodef : critter.ammo ) {
-                    if( ammodef.second > 0 ) {
-                        here.spawn_item( p, ammodef.first, 1, ammodef.second, calendar::turn );
-                    }
-                }
-                g->remove_zombie( critter );
-            } else {
-                if( sight ) {
-                    add_msg( _( "The EMP blast fries the %s!" ), critter.name() );
-                }
-                int dam = dice( 10, 10 );
-                critter.apply_damage( nullptr, bodypart_id( "torso" ), dam );
-                critter.check_dead_state( &here );
-                if( !critter.is_dead() && one_in( 6 ) ) {
-                    critter.make_friendly();
-                }
-            }
-        } else if( critter.has_flag( mon_flag_ELECTRIC_FIELD ) ) {
-            if( !critter.has_effect( effect_emp ) ) {
-                if( sight ) {
-                    add_msg( m_good, _( "The %s's electrical field momentarily goes out!" ), critter.name() );
-                }
-                critter.add_effect( effect_emp, 3_minutes );
-            } else if( critter.has_effect( effect_emp ) ) {
-                int dam = dice( 3, 5 );
-                if( sight ) {
-                    add_msg( m_good, _( "The %s's disabled electrical field reverses polarity!" ),
-                             critter.name() );
-                    add_msg( m_good, _( "It takes %d damage." ), dam );
-                }
-                critter.add_effect( effect_emp, 1_minutes );
-                critter.apply_damage( nullptr, bodypart_id( "torso" ), dam );
-                critter.check_dead_state( &here );
-            }
-        } else if( sight ) {
-            add_msg( _( "The %s is unaffected by the EMP blast." ), critter.name() );
-        }
+        emp_affect_monster( here, p, *mon_ptr, sight );
     }
     if( Character *affected = get_creature_tracker().creature_at<Character>( p ) ) {
-        const character_action_guard lifetime( *affected );
-        if( affected->get_power_level() > 0_kJ &&
-            !affected->has_flag( json_flag_EMP_IMMUNE ) &&
-            !affected->has_flag( json_flag_EMP_ENERGYDRAIN_IMMUNE ) ) {
-            affected->add_msg_player_or_npc( m_bad, _( "The EMP blast drains your power." ),
-                                             _( "The EMP blast drains <npcname>'s power." ) );
-            int max_drain = ( affected->get_power_level() > 1000_kJ ? 1000 : units::to_kilojoule(
-                                  affected->get_power_level() ) );
-            ccb::domains::character::mod_power_level( *(affected),  units::from_kilojoule( static_cast<std::int64_t>( -rng(
-                                           1 + max_drain / 3, max_drain ) ) ) );
-        }
-        // TODO: More effects?
-        //e-handcuffs effects
-        item_location weapon = affected->get_wielded_item();
-        if( weapon && weapon->typeId() == itype_e_handcuffs && weapon->charges > 0 ) {
-            weapon->unset_flag( json_flag_NO_UNWIELD );
-            weapon->charges = 0;
-            weapon->active = false;
-            affected->add_msg_player_or_npc( m_good,
-                                             _( "The %s on your wrists spark briefly, then release your hands!" ),
-                                             _( "The %s on <npcname>'s wrists spark briefly, then release their hands!" ),
-                                             weapon->tname() );
-        }
-
-        for( item_location &it : affected->all_items_loc() ) {
-            if( !lifetime ) {
-                break;
-            }
-            if( !it ) {
-                continue;
-            }
-            // Render any electronic stuff in player's possession non-functional
-            if( it->has_flag( flag_ELECTRONIC ) && !it->is_broken() &&
-                !affected->has_flag( json_flag_EMP_IMMUNE ) ) {
-                affected->add_msg_player_or_npc( m_bad, _( "The EMP blast fries your %s!" ),
-                                                 _( "The EMP blast fries <npcname>'s %s!" ), it->tname() );
-                it->deactivate();
-                if( !lifetime ) {
-                    break;
-                }
-                if( !it ) {
-                    continue;
-                }
-                item &electronic_item = *it.get_item();
-                if( get_option<bool>( "GAME_EMP" ) ) {
-                    ccb::domains::items::set_fault( electronic_item,  fault_emp_reboot );
-                } else {
-                    ccb::domains::items::set_random_fault_of_type( electronic_item,  "shorted" );
-                }
-            }
-        }
+        emp_affect_character( *affected );
     }
-
     for( item &it : here.i_at( p ) ) {
-        // Render any electronic stuff on the ground non-functional
         if( it.has_flag( flag_ELECTRONIC ) && !it.is_broken() ) {
             if( sight ) {
                 add_msg( _( "The EMP blast fries the %s!" ), it.tname() );
             }
             it.deactivate();
             item_location loc = item_location( map_cursor( p ), &it );
-
             if( get_option<bool>( "GAME_EMP" ) ) {
-                ccb::domains::items::set_fault( it,  fault_emp_reboot, true, nullptr );
+                ccb::domains::items::set_fault( it, fault_emp_reboot, true, nullptr );
             } else {
-                ccb::domains::items::set_random_fault_of_type( it,  "shorted", true, nullptr );
+                ccb::domains::items::set_random_fault_of_type( it, "shorted", true, nullptr );
             }
-            //map::make_active adds the item to the active item processing list, so that it can reboot without further interaction
-            ccb::domains::maps::make_active( here,  loc );
+            ccb::domains::maps::make_active( here, loc );
         }
     }
-    // TODO: Drain NPC energy reserves
+    if( ccb::sim::combat::default_combat_event_bus().subscriber_count() > 0 ) {
+        ccb::sim::combat::CombatEvent ev;
+        ev.kind = ccb::sim::combat::CombatEventKind::emp_pulse;
+        ev.commit.kind = ccb::sim::combat::CombatKind::emp;
+        const tripoint_abs_ms abs_p = here.get_abs( p );
+        ev.commit.origin = { abs_p.x(), abs_p.y(), abs_p.z() };
+        ev.commit.impact_pos = ev.commit.origin;
+        ccb::sim::combat::default_combat_event_bus().publish( ev );
+    }
 }
 void resonance_cascade( const tripoint_bub_ms &p )
 {

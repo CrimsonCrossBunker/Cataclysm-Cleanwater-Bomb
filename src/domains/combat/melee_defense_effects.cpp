@@ -161,157 +161,35 @@ item_location ccb::domains::character::best_shield( Character &char_self )
     return best;
 }
 
-bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instance &dam )
+static std::string describe_blocked_damage_ratio( const float total_damage,
+        const float damage_blocked )
 {
-
-    // Shouldn't block if player is asleep or winded
-    if( in_sleep_state() || has_effect( effect_narcosis ) ||
-        has_effect( effect_winded ) || has_effect( effect_fearparalyze ) || is_driving() ) {
-        return false;
+    float blocked_ratio = 0.0f;
+    if( total_damage > std::numeric_limits<float>::epsilon() ) {
+        blocked_ratio = ( total_damage - damage_blocked ) / total_damage;
     }
-
-    // fire martial arts on-getting-hit-triggered effects
-    // these fire even if the attack is blocked (you still got hit)
-    progression_.martial_arts_data->ma_ongethit_effects( *this );
-
-    progression_.magic->break_channeling( *this );
-
-    if( body_state_.blocks_left < 1 ) {
-        return false;
+    if( blocked_ratio < std::numeric_limits<float>::epsilon() ) {
+        //~ Adjective in "You block <adjective> of the damage with your <weapon>.
+        return _( "all" );
+    } else if( blocked_ratio < 0.2 ) {
+        return _( "nearly all" );
+    } else if( blocked_ratio < 0.4 ) {
+        return _( "most" );
+    } else if( blocked_ratio < 0.6 ) {
+        return _( "a lot" );
+    } else if( blocked_ratio < 0.8 ) {
+        return _( "some" );
+    } else if( blocked_ratio > std::numeric_limits<float>::epsilon() ) {
+        return _( "a little" );
     }
+    return _( "none" );
+}
 
-    // Now that blocks cost stamina, break out if stamina is too low
-    // TODO: More complicated calculation. Dodge checks your dodge chance
-    // which is affected by stamina, pain, and so on and when it hits
-    // zero, that's when you get the message that you can't dodge, but
-    // currently none of that affects blocking
-    if( get_stamina() < 2000 ) {
-        add_msg_if_player( m_warning,
-                           _( "You're close to exhaustion and cannot block effectively." ) );
-        return false;
-    }
-
-    // Can't block attacks from attackers two sizes greater than you
-    if( ( get_size() + 1 < source->get_size() ) && !has_flag( json_flag_BLOCK_HUGE_ATTACKS ) ) {
-        return false;
-    }
-
-    // Melee skill and reaction score governs if you can react in time
-    // Skill of 5 without relevant encumbrance guarantees a block attempt
-    float melee_skill = ccb::domains::character::has_active_bionic( *this,  bio_cqb ) ? 5 : get_skill_level( skill_melee );
-    if( !x_in_y( melee_skill * 20.0 * get_limb_score( limb_score_reaction ), 100 ) ) {
-        add_msg_debug( debugmode::DF_MELEE, "Block roll failed" );
-        return false;
-    }
-
-    body_state_.blocks_left--;
-
-    // This bonus absorbs damage from incoming attacks before they land,
-    // but it still counts as a block even if it absorbs all the damage.
-    float total_phys_block = mabuff_block_bonus();
-
-    // Extract this to make it easier to implement shields/multiwield later
-    item_location shield = ccb::domains::character::best_shield( *this );
-
-    // Check if we are going to block with an item. This could
-    // be worn equipment with the BLOCK_WHILE_WORN flag.
-    const bool has_shield = !!shield;
-    bool worn_shield = has_shield && shield->has_flag( flag_BLOCK_WHILE_WORN );
-
-    bool conductive_shield = false;
-    bool unarmed = !is_armed();
-    bool force_unarmed = progression_.martial_arts_data->is_force_unarmed();
-    bool allow_weapon_blocking = progression_.martial_arts_data->can_weapon_block();
-    bool armed_body_block = inventory_.weapon.has_flag( flag_ALLOWS_BODY_BLOCK );
-
-    // boolean check if blocking is being done with unarmed or not
-    const bool item_blocking = allow_weapon_blocking && has_shield && !unarmed && !armed_body_block;
-
-    bool arm_block = false;
-    bool leg_block = false;
-    bool nonstandard_block = false;
-
-    int unarmed_skill = round( get_skill_level( skill_unarmed ) );
-
-    int block_score = 1;
-
-    if( has_shield ) {
-        block_bonus = melee::blocking_ability( *shield );
-        conductive_shield = ccb::domains::items::conductive( *(shield) );
-    }
-
-    /** @ARM_STR increases attack blocking effectiveness with a limb or worn/wielded item */
-    /** @EFFECT_UNARMED increases attack blocking effectiveness with a limb or worn item */
-    if( unarmed || force_unarmed || worn_shield || armed_body_block || ( has_shield &&
-            !allow_weapon_blocking ) ) {
-        arm_block = progression_.martial_arts_data->can_arm_block( *this );
-        leg_block = progression_.martial_arts_data->can_leg_block( *this );
-        nonstandard_block = progression_.martial_arts_data->can_nonstandard_block( *this );
-        if( arm_block || leg_block || nonstandard_block ) {
-            // block_bonus for limb blocks will be added when the limb is decided
-            block_score = ccb::domains::character::get_arm_str( *this ) + unarmed_skill;
-        } else {
-            // We don't have a shield or a technique. How are we blocking?
-            return false;
-        }
-        // Do we block with a weapon? Worn shields are already filtered out
-        // And weapon blocks are preferred by best_shield
-    } else if( has_shield ) {
-        block_score = ccb::domains::character::get_arm_str( *this ) + block_bonus + melee_skill;
-    } else {
-        // Can't block with limbs or items (do not block)
-        return false;
-    }
-
-    // add martial arts block effectiveness bonus
-    block_score += mabuff_block_effectiveness_bonus();
-
-    // weapon blocks are preferred to limb blocks
-    std::string thing_blocked_with;
-    // Do we block with a weapon? Handle melee wear but leave bp the same
-    if( !( unarmed || force_unarmed || worn_shield || armed_body_block ) && allow_weapon_blocking ) {
-        thing_blocked_with = shield->tname();
-        // TODO: Change this depending on damage blocked
-        float wear_modifier = 0.5f;
-        if( source != nullptr && source->is_hallucination() ) {
-            wear_modifier = 0.0f;
-        }
-
-        ccb::domains::character::handle_melee_wear( *this,  shield, wear_modifier );
-    }  else {
-        // Select part to block with, preferring worn blocking armor if applicable
-        bp_hit = select_blocking_part( arm_block, leg_block, nonstandard_block );
-        block_score *= get_part( bp_hit )->get_limb_score( *this, limb_score_block );
-        add_msg_debug( debugmode::DF_MELEE, "Block score after multiplier %d", block_score );
-        if( worn_shield && ccb::domains::items::covers( *(shield),  bp_hit ) ) {
-            thing_blocked_with = shield->tname();
-
-            if( source != nullptr && !source->is_hallucination() ) {
-                for( damage_unit &du : dam.damage_units ) {
-                    ccb::domains::items::damage_armor_durability( *(shield),  du, du, bp_hit, calculate_by_enchantment( 1,
-                            enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE ),
-                                                     this );
-                }
-            }
-
-            block_score += block_bonus;
-
-        } else {
-            thing_blocked_with = body_part_name( bp_hit );
-        }
-    }
-
-    // Map block_score to the logistic curve for a number between 1 and 0.
-    // Basic beginner character (str 8, skill 0, basic weapon)
-    // Will have a score around 10 and block about %15 of incoming damage.
-    // More proficient melee character (str 10, skill 4, wbock_2 weapon)
-    // will have a score of 20 and block about 45% of damage.
-    // A highly expert character (str 14, skill 8 wblock_2)
-    // will have a score in the high 20s and will block about 80% of damage.
-    // As the block score approaches 40, damage making it through will dwindle
-    // to nothing, at which point we're relying on attackers hitting enough to drain blocks.
+static float apply_block_damage_mitigation( Character &defender, damage_instance &dam,
+        const int block_score, float total_phys_block, const bool item_blocking,
+        const bool conductive_shield, const std::string &thing_blocked_with )
+{
     const float physical_block_multiplier = logarithmic_range( 0, 40, block_score );
-
     add_msg_debug( debugmode::DF_MELEE, "Physical block multiplier %.1f", physical_block_multiplier );
     float total_damage = 0.0f;
     float damage_blocked = 0.0f;
@@ -321,7 +199,6 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
 
         // block physical damage "normally"
         if( elem.type->physical && elem.type->melee_only ) {
-            // use up our flat block bonus first
             float block_amount = std::min( total_phys_block, elem.amount );
             total_phys_block -= block_amount;
             elem.amount -= block_amount;
@@ -331,92 +208,162 @@ bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instanc
                 continue;
             }
 
-            float previous_amount = elem.amount;
+            const float previous_amount = elem.amount;
             elem.amount *= physical_block_multiplier;
             damage_blocked += previous_amount - elem.amount;
-        }
-
-        else if( !elem.type->physical && !elem.type->no_resist ) {
-            // electrical damage deals full damage if unarmed OR wielding a conductive weapon
-            // non-electrical "elemental" damage types do their full damage if unarmed,
-            // but severely mitigated damage if not
-            bool can_block = elem.type == damage_electric ? !conductive_shield : true;
-            // Unarmed weapons won't block those
+        } else if( !elem.type->physical && !elem.type->no_resist ) {
+            const bool can_block = elem.type == damage_electric ? !conductive_shield : true;
             if( item_blocking && can_block ) {
-                float previous_amount = elem.amount;
+                const float previous_amount = elem.amount;
                 elem.amount /= 5;
                 damage_blocked += previous_amount - elem.amount;
             }
         }
     }
 
-    std::string damage_blocked_description;
-    // good/bad/ugly add_msg color code?
-    // none, hardly any, a little, some, most, all
-    float blocked_ratio = 0.0f;
-    if( total_damage > std::numeric_limits<float>::epsilon() ) {
-        blocked_ratio = ( total_damage - damage_blocked ) / total_damage;
-    }
-    if( blocked_ratio < std::numeric_limits<float>::epsilon() ) {
-        //~ Adjective in "You block <adjective> of the damage with your <weapon>.
-        damage_blocked_description = _( "all" );
-    } else if( blocked_ratio < 0.2 ) {
-        //~ Adjective in "You block <adjective> of the damage with your <weapon>.
-        damage_blocked_description = _( "nearly all" );
-    } else if( blocked_ratio < 0.4 ) {
-        //~ Adjective in "You block <adjective> of the damage with your <weapon>.
-        damage_blocked_description = _( "most" );
-    } else if( blocked_ratio < 0.6 ) {
-        //~ Adjective in "You block <adjective> of the damage with your <weapon>.
-        damage_blocked_description = _( "a lot" );
-    } else if( blocked_ratio < 0.8 ) {
-        //~ Adjective in "You block <adjective> of the damage with your <weapon>.
-        damage_blocked_description = _( "some" );
-    } else if( blocked_ratio > std::numeric_limits<float>::epsilon() ) {
-        //~ Adjective in "You block <adjective> of the damage with your <weapon>.
-        damage_blocked_description = _( "a little" );
-    } else {
-        //~ Adjective in "You block <adjective> of the damage with your <weapon>.
-        damage_blocked_description = _( "none" );
-    }
-    add_msg_player_or_npc( _( "You block %1$s of the damage with your %2$s!" ),
-                           _( "<npcname> blocks %1$s of the damage with their %2$s!" ),
-                           damage_blocked_description, thing_blocked_with );
+    const std::string damage_blocked_description =
+        describe_blocked_damage_ratio( total_damage, damage_blocked );
+    defender.add_msg_player_or_npc( _( "You block %1$s of the damage with your %2$s!" ),
+                                    _( "<npcname> blocks %1$s of the damage with their %2$s!" ),
+                                    damage_blocked_description, thing_blocked_with );
     add_msg_debug( debugmode::DF_MELEE, "Blocked damage %.1f / %.1f", total_damage, damage_blocked );
+    return damage_blocked;
+}
 
-    // stamina cost for blocking, based on dodge
-    // TODO: account for enemy melee scale, add diminishing returns.
+static void finalize_block_hit_effects( Character &defender, Creature *source,
+                                        character_martial_arts &ma_data, const item &wielded_weapon,
+                                        const item_location &shield, const float damage_blocked )
+{
     const int base_burn_rate = get_option<int>( player_base_stamina_burn_rate );
-    const float block_skill_modifier = ( 20.0f - get_skill_level( skill_melee ) ) / 20.0f;
-    const float block_stamina_cost = static_cast<float>( base_burn_rate )  * 6.0f *
+    const float block_skill_modifier = ( 20.0f - defender.get_skill_level( skill_melee ) ) / 20.0f;
+    const float block_stamina_cost = static_cast<float>( base_burn_rate ) * 6.0f *
                                      block_skill_modifier;
-    ccb::domains::character::burn_energy_legs( *this,  -block_stamina_cost );
-    ccb::domains::character::set_activity_level( *this,  EXTRA_EXERCISE );
+    ccb::domains::character::burn_energy_legs( defender, -block_stamina_cost );
+    ccb::domains::character::set_activity_level( defender, EXTRA_EXERCISE );
     add_msg_debug( debugmode::DF_MELEE, "Blocking stamina cost %.1f", block_stamina_cost );
 
-    // fire martial arts block-triggered effects
-    progression_.martial_arts_data->ma_onblock_effects( *this );
+    ma_data.ma_onblock_effects( defender );
     cata::lua_platform::dispatch_native_hook(
     "on_creature_blocked", {
-        { "creature", static_cast<const Character *>( this ) },
+        { "creature", static_cast<const Character *>( &defender ) },
         { "source", static_cast<const Creature *>( source ) },
         { "damage_blocked", static_cast<double>( damage_blocked ) }
     } );
 
-    // Check if we have any block counters
-    matec_id tec = std::get<0>( pick_technique( *source, shield, false, false, true ) );
-
-    if( tec != tec_none && !is_dead_state() ) {
-        int twenty_percent = std::round( ( 20 * inventory_.weapon.type->mat_portion_total ) / 100.0f );
-        if( get_stamina() < get_stamina_max() / 3 ) {
+    const matec_id tec = std::get<0>( defender.pick_technique( *source, shield, false, false, true ) );
+    if( tec != tec_none && !defender.is_dead_state() ) {
+        const int twenty_percent = std::round( ( 20 * wielded_weapon.type->mat_portion_total ) / 100.0f );
+        if( defender.get_stamina() < defender.get_stamina_max() / 3 ) {
             add_msg( m_bad, _( "You try to counterattack, but you are too exhausted!" ) );
-        } else if( inventory_.weapon.made_of( material_glass ) > twenty_percent ) {
+        } else if( wielded_weapon.made_of( material_glass ) > twenty_percent ) {
             add_msg( m_bad, _( "The item you are wielding is too fragile to counterattack with!" ) );
         } else {
-            melee_attack( *source, false, tec );
+            defender.melee_attack( *source, false, tec );
+        }
+    }
+}
+
+bool Character::block_hit( Creature *source, bodypart_id &bp_hit, damage_instance &dam )
+{
+    // Shouldn't block if player is asleep or winded
+    if( in_sleep_state() || has_effect( effect_narcosis ) ||
+        has_effect( effect_winded ) || has_effect( effect_fearparalyze ) || is_driving() ) {
+        return false;
+    }
+
+    // fire martial arts on-getting-hit-triggered effects even if blocked
+    progression_.martial_arts_data->ma_ongethit_effects( *this );
+    progression_.magic->break_channeling( *this );
+
+    if( body_state_.blocks_left < 1 ) {
+        return false;
+    }
+    if( get_stamina() < 2000 ) {
+        add_msg_if_player( m_warning,
+                           _( "You're close to exhaustion and cannot block effectively." ) );
+        return false;
+    }
+    if( ( get_size() + 1 < source->get_size() ) && !has_flag( json_flag_BLOCK_HUGE_ATTACKS ) ) {
+        return false;
+    }
+
+    const float melee_skill = ccb::domains::character::has_active_bionic( *this, bio_cqb ) ? 5 :
+                              get_skill_level( skill_melee );
+    if( !x_in_y( melee_skill * 20.0 * get_limb_score( limb_score_reaction ), 100 ) ) {
+        add_msg_debug( debugmode::DF_MELEE, "Block roll failed" );
+        return false;
+    }
+
+    body_state_.blocks_left--;
+    const float total_phys_block = mabuff_block_bonus();
+    item_location shield = ccb::domains::character::best_shield( *this );
+
+    const bool has_shield = !!shield;
+    const bool worn_shield = has_shield && shield->has_flag( flag_BLOCK_WHILE_WORN );
+    bool conductive_shield = false;
+    const bool unarmed = !is_armed();
+    const bool force_unarmed = progression_.martial_arts_data->is_force_unarmed();
+    const bool allow_weapon_blocking = progression_.martial_arts_data->can_weapon_block();
+    const bool armed_body_block = inventory_.weapon.has_flag( flag_ALLOWS_BODY_BLOCK );
+    const bool item_blocking = allow_weapon_blocking && has_shield && !unarmed && !armed_body_block;
+
+    bool arm_block = false;
+    bool leg_block = false;
+    bool nonstandard_block = false;
+    const int unarmed_skill = round( get_skill_level( skill_unarmed ) );
+    int block_score = 1;
+
+    if( has_shield ) {
+        block_bonus = melee::blocking_ability( *shield );
+        conductive_shield = ccb::domains::items::conductive( *shield );
+    }
+
+    if( unarmed || force_unarmed || worn_shield || armed_body_block || ( has_shield &&
+            !allow_weapon_blocking ) ) {
+        arm_block = progression_.martial_arts_data->can_arm_block( *this );
+        leg_block = progression_.martial_arts_data->can_leg_block( *this );
+        nonstandard_block = progression_.martial_arts_data->can_nonstandard_block( *this );
+        if( arm_block || leg_block || nonstandard_block ) {
+            block_score = ccb::domains::character::get_arm_str( *this ) + unarmed_skill;
+        } else {
+            return false;
+        }
+    } else if( has_shield ) {
+        block_score = ccb::domains::character::get_arm_str( *this ) + block_bonus + melee_skill;
+    } else {
+        return false;
+    }
+
+    block_score += mabuff_block_effectiveness_bonus();
+
+    std::string thing_blocked_with;
+    if( !( unarmed || force_unarmed || worn_shield || armed_body_block ) && allow_weapon_blocking ) {
+        thing_blocked_with = shield->tname();
+        const float wear_modifier = ( source != nullptr && source->is_hallucination() ) ? 0.0f : 0.5f;
+        ccb::domains::character::handle_melee_wear( *this, shield, wear_modifier );
+    } else {
+        bp_hit = select_blocking_part( arm_block, leg_block, nonstandard_block );
+        block_score *= get_part( bp_hit )->get_limb_score( *this, limb_score_block );
+        add_msg_debug( debugmode::DF_MELEE, "Block score after multiplier %d", block_score );
+        if( worn_shield && ccb::domains::items::covers( *shield, bp_hit ) ) {
+            thing_blocked_with = shield->tname();
+            if( source != nullptr && !source->is_hallucination() ) {
+                for( damage_unit &du : dam.damage_units ) {
+                    ccb::domains::items::damage_armor_durability( *shield, du, du, bp_hit,
+                            calculate_by_enchantment( 1, enchant_vals::mod::EQUIPMENT_DAMAGE_CHANCE ), this );
+                }
+            }
+            block_score += block_bonus;
+        } else {
+            thing_blocked_with = body_part_name( bp_hit );
         }
     }
 
+    const float damage_blocked = apply_block_damage_mitigation(
+                                     *this, dam, block_score, total_phys_block, item_blocking,
+                                     conductive_shield, thing_blocked_with );
+    finalize_block_hit_effects( *this, source, *progression_.martial_arts_data, inventory_.weapon,
+                                shield, damage_blocked );
     return true;
 }
 

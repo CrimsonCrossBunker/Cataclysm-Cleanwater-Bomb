@@ -13,6 +13,7 @@
 #include "itype.h"
 #include "map.h"
 #include "map_helpers.h"
+#include "player_helpers.h"
 #include "type_id.h"
 #include "value_ptr.h"
 #include "domains/items/item_crafting_ops.h"
@@ -58,6 +59,7 @@ TEST_CASE( "countdown_action_triggering", "[item]" )
 
 TEST_CASE( "countdown_explosion_fields_without_character_source", "[item][explosion]" )
 {
+    clear_avatar();
     clear_map();
     map &here = get_map();
     const tripoint_bub_ms origin = get_avatar().pos_bub( here );

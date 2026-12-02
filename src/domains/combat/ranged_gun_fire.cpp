@@ -177,48 +177,10 @@ int action_time( const Character &p, const itype &firing )
 }
 } // namespace ccb::internal::combat_split
 
-bool ccb::domains::character::handle_gun_damage( Character &char_self,  item &it )
+static double compute_gun_jam_chance( const item &it, const islot_gun &firing )
 {
-    // Below item (maximum dirt possible) should be greater than or equal to dirt range in item_group.cpp. Also keep in mind that monster drops can have specific ranges and these should be below the max!
-    const double dirt_max_dbl = 10000;
-    if( !it.is_gun() ) {
-        debugmsg( "Tried to handle_gun_damage of a non-gun %s", it.tname() );
-        return false;
-    }
-
-    // This causes subsequent rounds in a burst to fail if any of the shots apply a failure to feed error.
-    if( ccb::domains::items::has_fault_of_type( it,  gun_mechanical_simple ) ) {
-        return false;
-    }
-
-    int dirt = it.get_var( "dirt", 0 );
-    int dirtadder = 0;
-    double dirt_dbl = static_cast<double>( dirt );
-
-    const auto &curammo_effects = ccb::domains::items::ammo_effects( it );
-    const islot_gun &firing = *it.type->gun;
-    // misfire chance based on dirt accumulation. Formula is designed to make chance of jam highly unlikely at low dirt levels, but levels increase geometrically as the dirt level reaches max (10,000). The number used is just a figure I found reasonable after plugging the number into excel and changing it until the probability made sense at high, medium, and low levels of dirt.
-    if( !it.has_flag( flag_NEVER_JAMS ) &&
-        x_in_y( dirt_dbl * dirt_dbl * dirt_dbl,
-                1000000000000.0 ) ) {
-        char_self.add_msg_player_or_npc(
-            _( "Your %s misfires with a muffled click!" ),
-            _( "<npcname>'s %s misfires with a muffled click!" ),
-            it.tname() );
-        // at high dirt levels the chance to misfire gets to significant levels. 10,000 is max and 7800 is quite high so above that the player gets some relief in the form of exchanging time for some dirt reduction. Basically jiggling the parts loose to remove some dirt and get a few more shots out.
-        if( dirt_dbl >
-            7800 ) {
-            char_self.add_msg_player_or_npc(
-                _( "Perhaps taking the ammo out of your %s and reloading will help." ),
-                _( "Perhaps taking the ammo out of <npcname>'s %s and reloading will help." ),
-                it.tname() );
-        }
-        return false;
-    }
-
-    // i am bad at math, so we will use vibes instead
-    double gun_jam_chance = 0;
-    int gun_damage = it.damage() / 1000.0;
+    double gun_jam_chance = 0.0;
+    const int gun_damage = it.damage() / 1000.0;
     switch( gun_damage ) {
         case 0:
             gun_jam_chance = 0.0005 * firing.gun_jam_mult;
@@ -238,158 +200,188 @@ bool ccb::domains::character::handle_gun_damage( Character &char_self,  item &it
     }
 
     int mag_damage = 0;
-    double mag_jam_chance = 0;
-    if( ccb::domains::items::magazine_current( it ) ) {
-        mag_damage = ccb::domains::items::magazine_current( it )->damage() / 1000.0;
+    double mag_jam_chance = 0.0;
+    if( const item *mag = ccb::domains::items::magazine_current( it ) ) {
+        mag_damage = mag->damage() / 1000.0;
+        const double mult = mag->type->magazine->mag_jam_mult;
         switch( mag_damage ) {
             case 0:
-                mag_jam_chance = 0.00027 * ccb::domains::items::magazine_current( it )->type->magazine->mag_jam_mult;
+                mag_jam_chance = 0.00027 * mult;
                 break;
             case 1:
-                mag_jam_chance = 0.05 * ccb::domains::items::magazine_current( it )->type->magazine->mag_jam_mult;
+                mag_jam_chance = 0.05 * mult;
                 break;
             case 2:
-                mag_jam_chance = 0.24 * ccb::domains::items::magazine_current( it )->type->magazine->mag_jam_mult;
+                mag_jam_chance = 0.24 * mult;
                 break;
             case 3:
-                mag_jam_chance = 0.96 * ccb::domains::items::magazine_current( it )->type->magazine->mag_jam_mult;
+                mag_jam_chance = 0.96 * mult;
                 break;
             case 4:
-                mag_jam_chance = 2.5 * ccb::domains::items::magazine_current( it )->type->magazine->mag_jam_mult;
+                mag_jam_chance = 2.5 * mult;
                 break;
         }
     }
 
     const double jam_chance = gun_jam_chance + mag_jam_chance;
-
     add_msg_debug( debugmode::DF_RANGED,
                    "Gun jam chance: %f\nMagazine jam chance: %f\nGun damage level: %d\nMagazine damage level: %d\nFail to feed chance: %f",
                    gun_jam_chance, mag_jam_chance, gun_damage, mag_damage, jam_chance );
+    return jam_chance;
+}
 
-    // Here we check if we're underwater and whether we should misfire.
-    // As a result this causes no damage to the firearm, note that some guns are waterproof
-    // and so are immune to this effect, note also that WATERPROOF_GUN status does not
-    // mean the gun will actually be accurate underwater.
-    int effective_durability = firing.durability;
-    if( char_self.is_underwater() && !it.has_flag( flag_WATERPROOF_GUN ) && one_in( effective_durability ) ) {
-        char_self.add_msg_player_or_npc( _( "Your %s misfires with a wet click!" ),
-                               _( "<npcname>'s %s misfires with a wet click!" ),
-                               it.tname() );
+static void apply_consumable_gunmod_wear( Character &char_self, item &it )
+{
+    int uncork = ( ( 10 * ccb::domains::items::ammo_data( it )->ammo->loudness )
+                   + ( ccb::domains::items::ammo_data( it )->ammo->recoil / 2 ) ) / 100;
+    uncork = std::pow( uncork, 3 ) * 6.5;
+    for( item *mod : ccb::domains::items::gunmods( it ) ) {
+        if( !mod->has_flag( flag_CONSUMABLE ) ) {
+            continue;
+        }
+        int dmgamt = uncork / mod->type->gunmod->consume_divisor;
+        const int modconsume = mod->type->gunmod->consume_chance;
+        const int initstate = it.damage();
+        // fuzz damage if it's small
+        if( dmgamt < 1000 ) {
+            dmgamt = rng( dmgamt, dmgamt + 200 );
+        }
+        // ignore damage if inconsequential.
+        if( dmgamt < 800 ) {
+            dmgamt = 0;
+        }
+        if( one_in( modconsume ) ) {
+            if( ccb::domains::items::mod_damage( *mod, dmgamt ) ) {
+                char_self.add_msg_player_or_npc( m_bad, _( "Your attached %s is destroyed by your shot!" ),
+                                                 _( "<npcname>'s attached %s is destroyed by their shot!" ),
+                                                 mod->tname() );
+                char_self.i_rem( mod );
+            } else if( it.damage() > initstate ) {
+                char_self.add_msg_player_or_npc( m_bad, _( "Your attached %s is damaged by your shot!" ),
+                                                 _( "<npcname>'s %s is damaged by their shot!" ),
+                                                 mod->tname() );
+            }
+        }
+    }
+}
+
+static void apply_gun_cycling_and_fouling( Character &char_self, item &it, const islot_gun &firing,
+        const std::set<ammo_effect_str_id> &curammo_effects, int &dirt, double &dirt_dbl,
+        double dirt_max_dbl )
+{
+    if( it.has_flag( flag_PRIMITIVE_RANGED_WEAPON ) ) {
+        return;
+    }
+    if( ccb::domains::items::has_ammo( it ) &&
+        ( ( ccb::domains::items::ammo_data( it )->ammo->recoil < ccb::domains::items::min_cycle_recoil( it ) ) ||
+          ( ccb::domains::items::has_fault_flag( it, "BAD_CYCLING" ) && one_in( 16 ) ) ) &&
+        ccb::domains::items::faults_potential( it ).count( fault_gun_chamber_spent ) ) {
+        char_self.add_msg_player_or_npc( m_bad, _( "Your %s fails to cycle!" ),
+                                         _( "<npcname>'s %s fails to cycle!" ),
+                                         it.tname() );
+        ccb::domains::items::ammo_data( it )->has_flag( flag_CASELESS_ROUNDS ) ?
+        ccb::domains::items::set_fault( it, fault_fail_to_feed ) :
+        ccb::domains::items::set_fault( it, fault_gun_chamber_spent );
+        // Don't return false in this case; this shot happens, follow-up ones won't.
+    }
+    if( !curammo_effects.count( ammo_effect_NON_FOULING ) && !it.has_flag( flag_NON_FOULING ) ) {
+        if( dirt < static_cast<int>( dirt_max_dbl ) ) {
+            int dirtadder = curammo_effects.count( ammo_effect_BLACKPOWDER ) *
+                            ( 200 - firing.blackpowder_tolerance * 2 );
+            if( dirtadder < 0 ) {
+                dirtadder = 0;
+            }
+            if( curammo_effects.count( ammo_effect_BLACKPOWDER ) || dirt < 7150 ) {
+                it.set_var( "dirt", std::min( static_cast<int>( dirt_max_dbl ), dirt + dirtadder + 1 ) );
+            }
+        }
+        dirt = it.get_var( "dirt", 0 );
+        dirt_dbl = static_cast<double>( dirt );
+        if( dirt > 0 && !ccb::domains::items::has_fault_flag( it, "NO_DIRTYING" ) ) {
+            ccb::domains::items::set_fault( it, fault_gun_dirt );
+        }
+        if( dirt > 0 && curammo_effects.count( ammo_effect_BLACKPOWDER ) ) {
+            ccb::domains::items::remove_fault( it, fault_gun_dirt );
+            ccb::domains::items::set_fault( it, fault_gun_blackpowder );
+        }
+    }
+}
+
+bool ccb::domains::character::handle_gun_damage( Character &char_self,  item &it )
+{
+    const double dirt_max_dbl = 10000;
+    if( !it.is_gun() ) {
+        debugmsg( "Tried to handle_gun_damage of a non-gun %s", it.tname() );
         return false;
-        // Here we check for a chance for the weapon to suffer a mechanical malfunction.
-        // Note that some weapons never jam up 'NEVER_JAMS' and thus are immune to this
-        // effect as current guns have a durability between 5 and 9 this results in
-        // a chance of mechanical failure between 1/(64*3) and 1/(1024*3) on any given shot.
-        // the malfunction can't cause damage
+    }
+
+    // This causes subsequent rounds in a burst to fail if any of the shots apply a failure to feed error.
+    if( ccb::domains::items::has_fault_of_type( it, gun_mechanical_simple ) ) {
+        return false;
+    }
+
+    int dirt = it.get_var( "dirt", 0 );
+    double dirt_dbl = static_cast<double>( dirt );
+
+    const auto &curammo_effects = ccb::domains::items::ammo_effects( it );
+    const islot_gun &firing = *it.type->gun;
+    if( !it.has_flag( flag_NEVER_JAMS ) &&
+        x_in_y( dirt_dbl * dirt_dbl * dirt_dbl, 1000000000000.0 ) ) {
+        char_self.add_msg_player_or_npc(
+            _( "Your %s misfires with a muffled click!" ),
+            _( "<npcname>'s %s misfires with a muffled click!" ),
+            it.tname() );
+        if( dirt_dbl > 7800 ) {
+            char_self.add_msg_player_or_npc(
+                _( "Perhaps taking the ammo out of your %s and reloading will help." ),
+                _( "Perhaps taking the ammo out of <npcname>'s %s and reloading will help." ),
+                it.tname() );
+        }
+        return false;
+    }
+
+    const double jam_chance = compute_gun_jam_chance( it, firing );
+    const int effective_durability = firing.durability;
+    if( char_self.is_underwater() && !it.has_flag( flag_WATERPROOF_GUN ) &&
+        one_in( effective_durability ) ) {
+        char_self.add_msg_player_or_npc( _( "Your %s misfires with a wet click!" ),
+                                         _( "<npcname>'s %s misfires with a wet click!" ),
+                                         it.tname() );
+        return false;
     } else if( one_in( ( 2 << effective_durability ) * 3 ) && !it.has_flag( flag_NEVER_JAMS ) ) {
         char_self.add_msg_player_or_npc( _( "Your %s malfunctions!" ),
-                               _( "<npcname>'s %s malfunctions!" ),
-                               it.tname() );
+                                         _( "<npcname>'s %s malfunctions!" ),
+                                         it.tname() );
         return false;
-
-        // Chance for the weapon to suffer a failure, caused by the magazine size, quality, or condition
     } else if( x_in_y( jam_chance, 1 ) && !it.has_flag( flag_NEVER_JAMS ) &&
                !it.has_var( "u_know_round_in_chamber" ) ) {
         char_self.add_msg_player_or_npc( m_bad, _( "Your %s malfunctions!" ),
-                               _( "<npcname>'s %s malfunctions!" ),
-                               it.tname() );
-        ccb::domains::items::set_random_fault_of_type( it,  gun_mechanical_simple );
+                                         _( "<npcname>'s %s malfunctions!" ),
+                                         it.tname() );
+        ccb::domains::items::set_random_fault_of_type( it, gun_mechanical_simple );
         return false;
-
-        // Here we check for a chance for attached mods to get damaged if they are flagged as 'CONSUMABLE'.
-        // This is mostly for crappy handmade expedient stuff  or things that rarely receive damage during normal usage.
-        // Default chance is 1/10000 unless set via json, damage is proportional to caliber(see below).
-        // Can be toned down with 'consume_divisor.'
-
     } else if( it.has_flag( flag_CONSUMABLE ) && ccb::domains::items::ammo_data( it ) != nullptr &&
                !curammo_effects.count( ammo_effect_LASER ) &&
                !curammo_effects.count( ammo_effect_PLASMA ) && !curammo_effects.count( ammo_effect_EMP ) ) {
-        int uncork = ( ( 10 * ccb::domains::items::ammo_data( it )->ammo->loudness )
-                       + ( ccb::domains::items::ammo_data( it )->ammo->recoil / 2 ) ) / 100;
-        uncork = std::pow( uncork, 3 ) * 6.5;
-        for( item *mod : ccb::domains::items::gunmods( it ) ) {
-            if( mod->has_flag( flag_CONSUMABLE ) ) {
-                int dmgamt = uncork / mod->type->gunmod->consume_divisor;
-                int modconsume = mod->type->gunmod->consume_chance;
-                int initstate = it.damage();
-                // fuzz damage if it's small
-                if( dmgamt < 1000 ) {
-                    dmgamt = rng( dmgamt, dmgamt + 200 );
-                    // ignore damage if inconsequential.
-                }
-                if( dmgamt < 800 ) {
-                    dmgamt = 0;
-                }
-                if( one_in( modconsume ) ) {
-                    if( ccb::domains::items::mod_damage( *(mod),  dmgamt ) ) {
-                        char_self.add_msg_player_or_npc( m_bad, _( "Your attached %s is destroyed by your shot!" ),
-                                               _( "<npcname>'s attached %s is destroyed by their shot!" ),
-                                               mod->tname() );
-                        char_self.i_rem( mod );
-                    } else if( it.damage() > initstate ) {
-                        char_self.add_msg_player_or_npc( m_bad, _( "Your attached %s is damaged by your shot!" ),
-                                               _( "<npcname>'s %s is damaged by their shot!" ),
-                                               mod->tname() );
-                    }
-                }
-            }
-        }
+        apply_consumable_gunmod_wear( char_self, it );
     }
-    if( ccb::domains::items::has_fault_flag( it,  "UNLUBRICATED" ) &&
+
+    if( ccb::domains::items::has_fault_flag( it, "UNLUBRICATED" ) &&
         x_in_y( dirt_dbl, dirt_max_dbl ) ) {
         char_self.add_msg_player_or_npc( m_bad, _( "Your %s emits a grimace-inducing screech!" ),
-                               _( "<npcname>'s %s emits a grimace-inducing screech!" ),
-                               it.tname() );
+                                         _( "<npcname>'s %s emits a grimace-inducing screech!" ),
+                                         it.tname() );
         ccb::domains::items::inc_damage( it );
     }
-    if( !it.has_flag( flag_PRIMITIVE_RANGED_WEAPON ) ) {
-        if( ccb::domains::items::has_ammo( it ) && ( ( ccb::domains::items::ammo_data( it )->ammo->recoil < ccb::domains::items::min_cycle_recoil( it ) ) ||
-                               ( ccb::domains::items::has_fault_flag( it,  "BAD_CYCLING" ) && one_in( 16 ) ) ) &&
-            ccb::domains::items::faults_potential( it ).count( fault_gun_chamber_spent ) ) {
-            char_self.add_msg_player_or_npc( m_bad, _( "Your %s fails to cycle!" ),
-                                   _( "<npcname>'s %s fails to cycle!" ),
-                                   it.tname() );
-            ccb::domains::items::ammo_data( it )->has_flag( flag_CASELESS_ROUNDS ) ? ccb::domains::items::set_fault( it,  fault_fail_to_feed ) :
-              ccb::domains::items::set_fault( it,  fault_gun_chamber_spent );
 
-            // Don't return false in this case; this shot happens, follow-up ones won't.
-        }
-        // These are the dirtying/fouling mechanics
-        if( !curammo_effects.count( ammo_effect_NON_FOULING ) && !it.has_flag( flag_NON_FOULING ) ) {
-            if( dirt < static_cast<int>( dirt_max_dbl ) ) {
-                dirtadder = curammo_effects.count( ammo_effect_BLACKPOWDER ) * ( 200 -
-                    firing.blackpowder_tolerance *
-                    2 );
-                // dirtadder is the dirt-increasing number for shots fired with gunpowder-based ammo. Usually dirt level increases by 1, unless it's blackpowder, in which case it increases by a higher number, but there is a reduction for blackpowder resistance of a weapon.
-                if( dirtadder < 0 ) {
-                    dirtadder = 0;
-                }
-                // in addition to increasing dirt level faster, regular gunpowder fouling is also capped at 7,150, not 10,000. So firing with regular gunpowder can never make the gun quite as bad as firing it with black gunpowder. At 7,150 the chance to jam is significantly lower (though still significant) than it is at 10,000, the absolute cap.
-                if( curammo_effects.count( ammo_effect_BLACKPOWDER ) ||
-                    dirt < 7150 ) {
-                    it.set_var( "dirt", std::min( static_cast<int>( dirt_max_dbl ), dirt + dirtadder + 1 ) );
-                }
-            }
-            dirt = it.get_var( "dirt", 0 );
-            dirt_dbl = static_cast<double>( dirt );
-            if( dirt > 0 && !ccb::domains::items::has_fault_flag( it,  "NO_DIRTYING" ) ) {
-                ccb::domains::items::set_fault( it,  fault_gun_dirt );
-            }
-            if( dirt > 0 && curammo_effects.count( ammo_effect_BLACKPOWDER ) ) {
-                ccb::domains::items::remove_fault( it,  fault_gun_dirt );
-                ccb::domains::items::set_fault( it,  fault_gun_blackpowder );
-            }
-            // end fouling mechanics
-        }
-    }
-    // chance to damage gun due to high levels of dirt. Very unlikely, especially at lower levels and impossible below 5,000. Lower than the chance of a jam at the same levels. 555555... is an arbitrary number that I came up with after playing with the formula in excel. It makes sense at low, medium, and high levels of dirt.
-    // if you have a bullet loaded with match head powder this can happen randomly at any time. The chances are about the same as a recycled ammo jamming the gun
+    apply_gun_cycling_and_fouling( char_self, it, firing, curammo_effects, dirt, dirt_dbl,
+                                   dirt_max_dbl );
+
     if( ( dirt_dbl > 5000 && x_in_y( dirt_dbl * dirt_dbl * dirt_dbl, 5555555555555 ) ) ||
         ( curammo_effects.count( ammo_effect_MATCHHEAD ) && one_in( 256 ) ) ) {
         char_self.add_msg_player_or_npc( m_bad, _( "Your %s is damaged by the high pressure!" ),
-                               _( "<npcname>'s %s is damaged by the high pressure!" ),
-                               it.tname() );
-        // Don't increment until after the message
+                                         _( "<npcname>'s %s is damaged by the high pressure!" ),
+                                         it.tname() );
         ccb::domains::items::inc_damage( it );
     }
 

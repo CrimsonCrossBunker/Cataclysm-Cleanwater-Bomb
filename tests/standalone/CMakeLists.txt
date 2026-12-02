@@ -83,6 +83,12 @@ add_executable(sim_combat_test
 target_include_directories(sim_combat_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME sim_combat COMMAND sim_combat_test)
 
+add_executable(combat_pipeline_test
+    combat_pipeline_test.cpp
+    "${CCB_ROOT}/src/sim/combat/combat_pipeline.cpp")
+target_include_directories(combat_pipeline_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME combat_pipeline COMMAND combat_pipeline_test)
+
 add_executable(sim_world_act_test
     sim_world_act_test.cpp
     "${CCB_ROOT}/src/sim/map/tile_ops.cpp"

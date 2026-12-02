@@ -409,26 +409,22 @@ static void print_damage_info( const damage_instance &di )
     add_msg_debug( debugmode::DF_MELEE, "%stotal: %d", ss, total );
 }
 
-void Character::perform_technique( const ma_technique &technique, Creature &t,
-                                   damage_instance &di,
-                                   int &move_cost, item_location &cur_weapon )
+static void apply_technique_damage_and_effects( Character &attacker, Creature &t,
+        const ma_technique &technique, damage_instance &di, int &move_cost,
+        item_location &cur_weapon )
 {
-    map &here = get_map();
-    const tripoint_bub_ms pos = pos_bub( here );
-    const tripoint_bub_ms t_pos = t.pos_bub( here );
-
     add_msg_debug( debugmode::DF_MELEE, "Chose technique %s\ndmg before tec:", technique.name );
     print_damage_info( di );
     int rep = rng( technique.repeat_min, technique.repeat_max );
     add_msg_debug( debugmode::DF_MELEE, "Tech repeats %d times", rep );
 
     for( const damage_type &dt : damage_type::get_all() ) {
-        float dam = technique.damage_bonus( *this, dt.id );
-        float arpen = technique.armor_penetration( *this, dt.id );
-        float mult = technique.damage_multiplier( *this, dt.id );
+        float dam = technique.damage_bonus( attacker, dt.id );
+        float arpen = technique.armor_penetration( attacker, dt.id );
+        float mult = technique.damage_multiplier( attacker, dt.id );
 
         if( mult != 1 ) {
-            di.mult_type_damage( technique.damage_multiplier( *this, dt.id ), dt.id );
+            di.mult_type_damage( technique.damage_multiplier( attacker, dt.id ), dt.id );
         }
         if( dam != 0 || arpen != 0 ) {
             di.add_damage( dt.id, dam, arpen, 1.0f, rep );
@@ -437,32 +433,30 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
     add_msg_debug( debugmode::DF_MELEE, "dmg after attack" );
     print_damage_info( di );
 
-    move_cost *= technique.move_cost_multiplier( *this );
+    move_cost *= technique.move_cost_multiplier( attacker );
     // Flat movecosts scale with repeating techs
-    move_cost += technique.move_cost_penalty( *this ) * rep;
+    move_cost += technique.move_cost_penalty( attacker ) * rep;
 
     // Add effects for each repeat of the tech
-    const_dialogue d( get_const_talker_for( *this ), get_const_talker_for( t ) );
+    const_dialogue d( get_const_talker_for( attacker ), get_const_talker_for( t ) );
     for( int i = 0; i < rep; i++ ) {
         for( const tech_effect_data &eff : technique.tech_effects ) {
             // Add the tech's effects if it rolls the chance and either did damage or ignores it
             if( x_in_y( eff.chance, 100 ) && ( di.total_damage() != 0 || !eff.on_damage ) ) {
-                const bool flag_matches = eff.req_flag == json_flag_NULL || has_flag( eff.req_flag );
+                const bool flag_matches = eff.req_flag == json_flag_NULL || attacker.has_flag( eff.req_flag );
                 const bool condition_matches = !eff.has_condition || eff.condition( d );
                 if( flag_matches && condition_matches ) {
                     t.add_effect( eff.id, time_duration::from_turns( eff.duration ), eff.permanent );
-                    add_msg_if_player( m_good, _( eff.message ), t.disp_name() );
+                    attacker.add_msg_if_player( m_good, _( eff.message ), t.disp_name() );
                 }
             }
         }
 
-        if( technique.down_dur > 0 ) {
-            if( t.get_throw_resist() == 0 ) {
-                t.add_effect( effect_downed, rng( 1_turns, time_duration::from_turns( technique.down_dur ) ) );
-                damage_unit &bash = get_damage_unit( di.damage_units, damage_bash );
-                if( bash.amount > 0 ) {
-                    bash.amount += 3;
-                }
+        if( technique.down_dur > 0 && t.get_throw_resist() == 0 ) {
+            t.add_effect( effect_downed, rng( 1_turns, time_duration::from_turns( technique.down_dur ) ) );
+            damage_unit &bash = get_damage_unit( di.damage_units, damage_bash );
+            if( bash.amount > 0 ) {
+                bash.amount += 3;
             }
         }
 
@@ -472,21 +466,27 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
 
         cata::lua_platform::invoke_technique_application_handler(
             technique.id.str(), technique.lua_platform_apply_mod,
-            technique.lua_platform_apply_handler, *this, t, i + 1, rep,
+            technique.lua_platform_apply_handler, attacker, t, i + 1, rep,
             di.total_damage(), cur_weapon ? cur_weapon.get_item()->typeId().str() : std::string() );
     }
+}
 
+static void apply_technique_ammo_and_side_switch( Character &attacker, map &here,
+        const tripoint_bub_ms &pos, const tripoint_bub_ms &t_pos, Creature &t,
+        const ma_technique &technique, item_location &cur_weapon )
+{
     if( technique.needs_ammo ) {
         const itype_id current_ammo = cur_weapon.get_item()->ammo_current();
         // if the weapon needs ammo we now expend it
-        ccb::domains::items::consume_one_shot( *(cur_weapon.get_item()),  get_map(), pos, this );
+        ccb::domains::items::consume_one_shot( *( cur_weapon.get_item() ), get_map(), pos, &attacker );
         // thing going off should be as loud as the ammo
         sounds::sound( pos, current_ammo->ammo->loudness, sounds::sound_t::combat, _( "Crack!" ),
                        true );
         const itype_id casing = *current_ammo->ammo->casing;
         if( cur_weapon.get_item()->has_flag( flag_RELOAD_EJECT ) ) {
-            ccb::domains::items::force_insert_item( *(cur_weapon.get_item()),  item( casing ).set_flag( flag_CASING ),
-                    pocket_type::MAGAZINE );
+            ccb::domains::items::force_insert_item( *( cur_weapon.get_item() ),
+                                                    item( casing ).set_flag( flag_CASING ),
+                                                    pocket_type::MAGAZINE );
             cur_weapon.get_item()->on_contents_changed();
         }
     }
@@ -495,93 +495,86 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
                                     t.has_flag( json_flag_CANNOT_MOVE ) ) ) {
         const tripoint_bub_ms b = t_pos;
         point_bub_ms new_;
+        new_.x() = b.x() > pos.x() ? pos.x() - 1 : ( b.x() < pos.x() ? pos.x() + 1 : b.x() );
+        new_.y() = b.y() > pos.y() ? pos.y() - 1 : ( b.y() < pos.y() ? pos.y() + 1 : b.y() );
 
-        if( b.x() > pos.x() ) {
-            new_.x() = pos.x() - 1;
-        } else if( b.x() < pos.x() ) {
-            new_.x() = pos.x() + 1;
-        } else {
-            new_.x() = b.x();
-        }
-
-        if( b.y() > pos.y() ) {
-            new_.y() = pos.y() - 1;
-        } else if( b.y() < pos.y() ) {
-            new_.y() = pos.y() + 1;
-        } else {
-            new_.y() = b.y();
-        }
-
-        const tripoint_bub_ms dest{ new_, b.z()};
+        const tripoint_bub_ms dest{ new_, b.z() };
         if( g->is_empty( dest ) ) {
             t.setpos( here, dest );
         }
     }
+}
 
-    Character *const target_char = t.as_character();
-    if( technique.knockback_dist && !( t.has_flag( mon_flag_IMMOBILE ) ||
-                                       t.has_flag( json_flag_CANNOT_MOVE ) ) ) {
-        const tripoint_bub_ms prev_pos = t_pos; // track target startpoint for knockback_follow
-        const point_rel_ms kb_offset( rng( -technique.knockback_spread, technique.knockback_spread ),
-                                      rng( -technique.knockback_spread, technique.knockback_spread ) );
-        tripoint_bub_ms kb_point( pos.x() + kb_offset.x(), pos.y() + kb_offset.y(), pos.z() );
-        for( int dist = rng( 1, technique.knockback_dist ); dist > 0; dist-- ) {
-            t.knock_back_from( kb_point );
+static void apply_technique_knockback( Character &attacker, map &here,
+                                       const tripoint_bub_ms &pos, const tripoint_bub_ms &t_pos,
+                                       Creature &t, Character *target_char,
+                                       const ma_technique &technique )
+{
+    if( !technique.knockback_dist || t.has_flag( mon_flag_IMMOBILE ) ||
+        t.has_flag( json_flag_CANNOT_MOVE ) ) {
+        return;
+    }
+    const tripoint_bub_ms prev_pos = t_pos; // track target startpoint for knockback_follow
+    const point_rel_ms kb_offset( rng( -technique.knockback_spread, technique.knockback_spread ),
+                                  rng( -technique.knockback_spread, technique.knockback_spread ) );
+    tripoint_bub_ms kb_point( pos.x() + kb_offset.x(), pos.y() + kb_offset.y(), pos.z() );
+    for( int dist = rng( 1, technique.knockback_dist ); dist > 0; dist-- ) {
+        t.knock_back_from( kb_point );
+    }
+
+    if( target_char && target_char->body_state().in_vehicle ) {
+        ccb::domains::maps::unboard_vehicle( here, prev_pos );
+    }
+
+    // This technique makes the player follow into the tile the target was knocked from
+    if( technique.knockback_follow ) {
+        const optional_vpart_position vp0 = here.veh_at( pos );
+        vehicle *const veh0 = veh_pointer_or_null( vp0 );
+        bool to_swimmable = here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, prev_pos );
+        bool to_deepwater = here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, prev_pos );
+
+        bool move_issue =
+            g->is_dangerous_tile( prev_pos ) || // Tile contains fire, etc
+            ( to_swimmable && to_deepwater ) || // Dive into deep water
+            attacker.is_mounted() ||
+            ( veh0 != nullptr && std::abs( veh0->velocity ) > 100 ) || // Diving from moving vehicle
+            ( veh0 != nullptr && veh0->player_in_control( here, get_avatar() ) ) || // Player is driving
+            attacker.has_effect( effect_amigara ) ||
+            attacker.has_flag( json_flag_GRAB );
+        if( !move_issue && t_pos != prev_pos ) {
+            g->place_player( prev_pos );
+            g->on_move_effects();
         }
-
-        if( target_char && target_char->body_state().in_vehicle ) {
-            ccb::domains::maps::unboard_vehicle( here,  prev_pos );
-        }
-
-        // This technique makes the player follow into the tile the target was knocked from
-        if( technique.knockback_follow ) {
-            const optional_vpart_position vp0 = here.veh_at( pos );
-            vehicle *const veh0 = veh_pointer_or_null( vp0 );
-            bool to_swimmable = here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, prev_pos );
-            bool to_deepwater = here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, prev_pos );
-
-            // Check if it's possible to move to the new tile
-            bool move_issue =
-                g->is_dangerous_tile( prev_pos ) || // Tile contains fire, etc
-                ( to_swimmable && to_deepwater ) || // Dive into deep water
-                is_mounted() ||
-                ( veh0 != nullptr && std::abs( veh0->velocity ) > 100 ) || // Diving from moving vehicle
-                ( veh0 != nullptr && veh0->player_in_control( here, get_avatar() ) ) || // Player is driving
-                has_effect( effect_amigara ) ||
-                has_flag( json_flag_GRAB );
-            if( !move_issue ) {
-                if( t_pos != prev_pos ) {
-                    g->place_player( prev_pos );
-                    g->on_move_effects();
-                }
-            }
-        }
-        // Remove our grab if we knocked back our grabber (if we can do so is handled by tech conditions)
-        if( has_flag( json_flag_GRAB ) && t.has_effect_with_flag( json_flag_GRAB_FILTER ) ) {
-            for( const effect &eff : get_effects_with_flag( json_flag_GRAB ) ) {
-                if( monster *m = t.as_monster() ) {
-                    if( m->is_grabbing( eff.get_bp().id() ) ) {
-                        m->remove_grab( eff.get_bp().id() );
-                        const std::string released_body_part_name = eff.get_bp()->name.translated();
-                        remove_effect( eff.get_id(), eff.get_bp() );
-                        add_msg_debug( debugmode::DF_MELEE, "Grabber %s knocked back, grab on %s removed", t.get_name(),
-                                       released_body_part_name );
-                    }
+    }
+    // Remove our grab if we knocked back our grabber (if we can do so is handled by tech conditions)
+    if( attacker.has_flag( json_flag_GRAB ) && t.has_effect_with_flag( json_flag_GRAB_FILTER ) ) {
+        for( const effect &eff : attacker.get_effects_with_flag( json_flag_GRAB ) ) {
+            if( monster *m = t.as_monster() ) {
+                if( m->is_grabbing( eff.get_bp().id() ) ) {
+                    m->remove_grab( eff.get_bp().id() );
+                    const std::string released_body_part_name = eff.get_bp()->name.translated();
+                    attacker.remove_effect( eff.get_id(), eff.get_bp() );
+                    add_msg_debug( debugmode::DF_MELEE, "Grabber %s knocked back, grab on %s removed",
+                                   t.get_name(), released_body_part_name );
                 }
             }
         }
     }
+}
 
-    if( technique.take_weapon && !has_weapon() && target_char != nullptr && target_char->is_armed() &&
-        !target_char->is_hallucination() ) {
+static void apply_technique_disarm_and_aoe( Character &attacker, map &here, Creature &t,
+        Character *target_char, const ma_technique &technique )
+{
+    if( technique.take_weapon && !attacker.has_weapon() && target_char != nullptr &&
+        target_char->is_armed() && !target_char->is_hallucination() ) {
         if( target_char->capabilities().requires_prompts ) {
-            add_msg_if_npc( _( "<npcname> disarms you and takes your weapon!" ) );
+            attacker.add_msg_if_npc( _( "<npcname> disarms you and takes your weapon!" ) );
         } else {
-            add_msg_player_or_npc( _( "You disarm %s and take their weapon!" ),
-                                   _( "<npcname> disarms %s and takes their weapon!" ),
-                                   target_char->get_name() );
+            attacker.add_msg_player_or_npc( _( "You disarm %s and take their weapon!" ),
+                                            _( "<npcname> disarms %s and takes their weapon!" ),
+                                            target_char->get_name() );
         }
-        wield( target_char->get_wielded_item() );
+        attacker.wield( target_char->get_wielded_item() );
     }
 
     if( technique.disarms && target_char != nullptr && target_char->is_armed() &&
@@ -589,26 +582,23 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
         item weap = target_char->remove_weapon();
         here.add_item_or_charges( target_char->pos_bub(), weap );
         if( target_char->capabilities().requires_prompts ) {
-            add_msg_if_npc( _( "<npcname> disarms you!" ) );
+            attacker.add_msg_if_npc( _( "<npcname> disarms you!" ) );
         } else {
-            add_msg_player_or_npc( _( "You disarm %s!" ),
-                                   _( "<npcname> disarms %s!" ),
-                                   target_char->get_name() );
+            attacker.add_msg_player_or_npc( _( "You disarm %s!" ),
+                                            _( "<npcname> disarms %s!" ),
+                                            target_char->get_name() );
         }
     }
 
-    //AOE attacks, feel free to skip over this lump
     if( !technique.aoe.empty() ) {
-        // Remember out moves and stamina
-        // We don't want to consume them for every attack!
-        const int temp_moves = moves;
-        const int temp_stamina = get_stamina();
+        // Remember our moves and stamina; we don't want to consume them for every attack!
+        const int temp_moves = attacker.get_moves();
+        const int temp_stamina = attacker.get_stamina();
 
         std::vector<Creature *> targets;
+        ccb::domains::character::valid_aoe_technique( attacker, t, technique, targets );
 
-        ccb::domains::character::valid_aoe_technique( *this,  t, technique, targets );
-
-        //hit only one valid target (pierce through doesn't spread out)
+        // hit only one valid target (pierce through doesn't spread out)
         if( technique.aoe == "impale" ) {
             // TODO: what if targets is empty
             Creature *const v = random_entry( targets );
@@ -616,18 +606,33 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
             targets.push_back( v );
         }
 
-        //hit the targets in the lists (all candidates if wide or burst, or just the unlucky sod if deep)
         int count_hit = 0;
         for( Creature *const c : targets ) {
-            melee_attack( *c, false );
+            attacker.melee_attack( *c, false );
         }
 
         t.add_msg_if_player( m_good, n_gettext( "%d enemy hit!", "%d enemies hit!", count_hit ),
                              count_hit );
         // Extra attacks are free of charge (otherwise AoE attacks would SUCK)
-        moves = temp_moves;
-        set_stamina( temp_stamina );
+        attacker.set_moves( temp_moves );
+        attacker.set_stamina( temp_stamina );
     }
+}
+
+void Character::perform_technique( const ma_technique &technique, Creature &t,
+                                   damage_instance &di,
+                                   int &move_cost, item_location &cur_weapon )
+{
+    map &here = get_map();
+    const tripoint_bub_ms pos = pos_bub( here );
+    const tripoint_bub_ms t_pos = t.pos_bub( here );
+
+    apply_technique_damage_and_effects( *this, t, technique, di, move_cost, cur_weapon );
+    apply_technique_ammo_and_side_switch( *this, here, pos, t_pos, t, technique, cur_weapon );
+    Character *const target_char = t.as_character();
+    apply_technique_knockback( *this, here, pos, t_pos, t, target_char, technique );
+    apply_technique_disarm_and_aoe( *this, here, t, target_char, technique );
+
     cata::lua_platform::dispatch_native_hook(
     "on_creature_performed_technique", {
         { "creature", static_cast<const Character *>( this ) },

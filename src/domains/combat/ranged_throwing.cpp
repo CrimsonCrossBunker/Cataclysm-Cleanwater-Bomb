@@ -437,6 +437,100 @@ int ccb::domains::character::thrown_item_total_damage_raw( const Character &char
     return std::round( total_damage * throw_damage_mult );
 }
 
+static void configure_thrown_projectile( Character &thrower, const enchant_cache &ench_cache,
+        item &thrown, const units::volume volume, const units::mass weight,
+        const float skill_level, const bool do_railgun, projectile &proj )
+{
+    damage_instance &impact = proj.impact;
+    std::set<ammo_effect_str_id> &proj_effects = proj.proj_effects;
+
+    // Throwing skill and high dexterity/perception improve the critical hit multiplier.
+    proj.critical_multiplier += 0.15f * thrower.get_skill_level( skill_throw );
+    const int dex = thrower.get_dex();
+    const int per = thrower.get_per();
+    if( dex > 8 && per > 8 ) {
+        proj.critical_multiplier += 0.06f * ( std::min( dex, per ) - 8 );
+    }
+    if( do_railgun && thrower.get_int() > 8 ) {
+        proj.critical_multiplier += 0.06f * std::max( 0, std::min( thrower.get_int() / 2,
+                                    thrower.get_int() - 8 ) );
+    }
+
+    impact.add_damage( damage_bash, thrown_item_weight_damage( thrower, thrown ) );
+    impact.add_damage( damage_bash, ench_cache.get_value_add( enchant_vals::mod::THROW_DAMAGE ) );
+    impact.mult_damage( 1 + ench_cache.get_value_multiply( enchant_vals::mod::THROW_DAMAGE ) );
+    if( thrown.has_flag( flag_ACT_ON_RANGED_HIT ) ) {
+        proj_effects.insert( ammo_effect_ACT_ON_RANGED_HIT );
+        thrown.active = true;
+    }
+
+    const int glass_portion = thrown.made_of( material_glass );
+    const float glass_fraction = glass_portion / static_cast<float>( thrown.type->mat_portion_total );
+    const units::volume glass_vol = volume * glass_fraction;
+    const bool shatter = !thrown.active && glass_portion &&
+                         rng( 0, units::to_milliliter( 2_liter - glass_vol ) ) <
+                         ccb::domains::character::get_arm_str( thrower ) * 100;
+
+    const bool burst = ccb::domains::items::has_property( thrown, "burst_when_filled" ) &&
+                       thrown.is_container() &&
+                       ccb::domains::items::get_property_int64_t( thrown, "burst_when_filled" ) <=
+                       static_cast<double>( ccb::domains::items::get_contents_volume( thrown,
+                                            item_pocket::ok_all_containers ).value() ) /
+                       ccb::domains::items::get_volume_capacity( thrown,
+                               item_pocket::ok_all_containers ).value() * 100;
+
+    if( weight > 500_gram ) {
+        proj_effects.insert( ammo_effect_HEAVY_HIT );
+    }
+    proj_effects.insert( ammo_effect_NO_ITEM_DAMAGE );
+    if( thrown.active ) {
+        proj_effects.insert( ammo_effect_NO_EMBED );
+    }
+    if( do_railgun ) {
+        proj_effects.insert( ammo_effect_LIGHTNING );
+        ccb::domains::character::mod_power_level( thrower, -fcl_bio_railgun->power_trigger );
+    }
+    if( volume > 500_ml ) {
+        proj_effects.insert( ammo_effect_WIDE );
+    }
+    if( shatter ) {
+        impact.add_damage( damage_cut, units::to_milliliter( volume ) / 500.0f );
+        proj_effects.insert( ammo_effect_SHATTER_SELF );
+    }
+    if( burst ) {
+        proj_effects.insert( ammo_effect_BURST );
+    }
+    for( damage_unit &du : impact.damage_units ) {
+        du.res_pen += skill_level / 2.0f;
+    }
+    if( thrown.has_flag( flag_TANGLE ) ) {
+        proj_effects.insert( ammo_effect_TANGLE );
+    }
+
+    impact.mult_damage( do_railgun ? railgun_throw_multiplier( thrower, 3.5f,
+                        &throw_correction_data::damage_multiplier ) :
+                        ccb::domains::character::throw_damage_multiplier( thrower, thrown ) );
+}
+
+static void award_throw_practice( Character &thrower, Creature *critter,
+                                  const dealt_projectile_attack &dealt_attack,
+                                  const float final_xp_mult )
+{
+    const double missed_by = dealt_attack.missed_by;
+    const bool valid_target = critter && dealt_attack.last_hit_critter != nullptr &&
+                              !critter->has_flag( mon_flag_IMMOBILE ) &&
+                              !critter->has_flag( json_flag_CANNOT_MOVE );
+    if( valid_target && dealt_attack.headshot ) {
+        thrower.practice( skill_throw, final_xp_mult, MAX_SKILL );
+        get_event_bus().send<event_type::character_gets_headshot>( thrower.getID() );
+    } else if( valid_target && missed_by > 0.0f ) {
+        thrower.practice( skill_throw, final_xp_mult / ( 1.0f + missed_by ), MAX_SKILL );
+    } else {
+        // Pure grindy practice - cap gain at lvl 2
+        thrower.practice( skill_throw, 5, 2 );
+    }
+}
+
 dealt_projectile_attack Character::throw_item( const tripoint_bub_ms &target, const item &to_throw,
         const std::optional<tripoint_bub_ms> &blind_throw_from_pos )
 {
@@ -451,136 +545,41 @@ dealt_projectile_attack Character::throw_item( const tripoint_bub_ms &target, co
     const units::volume volume = to_throw.volume();
     const units::mass weight = to_throw.weight();
     const std::optional<int> throw_assist = character_throw_assist( *this );
-    const bool fcl_railgun_throw = ccb::domains::character::is_fcl_railgun_throw( *this,  thrown );
+    const bool fcl_railgun_throw = ccb::domains::character::is_fcl_railgun_throw( *this, thrown );
 
     if( !throw_assist ) {
-        const int stamina_cost = ccb::domains::character::get_standard_stamina_cost( *this,  &thrown );
+        const int stamina_cost = ccb::domains::character::get_standard_stamina_cost( *this, &thrown );
         mod_stamina( static_cast<int>( std::round(
                                            ( stamina_cost + throwing_skill ) *
                                            ( fcl_railgun_throw ? 1.0f :
-                                             ccb::domains::character::throw_stamina_multiplier( *this,  thrown ) ) ) ) );
+                                             ccb::domains::character::throw_stamina_multiplier( *this, thrown ) ) ) ) );
     }
 
     const float skill_level = throwing_skill_adjusted( *this );
     add_msg_debug( debugmode::DF_RANGED, "Adjusted throw skill %g", skill_level );
-    projectile proj = ccb::domains::character::thrown_item_projectile( *this,  thrown );
-    damage_instance &impact = proj.impact;
-    std::set<ammo_effect_str_id> &proj_effects = proj.proj_effects;
-
-    // Throwing skill and high dexterity/perception improve the critical hit multiplier.
-    proj.critical_multiplier += 0.15f * get_skill_level( skill_throw );
-    const int dex = get_dex();
-    const int per = get_per();
-    if( dex > 8 && per > 8 ) {
-        proj.critical_multiplier += 0.06f * ( std::min( dex, per ) - 8 );
-    }
-
-    const bool do_railgun = fcl_railgun_throw;
-    if( do_railgun && get_int() > 8 ) {
-        proj.critical_multiplier += 0.06f * std::max( 0, std::min( get_int() / 2, get_int() - 8 ) );
-    }
-
-    impact.add_damage( damage_bash, thrown_item_weight_damage( *this, thrown ) );
-
-    impact.add_damage( damage_bash,
-                       enchantment_cache->get_value_add( enchant_vals::mod::THROW_DAMAGE ) );
-    impact.mult_damage( 1 + enchantment_cache->get_value_multiply( enchant_vals::mod::THROW_DAMAGE ) );
-    if( thrown.has_flag( flag_ACT_ON_RANGED_HIT ) ) {
-        proj_effects.insert( ammo_effect_ACT_ON_RANGED_HIT );
-        thrown.active = true;
-    }
-
-    // Item will shatter upon landing, destroying the item, dealing damage, and making noise
-    const int glass_portion = thrown.made_of( material_glass );
-    const float glass_fraction = glass_portion / static_cast<float>( thrown.type->mat_portion_total );
-    const units::volume glass_vol = volume * glass_fraction;
-    /** @ARM_STR increases chance of shattering thrown glass items (NEGATIVE) */
-    const bool shatter = !thrown.active && glass_portion &&
-                         rng( 0, units::to_milliliter( 2_liter - glass_vol ) ) < ccb::domains::character::get_arm_str( *this ) * 100;
-
-    // Item will burst upon landing, destroying the item, and spilling its contents
-    const bool burst = ccb::domains::items::has_property( thrown,  "burst_when_filled" ) && thrown.is_container() &&
-                       ccb::domains::items::get_property_int64_t( thrown,  "burst_when_filled" ) <= static_cast<double>
-                       ( ccb::domains::items::get_contents_volume( thrown,  item_pocket::ok_all_containers ).value() ) /
-                       ccb::domains::items::get_volume_capacity( thrown,  item_pocket::ok_all_containers ).value() *
-                       100;
-
-    // Add some flags to the projectile
-    if( weight > 500_gram ) {
-        proj_effects.insert( ammo_effect_HEAVY_HIT );
-    }
-
-    proj_effects.insert( ammo_effect_NO_ITEM_DAMAGE );
-
-    if( thrown.active ) {
-        // Can't have Molotovs embed into monsters
-        // Monsters don't have inventory processing
-        proj_effects.insert( ammo_effect_NO_EMBED );
-    }
-
-    if( do_railgun ) {
-        proj_effects.insert( ammo_effect_LIGHTNING );
-
-        const units::energy trigger_cost = fcl_bio_railgun->power_trigger;
-        ccb::domains::character::mod_power_level( *this,  -trigger_cost );
-    }
-
-    if( volume > 500_ml ) {
-        proj_effects.insert( ammo_effect_WIDE );
-    }
-
-    // Deal extra cut damage if the item breaks
-    if( shatter ) {
-        impact.add_damage( damage_cut, units::to_milliliter( volume ) / 500.0f );
-        proj_effects.insert( ammo_effect_SHATTER_SELF );
-    }
-
-    // TODO: Add wet effect if other things care about that
-    if( burst ) {
-        proj_effects.insert( ammo_effect_BURST );
-    }
-
-    // Some minor (skill/2) armor piercing for skillful throws
-    // Not as much as in melee, though
-    for( damage_unit &du : impact.damage_units ) {
-        du.res_pen += skill_level / 2.0f;
-    }
-    // handling for tangling thrown items
-    if( thrown.has_flag( flag_TANGLE ) ) {
-        proj_effects.insert( ammo_effect_TANGLE );
-    }
-
-    // Apply wielded-item throwing damage multiplier.
-    impact.mult_damage( do_railgun ? railgun_throw_multiplier( *this, 3.5f,
-            &throw_correction_data::damage_multiplier ) :
-                        ccb::domains::character::throw_damage_multiplier( *this,  thrown ) );
+    projectile proj = ccb::domains::character::thrown_item_projectile( *this, thrown );
+    configure_thrown_projectile( *this, *enchantment_cache, thrown, volume, weight, skill_level,
+                                 fcl_railgun_throw, proj );
 
     Creature *critter = get_creature_tracker().creature_at( target, true );
-    const dispersion_sources dispersion( ccb::domains::character::throwing_dispersion( *this,  thrown, critter,
+    const dispersion_sources dispersion( ccb::domains::character::throwing_dispersion( *this, thrown, critter,
             blind_throw_from_pos.has_value() ) );
     const itype *thrown_type = thrown.type;
 
-    // Put the item into the projectile
     proj.set_drop( std::move( thrown ) );
     if( thrown_type->has_flag( flag_CUSTOM_EXPLOSION ) ) {
         proj.set_custom_explosion( thrown_type->explosion );
     }
 
-    // Throw from the player's position, unless we're blind throwing, in which case
-    // throw from the blind throw position instead.
     const tripoint_bub_ms throw_from = blind_throw_from_pos ? *blind_throw_from_pos : pos_bub();
-
-    float range = rl_dist( throw_from, target );
+    const float range = rl_dist( throw_from, target );
     proj.range = range;
-    float skill_lvl = get_skill_level( skill_throw );
-    // Avoid awarding tons of xp for lucky throws against hard to hit targets
+    const float skill_lvl = get_skill_level( skill_throw );
     const float range_factor = std::min<float>( range, skill_lvl + 3 );
-    // We're aiming to get a damaging hit, not just an accurate one - reward proper weapons
     const float damage_factor = 5.0f * std::sqrt( proj.impact.total_damage() / 5.0f );
-    // This should generally have values below ~20*sqrt(skill_lvl)
     const float final_xp_mult = range_factor * damage_factor;
 
-    itype_id to_throw_id = to_throw.type->get_id();
+    const itype_id to_throw_id = to_throw.type->get_id();
     weakpoint_attack wp_attack;
     wp_attack.weapon = &to_throw;
     wp_attack.is_thrown = true;
@@ -594,22 +593,8 @@ dealt_projectile_attack Character::throw_item( const tripoint_bub_ms &target, co
         send_ranged_attack_event( *this, *hit_entry.first, itype_id::NULL_ID(),
                                   to_throw_id, true );
     }
-    const double missed_by = dealt_attack.missed_by;
+    award_throw_practice( *this, critter, dealt_attack, final_xp_mult );
 
-    if( critter && dealt_attack.last_hit_critter != nullptr && dealt_attack.headshot &&
-        !critter->has_flag( mon_flag_IMMOBILE ) &&
-        !critter->has_flag( json_flag_CANNOT_MOVE ) ) {
-        practice( skill_throw, final_xp_mult, MAX_SKILL );
-        get_event_bus().send<event_type::character_gets_headshot>( getID() );
-    } else if( critter && dealt_attack.last_hit_critter != nullptr && missed_by > 0.0f &&
-               !critter->has_flag( mon_flag_IMMOBILE ) &&
-               !critter->has_flag( json_flag_CANNOT_MOVE ) ) {
-        practice( skill_throw, final_xp_mult / ( 1.0f + missed_by ), MAX_SKILL );
-    } else {
-        // Pure grindy practice - cap gain at lvl 2
-        practice( skill_throw, 5, 2 );
-    }
-    // Reset last target pos
     mind_.last_target_pos = std::nullopt;
     body_state_.recoil = MAX_RECOIL;
 
