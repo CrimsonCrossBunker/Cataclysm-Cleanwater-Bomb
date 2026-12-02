@@ -452,6 +452,84 @@ bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bio
     return true;
 }
 
+namespace
+{
+
+void drop_uninstalled_cbm_item( const Character &char_self, const bionic_id &bio_id,
+                                const std::optional<item> &source_item )
+{
+    item cbm = source_item ? *source_item : item( itype_burnt_out_bionic );
+    if( !source_item && item::type_is_defined( bio_id->itype() ) ) {
+        cbm = item( bio_id->itype() );
+    }
+    cbm.set_flag( flag_FILTHY );
+    cbm.set_flag( flag_NO_STERILE );
+    cbm.set_flag( flag_NO_PACKED );
+    ccb::domains::items::set_fault( cbm, fault_bionic_salvaged, false, nullptr, true );
+    get_map().add_item( char_self.pos_bub(), cbm );
+}
+
+bool remove_dependent_bionics_on_uninstall( Character &char_self,
+        const safe_reference<Creature> &character_reference, const bionic_id &bio_id )
+{
+    std::vector<bionic> dependent_bionics;
+    for( const bionic &installed : *char_self.body_state().my_bionics ) {
+        if( installed.id == bio_id ) {
+            continue;
+        }
+        bool conflicts = false;
+        for( const bodypart_str_id &bp : bio_id->replaced_bodyparts ) {
+            if( installed.id->occupied_bodyparts.count( bp ) > 0 ) {
+                conflicts = true;
+                break;
+            }
+        }
+        if( conflicts ) {
+            dependent_bionics.push_back( installed );
+        }
+    }
+
+    for( const bionic &dependent : dependent_bionics ) {
+        if( !character_reference ) {
+            return false;
+        }
+        const bionic_uid dependent_uid = dependent.get_uid();
+        const bionic_id dependent_id = dependent.id;
+        const std::optional<item> dependent_source_item = dependent.source_item;
+        const auto dependent_mutations = dependent_id->give_mut_on_removal;
+        if( !char_self.find_bionic_by_uid( dependent_uid ) ) {
+            continue;
+        }
+        add_msg( m_neutral, _( "%s removed with %s." ),
+                 dependent_id->name.translated(), bio_id->name.translated() );
+        get_event_bus().send<event_type::removes_cbm>( char_self.getID(), dependent_id );
+        if( !character_reference ) {
+            return false;
+        }
+        const std::optional<bionic *> current_dependent =
+            char_self.find_bionic_by_uid( dependent_uid );
+        if( !current_dependent ) {
+            continue;
+        }
+        char_self.remove_bionic( **current_dependent );
+        if( !character_reference ) {
+            return false;
+        }
+        for( const trait_id &mid : dependent_mutations ) {
+            if( !char_self.has_trait( mid ) ) {
+                char_self.set_mutation( mid );
+                if( !character_reference ) {
+                    return false;
+                }
+            }
+        }
+        drop_uninstalled_cbm_item( char_self, dependent_id, dependent_source_item );
+    }
+    return true;
+}
+
+} // namespace
+
 void ccb::domains::character::perform_uninstall( Character &char_self,  const bionic &bio, int difficulty, int success, int pl_skill )
 {
     const safe_reference<Creature> character_reference = char_self.get_safe_reference();
@@ -474,7 +552,6 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
             return;
         }
 
-        // until bionics can be flagged as non-removable
         char_self.add_msg_player_or_npc(
             m_neutral, _( "Your parts are jiggled back into their familiar places." ),
             _( "<npcname>'s parts are jiggled back into their familiar places." ) );
@@ -484,84 +561,10 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
             return;
         }
 
-        // remove dependent bionics
-        std::vector<bionic> dependent_bionics;
-        for( const bionic &installed : *char_self.body_state().my_bionics ) {
-            if( installed.id == bio_id ) {
-                continue;
-            }
-
-            bool conflicts = false;
-
-            for( const bodypart_str_id &bp : bio_id->replaced_bodyparts ) {
-                if( installed.id->occupied_bodyparts.count( bp ) > 0 ) {
-                    conflicts = true;
-                    break;
-                }
-            }
-            if( conflicts ) {
-                dependent_bionics.push_back( installed );
-            }
+        if( !remove_dependent_bionics_on_uninstall( char_self, character_reference, bio_id ) ) {
+            return;
         }
 
-        for( const bionic &dependent : dependent_bionics ) {
-            if( !character_reference ) {
-                return;
-            }
-            const bionic_uid dependent_uid = dependent.get_uid();
-            const bionic_id dependent_id = dependent.id;
-            const std::optional<item> dependent_source_item = dependent.source_item;
-            const auto dependent_mutations = dependent_id->give_mut_on_removal;
-            if( !char_self.find_bionic_by_uid( dependent_uid ) ) {
-                continue;
-            }
-            add_msg( m_neutral, _( "%s removed with %s." ),
-                     dependent_id->name.translated(),
-                     bio_id->name.translated() );
-            get_event_bus().send<event_type::removes_cbm>( char_self.getID(), dependent_id );
-            if( !character_reference ) {
-                return;
-            }
-            const std::optional<bionic *> current_dependent =
-                char_self.find_bionic_by_uid( dependent_uid );
-            if( !current_dependent ) {
-                continue;
-            }
-            char_self.remove_bionic( **current_dependent );
-            if( !character_reference ) {
-                return;
-            }
-            for( const trait_id &mid : dependent_mutations ) {
-                if( !char_self.has_trait( mid ) ) {
-                    char_self.set_mutation( mid );
-                    if( !character_reference ) {
-                        return;
-                    }
-                }
-            }
-            if( dependent_source_item ) {
-                item dependent_cbm = *dependent_source_item;
-                dependent_cbm.set_flag( flag_FILTHY );
-                dependent_cbm.set_flag( flag_NO_STERILE );
-                dependent_cbm.set_flag( flag_NO_PACKED );
-                ccb::domains::items::set_fault( dependent_cbm,  fault_bionic_salvaged, false, nullptr, true );
-                get_map().add_item(
-                    char_self.pos_bub(), dependent_cbm );
-            } else {
-                item dependent_cbm( itype_burnt_out_bionic );
-                if( item::type_is_defined( dependent_id->itype() ) ) {
-                    dependent_cbm = item( dependent_id->itype() );
-                }
-                dependent_cbm.set_flag( flag_FILTHY );
-                dependent_cbm.set_flag( flag_NO_STERILE );
-                dependent_cbm.set_flag( flag_NO_PACKED );
-                ccb::domains::items::set_fault( dependent_cbm,  fault_bionic_salvaged, false, nullptr, true );
-                get_map().add_item(
-                    char_self.pos_bub(), dependent_cbm );
-            }
-        }
-
-        // give us any muts it's supposed to (silently) if removed
         for( const trait_id &mid : bio_id->give_mut_on_removal ) {
             if( !character_reference ) {
                 return;
@@ -577,35 +580,16 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
         if( !character_reference ) {
             return;
         }
-        if( bio_source_item ) {
-            item cbm = *bio_source_item;
-            cbm.set_flag( flag_FILTHY );
-            cbm.set_flag( flag_NO_STERILE );
-            cbm.set_flag( flag_NO_PACKED );
-            ccb::domains::items::set_fault( cbm,  fault_bionic_salvaged, false, nullptr, true );
-            get_map().add_item( char_self.pos_bub(), cbm );
-        } else {
-            item cbm( itype_burnt_out_bionic );
-            if( item::type_is_defined( bio_id->itype() ) ) {
-                cbm = item( bio_id->itype() );
-            }
-            cbm.set_flag( flag_FILTHY );
-            cbm.set_flag( flag_NO_STERILE );
-            cbm.set_flag( flag_NO_PACKED );
-            ccb::domains::items::set_fault( cbm,  fault_bionic_salvaged, false, nullptr, true );
-            get_map().add_item( char_self.pos_bub(), cbm );
-        }
+        drop_uninstalled_cbm_item( char_self, bio_id, bio_source_item );
     } else {
         get_event_bus().send<event_type::fails_to_remove_cbm>( char_self.getID(), bio_id );
         if( !character_reference ) {
             return;
         }
-        // for chance_of_success calculation, shift skill down to a float between ~0.4 - 30
-        float adjusted_skill = static_cast<float>( pl_skill ) - std::min( static_cast<float>( 40 ),
-            static_cast<float>( pl_skill ) - static_cast<float>( pl_skill ) / static_cast<float>
-            ( 10.0 ) );
+        const float adjusted_skill = static_cast<float>( pl_skill ) - std::min( static_cast<float>( 40 ),
+                                     static_cast<float>( pl_skill ) - static_cast<float>( pl_skill ) /
+                                     static_cast<float>( 10.0 ) );
         ccb::domains::character::bionics_uninstall_failure( char_self, difficulty, success, adjusted_skill );
-
     }
     if( character_reference ) {
         map &here = get_map();

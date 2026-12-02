@@ -329,47 +329,14 @@ void mp_cull_local_npcs()
     }
 }
 
-void spawn_remote_player( const std::string &name, const peer_admission &admission,
-                          const player_credentials &player, const JsonObject *initial )
+namespace
 {
-    if( mp_session().remote_players.count( admission.peer_id() ) != 0 ) {
-        throw std::runtime_error( "A live or unsaved multiplayer actor already owns this slot" );
-    }
-    // Legacy association can write a record while restoring. Refuse a player
-    // already owned by this world before any such side effect or prompt.
-    if( g->player_controls().is_reserved( player.id ) ) {
-        throw std::runtime_error( "Player already has a controller in this world" );
-    }
-    for( const auto &entry : mp_session().remote_players ) {
-        if( entry.second->credentials.id == player.id ) {
-            throw std::runtime_error( "Player already has a pending admission" );
-        }
-    }
-    const auto saved = restore_player( player );
-    auto pending = std::make_unique<remote_player_session>();
-    cata_mp::remote_player_session &recipient = *pending;
-    recipient.admission = admission;
-    recipient.credentials = player;
-    if( !saved && !initial ) {
-        // No actor is published, advanced or saved until its complete initial
-        // state arrives. A disconnect here leaves no blank character record.
-        recipient.connected = true;
-        recipient.awaiting_character = true;
-        recipient.turn.client_acted_this_turn = true;
-        recipient.observation.partner_name_cached = name;
-        mp_session().remote_players.emplace( admission.peer_id(), std::move( pending ) );
-        if( const auto server = get_active_server() ) {
-            server->post_send( admission, "{\"type\":\"player_create_request\"}\n" );
-        }
-        return;
-    }
 
-    avatar &u = get_avatar();
-    map &primary = reality_bubble();
-
+shared_ptr_fast<npc> build_remote_player_actor( const avatar &u,
+        const std::optional<std::string> &saved, const JsonObject *initial,
+        bool &saved_in_current_dimension )
+{
     shared_ptr_fast<npc> remote = make_shared_fast<npc>();
-    bool saved_in_current_dimension = false;
-
     if( saved ) {
         const JsonObject record = json_loader::from_string( *saved ).get_object();
         remote->deserialize( record );
@@ -388,30 +355,19 @@ void spawn_remote_player( const std::string &name, const peer_admission &admissi
             throw std::runtime_error( "Initial player character is dead or unnamed" );
         }
     }
-    recipient.player_state_initialized = true;
-    // Cache the partner's name so the Co-op panel has a stable fallback even
-    // if the NPC pointer briefly becomes unresolvable (load/unload races).
-    recipient.observation.partner_name_cached = remote->identity().name;
+    return remote;
+}
 
-    map *spawn_map = &primary;
-    bool created_region = false;
-    bool published = false;
-    const on_out_of_scope retire_failed_region( [&]() {
-        if( created_region && !published ) {
-            try {
-                mp_session().retire_region( primary, player.id );
-                g->unload_creatures_outside_resident_maps();
-            } catch( const std::exception &error ) {
-                mp_log_host( std::string( "[ccb-mp] could not retire failed guest region: " ) + error.what() );
-            }
-        }
-    } );
+tripoint_abs_ms select_remote_spawn_position( const avatar &u, map &primary,
+        const player_credentials &player, const npc &remote,
+        const bool saved_in_current_dimension, map *&spawn_map, bool &created_region )
+{
     std::optional<tripoint_abs_ms> spawn_pos;
-    if( saved_in_current_dimension && primary.inbounds_z( remote->posz() ) ) {
-        const tripoint_abs_ms saved_pos = remote->pos_abs();
-        if( is_hosting() && !primary.has_loaded_submap( remote->pos_abs_sm() ) ) {
+    if( saved_in_current_dimension && primary.inbounds_z( remote.posz() ) ) {
+        const tripoint_abs_ms saved_pos = remote.pos_abs();
+        if( is_hosting() && !primary.has_loaded_submap( remote.pos_abs_sm() ) ) {
             created_region = !mp_session().find_region( player.id );
-            spawn_map = mp_session().load_region( *g, primary, player.id, remote->pos_abs_sm() ).terrain.get();
+            spawn_map = mp_session().load_region( *g, primary, player.id, remote.pos_abs_sm() ).terrain.get();
             const swap_map context( *spawn_map );
             g->load_npcs( spawn_map );
         }
@@ -429,24 +385,119 @@ void spawn_remote_player( const std::string &name, const peer_admission &admissi
     if( !spawn_pos ) {
         throw std::runtime_error( "No free spawn tile near the host" );
     }
+    return *spawn_pos;
+}
 
-    // Ensure the NPC has a valid character_id before inserting into the world.
-    // make_shared_fast<npc>() + normalize() never calls setID(), so we must
-    // assign one explicitly here. Loaded NPCs may already have a valid id from
-    // their save file; assign_npc_id() is safe to call regardless.
+void publish_and_sync_remote_player( remote_player_session &recipient,
+                                     std::unique_ptr<remote_player_session> pending,
+                                     const shared_ptr_fast<npc> &remote, map &primary,
+                                     map *spawn_map, const peer_admission &admission,
+                                     bool &published )
+{
+    npc *rn = mp_remote_actor( recipient );
+    if( rn ) {
+        rn->set_attitude( NPCATT_FOLLOW );
+        rn->set_fac( faction_id( "your_followers" ) );
+        rn->chatbin.first_topic = "TALK_FRIEND";
+        rn->op_of_u.trust = 10;
+        rn->op_of_u.value = 10;
+        g->add_npc_follower( rn->getID() );
+    }
+    recipient.admission = admission;
+    recipient.connected = true;
+    recipient.turn.grant_seq = ++mp_session().grant_sequence;
+    mp_session().remote_players.emplace( admission.peer_id(), std::move( pending ) );
+    published = true;
+    if( spawn_map != &primary ) {
+        const map_simulation_regions regions = mp_session().simulation_regions( primary );
+        const swap_map context( *spawn_map );
+        spawn_map->spawn_monsters( true, true, &regions );
+    }
+    recipient.turn.remote_moves = rn ? rn->get_speed() : 100;
+    recipient.turn.client_acted_this_turn = false;
+    mp_save_npc_ids();
+
+    add_msg( m_good, _( "%s has connected and joined the game." ), remote->identity().name );
+    const std::string resumed = rn ? make_player_resume_result( *rn, recipient.pickup ) : "";
+    auto srv = get_active_server();
+    if( srv ) {
+        const std::string terrain = build_map_sync( recipient, true );
+        if( !terrain.empty() ) {
+            srv->post_send( recipient.admission, terrain + "\n" );
+        }
+        if( !resumed.empty() ) {
+            srv->post_send( recipient.admission, resumed + "\n" );
+        }
+        srv->post_send( recipient.admission, serialize_remote_player_state( recipient ) + "\n" );
+    }
+    mp_templates_sync_on_join( admission );
+}
+
+} // namespace
+
+void spawn_remote_player( const std::string &name, const peer_admission &admission,
+                          const player_credentials &player, const JsonObject *initial )
+{
+    if( mp_session().remote_players.count( admission.peer_id() ) != 0 ) {
+        throw std::runtime_error( "A live or unsaved multiplayer actor already owns this slot" );
+    }
+    if( g->player_controls().is_reserved( player.id ) ) {
+        throw std::runtime_error( "Player already has a controller in this world" );
+    }
+    for( const auto &entry : mp_session().remote_players ) {
+        if( entry.second->credentials.id == player.id ) {
+            throw std::runtime_error( "Player already has a pending admission" );
+        }
+    }
+    const auto saved = restore_player( player );
+    auto pending = std::make_unique<remote_player_session>();
+    cata_mp::remote_player_session &recipient = *pending;
+    recipient.admission = admission;
+    recipient.credentials = player;
+    if( !saved && !initial ) {
+        recipient.connected = true;
+        recipient.awaiting_character = true;
+        recipient.turn.client_acted_this_turn = true;
+        recipient.observation.partner_name_cached = name;
+        mp_session().remote_players.emplace( admission.peer_id(), std::move( pending ) );
+        if( const auto server = get_active_server() ) {
+            server->post_send( admission, "{\"type\":\"player_create_request\"}\n" );
+        }
+        return;
+    }
+
+    avatar &u = get_avatar();
+    map &primary = reality_bubble();
+    bool saved_in_current_dimension = false;
+    shared_ptr_fast<npc> remote =
+        build_remote_player_actor( u, saved, initial, saved_in_current_dimension );
+    recipient.player_state_initialized = true;
+    recipient.observation.partner_name_cached = remote->identity().name;
+
+    map *spawn_map = &primary;
+    bool created_region = false;
+    bool published = false;
+    const on_out_of_scope retire_failed_region( [&]() {
+        if( created_region && !published ) {
+            try {
+                mp_session().retire_region( primary, player.id );
+                g->unload_creatures_outside_resident_maps();
+            } catch( const std::exception &error ) {
+                mp_log_host( std::string( "[ccb-mp] could not retire failed guest region: " ) + error.what() );
+            }
+        }
+    } );
+    const tripoint_abs_ms spawn_pos = select_remote_spawn_position(
+                                          u, primary, player, *remote, saved_in_current_dimension,
+                                          spawn_map, created_region );
+
     if( !remote->getID().is_valid() ) {
-        ccb::domains::character::setID( *(remote),  g->assign_npc_id() );
+        ccb::domains::character::setID( *remote, g->assign_npc_id() );
     }
     remote->body_state().in_vehicle = false;
     remote->body_state().controlling_vehicle = false;
-    remote->spawn_at_precise( *spawn_pos );
+    remote->spawn_at_precise( spawn_pos );
 
-    // Commit the identity/actor binding before inserting the live proxy. An I/O
-    // failure rejects the join instead of creating an unpersisted character.
-    // Reserve control before publishing or saving the actor. A duplicate local
-    // or remote player cannot acquire a second character through admission.
-    // The world advances the admitted player's native body/effect/AP phases;
-    // commands supply actions, while the NPC representation never runs AI.
     player_control control = g->player_controls().claim( player.id, *remote );
     remote->set_value( "mp_player_id", player.id.str() );
     remote->set_value( "mp_proxy", std::string( "1" ) );
@@ -469,60 +520,15 @@ void spawn_remote_player( const std::string &name, const peer_admission &admissi
         throw std::runtime_error( "Could not activate the multiplayer actor at its selected tile" );
     }
 
-    recipient.actor.bind_player( *remote, player.id, g->npc_lifetimes(),
-                                 std::move( control ) );
+    recipient.actor.bind_player( *remote, player.id, g->npc_lifetimes(), std::move( control ) );
     world_players().save( player, serialize_player( *remote ) );
     mp_log( "[cdda-mp] spawn: remote_player_npc_id=" +
             std::to_string( recipient.actor.id().get_value() ) +
             " valid=" + std::to_string( recipient.actor.id().is_valid() ) +
             " tagged mp_proxy=1" );
 
-    // Co-op partner: apply ally status AFTER load_npcs so the NPC pointer is
-    // fully wired into the game state (faction manager, critter tracker, etc.).
-    npc *rn = mp_remote_actor( recipient );
-    if( rn ) {
-        rn->set_attitude( NPCATT_FOLLOW );
-        rn->set_fac( faction_id( "your_followers" ) );
-        rn->chatbin.first_topic = "TALK_FRIEND";
-        rn->op_of_u.trust = 10;
-        rn->op_of_u.value = 10;
-        g->add_npc_follower( rn->getID() );
-    }
-    recipient.admission = admission;
-    recipient.connected = true;
-    recipient.turn.grant_seq = ++mp_session().grant_sequence;
-    mp_session().remote_players.emplace( admission.peer_id(), std::move( pending ) );
-    published = true;
-    if( spawn_map != &primary ) {
-        const map_simulation_regions regions = mp_session().simulation_regions( primary );
-        const swap_map context( *spawn_map );
-        spawn_map->spawn_monsters( true, true, &regions );
-    }
-    recipient.turn.remote_moves = rn ? rn->get_speed() : 100;  // grant first turn immediately
-    recipient.turn.client_acted_this_turn = false;
-    mp_save_npc_ids();  // persist ID so next session can clean it up
-
-    add_msg( m_good, _( "%s has connected and joined the game." ), remote->identity().name );
-    // Establish the authoritative body and inventory before queued legacy
-    // uploads can run. Existing records retain their saved state, including
-    // records made before full character bootstrap was implemented.
-    const std::string resumed = rn ? make_player_resume_result( *rn, recipient.pickup ) : "";
-    auto srv = get_active_server();
-    if( srv ) {
-        const std::string terrain = build_map_sync( recipient, true );
-        if( !terrain.empty() ) {
-            srv->post_send( recipient.admission, terrain + "\n" );
-        }
-        if( !resumed.empty() ) {
-            srv->post_send( recipient.admission, resumed + "\n" );
-        }
-        srv->post_send( recipient.admission, serialize_remote_player_state( recipient ) + "\n" );
-    }
-
-    // Templates wire-sync: send host's local template list so the client can
-    // request any it doesn't already have.  Cheap one-shot exchange — the
-    // client sends its own list independently on its side.
-    mp_templates_sync_on_join( admission );
+    publish_and_sync_remote_player( recipient, std::move( pending ), remote, primary, spawn_map,
+                                    admission, published );
 }
 
 void release_remote_player( remote_player_session &recipient )

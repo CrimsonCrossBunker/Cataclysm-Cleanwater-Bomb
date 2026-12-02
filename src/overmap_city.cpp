@@ -159,6 +159,168 @@ overmap_special_id north_america::regional_house_for( std::string_view jurisdict
 
 spawns happen at... <cue Clue music>
 20:56 <kevingranade>: game:pawn_mon() in game.cpp:7380*/
+namespace
+{
+void place_atlas_cities( overmap &om, std::unordered_set<point_om_omt> &city_tiles,
+                         const point_abs_omt &atlas_origin )
+{
+    const auto add_atlas_city = [&]( const north_america::place & place, point_abs_omt origin,
+    int size, bool bounded ) {
+        const point local = origin.raw() - atlas_origin.raw();
+        const point_om_omt center( std::clamp( local.x, 1, OMAPX - 2 ),
+                                   std::clamp( local.y, 1, OMAPY - 2 ) );
+        const int step = north_america::urban_district_size();
+        const int half = step / 2;
+        std::optional<point_om_omt> location;
+        for( const point_om_omt &candidate : closest_points_first( center, bounded ? half : 12 ) ) {
+            const tripoint_om_omt p( candidate, 0 );
+            if( !overmap::inbounds( p, 1 ) || om.ter( p )->is_water() || city_tiles.count( candidate ) ) {
+                continue;
+            }
+            if( bounded ) {
+                const point offset = candidate.raw() - local;
+                if( offset.x < -half || offset.x >= step - half ||
+                    offset.y < -half || offset.y >= step - half ) {
+                    continue;
+                }
+            }
+            if( !location || om.ter( p )->type_is( oter_type_road ) ) {
+                location = candidate;
+            }
+            if( !bounded || om.ter( p )->type_is( oter_type_road ) ) {
+                break;
+            }
+        }
+        if( location ) {
+            city seed( place.name, *location, size );
+            seed.pos_om = om.pos();
+            seed.population = place.population;
+            if( !bounded ) {
+                om.ter_set( tripoint_om_omt( *location, 0 ), oter_road_nesw );
+                city_tiles.insert( *location );
+            }
+            om.cities.push_back( seed );
+        }
+    };
+    const auto &districts = north_america::urban_districts_in( om.pos() );
+    const int district_size = north_america::urban_district_size() / 2 - 1;
+    for( const north_america::urban_district &district : districts ) {
+        if( project_to<coords::om>( district.center ) == om.pos() ) {
+            add_atlas_city( north_america::cities()[district.city_index], district.center,
+                            district_size, true );
+        }
+    }
+    // An overmap can contain the edge of a built-up area without containing
+    // any district centre. Give that settlement a local anchor only if needed.
+    for( const north_america::urban_district &district : districts ) {
+        if( project_to<coords::om>( district.center ) == om.pos() ) {
+            continue;
+        }
+        const north_america::place &place = north_america::cities()[district.city_index];
+        if( std::none_of( om.cities.begin(), om.cities.end(), [&]( const city & c ) {
+        return c.name == place.name;
+    } ) ) {
+            add_atlas_city( place, district.center, district_size, true );
+        }
+    }
+    for( const size_t index : north_america::cities_in( om.pos() ) ) {
+        const north_america::place &place = north_america::cities()[index];
+        if( place.population < north_america::minimum_zoned_population &&
+            !north_america::in_urban_footprint( place.position ) ) {
+            add_atlas_city( place, place.position, north_america::named_city_size( place.population ),
+                            false );
+        }
+    }
+}
+
+void place_megacity_quads( overmap &om, std::unordered_set<point_om_omt> &city_tiles,
+                           const region_settings_city &city_settings )
+{
+    // Clang pls. These are separate variables for legibility.
+    // NOLINTNEXTLINE(cata-combine-locals-into-point)
+    const int quarter_OMAPX = OMAPX / 4;
+    const int quarter_OMAPY = OMAPY / 4;
+    // This places 4 equidistant "individual cities" on every overmap, guaranteed. We're essentially building a smaller square within the square overmap.
+    // For space-filling reasons there is now a fifth in the exact center.
+    std::vector<tripoint_om_omt> megacity_quad_points = {
+        {quarter_OMAPX, quarter_OMAPY, 0},
+        {quarter_OMAPX, quarter_OMAPY * 3, 0},
+        {quarter_OMAPX * 2, quarter_OMAPY * 2, 0},
+        {quarter_OMAPX * 3, quarter_OMAPY, 0},
+        {quarter_OMAPX * 3, quarter_OMAPY * 3, 0}
+    };
+    for( tripoint_om_omt selected_point : megacity_quad_points ) {
+        city tmp( SNIPPET.expand( city_settings.name_snippet ) );
+        tmp.pos_om = om.pos();
+        om.ter_set( selected_point, oter_road_nesw ); // every city starts with an intersection
+        city_tiles.insert( selected_point.xy() );
+        tmp.pos = selected_point.xy();
+        // Note: The higher we bump this, the more gets filled in. However, performance becomes worse and worse as it apparently tries to place parts of cities overtop each other.
+        // For the moment, this is the value I've gone with so it's playable in some state.
+        tmp.size = 40;
+        om.cities.push_back( tmp );
+    }
+}
+
+void place_overmap_city_seeds( overmap &om, std::unordered_set<point_om_omt> &city_tiles,
+                               const region_settings_city &city_settings,
+                               std::vector<tripoint_om_omt> &city_candidates,
+                               const std::vector<city> &cities_to_place,
+                               size_t num_cities_on_this_overmap_count,
+                               int op_city_size, int max_city_size,
+                               bool use_random_cities, bool atlas_world,
+                               const point_abs_omt &atlas_origin )
+{
+    // place a seed for num_cities_on_this_overmap cities, and maybe one more
+    while( om.cities.size() < num_cities_on_this_overmap_count && !city_candidates.empty() ) {
+        city tmp( SNIPPET.expand( city_settings.name_snippet ) );
+        tmp.pos_om = om.pos();
+        if( use_random_cities ) {
+            // randomly make some cities smaller or larger
+            int size = rng( op_city_size - 1, max_city_size );
+            if( one_in( 3 ) ) { // 33% tiny
+                size = size * 1 / 3;
+            } else if( one_in( 2 ) ) { // 33% small
+                size = size * 2 / 3;
+            } else if( one_in( 2 ) ) { // 17% large
+                size = size * 3 / 2;
+            } else {           // 17% huge
+                size = size * 2;
+            }
+            // Ensure that cities are at least size 2, as city of size 1 is just a crossroad with no buildings at all
+            size = std::max( size, 2 );
+            size = std::min( size, 55 );
+            // TODO: put cities closer to the edge when they can span overmaps
+            // don't draw cities across the edge of the map, they will get clipped
+            const tripoint_om_omt selected_point = random_entry_removed( city_candidates );
+            if( atlas_world ) {
+                size = std::min( std::max( op_city_size, 2 ),
+                                 north_america::rural_town_size( atlas_origin + selected_point.xy().raw() ) );
+            }
+            // remove candidates within 2 tiles of selection
+            for( const tripoint_om_omt &remove_radius : points_in_radius( selected_point, 2 ) ) {
+                std::vector<tripoint_om_omt>::iterator removed_point =
+                    std::find( city_candidates.begin(), city_candidates.end(), remove_radius );
+                if( removed_point != city_candidates.end() ) {
+                    city_candidates.erase( removed_point );
+                }
+            }
+
+            om.ter_set( selected_point, oter_road_nesw ); // every city starts with an intersection
+            city_tiles.insert( selected_point.xy() );
+            tmp.pos = selected_point.xy();
+            tmp.size = size;
+        } else {
+            tmp = random_entry( cities_to_place );
+            om.ter_set( tripoint_om_omt( tmp.pos, 0 ), oter_road_nesw );
+            city_tiles.insert( tmp.pos );
+        }
+
+        om.cities.push_back( tmp );
+    }
+}
+} // namespace
+
 void overmap::place_cities()
 {
     const region_settings_city &city_settings = settings->get_settings_city();
@@ -201,77 +363,10 @@ void overmap::place_cities()
     const double city_map_coverage_ratio = 1.0 / std::pow( 2.0, op_city_spacing );
     const double omts_per_city = ( op_city_size * 2 + 1 ) * ( max_city_size * 2 + 1 ) * 3 / 4.0;
 
-
     const bool atlas_world = north_america::active();
     const point_abs_omt atlas_origin = project_to<coords::omt>( pos() );
     if( atlas_world ) {
-        const auto add_atlas_city = [&]( const north_america::place & place, point_abs_omt origin,
-        int size, bool bounded ) {
-            const point local = origin.raw() - atlas_origin.raw();
-            const point_om_omt center( std::clamp( local.x, 1, OMAPX - 2 ),
-                                       std::clamp( local.y, 1, OMAPY - 2 ) );
-            const int step = north_america::urban_district_size();
-            const int half = step / 2;
-            std::optional<point_om_omt> location;
-            for( const point_om_omt &candidate : closest_points_first( center, bounded ? half : 12 ) ) {
-                const tripoint_om_omt p( candidate, 0 );
-                if( !inbounds( p, 1 ) || ter( p )->is_water() || city_tiles.count( candidate ) ) {
-                    continue;
-                }
-                if( bounded ) {
-                    const point offset = candidate.raw() - local;
-                    if( offset.x < -half || offset.x >= step - half ||
-                        offset.y < -half || offset.y >= step - half ) {
-                        continue;
-                    }
-                }
-                if( !location || ter( p )->type_is( oter_type_road ) ) {
-                    location = candidate;
-                }
-                if( !bounded || ter( p )->type_is( oter_type_road ) ) {
-                    break;
-                }
-            }
-            if( location ) {
-                city seed( place.name, *location, size );
-                seed.pos_om = pos();
-                seed.population = place.population;
-                if( !bounded ) {
-                    ter_set( tripoint_om_omt( *location, 0 ), oter_road_nesw );
-                    city_tiles.insert( *location );
-                }
-                cities.push_back( seed );
-            }
-        };
-        const auto &districts = north_america::urban_districts_in( pos() );
-        const int district_size = north_america::urban_district_size() / 2 - 1;
-        for( const north_america::urban_district &district : districts ) {
-            if( project_to<coords::om>( district.center ) == pos() ) {
-                add_atlas_city( north_america::cities()[district.city_index], district.center,
-                                district_size, true );
-            }
-        }
-        // An overmap can contain the edge of a built-up area without containing
-        // any district centre. Give that settlement a local anchor only if needed.
-        for( const north_america::urban_district &district : districts ) {
-            if( project_to<coords::om>( district.center ) == pos() ) {
-                continue;
-            }
-            const north_america::place &place = north_america::cities()[district.city_index];
-            if( std::none_of( cities.begin(), cities.end(), [&]( const city & c ) {
-            return c.name == place.name;
-        } ) ) {
-                add_atlas_city( place, district.center, district_size, true );
-            }
-        }
-        for( const size_t index : north_america::cities_in( pos() ) ) {
-            const north_america::place &place = north_america::cities()[index];
-            if( place.population < north_america::minimum_zoned_population &&
-                !north_america::in_urban_footprint( place.position ) ) {
-                add_atlas_city( place, place.position, north_america::named_city_size( place.population ),
-                                false );
-            }
-        }
+        place_atlas_cities( *this, city_tiles, atlas_origin );
         if( !cities.empty() ) {
             return;
         }
@@ -299,6 +394,11 @@ void overmap::place_cities()
     if( num_cities_on_this_overmap == 0 && !city_settings.is_megacity ) {
         return;
     }
+    if( city_settings.is_megacity ) {
+        place_megacity_quads( *this, city_tiles, city_settings );
+        return;
+    }
+
     tripoint_range city_candidates_range = points_in_radius_where(
             tripoint_om_omt( OMAPX / 2, OMAPY / 2, 0 ),
     OMAPX / 2 - ( atlas_world ? 10 : max_city_size ), [&]( const tripoint_om_omt & p ) {
@@ -308,87 +408,9 @@ void overmap::place_cities()
     std::vector<tripoint_om_omt> city_candidates( city_candidates_range.begin(),
             city_candidates_range.end() );
 
-    const size_t num_cities_on_this_overmap_count = num_cities_on_this_overmap;
-
-    if( city_settings.is_megacity ) {
-        // Clang pls. These are separate variables for legibility.
-        // NOLINTNEXTLINE(cata-combine-locals-into-point)
-        const int quarter_OMAPX = OMAPX / 4;
-        const int quarter_OMAPY = OMAPY / 4;
-        // This places 4 equidistant "individual cities" on every overmap, guaranteed. We're essentially building a smaller square within the square overmap.
-        // For space-filling reasons there is now a fifth in the exact center.
-        std::vector<tripoint_om_omt> megacity_quad_points = {
-            {quarter_OMAPX, quarter_OMAPY, 0},
-            {quarter_OMAPX, quarter_OMAPY * 3, 0},
-            {quarter_OMAPX * 2, quarter_OMAPY * 2, 0},
-            {quarter_OMAPX * 3, quarter_OMAPY, 0},
-            {quarter_OMAPX * 3, quarter_OMAPY * 3, 0}
-        };
-        for( tripoint_om_omt selected_point : megacity_quad_points ) {
-            city tmp( SNIPPET.expand( settings->get_settings_city().name_snippet ) );
-            tmp.pos_om = pos();
-            ter_set( selected_point, oter_road_nesw ); // every city starts with an intersection
-            city_tiles.insert( selected_point.xy() );
-            tmp.pos = selected_point.xy();
-            // Note: The higher we bump this, the more gets filled in. However, performance becomes worse and worse as it apparently tries to place parts of cities overtop each other.
-            // For the moment, this is the value I've gone with so it's playable in some state.
-            tmp.size = 40;
-            cities.push_back( tmp );
-        }
-        return;
-    }
-
-    // place a seed for num_cities_on_this_overmap cities, and maybe one more
-    while( cities.size() < num_cities_on_this_overmap_count && !city_candidates.empty() ) {
-
-        tripoint_om_omt selected_point;
-        city tmp( SNIPPET.expand( city_settings.name_snippet ) );
-        tmp.pos_om = pos();
-        if( use_random_cities ) {
-            // randomly make some cities smaller or larger
-            int size = rng( op_city_size - 1, max_city_size );
-            if( one_in( 3 ) ) { // 33% tiny
-                size = size * 1 / 3;
-            } else if( one_in( 2 ) ) { // 33% small
-                size = size * 2 / 3;
-            } else if( one_in( 2 ) ) { // 17% large
-                size = size * 3 / 2;
-            } else {           // 17% huge
-                size = size * 2;
-            }
-            // Ensure that cities are at least size 2, as city of size 1 is just a crossroad with no buildings at all
-            size = std::max( size, 2 );
-            size = std::min( size, 55 );
-            // TODO: put cities closer to the edge when they can span overmaps
-            // don't draw cities across the edge of the map, they will get clipped
-            selected_point = random_entry_removed( city_candidates );
-            if( atlas_world ) {
-                size = std::min( std::max( op_city_size, 2 ),
-                                 north_america::rural_town_size( atlas_origin + selected_point.xy().raw() ) );
-            }
-            // remove candidates within 2 tiles of selection
-            for( const tripoint_om_omt &remove_radius : points_in_radius( selected_point, 2 ) ) {
-                std::vector<tripoint_om_omt>::iterator removed_point =
-                    std::find( city_candidates.begin(), city_candidates.end(), remove_radius );
-                if( removed_point != city_candidates.end() ) {
-                    city_candidates.erase( removed_point );
-                }
-            }
-
-            ter_set( selected_point, oter_road_nesw ); // every city starts with an intersection
-            city_tiles.insert( selected_point.xy() );
-            tmp.pos = selected_point.xy();
-            tmp.size = size;
-
-        } else {
-            tmp = random_entry( cities_to_place );
-            selected_point = tripoint_om_omt( tmp.pos, 0 );
-            ter_set( tripoint_om_omt( tmp.pos, 0 ), oter_road_nesw );
-            city_tiles.insert( tmp.pos );
-        }
-
-        cities.push_back( tmp );
-    }
+    place_overmap_city_seeds( *this, city_tiles, city_settings, city_candidates, cities_to_place,
+                              num_cities_on_this_overmap, op_city_size, max_city_size,
+                              use_random_cities, atlas_world, atlas_origin );
 }
 
 namespace
@@ -528,141 +550,148 @@ int urban_cell( const point_om_omt &p )
 {
     return p.y() * OMAPX + p.x();
 }
-} // namespace
 
-void overmap::build_atlas_neighborhoods( const overmap_connection &road,
-        const std::vector<north_america::road_cell> &streets )
+constexpr int atlas_max_infill_depth = 4;
+
+void collect_atlas_district_lots(
+    const overmap &om, const north_america::urban_district &district, const city &town,
+    const point_abs_omt &origin, const point &start, const point &stop,
+    const overmap_special_id &regional_house, const overmap_connection &road,
+    const std::vector<north_america::road_cell> &streets,
+    const std::unordered_map<tripoint_om_omt, overmap_special_id> &special_placements,
+    std::unordered_set<point_om_omt> &city_tiles,
+    std::vector<const north_america::place *> &owners,
+    std::vector<atlas_lot> &fronts,
+    std::array < std::vector<atlas_lot>, atlas_max_infill_depth - 1 > &interiors )
 {
-    const point_abs_omt origin = global_base_point();
-    const auto &districts = north_america::urban_districts_in( pos() );
-    if( districts.empty() || cities.empty() ) {
-        return;
-    }
-
-    std::vector<const north_america::place *> owners( OMAPX * OMAPY );
-    std::vector<atlas_lot> fronts;
-    constexpr int max_infill_depth = 4;
-    std::array < std::vector<atlas_lot>, max_infill_depth - 1 > interiors;
-    const int step = north_america::urban_district_size();
+    const north_america::place &owner = north_america::cities()[district.city_index];
+    const auto &zoning = north_america::city_zone_centers( district.city_index );
     const auto near_street = [&]( const tripoint_om_omt & p ) {
-        return inbounds( p ) && ( road.has( ter( p ) ) || north_america::is_avenue_flank( ter( p ) ) );
+        return overmap::inbounds( p ) &&
+               ( road.has( om.ter( p ) ) || north_america::is_avenue_flank( om.ter( p ) ) );
     };
 
-    for( const north_america::urban_district &district : districts ) {
-        const north_america::place &owner = north_america::cities()[district.city_index];
-        const auto &zoning = north_america::city_zone_centers( district.city_index );
-        const point center = district.center.raw() - origin.raw();
-        const point start = center - point( step / 2, step / 2 );
-        const point stop = start + point( step, step );
-        const tripoint_om_omt local_center( std::clamp( center.x, 1, OMAPX - 2 ),
-                                            std::clamp( center.y, 1, OMAPY - 2 ), 0 );
-        const city &town = get_nearest_city( local_center );
-        if( !town ) {
-            continue;
-        }
-        const overmap_special_id regional_house = north_america::regional_house_for(
-                    north_america::jurisdiction_at( project_to<coords::ms>( origin + local_center.xy().raw() ) ) );
-        for( int y = std::max( start.y, 1 ); y < std::min( stop.y, OMAPY - 1 ); ++y ) {
-            for( int x = std::max( start.x, 1 ); x < std::min( stop.x, OMAPX - 1 ); ++x ) {
-                const tripoint_om_omt p( x, y, 0 );
-                const oter_id existing = ter( p );
-                if( road.has( existing ) || north_america::is_avenue_flank( existing ) ) {
-                    city_tiles.insert( p.xy() );
-                    continue;
+    for( int y = std::max( start.y, 1 ); y < std::min( stop.y, OMAPY - 1 ); ++y ) {
+        for( int x = std::max( start.x, 1 ); x < std::min( stop.x, OMAPX - 1 ); ++x ) {
+            const tripoint_om_omt p( x, y, 0 );
+            const oter_id existing = om.ter( p );
+            if( road.has( existing ) || north_america::is_avenue_flank( existing ) ) {
+                city_tiles.insert( p.xy() );
+                continue;
+            }
+            if( !overmap_location_land->test( existing ) || existing->is_water() ||
+                special_placements.count( p ) ) {
+                continue;
+            }
+            owners[urban_cell( p.xy() )] = &owner;
+            const point_abs_omt absolute = origin + p.xy().raw();
+            atlas_lot lot{ p, &town, regional_house, urban_zone::housing };
+            lot.dense = north_america::population_band( absolute ) >= 5;
+            bool near_arterial = false;
+            for( om_direction::type dir : om_direction::all ) {
+                const point_rel_omt delta = om_direction::displace( dir );
+                const tripoint_om_omt next = p + delta;
+                if( near_street( next ) ) {
+                    lot.entrances[lot.frontage++] = dir;
+                    near_arterial |= streets[urban_cell( next.xy() )].street ==
+                                     north_america::urban_road::arterial ||
+                                     north_america::is_avenue_flank( om.ter( next ) );
                 }
-                if( !overmap_location_land->test( existing ) || existing->is_water() ||
-                    overmap_special_placements.count( p ) ) {
-                    continue;
-                }
-                owners[urban_cell( p.xy() )] = &owner;
-                const point_abs_omt absolute = origin + p.xy().raw();
-                atlas_lot lot{ p, &town, regional_house, urban_zone::housing };
-                lot.dense = north_america::population_band( absolute ) >= 5;
-                bool near_arterial = false;
-                for( om_direction::type dir : om_direction::all ) {
-                    const point_rel_omt delta = om_direction::displace( dir );
-                    const tripoint_om_omt next = p + delta;
+            }
+            lot.zone = neighborhood_zone( owner, absolute, zoning, near_arterial, lot.dense );
+            if( lot.frontage ) {
+                fronts.push_back( lot );
+                continue;
+            }
+            int depth = atlas_max_infill_depth + 1;
+            for( const om_direction::type dir : om_direction::all ) {
+                const point_rel_omt delta = om_direction::displace( dir );
+                tripoint_om_omt next = p + delta;
+                for( int distance = 2; distance < depth; ++distance ) {
+                    next = next + delta;
+                    if( !overmap::inbounds( next ) || om.ter( next )->is_water() ) {
+                        break;
+                    }
                     if( near_street( next ) ) {
-                        lot.entrances[lot.frontage++] = dir;
-                        near_arterial |= streets[urban_cell( next.xy() )].street ==
-                                         north_america::urban_road::arterial ||
-                                         north_america::is_avenue_flank( ter( next ) );
+                        depth = distance;
+                        lot.entrances[0] = dir;
+                        break;
                     }
                 }
-                lot.zone = neighborhood_zone( owner, absolute, zoning, near_arterial, lot.dense );
-                if( lot.frontage ) {
-                    fronts.push_back( lot );
-                    continue;
-                }
-                int depth = max_infill_depth + 1;
-                for( const om_direction::type dir : om_direction::all ) {
-                    const point_rel_omt delta = om_direction::displace( dir );
-                    tripoint_om_omt next = p + delta;
-                    for( int distance = 2; distance < depth; ++distance ) {
-                        next = next + delta;
-                        if( !inbounds( next ) || ter( next )->is_water() ) {
-                            break;
-                        }
-                        if( near_street( next ) ) {
-                            depth = distance;
-                            lot.entrances[0] = dir;
-                            break;
-                        }
-                    }
-                }
-                if( depth <= max_infill_depth ) {
-                    interiors[depth - 2].push_back( lot );
-                }
+            }
+            if( depth <= atlas_max_infill_depth ) {
+                interiors[depth - 2].push_back( lot );
             }
         }
     }
+}
 
+bool try_place_atlas_special(
+    overmap &om, const atlas_lot &lot, const overmap_special_id &id,
+    om_direction::type direction,
+    const std::unordered_map<tripoint_om_omt, overmap_special_id> &special_placements,
+    const std::vector<const north_america::place *> &owners,
+    std::unordered_set<point_om_omt> &city_tiles,
+    std::unordered_map<const city *, std::unordered_set<overmap_special_id>> &placed_unique,
+    std::unordered_map<overmap_special_id, std::vector<tripoint_rel_omt>> &footprints )
+{
+    if( id.is_null() || !id.is_valid() || city_tiles.count( lot.pos.xy() ) ) {
+        return false;
+    }
+    const overmap_special &special = *id;
+    const bool city_unique = special.has_flag( "CITY_UNIQUE" );
+    if( ( city_unique && placed_unique[lot.town].count( id ) ) ||
+        !special.get_constraints().city_size.contains( lot.town->size ) ) {
+        return false;
+    }
+    auto [footprint, first_visit] = footprints.try_emplace( id );
+    if( first_visit ) {
+        for( const overmap_special_locations &entry : special.required_locations() ) {
+            footprint->second.push_back( entry.p );
+        }
+    }
+    for( const tripoint_rel_omt &offset : footprint->second ) {
+        const tripoint_om_omt tile = lot.pos + om_direction::rotate( offset, direction );
+        if( !overmap::inbounds( tile, 1 ) || special_placements.count( tile ) ||
+            ( offset.z() == 0 && ( city_tiles.count( tile.xy() ) ||
+                                   owners[urban_cell( tile.xy() )] != owners[urban_cell( lot.pos.xy() )] ) ) ) {
+            return false;
+        }
+    }
+    if( !om.can_place_special( special, lot.pos, direction, false ) ) {
+        return false;
+    }
+    for( const tripoint_om_omt &used : om.place_special( special, lot.pos, direction,
+            *lot.town, false, false ) ) {
+        city_tiles.insert( used.xy() );
+    }
+    if( city_unique ) {
+        placed_unique[lot.town].insert( id );
+    }
+    return true;
+}
+
+void populate_atlas_neighborhood_lots(
+    overmap &om, const region_settings_city &city_spec,
+    const std::unordered_map<tripoint_om_omt, overmap_special_id> &special_placements,
+    const std::vector<const north_america::place *> &owners,
+    std::unordered_set<point_om_omt> &city_tiles,
+    std::vector<atlas_lot> &fronts,
+    const std::array < std::vector<atlas_lot>, atlas_max_infill_depth - 1 > &interiors )
+{
     std::unordered_map<const city *, std::unordered_set<overmap_special_id>> placed_unique;
     std::unordered_map<overmap_special_id, std::vector<tripoint_rel_omt>> footprints;
     const auto try_place = [&]( const atlas_lot & lot, const overmap_special_id & id,
     om_direction::type direction ) {
-        if( id.is_null() || !id.is_valid() || city_tiles.count( lot.pos.xy() ) ) {
-            return false;
-        }
-        const overmap_special &special = *id;
-        const bool city_unique = special.has_flag( "CITY_UNIQUE" );
-        if( ( city_unique && placed_unique[lot.town].count( id ) ) ||
-            !special.get_constraints().city_size.contains( lot.town->size ) ) {
-            return false;
-        }
-        auto [footprint, first_visit] = footprints.try_emplace( id );
-        if( first_visit ) {
-            for( const overmap_special_locations &entry : special.required_locations() ) {
-                footprint->second.push_back( entry.p );
-            }
-        }
-        for( const tripoint_rel_omt &offset : footprint->second ) {
-            const tripoint_om_omt tile = lot.pos + om_direction::rotate( offset, direction );
-            if( !inbounds( tile, 1 ) || overmap_special_placements.count( tile ) ||
-                ( offset.z() == 0 && ( city_tiles.count( tile.xy() ) ||
-                                       owners[urban_cell( tile.xy() )] != owners[urban_cell( lot.pos.xy() )] ) ) ) {
-                return false;
-            }
-        }
-        if( !can_place_special( special, lot.pos, direction, false ) ) {
-            return false;
-        }
-        for( const tripoint_om_omt &used : place_special( special, lot.pos, direction,
-                *lot.town, false, false ) ) {
-            city_tiles.insert( used.xy() );
-        }
-        if( city_unique ) {
-            placed_unique[lot.town].insert( id );
-        }
-        return true;
+        return try_place_atlas_special( om, lot, id, direction, special_placements, owners,
+                                        city_tiles, placed_unique, footprints );
     };
 
     std::shuffle( fronts.begin(), fronts.end(), rng_get_engine() );
     for( const atlas_lot &lot : fronts ) {
         // Buildings with a larger footprint get first choice of contiguous lots.
         const int frequency = lot.zone == urban_zone::downtown ? 4 : lot.dense ? 8 : 14;
-        if( !one_in( frequency ) ||
-            city_tiles.count( lot.pos.xy() ) ) {
+        if( !one_in( frequency ) || city_tiles.count( lot.pos.xy() ) ) {
             continue;
         }
         const auto &large = buildings_for( lot.zone ).large;
@@ -674,7 +703,6 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
         }
     }
 
-    const region_settings_city &city_spec = settings->get_settings_city();
     for( const atlas_lot &lot : fronts ) {
         if( city_tiles.count( lot.pos.xy() ) ) {
             continue;
@@ -716,6 +744,43 @@ void overmap::build_atlas_neighborhoods( const overmap_connection &road,
             }
         }
     }
+}
+} // namespace
+
+void overmap::build_atlas_neighborhoods( const overmap_connection &road,
+        const std::vector<north_america::road_cell> &streets )
+{
+    const point_abs_omt origin = global_base_point();
+    const auto &districts = north_america::urban_districts_in( pos() );
+    if( districts.empty() || cities.empty() ) {
+        return;
+    }
+
+    std::vector<const north_america::place *> owners( OMAPX * OMAPY );
+    std::vector<atlas_lot> fronts;
+    std::array < std::vector<atlas_lot>, atlas_max_infill_depth - 1 > interiors;
+    const int step = north_america::urban_district_size();
+
+    for( const north_america::urban_district &district : districts ) {
+        const point center = district.center.raw() - origin.raw();
+        const point start = center - point( step / 2, step / 2 );
+        const point stop = start + point( step, step );
+        const tripoint_om_omt local_center( std::clamp( center.x, 1, OMAPX - 2 ),
+                                            std::clamp( center.y, 1, OMAPY - 2 ), 0 );
+        const city &town = get_nearest_city( local_center );
+        if( !town ) {
+            continue;
+        }
+        const overmap_special_id regional_house = north_america::regional_house_for(
+                    north_america::jurisdiction_at( project_to<coords::ms>( origin + local_center.xy().raw() ) ) );
+        collect_atlas_district_lots( *this, district, town, origin, start, stop, regional_house,
+                                     road, streets, overmap_special_placements, city_tiles,
+                                     owners, fronts, interiors );
+    }
+
+    populate_atlas_neighborhood_lots( *this, settings->get_settings_city(),
+                                      overmap_special_placements, owners, city_tiles,
+                                      fronts, interiors );
 }
 
 void overmap::build_cities()

@@ -78,11 +78,329 @@ static void load_legacy_craft_data( io::JsonObjectOutputArchive &, T & )
 {
 }
 
+namespace
+{
+
+template<typename Archive>
+void io_item_vars_and_state_fields( item &it, Archive &archive, item_load_context context,
+                                    int &cur_phase )
+{
+    auto &rt = it.runtime_state();
+    auto &tags = it.tags_state();
+
+    archive.io( "energy", it.energy, 0_mJ );
+
+    cur_phase = static_cast<int>( rt.current_phase );
+    archive.io( "burnt", it.burnt, 0 );
+    archive.io( "poison", it.poison, 0 );
+    archive.io( "frequency", it.frequency, 0 );
+    archive.io( "snip_id", it.snip_id, snippet_id::NULL_ID() );
+    // NB! field is named `irridation` in legacy files
+    archive.io( "irridation", it.irradiation, 0 );
+    archive.io( "bday", rt.bday, calendar::start_of_cataclysm );
+    archive.io( "mission_id", it.mission_id, -1 );
+    archive.io( "player_id", it.player_id, -1 );
+    archive.io( "item_vars", tags.item_vars, io::empty_default_tag() );
+    if constexpr( Archive::is_input::value ) {
+        tags.has_item_vars_ = !tags.item_vars.empty();
+    }
+
+    if( Archive::is_input::value && context == item_load_context::saved_game &&
+        savegame_loading_version < 36 ) {
+        const std::string prefix = "npctalk_var_";
+        for( auto i = tags.item_vars.begin(); i != tags.item_vars.end(); ) {
+            if( i->first.rfind( prefix, 0 ) == 0 ) {
+                global_variables::impl_t::node_type extracted = ( *tags.item_vars ).extract( i++ );
+                std::string new_key = extracted.key().substr( prefix.size() );
+                extracted.key() = new_key;
+                tags.item_vars.insert( std::move( extracted ) );
+            } else {
+                ++i;
+            }
+        }
+    }
+
+    if( Archive::is_input::value && context == item_load_context::saved_game ) {
+        if( auto var = tags.item_vars.find( TIED_DOWN_FURNITURE ); var != tags.item_vars.end() ) {
+            const furn_str_id furnstr( var->second.str() );
+            if( auto mig = ccb::internal::savegame_split::furn_migrations().find( furnstr );
+                mig != ccb::internal::savegame_split::furn_migrations().end() ) {
+                it.set_var( TIED_DOWN_FURNITURE, mig->second.second.str() );
+            }
+        }
+    }
+
+    std::string tmp_corpse_name = rt.corpse_name_ref();
+    archive.io( "name", tmp_corpse_name, std::string() );
+    if constexpr( Archive::is_input::value ) {
+        if( !tmp_corpse_name.empty() || rt.corpse_data_ ) {
+            rt.ensure_corpse_data().corpse_name = std::move( tmp_corpse_name );
+        }
+    }
+    archive.io( "owner", rt.owner, faction_id::NULL_ID() );
+    archive.io( "old_owner", rt.old_owner, faction_id::NULL_ID() );
+    archive.io( "invlet", it.invlet, '\0' );
+    archive.io( "damaged", rt.damage_, 0 );
+    archive.io( "degradation", rt.degradation_, 0 );
+    archive.io( "active", it.active, false );
+    archive.io( "is_favorite", it.is_favorite, false );
+    archive.io( "item_counter", it.item_counter, static_cast<decltype( it.item_counter )>( 0 ) );
+    archive.io( "countdown_point", it.countdown_point, calendar::turn_max );
+    archive.io( "wetness", it.wetness, 0 );
+    harvest_drop_type_id tmp_dropped_from = rt.dropped_from_id();
+    archive.io( "dropped_from", tmp_dropped_from, harvest_drop_type_id::NULL_ID() );
+    if constexpr( Archive::is_input::value ) {
+        if( !tmp_dropped_from.is_null() || rt.corpse_data_ ) {
+            rt.ensure_corpse_data().dropped_from = tmp_dropped_from;
+        }
+    }
+    archive.io( "rot", rt.rot, 0_turns );
+    archive.io( "last_temp_check", rt.last_temp_check, calendar::start_of_cataclysm );
+    archive.io( "current_phase", cur_phase, static_cast<int>( it.type->phase ) );
+    archive.io( "techniques", tags.techniques, io::empty_default_tag() );
+    archive.io( "faults", it.faults, io::empty_default_tag() );
+    archive.io( "item_tags", tags.item_tags, io::empty_default_tag() );
+}
+
+template<typename Archive>
+void io_item_components_and_attachments( item &it, Archive &archive, item_load_context context,
+        const itype_id &orig )
+{
+    auto &rt = it.runtime_state();
+    const auto load_corpse = [&rt]( const std::string & id ) {
+        if( itype_id( id ).is_null() ) {
+            if( rt.corpse_data_ ) {
+                rt.corpse_data_->corpse = nullptr;
+            }
+        } else {
+            rt.ensure_corpse_data().corpse = &mtype_id( id ).obj();
+        }
+    };
+
+    if( !it.has_flag( flag_NUTRIENT_OVERRIDE ) ) {
+        if constexpr( Archive::is_input::value ) {
+            if( context == item_load_context::current_state ) {
+                it.components.clear();
+                if( archive.has_member( "components" ) ) {
+                    it.components.deserialize( archive.get_member( "components" ), context );
+                }
+            } else {
+                archive.io( "components", it.components, io::empty_default_tag() );
+            }
+        } else {
+            archive.io( "components", it.components, io::empty_default_tag() );
+        }
+    }
+    archive.io( "specific_energy", it.specific_energy, units::from_joule_per_gram( -10.f ) );
+    archive.io( "temperature", it.temperature, units::from_kelvin( 0.f ) );
+    archive.io( "recipe_charges", it.recipe_charges, 1 );
+    archive.io( "template_traits", it.template_traits );
+    // Legacy: remove flag check/unset after 0.F
+    archive.io( "ethereal", it.ethereal, it.has_flag( flag_ETHEREAL_ITEM ) );
+    if( Archive::is_input::value && context == item_load_context::saved_game ) {
+        it.unset_flag( flag_ETHEREAL_ITEM );
+    }
+    const mtype *tmp_corpse = rt.corpse_ptr();
+    archive.template io<const mtype>( "corpse", tmp_corpse, load_corpse,
+    []( const mtype & i ) {
+        return i.id.str();
+    } );
+    if constexpr( Archive::is_input::value ) {
+        if( rt.corpse_data_ && rt.corpse_data_->corpse == nullptr &&
+            rt.corpse_data_->corpse_name.empty() &&
+            rt.corpse_data_->dropped_from.is_null() ) {
+            rt.corpse_data_.reset();
+        }
+    }
+    archive.io( "craft_data", rt.craft_data_, decltype( rt.craft_data_ )() );
+    const auto ivload = [&it, context]( const std::string & variant ) {
+        if( ccb::domains::items::possible_itype_variant( it, variant ) ) {
+            ccb::domains::items::set_itype_variant( it, variant );
+        } else if( context == item_load_context::saved_game ) {
+            item_controller->migrate_item_from_variant( it, variant );
+        }
+    };
+    const auto ivsave = []( const itype_variant_data * iv ) {
+        return iv->id;
+    };
+    archive.io( "variant", rt._itype_variant, ivload, ivsave, false );
+    archive.io( "light", rt.light.luminance, nolight.luminance );
+    archive.io( "light_width", rt.light.width, nolight.width );
+    archive.io( "light_dir", rt.light.direction, nolight.direction );
+
+    static const cata::value_ptr<relic> null_relic_ptr = nullptr;
+    archive.io( "relic_data", it.relic_data, null_relic_ptr );
+    if( Archive::is_input::value && context == item_load_context::saved_game &&
+        it.relic_data && it.type->relic_data ) {
+        it.relic_data->restore_template_behaviors( *it.type->relic_data );
+    }
+    static const cata::value_ptr<item::link_data> null_link_ptr = nullptr;
+    archive.io( "link_data", rt.link_, null_link_ptr );
+    if( Archive::is_input::value && ccb::domains::items::has_link_data( it ) ) {
+        const optional_vpart_position vp = get_map().veh_at( ccb::domains::items::link( it ).t_abs_pos );
+        if( vp ) {
+            ccb::domains::items::link( it ).t_veh = vp.value().vehicle().get_safe_reference();
+        }
+    }
+    if( Archive::is_input::value && context == item_load_context::saved_game ) {
+        item_controller->migrate_item( orig, it );
+    }
+}
+
+template<typename Archive>
+void migrate_loaded_item_legacy_fields( item &it, Archive &archive )
+{
+    auto &rt = it.runtime_state();
+    auto &tags = it.tags_state();
+
+    load_legacy_craft_data( archive, rt.craft_data_ );
+
+    int note = 0;
+    const bool note_read = archive.read( "note", note );
+    if( it.poison != 0 && note == 0 && !it.type->snippet_category.empty() ) {
+        std::swap( note, it.poison );
+    }
+    if( it.poison != 0 && it.frequency == 0 &&
+        ( it.typeId() == itype_radio_on || it.typeId() == itype_radio ) ) {
+        std::swap( it.frequency, it.poison );
+    }
+    if( it.poison != 0 && it.irradiation == 0 && it.typeId() == itype_rad_badge ) {
+        std::swap( it.irradiation, it.poison );
+    }
+
+    if( it.temperature > 100000_K ) {
+        it.temperature /= 100000;
+        it.specific_energy /= 100000;
+    }
+
+    erase_if( tags.item_tags, [&]( const flag_id & f ) {
+        return !f.is_valid();
+    } );
+
+    tags.hot_flags_own = 0;
+    const item::FlagsSetType &owned = tags.item_tags;
+    for( const flag_id &f : owned ) {
+        tags.hot_flags_own |= hot_bit_for( f );
+    }
+
+    if( note_read ) {
+        it.snip_id = SNIPPET.migrate_hash_to_id( note );
+    } else {
+        std::optional<std::string> snip;
+        if( archive.read( "snippet_id", snip ) && snip ) {
+            it.snip_id = snippet_id( snip.value() );
+        }
+    }
+
+    if( it.count_by_charges() && it.charges <= 0 ) {
+        it.charges = item( it.type, calendar::turn_zero ).charges;
+    }
+
+    if( ccb::domains::items::has_temperature( it ) ) {
+        it.active = true;
+    }
+    if( !it.active && ( it.has_own_flag( flag_HOT ) || it.has_own_flag( flag_COLD ) ||
+                        it.has_own_flag( flag_WET ) ) ) {
+        it.active = true;
+    }
+
+    if( !ccb::domains::items::has_temperature( it ) &&
+        ( rt.last_temp_check != calendar::turn_zero || it.has_own_flag( flag_HOT ) ||
+          it.has_own_flag( flag_COLD ) || it.has_own_flag( flag_FROZEN ) ) ) {
+        bool abort = false;
+        if( it.active ) {
+            if( ccb::internal::savegame_split::temperature_removal_blacklist().count(
+                    it.type->get_id() ) != 0 ) {
+                it.active = false;
+            } else {
+                debugmsg( "Item %s is active and tracking temperature, but it should not!",
+                          it.type->get_id().str() );
+                abort = true;
+            }
+        }
+        if( !abort ) {
+            rt.last_temp_check = calendar::turn_zero;
+            it.unset_flag( flag_HOT );
+            it.unset_flag( flag_COLD );
+            it.unset_flag( flag_FROZEN );
+        }
+    }
+
+    std::string mode;
+    if( archive.read( "mode", mode ) ) {
+        ccb::domains::items::gun_set_mode( it, gun_mode_id( mode ) );
+    }
+
+    if( ccb::domains::items::get_chapters( it ) == 0 ) {
+        for( auto iter = tags.item_vars.begin(); iter != tags.item_vars.end(); ) {
+            if( iter->first.compare( 0, 19, "remaining-chapters-" ) == 0 ) {
+                tags.item_vars.erase( iter++ );
+            } else {
+                ++iter;
+            }
+        }
+    }
+}
+
+void finalize_loaded_item_phase_and_charges( item &it, int cur_phase )
+{
+    auto &rt = it.runtime_state();
+    auto &tags = it.tags_state();
+
+    static const std::set<std::string> removed_item_vars = {
+        "SL_PREFER_UP", "SL_PREFER_DOWN", "SL_PREFER_RIGHT", "SL_PREFER_LEFT",
+        "SL_SPOT_X", "SL_SPOT_Y", "SL_POWER", "SL_DIR",
+        "item_label_type", "item_note_type"
+    };
+    for( const std::string &var : removed_item_vars ) {
+        tags.item_vars.erase( var );
+    }
+    tags.has_item_vars_ = !tags.item_vars.empty();
+
+    rt.current_phase = static_cast<phase_id>( cur_phase );
+    if( !ccb::domains::items::has_temperature( it ) && it.type->phase == phase_id::LIQUID ) {
+        it.unset_flag( flag_FROZEN );
+        rt.current_phase = it.type->phase;
+    }
+    if( it.has_own_flag( flag_FROZEN ) && rt.current_phase == phase_id::LIQUID ) {
+        rt.current_phase = phase_id::SOLID;
+    }
+    if( it.is_corpse() && !it.active ) {
+        it.active = true;
+    }
+    if( it.active && it.type->countdown_action && it.countdown_point == calendar::turn_max ) {
+        it.countdown_point = calendar::turn + time_duration::from_seconds( it.charges ) +
+                             time_duration::from_seconds( it.item_counter );
+        it.charges = 0;
+        it.item_counter = 0;
+    }
+    if( it.charges != 0 && !it.type->can_have_charges() ) {
+        bool still_has_charges = false;
+        if( ccb::internal::savegame_split::charge_removal_blacklist().count(
+                it.type->get_id() ) == 0 ) {
+            for( int i = 0; i < it.charges - 1; i++ ) {
+                item copy( it.type );
+                if( copy.charges != 0 ) {
+                    still_has_charges = true;
+                    copy.charges = 0;
+                }
+                it.put_in( copy, pocket_type::MIGRATION );
+            }
+            if( still_has_charges ) {
+                debugmsg( "Item %s can't have charges, but still had them after migration.",
+                          it.type->get_id().str() );
+            }
+        }
+        it.charges = 0;
+    }
+}
+
+} // namespace
+
 template<typename Archive>
 void item::io( Archive &archive, item_load_context context )
 {
-
-    itype_id orig; // original ID as loaded from JSON
+    itype_id orig;
     const auto load_type = [&]( const std::string & id ) {
         orig = itype_id( id );
         if( context == item_load_context::current_state ) {
@@ -92,22 +410,10 @@ void item::io( Archive &archive, item_load_context context )
             convert( item_controller->migrate_id( orig ) );
         }
     };
-
-    const auto load_corpse = [this]( const std::string & id ) {
-        if( itype_id( id ).is_null() ) {
-            // backwards compatibility, nullptr should not be stored at all
-            if( runtime_state_.corpse_data_ ) {
-                runtime_state_.corpse_data_->corpse = nullptr;
-            }
-        } else {
-            runtime_state_.ensure_corpse_data().corpse = &mtype_id( id ).obj();
-        }
-    };
     archive.template io<const itype>( "typeid", type, load_type, []( const itype & i ) {
         return i.get_id().str();
     }, io::required_tag() );
 
-    // Persistent unique identifier for item instances
     archive.io( "uid", uid_, item_uid() );
     if constexpr( Archive::is_input::value ) {
         if( context == item_load_context::saved_game && !uid_.is_valid() ) {
@@ -115,7 +421,6 @@ void item::io( Archive &archive, item_load_context context )
         }
     }
 
-    // normalize legacy saves to always have charges >= 0
     archive.io( "charges", charges, 0 );
     if constexpr( Archive::is_input::value ) {
         if( context == item_load_context::saved_game ) {
@@ -123,155 +428,9 @@ void item::io( Archive &archive, item_load_context context )
         }
     }
 
-    archive.io( "energy", energy, 0_mJ );
-
-    int cur_phase = static_cast<int>( runtime_state_.current_phase );
-    archive.io( "burnt", burnt, 0 );
-    archive.io( "poison", poison, 0 );
-    archive.io( "frequency", frequency, 0 );
-    archive.io( "snip_id", snip_id, snippet_id::NULL_ID() );
-    // NB! field is named `irridation` in legacy files
-    archive.io( "irridation", irradiation, 0 );
-    archive.io( "bday", runtime_state_.bday, calendar::start_of_cataclysm );
-    archive.io( "mission_id", mission_id, -1 );
-    archive.io( "player_id", player_id, -1 );
-    // item variables
-    archive.io( "item_vars", tags_state_.item_vars, io::empty_default_tag() );
-    // archive.io fills item_vars without touching has_item_vars_; set it now so
-    // the var accessors are correct for the load-time migrations that run below.
-    // (The final resync near the end of this function fixes the post-erase state.)
-    if constexpr( Archive::is_input::value ) {
-        tags_state_.has_item_vars_ = !tags_state_.item_vars.empty();
-    }
-
-    // game::legacy_migrate_npctalk_var_prefix( item_vars );
-    // doesn't work here, because item_vars is cata::heap<std::map<>>, not std::unordered_map<>
-    // remove after 0.J
-    if( Archive::is_input::value && context == item_load_context::saved_game &&
-        savegame_loading_version < 36 ) {
-        const std::string prefix = "npctalk_var_";
-        for( auto i = tags_state_.item_vars.begin(); i != tags_state_.item_vars.end(); ) {
-            if( i->first.rfind( prefix, 0 ) == 0 ) {
-                global_variables::impl_t::node_type extracted = ( *tags_state_.item_vars ).extract( i++ );
-                std::string new_key = extracted.key().substr( prefix.size() );
-                extracted.key() = new_key;
-                tags_state_.item_vars.insert( std::move( extracted ) );
-            } else {
-                ++i;
-            }
-        }
-    }
-
-    if( Archive::is_input::value && context == item_load_context::saved_game ) {
-        if( auto var = tags_state_.item_vars.find( TIED_DOWN_FURNITURE ); var != tags_state_.item_vars.end() ) {
-            const furn_str_id furnstr( var->second.str() );
-            if( auto it = ccb::internal::savegame_split::furn_migrations().find( furnstr );
-                it != ccb::internal::savegame_split::furn_migrations().end() ) {
-                set_var( TIED_DOWN_FURNITURE, it->second.second.str() );
-            }
-        }
-    }
-
-    // TODO: change default to empty string
-    std::string tmp_corpse_name = runtime_state_.corpse_name_ref();
-    archive.io( "name", tmp_corpse_name, std::string() );
-    if constexpr( Archive::is_input::value ) {
-        if( !tmp_corpse_name.empty() || runtime_state_.corpse_data_ ) {
-            runtime_state_.ensure_corpse_data().corpse_name = std::move( tmp_corpse_name );
-        }
-    }
-    archive.io( "owner", runtime_state_.owner, faction_id::NULL_ID() );
-    archive.io( "old_owner", runtime_state_.old_owner, faction_id::NULL_ID() );
-    archive.io( "invlet", invlet, '\0' );
-    archive.io( "damaged", runtime_state_.damage_, 0 );
-    archive.io( "degradation", runtime_state_.degradation_, 0 );
-    archive.io( "active", active, false );
-    archive.io( "is_favorite", is_favorite, false );
-    archive.io( "item_counter", item_counter, static_cast<decltype( item_counter )>( 0 ) );
-    archive.io( "countdown_point", countdown_point, calendar::turn_max );
-    archive.io( "wetness", wetness, 0 );
-    harvest_drop_type_id tmp_dropped_from = runtime_state_.dropped_from_id();
-    archive.io( "dropped_from", tmp_dropped_from, harvest_drop_type_id::NULL_ID() );
-    if constexpr( Archive::is_input::value ) {
-        if( !tmp_dropped_from.is_null() || runtime_state_.corpse_data_ ) {
-            runtime_state_.ensure_corpse_data().dropped_from = tmp_dropped_from;
-        }
-    }
-    archive.io( "rot", runtime_state_.rot, 0_turns );
-    archive.io( "last_temp_check", runtime_state_.last_temp_check, calendar::start_of_cataclysm );
-    archive.io( "current_phase", cur_phase, static_cast<int>( type->phase ) );
-    archive.io( "techniques", tags_state_.techniques, io::empty_default_tag() );
-    archive.io( "faults", faults, io::empty_default_tag() );
-    archive.io( "item_tags", tags_state_.item_tags, io::empty_default_tag() );
-    if( !has_flag( flag_NUTRIENT_OVERRIDE ) ) {
-        if constexpr( Archive::is_input::value ) {
-            if( context == item_load_context::current_state ) {
-                components.clear();
-                if( archive.has_member( "components" ) ) {
-                    components.deserialize( archive.get_member( "components" ), context );
-                }
-            } else {
-                archive.io( "components", components, io::empty_default_tag() );
-            }
-        } else {
-            archive.io( "components", components, io::empty_default_tag() );
-        }
-    }
-    archive.io( "specific_energy", specific_energy, units::from_joule_per_gram( -10.f ) );
-    archive.io( "temperature", temperature, units::from_kelvin( 0.f ) );
-    archive.io( "recipe_charges", recipe_charges, 1 );
-    archive.io( "template_traits", template_traits );
-    // Legacy: remove flag check/unset after 0.F
-    archive.io( "ethereal", ethereal, has_flag( flag_ETHEREAL_ITEM ) );
-    if( Archive::is_input::value && context == item_load_context::saved_game ) {
-        unset_flag( flag_ETHEREAL_ITEM );
-    }
-    const mtype *tmp_corpse = runtime_state_.corpse_ptr();
-    archive.template io<const mtype>( "corpse", tmp_corpse, load_corpse,
-    []( const mtype & i ) {
-        return i.id.str();
-    } );
-    if constexpr( Archive::is_input::value ) {
-        if( runtime_state_.corpse_data_ && runtime_state_.corpse_data_->corpse == nullptr &&
-            runtime_state_.corpse_data_->corpse_name.empty() &&
-            runtime_state_.corpse_data_->dropped_from.is_null() ) {
-            runtime_state_.corpse_data_.reset();
-        }
-    }
-    archive.io( "craft_data", runtime_state_.craft_data_, decltype( runtime_state_.craft_data_ )() );
-    const auto ivload = [this, context]( const std::string & variant ) {
-        if( ccb::domains::items::possible_itype_variant( *this,  variant ) ) {
-            ccb::domains::items::set_itype_variant( *this,  variant );
-        } else if( context == item_load_context::saved_game ) {
-            item_controller->migrate_item_from_variant( *this, variant );
-        }
-    };
-    const auto ivsave = []( const itype_variant_data * iv ) {
-        return iv->id;
-    };
-    archive.io( "variant", runtime_state_._itype_variant, ivload, ivsave, false );
-    archive.io( "light", runtime_state_.light.luminance, nolight.luminance );
-    archive.io( "light_width", runtime_state_.light.width, nolight.width );
-    archive.io( "light_dir", runtime_state_.light.direction, nolight.direction );
-
-    static const cata::value_ptr<relic> null_relic_ptr = nullptr;
-    archive.io( "relic_data", relic_data, null_relic_ptr );
-    if( Archive::is_input::value && context == item_load_context::saved_game &&
-        relic_data && type->relic_data ) {
-        relic_data->restore_template_behaviors( *type->relic_data );
-    }
-    static const cata::value_ptr<link_data> null_link_ptr = nullptr;
-    archive.io( "link_data", runtime_state_.link_, null_link_ptr );
-    if( Archive::is_input::value && ccb::domains::items::has_link_data( *this ) ) {
-        const optional_vpart_position vp = get_map().veh_at( ccb::domains::items::link( *this ).t_abs_pos );
-        if( vp ) {
-            ccb::domains::items::link( *this ).t_veh = vp.value().vehicle().get_safe_reference();
-        }
-    }
-
-    if( Archive::is_input::value && context == item_load_context::saved_game ) {
-        item_controller->migrate_item( orig, *this );
-    }
+    int cur_phase = 0;
+    io_item_vars_and_state_fields( *this, archive, context, cur_phase );
+    io_item_components_and_attachments( *this, archive, context, orig );
 
     if( !Archive::is_input::value ) {
         return;
@@ -281,172 +440,8 @@ void item::io( Archive &archive, item_load_context context )
         tags_state_.requires_tags_processing = true;
         return;
     }
-    /* Loading has finished, following code is to ensure consistency and fixes bugs in saves. */
-
-    load_legacy_craft_data( archive, runtime_state_.craft_data_ );
-
-    int note = 0;
-    const bool note_read = archive.read( "note", note );
-
-    // Old saves used to only contain one of those values (stored under "poison"), it would be
-    // loaded into a union of those members. Now they are separate members and must be set separately.
-    if( poison != 0 && note == 0 && !type->snippet_category.empty() ) {
-        std::swap( note, poison );
-    }
-    if( poison != 0 && frequency == 0 && ( typeId() == itype_radio_on || typeId() == itype_radio ) ) {
-        std::swap( frequency, poison );
-    }
-    if( poison != 0 && irradiation == 0 && typeId() == itype_rad_badge ) {
-        std::swap( irradiation, poison );
-    }
-
-    // Compatibility with old 0.F saves
-    // Tempreature used to be saved as 0.00001 K integer.
-    // specific_energy used to be saved as 0.00001 J/g integer.
-    if( temperature > 100000_K ) {
-        temperature /= 100000;
-        specific_energy /= 100000;
-    }
-
-    // erase all invalid flags (not defined in flags.json)
-    // warning was generated earlier on load
-    erase_if( tags_state_.item_tags, [&]( const flag_id & f ) {
-        return !f.is_valid();
-    } );
-
-    tags_state_.hot_flags_own = 0;
-    const item::FlagsSetType &owned = tags_state_.item_tags;
-    for( const flag_id &f : owned ) {
-        tags_state_.hot_flags_own |= hot_bit_for( f );
-    }
-
-    if( note_read ) {
-        snip_id = SNIPPET.migrate_hash_to_id( note );
-    } else {
-        std::optional<std::string> snip;
-        if( archive.read( "snippet_id", snip ) && snip ) {
-            snip_id = snippet_id( snip.value() );
-        }
-    }
-
-    // Compatibility for item type changes: for example soap changed from being a generic item
-    // (item::charges -1 or 0 or anything else) to comestible (and thereby counted by charges),
-    // old saves still have invalid charges, this fixes the charges value to the default charges.
-    if( count_by_charges() && charges <= 0 ) {
-        charges = item( type, calendar::turn_zero ).charges;
-    }
-
-    // Items from old saves before those items were temperature tracked need activating.
-    if( ccb::domains::items::has_temperature( *this ) ) {
-        active = true;
-    }
-    if( !active && ( has_own_flag( flag_HOT ) || has_own_flag( flag_COLD ) ||
-                     has_own_flag( flag_WET ) ) ) {
-        // Some hot/cold items from legacy saves may be inactive
-        active = true;
-    }
-
-    // Former comestibles that no longer need temperature tracking
-    if( !ccb::domains::items::has_temperature( *this ) && ( runtime_state_.last_temp_check != calendar::turn_zero || has_own_flag( flag_HOT ) ||
-                                has_own_flag( flag_COLD ) || has_own_flag( flag_FROZEN ) ) ) {
-        bool abort = false;
-        if( active ) {
-            if( ccb::internal::savegame_split::temperature_removal_blacklist().count( type->get_id() ) != 0 ) {
-                // list of items that are safe for straightforward deactivation
-                // NOTE: items that may be active for additional reasons other than temperature tracking
-                // should be handled in separate special cases containing item-specific deactivation logic
-                active = false;
-            } else {
-                // warn and bail in unexpected cases -- should be investigated
-                debugmsg( "Item %s is active and tracking temperature, but it should not!", type->get_id().str() );
-                // erroneous unsetting of last_temp_check/flags is hard to detect/rectify, so do not proceed
-                abort = true;
-            }
-        }
-        if( !abort ) {
-            runtime_state_.last_temp_check = calendar::turn_zero;
-            unset_flag( flag_HOT );
-            unset_flag( flag_COLD );
-            unset_flag( flag_FROZEN );
-        }
-    }
-
-    std::string mode;
-    if( archive.read( "mode", mode ) ) {
-        // only for backward compatibility (nowadays mode is stored in item_vars)
-        ccb::domains::items::gun_set_mode( *this,  gun_mode_id( mode ) );
-    }
-
-    // Books without any chapters don't need to store a remaining-chapters
-    // counter, it will always be 0 and it prevents proper stacking.
-    if( ccb::domains::items::get_chapters( *this ) == 0 ) {
-        for( auto it = tags_state_.item_vars.begin(); it != tags_state_.item_vars.end(); ) {
-            if( it->first.compare( 0, 19, "remaining-chapters-" ) == 0 ) {
-                tags_state_.item_vars.erase( it++ );
-            } else {
-                ++it;
-            }
-        }
-    }
-
-    static const std::set<std::string> removed_item_vars = {
-        // Searchlight monster setting vars
-        "SL_PREFER_UP", "SL_PREFER_DOWN", "SL_PREFER_RIGHT", "SL_PREFER_LEFT", "SL_SPOT_X", "SL_SPOT_Y", "SL_POWER", "SL_DIR",
-        // Remove stored translated gerund in favor of storing the inscription tool type
-        "item_label_type", "item_note_type"
-    };
-
-    for( const std::string &var : removed_item_vars ) {
-        tags_state_.item_vars.erase( var );
-    }
-    // The legacy erase loops above may have emptied item_vars; keep the flag exact.
-    tags_state_.has_item_vars_ = !tags_state_.item_vars.empty();
-
-    runtime_state_.current_phase = static_cast<phase_id>( cur_phase );
-    // Liquids that no longer track temperature cannot thaw themselves after loading.
-    // Restore their declared phase even if an older save recorded them as frozen.
-    if( !ccb::domains::items::has_temperature( *this ) && type->phase == phase_id::LIQUID ) {
-        unset_flag( flag_FROZEN );
-        runtime_state_.current_phase = type->phase;
-    }
-    // override phase if frozen, needed for legacy save
-    if( has_own_flag( flag_FROZEN ) && runtime_state_.current_phase == phase_id::LIQUID ) {
-        runtime_state_.current_phase = phase_id::SOLID;
-    }
-
-    // Activate corpses from old saves
-    if( is_corpse() && !active ) {
-        active = true;
-    }
-
-    // Migrate items with timer. #66161
-    // Do not remove this migration until all timer items are migrated to countdown_action
-    if( active && type->countdown_action && countdown_point == calendar::turn_max ) {
-        countdown_point  = calendar::turn + time_duration::from_seconds( charges ) +
-                           time_duration::from_seconds( item_counter );
-        charges = 0;
-        item_counter = 0;
-    }
-
-    if( charges != 0 && !type->can_have_charges() ) {
-        // Types that are known to have charges, but should not have them.
-        // We fix it here, but it's expected from bugged saves and does not require a message.
-        bool still_has_charges = false;
-        if( ccb::internal::savegame_split::charge_removal_blacklist().count( type->get_id() ) == 0 ) {
-            for( int i = 0; i < charges - 1; i++ ) {
-                item copy( type );
-                if( copy.charges != 0 ) {
-                    still_has_charges = true;
-                    copy.charges = 0;
-                }
-                put_in( copy, pocket_type::MIGRATION );
-            }
-            if( still_has_charges ) {
-                debugmsg( "Item %s can't have charges, but still had them after migration.", type->get_id().str() );
-            }
-        }
-        charges = 0;
-    }
+    migrate_loaded_item_legacy_fields( *this, archive );
+    finalize_loaded_item_phase_and_charges( *this, cur_phase );
 }
 
 void ccb::domains::items::migrate_content_item( item &item_self,  const item &contained )

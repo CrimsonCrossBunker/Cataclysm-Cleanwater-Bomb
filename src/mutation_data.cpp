@@ -353,6 +353,218 @@ void mutation_variant::deserialize( const JsonObject &jo )
     load( jo );
 }
 
+namespace
+{
+
+void load_mutation_relations_and_effects( mutation_branch &mut, const JsonObject &jo,
+        std::string_view src )
+{
+    optional( jo, mut.was_loaded, "threshold", mut.threshold, false );
+    optional( jo, mut.was_loaded, "threshold_substitutes", mut.threshold_substitutes );
+    optional( jo, mut.was_loaded, "strict_threshreq", mut.strict_threshreq );
+    optional( jo, mut.was_loaded, "profession", mut.profession, false );
+    optional( jo, mut.was_loaded, "debug", mut.debug, false );
+    optional( jo, mut.was_loaded, "player_display", mut.player_display, true );
+    optional( jo, mut.was_loaded, "vanity", mut.vanity, false );
+    optional( jo, mut.was_loaded, "dummy", mut.dummy, false );
+
+    for( JsonArray pair : jo.get_array( "vitamin_rates" ) ) {
+        mut.vitamin_rates.emplace( vitamin_id( pair.get_string( 0 ) ),
+                                   time_duration::from_turns( pair.get_int( 1 ) ) );
+    }
+
+    for( JsonArray pair : jo.get_array( "vitamins_absorb_multi" ) ) {
+        std::map<vitamin_id, double> vit;
+        // fill the inner map with vitamins
+        for( JsonArray vitamins : pair.get_array( 1 ) ) {
+            vit.emplace( vitamin_id( vitamins.get_string( 0 ) ), vitamins.get_float( 1 ) );
+        }
+        // assign the inner vitamin map to the material_id key
+        mut.vitamin_absorb_multi.emplace( material_id( pair.get_string( 0 ) ), vit );
+    }
+
+    optional( jo, mut.was_loaded, "scent_intensity", mut.scent_intensity, std::nullopt );
+    optional( jo, mut.was_loaded, "scent_type", mut.scent_typeid, std::nullopt );
+    optional( jo, mut.was_loaded, "ignored_by", mut.ignored_by );
+    optional( jo, mut.was_loaded, "empathize_with", mut.empathize_with );
+    optional( jo, mut.was_loaded, "no_empathize_with", mut.no_empathize_with );
+    optional( jo, mut.was_loaded, "can_only_eat", mut.can_only_eat );
+    optional( jo, mut.was_loaded, "can_only_heal_with", mut.can_only_heal_with );
+    optional( jo, mut.was_loaded, "can_heal_with", mut.can_heal_with );
+    optional( jo, mut.was_loaded, "activation_msg", mut.activation_msg,
+              to_translation( "You activate your %s." ) );
+
+    optional( jo, mut.was_loaded, "provided_qualities", mut.provided_qualities );
+
+    optional( jo, mut.was_loaded, "allowed_category", mut.allowed_category );
+
+    if( jo.has_object( "social_modifiers" ) ) {
+        JsonObject sm = jo.get_object( "social_modifiers" );
+        mut.social_mods = load_mutation_social_mods( sm );
+    }
+
+    optional( jo, mut.was_loaded, "prereqs", mut.prereqs, trait_reader{} );
+    optional( jo, mut.was_loaded, "prereqs2", mut.prereqs2, trait_reader{} );
+    optional( jo, mut.was_loaded, "threshreq", mut.threshreq, trait_reader{} );
+    optional( jo, mut.was_loaded, "cancels", mut.cancels, trait_reader{} );
+    optional( jo, mut.was_loaded, "changes_to", mut.replacements, trait_reader{} );
+    optional( jo, mut.was_loaded, "leads_to", mut.additions, trait_reader{} );
+    optional( jo, mut.was_loaded, "flags", mut.flags, flag_reader{} );
+    optional( jo, mut.was_loaded, "active_flags", mut.active_flags, flag_reader{} );
+    optional( jo, mut.was_loaded, "inactive_flags", mut.inactive_flags, flag_reader{} );
+    optional( jo, mut.was_loaded, "types", mut.types, string_reader{} );
+
+    for( JsonArray pair : jo.get_array( "moncams" ) ) {
+        mut.moncams.insert( std::pair<mtype_id, int>( mtype_id( pair.get_string( 0 ) ), pair.get_int( 1 ) ) );
+    }
+
+    for( const char *key : {
+             "activated_eocs", "processed_eocs", "deactivated_eocs"
+         } ) {
+        if( jo.has_member( key ) ) {
+            static_cast<void>( jo.get_member( key ) );
+        }
+    }
+
+    optional( jo, mut.was_loaded, "activated_is_setup", mut.activated_is_setup, false );
+    if( jo.has_member( "//ccb_lua_mutation_lifecycle" ) ) {
+        cata::lua_platform::bind_ordered_mutation_lifecycle( mut, jo, src );
+    }
+
+    int enchant_num = 0;
+    for( JsonValue jv : jo.get_array( "enchantments" ) ) {
+        std::string enchant_name = "INLINE_ENCH_" + mut.id.str() + "_" + std::to_string( enchant_num++ );
+        mut.enchantments.push_back( enchantment::load_inline_enchantment( jv, src, enchant_name ) );
+    }
+
+    optional( jo, mut.was_loaded, "comfort", mut.comfort );
+
+    for( const std::string s : jo.get_array( "no_cbm_on_bp" ) ) {
+        mut.no_cbm_on_bp.emplace( s );
+    }
+
+    optional( jo, mut.was_loaded, "category", mut.category,
+              string_id_reader<mutation_category_trait> {} );
+
+    for( JsonArray ja : jo.get_array( "spells_learned" ) ) {
+        const spell_id sp( ja.next_string() );
+        mut.spells_learned.emplace( sp, ja.next_int() );
+    }
+}
+
+void load_mutation_body_and_combat_modifiers(
+    mutation_branch &mut, const JsonObject &jo,
+    std::map<bodypart_str_id, int> &bionic_slot_bonuses )
+{
+    for( JsonArray ja : jo.get_array( "craft_skill_bonus" ) ) {
+        const skill_id skid( ja.next_string() );
+        mut.craft_skill_bonus.emplace( skid, ja.next_int() );
+    }
+
+    for( JsonArray ja : jo.get_array( "lumination" ) ) {
+        const bodypart_str_id bp = bodypart_str_id( ja.next_string() );
+        mut.lumination.emplace( bp, static_cast<float>( ja.next_float() ) );
+    }
+
+    for( JsonArray ja : jo.get_array( "anger_relations" ) ) {
+        const species_id spe = species_id( ja.next_string() );
+        mut.anger_relations.emplace( spe, ja.next_int() );
+    }
+
+    for( JsonObject wp : jo.get_array( "wet_protection" ) ) {
+        int ignored = wp.get_int( "ignored", 0 );
+        int neutral = wp.get_int( "neutral", 0 );
+        int good = wp.get_int( "good", 0 );
+        tripoint protect = tripoint( ignored, neutral, good );
+        mut.protection[bodypart_str_id( wp.get_string( "part" ) )] = protect;
+    }
+
+    for( JsonArray ea : jo.get_array( "encumbrance_always" ) ) {
+        const bodypart_str_id bp = bodypart_str_id( ea.next_string() );
+        const int enc = ea.next_int();
+        mut.encumbrance_always[bp] = enc;
+    }
+
+    for( JsonArray ec : jo.get_array( "encumbrance_covered" ) ) {
+        const bodypart_str_id bp = bodypart_str_id( ec.next_string() );
+        int enc = ec.next_int();
+        mut.encumbrance_covered[bp] = enc;
+    }
+
+    for( JsonMember ema : jo.get_object( "encumbrance_multiplier_always" ) ) {
+        const bodypart_str_id &bp = bodypart_str_id( ema.name() );
+        mut.encumbrance_multiplier_always[bp] = ema.get_float();
+    }
+
+    for( const std::string line : jo.get_array( "restricts_gear" ) ) {
+        bodypart_str_id bp( line );
+        if( bp.is_valid() ) {
+            mut.restricts_gear.insert( bp );
+        } else {
+            mut.restricts_gear_subparts.insert( sub_bodypart_str_id( line ) );
+        }
+    }
+
+    for( const std::string line : jo.get_array( "remove_rigid" ) ) {
+        bodypart_str_id bp( line );
+        if( bp.is_valid() ) {
+            mut.remove_rigid.insert( bp );
+        } else {
+            mut.remove_rigid_subparts.insert( sub_bodypart_str_id( line ) );
+        }
+    }
+
+    for( const std::string line : jo.get_array( "allowed_items" ) ) {
+        mut.allowed_items.insert( flag_id( line ) );
+    }
+
+    if( !mut.was_loaded ) {
+        deferred_part_type_armor.erase( mut.id );
+    } else if( jo.has_string( "copy-from" ) ) {
+        const trait_id parent_id( jo.get_string( "copy-from" ) );
+        if( parent_id != mut.id ) {
+            deferred_part_type_armor.erase( mut.id );
+            const auto parent_it = deferred_part_type_armor.find( parent_id );
+            if( parent_it != deferred_part_type_armor.end() ) {
+                deferred_part_type_armor[mut.id] = parent_it->second;
+            }
+        }
+    }
+
+    for( JsonObject ao : jo.get_array( "armor" ) ) {
+        std::set<std::string> ignored_by_resist = { "part_types", "parts" };
+        const resistances res = load_resistances_instance( ao, ignored_by_resist );
+        // Defer part_types expansion until finalize_all() so body parts loaded
+        // later (e.g., via Lua Platform content) are present.
+        for( const std::string &type_string : ao.get_tags( "part_types" ) ) {
+            deferred_part_type_armor[mut.id].emplace_back( type_string, res );
+        }
+        // Set damage resistances for specific body parts
+        for( const std::string &part_string : ao.get_tags( "parts" ) ) {
+            mut.armor[bodypart_str_id( part_string )] += res;
+        }
+    }
+
+    for( const JsonValue jv : jo.get_array( "integrated_armor" ) ) {
+        mut.integrated_armor.emplace_back( jv );
+    }
+
+    for( JsonMember member : jo.get_object( "bionic_slot_bonuses" ) ) {
+        bionic_slot_bonuses[bodypart_str_id( member.name() )] = member.get_int();
+    }
+
+    if( jo.has_array( "attacks" ) ) {
+        for( JsonObject ao : jo.get_array( "attacks" ) ) {
+            mut.attacks_granted.emplace_back( load_mutation_attack( ao ) );
+        }
+    } else if( jo.has_object( "attacks" ) ) {
+        JsonObject attack = jo.get_object( "attacks" );
+        mut.attacks_granted.emplace_back( load_mutation_attack( attack ) );
+    }
+}
+
+} // namespace
+
 void mutation_branch::load( const JsonObject &jo, std::string_view src )
 {
     mandatory( jo, was_loaded, "name", raw_name );
@@ -415,7 +627,6 @@ void mutation_branch::load( const JsonObject &jo, std::string_view src )
     }
 
     optional( jo, was_loaded, "triggers", trigger_list );
-
     optional( jo, was_loaded, "initial_ma_styles", initial_ma_styles );
 
     if( jo.has_array( "bodytemp_modifiers" ) ) {
@@ -424,203 +635,8 @@ void mutation_branch::load( const JsonObject &jo, std::string_view src )
         bodytemp_max = units::from_legacy_bodypart_temp_delta( bodytemp_array.get_int( 1 ) );
     }
 
-    optional( jo, was_loaded, "threshold", threshold, false );
-    optional( jo, was_loaded, "threshold_substitutes", threshold_substitutes );
-    optional( jo, was_loaded, "strict_threshreq", strict_threshreq );
-    optional( jo, was_loaded, "profession", profession, false );
-    optional( jo, was_loaded, "debug", debug, false );
-    optional( jo, was_loaded, "player_display", player_display, true );
-    optional( jo, was_loaded, "vanity", vanity, false );
-    optional( jo, was_loaded, "dummy", dummy, false );
-
-    for( JsonArray pair : jo.get_array( "vitamin_rates" ) ) {
-        vitamin_rates.emplace( vitamin_id( pair.get_string( 0 ) ),
-                               time_duration::from_turns( pair.get_int( 1 ) ) );
-    }
-
-    for( JsonArray pair : jo.get_array( "vitamins_absorb_multi" ) ) {
-        std::map<vitamin_id, double> vit;
-        // fill the inner map with vitamins
-        for( JsonArray vitamins : pair.get_array( 1 ) ) {
-            vit.emplace( vitamin_id( vitamins.get_string( 0 ) ), vitamins.get_float( 1 ) );
-        }
-        // assign the inner vitamin map to the material_id key
-        vitamin_absorb_multi.emplace( material_id( pair.get_string( 0 ) ), vit );
-    }
-
-    optional( jo, was_loaded, "scent_intensity", scent_intensity, std::nullopt );
-    optional( jo, was_loaded, "scent_type", scent_typeid, std::nullopt );
-    optional( jo, was_loaded, "ignored_by", ignored_by );
-    optional( jo, was_loaded, "empathize_with", empathize_with );
-    optional( jo, was_loaded, "no_empathize_with", no_empathize_with );
-    optional( jo, was_loaded, "can_only_eat", can_only_eat );
-    optional( jo, was_loaded, "can_only_heal_with", can_only_heal_with );
-    optional( jo, was_loaded, "can_heal_with", can_heal_with );
-    optional( jo, was_loaded, "activation_msg", activation_msg,
-              to_translation( "You activate your %s." ) );
-
-    optional( jo, was_loaded, "provided_qualities", provided_qualities );
-
-    optional( jo, was_loaded, "allowed_category", allowed_category );
-
-    if( jo.has_object( "social_modifiers" ) ) {
-        JsonObject sm = jo.get_object( "social_modifiers" );
-        social_mods = load_mutation_social_mods( sm );
-    }
-
-    optional( jo, was_loaded, "prereqs", prereqs, trait_reader{} );
-    optional( jo, was_loaded, "prereqs2", prereqs2, trait_reader{} );
-    optional( jo, was_loaded, "threshreq", threshreq, trait_reader{} );
-    optional( jo, was_loaded, "cancels", cancels, trait_reader{} );
-    optional( jo, was_loaded, "changes_to", replacements, trait_reader{} );
-    optional( jo, was_loaded, "leads_to", additions, trait_reader{} );
-    optional( jo, was_loaded, "flags", flags, flag_reader{} );
-    optional( jo, was_loaded, "active_flags", active_flags, flag_reader{} );
-    optional( jo, was_loaded, "inactive_flags", inactive_flags, flag_reader{} );
-    optional( jo, was_loaded, "types", types, string_reader{} );
-
-    for( JsonArray pair : jo.get_array( "moncams" ) ) {
-        moncams.insert( std::pair<mtype_id, int>( mtype_id( pair.get_string( 0 ) ), pair.get_int( 1 ) ) );
-    }
-
-    for( const char *key : {
-             "activated_eocs", "processed_eocs", "deactivated_eocs"
-         } ) {
-        if( jo.has_member( key ) ) {
-            static_cast<void>( jo.get_member( key ) );
-        }
-    }
-
-    optional( jo, was_loaded, "activated_is_setup", activated_is_setup, false );
-    if( jo.has_member( "//ccb_lua_mutation_lifecycle" ) ) {
-        cata::lua_platform::bind_ordered_mutation_lifecycle( *this, jo, src );
-    }
-
-    int enchant_num = 0;
-    for( JsonValue jv : jo.get_array( "enchantments" ) ) {
-        std::string enchant_name = "INLINE_ENCH_" + id.str() + "_" + std::to_string( enchant_num++ );
-        enchantments.push_back( enchantment::load_inline_enchantment( jv, src, enchant_name ) );
-    }
-
-    optional( jo, was_loaded, "comfort", comfort );
-
-    for( const std::string s : jo.get_array( "no_cbm_on_bp" ) ) {
-        no_cbm_on_bp.emplace( s );
-    }
-
-    optional( jo, was_loaded, "category", category, string_id_reader<mutation_category_trait> {} );
-
-    for( JsonArray ja : jo.get_array( "spells_learned" ) ) {
-        const spell_id sp( ja.next_string() );
-        spells_learned.emplace( sp, ja.next_int() );
-    }
-
-    for( JsonArray ja : jo.get_array( "craft_skill_bonus" ) ) {
-        const skill_id skid( ja.next_string() );
-        craft_skill_bonus.emplace( skid, ja.next_int() );
-    }
-
-    for( JsonArray ja : jo.get_array( "lumination" ) ) {
-        const bodypart_str_id bp = bodypart_str_id( ja.next_string() );
-        lumination.emplace( bp, static_cast<float>( ja.next_float() ) );
-    }
-
-    for( JsonArray ja : jo.get_array( "anger_relations" ) ) {
-        const species_id spe = species_id( ja.next_string() );
-        anger_relations.emplace( spe, ja.next_int() );
-
-    }
-
-    for( JsonObject wp : jo.get_array( "wet_protection" ) ) {
-        int ignored = wp.get_int( "ignored", 0 );
-        int neutral = wp.get_int( "neutral", 0 );
-        int good = wp.get_int( "good", 0 );
-        tripoint protect = tripoint( ignored, neutral, good );
-        protection[bodypart_str_id( wp.get_string( "part" ) )] = protect;
-    }
-
-    for( JsonArray ea : jo.get_array( "encumbrance_always" ) ) {
-        const bodypart_str_id bp = bodypart_str_id( ea.next_string() );
-        const int enc = ea.next_int();
-        encumbrance_always[bp] = enc;
-    }
-
-    for( JsonArray ec : jo.get_array( "encumbrance_covered" ) ) {
-        const bodypart_str_id bp = bodypart_str_id( ec.next_string() );
-        int enc = ec.next_int();
-        encumbrance_covered[bp] = enc;
-    }
-
-    for( JsonMember ema : jo.get_object( "encumbrance_multiplier_always" ) ) {
-        const bodypart_str_id &bp = bodypart_str_id( ema.name() );
-        encumbrance_multiplier_always[bp] = ema.get_float();
-    }
-
-    for( const std::string line : jo.get_array( "restricts_gear" ) ) {
-        bodypart_str_id bp( line );
-        if( bp.is_valid() ) {
-            restricts_gear.insert( bp );
-        } else {
-            restricts_gear_subparts.insert( sub_bodypart_str_id( line ) );
-        }
-    }
-
-    for( const std::string line : jo.get_array( "remove_rigid" ) ) {
-        bodypart_str_id bp( line );
-        if( bp.is_valid() ) {
-            remove_rigid.insert( bp );
-        } else {
-            remove_rigid_subparts.insert( sub_bodypart_str_id( line ) );
-        }
-    }
-
-    for( const std::string line : jo.get_array( "allowed_items" ) ) {
-        allowed_items.insert( flag_id( line ) );
-    }
-
-    if( !was_loaded ) {
-        deferred_part_type_armor.erase( id );
-    } else if( jo.has_string( "copy-from" ) ) {
-        const trait_id parent_id( jo.get_string( "copy-from" ) );
-        if( parent_id != id ) {
-            deferred_part_type_armor.erase( id );
-            const auto parent_it = deferred_part_type_armor.find( parent_id );
-            if( parent_it != deferred_part_type_armor.end() ) {
-                deferred_part_type_armor[id] = parent_it->second;
-            }
-        }
-    }
-
-    for( JsonObject ao : jo.get_array( "armor" ) ) {
-        std::set<std::string> ignored_by_resist = { "part_types", "parts" };
-        const resistances res = load_resistances_instance( ao, ignored_by_resist );
-        // Defer part_types expansion until finalize_all() so body parts loaded
-        // later (e.g., via Lua Platform content) are present.
-        for( const std::string &type_string : ao.get_tags( "part_types" ) ) {
-            deferred_part_type_armor[id].emplace_back( type_string, res );
-        }
-        // Set damage resistances for specific body parts
-        for( const std::string &part_string : ao.get_tags( "parts" ) ) {
-            armor[bodypart_str_id( part_string )] += res;
-        }
-    }
-
-    for( const JsonValue jv : jo.get_array( "integrated_armor" ) ) {
-        integrated_armor.emplace_back( jv );
-    }
-
-    for( JsonMember member : jo.get_object( "bionic_slot_bonuses" ) ) {
-        bionic_slot_bonuses[bodypart_str_id( member.name() )] = member.get_int();
-    }
-
-    if( jo.has_array( "attacks" ) ) {
-        for( JsonObject ao : jo.get_array( "attacks" ) ) {
-            attacks_granted.emplace_back( load_mutation_attack( ao ) );
-        }
-    } else if( jo.has_object( "attacks" ) ) {
-        JsonObject attack = jo.get_object( "attacks" );
-        attacks_granted.emplace_back( load_mutation_attack( attack ) );
-    }
+    load_mutation_relations_and_effects( *this, jo, src );
+    load_mutation_body_and_combat_modifiers( *this, jo, bionic_slot_bonuses );
 }
 
 int mutation_branch::bionic_slot_bonus( const bodypart_str_id &part ) const

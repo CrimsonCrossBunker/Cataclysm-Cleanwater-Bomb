@@ -45,19 +45,126 @@ static const oter_str_id oter_river_south( "river_south" );
 static const oter_str_id oter_river_sw( "river_sw" );
 static const oter_str_id oter_river_west( "river_west" );
 
+namespace
+{
+
+bool build_river_bezier_curve( const overmap &om, const overmap_river_node &initial_points,
+                               point_om_omt &control_p1, point_om_omt &control_p2,
+                               point_om_omt &river_end, std::vector<point_om_omt> &segmented_curve,
+                               int &curve_size )
+{
+    const int OMAPX_edge = OMAPX - 1;
+    const int OMAPY_edge = OMAPY - 1;
+    const point_om_omt &river_start = initial_points.river_start;
+    river_end = initial_points.river_end;
+    const int distance = rl_dist( river_start, river_end );
+    const int amplitude = distance / 2;
+    const point_rel_omt one_third(
+        abs( river_start.x() - river_end.x() ) * ( 1.0 / 3.0 ),
+        abs( river_start.y() - river_end.y() ) * ( 1.0 / 3.0 ) );
+    const int river_z = 0;
+
+    control_p1 = initial_points.control_p1;
+    if( control_p1.is_invalid() ) {
+        const point_om_omt one_third_point( river_start.x() + one_third.x(),
+                                            river_start.y() + one_third.y() );
+        control_p1 = point_om_omt( std::clamp( one_third_point.x() + rng( amplitude, 0 ), 0, OMAPX_edge ),
+                                   std::clamp( one_third_point.y() + rng( amplitude, 0 ), 0, OMAPY_edge ) );
+    }
+    control_p2 = initial_points.control_p2;
+    if( control_p2.is_invalid() ) {
+        const point_om_omt two_third_point( river_start.x() + one_third.x() * 2,
+                                            river_start.y() + one_third.y() * 2 );
+        control_p2 = point_om_omt(
+                         std::clamp( two_third_point.x() + rng( 0, -amplitude ), 0, OMAPX_edge ),
+                         std::clamp( two_third_point.y() + rng( 0, -amplitude ), 0, OMAPY_edge ) );
+    }
+    const int n_segs = distance / 2;
+    if( n_segs < 4 ) {
+        return false;
+    }
+
+    segmented_curve = cubic_bezier( river_start, control_p1, control_p2, river_end, n_segs );
+    auto iter = std::unique( segmented_curve.begin(), segmented_curve.end() );
+    segmented_curve.erase( iter, segmented_curve.end() );
+    segmented_curve.emplace( segmented_curve.begin(), river_start );
+
+    curve_size = segmented_curve.size() - 1;
+    int river_check_index = 0;
+    for( river_check_index = 0; river_check_index < curve_size / 3; river_check_index++ ) {
+        const point_om_omt &segment_start = segmented_curve.at( river_check_index );
+        if( !is_water_body_not_shore( om.ter( tripoint_om_omt( segment_start.x(), segment_start.y(),
+                                              river_z ) ) ) ) {
+            break;
+        }
+    }
+    if( river_check_index == curve_size / 3 ) {
+        return false;
+    }
+
+    for( int i = river_check_index; i < curve_size; i++ ) {
+        const point_om_omt segment_start = segmented_curve.at( i );
+        const tripoint_om_omt segment_start_tri( segment_start.x(), segment_start.y(), river_z );
+        if( is_water_body_not_shore( om.ter( segment_start_tri ) ) ) {
+            river_end = segment_start;
+            curve_size = i;
+            break;
+        }
+    }
+    return true;
+}
+
+size_t draw_river_curve_tiles( overmap &om, const std::vector<point_om_omt> &segmented_curve,
+                               const int curve_size, const point_om_omt &river_end,
+                               const int river_scale,
+                               const std::vector<std::vector<tripoint_om_omt>> &border_points_by_dir )
+{
+    size_t size = 0;
+    std::vector<point_om_omt> bezier_segment;
+    const auto draw_river = [&size, &om]( const tripoint_om_omt & pt ) {
+        size++;
+        om.ter_set( pt, oter_river_center );
+    };
+
+    for( int i = 0; i < curve_size; i++ ) {
+        bezier_segment.clear();
+        bezier_segment = line_to( segmented_curve.at( i ), segmented_curve.at( i + 1 ), 0 );
+        for( const point_om_omt &bezier_point : bezier_segment ) {
+            tripoint_om_omt meandered_point( bezier_point, RIVER_Z );
+            if( !( i == 0 || i == curve_size - 1 ) ) {
+                om.river_meander( river_end, meandered_point, river_scale );
+            }
+            for( const tripoint_om_omt &pt : points_in_radius_circ( meandered_point, river_scale ) ) {
+                if( !is_water_body_not_shore( om.ter( pt ) ) ) {
+                    if( overmap::inbounds( pt, 1 ) ) {
+                        draw_river( pt );
+                    } else if( overmap::inbounds( pt ) ) {
+                        for( const std::vector<tripoint_om_omt> &dir_points : border_points_by_dir ) {
+                            if( !dir_points.empty() &&
+                                std::find( dir_points.begin(), dir_points.end(), pt ) != dir_points.end() ) {
+                                draw_river( pt );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return size;
+}
+
+} // namespace
+
 void overmap::place_river( const std::vector<const overmap *> &neighbor_overmaps,
                            const overmap_river_node &initial_points, int river_scale, bool major_river )
 {
     const region_settings_river &settings_river = settings->get_settings_river();
-    const int OMAPX_edge = OMAPX - 1;
-    const int OMAPY_edge = OMAPY - 1;
     const int directions = 4;
-    // TODO: Retain river_scale for the river node and allow branches to extend overmaps?
     if( river_scale <= 0 ) {
         return;
     }
 
-    std::vector <std::vector<tripoint_om_omt>> border_points_by_dir;
+    std::vector<std::vector<tripoint_om_omt>> border_points_by_dir;
     for( int i = 0; i < directions; i++ ) {
         const point_rel_om &p = point_rel_om( four_adjacent_offsets[i] );
         std::vector<tripoint_om_omt> border_points;
@@ -67,119 +174,18 @@ void overmap::place_river( const std::vector<const overmap *> &neighbor_overmaps
         border_points_by_dir.emplace_back( border_points );
     }
 
-    // Generate control points for Bezier curve
-    // the start/end of the curve are the start/end of the river
-    // the remaining control points are:
-    // - one-third between river start and end
-    // - two-thirds between river start and end
-
-    const point_om_omt &river_start = initial_points.river_start;
-    point_om_omt river_end = initial_points.river_end;
-    const int distance = rl_dist( river_start, river_end );
-    // variance of control points from the initial curve
-    const int amplitude = distance / 2;
-    point_rel_omt one_third(
-        abs( river_start.x() - river_end.x() ) * ( 1.0 / 3.0 ),
-        abs( river_start.y() - river_end.y() ) * ( 1.0 / 3.0 ) );
-    const int river_z = 0;
-
-    point_om_omt control_p1 = initial_points.control_p1;
-    if( control_p1.is_invalid() ) {
-        point_om_omt one_third_point = point_om_omt( river_start.x() + one_third.x(),
-                                       river_start.y() + one_third.y() );
-        control_p1 = point_om_omt( std::clamp( one_third_point.x() + rng( amplitude, 0 ), 0, OMAPX_edge ),
-                                   std::clamp( one_third_point.y() + rng( amplitude, 0 ), 0, OMAPY_edge ) );
-    }
-    point_om_omt control_p2 = initial_points.control_p2;
-    if( control_p2.is_invalid() ) {
-        point_om_omt two_third_point = point_om_omt( river_start.x() + one_third.x() * 2,
-                                       river_start.y() + one_third.y() * 2 );
-        control_p2 = point_om_omt(
-                         std::clamp( two_third_point.x() + rng( 0, -amplitude ), 0, OMAPX_edge ),
-                         std::clamp( two_third_point.y() + rng( 0, -amplitude ), 0, OMAPY_edge ) );
-    }
-    const int n_segs = distance / 2; // Number of Bezier curve segments to calculate
-    //there should be at least four points on the curve
-    if( n_segs < 4 ) {
-        return;
-    }
-    //Note: this is a list of *segments*; the points in this list are not always adjacent!
-    std::vector<point_om_omt> segmented_curve = cubic_bezier( river_start, control_p1,
-            control_p2, river_end, n_segs );
-    //remove index-adjacent duplicate points
-    auto iter = std::unique( segmented_curve.begin(), segmented_curve.end() );
-    segmented_curve.erase( iter, segmented_curve.end() );
-
-    //line_to only draws interval (p1, p2], so add the start again
-    segmented_curve.emplace( segmented_curve.begin(), river_start );
-
-    std::vector<point_om_omt> bezier_segment; // a complete Bezier segment (all points are adjacent)
-    size_t size = 0;
-    int curve_size = segmented_curve.size() - 1;
-    int river_check_index = 0;
-
-    for( river_check_index = 0; river_check_index < curve_size / 3; river_check_index++ ) {
-        const point_om_omt &segment_start = segmented_curve.at( river_check_index );
-        if( !is_water_body_not_shore( ter( tripoint_om_omt( segment_start.x(), segment_start.y(),
-                                           river_z ) ) ) ) {
-            break;
-        }
-    }
-
-    //if the first third of the river is already water, abort
-    if( river_check_index == curve_size / 3 ) {
+    point_om_omt control_p1;
+    point_om_omt control_p2;
+    point_om_omt river_end;
+    std::vector<point_om_omt> segmented_curve;
+    int curve_size = 0;
+    if( !build_river_bezier_curve( *this, initial_points, control_p1, control_p2, river_end,
+                                   segmented_curve, curve_size ) ) {
         return;
     }
 
-    //if any remaining points are water, stop the river at that point
-    for( int i = river_check_index; i < curve_size; i++ ) {
-        const point_om_omt segment_start = segmented_curve.at( i );
-        tripoint_om_omt segment_start_tri( segment_start.x(), segment_start.y(), river_z );
-        const oter_id &ter_here = ter( segment_start_tri );
-        if( is_water_body_not_shore( ter_here ) ) {
-            river_end = segment_start;
-            curve_size = i;
-            break;
-        }
-    }
-
-    //draw the river by placing river OMTs between curve points
-    for( int i = 0; i < curve_size; i++ ) {
-        bezier_segment.clear();
-        bezier_segment = line_to( segmented_curve.at( i ), segmented_curve.at( i + 1 ), 0 );
-        // Now, draw the actual river tiles along the segment
-        for( const point_om_omt &bezier_point : bezier_segment ) {
-
-            tripoint_om_omt meandered_point( bezier_point, RIVER_Z );
-            // no meander for start/end
-            if( !( i == 0 || i == curve_size - 1 ) ) {
-                river_meander( river_end, meandered_point, river_scale );
-            }
-
-            auto draw_river = [&size, this]( const tripoint_om_omt & pt ) {
-                size++;
-                ter_set( pt, oter_river_center );
-            };
-            // Draw river in radius [-river_scale, +river_scale]
-            for( const tripoint_om_omt &pt : points_in_radius_circ( meandered_point, river_scale ) ) {
-                // river points on the edge of the overmap are automatically drawn from neighbor,
-                // but only if that neighbor doesn't exist
-                if( !is_water_body_not_shore( ter( pt ) ) ) {
-                    if( inbounds( pt, 1 ) ) {
-                        draw_river( pt );
-                    } else if( inbounds( pt ) ) {
-                        for( int i = 0; i < directions; i++ ) {
-                            if( !border_points_by_dir[i].empty() &&
-                                std::find( border_points_by_dir[i].begin(), border_points_by_dir[i].end(),
-                                           pt ) != border_points_by_dir[i].end() ) {
-                                draw_river( pt );
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
+    const size_t size = draw_river_curve_tiles( *this, segmented_curve, curve_size, river_end,
+                        river_scale, border_points_by_dir );
 
     // create river branches
     const int branch_ahead_points = std::max( 2, curve_size / 5 );
@@ -189,26 +195,20 @@ void overmap::place_river( const std::vector<const overmap *> &neighbor_overmaps
         if( inbounds( bezier_point, river_scale + 1 ) &&
             one_in( settings_river.river_branch_chance ) ) {
             point_om_omt branch_end_point = point_om_omt::invalid;
-
-            //pick an end point from later along the curve
-            //TODO: make remerge branches have control points that aren't straight;
-            // remerges are less common because they get stopped by the already-generated river
             if( i > branch_last_end ) {
                 if( one_in( settings_river.river_branch_remerge_chance ) ) {
-                    int end_branch_node = rng( i + branch_ahead_points, i + branch_ahead_points * 2 );
+                    const int end_branch_node = rng( i + branch_ahead_points, i + branch_ahead_points * 2 );
                     if( end_branch_node < curve_size ) {
                         branch_end_point = segmented_curve.at( end_branch_node );
                         branch_last_end = end_branch_node;
                     }
                 } else {
-                    //or just randomly from the current segment
                     const int rad = 64;
                     branch_end_point = point_om_omt(
                                            rng( bezier_point.x() + rad / 2, bezier_point.x() + rad ),
                                            rng( bezier_point.y() + rad / 2, bezier_point.y() + rad ) );
                 }
             }
-            // if the end point is valid, place a new, smaller, overmap-local branch river
             if( !branch_end_point.is_invalid() && inbounds( branch_end_point ) ) {
                 place_river( neighbor_overmaps, overmap_river_node{ bezier_point, branch_end_point },
                              river_scale - settings_river.river_branch_scale_decrease );
@@ -218,11 +218,13 @@ void overmap::place_river( const std::vector<const overmap *> &neighbor_overmaps
 
     add_msg_debug( debugmode::DF_OVERMAP,
                    "for overmap %s, drew river at: start = %s, control points: %s, %s, end = %s",
-                   loc.to_string_writable(), river_start.to_string_writable(),
+                   loc.to_string_writable(), initial_points.river_start.to_string_writable(),
                    control_p1.to_string_writable(), control_p2.to_string_writable(),
                    river_end.to_string_writable() );
 
-    overmap_river_node new_node = { river_start, river_end, control_p1, control_p2, size, major_river };
+    const overmap_river_node new_node = {
+        initial_points.river_start, river_end, control_p1, control_p2, size, major_river
+    };
     rivers.push_back( new_node );
 }
 

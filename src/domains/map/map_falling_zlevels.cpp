@@ -472,8 +472,106 @@ void ccb::domains::maps::process_falling( map &map_self )
 }
 
 
+namespace
+{
+
+bool displace_monster_under_falling_player( map &map_self, const Creature &c,
+        creature_tracker &creatures, const tripoint_bub_ms &below )
+{
+    const Character *ch = c.as_character();
+    if( ch == nullptr || !ccb::domains::character::is_player_controlled( *ch ) ) {
+        return false;
+    }
+    // Only player-controlled characters can land on and displace a zombie.
+    Creature *critter = creatures.creature_at( below, true );
+    if( critter == nullptr || !critter->capabilities().is_monster_archetype() ) {
+        return false;
+    }
+
+    std::vector<tripoint_bub_ms> valid;
+    for( const tripoint_bub_ms &pt : map_self.points_in_radius( below, 1 ) ) {
+        if( g->is_empty( pt ) ) {
+            valid.push_back( pt );
+        }
+    }
+
+    if( valid.empty() ) {
+        critter->setpos( c.pos_abs() );
+        add_msg( m_bad, _( "You fall down under %s!" ), critter->disp_name() );
+    } else {
+        critter->setpos( map_self, random_entry( valid ) );
+    }
+    return true;
+}
+
+void resolve_character_fall_landing( map &map_self, Character &you,
+                                     const character_action_guard &lifetime,
+                                     tripoint_bub_ms &where, const tripoint_abs_ms &landing,
+                                     int height )
+{
+    if( you.get_size() == creature_size::tiny ) {
+        height = std::max( 0, height - 1 );
+    }
+
+    if( you.has_flag( json_flag_ONE_STORY_FALL ) ) {
+        height = std::max( 0, height - 1 );
+    }
+
+    if( you.has_effect( effect_weakened_gravity ) ) {
+        height = std::max( 0, height - 1 );
+    }
+
+    if( you.has_effect( effect_strengthened_gravity ) ) {
+        height += 1;
+    }
+
+    const bool can_slow_fall = ccb::domains::character::can_fly( you );
+    if( !lifetime || you.pos_abs() != landing ) {
+        return;
+    }
+    if( can_slow_fall ) {
+        you.add_msg_player_or_npc( _( "You spread your wings to slow your fall." ),
+                                   _( "<npcname> spreads their wings to slow their fall." ) );
+        height = std::max( 0, height - 2 );
+    }
+
+    item jetpack = ccb::domains::character::item_worn_with_flag( you, json_flag_JETPACK );
+
+    if( ccb::domains::character::has_active_bionic( you, bio_shock_absorber ) ) {
+        you.add_msg_if_player( m_info,
+                               _( "You hit the ground hard, but your grav chute handles the impact admirably!" ) );
+    } else if( !jetpack.is_null() ) {
+        if( ccb::domains::items::ammo_sufficient( jetpack, &you ) ) {
+            you.add_msg_player_or_npc( _( "You ignite your %s and use it to break the fall." ),
+                                       _( "<npcname> uses their %s to break the fall." ), jetpack.tname() );
+            ccb::domains::items::activation_consume( jetpack, 1, you.pos_bub(), &you );
+        } else {
+            you.add_msg_if_player( m_bad,
+                                   _( "You attempt to break the fall with your %s but it is out of fuel!" ), jetpack.tname() );
+            you.impact( height * 30, where );
+        }
+    } else {
+        you.impact( height * 30, where );
+    }
+
+    if( !lifetime || you.pos_abs() != landing ) {
+        return;
+    }
+    where = map_self.get_bub( landing );
+    if( map_self.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, where ) ) {
+        ccb::domains::character::set_underwater( you, true );
+        g->water_affect_items( you );
+        if( !lifetime ) {
+            return;
+        }
+        you.add_msg_player_or_npc( _( "You dive into water." ), _( "<npcname> dives into water." ) );
+    }
+}
+
+} // namespace
+
 // TODO: Should be moved to submap or Creature?
-bool ccb::domains::maps::try_fall( map &map_self,  const tripoint_bub_ms &p, Creature *c )
+bool ccb::domains::maps::try_fall( map &map_self, const tripoint_bub_ms &p, Creature *c )
 {
     if( c == nullptr ) {
         return false;
@@ -481,7 +579,7 @@ bool ccb::domains::maps::try_fall( map &map_self,  const tripoint_bub_ms &p, Cre
     // A character moving between seats is temporarily unboarded. Vehicle
     // support still prevents falling, including the zero-height case which
     // would otherwise push a monster below aside and drop through the deck.
-    if( ccb::domains::maps::has_vehicle_floor( map_self,  p ) ) {
+    if( ccb::domains::maps::has_vehicle_floor( map_self, p ) ) {
         return false;
     }
 
@@ -494,7 +592,7 @@ bool ccb::domains::maps::try_fall( map &map_self,  const tripoint_bub_ms &p, Cre
     tripoint_bub_ms where( p );
     tripoint_bub_ms below( where + tripoint_rel_ms::below );
     creature_tracker &creatures = get_creature_tracker();
-    while( ccb::domains::maps::valid_move( map_self,  where, below, false, true ) ) {
+    while( ccb::domains::maps::valid_move( map_self, where, below, false, true ) ) {
         where.z()--;
         if( get_creature_tracker().creature_at( where ) != nullptr ) {
             where.z()++;
@@ -505,32 +603,12 @@ bool ccb::domains::maps::try_fall( map &map_self,  const tripoint_bub_ms &p, Cre
         height++;
     }
 
-    if( const Character *ch = height == 0 ? c->as_character() : nullptr;
-        ch != nullptr && ccb::domains::character::is_player_controlled( *ch ) ) {
-        // Only player-controlled characters can land on and displace a zombie.
-        Creature *critter = creatures.creature_at( below, true );
-        if( critter == nullptr || !critter->capabilities().is_monster_archetype() ) {
+    if( height == 0 ) {
+        if( !displace_monster_under_falling_player( map_self, *c, creatures, below ) ) {
             return false;
         }
-
-        std::vector<tripoint_bub_ms> valid;
-        for( const tripoint_bub_ms &pt : map_self.points_in_radius( below, 1 ) ) {
-            if( g->is_empty( pt ) ) {
-                valid.push_back( pt );
-            }
-        }
-
-        if( valid.empty() ) {
-            critter->setpos( c->pos_abs() );
-            add_msg( m_bad, _( "You fall down under %s!" ), critter->disp_name() );
-        } else {
-            critter->setpos( map_self, random_entry( valid ) );
-        }
-
         height++;
         where.z()--;
-    } else if( height == 0 ) {
-        return false;
     }
 
     c->add_msg_if_npc( _( "<npcname> falls down a level!" ) );
@@ -555,15 +633,15 @@ bool ccb::domains::maps::try_fall( map &map_self,  const tripoint_bub_ms &p, Cre
         return false;
     }
     const tripoint_abs_ms landing = map_self.get_abs( where );
-    if( you->has_flag( json_flag_WALL_CLING ) &&  ccb::domains::maps::is_wall_adjacent( map_self,  p ) ) {
+    if( you->has_flag( json_flag_WALL_CLING ) && ccb::domains::maps::is_wall_adjacent( map_self, p ) ) {
         you->add_msg_player_or_npc( _( "You attach yourself to the nearby wall." ),
                                     _( "<npcname> clings to the wall." ) );
         return false;
     }
 
-    if( ccb::domains::character::is_player_controlled( *(you) ) ) {
+    if( ccb::domains::character::is_player_controlled( *you ) ) {
         you->add_msg_if_player( m_bad, n_gettext( "You fall down %d story!", "You fall down %d stories!",
-                height ),
+                                height ),
                                 height );
         // Remote players use the same vertical costs and move hooks as the host.
         g->vertical_move( *you, -height, true );
@@ -574,65 +652,7 @@ bool ccb::domains::maps::try_fall( map &map_self,  const tripoint_bub_ms &p, Cre
         return true;
     }
 
-    if( you->get_size() == creature_size::tiny ) {
-        height = std::max( 0, height - 1 );
-    }
-
-    if( you->has_flag( json_flag_ONE_STORY_FALL ) ) {
-        height = std::max( 0, height - 1 );
-    }
-
-    if( you->has_effect( effect_weakened_gravity ) ) {
-        height = std::max( 0, height - 1 );
-    }
-
-    if( you->has_effect( effect_strengthened_gravity ) ) {
-        height += 1;
-    }
-
-    const bool can_slow_fall = ccb::domains::character::can_fly( *(you) );
-    if( !lifetime || you->pos_abs() != landing ) {
-        return true;
-    }
-    if( can_slow_fall ) {
-        you->add_msg_player_or_npc( _( "You spread your wings to slow your fall." ),
-                                    _( "<npcname> spreads their wings to slow their fall." ) );
-        height = std::max( 0, height - 2 );
-    }
-
-    item jetpack = ccb::domains::character::item_worn_with_flag( *(you),  json_flag_JETPACK );
-
-    if( ccb::domains::character::has_active_bionic( *(you),  bio_shock_absorber ) ) {
-        you->add_msg_if_player( m_info,
-                                _( "You hit the ground hard, but your grav chute handles the impact admirably!" ) );
-    } else if( !jetpack.is_null() ) {
-        if( ccb::domains::items::ammo_sufficient( jetpack,  you ) ) {
-            you->add_msg_player_or_npc( _( "You ignite your %s and use it to break the fall." ),
-                                        _( "<npcname> uses their %s to break the fall." ), jetpack.tname() );
-            ccb::domains::items::activation_consume( jetpack,  1, you->pos_bub(), you );
-        } else {
-            you->add_msg_if_player( m_bad,
-                                    _( "You attempt to break the fall with your %s but it is out of fuel!" ), jetpack.tname() );
-            you->impact( height * 30, where );
-
-        }
-    } else {
-        you->impact( height * 30, where );
-    }
-
-    if( !lifetime || you->pos_abs() != landing ) {
-        return true;
-    }
-    where = map_self.get_bub( landing );
-    if( map_self.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, where ) ) {
-        ccb::domains::character::set_underwater( *(you),  true );
-        g->water_affect_items( *you );
-        if( !lifetime ) {
-            return true;
-        }
-        you->add_msg_player_or_npc( _( "You dive into water." ), _( "<npcname> dives into water." ) );
-    }
-
+    resolve_character_fall_landing( map_self, *you, lifetime, where, landing, height );
     return true;
 }
 

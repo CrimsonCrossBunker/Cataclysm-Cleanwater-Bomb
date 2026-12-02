@@ -81,21 +81,170 @@ void bionic_operation_activity_actor::start( player_activity &act, Character & )
     act.moves_left = act.moves_total;
 }
 
-void bionic_operation_activity_actor::do_turn( player_activity &act, Character &who )
+namespace
 {
-    const safe_reference<Creature> character_reference = who.get_safe_reference();
-    std::uint64_t expected_activity_identity = act.identity_generation();
-    bool expected_activity_active = static_cast<bool>( act );
-    const auto activity_is_expected = [&]() {
+
+struct bionic_operation_guard {
+    safe_reference<Creature> character_reference;
+    player_activity &act;
+    std::uint64_t expected_activity_identity;
+    bool expected_activity_active;
+
+    bionic_operation_guard( player_activity &a, Character &who )
+        : character_reference( who.get_safe_reference() ),
+          act( a ),
+          expected_activity_identity( a.identity_generation() ),
+          expected_activity_active( static_cast<bool>( a ) ) {}
+
+    bool is_expected() const {
         return character_reference &&
                act.identity_generation() == expected_activity_identity &&
                static_cast<bool>( act ) == expected_activity_active;
-    };
-    const auto clear_activity = [&]() {
+    }
+
+    void clear_activity() {
         act.set_to_null();
         expected_activity_identity = act.identity_generation();
         expected_activity_active = static_cast<bool>( act );
-    };
+    }
+};
+
+bool handle_autodoc_catastrophic_failure( bionic_operation_guard &guard, Character &who,
+        const map &here, const tripoint_bub_ms &actor_pos, const std::vector<bodypart_id> &bps,
+        int difficulty, bool u_see )
+{
+    const std::list<tripoint_bub_ms> autodocs = ccb::domains::maps::find_furnitures_with_flag_in_radius(
+                here, actor_pos, 1, ter_furn_flag::TFLAG_AUTODOC );
+    if( here.has_flag_furn( ter_furn_flag::TFLAG_AUTODOC_COUCH, actor_pos ) &&
+        !autodocs.empty() ) {
+        return true;
+    }
+
+    who.remove_effect( effect_under_operation );
+    if( !guard.is_expected() ) {
+        return false;
+    }
+    guard.clear_activity();
+    if( !guard.is_expected() ) {
+        return false;
+    }
+
+    if( u_see ) {
+        add_msg( m_bad, _( "The Autodoc suffers a catastrophic failure." ) );
+        who.add_msg_player_or_npc( m_bad,
+                                   _( "The Autodoc's failure damages you greatly." ),
+                                   _( "The Autodoc's failure damages <npcname> greatly." ) );
+    }
+    if( !bps.empty() ) {
+        for( const bodypart_id &bp : bps ) {
+            who.add_effect( effect_bleed, 1_minutes * difficulty, bp, true, 1 );
+            if( !guard.is_expected() ) {
+                return false;
+            }
+            who.apply_damage( nullptr, bp, 20 * difficulty );
+            if( !guard.is_expected() ) {
+                return false;
+            }
+            if( u_see ) {
+                who.add_msg_player_or_npc( m_bad, _( "Your %s is ripped open." ),
+                                           _( "<npcname>'s %s is ripped open." ), body_part_name_accusative( bp ) );
+            }
+            if( bp == bodypart_id( "eyes" ) ) {
+                who.add_effect( effect_blind, 1_hours );
+                if( !guard.is_expected() ) {
+                    return false;
+                }
+            }
+        }
+    } else {
+        who.add_effect( effect_bleed, 1_minutes * difficulty, bodypart_str_id::NULL_ID(), true, 1 );
+        if( !guard.is_expected() ) {
+            return false;
+        }
+        who.apply_damage( nullptr, bodypart_id( "torso" ), 20 * difficulty );
+        if( !guard.is_expected() ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool perform_bionic_operation_midpoint( bionic_operation_guard &guard, Character &who,
+                                        const tripoint_bub_ms &actor_pos, const bionic_id &bid,
+                                        bionic_uid removal_uid, bool is_installing, bool autodoc,
+                                        bool u_see, int difficulty, int result, int skill,
+                                        const std::string &installer_name,
+                                        const std::optional<item> &source_item )
+{
+    if( !is_installing ) {
+        if( u_see && autodoc ) {
+            add_msg( m_info, _( "The Autodoc attempts to carefully extract the bionic." ) );
+        }
+        if( std::optional<bionic *> bio = who.find_bionic_by_uid( removal_uid ) ) {
+            ccb::domains::character::perform_uninstall( who, **bio, difficulty, result, skill );
+            return guard.is_expected();
+        }
+        debugmsg( _( "Tried to uninstall bionic with UID %u, but you don't have this bionic installed." ),
+                  removal_uid );
+        who.remove_effect( effect_under_operation );
+        if( !guard.is_expected() ) {
+            return false;
+        }
+        guard.clear_activity();
+        return guard.is_expected();
+    }
+
+    if( u_see && autodoc ) {
+        add_msg( m_info, _( "The Autodoc attempts to carefully insert the bionic." ) );
+    }
+    if( bid.is_valid() ) {
+        const bionic_id upbid = bid->upgraded_bionic;
+        // TODO: Let the user pick bionic to upgrade if multiple candidates exist
+        bionic_uid upbio_uid = 0;
+        if( std::optional<bionic *> bio = who.find_bionic_by_type( upbid ) ) {
+            upbio_uid = ( *bio )->get_uid();
+        }
+        who.perform_install( bid, upbio_uid, difficulty, result, skill,
+                             installer_name, bid->canceled_mutations, actor_pos, source_item );
+        return guard.is_expected();
+    }
+    debugmsg( _( "%s is not a valid bionic_id" ), bid.c_str() );
+    who.remove_effect( effect_under_operation );
+    if( !guard.is_expected() ) {
+        return false;
+    }
+    guard.clear_activity();
+    return guard.is_expected();
+}
+
+void maintain_operation_anesthesia( bionic_operation_guard &guard, Character &who,
+                                    const time_duration &time_left )
+{
+    // Makes sure NPC is still under anesthesia
+    if( who.has_effect( effect_narcosis ) ) {
+        const time_duration remaining_time = who.get_effect_dur( effect_narcosis );
+        if( remaining_time < time_left ) {
+            const time_duration top_off_time = time_left - remaining_time;
+            who.add_effect( effect_narcosis, top_off_time );
+            if( !guard.is_expected() ) {
+                return;
+            }
+            who.add_effect( effect_sleep, top_off_time );
+        }
+    } else {
+        who.add_effect( effect_narcosis, time_left );
+        if( !guard.is_expected() ) {
+            return;
+        }
+        who.add_effect( effect_sleep, time_left );
+    }
+}
+
+} // namespace
+
+void bionic_operation_activity_actor::do_turn( player_activity &act, Character &who )
+{
+    bionic_operation_guard guard( act, who );
 
     const map &here = get_map();
     const bionic_id bid = installed_bionic;
@@ -113,68 +262,13 @@ void bionic_operation_activity_actor::do_turn( player_activity &act, Character &
                          player_character.has_flag( json_flag_PAIN_IMMUNE ) );
 
     const std::vector<bodypart_id> bps = get_occupied_bodyparts( bid );
-
     const time_duration half_op_duration = difficulty * 10_minutes;
     const time_duration message_freq = difficulty * 2_minutes;
     time_duration time_left = time_duration::from_moves( act.moves_left );
 
-    if( autodoc && here.inbounds( who.pos_bub( here ) ) ) {
-        const std::list<tripoint_bub_ms> autodocs = ccb::domains::maps::find_furnitures_with_flag_in_radius( here, 
-                actor_pos, 1,
-                ter_furn_flag::TFLAG_AUTODOC );
-
-        if( !here.has_flag_furn( ter_furn_flag::TFLAG_AUTODOC_COUCH, actor_pos ) ||
-            autodocs.empty() ) {
-            who.remove_effect( effect_under_operation );
-            if( !activity_is_expected() ) {
-                return;
-            }
-            clear_activity();
-            if( !activity_is_expected() ) {
-                return;
-            }
-
-            if( u_see ) {
-                add_msg( m_bad, _( "The Autodoc suffers a catastrophic failure." ) );
-
-                who.add_msg_player_or_npc( m_bad,
-                                           _( "The Autodoc's failure damages you greatly." ),
-                                           _( "The Autodoc's failure damages <npcname> greatly." ) );
-            }
-            if( !bps.empty() ) {
-                for( const bodypart_id &bp : bps ) {
-                    who.add_effect( effect_bleed, 1_minutes * difficulty, bp, true, 1 );
-                    if( !activity_is_expected() ) {
-                        return;
-                    }
-                    who.apply_damage( nullptr, bp, 20 * difficulty );
-                    if( !activity_is_expected() ) {
-                        return;
-                    }
-
-                    if( u_see ) {
-                        who.add_msg_player_or_npc( m_bad, _( "Your %s is ripped open." ),
-                                                   _( "<npcname>'s %s is ripped open." ), body_part_name_accusative( bp ) );
-                    }
-
-                    if( bp == bodypart_id( "eyes" ) ) {
-                        who.add_effect( effect_blind, 1_hours );
-                        if( !activity_is_expected() ) {
-                            return;
-                        }
-                    }
-                }
-            } else {
-                who.add_effect( effect_bleed, 1_minutes * difficulty, bodypart_str_id::NULL_ID(), true, 1 );
-                if( !activity_is_expected() ) {
-                    return;
-                }
-                who.apply_damage( nullptr, bodypart_id( "torso" ), 20 * difficulty );
-                if( !activity_is_expected() ) {
-                    return;
-                }
-            }
-        }
+    if( autodoc && here.inbounds( who.pos_bub( here ) ) &&
+        !handle_autodoc_catastrophic_failure( guard, who, here, actor_pos, bps, difficulty, u_see ) ) {
+        return;
     }
 
     if( time_left > half_op_duration ) {
@@ -187,65 +281,16 @@ void bionic_operation_activity_actor::do_turn( player_activity &act, Character &
                                                body_part_name_accusative( bp ) );
                 }
             }
-        } else {
-            if( calendar::once_every( message_freq ) && u_see ) {
-                who.add_msg_player_or_npc( m_info,
-                                           _( "The Autodoc is meticulously cutting you open." ),
-                                           _( "The Autodoc is meticulously cutting <npcname> open." ) );
-            }
+        } else if( calendar::once_every( message_freq ) && u_see ) {
+            who.add_msg_player_or_npc( m_info,
+                                       _( "The Autodoc is meticulously cutting you open." ),
+                                       _( "The Autodoc is meticulously cutting <npcname> open." ) );
         }
     } else if( time_left == half_op_duration ) {
-        if( !is_installing ) {
-            if( u_see && autodoc ) {
-                add_msg( m_info, _( "The Autodoc attempts to carefully extract the bionic." ) );
-            }
-
-            if( std::optional<bionic *> bio = who.find_bionic_by_uid( removal_uid ) ) {
-                ccb::domains::character::perform_uninstall( who,  **bio, difficulty, result, skill );
-                if( !activity_is_expected() ) {
-                    return;
-                }
-            } else {
-                debugmsg( _( "Tried to uninstall bionic with UID %u, but you don't have this bionic installed." ),
-                          removal_uid );
-                who.remove_effect( effect_under_operation );
-                if( !activity_is_expected() ) {
-                    return;
-                }
-                clear_activity();
-                if( !activity_is_expected() ) {
-                    return;
-                }
-            }
-        } else {
-            if( u_see && autodoc ) {
-                add_msg( m_info, _( "The Autodoc attempts to carefully insert the bionic." ) );
-            }
-
-            if( bid.is_valid() ) {
-                const bionic_id upbid = bid->upgraded_bionic;
-                // TODO: Let the user pick bionic to upgrade if multiple candidates exist
-                bionic_uid upbio_uid = 0;
-                if( std::optional<bionic *> bio = who.find_bionic_by_type( upbid ) ) {
-                    upbio_uid = ( *bio )->get_uid();
-                }
-
-                who.perform_install( bid, upbio_uid, difficulty, result, skill,
-                                     installer_name, bid->canceled_mutations, actor_pos, source_item );
-                if( !activity_is_expected() ) {
-                    return;
-                }
-            } else {
-                debugmsg( _( "%s is not a valid bionic_id" ), bid.c_str() );
-                who.remove_effect( effect_under_operation );
-                if( !activity_is_expected() ) {
-                    return;
-                }
-                clear_activity();
-                if( !activity_is_expected() ) {
-                    return;
-                }
-            }
+        if( !perform_bionic_operation_midpoint( guard, who, actor_pos, bid, removal_uid,
+                                                is_installing, autodoc, u_see, difficulty, result,
+                                                skill, installer_name, source_item ) ) {
+            return;
         }
     } else if( result > 0 ) {
         if( !bps.empty() ) {
@@ -257,48 +302,21 @@ void bionic_operation_activity_actor::do_turn( player_activity &act, Character &
                                                body_part_name_accusative( bp ) );
                 }
             }
-        } else {
-            if( calendar::once_every( message_freq ) && u_see && autodoc ) {
-                who.add_msg_player_or_npc( m_info,
-                                           _( "The Autodoc is stitching you back up." ),
-                                           _( "The Autodoc is stitching <npcname> back up." ) );
-            }
+        } else if( calendar::once_every( message_freq ) && u_see && autodoc ) {
+            who.add_msg_player_or_npc( m_info,
+                                       _( "The Autodoc is stitching you back up." ),
+                                       _( "The Autodoc is stitching <npcname> back up." ) );
         }
-    } else {
-        if( calendar::once_every( message_freq ) && u_see && autodoc ) {
-            who.add_msg_player_or_npc( m_bad,
-                                       _( "The Autodoc is moving erratically through the rest of its program, not actually stitching your wounds." ),
-                                       _( "The Autodoc is moving erratically through the rest of its program, not actually stitching <npcname>'s wounds." ) );
-        }
+    } else if( calendar::once_every( message_freq ) && u_see && autodoc ) {
+        who.add_msg_player_or_npc( m_bad,
+                                   _( "The Autodoc is moving erratically through the rest of its program, not actually stitching your wounds." ),
+                                   _( "The Autodoc is moving erratically through the rest of its program, not actually stitching <npcname>'s wounds." ) );
     }
 
-    if( !activity_is_expected() ) {
+    if( !guard.is_expected() ) {
         return;
     }
-    // Makes sure NPC is still under anesthesia
-    if( who.has_effect( effect_narcosis ) ) {
-        const time_duration remaining_time = who.get_effect_dur( effect_narcosis );
-        if( remaining_time < time_left ) {
-            const time_duration top_off_time = time_left - remaining_time;
-            who.add_effect( effect_narcosis, top_off_time );
-            if( !activity_is_expected() ) {
-                return;
-            }
-            who.add_effect( effect_sleep, top_off_time );
-            if( !activity_is_expected() ) {
-                return;
-            }
-        }
-    } else {
-        who.add_effect( effect_narcosis, time_left );
-        if( !activity_is_expected() ) {
-            return;
-        }
-        who.add_effect( effect_sleep, time_left );
-        if( !activity_is_expected() ) {
-            return;
-        }
-    }
+    maintain_operation_anesthesia( guard, who, time_left );
 }
 
 void bionic_operation_activity_actor::finish( player_activity &act, Character &who )

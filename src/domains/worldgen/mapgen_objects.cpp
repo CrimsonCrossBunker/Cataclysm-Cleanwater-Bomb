@@ -236,293 +236,252 @@ mapgen_phase jmapgen_setmap::phase() const
     return mapgen_phase::default_;
 }
 
+namespace
+{
+
+int offset_coord( const jmapgen_int &v, int off )
+{
+    return v.get() + off;
+}
+
+void apply_setmap_burn( map &m, const tripoint_bub_ms &target_pos )
+{
+    const furn_str_id &furn = m.furn( target_pos ).id();
+    const ter_str_id &ter = m.ter( target_pos ).id();
+    if( ter_furn_has_flag( *ter, *furn, ter_furn_flag::TFLAG_FLAMMABLE ) ||
+        ter_furn_has_flag( *ter, *furn, ter_furn_flag::TFLAG_FLAMMABLE_HARD ) ) {
+        while( ccb::domains::maps::is_bashable( m, target_pos ) ) {
+            ccb::domains::maps::bash( m, target_pos, 9999, true );
+        }
+        if( one_in( 5 ) && !ter->has_flag( ter_furn_flag::TFLAG_LIQUID ) ) {
+            m.spawn_item( target_pos, itype_ash, 1, rng( 1, 10 ) );
+        }
+    } else if( ter_furn_has_flag( *ter, *furn, ter_furn_flag::TFLAG_FLAMMABLE_ASH ) ) {
+        while( ccb::domains::maps::is_bashable( m, target_pos ) ) {
+            ccb::domains::maps::bash( m, target_pos, 9999, true );
+        }
+        if( !ccb::domains::maps::is_open_air( m, target_pos ) ) {
+            m.furn_set( target_pos, furn_f_ash );
+            if( !ter->has_flag( ter_furn_flag::TFLAG_LIQUID ) ) {
+                m.spawn_item( target_pos, itype_ash, 1, rng( 10, 1000 ) );
+            }
+        }
+    }
+    while( ccb::domains::maps::flammable_items_at( m, target_pos ) ) {
+        map_stack stack = m.i_at( target_pos );
+        for( auto it = stack.begin(); it != stack.end(); ) {
+            if( ccb::domains::items::flammable( *it ) ) {
+                ccb::domains::maps::create_burnproducts( m, target_pos, *it, it->weight() );
+                it = stack.erase( it );
+            } else {
+                ++it;
+            }
+        }
+    }
+}
+
+bool apply_setmap_point_op( const jmapgen_setmap &self, const mapgendata &dat, map &m,
+                            const tripoint_bub_ms &target_pos )
+{
+    switch( self.op ) {
+        case JMAPGEN_SETMAP_TER:
+            m.ter_set( target_pos, ter_id( self.val.get() ),
+                       dat.has_flag( jmapgen_flags::avoid_creatures ) );
+            return true;
+        case JMAPGEN_SETMAP_FURN:
+            m.furn_set( target_pos, furn_id( self.val.get() ),
+                        dat.has_flag( jmapgen_flags::avoid_creatures ) );
+            return true;
+        case JMAPGEN_SETMAP_TRAP:
+            mtrap_set( &m, target_pos, trap_id( self.val.get() ),
+                       dat.has_flag( jmapgen_flags::avoid_creatures ) );
+            return true;
+        case JMAPGEN_SETMAP_RADIATION:
+            ccb::domains::maps::set_radiation( m, target_pos, self.val.get() );
+            return true;
+        case JMAPGEN_SETMAP_TRAP_REMOVE:
+            mremove_trap( &m, target_pos, trap_id( self.val.get() ).id() );
+            return true;
+        case JMAPGEN_SETMAP_CREATURE_REMOVE:
+            ccb::domains::maps::kill_creature( m, target_pos, true );
+            return true;
+        case JMAPGEN_SETMAP_CREATURE_KILL:
+            ccb::domains::maps::kill_creature( m, target_pos, false );
+            return true;
+        case JMAPGEN_SETMAP_ITEM_REMOVE:
+            m.i_clear( target_pos );
+            return true;
+        case JMAPGEN_SETMAP_FIELD_REMOVE:
+            mremove_fields( &m, target_pos );
+            return true;
+        case JMAPGEN_SETMAP_BASH:
+            ccb::domains::maps::bash( m, target_pos, 9999, true );
+            return true;
+        case JMAPGEN_SETMAP_BURN:
+            apply_setmap_burn( m, target_pos );
+            return true;
+        case JMAPGEN_SETMAP_VARIABLE:
+            ccb::internal::mapgen_split::queued_points[self.string_val] = m.get_abs( target_pos );
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool apply_setmap_line_op( const jmapgen_setmap &self, const mapgendata &dat, map &m,
+                           const tripoint_rel_ms &offset, int z_level )
+{
+    const auto line_pts = [&]() {
+        const point_bub_ms p1( offset_coord( self.x, offset.x() ), offset_coord( self.y, offset.y() ) );
+        const point_bub_ms p2( offset_coord( self.x2, offset.x() ), offset_coord( self.y2, offset.y() ) );
+        return line_to( p1, p2, 0 );
+    };
+
+    switch( self.op ) {
+        case JMAPGEN_SETMAP_LINE_TER:
+            ccb::domains::maps::draw_line_ter( m, ter_id( self.val.get() ),
+                                               point_bub_ms( offset_coord( self.x, offset.x() ), offset_coord( self.y, offset.y() ) ),
+                                               point_bub_ms( offset_coord( self.x2, offset.x() ), offset_coord( self.y2, offset.y() ) ),
+                                               z_level, dat.has_flag( jmapgen_flags::avoid_creatures ) );
+            return true;
+        case JMAPGEN_SETMAP_LINE_FURN:
+            ccb::domains::maps::draw_line_furn( m, furn_id( self.val.get() ),
+                                                point_bub_ms( offset_coord( self.x, offset.x() ), offset_coord( self.y, offset.y() ) ),
+                                                point_bub_ms( offset_coord( self.x2, offset.x() ), offset_coord( self.y2, offset.y() ) ),
+                                                z_level, dat.has_flag( jmapgen_flags::avoid_creatures ) );
+            return true;
+        case JMAPGEN_SETMAP_LINE_TRAP:
+            for( const point_bub_ms &pt : line_pts() ) {
+                mtrap_set( &m, tripoint_bub_ms( pt.x(), pt.y(), z_level ), trap_id( self.val.get() ),
+                           dat.has_flag( jmapgen_flags::avoid_creatures ) );
+            }
+            return true;
+        case JMAPGEN_SETMAP_LINE_TRAP_REMOVE:
+            for( const point_bub_ms &pt : line_pts() ) {
+                mremove_trap( &m, tripoint_bub_ms( pt.x(), pt.y(), z_level ), trap_id( self.val.get() ).id() );
+            }
+            return true;
+        case JMAPGEN_SETMAP_LINE_CREATURE_REMOVE:
+            for( const point_bub_ms &pt : line_pts() ) {
+                ccb::domains::maps::kill_creature( m, tripoint_bub_ms( pt.x(), pt.y(), z_level ), true );
+            }
+            return true;
+        case JMAPGEN_SETMAP_LINE_CREATURE_KILL:
+            for( const point_bub_ms &pt : line_pts() ) {
+                ccb::domains::maps::kill_creature( m, tripoint_bub_ms( pt.x(), pt.y(), z_level ), false );
+            }
+            return true;
+        case JMAPGEN_SETMAP_LINE_ITEM_REMOVE:
+            for( const point_bub_ms &pt : line_pts() ) {
+                m.i_clear( tripoint_bub_ms( pt.x(), pt.y(), z_level ) );
+            }
+            return true;
+        case JMAPGEN_SETMAP_LINE_FIELD_REMOVE:
+            for( const point_bub_ms &pt : line_pts() ) {
+                mremove_fields( &m, tripoint_bub_ms( pt.x(), pt.y(), z_level ) );
+            }
+            return true;
+        case JMAPGEN_SETMAP_LINE_RADIATION:
+            for( const point_bub_ms &pt : line_pts() ) {
+                ccb::domains::maps::set_radiation( m, tripoint_bub_ms( pt.x(), pt.y(), z_level ),
+                                                   static_cast<int>( self.val.get() ) );
+            }
+            return true;
+        default:
+            return false;
+    }
+}
+
+void apply_setmap_square_op( const jmapgen_setmap &self, const mapgendata &dat, map &m,
+                             const tripoint_rel_ms &offset, int z_level )
+{
+    const auto for_square = [&]( const auto & fn ) {
+        const point_rel_ms c( offset_coord( self.x, offset.x() ), offset_coord( self.y, offset.y() ) );
+        const int cx2 = offset_coord( self.x2, offset.x() );
+        const int cy2 = offset_coord( self.y2, offset.y() );
+        for( int tx = c.x(); tx <= cx2; tx++ ) {
+            for( int ty = c.y(); ty <= cy2; ty++ ) {
+                fn( tripoint_bub_ms( tx, ty, z_level ) );
+            }
+        }
+    };
+
+    switch( self.op ) {
+        case JMAPGEN_SETMAP_SQUARE_TER:
+            ccb::domains::maps::draw_square_ter( m, ter_id( self.val.get() ),
+                                                 point_bub_ms( offset_coord( self.x, offset.x() ), offset_coord( self.y, offset.y() ) ),
+                                                 point_bub_ms( offset_coord( self.x2, offset.x() ), offset_coord( self.y2, offset.y() ) ),
+                                                 z_level, dat.has_flag( jmapgen_flags::avoid_creatures ) );
+            break;
+        case JMAPGEN_SETMAP_SQUARE_FURN:
+            ccb::domains::maps::draw_square_furn( m, furn_id( self.val.get() ),
+                                                  point_bub_ms( offset_coord( self.x, offset.x() ), offset_coord( self.y, offset.y() ) ),
+                                                  point_bub_ms( offset_coord( self.x2, offset.x() ), offset_coord( self.y2, offset.y() ) ),
+                                                  z_level, dat.has_flag( jmapgen_flags::avoid_creatures ) );
+            break;
+        case JMAPGEN_SETMAP_SQUARE_TRAP:
+            for_square( [&]( const tripoint_bub_ms & pt ) {
+                mtrap_set( &m, pt, trap_id( self.val.get() ),
+                           dat.has_flag( jmapgen_flags::avoid_creatures ) );
+            } );
+            break;
+        case JMAPGEN_SETMAP_SQUARE_TRAP_REMOVE:
+            for_square( [&]( const tripoint_bub_ms & pt ) {
+                mremove_trap( &m, pt, trap_id( self.val.get() ).id() );
+            } );
+            break;
+        case JMAPGEN_SETMAP_SQUARE_CREATURE_REMOVE:
+            for_square( [&]( const tripoint_bub_ms & pt ) {
+                ccb::domains::maps::kill_creature( m, pt, true );
+            } );
+            break;
+        case JMAPGEN_SETMAP_SQUARE_CREATURE_KILL:
+            for_square( [&]( const tripoint_bub_ms & pt ) {
+                ccb::domains::maps::kill_creature( m, pt, false );
+            } );
+            break;
+        case JMAPGEN_SETMAP_SQUARE_ITEM_REMOVE:
+            for_square( [&]( const tripoint_bub_ms & pt ) {
+                m.i_clear( pt );
+            } );
+            break;
+        case JMAPGEN_SETMAP_SQUARE_FIELD_REMOVE:
+            for_square( [&]( const tripoint_bub_ms & pt ) {
+                mremove_fields( &m, pt );
+            } );
+            break;
+        case JMAPGEN_SETMAP_SQUARE_RADIATION:
+            for_square( [&]( const tripoint_bub_ms & pt ) {
+                ccb::domains::maps::set_radiation( m, pt, static_cast<int>( self.val.get() ) );
+            } );
+            break;
+        default:
+            break;
+    }
+}
+
+} // namespace
+
 bool jmapgen_setmap::apply( const mapgendata &dat, const tripoint_rel_ms &offset ) const
 {
     if( chance != 1 && !one_in( chance ) ) {
         return true;
     }
 
-    static const auto get = []( const jmapgen_int & v, int offset ) {
-        return v.get() + offset;
-    };
-    const auto x_get = [this, &offset]() {
-        return get( x, offset.x() );
-    };
-    const auto y_get = [this, &offset]() {
-        return get( y, offset.y() );
-    };
-    const auto z_get = [this, &offset]() {
-        return get( z, offset.z() );
-    };
-    const auto x2_get = [this, &offset]() {
-        return get( x2, offset.x() );
-    };
-    const auto y2_get = [this, &offset]() {
-        return get( y2, offset.y() );
-    };
-
     map &m = dat.m;
     const int trepeat = repeat.get();
-    const tripoint_bub_ms target_pos( x_get(), y_get(), dat.zlevel() + z_get() );
-    const int z_level = dat.zlevel() + z_get();
+    const tripoint_bub_ms target_pos( offset_coord( x, offset.x() ), offset_coord( y, offset.y() ),
+                                      dat.zlevel() + offset_coord( z, offset.z() ) );
+    const int z_level = dat.zlevel() + offset_coord( z, offset.z() );
 
     for( int i = 0; i < trepeat; i++ ) {
-        switch( op ) {
-            case JMAPGEN_SETMAP_TER: {
-                m.ter_set( target_pos, ter_id( val.get() ),
-                           dat.has_flag( jmapgen_flags::avoid_creatures ) );
-            }
-            break;
-            case JMAPGEN_SETMAP_FURN: {
-                m.furn_set( target_pos, furn_id( val.get() ),
-                            dat.has_flag( jmapgen_flags::avoid_creatures ) );
-            }
-            break;
-            case JMAPGEN_SETMAP_TRAP: {
-                mtrap_set( &m, target_pos, trap_id( val.get() ),
-                           dat.has_flag( jmapgen_flags::avoid_creatures ) );
-            }
-            break;
-            case JMAPGEN_SETMAP_RADIATION: {
-                ccb::domains::maps::set_radiation( m,  target_pos, val.get() );
-            }
-            break;
-            case JMAPGEN_SETMAP_TRAP_REMOVE: {
-                mremove_trap( &m, target_pos, trap_id( val.get() ).id() );
-            }
-            break;
-            case JMAPGEN_SETMAP_CREATURE_REMOVE: {
-                ccb::domains::maps::kill_creature( m,  target_pos, true );
-                break;
-            }
-            case JMAPGEN_SETMAP_CREATURE_KILL: {
-                ccb::domains::maps::kill_creature( m,  target_pos, false );
-            }
-            break;
-            case JMAPGEN_SETMAP_ITEM_REMOVE: {
-                m.i_clear( target_pos );
-            }
-            break;
-            case JMAPGEN_SETMAP_FIELD_REMOVE: {
-                mremove_fields( &m, target_pos );
-            }
-            break;
-            case JMAPGEN_SETMAP_BASH: {
-                ccb::domains::maps::bash( m,  target_pos, 9999, true );
-                break;
-            }
-            case JMAPGEN_SETMAP_BURN: {
-                const furn_str_id &furn = m.furn( target_pos ).id();
-                const ter_str_id &ter = m.ter( target_pos ).id();
-                if( ter_furn_has_flag( *ter, *furn, ter_furn_flag::TFLAG_FLAMMABLE ) ||
-                    ter_furn_has_flag( *ter, *furn, ter_furn_flag::TFLAG_FLAMMABLE_HARD ) ) {
-                    while( ccb::domains::maps::is_bashable( m,  target_pos ) ) {
-                        ccb::domains::maps::bash( m,  target_pos, 9999, true );
-                    }
-                    if( one_in( 5 ) && !ter->has_flag( ter_furn_flag::TFLAG_LIQUID ) ) {
-                        m.spawn_item( target_pos, itype_ash, 1, rng( 1, 10 ) );
-                    }
-                } else if( ter_furn_has_flag( *ter, *furn, ter_furn_flag::TFLAG_FLAMMABLE_ASH ) ) {
-                    while( ccb::domains::maps::is_bashable( m,  target_pos ) ) {
-                        ccb::domains::maps::bash( m,  target_pos, 9999, true );
-                    }
-                    if( !ccb::domains::maps::is_open_air( m,  target_pos ) ) {
-                        m.furn_set( target_pos, furn_f_ash );
-                        if( !ter->has_flag( ter_furn_flag::TFLAG_LIQUID ) ) {
-                            m.spawn_item( target_pos, itype_ash, 1, rng( 10, 1000 ) );
-                        }
-                    }
-                }
-                while( ccb::domains::maps::flammable_items_at( m,  target_pos ) ) {
-                    map_stack stack = m.i_at( target_pos );
-                    for( auto it = stack.begin(); it != stack.end(); ) {
-                        if( ccb::domains::items::flammable( *(it) ) ) {
-                            ccb::domains::maps::create_burnproducts( m,  target_pos, *it, it->weight() );
-                            it = stack.erase( it );
-                        } else {
-                            ++it;
-                        }
-                    }
-                }
-            }
-            break;
-            case JMAPGEN_SETMAP_VARIABLE: {
-                ccb::internal::mapgen_split::queued_points[string_val] = m.get_abs( target_pos );
-            }
-            break;
-            case JMAPGEN_SETMAP_LINE_TER: {
-                ccb::domains::maps::draw_line_ter( m,  ter_id( val.get() ), point_bub_ms( x_get(), y_get() ), point_bub_ms( x2_get(),
-                        y2_get() ),
-                                 z_level,
-                                 dat.has_flag( jmapgen_flags::avoid_creatures ) );
-            }
-            break;
-            case JMAPGEN_SETMAP_LINE_FURN: {
-                ccb::domains::maps::draw_line_furn( m,  furn_id( val.get() ), point_bub_ms( x_get(), y_get() ), point_bub_ms( x2_get(),
-                        y2_get() ),
-                                  z_level,
-                                  dat.has_flag( jmapgen_flags::avoid_creatures ) );
-            }
-            break;
-            case JMAPGEN_SETMAP_LINE_TRAP: {
-                const std::vector<point_bub_ms> line = line_to( point_bub_ms( x_get(), y_get() ),
-                    point_bub_ms( x2_get(), y2_get() ),
-                    0 );
-                for( const point_bub_ms &pt : line ) {
-                    mtrap_set( &m, tripoint_bub_ms( pt.x(), pt.y(), z_level ), trap_id( val.get() ),
-                               dat.has_flag( jmapgen_flags::avoid_creatures ) );
-                }
-            }
-            break;
-            case JMAPGEN_SETMAP_LINE_TRAP_REMOVE: {
-                const std::vector<point_bub_ms> line = line_to( point_bub_ms( x_get(), y_get() ),
-                    point_bub_ms( x2_get(), y2_get() ),
-                    0 );
-                for( const point_bub_ms &pt : line ) {
-                    mremove_trap( &m, tripoint_bub_ms( pt.x(), pt.y(), z_level ), trap_id( val.get() ).id() );
-                }
-            }
-            break;
-            case JMAPGEN_SETMAP_LINE_CREATURE_REMOVE: {
-                const std::vector<point_bub_ms> line = line_to( point_bub_ms( x_get(), y_get() ),
-                    point_bub_ms( x2_get(), y2_get() ),
-                    0 );
-                for( const point_bub_ms &pt : line ) {
-                    ccb::domains::maps::kill_creature( m,  tripoint_bub_ms( pt.x(), pt.y(), z_level ), true );
-                }
-            }
-            break;
-            case JMAPGEN_SETMAP_LINE_CREATURE_KILL: {
-                const std::vector<point_bub_ms> line = line_to( point_bub_ms( x_get(), y_get() ),
-                    point_bub_ms( x2_get(), y2_get() ), 0 );
-                for( const point_bub_ms &pt : line ) {
-                    ccb::domains::maps::kill_creature( m,  tripoint_bub_ms( pt.x(), pt.y(), z_level ), false );
-                }
-            }
-            break;
-            case JMAPGEN_SETMAP_LINE_ITEM_REMOVE: {
-                const std::vector<point_bub_ms> line = line_to( point_bub_ms( x_get(), y_get() ),
-                    point_bub_ms( x2_get(), y2_get() ),
-                    0 );
-                for( const point_bub_ms &pt : line ) {
-                    m.i_clear( tripoint_bub_ms( pt.x(), pt.y(), z_level ) );
-                }
-            }
-            break;
-            case JMAPGEN_SETMAP_LINE_FIELD_REMOVE: {
-                const std::vector<point_bub_ms> line = line_to( point_bub_ms( x_get(), y_get() ),
-                    point_bub_ms( x2_get(), y2_get() ),
-                    0 );
-                for( const point_bub_ms &pt : line ) {
-                    mremove_fields( &m, tripoint_bub_ms( pt.x(), pt.y(), z_level ) );
-                }
-            }
-            break;
-            case JMAPGEN_SETMAP_LINE_RADIATION: {
-                const std::vector<point_bub_ms> line = line_to( point_bub_ms( x_get(), y_get() ),
-                    point_bub_ms( x2_get(), y2_get() ),
-                    0 );
-                for( const point_bub_ms &pt : line ) {
-                    ccb::domains::maps::set_radiation( m,  tripoint_bub_ms( pt.x(), pt.y(), z_level ), static_cast<int>( val.get() ) );
-                }
-            }
-            break;
-            case JMAPGEN_SETMAP_SQUARE_TER: {
-                ccb::domains::maps::draw_square_ter( m,  ter_id( val.get() ), point_bub_ms( x_get(), y_get() ), point_bub_ms( x2_get(),
-                        y2_get() ),
-                                   z_level,
-                                   dat.has_flag( jmapgen_flags::avoid_creatures ) );
-            }
-            break;
-            case JMAPGEN_SETMAP_SQUARE_FURN: {
-                ccb::domains::maps::draw_square_furn( m,  furn_id( val.get() ), point_bub_ms( x_get(), y_get() ), point_bub_ms( x2_get(),
-                        y2_get() ),
-                                    z_level,
-                                    dat.has_flag( jmapgen_flags::avoid_creatures ) );
-            }
-            break;
-            case JMAPGEN_SETMAP_SQUARE_TRAP: {
-                const point_rel_ms c( x_get(), y_get() );
-                const int cx2 = x2_get();
-                const int cy2 = y2_get();
-                for( int tx = c.x(); tx <= cx2; tx++ ) {
-                    for( int ty = c.y(); ty <= cy2; ty++ ) {
-                        mtrap_set( &m, tripoint_bub_ms( tx, ty, z_level ), trap_id( val.get() ),
-                                   dat.has_flag( jmapgen_flags::avoid_creatures ) );
-                    }
-                }
-            }
-            break;
-            case JMAPGEN_SETMAP_SQUARE_TRAP_REMOVE: {
-                const point_rel_ms c( x_get(), y_get() );
-                const int cx2 = x2_get();
-                const int cy2 = y2_get();
-                for( int tx = c.x(); tx <= cx2; tx++ ) {
-                    for( int ty = c.y(); ty <= cy2; ty++ ) {
-                        mremove_trap( &m, tripoint_bub_ms( tx, ty, z_level ), trap_id( val.get() ).id() );
-                    }
-                }
-            }
-            break;
-            case JMAPGEN_SETMAP_SQUARE_CREATURE_REMOVE: {
-                const point_rel_ms c( x_get(), y_get() );
-                const int cx2 = x2_get();
-                const int cy2 = y2_get();
-                for( int tx = c.x(); tx <= cx2; tx++ ) {
-                    for( int ty = c.y(); ty <= cy2; ty++ ) {
-                        ccb::domains::maps::kill_creature( m,  tripoint_bub_ms( tx, ty, z_level ), true );
-                    }
-                }
-            }
-            break;
-            case JMAPGEN_SETMAP_SQUARE_CREATURE_KILL: {
-                const point_rel_ms c( x_get(), y_get() );
-                const int cx2 = x2_get();
-                const int cy2 = y2_get();
-                for( int tx = c.x(); tx <= cx2; tx++ ) {
-                    for( int ty = c.y(); ty <= cy2; ty++ ) {
-                        ccb::domains::maps::kill_creature( m,  tripoint_bub_ms( tx, ty, z_level ), false );
-                    }
-                }
-            }
-            break;
-            case JMAPGEN_SETMAP_SQUARE_ITEM_REMOVE: {
-                const point_rel_ms c( x_get(), y_get() );
-                const int cx2 = x2_get();
-                const int cy2 = y2_get();
-                for( int tx = c.x(); tx <= cx2; tx++ ) {
-                    for( int ty = c.y(); ty <= cy2; ty++ ) {
-                        m.i_clear( tripoint_bub_ms( tx, ty, z_level ) );
-                    }
-                }
-            }
-            break;
-            case JMAPGEN_SETMAP_SQUARE_FIELD_REMOVE: {
-                const point_rel_ms c( x_get(), y_get() );
-                const int cx2 = x2_get();
-                const int cy2 = y2_get();
-                for( int tx = c.x(); tx <= cx2; tx++ ) {
-                    for( int ty = c.y(); ty <= cy2; ty++ ) {
-                        mremove_fields( &m, tripoint_bub_ms( tx, ty, z_level ) );
-                    }
-                }
-            }
-            break;
-            case JMAPGEN_SETMAP_SQUARE_RADIATION: {
-                const point_rel_ms c2( x_get(), y_get() );
-                const int cx2 = x2_get();
-                const int cy2 = y2_get();
-                for( int tx = c2.x(); tx <= cx2; tx++ ) {
-                    for( int ty = c2.y(); ty <= cy2; ty++ ) {
-                        ccb::domains::maps::set_radiation( m,  tripoint_bub_ms( tx, ty, z_level ), static_cast<int>( val.get() ) );
-                    }
-                }
-            }
-            break;
-
-            default:
-                break;
+        if( apply_setmap_point_op( *this, dat, m, target_pos ) ) {
+            continue;
         }
+        if( apply_setmap_line_op( *this, dat, m, offset, z_level ) ) {
+            continue;
+        }
+        apply_setmap_square_op( *this, dat, m, offset, z_level );
     }
     return true;
 }

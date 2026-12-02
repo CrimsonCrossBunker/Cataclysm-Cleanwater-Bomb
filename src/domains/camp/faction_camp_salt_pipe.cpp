@@ -274,35 +274,18 @@ bool basecamp::common_salt_water_pipe_construction(
     return !comp.empty();
 }
 
-void basecamp::start_salt_water_pipe( const mission_id &miss_id )
+namespace
 {
-    const point_rel_omt dir = miss_id.dir.value();  //  Will always have a value
-    const recipe &making = recipe_id( miss_id.parameters ).obj();
-    point_rel_omt connection_dir = connection_direction_of( dir, making );
 
-    if( connection_dir.is_invalid() ) {
-        return;
-    }
-
-    expansion_salt_water_pipe *pipe = nullptr;
-
-    for( expansion_salt_water_pipe *element : salt_water_pipes ) {
-        if( element->expansion == dir ) {
-            if( element->segments[0].finished ) {
-                debugmsg( "Trying to start construction of a salt water pipe that's already been constructed" );
-            }
-            //  Assume we've started the construction but it has been cancelled.
-            return;
-        }
-    }
-
-    pipe = new expansion_salt_water_pipe;
-    pipe->expansion = dir;
-    pipe->connection_direction = connection_dir;
+void populate_salt_pipe_path_map(
+    PathMap &path_map, const tripoint_abs_omt &omt_pos,
+    const point_rel_omt &dir, const point_rel_omt &connection_dir )
+{
     const oter_type_str_id &allowed_start_location = oter_type_forest_water;
-    const std::unordered_set<oter_type_str_id> allowed_locations = { oter_type_forest, oter_type_forest_thick, oter_type_forest_trail, oter_type_field, oter_type_road };
-    PathMap path_map;
-
+    const std::unordered_set<oter_type_str_id> allowed_locations = {
+        oter_type_forest, oter_type_forest_thick, oter_type_forest_trail,
+        oter_type_field, oter_type_road
+    };
     for( int i = -max_salt_water_pipe_distance; i <= max_salt_water_pipe_distance; i++ ) {
         for( int k = -max_salt_water_pipe_distance; k <= max_salt_water_pipe_distance; k++ ) {
             tripoint_abs_omt tile = tripoint_abs_omt( omt_pos.x() + dir.x() + connection_dir.x() + i,
@@ -315,13 +298,129 @@ void basecamp::start_salt_water_pipe( const mission_id &miss_id )
             } else {
                 path_map[max_salt_water_pipe_distance + i][max_salt_water_pipe_distance + k] = salt_pipe_illegal;
             }
-            //  if this is an expansion tile, forbid it. Only allocated ones have their type changed.
+            // if this is an expansion tile, forbid it. Only allocated ones have their type changed.
             if( i >= -dir.x() - connection_dir.x() - 1 && i <= -dir.x() - connection_dir.x() + 1 &&
                 k >= -dir.y() - connection_dir.y() - 1 && k <= -dir.y() - connection_dir.y() + 1 ) {
                 path_map[max_salt_water_pipe_distance + i][max_salt_water_pipe_distance + k] = salt_pipe_illegal;
             }
         }
     }
+}
+
+bool find_salt_pipe_destination( PathMap &path_map, point_rel_omt &destination )
+{
+    double destination_cost = -10000.0;
+    bool path_found = false;
+    if( path_map[max_salt_water_pipe_distance][max_salt_water_pipe_distance] ==
+        salt_pipe_swamp ) { // The connection_dir tile is a swamp tile
+        destination = point_rel_omt::zero;
+        return true;
+    }
+    path_map[max_salt_water_pipe_distance][max_salt_water_pipe_distance] =
+        1.0; // Always an orthogonal connection to the connection tile.
+    for( int distance = 1; distance <= max_salt_water_pipe_length; distance++ ) {
+        int dist = distance > max_salt_water_pipe_distance ? max_salt_water_pipe_distance : distance;
+        for( int i = -dist; i <= dist; i++ ) { // No path that can be extended can reach further than dist.
+            for( int k = -dist; k <= dist; k++ ) {
+                if( path_map[max_salt_water_pipe_distance + i][max_salt_water_pipe_distance + k] > 0.0 ) {
+                    point_rel_omt temp = check_salt_pipe_neighbors( path_map, { i, k } );
+                    if( !temp.is_invalid() ) {
+                        const double cand_cost =
+                            path_map[max_salt_water_pipe_distance + temp.x()][max_salt_water_pipe_distance + temp.y()];
+                        if( cand_cost > destination_cost ) {
+                            destination_cost = cand_cost;
+                            destination = temp;
+                            path_found = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    return path_found;
+}
+
+void trace_salt_pipe_segments(
+    PathMap &path_map, const tripoint_abs_omt &omt_pos, const point_rel_omt &dir,
+    const point_rel_omt &connection_dir, point_rel_omt destination,
+    expansion_salt_water_pipe &pipe )
+{
+    point_rel_omt candidate;
+    // Flip the sign of the starting swamp tile to fit the logic expecting positive values
+    // rather than check that it isn't the first one every time.
+    path_map[max_salt_water_pipe_distance + destination.x()][max_salt_water_pipe_distance +
+            destination.y()] =
+                -path_map[max_salt_water_pipe_distance + destination.x()][max_salt_water_pipe_distance +
+                        destination.y()];
+
+    while( destination != point_rel_omt::zero ) {
+        pipe.segments.push_back( {
+            tripoint_abs_omt( omt_pos.x() + dir.x() + connection_dir.x() + destination.x(),
+                              omt_pos.y() + dir.y() + connection_dir.y() + destination.y(),
+                              omt_pos.z() ),
+            false, false
+        } );
+        bool step_found = false;
+        for( int i = -1; i <= 1; i++ ) {
+            for( int k = -1; k <= 1; k++ ) {
+                if( destination.x() + i > -max_salt_water_pipe_distance &&
+                    destination.x() + i < max_salt_water_pipe_distance &&
+                    destination.y() + k > -max_salt_water_pipe_distance &&
+                    destination.y() + k < max_salt_water_pipe_distance ) {
+                    const double neighbor_val =
+                        path_map[max_salt_water_pipe_distance + destination.x() + i][max_salt_water_pipe_distance +
+                                destination.y() + k];
+                    const double dest_val =
+                        path_map[max_salt_water_pipe_distance + destination.x()][max_salt_water_pipe_distance +
+                                destination.y()];
+                    if( neighbor_val > 0.0 && neighbor_val < dest_val ) {
+                        if( step_found ) {
+                            if( path_map[max_salt_water_pipe_distance + candidate.x()][max_salt_water_pipe_distance +
+                                    candidate.y()] > neighbor_val ) {
+                                candidate = destination + point( i, k );
+                            }
+                        } else {
+                            candidate = destination + point( i, k );
+                            step_found = true;
+                        }
+                    }
+                }
+            }
+        }
+        destination = candidate;
+    }
+
+    pipe.segments.push_back( {
+        tripoint_abs_omt( omt_pos.x() + dir.x() + connection_dir.x(),
+                          omt_pos.y() + dir.y() + connection_dir.y(), omt_pos.z() ),
+        false, false
+    } );
+}
+
+} // namespace
+
+void basecamp::start_salt_water_pipe( const mission_id &miss_id )
+{
+    const point_rel_omt dir = miss_id.dir.value(); // Will always have a value
+    const recipe &making = recipe_id( miss_id.parameters ).obj();
+    point_rel_omt connection_dir = connection_direction_of( dir, making );
+
+    if( connection_dir.is_invalid() ) {
+        return;
+    }
+
+    for( expansion_salt_water_pipe *element : salt_water_pipes ) {
+        if( element->expansion == dir ) {
+            if( element->segments[0].finished ) {
+                debugmsg( "Trying to start construction of a salt water pipe that's already been constructed" );
+            }
+            // Assume we've started the construction but it has been cancelled.
+            return;
+        }
+    }
+
+    PathMap path_map;
+    populate_salt_pipe_path_map( path_map, omt_pos, dir, connection_dir );
 
     if( path_map[max_salt_water_pipe_distance][max_salt_water_pipe_distance] == salt_pipe_illegal ) {
         auto e = expansions.find( dir );
@@ -337,40 +436,7 @@ void basecamp::start_salt_water_pipe( const mission_id &miss_id )
     }
 
     point_rel_omt destination;
-    double destination_cost = -10000.0;
-    bool path_found = false;
-
-    if( path_map[max_salt_water_pipe_distance][max_salt_water_pipe_distance] ==
-        salt_pipe_swamp ) { //  The connection_dir tile is a swamp tile
-        destination = point_rel_omt::zero;
-        path_found = true;
-    } else {
-        path_map[max_salt_water_pipe_distance][max_salt_water_pipe_distance] =
-            1.0;  //  Always an orthogonal connection to the connection tile.
-
-        for( int distance = 1; distance <= max_salt_water_pipe_length; distance++ ) {
-            int dist = distance > max_salt_water_pipe_distance ? max_salt_water_pipe_distance : distance;
-            for( int i = -dist; i <= dist; i++ ) { //  No path that can be extended can reach further than dist.
-                for( int k = -dist; k <= dist; k++ ) {
-                    if( path_map[max_salt_water_pipe_distance + i][max_salt_water_pipe_distance + k] >
-                        0.0 ) { // Tile has been assigned a distance and isn't a swamp
-                        point_rel_omt temp = check_salt_pipe_neighbors( path_map, { i, k } );
-                        if( !temp.is_invalid() ) {
-                            if( path_map[max_salt_water_pipe_distance + temp.x()][max_salt_water_pipe_distance + temp.y()] >
-                                destination_cost ) {
-                                destination_cost = path_map[max_salt_water_pipe_distance + temp.x()][max_salt_water_pipe_distance +
-                                    temp.y()];
-                                destination = temp;
-                                path_found = true;
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if( !path_found ) {
+    if( !find_salt_pipe_destination( path_map, destination ) ) {
         auto e = expansions.find( dir );
         basecamp::update_provides( miss_id.parameters, e->second );
 
@@ -381,57 +447,18 @@ void basecamp::start_salt_water_pipe( const mission_id &miss_id )
                "Supported terrain is forest, field, and road.  This recipe will now be "
                "removed from the set of available recipes and won't show up again." ) );
         return;
-    };
-
-    point_rel_omt candidate;
-    //  Flip the sign of the starting swamp tile to fit the logic expecting positive values rather than check that it isn't the first one every time.
-    path_map[max_salt_water_pipe_distance + destination.x()][max_salt_water_pipe_distance +
-            destination.y()]
-        = -path_map[max_salt_water_pipe_distance + destination.x()][max_salt_water_pipe_distance +
-            destination.y()];
-
-    while( destination != point_rel_omt::zero ) {
-        pipe->segments.push_back( { tripoint_abs_omt( omt_pos.x() + dir.x() + connection_dir.x() + destination.x(), omt_pos.y() + dir.y() + connection_dir.y() + destination.y(), omt_pos.z() ), false, false} );
-        path_found = false;  //  Reuse of existing variable after its original usability has been passed.
-        for( int i = -1; i <= 1; i++ ) {
-            for( int k = -1; k <= 1; k++ ) {
-                if( destination.x() + i > -max_salt_water_pipe_distance &&
-                    destination.x() + i < max_salt_water_pipe_distance &&
-                    destination.y() + k > -max_salt_water_pipe_distance &&
-                    destination.y() + k < max_salt_water_pipe_distance ) {
-                    if( path_map[max_salt_water_pipe_distance + destination.x() + i][max_salt_water_pipe_distance +
-                        destination.y() + k] > 0.0 &&
-                        path_map[max_salt_water_pipe_distance + destination.x() + i][max_salt_water_pipe_distance +
-                            destination.y() + k] < path_map[max_salt_water_pipe_distance +
-                                                            destination.x()][max_salt_water_pipe_distance + destination.y()] ) {
-                        if( path_found ) {
-                            if( path_map [max_salt_water_pipe_distance + candidate.x()][max_salt_water_pipe_distance +
-                                candidate.y()] >
-                                path_map[max_salt_water_pipe_distance + destination.x() + i][max_salt_water_pipe_distance +
-                                    destination.y() + k] ) {
-                                candidate = destination + point( i, k );
-                            }
-                        } else {
-                            candidate = destination +  point( i, k );
-                            path_found = true;
-                        }
-                    }
-                }
-            }
-        }
-        destination = candidate;
     }
 
-    pipe->segments.push_back( { tripoint_abs_omt( omt_pos.x() + dir.x() + connection_dir.x(), omt_pos.y() + dir.y() + connection_dir.y(), omt_pos.z() ), false, false} );
+    expansion_salt_water_pipe *pipe = new expansion_salt_water_pipe;
+    pipe->expansion = dir;
+    pipe->connection_direction = connection_dir;
+    trace_salt_pipe_segments( path_map, omt_pos, dir, connection_dir, destination, *pipe );
 
     if( common_salt_water_pipe_construction( miss_id, pipe, 0 ) ) {
         pipe->segments[0].started = true;
         salt_water_pipes.push_back( pipe );
 
-        //  Provide "salt_water_pipe_*_scheduled" for all the segments needed.
-        //  The guts of basecamp::update_provides modified to feed it generated tokens rather than
-        //  those actually in the recipe, as the tokens needed can't be determined by the recipe.
-        //  Shouldn't need to check that the tokens don't exist previously, so could just set them to 1.
+        // Provide "salt_water_pipe_*_scheduled" for all the segments needed.
         auto e = expansions.find( dir );
         for( size_t i = 1; i < pipe->segments.size(); i++ ) {
             std::string token = salt_water_pipe_string_base;

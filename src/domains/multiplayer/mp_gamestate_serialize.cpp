@@ -79,34 +79,23 @@ namespace cata_mp
 {
 using namespace ccb::internal::mp_split;
 
-std::string serialize_remote_player_state( remote_player_session &recipient,
-        const std::vector<tripoint_abs_ms> &changed_tiles )
+namespace
 {
-    if( !recipient.connected ) {
-        return R"({"type":"state","connected":false})";
+
+void append_tile_delta( std::string &tile_changes, const std::string &delta )
+{
+    if( delta.size() <= 2 ) {
+        return;
     }
-
-    npc *remote = mp_remote_actor( recipient );
-    if( !remote ) {
-        return R"({"type":"state","connected":false})";
+    if( tile_changes == "[]" ) {
+        tile_changes = delta;
+    } else {
+        tile_changes = tile_changes.substr( 0, tile_changes.size() - 1 ) + "," + delta.substr( 1 );
     }
+}
 
-    const swap_map context( remote_actor_map( recipient, *remote ) );
-    tripoint_bub_ms pos_bub = remote->pos_bub();
-    tripoint_abs_ms pos = remote->pos_abs();
-    mp_log( "[cdda-mp] SRP: npc_abs=" + std::to_string( pos.x() ) + "," + std::to_string( pos.y() ) +
-            " bub=" + std::to_string( pos_bub.x() ) + "," + std::to_string( pos_bub.y() ) );
-    const avatar &host = get_avatar();
-    tripoint_abs_ms host_pos = host.pos_abs();
-
-    std::string viewport = build_viewport( recipient, pos_bub );
-    // Broadcast every monster in the reality bubble the client can see (~84-tile
-    // view radius), not just 40 — at 40, host monsters in the 40–84 band weren't
-    // sent (the EXCLUDED-NEAR diag) and the client filled the gap with its own
-    // divergent local-mapgen monsters.  Must match the client's cull radius in
-    // apply_monster_sync.
-    std::string monsters     = build_monster_list( recipient, pos, 84 );
-
+std::string build_removed_monsters_json( remote_player_session &recipient )
+{
     // Death-based monster removal (mirrors removed_vehicles, but glitch-proof).
     // A monster is "removed" only if it had a net id last broadcast and is no
     // longer alive ANYWHERE in the creature tracker (genuinely died / left the
@@ -123,92 +112,80 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
         }
     }
     std::string removed_monsters_json = "[";
-    {
-        bool rmfirst = true;
-        for( const uint32_t old_nid : recipient.replication.server_mon_known_nids ) {
-            if( mon_alive_now.count( old_nid ) ) {
-                continue;
-            }
-            if( !rmfirst ) {
-                removed_monsters_json += ',';
-            }
-            rmfirst = false;
-            removed_monsters_json += std::to_string( old_nid );
-            mp_log( "[cdda-mp] MON-REMOVED: nid=" + std::to_string( old_nid ) +
-                    " (died/left bubble)" );
+    bool rmfirst = true;
+    for( const uint32_t old_nid : recipient.replication.server_mon_known_nids ) {
+        if( mon_alive_now.count( old_nid ) ) {
+            continue;
         }
+        if( !rmfirst ) {
+            removed_monsters_json += ',';
+        }
+        rmfirst = false;
+        removed_monsters_json += std::to_string( old_nid );
+        mp_log( "[cdda-mp] MON-REMOVED: nid=" + std::to_string( old_nid ) +
+                " (died/left bubble)" );
     }
     removed_monsters_json += ']';
     recipient.replication.server_mon_known_nids = std::move( mon_alive_now );
+    return removed_monsters_json;
+}
 
+std::string build_all_tile_changes( remote_player_session &recipient, const tripoint_abs_ms &pos,
+                                    const tripoint_abs_ms &host_pos,
+                                    const std::vector<tripoint_abs_ms> &changed_tiles,
+                                    const peek_authorization *peek )
+{
     // Scan for tile changes around both the remote player AND the host so that
     // doors/terrain the host interacts with also reach the client.
     std::string tile_changes = build_tile_changes( recipient, pos, 20 );
     if( host_pos != pos ) {
-        std::string host_tc = build_tile_changes( recipient, host_pos, 20 );
-        if( host_tc.size() > 2 ) { // not just "[]"
-            if( tile_changes == "[]" ) {
-                tile_changes = host_tc;
-            } else {
-                tile_changes = tile_changes.substr( 0, tile_changes.size() - 1 )
-                               + "," + host_tc.substr( 1 );
-            }
-        }
+        append_tile_delta( tile_changes, build_tile_changes( recipient, host_pos, 20 ) );
     }
 
     // Some owned actions touch a different floor without moving the player.
     // Send only those cells, using the normal per-recipient delta cache.
     for( const auto &changed : changed_tiles ) {
-        const std::string delta = build_tile_changes( recipient, changed, 0 );
-        if( delta.size() > 2 ) {
-            tile_changes = tile_changes == "[]" ? delta :
-                           tile_changes.substr( 0, tile_changes.size() - 1 ) + "," + delta.substr( 1 );
-        }
+        append_tile_delta( tile_changes, build_tile_changes( recipient, changed, 0 ) );
     }
 
-    const auto *peek = active_peek( recipient );
-    const std::string peek_state = peek ? serialize( *peek ) : "null";
     if( peek ) {
         const int bottom = std::max( -OVERMAP_DEPTH, peek->viewpoint.z() - peek->z_range );
         const int top = std::min( OVERMAP_HEIGHT, peek->viewpoint.z() + peek->z_range );
         for( int z = bottom; z <= top; ++z ) {
             const tripoint_abs_ms center( peek->viewpoint.xy(), z );
-            const std::string delta = build_tile_changes( recipient, center, MAX_VIEW_DISTANCE );
-            if( delta.size() > 2 ) {
-                tile_changes = tile_changes == "[]" ? delta :
-                               tile_changes.substr( 0, tile_changes.size() - 1 ) + "," + delta.substr( 1 );
-            }
+            append_tile_delta( tile_changes, build_tile_changes( recipient, center, MAX_VIEW_DISTANCE ) );
         }
     }
+    return tile_changes;
+}
 
-    // Per-bodypart HP for accurate client sidebar display.
+std::string build_bodyparts_json( const Character &who, std::string *out_log )
+{
     std::string bparts_json = "[";
     bool bfirst = true;
-    std::string bp_log;
-    for( const bodypart_id &bp : remote->get_all_body_parts() ) {
+    for( const bodypart_id &bp : who.get_all_body_parts() ) {
         if( !bfirst ) {
             bparts_json += ',';
-            bp_log += ' ';
+            if( out_log ) {
+                *out_log += ' ';
+            }
         }
         bfirst = false;
-        const int hp_cur = remote->get_hp( bp );
-        const int hp_max = remote->get_hp_max( bp );
+        const int hp_cur = who.get_hp( bp );
+        const int hp_max = who.get_hp_max( bp );
         bparts_json += R"({"id":")" + bp.id().str() +
                        R"(","hp":)" + std::to_string( hp_cur ) +
                        ",\"hp_max\":" + std::to_string( hp_max ) + "}";
-        bp_log += bp.id().str() + "=" + std::to_string( hp_cur ) + "/" + std::to_string( hp_max );
-    }
-    bparts_json += "]";
-    // Per-turn body-part HP dump — rarely changes, so log only on change.
-    {
-        if( bp_log != mp_session().presentation.last_bp ) {
-            mp_session().presentation.last_bp = bp_log;
-            mp_log( "[cdda-mp] SRP-BP: " + bp_log );
+        if( out_log ) {
+            *out_log += bp.id().str() + "=" + std::to_string( hp_cur ) + "/" + std::to_string( hp_max );
         }
     }
+    bparts_json += "]";
+    return bparts_json;
+}
 
-    const std::string host_male_str = host.identity().male ? "true" : "false";
-
+std::string build_host_appearance_json( const avatar &host )
+{
     // Build host mutation array — ALL active mutations (cosmetics like skin/hair
     // plus physical mutations like Fangs / Sleek Fur / Spines / Feathered Arms).
     // The earlier appearance-only list omitted physical mutations, so the proxy
@@ -236,6 +213,341 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
         host_appearance_json += '}';
     }
     host_appearance_json += ']';
+    return host_appearance_json;
+}
+
+std::string build_host_worn_json( remote_player_session &recipient, const avatar &host,
+                                  const std::string &host_appearance_json,
+                                  const std::string &host_wielded_type,
+                                  const item_location &host_wielded_loc )
+{
+    // Host worn items — cached; JSON only rebuilt when worn list or appearance changes.
+    std::vector<const item *> host_worn_items;
+    host.inventory_state().worn.inv_dump( host_worn_items );
+
+    std::string host_worn_sig;
+    for( const item *it : host_worn_items ) {
+        host_worn_sig += it->typeId().str();
+        if( ccb::domains::items::has_itype_variant( *( it ) ) ) {
+            host_worn_sig += '[';
+            host_worn_sig += ccb::domains::items::itype_variant( *( it ) ).id;
+            host_worn_sig += ']';
+        }
+        host_worn_sig += ',';
+    }
+    host_worn_sig += '|' + host_appearance_json + '|' + host_wielded_type;
+    if( host_wielded_loc ) {
+        host_worn_sig += ':';
+        host_worn_sig += std::to_string( host_wielded_loc->ammo_remaining() );
+    }
+    host_worn_sig += '|';
+    host_worn_sig += std::to_string( host.weight_carried().value() );
+
+    if( host_worn_sig == recipient.replication.host_worn_sig_cache ) {
+        return recipient.replication.host_worn_json_cache;
+    }
+    recipient.replication.host_worn_sig_cache = host_worn_sig;
+    std::string host_worn_json = "[";
+    bool hwfirst = true;
+    for( const item *it : host_worn_items ) {
+        if( !hwfirst ) {
+            host_worn_json += ',';
+        }
+        hwfirst = false;
+        std::ostringstream woss;
+        {
+            JsonOut wout( woss );
+            it->serialize( wout );
+        }
+        host_worn_json += woss.str();
+    }
+    host_worn_json += "]";
+    recipient.replication.host_worn_json_cache = host_worn_json;
+    mp_log( "[cdda-mp] host_worn changed: [" + host_worn_sig + "]" );
+    return host_worn_json;
+}
+
+std::string serialize_vehicle_parts( remote_player_session &recipient, const vehicle &v,
+                                     uint32_t nid )
+{
+    // Per-part state: open/enabled, HP, and fuel (for tanks/fuel stores).
+    // Sequential index over get_all_parts() — host and client share the same
+    // save so the iteration order is identical on both sides.
+    std::string parts_json = "[";
+    bool psfirst = true;
+    int pidx = 0;
+    std::vector<replicated_vehicle_part_identity> part_identities;
+    for( const vpart_reference &vpr : v.get_all_parts() ) {
+        const vehicle_part &vp = vpr.part();
+        const item &base = vp.get_base();
+        const item *contents = vp.is_tank() && !base.empty() ? &ccb::domains::items::legacy_front( base ) :
+                               nullptr;
+        const int64_t liquid_uid = contents ? contents->uid().get_value() : 0;
+        part_identities.push_back( { base.uid().get_value(), liquid_uid,
+                                     contents && contents->made_of( phase_id::LIQUID ) } );
+        if( !psfirst ) {
+            parts_json += ',';
+        }
+        psfirst = false;
+        parts_json += "{\"i\":" + std::to_string( pidx )
+                      + ",\"open\":" + ( vp.open ? "true" : "false" )
+                      + ",\"enabled\":" + ( vp.enabled ? "true" : "false" )
+                      + ",\"hp\":" + std::to_string( vp.hp() );
+        // Fuel stores: sync current fuel type and amount.
+        if( vp.is_fuel_store( false ) && !vp.ammo_current().is_null() ) {
+            parts_json += R"(,"fuel_type":")" + vp.ammo_current().str()
+                          + R"(","fuel_amt":)" + std::to_string( vp.ammo_remaining() );
+            if( contents ) {
+                parts_json += R"(,"liquid_uid":)" + std::to_string( liquid_uid );
+            }
+        }
+        parts_json += "}";
+        ++pidx;
+    }
+    parts_json += ']';
+
+    auto &previous_parts = recipient.replication.server_veh_parts[nid];
+    if( previous_parts != part_identities ) {
+        recipient.replication.client_known_veh_nids.erase( nid );
+        previous_parts = std::move( part_identities );
+    }
+    return parts_json;
+}
+
+std::string serialize_vehicle_cargo( remote_player_session &recipient, map &vmap, vehicle &v )
+{
+    // Per-cargo-part contents.  Baseline-diff gated so a 100-item trunk
+    // with stable contents costs nothing on the wire — we only emit
+    // parts whose items actually changed since the last broadcast.
+    std::string cargo_json = "[";
+    bool cfirst = true;
+    for( const vpart_reference &vpr : v.get_any_parts( VPFLAG_CARGO ) ) {
+        const tripoint_abs_ms vp_abs = vmap.get_abs( vpr.pos_bub( vmap ) );
+        const int64_t part_uid = vpr.part().get_base().uid().get_value();
+        std::string items_sig = std::to_string( part_uid ) + ':';
+        std::string items_json = "[";
+        bool ifirst = true;
+        for( const item &it : v.get_items( vpr.part() ) ) {
+            const std::string item_json = serialize( it );
+            items_sig += item_json + ',';
+            if( !ifirst ) {
+                items_json += ',';
+            }
+            ifirst = false;
+            items_json += item_json;
+        }
+        items_json += "]";
+        auto &baseline = recipient.replication.host_veh_cargo_baseline[vp_abs];
+        if( baseline == items_sig ) {
+            continue; // no change since last broadcast
+        }
+        baseline = items_sig;
+        mp_log( "[cdda-mp] host veh cargo @ " +
+                std::to_string( vp_abs.x() ) + "," +
+                std::to_string( vp_abs.y() ) + "," +
+                std::to_string( vp_abs.z() ) +
+                " items_sig_len=" + std::to_string( items_sig.size() ) );
+        if( !cfirst ) {
+            cargo_json += ',';
+        }
+        cfirst = false;
+        cargo_json += "{\"x\":" + std::to_string( vp_abs.x() )
+                      + ",\"y\":" + std::to_string( vp_abs.y() )
+                      + ",\"z\":" + std::to_string( vp_abs.z() )
+                      + ",\"part\":" + std::to_string( part_uid )
+                      + ",\"items\":" + items_json + "}";
+    }
+    cargo_json += ']';
+    return cargo_json;
+}
+
+std::string serialize_vehicles_state( remote_player_session &recipient,
+                                      std::string &removed_vehicles_json )
+{
+    // Build vehicle sync payload: position, facing, and velocity for all vehicles
+    // in the active reality bubble.  Clients use this to keep vehicle sprites in sync.
+    std::string vehicles_json = "[";
+    std::unordered_set<uint32_t> alive_now;
+    bool vfirst = true;
+    map &vmap = get_map();
+    for( const wrapped_vehicle &wv : vmap.get_vehicles() ) {
+        vehicle *v = wv.v;
+        if( !v ) {
+            continue;
+        }
+        // Assign a stable net ID on first encounter.
+        v->ensure_uid();
+        const uint32_t nid = mp_session().replication.entity_ids.assign( *v );
+        alive_now.insert( nid );
+
+        const tripoint_abs_ms vabs = v->pos_abs();
+        const int face_deg     = static_cast<int>( std::lround( to_degrees( v->face.dir() ) ) );
+        const int turn_dir_deg = static_cast<int>( std::lround( to_degrees( v->turn_dir ) ) );
+        // JSON-escape the vehicle name so special characters don't break the packet.
+        std::string vname_escaped;
+        vname_escaped.reserve( v->name.size() );
+        for( char c : v->name ) {
+            if( c == '\\' ) {
+                vname_escaped += "\\\\";
+            } else if( c == '"' ) {
+                vname_escaped += "\\\"";
+            } else {
+                vname_escaped += c;
+            }
+        }
+        const std::string parts_json = serialize_vehicle_parts( recipient, *v, nid );
+        const std::string cargo_json = serialize_vehicle_cargo( recipient, vmap, *v );
+
+        if( !vfirst ) {
+            vehicles_json += ',';
+        }
+        vfirst = false;
+        // First sight or a changed part/tank identity needs a save-format
+        // snapshot. Other updates use the existing part and cargo deltas.
+        std::string snapshot_field;
+        if( !recipient.replication.client_known_veh_nids.count( nid ) ) {
+            snapshot_field = ",\"snapshot\":" + ::serialize( *v );
+            recipient.replication.client_known_veh_nids.insert( nid );
+            mp_log( "[cdda-mp] HOST-VEH-SNAPSHOT: nid=" + std::to_string( nid )
+                    + " name=\"" + v->name + "\" bytes="
+                    + std::to_string( snapshot_field.size() ) );
+        }
+        vehicles_json += "{\"nid\":" + std::to_string( nid )
+                         + ",\"uid\":" + std::to_string( v->uid().get_value() )
+                         + ",\"x\":" + std::to_string( vabs.x() )
+                         + ",\"y\":" + std::to_string( vabs.y() )
+                         + ",\"z\":" + std::to_string( vabs.z() )
+                         + ",\"face\":" + std::to_string( face_deg )
+                         + ",\"turn_dir\":" + std::to_string( turn_dir_deg )
+                         + ",\"vel\":" + std::to_string( v->velocity )
+                         + ",\"cruise\":" + std::to_string( v->cruise_velocity );
+        vehicles_json += R"(,"name":")";
+        vehicles_json += vname_escaped;
+        vehicles_json += R"(","parts":)";
+        vehicles_json += parts_json;
+        vehicles_json += ",\"cargo\":";
+        vehicles_json += cargo_json;
+        vehicles_json += snapshot_field;
+        vehicles_json += '}';
+    }
+    vehicles_json += ']';
+
+    // Diff against the previous broadcast: any nid that was live last time but
+    // isn't in alive_now has disappeared (folded, fully destroyed, driven out
+    // of bubble, etc.).  Emit a removed_vehicles array so the client can
+    // mirror SP's map::destroy_vehicle path.  Also drop those nids from the
+    // snapshot/part identity tracking so a future re-encounter triggers a fresh
+    // snapshot.
+    removed_vehicles_json = "[";
+    bool rfirst = true;
+    for( const uint32_t old_nid : recipient.replication.server_veh_live_nids ) {
+        if( alive_now.count( old_nid ) ) {
+            continue;
+        }
+        if( !rfirst ) {
+            removed_vehicles_json += ',';
+        }
+        rfirst = false;
+        removed_vehicles_json += std::to_string( old_nid );
+        recipient.replication.client_known_veh_nids.erase( old_nid );
+        recipient.replication.server_veh_parts.erase( old_nid );
+        mp_log( "[cdda-mp] HOST-VEH-REMOVED: nid=" + std::to_string( old_nid ) );
+    }
+    removed_vehicles_json += ']';
+    recipient.replication.server_veh_live_nids = std::move( alive_now );
+    return vehicles_json;
+}
+
+std::string build_host_effects_json( const avatar &host )
+{
+    // Host effects for the observing client's partner markers. The local
+    // player receives its complete body/effect projection separately.
+    std::string host_effects_json = "[";
+    bool ef_first = true;
+    for( const effect &eff : host.get_effects() ) {
+        if( !ef_first ) {
+            host_effects_json += ',';
+        }
+        ef_first = false;
+        host_effects_json += R"({"id":")" + eff.get_id().str() +
+                             R"(","bp":")" + eff.get_bp().id().str() +
+                             R"(","intensity":)" + std::to_string( eff.get_intensity() ) +
+                             ",\"dur\":" + std::to_string( to_turns<int>( eff.get_duration() ) ) + "}";
+    }
+    host_effects_json += "]";
+    return host_effects_json;
+}
+
+std::string take_partner_signals_json( remote_player_session &recipient )
+{
+    // One-shot host→client swap/push signals — client renders the
+    // observer message locally from the proxy name (no text relay).
+    std::string s;
+    if( recipient.turn.pending_partner_swap ) {
+        recipient.turn.pending_partner_swap = false;
+        s += R"("partner_swapped":true,"swap_from":")" + json_escape_str( recipient.turn.swap_from ) +
+             "\",";
+    }
+    if( recipient.turn.pending_partner_push ) {
+        recipient.turn.pending_partner_push = false;
+        s += R"("partner_pushed":true,"push_from":")" + json_escape_str( recipient.turn.push_from ) +
+             "\",";
+    }
+    return s;
+}
+
+std::string build_client_veh_pos_json( const npc &remote )
+{
+    vehicle *target = controlled_vehicle( remote, get_map() );
+    if( !target ) {
+        return "";
+    }
+    const tripoint_abs_ms vabs = target->pos_abs();
+    return R"(,"client_veh_pos":{"x":)" + std::to_string( vabs.x() )
+           + ",\"y\":" + std::to_string( vabs.y() )
+           + ",\"z\":" + std::to_string( vabs.z() ) + "}";
+}
+
+std::string take_sfx_json( remote_player_session &recipient )
+{
+    std::string j = "[";
+    bool first = true;
+    for( const MPSfxEvent &e : recipient.turn.host_sfx_queue ) {
+        if( !first ) {
+            j += ',';
+        }
+        first = false;
+        j += R"({"id":")";
+        j += json_escape_str( e.id );
+        j += R"(","v":")";
+        j += json_escape_str( e.variant );
+        j += R"(","vol":)";
+        j += std::to_string( e.vol );
+        j += '}';
+    }
+    recipient.turn.host_sfx_queue.clear();
+    j += "]";
+    return j;
+}
+
+std::string build_kill_statistics_update( remote_player_session &recipient, const npc &remote )
+{
+    const kill_statistics &kills = ccb::domains::character::get_kill_statistics( remote );
+    if( recipient.turn.last_kill_statistics_revision == kills.revision() ) {
+        return "";
+    }
+    std::ostringstream serialized_kills;
+    JsonOut kill_out( serialized_kills );
+    kills.serialize( kill_out );
+    recipient.turn.last_kill_statistics_revision = kills.revision();
+    return ",\"kill_tracker\":" + serialized_kills.str();
+}
+
+std::string build_host_fields_json( remote_player_session &recipient, const avatar &host,
+                                    const tripoint_abs_ms &host_pos )
+{
+    const std::string host_male_str = host.identity().male ? "true" : "false";
+    const std::string host_appearance_json = build_host_appearance_json( host );
 
     // Host wielded weapon — typeId for legacy, full object for trade/skill checks.
     std::string host_wielded_type;
@@ -252,309 +564,19 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
     }
 
     // Host main inventory — tools, books, currency, etc. for trade menu.
-    std::string host_inv_json;
+    std::ostringstream inv_oss;
     {
-        std::ostringstream inv_oss;
-        {
-            JsonOut inv_out( inv_oss );
-            host.inventory_state().inv->json_save_items( inv_out );
-        }
-        host_inv_json = inv_oss.str();
+        JsonOut inv_out( inv_oss );
+        host.inventory_state().inv->json_save_items( inv_out );
     }
+    const std::string host_inv_json = inv_oss.str();
+    const std::string host_worn_json = build_host_worn_json( recipient, host, host_appearance_json,
+                                       host_wielded_type, host_wielded_loc );
+    const std::string host_effects_json = build_host_effects_json( host );
+    // Host per-bodypart HP so the client's co-op partner-HP HUD reflects the host's real health.
+    const std::string host_hp_json = build_bodyparts_json( host, nullptr );
 
-    // Host worn items — cached; JSON only rebuilt when worn list or appearance changes.
-
-    std::vector<const item *> host_worn_items;
-    host.inventory_state().worn.inv_dump( host_worn_items );
-
-    std::string host_worn_sig;
-    for( const item *it : host_worn_items ) {
-        host_worn_sig += it->typeId().str();
-        if( ccb::domains::items::has_itype_variant( *(it) ) ) {
-            host_worn_sig += '[';
-            host_worn_sig += ccb::domains::items::itype_variant( *(it) ).id;
-            host_worn_sig += ']';
-        }
-        host_worn_sig += ',';
-    }
-    host_worn_sig += '|' + host_appearance_json + '|' + host_wielded_type;
-    if( host_wielded_loc ) {
-        host_worn_sig += ':';
-        host_worn_sig += std::to_string( host_wielded_loc->ammo_remaining() );
-    }
-    host_worn_sig += '|';
-    host_worn_sig += std::to_string( host.weight_carried().value() );
-
-    std::string host_worn_json;
-    if( host_worn_sig == recipient.replication.host_worn_sig_cache ) {
-        host_worn_json = recipient.replication.host_worn_json_cache;
-    } else {
-        recipient.replication.host_worn_sig_cache = host_worn_sig;
-        host_worn_json = "[";
-        bool hwfirst = true;
-        for( const item *it : host_worn_items ) {
-            if( !hwfirst ) {
-                host_worn_json += ',';
-            }
-            hwfirst = false;
-            std::ostringstream woss;
-            {
-                JsonOut wout( woss );
-                it->serialize( wout );
-            }
-            host_worn_json += woss.str();
-        }
-        host_worn_json += "]";
-        recipient.replication.host_worn_json_cache = host_worn_json;
-        mp_log( "[cdda-mp] host_worn changed: [" + host_worn_sig + "]" );
-    }
-
-    // Build vehicle sync payload: position, facing, and velocity for all vehicles
-    // in the active reality bubble.  Clients use this to keep vehicle sprites in sync.
-    std::string vehicles_json = "[";
-    std::unordered_set<uint32_t> alive_now;
-    {
-        bool vfirst = true;
-        map &vmap = get_map();
-        for( const wrapped_vehicle &wv : vmap.get_vehicles() ) {
-            vehicle *v = wv.v;
-            if( !v ) {
-                continue;
-            }
-            // Assign a stable net ID on first encounter.
-            v->ensure_uid();
-            const uint32_t nid = mp_session().replication.entity_ids.assign( *v );
-            alive_now.insert( nid );
-
-            const tripoint_abs_ms vabs = v->pos_abs();
-            const int face_deg     = static_cast<int>( std::lround( to_degrees( v->face.dir() ) ) );
-            const int turn_dir_deg = static_cast<int>( std::lround( to_degrees( v->turn_dir ) ) );
-            // JSON-escape the vehicle name so special characters don't break the packet.
-            std::string vname_escaped;
-            vname_escaped.reserve( v->name.size() );
-            for( char c : v->name ) {
-                if( c == '\\' ) {
-                    vname_escaped += "\\\\";
-                } else if( c == '"' ) {
-                    vname_escaped += "\\\"";
-                } else {
-                    vname_escaped += c;
-                }
-            }
-            // Per-part state: open/enabled, HP, and fuel (for tanks/fuel stores).
-            // Sequential index over get_all_parts() — host and client share the same
-            // save so the iteration order is identical on both sides.
-            std::string parts_json = "[";
-            bool psfirst = true;
-            int pidx = 0;
-            std::vector<replicated_vehicle_part_identity> part_identities;
-            for( const vpart_reference &vpr : v->get_all_parts() ) {
-                const vehicle_part &vp = vpr.part();
-                const item &base = vp.get_base();
-                const item *contents = vp.is_tank() && !base.empty() ? &ccb::domains::items::legacy_front( base ) : nullptr;
-                const int64_t liquid_uid = contents ? contents->uid().get_value() : 0;
-                part_identities.push_back( { base.uid().get_value(), liquid_uid,
-                                             contents &&contents->made_of( phase_id::LIQUID ) } );
-                if( !psfirst ) {
-                    parts_json += ',';
-                }
-                psfirst = false;
-                parts_json += "{\"i\":" + std::to_string( pidx )
-                              + ",\"open\":" + ( vp.open ? "true" : "false" )
-                              + ",\"enabled\":" + ( vp.enabled ? "true" : "false" )
-                              + ",\"hp\":" + std::to_string( vp.hp() );
-                // Fuel stores: sync current fuel type and amount.
-                if( vp.is_fuel_store( false ) && !vp.ammo_current().is_null() ) {
-                    parts_json += R"(,"fuel_type":")" + vp.ammo_current().str()
-                                  + R"(","fuel_amt":)" + std::to_string( vp.ammo_remaining() );
-                    if( contents ) {
-                        parts_json += R"(,"liquid_uid":)" + std::to_string( liquid_uid );
-                    }
-                }
-                parts_json += "}";
-                ++pidx;
-            }
-            parts_json += ']';
-
-            auto &previous_parts = recipient.replication.server_veh_parts[nid];
-            if( previous_parts != part_identities ) {
-                recipient.replication.client_known_veh_nids.erase( nid );
-                previous_parts = std::move( part_identities );
-            }
-            // Per-cargo-part contents.  Baseline-diff gated so a 100-item trunk
-            // with stable contents costs nothing on the wire — we only emit
-            // parts whose items actually changed since the last broadcast.
-            std::string cargo_json = "[";
-            bool cfirst = true;
-            for( const vpart_reference &vpr : v->get_any_parts( VPFLAG_CARGO ) ) {
-                const tripoint_abs_ms vp_abs = vmap.get_abs( vpr.pos_bub( vmap ) );
-                const int64_t part_uid = vpr.part().get_base().uid().get_value();
-                std::string items_sig = std::to_string( part_uid ) + ':';
-                std::string items_json = "[";
-                bool ifirst = true;
-                for( const item &it : v->get_items( vpr.part() ) ) {
-                    const std::string item_json = serialize( it );
-                    items_sig += item_json + ',';
-                    if( !ifirst ) {
-                        items_json += ',';
-                    }
-                    ifirst = false;
-                    items_json += item_json;
-                }
-                items_json += "]";
-                auto &baseline = recipient.replication.host_veh_cargo_baseline[vp_abs];
-                if( baseline == items_sig ) {
-                    continue; // no change since last broadcast
-                }
-                baseline = items_sig;
-                mp_log( "[cdda-mp] host veh cargo @ " +
-                        std::to_string( vp_abs.x() ) + "," +
-                        std::to_string( vp_abs.y() ) + "," +
-                        std::to_string( vp_abs.z() ) +
-                        " items_sig_len=" + std::to_string( items_sig.size() ) );
-                if( !cfirst ) {
-                    cargo_json += ',';
-                }
-                cfirst = false;
-                cargo_json += "{\"x\":" + std::to_string( vp_abs.x() )
-                              + ",\"y\":" + std::to_string( vp_abs.y() )
-                              + ",\"z\":" + std::to_string( vp_abs.z() )
-                              + ",\"part\":" + std::to_string( part_uid )
-                              + ",\"items\":" + items_json + "}";
-            }
-            cargo_json += ']';
-
-            if( !vfirst ) {
-                vehicles_json += ',';
-            }
-            vfirst = false;
-            // First sight or a changed part/tank identity needs a save-format
-            // snapshot. Other updates use the existing part and cargo deltas.
-            std::string snapshot_field;
-            if( !recipient.replication.client_known_veh_nids.count( nid ) ) {
-                snapshot_field = ",\"snapshot\":" + ::serialize( *v );
-                recipient.replication.client_known_veh_nids.insert( nid );
-                mp_log( "[cdda-mp] HOST-VEH-SNAPSHOT: nid=" + std::to_string( nid )
-                        + " name=\"" + v->name + "\" bytes="
-                        + std::to_string( snapshot_field.size() ) );
-            }
-            vehicles_json += "{\"nid\":" + std::to_string( nid )
-                             + ",\"uid\":" + std::to_string( v->uid().get_value() )
-                             + ",\"x\":" + std::to_string( vabs.x() )
-                             + ",\"y\":" + std::to_string( vabs.y() )
-                             + ",\"z\":" + std::to_string( vabs.z() )
-                             + ",\"face\":" + std::to_string( face_deg )
-                             + ",\"turn_dir\":" + std::to_string( turn_dir_deg )
-                             + ",\"vel\":" + std::to_string( v->velocity )
-                             + ",\"cruise\":" + std::to_string( v->cruise_velocity );
-            vehicles_json += R"(,"name":")";
-            vehicles_json += vname_escaped;
-            vehicles_json += R"(","parts":)";
-            vehicles_json += parts_json;
-            vehicles_json += ",\"cargo\":";
-            vehicles_json += cargo_json;
-            vehicles_json += snapshot_field;
-            vehicles_json += '}';
-        }
-    }
-    vehicles_json += ']';
-
-    // Diff against the previous broadcast: any nid that was live last time but
-    // isn't in alive_now has disappeared (folded, fully destroyed, driven out
-    // of bubble, etc.).  Emit a removed_vehicles array so the client can
-    // mirror SP's map::destroy_vehicle path.  Also drop those nids from the
-    // snapshot/part identity tracking so a future re-encounter triggers a fresh
-    // snapshot.
-    std::string removed_vehicles_json = "[";
-    {
-        bool rfirst = true;
-        for( const uint32_t old_nid : recipient.replication.server_veh_live_nids ) {
-            if( alive_now.count( old_nid ) ) {
-                continue;
-            }
-            if( !rfirst ) {
-                removed_vehicles_json += ',';
-            }
-            rfirst = false;
-            removed_vehicles_json += std::to_string( old_nid );
-            recipient.replication.client_known_veh_nids.erase( old_nid );
-            recipient.replication.server_veh_parts.erase( old_nid );
-            mp_log( "[cdda-mp] HOST-VEH-REMOVED: nid=" + std::to_string( old_nid ) );
-        }
-    }
-    removed_vehicles_json += ']';
-    recipient.replication.server_veh_live_nids = std::move( alive_now );
-
-    // Host effects for the observing client's partner markers. The local
-    // player receives its complete body/effect projection separately.
-    std::string host_effects_json = "[";
-    {
-        bool ef_first = true;
-        for( const effect &eff : host.get_effects() ) {
-            if( !ef_first ) {
-                host_effects_json += ',';
-            }
-            ef_first = false;
-            host_effects_json += R"({"id":")" + eff.get_id().str() +
-                                 R"(","bp":")" + eff.get_bp().id().str() +
-                                 R"(","intensity":)" + std::to_string( eff.get_intensity() ) +
-                                 ",\"dur\":" + std::to_string( to_turns<int>( eff.get_duration() ) ) + "}";
-        }
-    }
-    host_effects_json += "]";
-
-    // Host per-bodypart HP so the client's co-op partner-HP HUD reflects the
-    // host's real health (the bar reads partner->get_hp() off the proxy, which
-    // was never updated → stale).
-    std::string host_hp_json = "[";
-    {
-        bool hp_first = true;
-        for( const bodypart_id &bp : host.get_all_body_parts() ) {
-            if( !hp_first ) {
-                host_hp_json += ',';
-            }
-            hp_first = false;
-            host_hp_json += R"({"id":")" + bp.id().str() +
-                            R"(","hp":)" + std::to_string( host.get_hp( bp ) ) +
-                            ",\"hp_max\":" + std::to_string( host.get_hp_max( bp ) ) + "}";
-        }
-    }
-    host_hp_json += "]";
-
-    std::ostringstream character_turn;
-    JsonOut character_out( character_turn );
-    remote->store_turn_state( character_out );
-    std::ostringstream missions_state;
-    JsonOut missions_out( missions_state );
-    write_mission_view( missions_out, *remote );
-    std::ostringstream radio_state;
-    JsonOut radio_out( radio_state );
-    write_radio_contacts( radio_out, *remote );
-    std::string kill_statistics_update;
-    const kill_statistics &kills = ccb::domains::character::get_kill_statistics( *(remote) );
-    if( recipient.turn.last_kill_statistics_revision != kills.revision() ) {
-        std::ostringstream serialized_kills;
-        JsonOut kill_out( serialized_kills );
-        kills.serialize( kill_out );
-        kill_statistics_update = ",\"kill_tracker\":" + serialized_kills.str();
-        recipient.turn.last_kill_statistics_revision = kills.revision();
-    }
-
-    return "{\"type\":\"state\","
-           "\"host_player\":\"" + host.get_player_id().str() + "\","
-           "\"self_player\":\"" + recipient.credentials.id.str() + "\","
-           "\"host_actor_id\":" + std::to_string( host.getID().get_value() ) + ","
-           "\"self_actor_id\":" + std::to_string( remote->getID().get_value() ) + ","
-           "\"players\":" + build_player_roster( recipient ) + ","
-           "\"missions\":" + missions_state.str() + ","
-           "\"radio_contacts\":" + radio_state.str() + ","
-           "\"npcs\":" + build_npc_roster( recipient, *remote ) + ","
-           "\"calendar_turn\":" + std::to_string( to_turn<int>( calendar::turn ) ) + ","
-           "\"host_name\":\"" + host.identity().name + "\","
-           "\"pos\":{\"x\":" + std::to_string( pos.x() ) +
-           ",\"y\":" + std::to_string( pos.y() ) +
-           ",\"z\":" + std::to_string( pos.z() ) + "},"
-           "\"host_pos\":{\"x\":" + std::to_string( host_pos.x() ) +
+    return "\"host_pos\":{\"x\":" + std::to_string( host_pos.x() ) +
            ",\"y\":" + std::to_string( host_pos.y() ) +
            ",\"z\":" + std::to_string( host_pos.z() ) + "},"
            "\"host_worn\":" + host_worn_json + ","
@@ -580,84 +602,114 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
            "\"host_hp_max\":" + std::to_string( mp_worst_limb_hp( host ).second ) + ","
            "\"host_ping_echo\":" + std::to_string( recipient.turn.last_client_ping_stamp ) + ","
            "\"host_effects\":" + host_effects_json + ","
-           "\"host_hp\":" + host_hp_json + "," +
-    ( [&recipient]() -> std::string {
-        // One-shot host→client swap/push signals — client renders the
-        // observer message locally from the proxy name (no text relay).
-        std::string s;
-        if( recipient.turn.pending_partner_swap )
-        {
-            recipient.turn.pending_partner_swap = false;
-            s += R"("partner_swapped":true,"swap_from":")" + json_escape_str( recipient.turn.swap_from ) +
-            "\",";
-        }
-        if( recipient.turn.pending_partner_push )
-        {
-            recipient.turn.pending_partner_push = false;
-            s += R"("partner_pushed":true,"push_from":")" + json_escape_str( recipient.turn.push_from ) +
-            "\",";
-        }
-        return s;
-    }() ) +
-    "\"character_revision\":" + std::to_string( ++recipient.turn.character_revision ) +
-    ",\"character_turn\":" + character_turn.str() + kill_statistics_update +
-                                           ( owns_inventory_activity( *remote ) && is_rest_activity( remote->mind().activity.id().str() ) ?
-                                                   R"(,"rest_activity":{"kind":)" + wire_quote( remote->mind().activity.id().str() ) +
-                                                   R"(,"activity":")" + std::to_string( remote->mind().activity.identity_generation() ) +
-                                                   R"(","moves_total":)" + std::to_string( remote->mind().activity.moves_total ) +
-                                                   R"(,"moves_left":)" + std::to_string( remote->mind().activity.moves_left ) + "}" : "" ) +
-                                           ",\"bodyparts\":" + bparts_json +
-                                           ",\"moves\":" + std::to_string( recipient.turn.remote_moves ) +
-                                           ",\"speed\":" + std::to_string( remote->get_speed() ) +
-                                           R"(,"client_move_mode":")" + remote->body_state().move_mode.str() + "\""
-     ",\"client_stamina\":" + std::to_string( remote->get_stamina() ) +
-     ",\"client_stamina_max\":" + std::to_string( remote->get_stamina_max() ) +
-     ",\"client_ctrl_veh\":" + ( controlled_vehicle( *remote, get_map() ) ? "true" : "false" ) +
-    [&]() -> std::string {
-        vehicle *target = controlled_vehicle( *remote, get_map() );
-        if( !target )
-        {
-            return "";
-        }
-        const tripoint_abs_ms vabs = target->pos_abs();
-        return R"(,"client_veh_pos":{"x":)" + std::to_string( vabs.x() )
-        + ",\"y\":" + std::to_string( vabs.y() )
-        + ",\"z\":" + std::to_string( vabs.z() ) + "}";
-    }() +
-    ",\"peek\":" + peek_state +
-    ",\"monsters\":" + monsters +
-    ",\"removed_monsters\":" + removed_monsters_json +
-    ",\"tile_changes\":" + tile_changes +
-    ",\"vehicles\":" + vehicles_json +
-    ",\"removed_vehicles\":" + removed_vehicles_json +
-    ",\"message_specs\":" + take_observer_messages( recipient ) +
-    ",\"player_feedback\":" + take_player_feedback( recipient ) +
-    ",\"craft_notices\":" + take_craft_notifications( recipient.inventory_activity ) +
-    ",\"group_fast_forward\":" + ( should_fast_forward() ? std::string( "true" ) :
-                                   std::string( "false" ) ) +
-    ",\"grant_seq\":" + std::to_string( recipient.turn.grant_seq ) +
-    ",\"sfx\":" + [&]() -> std::string {
-        std::string j = "[";
-        bool first = true;
-        for( const MPSfxEvent &e : recipient.turn.host_sfx_queue )
-        {
-            if( !first ) {
-                j += ',';
-            }
-            first = false;
-            j += R"({"id":")";
-            j += json_escape_str( e.id );
-            j += R"(","v":")";
-            j += json_escape_str( e.variant );
-            j += R"(","vol":)";
-            j += std::to_string( e.vol );
-            j += '}';
-        }
-        recipient.turn.host_sfx_queue.clear();
-        j += "]";
-        return j;
-    }() +
-    ",\"map\":" + viewport + "}";
+           "\"host_hp\":" + host_hp_json + ",";
+}
+
+} // namespace
+
+std::string serialize_remote_player_state( remote_player_session &recipient,
+        const std::vector<tripoint_abs_ms> &changed_tiles )
+{
+    if( !recipient.connected ) {
+        return R"({"type":"state","connected":false})";
+    }
+
+    npc *remote = mp_remote_actor( recipient );
+    if( !remote ) {
+        return R"({"type":"state","connected":false})";
+    }
+
+    const swap_map context( remote_actor_map( recipient, *remote ) );
+    const tripoint_bub_ms pos_bub = remote->pos_bub();
+    const tripoint_abs_ms pos = remote->pos_abs();
+    mp_log( "[cdda-mp] SRP: npc_abs=" + std::to_string( pos.x() ) + "," + std::to_string( pos.y() ) +
+            " bub=" + std::to_string( pos_bub.x() ) + "," + std::to_string( pos_bub.y() ) );
+    const avatar &host = get_avatar();
+    const tripoint_abs_ms host_pos = host.pos_abs();
+
+    const std::string viewport = build_viewport( recipient, pos_bub );
+    // Broadcast every monster in the reality bubble the client can see (~84-tile
+    // view radius), not just 40 — at 40, host monsters in the 40–84 band weren't
+    // sent (the EXCLUDED-NEAR diag) and the client filled the gap with its own
+    // divergent local-mapgen monsters.  Must match the client's cull radius in
+    // apply_monster_sync.
+    const std::string monsters = build_monster_list( recipient, pos, 84 );
+    const std::string removed_monsters_json = build_removed_monsters_json( recipient );
+    const peek_authorization *peek = active_peek( recipient );
+    const std::string peek_state = peek ? serialize( *peek ) : "null";
+    const std::string tile_changes = build_all_tile_changes( recipient, pos, host_pos, changed_tiles,
+                                     peek );
+
+    // Per-bodypart HP for accurate client sidebar display.
+    std::string bp_log;
+    const std::string bparts_json = build_bodyparts_json( *remote, &bp_log );
+    // Per-turn body-part HP dump — rarely changes, so log only on change.
+    if( bp_log != mp_session().presentation.last_bp ) {
+        mp_session().presentation.last_bp = bp_log;
+        mp_log( "[cdda-mp] SRP-BP: " + bp_log );
+    }
+
+    const std::string host_fields_json = build_host_fields_json( recipient, host, host_pos );
+
+    std::string removed_vehicles_json;
+    const std::string vehicles_json = serialize_vehicles_state( recipient, removed_vehicles_json );
+
+    std::ostringstream character_turn;
+    JsonOut character_out( character_turn );
+    remote->store_turn_state( character_out );
+    std::ostringstream missions_state;
+    JsonOut missions_out( missions_state );
+    write_mission_view( missions_out, *remote );
+    std::ostringstream radio_state;
+    JsonOut radio_out( radio_state );
+    write_radio_contacts( radio_out, *remote );
+    const std::string kill_statistics_update = build_kill_statistics_update( recipient, *remote );
+
+    return "{\"type\":\"state\","
+           "\"host_player\":\"" + host.get_player_id().str() + "\","
+           "\"self_player\":\"" + recipient.credentials.id.str() + "\","
+           "\"host_actor_id\":" + std::to_string( host.getID().get_value() ) + ","
+           "\"self_actor_id\":" + std::to_string( remote->getID().get_value() ) + ","
+           "\"players\":" + build_player_roster( recipient ) + ","
+           "\"missions\":" + missions_state.str() + ","
+           "\"radio_contacts\":" + radio_state.str() + ","
+           "\"npcs\":" + build_npc_roster( recipient, *remote ) + ","
+           "\"calendar_turn\":" + std::to_string( to_turn<int>( calendar::turn ) ) + ","
+           "\"host_name\":\"" + host.identity().name + "\","
+           "\"pos\":{\"x\":" + std::to_string( pos.x() ) +
+           ",\"y\":" + std::to_string( pos.y() ) +
+           ",\"z\":" + std::to_string( pos.z() ) + "}," +
+           host_fields_json +
+           take_partner_signals_json( recipient ) +
+           "\"character_revision\":" + std::to_string( ++recipient.turn.character_revision ) +
+           ",\"character_turn\":" + character_turn.str() + kill_statistics_update +
+           ( owns_inventory_activity( *remote ) && is_rest_activity( remote->mind().activity.id().str() ) ?
+             R"(,"rest_activity":{"kind":)" + wire_quote( remote->mind().activity.id().str() ) +
+             R"(,"activity":")" + std::to_string( remote->mind().activity.identity_generation() ) +
+             R"(","moves_total":)" + std::to_string( remote->mind().activity.moves_total ) +
+             R"(,"moves_left":)" + std::to_string( remote->mind().activity.moves_left ) + "}" : "" ) +
+           ",\"bodyparts\":" + bparts_json +
+           ",\"moves\":" + std::to_string( recipient.turn.remote_moves ) +
+           ",\"speed\":" + std::to_string( remote->get_speed() ) +
+           R"(,"client_move_mode":")" + remote->body_state().move_mode.str() + "\""
+           ",\"client_stamina\":" + std::to_string( remote->get_stamina() ) +
+           ",\"client_stamina_max\":" + std::to_string( remote->get_stamina_max() ) +
+           ",\"client_ctrl_veh\":" + ( controlled_vehicle( *remote, get_map() ) ? "true" : "false" ) +
+           build_client_veh_pos_json( *remote ) +
+           ",\"peek\":" + peek_state +
+           ",\"monsters\":" + monsters +
+           ",\"removed_monsters\":" + removed_monsters_json +
+           ",\"tile_changes\":" + tile_changes +
+           ",\"vehicles\":" + vehicles_json +
+           ",\"removed_vehicles\":" + removed_vehicles_json +
+           ",\"message_specs\":" + take_observer_messages( recipient ) +
+           ",\"player_feedback\":" + take_player_feedback( recipient ) +
+           ",\"craft_notices\":" + take_craft_notifications( recipient.inventory_activity ) +
+           ",\"group_fast_forward\":" + ( should_fast_forward() ? std::string( "true" ) :
+                                          std::string( "false" ) ) +
+           ",\"grant_seq\":" + std::to_string( recipient.turn.grant_seq ) +
+           ",\"sfx\":" + take_sfx_json( recipient ) +
+           ",\"map\":" + viewport + "}";
 }
 } // namespace cata_mp
 

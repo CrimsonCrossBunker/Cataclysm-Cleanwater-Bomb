@@ -303,6 +303,141 @@ void mapgen_function_json_base::setup_common()
     }
 }
 
+namespace
+{
+
+void process_pure_ascii_mapgen_row(
+    const JsonArray &parray, int c, const std::string &row, bool default_rows,
+    const tripoint_rel_ms &m_offset, const point_rel_ms &expected_dim,
+    bool fallback_terrain_exists, const std::array<bool, 128> &ascii_has_terrain,
+    const std::array<const mapgen_palette::placing_map::mapped_type *, 128> &ascii_placing,
+    jmapgen_objects &objects )
+{
+    for( int i = m_offset.x(); i < expected_dim.x(); i++ ) {
+        const unsigned char ch = static_cast<unsigned char>( row[i] );
+        const bool has_terrain = ascii_has_terrain[ch];
+        const auto *placing_ptr = ascii_placing[ch];
+        const bool has_placing = placing_ptr != nullptr;
+
+        if( !has_terrain && !fallback_terrain_exists ) {
+            cata_assert( !default_rows );
+            parray.string_error( c, i + 1,
+                                 string_format( "format: rows: row %d column %d: '%s' is not in 'terrain',"
+                                                "and no 'fill_ter', 'predecessor_mapgen' or 'fallback_predecessor_mapgen' is set!",
+                                                c + 1, i + 1, std::string( 1, row[i] ) ) );
+        }
+        if( !has_terrain && !has_placing && ch != ' ' && ch != '.' ) {
+            try {
+                cata_assert( !default_rows );
+                parray.string_error( c, i + 1,
+                                     string_format( "format: rows: row %d column %d: '%s' has no terrain, furniture, or other definition",
+                                                    c + 1, i + 1, std::string( 1, row[i] ) ) );
+            } catch( const JsonError &e ) {
+                debugmsg( "(json-error)\n%s", e.what() );
+            }
+        }
+        if( has_placing ) {
+            jmapgen_place where( tripoint_rel_ms( i, c, 0 ) - m_offset );
+            for( const auto &what : *placing_ptr ) {
+                objects.add( where, what );
+            }
+        }
+    }
+}
+
+void process_utf8_mapgen_row(
+    const JsonArray &parray, int c, const std::string &row, bool default_rows,
+    const tripoint_rel_ms &m_offset, const point_rel_ms &expected_dim,
+    const point_rel_ms &total_size, bool fallback_terrain_exists,
+    const mapgen_palette &palette, jmapgen_objects &objects )
+{
+    static std::vector<std::string_view> row_keys;
+    row_keys.clear();
+    row_keys.reserve( total_size.x() );
+    utf8_display_split_into( row, row_keys );
+    if( row_keys.size() < static_cast<size_t>( expected_dim.x() ) ) {
+        cata_assert( !default_rows );
+        parray.throw_error(
+            string_format( "format: row %d must have at least %d columns, not %d",
+                           c + 1, expected_dim.x(), row_keys.size() ) );
+    }
+    if( row_keys.size() != static_cast<size_t>( total_size.x() ) ) {
+        cata_assert( !default_rows );
+        parray.throw_error(
+            string_format( "format: row %d must have %d columns, not %d; check mapgensize if applicable",
+                           c + 1, total_size.x(), row_keys.size() ) );
+    }
+    for( int i = m_offset.x(); i < expected_dim.x(); i++ ) {
+        const tripoint_rel_ms p = tripoint_rel_ms( i, c, 0 ) - m_offset;
+        const map_key key{ std::string( row_keys[i] ) };
+        const auto iter_ter = palette.keys_with_terrain.find( key );
+        const auto fpi = palette.format_placings.find( key );
+
+        const bool has_terrain = iter_ter != palette.keys_with_terrain.end();
+        const bool has_placing = fpi != palette.format_placings.end();
+
+        if( !has_terrain && !fallback_terrain_exists ) {
+            cata_assert( !default_rows );
+            parray.string_error( c, i + 1,
+                                 string_format( "format: rows: row %d column %d: '%s' is not in 'terrain',"
+                                                "and no 'fill_ter', 'predecessor_mapgen' or 'fallback_predecessor_mapgen' is set!",
+                                                c + 1, i + 1, key.str ) );
+        }
+        if( !has_terrain && !has_placing && key.str != " " && key.str != "." ) {
+            try {
+                cata_assert( !default_rows );
+                parray.string_error( c, i + 1,
+                                     string_format( "format: rows: row %d column %d: '%s' has no terrain, furniture, or other definition",
+                                                    c + 1, i + 1, key.str ) );
+            } catch( const JsonError &e ) {
+                debugmsg( "(json-error)\n%s", e.what() );
+            }
+        }
+        if( has_placing ) {
+            jmapgen_place where( p );
+            for( const auto &what : fpi->second ) {
+                objects.add( where, what );
+            }
+        }
+    }
+}
+
+void load_mapgen_object_sections( jmapgen_objects &objects, const JsonObject &jo,
+                                  const std::string &context )
+{
+    using namespace ccb::internal::mapgen_split;
+    load_spawn_object( objects, jo, "place_remove_all", context );
+    load_item_object( objects, jo, "place_item", context );
+    load_prop_object( objects, jo, "place_fields", context );
+    load_spawn_object( objects, jo, "place_npcs", context );
+    load_prop_object( objects, jo, "place_signs", context );
+    load_item_object( objects, jo, "place_vendingmachines", context );
+    load_item_object( objects, jo, "place_toilets", context );
+    load_item_object( objects, jo, "place_liquids", context );
+    load_item_object( objects, jo, "place_corpses", context );
+    load_item_object( objects, jo, "place_gaspumps", context );
+    load_item_object( objects, jo, "place_items", context );
+    load_item_object( objects, jo, "place_loot", context );
+    load_spawn_object( objects, jo, "place_monsters", context );
+    load_spawn_object( objects, jo, "place_vehicles", context );
+    load_spawn_object( objects, jo, "remove_vehicles", context );
+    load_spawn_object( objects, jo, "remove_npcs", context );
+    load_terrain_object( objects, jo, "place_traps", context );
+    load_terrain_object( objects, jo, "place_furniture", context );
+    load_terrain_object( objects, jo, "place_terrain", context );
+    load_spawn_object( objects, jo, "place_monster", context );
+    load_terrain_object( objects, jo, "place_rubble", context );
+    load_prop_object( objects, jo, "place_computers", context );
+    load_nested_object( objects, jo, "place_nested", context );
+    load_prop_object( objects, jo, "place_graffiti", context );
+    load_prop_object( objects, jo, "place_zones", context );
+    load_terrain_object( objects, jo, "place_ter_furn_transforms", context );
+    load_prop_object( objects, jo, "place_variables", context );
+    load_prop_object( objects, jo, "faction_owner", context );
+}
+
+} // namespace
+
 bool mapgen_function_json_base::setup_common( const JsonObject &jo )
 {
     bool fallback_terrain_exists = setup_internal( jo );
@@ -329,9 +464,6 @@ bool mapgen_function_json_base::setup_common( const JsonObject &jo )
     }
 
     mapgen_palette palette = mapgen_palette::load_temp( jo, "ccb", context_ );
-    auto &keys_with_terrain = palette.keys_with_terrain;
-    mapgen_palette::placing_map &format_placings = palette.format_placings;
-
     if( palette.keys_with_terrain.empty() && !fallback_terrain_exists ) {
         return false;
     }
@@ -339,7 +471,7 @@ bool mapgen_function_json_base::setup_common( const JsonObject &jo )
     parameters = palette.get_parameters();
 
     std::array<bool, 128> ascii_has_terrain{};
-    for( const map_key &mk : keys_with_terrain ) {
+    for( const map_key &mk : palette.keys_with_terrain ) {
         if( mk.str.size() == 1 ) {
             const unsigned char ch = static_cast<unsigned char>( mk.str[0] );
             if( ch < 128 ) {
@@ -348,7 +480,7 @@ bool mapgen_function_json_base::setup_common( const JsonObject &jo )
         }
     }
     std::array<const mapgen_palette::placing_map::mapped_type *, 128> ascii_placing{};
-    for( const auto &fp : format_placings ) {
+    for( const auto &fp : palette.format_placings ) {
         if( fp.first.str.size() == 1 ) {
             const unsigned char ch = static_cast<unsigned char>( fp.first.str[0] );
             if( ch < 128 ) {
@@ -365,135 +497,27 @@ bool mapgen_function_json_base::setup_common( const JsonObject &jo )
             return u >= 0x20 && u < 0x7f;
         } );
         if( pure_ascii ) {
-            for( int i = m_offset.x(); i < expected_dim.x(); i++ ) {
-                const unsigned char ch = static_cast<unsigned char>( row[i] );
-                const bool has_terrain = ascii_has_terrain[ch];
-                const auto *placing_ptr = ascii_placing[ch];
-                const bool has_placing = placing_ptr != nullptr;
-
-                if( !has_terrain && !fallback_terrain_exists ) {
-                    cata_assert( !default_rows );
-                    parray.string_error( c, i + 1,
-                                         string_format( "format: rows: row %d column %d: '%s' is not in 'terrain',"
-                                                        "and no 'fill_ter', 'predecessor_mapgen' or 'fallback_predecessor_mapgen' is set!",
-                                                        c + 1, i + 1, std::string( 1, row[i] ) ) );
-                }
-                if( !has_terrain && !has_placing && ch != ' ' && ch != '.' ) {
-                    try {
-                        cata_assert( !default_rows );
-                        parray.string_error( c, i + 1,
-                                             string_format( "format: rows: row %d column %d: '%s' has no terrain, furniture, or other definition",
-                                                            c + 1, i + 1, std::string( 1, row[i] ) ) );
-                    } catch( const JsonError &e ) {
-                        debugmsg( "(json-error)\n%s", e.what() );
-                    }
-                }
-                if( has_placing ) {
-                    jmapgen_place where( tripoint_rel_ms( i, c, 0 ) - m_offset );
-                    for( const auto &what : *placing_ptr ) {
-                        objects.add( where, what );
-                    }
-                }
-            }
-            continue;
+            process_pure_ascii_mapgen_row( parray, c, row, default_rows, m_offset, expected_dim,
+                                           fallback_terrain_exists, ascii_has_terrain,
+                                           ascii_placing, objects );
+        } else {
+            process_utf8_mapgen_row( parray, c, row, default_rows, m_offset, expected_dim,
+                                     total_size, fallback_terrain_exists, palette, objects );
         }
-
-        static std::vector<std::string_view> row_keys;
-        row_keys.clear();
-        row_keys.reserve( total_size.x() );
-        utf8_display_split_into( row, row_keys );
-        if( row_keys.size() < static_cast<size_t>( expected_dim.x() ) ) {
-            cata_assert( !default_rows );
-            parray.throw_error(
-                string_format( "format: row %d must have at least %d columns, not %d",
-                               c + 1, expected_dim.x(), row_keys.size() ) );
-        }
-        if( row_keys.size() != static_cast<size_t>( total_size.x() ) ) {
-            cata_assert( !default_rows );
-            parray.throw_error(
-                string_format( "format: row %d must have %d columns, not %d; check mapgensize if applicable",
-                               c + 1, total_size.x(), row_keys.size() ) );
-        }
-        for( int i = m_offset.x(); i < expected_dim.x(); i++ ) {
-            const tripoint_rel_ms p = tripoint_rel_ms( i, c, 0 ) - m_offset;
-            const map_key key{ std::string( row_keys[i] ) };
-            const auto iter_ter = keys_with_terrain.find( key );
-            const auto fpi = format_placings.find( key );
-
-            const bool has_terrain = iter_ter != keys_with_terrain.end();
-            const bool has_placing = fpi != format_placings.end();
-
-            if( !has_terrain && !fallback_terrain_exists ) {
-                cata_assert( !default_rows );
-                parray.string_error( c, i + 1,
-                                     string_format( "format: rows: row %d column %d: '%s' is not in 'terrain',"
-                                                    "and no 'fill_ter', 'predecessor_mapgen' or 'fallback_predecessor_mapgen' is set!",
-                                                    c + 1, i + 1, key.str ) );
-            }
-            if( !has_terrain && !has_placing && key.str != " " && key.str != "." ) {
-                try {
-                    cata_assert( !default_rows );
-                    parray.string_error( c, i + 1,
-                                         string_format( "format: rows: row %d column %d: '%s' has no terrain, furniture, or other definition",
-                                                        c + 1, i + 1, key.str ) );
-                } catch( const JsonError &e ) {
-                    debugmsg( "(json-error)\n%s", e.what() );
-                }
-            }
-            if( has_placing ) {
-                jmapgen_place where( p );
-                for( auto &what : fpi->second ) {
-                    objects.add( where, what );
-                }
-            }
-        }
-    }
-    fallback_terrain_exists = true;
-
-    if( !fallback_terrain_exists ) {
-        jo.throw_error(
-            "Need one of 'fill_ter', 'predecessor_mapgen', 'fallback_predecessor_mapgen', 'terrain' or a palette providing 'terrain'." );
     }
 
     if( jo.has_array( "set" ) ) {
         setup_setmap( jo.get_array( "set" ) );
     }
 
-    using namespace ccb::internal::mapgen_split;
-    load_spawn_object( objects, jo, "place_remove_all", context_ );
-    load_item_object( objects, jo, "place_item", context_ );
-    load_prop_object( objects, jo, "place_fields", context_ );
-    load_spawn_object( objects, jo, "place_npcs", context_ );
-    load_prop_object( objects, jo, "place_signs", context_ );
-    load_item_object( objects, jo, "place_vendingmachines", context_ );
-    load_item_object( objects, jo, "place_toilets", context_ );
-    load_item_object( objects, jo, "place_liquids", context_ );
-    load_item_object( objects, jo, "place_corpses", context_ );
-    load_item_object( objects, jo, "place_gaspumps", context_ );
-    load_item_object( objects, jo, "place_items", context_ );
-    load_item_object( objects, jo, "place_loot", context_ );
-    load_spawn_object( objects, jo, "place_monsters", context_ );
-    load_spawn_object( objects, jo, "place_vehicles", context_ );
-    load_spawn_object( objects, jo, "remove_vehicles", context_ );
-    load_spawn_object( objects, jo, "remove_npcs", context_ );
-    load_terrain_object( objects, jo, "place_traps", context_ );
-    load_terrain_object( objects, jo, "place_furniture", context_ );
-    load_terrain_object( objects, jo, "place_terrain", context_ );
-    load_spawn_object( objects, jo, "place_monster", context_ );
-    load_terrain_object( objects, jo, "place_rubble", context_ );
-    load_prop_object( objects, jo, "place_computers", context_ );
-    load_nested_object( objects, jo, "place_nested", context_ );
-    load_prop_object( objects, jo, "place_graffiti", context_ );
-    load_prop_object( objects, jo, "place_zones", context_ );
-    load_terrain_object( objects, jo, "place_ter_furn_transforms", context_ );
-    load_prop_object( objects, jo, "place_variables", context_ );
-    load_prop_object( objects, jo, "faction_owner", context_ );
+    load_mapgen_object_sections( objects, jo, context_ );
 
     objects.finalize();
 
-    std::stable_sort( setmap_points.begin(), setmap_points.end(), compare_phases );
+    std::stable_sort( setmap_points.begin(), setmap_points.end(),
+                      ccb::internal::mapgen_split::compare_phases );
 
-    if( !mapgen_defer::defer ) {
+    if( !ccb::internal::mapgen_split::mapgen_defer::defer ) {
         is_ready = true;
     }
     return true;

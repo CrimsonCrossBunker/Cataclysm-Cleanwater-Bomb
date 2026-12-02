@@ -7,8 +7,166 @@
 static const damage_type_id damage_bash( "bash" );
 
 
-float ccb::domains::maps::vehicle_vehicle_collision( map &map_self,  vehicle &veh, vehicle &veh2,
-                                      const std::vector<veh_collision> &collisions )
+namespace
+{
+
+float resolve_horizontal_vehicle_collision( map &map_self, vehicle &veh, vehicle &veh2 )
+{
+    // For reference, a cargo truck weighs ~25300, a bicycle 690,
+    //  and 38mph is 3800 'velocity'
+    rl_vec2d velo_veh1 = ccb::domains::vehicles::kinematics::velo_vec( veh );
+    rl_vec2d velo_veh2 = ccb::domains::vehicles::kinematics::velo_vec( veh2 );
+    const float m1 = to_kilogram( veh.total_mass( map_self ) );
+    const float m2 = to_kilogram( veh2.total_mass( map_self ) );
+    //Energy of vehicle1 and vehicle2 before collision
+    float E = 0.5 * m1 * velo_veh1.magnitude() * velo_veh1.magnitude() +
+              0.5 * m2 * velo_veh2.magnitude() * velo_veh2.magnitude();
+
+    // Collision_axis
+    point_rel_ms cof1 = ccb::domains::vehicles::kinematics::rotated_center_of_mass( veh, map_self );
+    point_rel_ms cof2 = ccb::domains::vehicles::kinematics::rotated_center_of_mass( veh2, map_self );
+    int &x_cof1 = cof1.x();
+    int &y_cof1 = cof1.y();
+    int &x_cof2 = cof2.x();
+    int &y_cof2 = cof2.y();
+    rl_vec2d collision_axis_y;
+
+    const tripoint_bub_ms veh_pos = veh.pos_bub( map_self );
+    const tripoint_bub_ms veh2_pos = veh2.pos_bub( map_self );
+    collision_axis_y.x = ( veh_pos.x() + x_cof1 ) - ( veh2_pos.x() + x_cof2 );
+    collision_axis_y.y = ( veh_pos.y() + y_cof1 ) - ( veh2_pos.y() + y_cof2 );
+    collision_axis_y = collision_axis_y.normalized();
+    rl_vec2d collision_axis_x = collision_axis_y.rotated( M_PI / 2 );
+    // imp? & delta? & final? reworked:
+    // newvel1 =( vel1 * ( mass1 - mass2 ) + ( 2 * mass2 * vel2 ) ) / ( mass1 + mass2 )
+    // as per http://en.wikipedia.org/wiki/Elastic_collision
+    //velocity of veh1 before collision in the direction of collision_axis_y
+    float vel1_y = collision_axis_y.dot_product( velo_veh1 );
+    float vel1_x = collision_axis_x.dot_product( velo_veh1 );
+    //velocity of veh2 before collision in the direction of collision_axis_y
+    float vel2_y = collision_axis_y.dot_product( velo_veh2 );
+    float vel2_x = collision_axis_x.dot_product( velo_veh2 );
+    // e = 0 -> inelastic collision
+    // e = 1 -> elastic collision
+    float e = get_collision_factor( vel1_y / 100 - vel2_y / 100 );
+
+    // Velocity after collision
+    // vel1_x_a = vel1_x, because in x-direction we have no transmission of force
+    float vel1_x_a = vel1_x;
+    float vel2_x_a = vel2_x;
+    // Transmission of force only in direction of collision_axix_y
+    // Equation: partially elastic collision
+    float vel1_y_a = ( m2 * vel2_y * ( 1 + e ) + vel1_y * ( m1 - m2 * e ) ) / ( m1 + m2 );
+    float vel2_y_a = ( m1 * vel1_y * ( 1 + e ) + vel2_y * ( m2 - m1 * e ) ) / ( m1 + m2 );
+    // Add both components; Note: collision_axis is normalized
+    rl_vec2d final1 = collision_axis_y * vel1_y_a + collision_axis_x * vel1_x_a;
+    rl_vec2d final2 = collision_axis_y * vel2_y_a + collision_axis_x * vel2_x_a;
+
+    veh.move.init( point_rel_ms( final1.as_point() ) );
+    if( final1.dot_product( ccb::domains::vehicles::kinematics::face_vec( veh ) ) < 0 ) {
+        // Car is being pushed backwards. Make it move backwards
+        veh.velocity = -final1.magnitude();
+    } else {
+        veh.velocity = final1.magnitude();
+    }
+
+    veh2.move.init( point_rel_ms( final2.as_point() ) );
+    if( final2.dot_product( ccb::domains::vehicles::kinematics::face_vec( veh2 ) ) < 0 ) {
+        // Car is being pushed backwards. Make it move backwards
+        veh2.velocity = -final2.magnitude();
+    } else {
+        veh2.velocity = final2.magnitude();
+    }
+
+    //give veh2 the initiative to proceed next before veh1
+    float avg_of_turn = ( veh2.of_turn + veh.of_turn ) / 2.0f;
+    if( avg_of_turn < 0.1f ) {
+        avg_of_turn = 0.1f;
+    }
+
+    veh.of_turn = avg_of_turn * 0.9f;
+    veh2.of_turn = avg_of_turn * 1.1f;
+
+    //Energy after collision
+    float E_a = 0.5 * m1 * final1.magnitude() * final1.magnitude() +
+                0.5 * m2 * final2.magnitude() * final2.magnitude();
+    float d_E = E - E_a;  //Lost energy at collision -> deformation energy
+    return std::abs( d_E / 1000 / 2000 );  //adjust to balance damage
+}
+
+float apply_vehicle_collision_damage( map &map_self, vehicle &veh, vehicle &veh2,
+                                      const std::vector<veh_collision> &collisions,
+                                      float dmg_veh1, float dmg_veh2 )
+{
+    int coll_parts_cnt = 0; //quantity of colliding parts between veh1 and veh2
+    for( const veh_collision &veh_veh_coll : collisions ) {
+        if( &veh2 == static_cast<vehicle *>( veh_veh_coll.target ) ) {
+            coll_parts_cnt++;
+        }
+    }
+
+    // Prevent potential division by zero
+    if( coll_parts_cnt == 0 ) {
+        debugmsg( "Vehicle %s collided with bugs in the code", veh.name );
+        return 0.0f;
+    }
+
+    const float dmg1_part = dmg_veh1 / coll_parts_cnt;
+    const float dmg2_part = dmg_veh2 / coll_parts_cnt;
+
+    // Used to calculate the epicenter of the collision.
+    point_rel_ms epicenter1;
+    point_rel_ms epicenter2;
+
+    //damage colliding parts (only veh1 and veh2 parts)
+    for( const veh_collision &veh_veh_coll : collisions ) {
+        if( &veh2 != static_cast<vehicle *>( veh_veh_coll.target ) ) {
+            continue;
+        }
+        int coll_part = veh.get_non_fake_part( veh_veh_coll.part );
+        int target_part = veh2.get_non_fake_part( veh_veh_coll.target_part );
+
+        int coll_parm = veh.part_with_feature( coll_part, VPFLAG_ARMOR, true );
+        if( coll_parm < 0 ) {
+            coll_parm = coll_part;
+        }
+        int target_parm = veh2.part_with_feature( target_part, VPFLAG_ARMOR, true );
+        if( target_parm < 0 ) {
+            target_parm = target_part;
+        }
+
+        epicenter1 += veh.part( coll_parm ).mount;
+        ccb::domains::vehicles::collision::damage( veh, map_self, coll_parm, dmg1_part, damage_bash );
+
+        epicenter2 += veh2.part( target_parm ).mount;
+        ccb::domains::vehicles::collision::damage( veh2, map_self, target_parm, dmg2_part, damage_bash );
+    }
+
+    epicenter2.x() /= coll_parts_cnt;
+    epicenter2.y() /= coll_parts_cnt;
+
+    if( dmg2_part > 100 ) {
+        // Shake vehicle because of collision
+        ccb::domains::vehicles::collision::damage_all( veh2, map_self, dmg2_part / 2, dmg2_part,
+                damage_bash, epicenter2 );
+    }
+
+    if( dmg_veh1 > 800 ) {
+        veh.skidding = true;
+    }
+
+    if( dmg_veh2 > 800 ) {
+        veh2.skidding = true;
+    }
+
+    // Return the impulse of the collision
+    return dmg_veh1;
+}
+
+} // namespace
+
+float ccb::domains::maps::vehicle_vehicle_collision( map &map_self, vehicle &veh, vehicle &veh2,
+        const std::vector<veh_collision> &collisions )
 {
     if( &veh == &veh2 ) {
         debugmsg( "Vehicle %s collided with itself", veh.name );
@@ -49,97 +207,14 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self,  vehicle &ve
         //~ %3$s: second vehicle display name (with "the")
         //~ %4$s: second part name
         add_msg( m_bad, _( "The %1$s's %2$s collides with %3$s's %4$s." ),
-                 veh.name,  vp1.info().name(),
+                 veh.name, vp1.info().name(),
                  veh2.disp_name(), vp2.info().name() );
     }
-
-    // Used to calculate the epicenter of the collision.
-    point_rel_ms epicenter1;
-    point_rel_ms epicenter2;
 
     float dmg;
     // Vertical collisions will be simpler for a while (1D)
     if( !vertical ) {
-        // For reference, a cargo truck weighs ~25300, a bicycle 690,
-        //  and 38mph is 3800 'velocity'
-        rl_vec2d velo_veh1 = ccb::domains::vehicles::kinematics::velo_vec( veh );
-        rl_vec2d velo_veh2 = ccb::domains::vehicles::kinematics::velo_vec( veh2 );
-        const float m1 = to_kilogram( veh.total_mass( map_self ) );
-        const float m2 = to_kilogram( veh2.total_mass( map_self ) );
-        //Energy of vehicle1 and vehicle2 before collision
-        float E = 0.5 * m1 * velo_veh1.magnitude() * velo_veh1.magnitude() +
-                  0.5 * m2 * velo_veh2.magnitude() * velo_veh2.magnitude();
-
-        // Collision_axis
-        point_rel_ms cof1 = ccb::domains::vehicles::kinematics::rotated_center_of_mass( veh ,  map_self );
-        point_rel_ms cof2 = ccb::domains::vehicles::kinematics::rotated_center_of_mass( veh2,  map_self );
-        int &x_cof1 = cof1.x();
-        int &y_cof1 = cof1.y();
-        int &x_cof2 = cof2.x();
-        int &y_cof2 = cof2.y();
-        rl_vec2d collision_axis_y;
-
-        const tripoint_bub_ms veh_pos = veh.pos_bub( map_self );
-        const tripoint_bub_ms veh2_pos = veh2.pos_bub( map_self );
-        collision_axis_y.x = ( veh_pos.x() + x_cof1 ) - ( veh2_pos.x() + x_cof2 );
-        collision_axis_y.y = ( veh_pos.y() + y_cof1 ) - ( veh2_pos.y() + y_cof2 );
-        collision_axis_y = collision_axis_y.normalized();
-        rl_vec2d collision_axis_x = collision_axis_y.rotated( M_PI / 2 );
-        // imp? & delta? & final? reworked:
-        // newvel1 =( vel1 * ( mass1 - mass2 ) + ( 2 * mass2 * vel2 ) ) / ( mass1 + mass2 )
-        // as per http://en.wikipedia.org/wiki/Elastic_collision
-        //velocity of veh1 before collision in the direction of collision_axis_y
-        float vel1_y = collision_axis_y.dot_product( velo_veh1 );
-        float vel1_x = collision_axis_x.dot_product( velo_veh1 );
-        //velocity of veh2 before collision in the direction of collision_axis_y
-        float vel2_y = collision_axis_y.dot_product( velo_veh2 );
-        float vel2_x = collision_axis_x.dot_product( velo_veh2 );
-        // e = 0 -> inelastic collision
-        // e = 1 -> elastic collision
-        float e = get_collision_factor( vel1_y / 100 - vel2_y / 100 );
-
-        // Velocity after collision
-        // vel1_x_a = vel1_x, because in x-direction we have no transmission of force
-        float vel1_x_a = vel1_x;
-        float vel2_x_a = vel2_x;
-        // Transmission of force only in direction of collision_axix_y
-        // Equation: partially elastic collision
-        float vel1_y_a = ( m2 * vel2_y * ( 1 + e ) + vel1_y * ( m1 - m2 * e ) ) / ( m1 + m2 );
-        float vel2_y_a = ( m1 * vel1_y * ( 1 + e ) + vel2_y * ( m2 - m1 * e ) ) / ( m1 + m2 );
-        // Add both components; Note: collision_axis is normalized
-        rl_vec2d final1 = collision_axis_y * vel1_y_a + collision_axis_x * vel1_x_a;
-        rl_vec2d final2 = collision_axis_y * vel2_y_a + collision_axis_x * vel2_x_a;
-
-        veh.move.init( point_rel_ms( final1.as_point() ) );
-        if( final1.dot_product( ccb::domains::vehicles::kinematics::face_vec( veh ) ) < 0 ) {
-            // Car is being pushed backwards. Make it move backwards
-            veh.velocity = -final1.magnitude();
-        } else {
-            veh.velocity = final1.magnitude();
-        }
-
-        veh2.move.init( point_rel_ms( final2.as_point() ) );
-        if( final2.dot_product( ccb::domains::vehicles::kinematics::face_vec( veh2 ) ) < 0 ) {
-            // Car is being pushed backwards. Make it move backwards
-            veh2.velocity = -final2.magnitude();
-        } else {
-            veh2.velocity = final2.magnitude();
-        }
-
-        //give veh2 the initiative to proceed next before veh1
-        float avg_of_turn = ( veh2.of_turn + veh.of_turn ) / 2.0f;
-        if( avg_of_turn < 0.1f ) {
-            avg_of_turn = 0.1f;
-        }
-
-        veh.of_turn = avg_of_turn * 0.9f;
-        veh2.of_turn = avg_of_turn * 1.1f;
-
-        //Energy after collision
-        float E_a = 0.5 * m1 * final1.magnitude() * final1.magnitude() +
-                    0.5 * m2 * final2.magnitude() * final2.magnitude();
-        float d_E = E - E_a;  //Lost energy at collision -> deformation energy
-        dmg = std::abs( d_E / 1000 / 2000 );  //adjust to balance damage
+        dmg = resolve_horizontal_vehicle_collision( map_self, veh, veh2 );
     } else {
         const float m1 = to_kilogram( veh.total_mass( map_self ) );
         // Collision is perfectly inelastic for simplicity
@@ -148,67 +223,7 @@ float ccb::domains::maps::vehicle_vehicle_collision( map &map_self,  vehicle &ve
         veh.vertical_velocity = 0;
     }
 
-    float dmg_veh1 = dmg * 0.5f;
-    float dmg_veh2 = dmg * 0.5f;
-
-    int coll_parts_cnt = 0; //quantity of colliding parts between veh1 and veh2
-    for( const veh_collision &veh_veh_coll : collisions ) {
-        if( &veh2 == static_cast<vehicle *>( veh_veh_coll.target ) ) {
-            coll_parts_cnt++;
-        }
-    }
-
-    // Prevent potential division by zero
-    if( coll_parts_cnt == 0 ) {
-        debugmsg( "Vehicle %s collided with bugs in the code", veh.name );
-        return 0.0f;
-    }
-
-    const float dmg1_part = dmg_veh1 / coll_parts_cnt;
-    const float dmg2_part = dmg_veh2 / coll_parts_cnt;
-
-    //damage colliding parts (only veh1 and veh2 parts)
-    for( const veh_collision &veh_veh_coll : collisions ) {
-        if( &veh2 != static_cast<vehicle *>( veh_veh_coll.target ) ) {
-            continue;
-        }
-        int coll_part = veh.get_non_fake_part( veh_veh_coll.part );
-        int target_part = veh2.get_non_fake_part( veh_veh_coll.target_part );
-
-        int coll_parm = veh.part_with_feature( coll_part, VPFLAG_ARMOR, true );
-        if( coll_parm < 0 ) {
-            coll_parm = coll_part;
-        }
-        int target_parm = veh2.part_with_feature( target_part, VPFLAG_ARMOR, true );
-        if( target_parm < 0 ) {
-            target_parm = target_part;
-        }
-
-        epicenter1 += veh.part( coll_parm ).mount;
-        ccb::domains::vehicles::collision::damage( veh,  map_self, coll_parm, dmg1_part, damage_bash );
-
-        epicenter2 += veh2.part( target_parm ).mount;
-        ccb::domains::vehicles::collision::damage( veh2,  map_self, target_parm, dmg2_part, damage_bash );
-    }
-
-    epicenter2.x() /= coll_parts_cnt;
-    epicenter2.y() /= coll_parts_cnt;
-
-    if( dmg2_part > 100 ) {
-        // Shake vehicle because of collision
-        ccb::domains::vehicles::collision::damage_all( veh2,  map_self, dmg2_part / 2, dmg2_part, damage_bash, epicenter2 );
-    }
-
-    if( dmg_veh1 > 800 ) {
-        veh.skidding = true;
-    }
-
-    if( dmg_veh2 > 800 ) {
-        veh2.skidding = true;
-    }
-
-    // Return the impulse of the collision
-    return dmg_veh1;
+    return apply_vehicle_collision_damage( map_self, veh, veh2, collisions, dmg * 0.5f, dmg * 0.5f );
 }
 
 
@@ -354,47 +369,12 @@ std::set<tripoint_bub_ms> ccb::domains::maps::get_moving_vehicle_targets( map &m
 }
 
 
-bool ccb::domains::maps::displace_vehicle( map &map_self,  vehicle &veh, const tripoint_rel_ms &dp, const bool adjust_pos,
-                            const std::set<int> &parts_to_move )
+namespace
 {
-    const tripoint_abs_sm old_submap = veh.sm_pos;
-    const tripoint_bub_ms src = veh.pos_bub( map_self );
-    // handle vehicle ramps
-    int ramp_offset = 0;
-    if( adjust_pos ) {
-        if( map_self.has_flag( ter_furn_flag::TFLAG_RAMP_UP, src + dp ) ) {
-            ramp_offset += 1;
-            veh.is_on_ramp = true;
-        } else if( map_self.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, src + dp ) ) {
-            ramp_offset -= 1;
-            veh.is_on_ramp = true;
-        }
-    }
 
-    const tripoint_bub_ms dst =
-        src + ( adjust_pos ? ( dp + tripoint( 0, 0, ramp_offset ) ) : tripoint_rel_ms::zero );
-
-    if( !map_self.inbounds( src ) ) {
-        add_msg_debug( debugmode::DF_MAP,
-                       "map::displace_vehicle: coordinates out of bounds %d,%d,%d->%d,%d,%d",
-                       src.x(), src.y(), src.z(), dst.x(), dst.y(), dst.z() );
-        return false;
-    }
-
-    point_sm_ms src_offset;
-    point_sm_ms dst_offset;
-    submap *src_submap = map_self.get_submap_at( src, src_offset );
-    submap *const dst_submap = map_self.get_submap_at( dst, dst_offset );
-    if( src_submap == nullptr || dst_submap == nullptr ) {
-        debugmsg( "Tried to displace vehicle at (%d,%d) but the submap is not loaded", src_offset.x(),
-                  src_offset.y() );
-        return true;
-    }
-    std::set<int> smzs;
-
-    // first, let's find our position in current vehicles vector
-    size_t our_i = 0;
-    bool found = false;
+bool find_vehicle_submap_slot( map &map_self, const vehicle &veh, submap *&src_submap,
+                               size_t &our_i )
+{
     for( submap *&smap : map_self.grid_view().raw_grid() ) {
         if( !smap ) {
             continue;
@@ -403,41 +383,22 @@ bool ccb::domains::maps::displace_vehicle( map &map_self,  vehicle &veh, const t
             if( smap->vehicles[i].get() == &veh ) {
                 our_i = i;
                 src_submap = smap;
-                found = true;
-                break;
+                return true;
             }
         }
-        if( found ) {
-            break;
-        }
     }
+    return false;
+}
 
-    if( !found ) {
-        add_msg_debug( debugmode::DF_MAP, "displace_vehicle [%s] failed", veh.name );
-        return false;
-    }
-
-    // move the vehicle
-    // don't let it go off grid
-    if( !map_self.inbounds( dst ) ) {
-        veh.stop( map_self );
-        // Silent debug
-        dbg( D_ERROR ) << "map:displace_vehicle: Stopping vehicle, displaced dp=("
-                       << dp.x() << ", " << dp.y() << ", " << dp.z() << ")";
-        return true;
-    }
-
-    ccb::domains::maps::memory_clear_vehicle_points( map_self,  veh );
-
-    Character &player_character = get_player_character();
-    // Need old coordinates to check for remote control
-    const bool remote = veh.remote_controlled( player_character );
-
+void displace_vehicle_riders( map &map_self, vehicle &veh, const Character &player_character,
+                              const tripoint_bub_ms &src, const tripoint_bub_ms &dst,
+                              const tripoint_rel_ms &dp, int ramp_offset,
+                              const std::set<int> &parts_to_move,
+                              bool &need_update, int &z_change )
+{
     // record every passenger and pet inside
     std::vector<rider_data> riders = veh.get_riders();
 
-    bool need_update = false;
-    int z_change = 0;
     // Move passengers and pets
     bool complete = false;
     creature_tracker &creatures = get_creature_tracker();
@@ -505,45 +466,119 @@ bool ccb::domains::maps::displace_vehicle( map &map_self,  vehicle &veh, const t
             r.moved = true;
         }
     }
+}
 
-    ccb::domains::vehicles::topology::shed_loose_parts( veh,  trinary::SOME, (&map_self), &dst );
-    smzs = ccb::domains::vehicles::topology::advance_precalc_mounts( veh,  dst_offset, (&map_self), src, dp, ramp_offset,
-                                       adjust_pos, parts_to_move );
+void finish_vehicle_zlevel_displacement( map &map_self, vehicle &veh, submap *dst_submap,
+        const tripoint_bub_ms &src, const tripoint_bub_ms &dst, int z_change )
+{
+    if( z_change ) {
+        g->vertical_move( z_change, true );
+        // vertical moves can flush the caches, so make sure we're still in the cache
+        ccb::domains::maps::cache_vehicle_parts( map_self, veh );
+    }
+    ccb::domains::maps::update_vehicle_list( map_self, dst_submap, dst.z() );
+    // delete the vehicle from the source z-level vehicle cache set if it is no longer on
+    // that z-level
+    if( src.z() != dst.z() ) {
+        level_cache &ch2 = map_self.get_cache( src.z() );
+        for( const vehicle *elem : ch2.vehicle_list ) {
+            if( elem == &veh ) {
+                ch2.vehicle_list.erase( &veh );
+                ch2.zone_vehicles.erase( &veh );
+                break;
+            }
+        }
+    }
+    ccb::domains::vehicles::kinematics::check_is_heli_landed( veh, map_self );
+}
+
+} // namespace
+
+bool ccb::domains::maps::displace_vehicle( map &map_self, vehicle &veh, const tripoint_rel_ms &dp,
+        const bool adjust_pos, const std::set<int> &parts_to_move )
+{
+    const tripoint_abs_sm old_submap = veh.sm_pos;
+    const tripoint_bub_ms src = veh.pos_bub( map_self );
+    // handle vehicle ramps
+    int ramp_offset = 0;
+    if( adjust_pos ) {
+        if( map_self.has_flag( ter_furn_flag::TFLAG_RAMP_UP, src + dp ) ) {
+            ramp_offset += 1;
+            veh.is_on_ramp = true;
+        } else if( map_self.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, src + dp ) ) {
+            ramp_offset -= 1;
+            veh.is_on_ramp = true;
+        }
+    }
+
+    const tripoint_bub_ms dst =
+        src + ( adjust_pos ? ( dp + tripoint( 0, 0, ramp_offset ) ) : tripoint_rel_ms::zero );
+
+    if( !map_self.inbounds( src ) ) {
+        add_msg_debug( debugmode::DF_MAP,
+                       "map::displace_vehicle: coordinates out of bounds %d,%d,%d->%d,%d,%d",
+                       src.x(), src.y(), src.z(), dst.x(), dst.y(), dst.z() );
+        return false;
+    }
+
+    point_sm_ms src_offset;
+    point_sm_ms dst_offset;
+    submap *src_submap = map_self.get_submap_at( src, src_offset );
+    submap *const dst_submap = map_self.get_submap_at( dst, dst_offset );
+    if( src_submap == nullptr || dst_submap == nullptr ) {
+        debugmsg( "Tried to displace vehicle at (%d,%d) but the submap is not loaded", src_offset.x(),
+                  src_offset.y() );
+        return true;
+    }
+
+    // first, let's find our position in current vehicles vector
+    size_t our_i = 0;
+    if( !find_vehicle_submap_slot( map_self, veh, src_submap, our_i ) ) {
+        add_msg_debug( debugmode::DF_MAP, "displace_vehicle [%s] failed", veh.name );
+        return false;
+    }
+
+    // move the vehicle
+    // don't let it go off grid
+    if( !map_self.inbounds( dst ) ) {
+        veh.stop( map_self );
+        // Silent debug
+        dbg( D_ERROR ) << "map:displace_vehicle: Stopping vehicle, displaced dp=("
+                       << dp.x() << ", " << dp.y() << ", " << dp.z() << ")";
+        return true;
+    }
+
+    ccb::domains::maps::memory_clear_vehicle_points( map_self, veh );
+
+    Character &player_character = get_player_character();
+    // Need old coordinates to check for remote control
+    const bool remote = veh.remote_controlled( player_character );
+
+    bool need_update = false;
+    int z_change = 0;
+    displace_vehicle_riders( map_self, veh, player_character, src, dst, dp, ramp_offset,
+                             parts_to_move, need_update, z_change );
+
+    ccb::domains::vehicles::topology::shed_loose_parts( veh, trinary::SOME, &map_self, &dst );
+    const std::set<int> smzs = ccb::domains::vehicles::topology::advance_precalc_mounts(
+                                   veh, dst_offset, &map_self, src, dp, ramp_offset, adjust_pos, parts_to_move );
     ccb::domains::vehicles::topology::update_active_fakes( veh );
 
     if( src_submap != dst_submap ) {
         dst_submap->ensure_nonuniform();
-        veh.set_submap_moved( (&map_self), { dst.x() / SEEX, dst.y() / SEEY, dst.z() } );
+        veh.set_submap_moved( &map_self, { dst.x() / SEEX, dst.y() / SEEY, dst.z() } );
         auto src_submap_veh_it = src_submap->vehicles.begin() + our_i;
         dst_submap->vehicles.push_back( std::move( *src_submap_veh_it ) );
         src_submap->vehicles.erase( src_submap_veh_it );
-        ccb::domains::maps::invalidate_max_populated_zlev( map_self,  dst.z() );
+        ccb::domains::maps::invalidate_max_populated_zlev( map_self, dst.z() );
     }
     if( need_update ) {
         g->update_map( player_character );
     }
-    ccb::domains::maps::cache_vehicle_parts( map_self,  veh );
+    ccb::domains::maps::cache_vehicle_parts( map_self, veh );
 
     if( z_change || src.z() != dst.z() ) {
-        if( z_change ) {
-            g->vertical_move( z_change, true );
-            // vertical moves can flush the caches, so make sure we're still in the cache
-            ccb::domains::maps::cache_vehicle_parts( map_self,  veh );
-        }
-        ccb::domains::maps::update_vehicle_list( map_self,  dst_submap, dst.z() );
-        // delete the vehicle from the source z-level vehicle cache set if it is no longer on
-        // that z-level
-        if( src.z() != dst.z() ) {
-            level_cache &ch2 = map_self.get_cache( src.z() );
-            for( const vehicle *elem : ch2.vehicle_list ) {
-                if( elem == &veh ) {
-                    ch2.vehicle_list.erase( &veh );
-                    ch2.zone_vehicles.erase( &veh );
-                    break;
-                }
-            }
-        }
-        ccb::domains::vehicles::kinematics::check_is_heli_landed( veh,  map_self );
+        finish_vehicle_zlevel_displacement( map_self, veh, dst_submap, src, dst, z_change );
     }
 
     if( remote ) {
@@ -554,8 +589,8 @@ bool ccb::domains::maps::displace_vehicle( map &map_self,  vehicle &veh, const t
     veh.zones_dirty = true; // invalidate zone positions
 
     for( int vsmz : smzs ) {
-        ccb::domains::maps::on_vehicle_moved( map_self,  dst.z() + vsmz );
+        ccb::domains::maps::on_vehicle_moved( map_self, dst.z() + vsmz );
     }
-    ccb::domains::maps::refresh_vehicle_in_shared_views( map_self,  veh, old_submap, src_submap );
+    ccb::domains::maps::refresh_vehicle_in_shared_views( map_self, veh, old_submap, src_submap );
     return true;
 }

@@ -17,12 +17,39 @@
 
 using namespace ccb::internal::camp_split;
 
-bool basecamp::platform_complete_upgrade_task(
-    const std::uint64_t task_id, const std::uint64_t task_generation,
-    const npc_ptr &worker, const time_point now,
+namespace
+{
+
+struct upgrade_completion_plan {
+    const basecamp_platform_upgrade_work *work = nullptr;
+    const recipe *upgrade = nullptr;
+    point_rel_omt direction = base_camps::base_dir;
+    bool mirror_horizontal = false;
+    bool mirror_vertical = false;
+    int rotation = 0;
+};
+
+struct staged_upgrade_completion {
+    std::vector<npc_ptr> assigned;
+    std::vector<basecamp_platform_task> tasks;
+    std::map<point_rel_omt, expansion_data> expansions;
+    std::map<std::uint64_t, basecamp_platform_expansion> platform_expansions;
+    std::vector<basecamp_resource> resources;
+    std::set<itype_id> fuel_types;
+    std::uint64_t core_upgrade_generation = 0;
+};
+
+bool validate_upgrade_completion(
+    basecamp &camp,
+    const std::vector<basecamp_platform_task> &platform_tasks,
+    const std::map<std::uint64_t, basecamp_platform_expansion> &platform_expansions,
+    const std::map<point_rel_omt, expansion_data> &expansions,
+    std::uint64_t core_upgrade_generation,
+    std::uint64_t task_id, std::uint64_t task_generation,
+    const npc_ptr &worker, time_point now,
     const std::vector<basecamp_platform_recipe_escrow_item> &original_escrow,
     const std::vector<basecamp_platform_recipe_escrow_item> &remaining_escrow,
-    std::string &error )
+    upgrade_completion_plan &plan, std::string &error )
 {
     auto task_it = std::find_if( platform_tasks.begin(), platform_tasks.end(),
     [task_id]( const basecamp_platform_task & candidate ) {
@@ -50,7 +77,7 @@ bool basecamp::platform_complete_upgrade_task(
         error = "upgrade_work task is not due for completion";
         return false;
     }
-    if( !platform_validate_upgrade_target( *task_it->upgrade_work, error ) ||
+    if( !camp.platform_validate_upgrade_target( *task_it->upgrade_work, error ) ||
         !upgrade_escrow_matches_work( *task_it->upgrade_work,
                                       task_it->recipe_escrow, worker.get(), error ) ) {
         return false;
@@ -69,8 +96,8 @@ bool basecamp::platform_complete_upgrade_task(
     const recipe &upgrade = ::recipe_id( work.upgrade_id ).obj();
     point_rel_omt direction = base_camps::base_dir;
     if( work.target_kind == basecamp_platform_upgrade_target_kind::expansion ) {
-        const auto expansion_it = platform_expansions_.find( work.target_expansion_id );
-        if( expansion_it == platform_expansions_.end() ||
+        const auto expansion_it = platform_expansions.find( work.target_expansion_id );
+        if( expansion_it == platform_expansions.end() ||
             expansion_it->second.identity_generation != work.target_expansion_generation ) {
             error = "upgrade_work target expansion token is stale";
             return false;
@@ -82,11 +109,8 @@ bool basecamp::platform_complete_upgrade_task(
         error = "upgrade_work target metadata is no longer present";
         return false;
     }
-    bool mirror_horizontal = false;
-    bool mirror_vertical = false;
-    int rotation = 0;
     if( !basecamp_upgrade_orientation_flags( upgrade.ident(), direction,
-            mirror_horizontal, mirror_vertical, rotation,
+            plan.mirror_horizontal, plan.mirror_vertical, plan.rotation,
             "upgrade_work has invalid orientation", "" ) ) {
         error = "upgrade_work blueprint orientation is ambiguous";
         return false;
@@ -96,20 +120,19 @@ bool basecamp::platform_complete_upgrade_task(
         return false;
     }
     if( work.target_kind == basecamp_platform_upgrade_target_kind::camp_core &&
-        platform_core_upgrade_generation_ == std::numeric_limits<std::uint64_t>::max() ) {
+        core_upgrade_generation == std::numeric_limits<std::uint64_t>::max() ) {
         error = "upgrade_work core generation cannot be retired";
         return false;
     }
     if( work.target_kind == basecamp_platform_upgrade_target_kind::expansion ) {
-        const auto expansion_it = platform_expansions_.find( work.target_expansion_id );
-        if( expansion_it == platform_expansions_.end() ||
+        const auto expansion_it = platform_expansions.find( work.target_expansion_id );
+        if( expansion_it == platform_expansions.end() ||
             expansion_it->second.identity_generation == std::numeric_limits<std::uint64_t>::max() ) {
             error = "upgrade_work expansion generation cannot be retired";
             return false;
         }
     }
-    const auto &blueprint_provides = upgrade.blueprint_provides();
-    for( const auto &[provide_id, amount] : blueprint_provides ) {
+    for( const auto &[provide_id, amount] : upgrade.blueprint_provides() ) {
         const auto provided = legacy_it->second.provides.find( provide_id );
         const int current = provided == legacy_it->second.provides.end() ? 0 : provided->second;
         if( amount < 0 || current > std::numeric_limits<int>::max() - amount ) {
@@ -117,35 +140,48 @@ bool basecamp::platform_complete_upgrade_task(
             return false;
         }
     }
+    plan.work = &work;
+    plan.upgrade = &upgrade;
+    plan.direction = direction;
+    return true;
+}
 
-    // All allocating and fallible preparation is completed on detached copies
-    // before the mapgen transaction begins.  The post-mapgen path consists
-    // only of swaps and scalar assignments.
-    std::vector<npc_ptr> staged_assigned;
-    std::vector<basecamp_platform_task> staged_tasks;
-    std::map<point_rel_omt, expansion_data> staged_expansions;
-    std::map<std::uint64_t, basecamp_platform_expansion> staged_platform_expansions;
-    std::vector<basecamp_resource> staged_resources;
-    std::set<itype_id> staged_fuel_types;
-    std::uint64_t staged_core_upgrade_generation = platform_core_upgrade_generation_;
+bool stage_upgrade_completion(
+    basecamp &camp,
+    const std::vector<npc_ptr> &assigned_npcs,
+    const std::vector<basecamp_platform_task> &platform_tasks,
+    const std::map<point_rel_omt, expansion_data> &expansions,
+    const std::map<std::uint64_t, basecamp_platform_expansion> &platform_expansions,
+    const std::vector<basecamp_resource> &resources,
+    const std::set<itype_id> &fuel_types,
+    std::uint64_t core_upgrade_generation,
+    const upgrade_completion_plan &plan, std::uint64_t task_id,
+    const npc_ptr &worker, time_point now,
+    const std::vector<basecamp_platform_recipe_escrow_item> &original_escrow,
+    const std::vector<basecamp_platform_recipe_escrow_item> &remaining_escrow,
+    staged_upgrade_completion &staged, std::string &error )
+{
+    const basecamp_platform_upgrade_work &work = *plan.work;
+    const recipe &upgrade = *plan.upgrade;
+    staged.core_upgrade_generation = core_upgrade_generation;
     if( work.target_kind == basecamp_platform_upgrade_target_kind::camp_core ) {
-        ++staged_core_upgrade_generation;
+        ++staged.core_upgrade_generation;
     }
     try {
-        staged_assigned = assigned_npcs;
-        staged_tasks = platform_tasks;
-        staged_expansions = expansions;
-        staged_platform_expansions = platform_expansions_;
-        staged_resources = resources;
-        staged_fuel_types = fuel_types;
-        staged_resources.reserve( resources.size() + upgrade.blueprint_resources().size() );
+        staged.assigned = assigned_npcs;
+        staged.tasks = platform_tasks;
+        staged.expansions = expansions;
+        staged.platform_expansions = platform_expansions;
+        staged.resources = resources;
+        staged.fuel_types = fuel_types;
+        staged.resources.reserve( resources.size() + upgrade.blueprint_resources().size() );
         for( const itype_id &resource_id : upgrade.blueprint_resources() ) {
             basecamp_resource resource;
             resource.fake_id = resource_id;
             const item resource_item( resource.fake_id, calendar::turn_zero );
             resource.ammo_id = resource_item.ammo_default();
-            staged_resources.push_back( resource );
-            staged_fuel_types.insert( resource.ammo_id );
+            staged.resources.push_back( resource );
+            staged.fuel_types.insert( resource.ammo_id );
         }
     } catch( const std::exception &exception ) {
         error = std::string( "upgrade_work could not stage completion metadata: " ) +
@@ -153,21 +189,21 @@ bool basecamp::platform_complete_upgrade_task(
         return false;
     }
 
-    auto staged_task_it = std::find_if( staged_tasks.begin(), staged_tasks.end(),
+    auto staged_task_it = std::find_if( staged.tasks.begin(), staged.tasks.end(),
     [task_id]( const basecamp_platform_task & candidate ) {
         return candidate.task_id == task_id;
     } );
-    if( staged_task_it == staged_tasks.end() ) {
+    if( staged_task_it == staged.tasks.end() ) {
         error = "upgrade_work task disappeared during completion staging";
         return false;
     }
-    auto staged_legacy_it = staged_expansions.find( direction );
-    if( staged_legacy_it == staged_expansions.end() ) {
+    auto staged_legacy_it = staged.expansions.find( plan.direction );
+    if( staged_legacy_it == staged.expansions.end() ) {
         error = "upgrade_work target disappeared during completion staging";
         return false;
     }
     expansion_data staged_target = staged_legacy_it->second;
-    for( const auto &[provide_id, amount] : blueprint_provides ) {
+    for( const auto &[provide_id, amount] : upgrade.blueprint_provides() ) {
         staged_target.provides[provide_id] += amount;
         const auto in_progress = staged_target.in_progress.find( provide_id );
         if( in_progress != staged_target.in_progress.end() ) {
@@ -180,8 +216,8 @@ bool basecamp::platform_complete_upgrade_task(
     }
     staged_legacy_it->second = staged_target;
     if( work.target_kind == basecamp_platform_upgrade_target_kind::expansion ) {
-        auto staged_expansion_it = staged_platform_expansions.find( work.target_expansion_id );
-        if( staged_expansion_it == staged_platform_expansions.end() ) {
+        auto staged_expansion_it = staged.platform_expansions.find( work.target_expansion_id );
+        if( staged_expansion_it == staged.platform_expansions.end() ) {
             error = "upgrade_work target expansion disappeared during completion staging";
             return false;
         }
@@ -190,11 +226,11 @@ bool basecamp::platform_complete_upgrade_task(
     }
 
     basecamp_platform_task_execution_context staged_task_context{};
-    staged_task_context.camp = this;
+    staged_task_context.camp = &camp;
     staged_task_context.task = &*staged_task_it;
     staged_task_context.worker = worker;
-    staged_task_context.staged_tasks = &staged_tasks;
-    staged_task_context.staged_assigned = &staged_assigned;
+    staged_task_context.staged_tasks = &staged.tasks;
+    staged_task_context.staged_assigned = &staged.assigned;
     staged_task_context.recipe_original_escrow = &original_escrow;
     staged_task_context.recipe_escrow = &remaining_escrow;
     staged_task_context.upgrade_completion = true;
@@ -213,33 +249,61 @@ bool basecamp::platform_complete_upgrade_task(
     // nothing fallible remains in the task commit after mapgen succeeds.
     staged_task_context.upgrade_prepare_only = false;
     staged_task_context.upgrade_commit_ready = true;
-    if( !dispatch_basecamp_platform_task(
-            staged_task_it->kind, basecamp_platform_task_operation::complete,
-            staged_task_context, error ) ) {
+    return dispatch_basecamp_platform_task(
+               staged_task_it->kind, basecamp_platform_task_operation::complete,
+               staged_task_context, error );
+}
+
+} // namespace
+
+bool basecamp::platform_complete_upgrade_task(
+    const std::uint64_t task_id, const std::uint64_t task_generation,
+    const npc_ptr &worker, const time_point now,
+    const std::vector<basecamp_platform_recipe_escrow_item> &original_escrow,
+    const std::vector<basecamp_platform_recipe_escrow_item> &remaining_escrow,
+    std::string &error )
+{
+    upgrade_completion_plan plan;
+    if( !validate_upgrade_completion(
+            *this, platform_tasks, platform_expansions_, expansions,
+            platform_core_upgrade_generation_, task_id, task_generation, worker, now,
+            original_escrow, remaining_escrow, plan, error ) ) {
         return false;
     }
 
+    // All allocating and fallible preparation is completed on detached copies
+    // before the mapgen transaction begins.  The post-mapgen path consists
+    // only of swaps and scalar assignments.
+    staged_upgrade_completion staged;
+    if( !stage_upgrade_completion(
+            *this, assigned_npcs, platform_tasks, expansions, platform_expansions_,
+            resources, fuel_types, platform_core_upgrade_generation_, plan, task_id,
+            worker, now, original_escrow, remaining_escrow, staged, error ) ) {
+        return false;
+    }
+
+    const basecamp_platform_upgrade_work &work = *plan.work;
     const std::optional<oter_id> expected_terrain = oter_id( work.target_terrain );
     const std::optional<oter_id> terrain_publication =
         oter_str_id( work.upgrade_id ).is_valid() ?
         std::optional<oter_id>( oter_id( work.upgrade_id ) ) : std::nullopt;
     const ret_val<void> mapgen_result = run_mapgen_update_func_transactional(
-                                            upgrade.get_blueprint(), work.target_position,
+                                            plan.upgrade->get_blueprint(), work.target_position,
                                             work.mapgen_args, nullptr, true,
-                                            mirror_horizontal, mirror_vertical, rotation,
+                                            plan.mirror_horizontal, plan.mirror_vertical, plan.rotation,
                                             expected_terrain, terrain_publication );
     if( !mapgen_result.success() ) {
         error = "upgrade_work mapgen update failed: " + mapgen_result.str();
         return false;
     }
 
-    resources.swap( staged_resources );
-    fuel_types.swap( staged_fuel_types );
-    platform_core_upgrade_generation_ = staged_core_upgrade_generation;
-    expansions.swap( staged_expansions );
-    platform_expansions_.swap( staged_platform_expansions );
-    assigned_npcs.swap( staged_assigned );
-    platform_tasks.swap( staged_tasks );
+    resources.swap( staged.resources );
+    fuel_types.swap( staged.fuel_types );
+    platform_core_upgrade_generation_ = staged.core_upgrade_generation;
+    expansions.swap( staged.expansions );
+    platform_expansions_.swap( staged.platform_expansions );
+    assigned_npcs.swap( staged.assigned );
+    platform_tasks.swap( staged.tasks );
     error.clear();
     return true;
 }

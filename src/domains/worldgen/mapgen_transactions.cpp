@@ -37,6 +37,120 @@ std::string serialize_callback_submap( const submap &value )
     return output.str();
 }
 
+struct tx_terrain_snapshot {
+    overmap *om = nullptr;
+    tripoint_om_omt local;
+    oter_id previous;
+    bool publication_attempted = false;
+};
+
+struct tx_submap_snapshot {
+    tripoint_abs_sm position;
+    submap value;
+};
+
+bool prepare_terrain_snapshot(
+    const tripoint_abs_omt &omt_pos,
+    const std::optional<oter_id> &expected_terrain,
+    const std::optional<oter_id> &terrain_publication,
+    std::optional<tx_terrain_snapshot> &terrain,
+    std::string &error )
+{
+    if( !expected_terrain ) {
+        return true;
+    }
+    if( !expected_terrain->is_valid() ||
+        ( terrain_publication && !terrain_publication->is_valid() ) ) {
+        error = "Platform terrain transaction received an invalid terrain";
+        return false;
+    }
+    const overmap_with_local_coords target = overmap_buffer.get_existing_om_global( omt_pos );
+    if( !target.om ) {
+        error = "Platform terrain transaction target overmap is not loaded";
+        return false;
+    }
+    const oter_id previous = target.om->ter( target.local );
+    if( !previous.is_valid() || previous != *expected_terrain ) {
+        error = "Platform terrain transaction target terrain changed before apply";
+        return false;
+    }
+    if( !target.om->platform_terrain_set_preflight( target.local, *expected_terrain, error ) ||
+        ( terrain_publication &&
+          !target.om->platform_terrain_set_preflight( target.local, *terrain_publication, error ) ) ) {
+        return false;
+    }
+    terrain = tx_terrain_snapshot{ target.om, target.local, previous, false };
+    return true;
+}
+
+bool capture_submap_snapshots(
+    const tripoint_abs_omt &omt_pos,
+    const platform_mapgen_transaction_footprint &footprint,
+    std::vector<tx_submap_snapshot> &snapshots,
+    std::string &error )
+{
+    const tripoint_abs_sm base = project_to<coords::sm>( omt_pos );
+    const int z_count = footprint.max_z - footprint.min_z + 1;
+    const point count( footprint.max_submap_x - footprint.min_submap_x + 1,
+                       footprint.max_submap_y - footprint.min_submap_y + 1 );
+    const std::size_t snapshot_count = static_cast<std::size_t>( count.x ) * count.y * z_count;
+    try {
+        snapshots.reserve( snapshot_count );
+        for( int z = footprint.min_z; z <= footprint.max_z; ++z ) {
+            for( int x = footprint.min_submap_x; x <= footprint.max_submap_x; ++x ) {
+                for( int y = footprint.min_submap_y; y <= footprint.max_submap_y; ++y ) {
+                    const tripoint_abs_sm position{ base.x() + x, base.y() + y, z };
+                    submap *source = MAPBUFFER.lookup_submap( position );
+                    if( source == nullptr ) {
+                        error = "Platform mapgen transaction target submap disappeared";
+                        return false;
+                    }
+                    snapshots.push_back( { position, source->get_revert_submap() } );
+                }
+            }
+        }
+    } catch( const std::exception &exception ) {
+        error = string_format( _( "could not prepare transactional map update: %s" ),
+                               exception.what() );
+        return false;
+    }
+    return true;
+}
+
+bool rollback_transactional_update(
+    const tripoint_abs_omt &omt_pos,
+    std::optional<tx_terrain_snapshot> &terrain,
+    std::vector<tx_submap_snapshot> &snapshots,
+    std::unordered_map<std::string, tripoint_abs_ms> &queued_points_preimage )
+{
+    ccb::internal::mapgen_split::queued_points.swap( queued_points_preimage );
+    bool restored = true;
+    if( terrain && terrain->publication_attempted ) {
+        try {
+            terrain->om->ter_set( terrain->local, terrain->previous );
+            if( terrain->om->ter( terrain->local ) != terrain->previous ) {
+                restored = false;
+            }
+        } catch( ... ) {
+            restored = false;
+        }
+    }
+    for( tx_submap_snapshot &snapshot : snapshots ) {
+        submap *target = MAPBUFFER.lookup_submap( snapshot.position );
+        if( target == nullptr ) {
+            restored = false;
+            continue;
+        }
+        try {
+            target->revert_submap( snapshot.value );
+        } catch( ... ) {
+            restored = false;
+        }
+    }
+    reality_bubble().invalidate_map_cache( omt_pos.z() );
+    return restored;
+}
+
 } // namespace
 
 struct platform_mapgen_callback_transaction::impl {
@@ -394,70 +508,17 @@ ret_val<void> run_mapgen_update_func_transactional(
                        "Platform terrain transaction requires an expected terrain" );
     }
 
-    struct terrain_snapshot {
-        overmap *om = nullptr;
-        tripoint_om_omt local;
-        oter_id previous;
-        bool publication_attempted = false;
-    };
-    std::optional<terrain_snapshot> terrain;
-    if( expected_terrain ) {
-        if( !expected_terrain->is_valid() ||
-            ( terrain_publication && !terrain_publication->is_valid() ) ) {
-            return reject( "terrain_mismatch",
-                           "Platform terrain transaction received an invalid terrain" );
-        }
-        const overmap_with_local_coords target =
-            overmap_buffer.get_existing_om_global( omt_pos );
-        if( !target.om ) {
-            return reject( "terrain_mismatch",
-                           "Platform terrain transaction target overmap is not loaded" );
-        }
-        const oter_id previous = target.om->ter( target.local );
-        if( !previous.is_valid() || previous != *expected_terrain ) {
-            return reject( "terrain_mismatch",
-                           "Platform terrain transaction target terrain changed before apply" );
-        }
-        std::string terrain_error;
-        if( !target.om->platform_terrain_set_preflight(
-                target.local, *expected_terrain, terrain_error ) ||
-            ( terrain_publication &&
-              !target.om->platform_terrain_set_preflight(
-                  target.local, *terrain_publication, terrain_error ) ) ) {
-            return reject( "terrain_mismatch", terrain_error );
-        }
-        terrain = terrain_snapshot{ target.om, target.local, previous, false };
+    std::optional<tx_terrain_snapshot> terrain;
+    std::string terrain_error;
+    if( !prepare_terrain_snapshot( omt_pos, expected_terrain, terrain_publication,
+                                   terrain, terrain_error ) ) {
+        return reject( "terrain_mismatch", terrain_error );
     }
 
-    struct submap_snapshot {
-        tripoint_abs_sm position;
-        submap value;
-    };
-
-    const tripoint_abs_sm base = project_to<coords::sm>( omt_pos );
-    const int z_count = footprint.max_z - footprint.min_z + 1;
-    const point count( footprint.max_submap_x - footprint.min_submap_x + 1,
-                       footprint.max_submap_y - footprint.min_submap_y + 1 );
-    const std::size_t snapshot_count = static_cast<std::size_t>( count.x ) * count.y * z_count;
-    std::vector<submap_snapshot> snapshots;
-    try {
-        snapshots.reserve( snapshot_count );
-        for( int z = footprint.min_z; z <= footprint.max_z; ++z ) {
-            for( int x = footprint.min_submap_x; x <= footprint.max_submap_x; ++x ) {
-                for( int y = footprint.min_submap_y; y <= footprint.max_submap_y; ++y ) {
-                    const tripoint_abs_sm position{ base.x() + x, base.y() + y, z };
-                    submap *source = MAPBUFFER.lookup_submap( position );
-                    if( source == nullptr ) {
-                        return reject( "prepare_failed",
-                                       "Platform mapgen transaction target submap disappeared" );
-                    }
-                    snapshots.push_back( { position, source->get_revert_submap() } );
-                }
-            }
-        }
-    } catch( const std::exception &exception ) {
-        return reject( "prepare_failed", string_format(
-                           _( "could not prepare transactional map update: %s" ), exception.what() ) );
+    std::vector<tx_submap_snapshot> snapshots;
+    std::string snapshot_error;
+    if( !capture_submap_snapshots( omt_pos, footprint, snapshots, snapshot_error ) ) {
+        return reject( "prepare_failed", snapshot_error );
     }
 
     std::unordered_map<std::string, tripoint_abs_ms> queued_points_preimage;
@@ -499,8 +560,7 @@ ret_val<void> run_mapgen_update_func_transactional(
             outcome = ret_val<void>::make_failure( string_format(
                     "Platform terrain publication threw: %s", exception.what() ) );
         } catch( ... ) {
-            outcome = ret_val<void>::make_failure(
-                          "Platform terrain publication threw" );
+            outcome = ret_val<void>::make_failure( "Platform terrain publication threw" );
         }
     }
     if( outcome.success() ) {
@@ -508,32 +568,8 @@ ret_val<void> run_mapgen_update_func_transactional(
         return outcome;
     }
 
-    ccb::internal::mapgen_split::queued_points.swap( queued_points_preimage );
-
-    bool restored = true;
-    if( terrain && terrain->publication_attempted ) {
-        try {
-            terrain->om->ter_set( terrain->local, terrain->previous );
-            if( terrain->om->ter( terrain->local ) != terrain->previous ) {
-                restored = false;
-            }
-        } catch( ... ) {
-            restored = false;
-        }
-    }
-    for( submap_snapshot &snapshot : snapshots ) {
-        submap *target = MAPBUFFER.lookup_submap( snapshot.position );
-        if( target == nullptr ) {
-            restored = false;
-            continue;
-        }
-        try {
-            target->revert_submap( snapshot.value );
-        } catch( ... ) {
-            restored = false;
-        }
-    }
-    reality_bubble().invalidate_map_cache( omt_pos.z() );
+    const bool restored = rollback_transactional_update(
+                              omt_pos, terrain, snapshots, queued_points_preimage );
     const std::string outcome_message = outcome.str();
     if( !restored ) {
         const std::string rollback_message = string_format(

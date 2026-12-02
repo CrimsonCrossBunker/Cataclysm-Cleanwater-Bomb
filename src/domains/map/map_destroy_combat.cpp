@@ -148,111 +148,54 @@ void ccb::domains::maps::crush( map &map_self,  const tripoint_bub_ms &p )
 }
 
 
-double ccb::domains::maps::shoot( map &map_self,  const tripoint_bub_ms &p, projectile &proj, const bool hit_items )
+namespace
 {
-    if( !map_self.inbounds( p ) ) {
-        debugmsg( "Called map::shoot on out-of-bounds tile %s", p.to_string() );
-        return 0;
-    }
-    // TODO: make bashing better at destroying, worse at penetrating
-    std::map<damage_type_id, float> dmg_by_type {};
-    damage_instance &impact = proj.multishot ? proj.shot_impact : proj.impact;
-    for( const damage_unit &dam : impact ) {
-        dmg_by_type[dam.type] +=
-            dam.amount * dam.damage_multiplier * dam.unconditional_damage_mult +
-            dam.res_pen * dam.res_mult * dam.unconditional_res_mult;
-    }
-    const float initial_damage = std::accumulate( dmg_by_type.begin(), dmg_by_type.end(), 0.0f,
-    []( float acc, const std::pair<const damage_type_id, float> &dmg ) {
-        return acc + dmg.second;
-    } );
-    if( initial_damage < 0 ) {
-        return 0;
-    }
-    // TODO: use this for more than just vehicle parts
-    const damage_type_id &main_damage_type = std::max_element( dmg_by_type.begin(), dmg_by_type.end(),
-        []( const std::pair<const damage_type_id, float> &a,
-    const std::pair<const damage_type_id, float> &b ) {
-        return a.second < b.second;
-    } )->first;
 
-    // damage value that may be reduced by vehicles, furniture, terrain or fields
-    float dam = initial_damage;
+bool shoot_furn_or_ter( map &map_self, const tripoint_bub_ms &p, const map_data_common_t &data,
+                        const float initial_damage, float &dam, const bool hit_items,
+                        const bool laser, const bool incendiary, const bool ignite )
+{
+    const map_shoot_info &shoot = *data.shoot;
+    bool destroyed = false;
 
-    const auto &ammo_effects = proj.proj_effects;
-    const bool incendiary = ammo_effects.count( ammo_effect_INCENDIARY );
-    const bool ignite = ammo_effects.count( ammo_effect_IGNITE );
-    const bool laser = ammo_effects.count( ammo_effect_LASER );
-    bool hit_something = false;
-
-    if( const optional_vpart_position vp = map_self.veh_at( p ) ) {
-        dam = ccb::domains::vehicles::collision::damage( vp->vehicle(),  map_self, vp->part_index(), dam, main_damage_type, hit_items );
-    } else {
-        // This lambda is only called if the furniture/terrain has shoot data!
-        const auto shoot_furn_ter = [&]( const map_data_common_t &data ) {
-            const map_shoot_info &shoot = *data.shoot;
-            bool destroyed = false;
-
-            // if you are aiming at this tile, you can never miss
-            if( hit_items || x_in_y( shoot.chance_to_hit, 100 ) ) {
-                if( laser ) {
-                    dam -= rng( shoot.reduce_dmg_min_laser, shoot.reduce_dmg_max_laser );
-                } else {
-                    dam -= rng( shoot.reduce_dmg_min, shoot.reduce_dmg_max );
-                }
-                // lasers can't destroy some types of furn/ter you can shoot through
-                if( !laser || !shoot.no_laser_destroy ) {
-                    // important to use initial damage, energy from reduction has gone into the furn/ter
-                    const int min_damage = int( initial_damage ) - shoot.destroy_dmg_min;
-                    const int max_damage = shoot.destroy_dmg_max - shoot.destroy_dmg_min;
-                    if( x_in_y( min_damage, max_damage ) ) {
-                        // don't need to duplicate all the destruction logic here
-                        bash_params bsh{ {}, false, true, false, 0.0, false, false, false, false };
-                        ccb::domains::maps::bash_ter_furn( map_self,  p, bsh );
-                        destroyed = true;
-                    }
-                }
-                if( dam <= 0 && get_player_view().sees( map_self,  p ) ) {
-                    add_msg( _( "The shot is stopped by the %s!" ), data.name() );
-                }
-                // only very flammable furn/ter can be set alight with incendiary rounds
-                if( data.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH ) ) {
-                    if( incendiary && x_in_y( initial_damage, 100 ) ) {
-                        // 1% chance for 1 damage
-                        map_self.add_field( p, fd_fire, 1 );
-                    }
-                    if( ignite ) {
-                        map_self.add_field( p, fd_fire, 1 );
-                    }
-                }
-                // bash_ter_furn already triggers the alarm
-                // TODO: fix alarm event weirdness (not just here, also in bash, hack, etc)
-                if( !destroyed && data.has_flag( ter_furn_flag::TFLAG_ALARMED ) ) {
-                    sounds::sound( p, 40, sounds::sound_t::alarm, _( "an alarm go off!" ),
-                                   false, "environment", "alarm" );
-                }
-                return true;
-            }
-            return false;
-        };
-
-        const furn_id &furniture = map_self.furn( p );
-        const ter_id &terrain = map_self.ter( p );
-
-        // shoot through furniture or terrain and see if we hit something
-        if( furniture->shoot ) { // Shoot data is optional, most furniture will never trigger this
-            hit_something |= shoot_furn_ter( furniture.obj() );
-        } else if( terrain->shoot ) { // Shoot data is optional, most terrain will never trigger this
-            hit_something |= shoot_furn_ter( terrain.obj() );
-            // fall back to just bashing when shoot data is not defined
-        } else if( map_self.impassable( p ) && !ccb::domains::maps::is_transparent( map_self,  p ) ) {
-            ccb::domains::maps::bash( map_self,  p, dam, false );
-            dam = 0;
+    if( hit_items || x_in_y( shoot.chance_to_hit, 100 ) ) {
+        if( laser ) {
+            dam -= rng( shoot.reduce_dmg_min_laser, shoot.reduce_dmg_max_laser );
+        } else {
+            dam -= rng( shoot.reduce_dmg_min, shoot.reduce_dmg_max );
         }
+        if( !laser || !shoot.no_laser_destroy ) {
+            const int min_damage = static_cast<int>( initial_damage ) - shoot.destroy_dmg_min;
+            const int max_damage = shoot.destroy_dmg_max - shoot.destroy_dmg_min;
+            if( x_in_y( min_damage, max_damage ) ) {
+                bash_params bsh{ {}, false, true, false, 0.0, false, false, false, false };
+                ccb::domains::maps::bash_ter_furn( map_self, p, bsh );
+                destroyed = true;
+            }
+        }
+        if( dam <= 0 && get_player_view().sees( map_self, p ) ) {
+            add_msg( _( "The shot is stopped by the %s!" ), data.name() );
+        }
+        if( data.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH ) ) {
+            if( incendiary && x_in_y( initial_damage, 100 ) ) {
+                map_self.add_field( p, fd_fire, 1 );
+            }
+            if( ignite ) {
+                map_self.add_field( p, fd_fire, 1 );
+            }
+        }
+        if( !destroyed && data.has_flag( ter_furn_flag::TFLAG_ALARMED ) ) {
+            sounds::sound( p, 40, sounds::sound_t::alarm, _( "an alarm go off!" ),
+                           false, "environment", "alarm" );
+        }
+        return true;
     }
-    dam = std::max( 0.0f, dam );
+    return false;
+}
 
-    // apply trail from ammo effect
+void apply_shoot_trails_and_fields( map &map_self, const tripoint_bub_ms &p,
+                                    const projectile &proj, const bool incendiary, float &dam )
+{
     for( const ammo_effect_str_id &ae_str : proj.proj_effects ) {
         for( const trail_field_effect &trail : ae_str.obj().trail_field_types ) {
             if( !trail.field_type.is_null() && x_in_y( trail.chance, 100 ) ) {
@@ -261,10 +204,8 @@ double ccb::domains::maps::shoot( map &map_self,  const tripoint_bub_ms &p, proj
         }
     }
 
-    // Check fields?
     field &fields_there = map_self.field_at( p );
     if( fields_there.field_count() > 0 ) {
-        // Need to make a copy since 'remove_field' modifies the value
         field fields_copy = fields_there;
         for( const std::pair<const field_type_id, field_entry> &fd : fields_copy ) {
             const std::optional<map_fd_bash_info> &bash_info = fd.first->bash_info;
@@ -279,8 +220,65 @@ double ccb::domains::maps::shoot( map &map_self,  const tripoint_bub_ms &p, proj
             }
         }
     }
+}
 
-    // Rescale the damage
+} // namespace
+
+double ccb::domains::maps::shoot( map &map_self,  const tripoint_bub_ms &p, projectile &proj, const bool hit_items )
+{
+    if( !map_self.inbounds( p ) ) {
+        debugmsg( "Called map::shoot on out-of-bounds tile %s", p.to_string() );
+        return 0;
+    }
+    std::map<damage_type_id, float> dmg_by_type {};
+    damage_instance &impact = proj.multishot ? proj.shot_impact : proj.impact;
+    for( const damage_unit &dam : impact ) {
+        dmg_by_type[dam.type] +=
+            dam.amount * dam.damage_multiplier * dam.unconditional_damage_mult +
+            dam.res_pen * dam.res_mult * dam.unconditional_res_mult;
+    }
+    const float initial_damage = std::accumulate( dmg_by_type.begin(), dmg_by_type.end(), 0.0f,
+    []( float acc, const std::pair<const damage_type_id, float> &dmg ) {
+        return acc + dmg.second;
+    } );
+    if( initial_damage < 0 ) {
+        return 0;
+    }
+    const damage_type_id &main_damage_type = std::max_element( dmg_by_type.begin(), dmg_by_type.end(),
+        []( const std::pair<const damage_type_id, float> &a,
+    const std::pair<const damage_type_id, float> &b ) {
+        return a.second < b.second;
+    } )->first;
+
+    float dam = initial_damage;
+
+    const auto &ammo_effects = proj.proj_effects;
+    const bool incendiary = ammo_effects.count( ammo_effect_INCENDIARY );
+    const bool ignite = ammo_effects.count( ammo_effect_IGNITE );
+    const bool laser = ammo_effects.count( ammo_effect_LASER );
+    bool hit_something = false;
+
+    if( const optional_vpart_position vp = map_self.veh_at( p ) ) {
+        dam = ccb::domains::vehicles::collision::damage( vp->vehicle(), map_self, vp->part_index(), dam,
+                main_damage_type, hit_items );
+    } else {
+        const furn_id &furniture = map_self.furn( p );
+        const ter_id &terrain = map_self.ter( p );
+        if( furniture->shoot ) {
+            hit_something |= shoot_furn_or_ter( map_self, p, furniture.obj(), initial_damage, dam,
+                                                hit_items, laser, incendiary, ignite );
+        } else if( terrain->shoot ) {
+            hit_something |= shoot_furn_or_ter( map_self, p, terrain.obj(), initial_damage, dam,
+                                                hit_items, laser, incendiary, ignite );
+        } else if( map_self.impassable( p ) && !ccb::domains::maps::is_transparent( map_self, p ) ) {
+            ccb::domains::maps::bash( map_self, p, dam, false );
+            dam = 0;
+        }
+    }
+    dam = std::max( 0.0f, dam );
+
+    apply_shoot_trails_and_fields( map_self, p, proj, incendiary, dam );
+
     double multiplier = 1.0;
     if( dam <= 0 ) {
         impact.clear();
@@ -289,9 +287,7 @@ double ccb::domains::maps::shoot( map &map_self,  const tripoint_bub_ms &p, proj
         multiplier = dam / static_cast<double>( initial_damage );
     }
 
-    // for now, shooting furniture or terrain protects any items
     if( hit_items && !hit_something ) {
-        // Make sure the message is sensible for the ammo effects. Lasers aren't projectiles.
         std::string damage_message;
         if( ammo_effects.count( ammo_effect_LASER ) ) {
             damage_message = _( "laser beam" );
@@ -302,10 +298,7 @@ double ccb::domains::maps::shoot( map &map_self,  const tripoint_bub_ms &p, proj
         } else {
             damage_message = _( "flying projectile" );
         }
-
-        // Now, smash items on that tile.
-        // dam / 3, because bullets aren't all that good at destroying items...
-        ccb::domains::maps::smash_items( map_self,  p, dam / 3, damage_message );
+        ccb::domains::maps::smash_items( map_self, p, dam / 3, damage_message );
     }
     return multiplier;
 }

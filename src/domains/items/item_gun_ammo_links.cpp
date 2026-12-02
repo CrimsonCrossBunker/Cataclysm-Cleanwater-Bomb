@@ -179,75 +179,56 @@ ret_val<void> ccb::domains::items::link_to( item &item_self,  vehicle &veh, cons
     return ccb::domains::items::link_to( item_self,  veh, tripoint_rel_ms( mount, 0 ), link_type );
 }
 
-ret_val<void> ccb::domains::items::link_to( item &item_self,  vehicle &veh, const tripoint_rel_ms &mount, link_state link_type )
+namespace
 {
-    map &here = get_map();
 
-    if( !item_self.can_link_up() ) {
-        return ret_val<void>::make_failure( _( "The %s doesn't have a cable!" ), item_self.type_name() );
-    }
-
-    // First, check if the desired link is actually possible.
-
-    int tow_port = -1;
+ret_val<void> validate_vehicle_link_target( const item &item_self, map &here, vehicle &veh,
+        const tripoint_rel_ms &mount, link_state &link_type, int &tow_port )
+{
     if( link_type == link_state::vehicle_tow ) {
         if( veh.has_tow_attached() || veh.is_towed() || veh.is_towing() ) {
             return ret_val<void>::make_failure( _( "That vehicle already has a tow-line attached." ) );
-        } else if( !ccb::domains::vehicles::topology::is_external_part( veh,  &here, ccb::domains::vehicles::topology::mount_to_tripoint( veh,  &here, mount ) ) ) {
+        }
+        if( !ccb::domains::vehicles::topology::is_external_part( veh, &here,
+                ccb::domains::vehicles::topology::mount_to_tripoint( veh, &here, mount ) ) ) {
             return ret_val<void>::make_failure( _( "You can't attach a tow-line to an internal part." ) );
-        } else {
-            const auto mounted_parts = veh.parts_at_relative( mount, true );
-            tow_port = mounted_parts.empty() ? -1 : mounted_parts.front();
-            if( tow_port < 0 || veh.part( tow_port ).is_broken() ) {
-                return ret_val<void>::make_failure( _( "You can't attach the tow-line there." ) );
-            }
-            if( !veh.part( tow_port ).carried_stack.empty() ) {
-                return ret_val<void>::make_failure( _( "You can't attach a tow-line to a racked part." ) );
-            }
         }
-    } else {
-        const link_up_actor *it_actor = static_cast<const link_up_actor *>
-                                        ( item_self.get_use( "link_up" )->get_actor_ptr() );
-        bool can_link_port = ( link_type == link_state::vehicle_port ||
-                               link_type == link_state::automatic ) &&
-                             it_actor->targets.find( link_state::vehicle_port ) != it_actor->targets.end() &&
-                             veh.avail_linkable_part( mount, true ) != -1;
-
-        bool can_link_battery = ( link_type == link_state::vehicle_battery ||
-                                  link_type == link_state::automatic ) &&
-                                it_actor->targets.find( link_state::vehicle_battery ) != it_actor->targets.end() &&
-                                veh.avail_linkable_part( mount, false ) != -1;
-
-        if( !can_link_port && !can_link_battery ) {
-            return ret_val<void>::make_failure( _( "The %s can't connect to that." ), item_self.type_name() );
-        } else if( link_type == link_state::automatic ) {
-            link_type = can_link_port ? link_state::vehicle_port : link_state::vehicle_battery;
+        const auto mounted_parts = veh.parts_at_relative( mount, true );
+        tow_port = mounted_parts.empty() ? -1 : mounted_parts.front();
+        if( tow_port < 0 || veh.part( tow_port ).is_broken() ) {
+            return ret_val<void>::make_failure( _( "You can't attach the tow-line there." ) );
         }
-    }
-
-    const bool bio_link = ccb::domains::items::link_has_states( item_self,  link_state::no_link, link_state::bio_cable );
-    if( bio_link || ccb::domains::items::has_no_links( item_self ) ) {
-
-        // No link exists, so start a new link to a vehicle/appliance.
-
-        ccb::domains::items::link( item_self ).source = bio_link ? link_state::bio_cable : link_state::no_link;
-        ccb::domains::items::link( item_self ).target = link_type;
-        ccb::domains::items::link( item_self ).t_veh = veh.get_safe_reference();
-        ccb::domains::items::link( item_self ).t_abs_pos = ccb::domains::items::link( item_self ).t_veh->pos_abs();
-        ccb::domains::items::link( item_self ).t_mount = mount;
-        const int port = link_type == link_state::vehicle_tow ?
-                         tow_port :
-                         veh.avail_linkable_part( mount, link_type == link_state::vehicle_port );
-        ccb::domains::items::link( item_self ).t_part_uid = port >= 0 ? veh.part( port ).get_base().uid().get_value() : 0;
-        ccb::domains::items::link( item_self ).s_bub_pos = tripoint_bub_ms::min; // Forces the item to check the length during process_link.
-
-        ccb::domains::items::update_link_traits( item_self );
+        if( !veh.part( tow_port ).carried_stack.empty() ) {
+            return ret_val<void>::make_failure( _( "You can't attach a tow-line to a racked part." ) );
+        }
         return ret_val<void>::make_success();
     }
 
-    // There's already a link, so connect the previous vehicle/appliance to the new one.
+    const link_up_actor *it_actor = static_cast<const link_up_actor *>
+                                    ( item_self.get_use( "link_up" )->get_actor_ptr() );
+    bool can_link_port = ( link_type == link_state::vehicle_port ||
+                           link_type == link_state::automatic ) &&
+                         it_actor->targets.find( link_state::vehicle_port ) != it_actor->targets.end() &&
+                         veh.avail_linkable_part( mount, true ) != -1;
 
-    if( !ccb::domains::items::link_has_state( item_self,  link_state::no_link ) ) {
+    bool can_link_battery = ( link_type == link_state::vehicle_battery ||
+                              link_type == link_state::automatic ) &&
+                            it_actor->targets.find( link_state::vehicle_battery ) != it_actor->targets.end() &&
+                            veh.avail_linkable_part( mount, false ) != -1;
+
+    if( !can_link_port && !can_link_battery ) {
+        return ret_val<void>::make_failure( _( "The %s can't connect to that." ), item_self.type_name() );
+    }
+    if( link_type == link_state::automatic ) {
+        link_type = can_link_port ? link_state::vehicle_port : link_state::vehicle_battery;
+    }
+    return ret_val<void>::make_success();
+}
+
+ret_val<void> connect_two_vehicles_with_cable( item &item_self, map &here, vehicle &veh,
+        const tripoint_rel_ms &mount, link_state link_type )
+{
+    if( !ccb::domains::items::link_has_state( item_self, link_state::no_link ) ) {
         debugmsg( "Failed to connect the %s, both ends are already connected!", item_self.tname() );
         return ret_val<void>::make_failure();
     }
@@ -267,10 +248,11 @@ ret_val<void> ccb::domains::items::link_to( item &item_self,  vehicle &veh, cons
 
     // Prepare target tripoints for the cable parts that'll be added to the selected/previous vehicles
     const std::pair<tripoint_abs_ms, tripoint_abs_ms> prev_part_target = std::make_pair(
-            ccb::domains::vehicles::topology::mount_to_tripoint_abs( veh,  mount ),
+            ccb::domains::vehicles::topology::mount_to_tripoint_abs( veh, mount ),
             veh.pos_abs() );
     const std::pair<tripoint_abs_ms, tripoint_abs_ms> sel_part_target = std::make_pair(
-            ccb::domains::vehicles::topology::mount_to_tripoint_abs( *(prev_veh),  ccb::domains::items::link( item_self ).t_mount ),
+            ccb::domains::vehicles::topology::mount_to_tripoint_abs( *prev_veh,
+                    ccb::domains::items::link( item_self ).t_mount ),
             prev_veh->pos_abs() );
 
     for( const vpart_reference &vpr : prev_veh->get_any_parts( VPFLAG_POWER_TRANSFER ) ) {
@@ -281,7 +263,8 @@ ret_val<void> ccb::domains::items::link_to( item &item_self,  vehicle &veh, cons
         }
     }
 
-    if( rl_dist( prev_part_target.first, sel_part_target.first ) > ccb::domains::items::link( item_self ).max_length ) {
+    if( rl_dist( prev_part_target.first, sel_part_target.first ) >
+        ccb::domains::items::link( item_self ).max_length ) {
         return ret_val<void>::make_failure( _( "The %s can't stretch that far!" ), item_self.type_name() );
     }
 
@@ -301,13 +284,14 @@ ret_val<void> ccb::domains::items::link_to( item &item_self,  vehicle &veh, cons
 
     const tripoint_rel_ms prev_mount = ccb::domains::items::link( item_self ).t_mount;
 
-    const ret_val<void> can_mount1 = ccb::domains::vehicles::topology::can_mount( *(prev_veh),  prev_mount, *vpid );
+    const ret_val<void> can_mount1 = ccb::domains::vehicles::topology::can_mount( *prev_veh,
+                                     prev_mount, *vpid );
     if( !can_mount1.success() ) {
         //~ %1$s - cable name, %2$s - the reason why it failed
         return ret_val<void>::make_failure( _( "You can't attach the %1$s: %2$s" ),
                                             item_self.type_name(), can_mount1.str() );
     }
-    const ret_val<void> can_mount2 = ccb::domains::vehicles::topology::can_mount( veh,  mount, *vpid );
+    const ret_val<void> can_mount2 = ccb::domains::vehicles::topology::can_mount( veh, mount, *vpid );
     if( !can_mount2.success() ) {
         //~ %1$s - cable name, %2$s - the reason why it failed
         return ret_val<void>::make_failure( _( "You can't attach the %1$s: %2$s" ),
@@ -317,14 +301,17 @@ ret_val<void> ccb::domains::items::link_to( item &item_self,  vehicle &veh, cons
     vehicle_part prev_veh_part( vpid, item( item_self ) );
     prev_veh_part.target.first = prev_part_target.first;
     prev_veh_part.target.second = prev_part_target.second;
-    ccb::domains::vehicles::topology::install_part( *(prev_veh),  here, prev_mount, std::move( prev_veh_part ) );
-    ccb::domains::vehicles::topology::precalc_mounts( *(prev_veh),  1, prev_veh->pivot_rotation[1], prev_veh->pivot_anchor[1] );
+    ccb::domains::vehicles::topology::install_part( *prev_veh, here, prev_mount,
+            std::move( prev_veh_part ) );
+    ccb::domains::vehicles::topology::precalc_mounts( *prev_veh, 1, prev_veh->pivot_rotation[1],
+            prev_veh->pivot_anchor[1] );
 
     vehicle_part sel_veh_part( vpid, item( item_self ) );
     sel_veh_part.target.first = sel_part_target.first;
     sel_veh_part.target.second = sel_part_target.second;
-    ccb::domains::vehicles::topology::install_part( veh,  here, mount, std::move( sel_veh_part ) );
-    ccb::domains::vehicles::topology::precalc_mounts( veh,  1, veh.pivot_rotation[1], veh.pivot_anchor[1] );
+    ccb::domains::vehicles::topology::install_part( veh, here, mount, std::move( sel_veh_part ) );
+    ccb::domains::vehicles::topology::precalc_mounts( veh, 1, veh.pivot_rotation[1],
+            veh.pivot_anchor[1] );
 
     if( link_type == link_state::vehicle_tow ) {
         if( ccb::domains::items::link( item_self ).source == link_state::vehicle_tow ) {
@@ -341,6 +328,48 @@ ret_val<void> ccb::domains::items::link_to( item &item_self,  vehicle &veh, cons
     //~ %1$s - first vehicle name, %2$s - second vehicle name - %3$s - cable name,
     return ret_val<void>::make_success( _( "You connect the %1$s and %2$s with the %3$s." ),
                                         prev_veh->disp_name(), veh.disp_name(), item_self.type_name() );
+}
+
+} // namespace
+
+ret_val<void> ccb::domains::items::link_to( item &item_self, vehicle &veh,
+        const tripoint_rel_ms &mount, link_state link_type )
+{
+    map &here = get_map();
+
+    if( !item_self.can_link_up() ) {
+        return ret_val<void>::make_failure( _( "The %s doesn't have a cable!" ), item_self.type_name() );
+    }
+
+    // First, check if the desired link is actually possible.
+    int tow_port = -1;
+    const ret_val<void> valid = validate_vehicle_link_target( item_self, here, veh, mount,
+                                link_type, tow_port );
+    if( !valid.success() ) {
+        return valid;
+    }
+
+    const bool bio_link = ccb::domains::items::link_has_states( item_self, link_state::no_link,
+                          link_state::bio_cable );
+    if( bio_link || ccb::domains::items::has_no_links( item_self ) ) {
+        // No link exists, so start a new link to a vehicle/appliance.
+        ccb::domains::items::link( item_self ).source = bio_link ? link_state::bio_cable : link_state::no_link;
+        ccb::domains::items::link( item_self ).target = link_type;
+        ccb::domains::items::link( item_self ).t_veh = veh.get_safe_reference();
+        ccb::domains::items::link( item_self ).t_abs_pos = ccb::domains::items::link( item_self ).t_veh->pos_abs();
+        ccb::domains::items::link( item_self ).t_mount = mount;
+        const int port = link_type == link_state::vehicle_tow ?
+                         tow_port :
+                         veh.avail_linkable_part( mount, link_type == link_state::vehicle_port );
+        ccb::domains::items::link( item_self ).t_part_uid = port >= 0 ? veh.part( port ).get_base().uid().get_value() : 0;
+        ccb::domains::items::link( item_self ).s_bub_pos = tripoint_bub_ms::min; // Forces the item to check the length during process_link.
+
+        ccb::domains::items::update_link_traits( item_self );
+        return ret_val<void>::make_success();
+    }
+
+    // There's already a link, so connect the previous vehicle/appliance to the new one.
+    return connect_two_vehicles_with_cable( item_self, here, veh, mount, link_type );
 }
 
 void ccb::domains::items::update_link_traits( item &item_self )
@@ -401,14 +430,12 @@ int ccb::domains::items::link_sort_key( const item &item_self )
     return key - length;
 }
 
-bool ccb::domains::items::process_link( item &item_self,  map &here, Character *carrier, const tripoint_bub_ms &pos )
+namespace
 {
-    if( ccb::domains::items::link_length( item_self ) < 0 ) {
-        return false;
-    }
 
-    const bool is_cable_item = item_self.has_flag( flag_CABLE_SPOOL );
-
+bool validate_link_supply_source( item &item_self, Character *carrier, const tripoint_bub_ms &pos,
+                                  bool &early_ret )
+{
     // Old cables without a device UID retain the original flag-based lookup.
     const int64_t supply_uid = ccb::domains::items::link( item_self ).s_item_uid;
     const auto is_linked_supply = [&]( const item & device ) {
@@ -424,23 +451,140 @@ bool ccb::domains::items::process_link( item &item_self,  map &here, Character *
         if( !has_pack ) {
             add_msg_if_player_sees( pos, m_bad, _( "The %s has come loose from the solar pack." ),
                                     ccb::domains::items::link_name( item_self ) );
-            ccb::domains::items::reset_link( item_self,  true, carrier );
+            ccb::domains::items::reset_link( item_self, true, carrier );
+            early_ret = false;
             return false;
         }
     }
     if( ccb::domains::items::link( item_self ).source == link_state::ups &&
         ( !carrier || !carrier->cache_has_item_with( flag_IS_UPS, is_linked_supply ) ) ) {
-        add_msg_if_player_sees( pos, m_bad, _( "The %s has come loose from the UPS." ), ccb::domains::items::link_name( item_self ) );
-        ccb::domains::items::reset_link( item_self,  true, carrier );
+        add_msg_if_player_sees( pos, m_bad, _( "The %s has come loose from the UPS." ),
+                                ccb::domains::items::link_name( item_self ) );
+        ccb::domains::items::reset_link( item_self, true, carrier );
+        early_ret = false;
         return false;
     }
     // Certain cable states should skip processing and also become inactive if dropped.
-    if( ( ccb::domains::items::link( item_self ).target == link_state::no_link && ccb::domains::items::link( item_self ).source != link_state::vehicle_tow ) ||
+    if( ( ccb::domains::items::link( item_self ).target == link_state::no_link &&
+          ccb::domains::items::link( item_self ).source != link_state::vehicle_tow ) ||
         ccb::domains::items::link( item_self ).target == link_state::bio_cable ) {
-        if( carrier == nullptr ) {
-            return ccb::domains::items::reset_link( item_self,  true, nullptr, -1, true, pos );
-        }
+        early_ret = carrier == nullptr ?
+                    ccb::domains::items::reset_link( item_self, true, nullptr, -1, true, pos ) : false;
         return false;
+    }
+    return true;
+}
+
+bool check_link_length_limit( item &item_self, Character *carrier, const tripoint_bub_ms &pos,
+                              bool last_t_abs_pos_is_oob, bool is_cable_item )
+{
+    if( debug_mode ) {
+        add_msg_debug( debugmode::DF_IUSE, "%s linked to %s%s, length %d/%d", item_self.type_name(),
+                       ccb::domains::items::link( item_self ).t_abs_pos.to_string_writable(),
+                       last_t_abs_pos_is_oob ? " (OoB)" : "",
+                       ccb::domains::items::link( item_self ).length,
+                       ccb::domains::items::link( item_self ).max_length );
+    }
+    if( ccb::domains::items::link( item_self ).length >
+        ccb::domains::items::link( item_self ).max_length ) {
+        std::string cable_name = is_cable_item ?
+                                 string_format( _( "over-extended %s" ), ccb::domains::items::label( item_self, 1 ) ) :
+                                 string_format( _( "%s's over-extended cable" ), ccb::domains::items::label( item_self, 1 ) );
+        if( carrier != nullptr ) {
+            carrier->add_msg_if_player( m_bad, _( "Your %s breaks loose!" ), cable_name );
+        } else {
+            add_msg_if_player_sees( pos, m_bad, _( "Your %s breaks loose!" ), cable_name );
+        }
+        return true;
+    }
+    if( ccb::domains::items::link( item_self ).length + M_SQRT2 >=
+        ccb::domains::items::link( item_self ).max_length + 1 && carrier != nullptr ) {
+        carrier->add_msg_if_player( m_warning, _( "Your %s is stretched to its limit!" ),
+                                    ccb::domains::items::link_name( item_self ) );
+    }
+    return false;
+}
+
+int find_linked_vehicle_part_index( item &item_self, vehicle &t_veh, bool is_eoc_relocation )
+{
+    const auto matches_port = [&]( int index ) {
+        const vehicle_part &part = t_veh.part( index );
+        return !part.removed && !part.is_fake && !part.is_broken() &&
+               part.mount_pos3() == ccb::domains::items::link( item_self ).t_mount &&
+               ( ccb::domains::items::link( item_self ).t_part_uid <= 0 || is_eoc_relocation ||
+                 part.get_base().uid().get_value() == ccb::domains::items::link( item_self ).t_part_uid );
+    };
+    if( ccb::domains::items::link( item_self ).target == link_state::vehicle_port ) {
+        for( int idx : t_veh.cable_ports ) {
+            if( matches_port( idx ) ) {
+                return idx;
+            }
+        }
+    } else if( ccb::domains::items::link( item_self ).target == link_state::vehicle_battery ) {
+        for( int idx : t_veh.batteries ) {
+            if( matches_port( idx ) ) {
+                return idx;
+            }
+        }
+        // Check cable_ports, since that includes appliances
+        for( int idx : t_veh.cable_ports ) {
+            if( matches_port( idx ) ) {
+                return idx;
+            }
+        }
+    } else if( ccb::domains::items::link_has_state( item_self, link_state::vehicle_tow ) ) {
+        for( const int port : t_veh.parts_at_relative( ccb::domains::items::link( item_self ).t_mount,
+                true ) ) {
+            if( matches_port( port ) ) {
+                return port;
+            }
+        }
+    }
+    return -1;
+}
+
+bool apply_linked_item_power_draw( item &item_self, vehicle &t_veh, bool is_cable_item,
+                                   int turns_elapsed )
+{
+    if( !is_cable_item ) {
+        int power_draw = 0;
+
+        if( ccb::domains::items::link( item_self ).efficiency <
+            ccb::internal::item_core_split::MIN_LINK_EFFICIENCY ) {
+            return false;
+        }
+        // Recharge or charge linked batteries
+        power_draw -= ccb::domains::items::charge_linked_batteries( item_self, t_veh, turns_elapsed );
+
+        // Tool power draw display
+        if( item_self.active && item_self.type->tool && item_self.type->tool->power_draw > 0_W ) {
+            power_draw -= item_self.type->tool->power_draw.value();
+        }
+
+        // Send total power draw to the vehicle so it can be displayed.
+        if( power_draw != 0 ) {
+            t_veh.linked_item_epower_this_turn += units::from_milliwatt( power_draw );
+        }
+    } else if( item_self.has_flag( flag_NO_DROP ) ) {
+        debugmsg( "%s shouldn't exist outside of an item or vehicle part.", item_self.tname() );
+        return true;
+    }
+    return false;
+}
+
+} // namespace
+
+bool ccb::domains::items::process_link( item &item_self, map &here, Character *carrier,
+                                        const tripoint_bub_ms &pos )
+{
+    if( ccb::domains::items::link_length( item_self ) < 0 ) {
+        return false;
+    }
+
+    const bool is_cable_item = item_self.has_flag( flag_CABLE_SPOOL );
+    bool early_ret = false;
+    if( !validate_link_supply_source( item_self, carrier, pos, early_ret ) ) {
+        return early_ret;
     }
 
     const bool last_t_abs_pos_is_oob = !here.inbounds( ccb::domains::items::link( item_self ).t_abs_pos );
@@ -451,34 +595,10 @@ bool ccb::domains::items::process_link( item &item_self,  map &here, Character *
         eoc_relocation_turn = current_turn + EOC_CABLE_RELOCATION_TURNS;
         item_self.set_var( EOC_CABLE_RELOCATION_TURN_VAR, eoc_relocation_turn );
     }
-    const bool is_eoc_relocation = has_eoc_relocation &&
-                                   eoc_relocation_turn >= current_turn;
+    const bool is_eoc_relocation = has_eoc_relocation && eoc_relocation_turn >= current_turn;
     if( has_eoc_relocation && !is_eoc_relocation ) {
         item_self.erase_var( EOC_CABLE_RELOCATION_TURN_VAR );
     }
-
-    // Lambda function for checking if a cable has been stretched too long, resetting it if so.
-    // @return True if the cable is disconnected.
-    const auto check_length = [&item_self, carrier, pos, last_t_abs_pos_is_oob, is_cable_item]() {
-        if( debug_mode ) {
-            add_msg_debug( debugmode::DF_IUSE, "%s linked to %s%s, length %d/%d", item_self.type_name(),
-                           ccb::domains::items::link( item_self ).t_abs_pos.to_string_writable(), last_t_abs_pos_is_oob ? " (OoB)" : "",
-                           ccb::domains::items::link( item_self ).length, ccb::domains::items::link( item_self ).max_length );
-        }
-        if( ccb::domains::items::link( item_self ).length > ccb::domains::items::link( item_self ).max_length ) {
-            std::string cable_name = is_cable_item ? string_format( _( "over-extended %s" ), ccb::domains::items::label( item_self,  1 ) ) :
-                                     string_format( _( "%s's over-extended cable" ), ccb::domains::items::label( item_self,  1 ) );
-            if( carrier != nullptr ) {
-                carrier->add_msg_if_player( m_bad, _( "Your %s breaks loose!" ), cable_name );
-            } else {
-                add_msg_if_player_sees( pos, m_bad, _( "Your %s breaks loose!" ), cable_name );
-            }
-            return true;
-        } else if( ccb::domains::items::link( item_self ).length + M_SQRT2 >= ccb::domains::items::link( item_self ).max_length + 1 && carrier != nullptr ) {
-            carrier->add_msg_if_player( m_warning, _( "Your %s is stretched to its limit!" ), ccb::domains::items::link_name( item_self ) );
-        }
-        return false;
-    };
 
     // Check if the item has moved positions this turn.
     bool length_check_needed = false;
@@ -491,17 +611,11 @@ bool ccb::domains::items::process_link( item &item_self,  map &here, Character *
     if( !ccb::domains::items::link( item_self ).t_veh ) {
         vehicle *found_veh = vehicle::find_vehicle( here, ccb::domains::items::link( item_self ).t_abs_pos );
         if( !found_veh ) {
-            if( last_t_abs_pos_is_oob ) {
-                // Target is outside the reality bubble -- its submap is probably
-                // just unloaded. Skip processing this turn; the cable will
-                // reconnect when the target submap loads back in.
-                return false;
-            }
-            if( is_eoc_relocation ) {
+            if( last_t_abs_pos_is_oob || is_eoc_relocation ) {
                 return false;
             }
             item_self.erase_var( EOC_CABLE_RELOCATION_TURN_VAR );
-            return ccb::domains::items::reset_link( item_self,  true, carrier, -2, true, pos );
+            return ccb::domains::items::reset_link( item_self, true, carrier, -2, true, pos );
         }
         if( debug_mode ) {
             add_msg_debug( debugmode::DF_IUSE, "Re-established link of %s to %s.", item_self.type_name(),
@@ -518,7 +632,8 @@ bool ccb::domains::items::process_link( item &item_self,  map &here, Character *
     // still point to the vehicle at the source.  Prefer the translated target
     // during the short relocation window.
     if( is_eoc_relocation && ccb::domains::items::link( item_self ).t_abs_pos != t_veh->pos_abs() ) {
-        if( vehicle *translated_veh = vehicle::find_vehicle( here, ccb::domains::items::link( item_self ).t_abs_pos ) ) {
+        if( vehicle *translated_veh = vehicle::find_vehicle( here,
+                ccb::domains::items::link( item_self ).t_abs_pos ) ) {
             ccb::domains::items::link( item_self ).t_veh = translated_veh->get_safe_reference();
             t_veh = translated_veh;
         } else {
@@ -535,62 +650,28 @@ bool ccb::domains::items::process_link( item &item_self,  map &here, Character *
         if( !length_check_needed ) {
             return false;
         }
-        ccb::domains::items::link( item_self ).length = rl_dist( here.get_abs( pos ), ccb::domains::items::link( item_self ).t_abs_pos ) +
-                        ccb::domains::items::link( item_self ).t_mount.abs().x() + ccb::domains::items::link( item_self ).t_mount.abs().y() + ccb::domains::items::link( item_self ).t_mount.abs().z();
-        if( check_length() ) {
-            return ccb::domains::items::reset_link( item_self,  true, carrier );
+        ccb::domains::items::link( item_self ).length =
+            rl_dist( here.get_abs( pos ), ccb::domains::items::link( item_self ).t_abs_pos ) +
+            ccb::domains::items::link( item_self ).t_mount.abs().x() +
+            ccb::domains::items::link( item_self ).t_mount.abs().y() +
+            ccb::domains::items::link( item_self ).t_mount.abs().z();
+        if( check_link_length_limit( item_self, carrier, pos, last_t_abs_pos_is_oob, is_cable_item ) ) {
+            return ccb::domains::items::reset_link( item_self, true, carrier );
         }
         return false;
     }
 
-    // Find the vp_part index the cable is linked to.
-    const auto matches_port = [&]( int index ) {
-        const vehicle_part &part = t_veh->part( index );
-        return !part.removed && !part.is_fake && !part.is_broken() && part.mount_pos3() == ccb::domains::items::link( item_self ).t_mount &&
-               ( ccb::domains::items::link( item_self ).t_part_uid <= 0 || is_eoc_relocation ||
-                 part.get_base().uid().get_value() == ccb::domains::items::link( item_self ).t_part_uid );
-    };
-    int link_vp_index = -1;
-    if( ccb::domains::items::link( item_self ).target == link_state::vehicle_port ) {
-        for( int idx : t_veh->cable_ports ) {
-            if( matches_port( idx ) ) {
-                link_vp_index = idx;
-                break;
-            }
-        }
-    } else if( ccb::domains::items::link( item_self ).target == link_state::vehicle_battery ) {
-        for( int idx : t_veh->batteries ) {
-            if( matches_port( idx ) ) {
-                link_vp_index = idx;
-                break;
-            }
-        }
-        if( link_vp_index == -1 ) {
-            // Check cable_ports, since that includes appliances
-            for( int idx : t_veh->cable_ports ) {
-                if( matches_port( idx ) ) {
-                    link_vp_index = idx;
-                    break;
-                }
-            }
-        }
-    } else if( ccb::domains::items::link_has_state( item_self,  link_state::vehicle_tow ) ) {
-        for( const int port : t_veh->parts_at_relative( ccb::domains::items::link( item_self ).t_mount, true ) ) {
-            if( matches_port( port ) ) {
-                link_vp_index = port;
-                break;
-            }
-        }
-    }
+    const int link_vp_index = find_linked_vehicle_part_index( item_self, *t_veh, is_eoc_relocation );
     if( link_vp_index == -1 ) {
         // The part with cable ports was lost, so disconnect the cable.
-        return ccb::domains::items::reset_link( item_self,  true, carrier, -2, true, pos );
+        return ccb::domains::items::reset_link( item_self, true, carrier, -2, true, pos );
     }
 
-    if( ccb::domains::items::link( item_self ).last_processed <= t_veh->part( link_vp_index ).last_disconnected ) {
+    if( ccb::domains::items::link( item_self ).last_processed <=
+        t_veh->part( link_vp_index ).last_disconnected ) {
         add_msg_if_player_sees( pos, m_warning, string_format( _( "You detached the %s." ),
-                item_self.type_name() ) );
-        return ccb::domains::items::reset_link( item_self,  true, carrier, -2 );
+                                item_self.type_name() ) );
+        return ccb::domains::items::reset_link( item_self, true, carrier, -2 );
     }
     vehicle_part &linked_part = t_veh->part( link_vp_index );
     if( ccb::domains::items::link( item_self ).t_part_uid <= 0 || is_eoc_relocation ) {
@@ -611,35 +692,12 @@ bool ccb::domains::items::process_link( item &item_self,  map &here, Character *
 
     // If either of the link's connected sides moved, check the cable's length.
     if( length_check_needed ) {
-        ccb::domains::items::link( item_self ).length = rl_dist( pos, t_veh_bub_pos + t_veh->part( link_vp_index ).precalc[0].raw() );
-        if( check_length() ) {
-            return ccb::domains::items::reset_link( item_self,  true, carrier, link_vp_index );
+        ccb::domains::items::link( item_self ).length =
+            rl_dist( pos, t_veh_bub_pos + t_veh->part( link_vp_index ).precalc[0].raw() );
+        if( check_link_length_limit( item_self, carrier, pos, last_t_abs_pos_is_oob, is_cable_item ) ) {
+            return ccb::domains::items::reset_link( item_self, true, carrier, link_vp_index );
         }
     }
 
-    // Extra behaviors for the cabled item.
-    if( !is_cable_item ) {
-        int power_draw = 0;
-
-        if( ccb::domains::items::link( item_self ).efficiency < ccb::internal::item_core_split::MIN_LINK_EFFICIENCY ) {
-            return false;
-        }
-        // Recharge or charge linked batteries
-        power_draw -= ccb::domains::items::charge_linked_batteries( item_self,  *t_veh, turns_elapsed );
-
-        // Tool power draw display
-        if( item_self.active && item_self.type->tool && item_self.type->tool->power_draw > 0_W ) {
-            power_draw -= item_self.type->tool->power_draw.value();
-        }
-
-        // Send total power draw to the vehicle so it can be displayed.
-        if( power_draw != 0 ) {
-            t_veh->linked_item_epower_this_turn += units::from_milliwatt( power_draw );
-        }
-    } else if( item_self.has_flag( flag_NO_DROP ) ) {
-        debugmsg( "%s shouldn't exist outside of an item or vehicle part.", item_self.tname() );
-        return true;
-    }
-
-    return false;
+    return apply_linked_item_power_draw( item_self, *t_veh, is_cable_item, turns_elapsed );
 }

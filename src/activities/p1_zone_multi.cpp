@@ -159,6 +159,105 @@ void multi_zone_activity_actor::do_turn( player_activity &act, Character &you )
     }
 }
 
+namespace
+{
+
+enum class multi_zone_tile_step {
+    next_tile,
+    stop_scan,
+    continue_activity,
+    end_activity
+};
+
+multi_zone_tile_step try_process_multi_zone_tile(
+    multi_zone_activity_actor &actor, player_activity &act,
+    player_activity &current_act_copy, const activity_id &current_activity,
+    Character &you, map &here, const character_action_guard &lifetime,
+    const std::unordered_set<tripoint_abs_ms> &src_set,
+    std::unordered_set<tripoint_abs_ms> *cached_sources,
+    const tripoint_abs_ms &src, bool check_only,
+    requirement_failure_reasons &req_fail_reason )
+{
+    const tripoint_bub_ms &src_bub = here.get_bub( src );
+    if( !check_only && !here.inbounds( src_bub ) ) {
+        if( zone_sorting::sorter_out_of_bounds( you, current_activity ) ) {
+            return multi_zone_tile_step::end_activity;
+        }
+        zone_activity_stage dummy;
+        if( !zone_sorting::route_to_destination( you, act, src_bub, dummy ) ) {
+            return multi_zone_tile_step::next_tile;
+        }
+        return multi_zone_tile_step::end_activity;
+    }
+
+    you.invalidate_crafting_inventory();
+    activity_reason_info act_info = actor.multi_activity_can_do( you, src_bub );
+    if( !lifetime || ( !check_only && act.actor.get() != &actor ) ) {
+        return multi_zone_tile_step::end_activity;
+    }
+
+    req_fail_reason = requirement_failure_reasons();
+    const requirement_check_result req_res = actor.check_requirements(
+                you, act_info, src, src_bub, src_set, check_only );
+    if( !lifetime || req_res == requirement_check_result::RETURN_EARLY ||
+        ( !check_only && act.actor.get() != &actor ) || !you.mind().activity ) {
+        if( cached_sources != nullptr ) {
+            cached_sources->erase( src );
+        }
+        return multi_zone_tile_step::end_activity;
+    }
+    req_fail_reason.convert_requirement_check_result( req_res );
+    if( req_fail_reason.check_skip_location() ) {
+        if( cached_sources != nullptr ) {
+            cached_sources->erase( src );
+        }
+        if( !check_only && multi_activity_actor::activity_reason_continue( act_info.reason ) ) {
+            you.mod_moves( -1 );
+            if( you.get_moves() <= 0 ) {
+                return multi_zone_tile_step::stop_scan;
+            }
+        }
+        return multi_zone_tile_step::next_tile;
+    }
+
+    std::optional<bool> route_result = multi_activity_actor::route(
+                                           you, current_act_copy, src_bub, req_fail_reason, check_only );
+    if( !lifetime || ( !check_only && act.actor.get() != &actor ) ) {
+        return multi_zone_tile_step::end_activity;
+    }
+    if( !route_result ) {
+        if( cached_sources != nullptr ) {
+            cached_sources->erase( src );
+        }
+        return multi_zone_tile_step::next_tile;
+    }
+    if( *route_result ) {
+        return multi_zone_tile_step::continue_activity;
+    }
+
+    if( !multi_activity_actor::can_do_in_dark( current_activity ) &&
+        you.fine_detail_vision_mod( you.pos_bub() ) > LIGHT_AMBIENT_DIM ) {
+        you.add_msg_player_or_npc( m_info, _( "It is too dark to work here." ),
+                                   _( "%s aborts the %s activity because it's too dark to continue." ),
+                                   you.disp_name(), current_activity.c_str() );
+        return multi_zone_tile_step::end_activity;
+    }
+
+    if( check_only ) {
+        return multi_zone_tile_step::continue_activity;
+    }
+    const bool failed = actor.multi_activity_do( you, act_info, src, src_bub );
+    if( !lifetime ) {
+        return multi_zone_tile_step::end_activity;
+    }
+    if( act.actor.get() != &actor || !failed ) {
+        return multi_zone_tile_step::continue_activity;
+    }
+    return multi_zone_tile_step::next_tile;
+}
+
+} // namespace
+
 bool multi_zone_activity_actor::simulate_turn( player_activity &act, Character &you,
         bool check_only )
 {
@@ -172,7 +271,6 @@ bool multi_zone_activity_actor::simulate_turn( player_activity &act, Character &
     player_activity current_act_copy = act;
     activity_id current_activity = current_act_copy.id();
 
-    // Prevent zero-move spinning from auto_resume backlog restore.
     if( !check_only ) {
         you.mod_moves( -1 );
     }
@@ -202,14 +300,7 @@ bool multi_zone_activity_actor::simulate_turn( player_activity &act, Character &
     }
 
     std::vector<tripoint_abs_ms> src_sorted = get_sorted_tiles_by_distance( abspos, src_set );
-    // now loop through the work-spot tiles and judge whether its worth traveling to it yet
-    // or if we need to fetch something first.
-
-    // check: if a fetch activity was assigned but there's nothing to fetch, end fetch activity (restoring backlog)
-    // may cause infinite loop if something goes wrong
-    // TODO: this could be moved to a multi_zone_activity_actor virtual function for post-location checking
     if( current_activity == ACT_FETCH_REQUIRED && src_sorted.empty() ) {
-        // remind what you failed to fetch
         if( !check_only ) {
             fetch_required_activity_actor *as_fetch = static_cast<fetch_required_activity_actor *>( this );
             as_fetch->set_npc_fetch_history( you );
@@ -219,121 +310,27 @@ bool multi_zone_activity_actor::simulate_turn( player_activity &act, Character &
     }
 
     requirement_failure_reasons req_fail_reason;
-
+    std::unordered_set<tripoint_abs_ms> *cached_sources = use_cache ? &cache->sources : nullptr;
     for( const tripoint_abs_ms &src : src_sorted ) {
-        const tripoint_bub_ms &src_bub = here.get_bub( src );
-        if( !check_only ) {
-            if( !here.inbounds( src_bub ) ) {
-                if( zone_sorting::sorter_out_of_bounds( you, current_activity ) ) {
-                    // activity cancelled
-                    return false;
-                }
-                //TODO: remove dummy argument
-                zone_activity_stage dummy;
-                // if route successful, activity cancelled
-                if( !zone_sorting::route_to_destination( you, act, src_bub, dummy ) ) {
-                    continue;
-                } else {
-                    return false;
-                }
-            }
-        }
-
-        you.invalidate_crafting_inventory();
-        // can we do the activity for position src_loc? if so, what stage of the activity?
-        activity_reason_info act_info = multi_activity_can_do( you, src_bub );
-        if( !lifetime || ( !check_only && act.actor.get() != this ) ) {
-            return false;
-        }
-
-        // do we have requirements for this activity stage? if so, are they satisfied?
-        // see activity_helpers.h enum for requirement_check_result
-        req_fail_reason = requirement_failure_reasons();
-        const requirement_check_result req_res = check_requirements( you, act_info, src, src_bub, src_set,
-            check_only );
-        if( !lifetime || req_res == requirement_check_result::RETURN_EARLY ||
-            ( !check_only && act.actor.get() != this ) || !you.mind().activity ) {
-            // Fetch dispatched -- prune so we don't re-trigger it.
-            if( use_cache ) {
-                cache->sources.erase( src );
-            }
-            return false;
-        }
-        req_fail_reason.convert_requirement_check_result( req_res );
-        if( req_fail_reason.check_skip_location() ) {
-            if( use_cache ) {
-                cache->sources.erase( src );
-            }
-            // Charge 1 move for expensive skips (zone/inventory scan).
-            if( !check_only &&
-                multi_activity_actor::activity_reason_continue( act_info.reason ) ) {
-                you.mod_moves( -1 );
-                if( you.get_moves() <= 0 ) {
-                    break;
-                }
-            }
-            continue;
-        }
-
-        // route to destination if needed
-        // this stores a destination_activity that is resumed via
-        // can_resume_with_internal() in Character::assign_activity()
-        std::optional<bool> route_result = multi_activity_actor::route(
-                                               you, current_act_copy, src_bub, req_fail_reason, check_only );
-        if( !lifetime || ( !check_only && act.actor.get() != this ) ) {
-            return false;
-        }
-        if( !route_result ) {
-            if( use_cache ) {
-                cache->sources.erase( src );
-            }
-            continue;
-        }
-        if( *route_result ) {
-            // activity re-assigned OR route set; leave the multi-activity alone,
-            // it won't process turns while auto-moving
+        const multi_zone_tile_step step = try_process_multi_zone_tile(
+                                              *this, act, current_act_copy, current_activity, you, here,
+                                              lifetime, src_set, cached_sources, src, check_only, req_fail_reason );
+        if( step == multi_zone_tile_step::continue_activity ) {
             return true;
         }
-
-        // darkness is checked for in work locations
-        // but there is a niche case (e.g. constructions) where the player is in darkness but the work location is not
-        // this can create infinite loops
-        // we can't check player.pos() for darkness before they've traveled to the work location
-        // but now that the player is there, check
-        if( !multi_activity_actor::can_do_in_dark( current_activity ) &&
-            you.fine_detail_vision_mod( you.pos_bub() ) > LIGHT_AMBIENT_DIM ) {
-            you.add_msg_player_or_npc( m_info, _( "It is too dark to work here." ),
-                                       _( "%s aborts the %s activity because it's too dark to continue." ), you.disp_name(),
-                                       current_activity.c_str() );
+        if( step == multi_zone_tile_step::end_activity ) {
             return false;
         }
-
-        // do the activity!
-        if( !check_only ) {
-            const bool failed = multi_activity_do( you, act_info, src, src_bub );
-            if( !lifetime ) {
-                return false;
-            }
-            if( act.actor.get() != this || !failed ) {
-                // if the activity was successful
-                // then a new activity was assigned
-                // and the multi-act is now in the backlog
-                return true;
-            }
-        } else {
-            return true;
+        if( step == multi_zone_tile_step::stop_scan ) {
+            break;
         }
     }
 
     if( !check_only ) {
         if( multi_activity_actor::out_of_moves( you ) ) {
-            // being out of moves means we need to try again next turn
             return true;
         }
         multi_activity_actor::revert_npc_post_activity( you, current_activity, src_set.empty() );
-    }
-    // scanned every location, tried every route, we're out of eligible zone tiles and the activity is over.
-    if( !check_only ) {
         if( !you.capabilities().requires_prompts ) {
             multi_activity_actor::activity_failure_message( you, current_activity, req_fail_reason,
                     src_sorted.empty() );

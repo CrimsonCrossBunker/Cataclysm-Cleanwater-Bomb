@@ -264,109 +264,77 @@ std::vector<tripoint_bub_ms> ccb::domains::maps::straight_route( const map &map_
 
 static constexpr int PF_IMPASSABLE = -1;
 static constexpr int PF_IMPASSABLE_FROM_HERE = -2;
-int ccb::domains::maps::cost_to_pass( const map &map_self,  const tripoint_bub_ms &cur, const tripoint_bub_ms &p,
-                       const pathfinding_settings &settings,
-                       PathfindingFlags p_special )
+
+namespace
 {
-    constexpr PathfindingFlags non_normal = PathfindingFlag::Slow |
-                                            PathfindingFlag::Obstacle | PathfindingFlag::Vehicle | PathfindingFlag::DangerousTrap |
-                                            PathfindingFlag::Sharp;
-    if( !( p_special & non_normal ) ) {
-        // Boring flat dirt - the most common case above the ground
-        return 2;
-    }
+// 7 3 5
+// 1 . 2
+// 6 4 8
+constexpr std::array<int, 8> pf_x_offset{ { -1,  1,  0,  0,  1, -1, -1, 1 } };
+constexpr std::array<int, 8> pf_y_offset{ {  0,  0, -1,  1, -1,  1, -1, 1 } };
 
-    if( settings.avoid_rough_terrain ) {
-        return PF_IMPASSABLE;
-    }
-
-    if( settings.avoid_sharp && ( p_special & PathfindingFlag::Sharp ) ) {
-        return PF_IMPASSABLE;
-    }
-
-    // RestrictTiny isn't checked since it's unclear how it would actually work as there's no category smaller than tiny
-    if( settings.size && (
-            ( p_special & PathfindingFlag::RestrictSmall && settings.size > creature_size::tiny ) ||
-            ( p_special & PathfindingFlag::RestrictMedium && settings.size > creature_size::small ) ||
-            ( p_special & PathfindingFlag::RestrictLarge && settings.size > creature_size::medium ) ||
-            ( p_special & PathfindingFlag::RestrictHuge && settings.size > creature_size::large ) ) ) {
-        return PF_IMPASSABLE;
-    }
-
+std::optional<int> vehicle_obstacle_pass_cost( const map &map_self, const tripoint_bub_ms &cur,
+        const pathfinding_settings &settings, const vehicle &veh, int &part )
+{
     const std::map<damage_type_id, int> &bash = settings.bash_strength;
     const bool allow_open_doors = settings.allow_open_doors;
     const bool allow_unlock_doors = settings.allow_unlock_doors;
-    const int climb_cost = settings.climb_cost;
+    const auto vpobst = vpart_position( const_cast<vehicle &>( veh ), part ).obstacle_at_part();
+    part = vpobst ? vpobst->part_index() : -1;
+    int dummy = -1;
+    const bool is_outside_veh = ccb::domains::maps::veh_at_internal( map_self, cur, dummy ) != &veh;
 
-    int part = -1;
-    const const_maptile &tile = ccb::domains::maps::maptile_at_internal( map_self,  p );
-    const ter_t &terrain = tile.get_ter_t();
-    const furn_t &furniture = tile.get_furn_t();
-    const field &field = tile.get_field();
-    const vehicle *veh = ccb::domains::maps::veh_at_internal( map_self,  p, part );
-
-    const int cost = ccb::domains::maps::move_cost_internal( map_self,  furniture, terrain, field, veh, part );
-
-    // If we can just walk into the tile, great. That's the cost.
-    if( cost != 0 ) {
-        return cost;
+    if( part < 0 ) {
+        return std::nullopt;
     }
-
-    // Otherwise we'll consider climbing, opening doors, and bashing, in that order.
-    // Should match logic in monster::move_to and npc::move_to.
-
-    // If there's a vehicle here, we need to assess that instead of the terrain.
-    if( veh != nullptr ) {
-        const auto vpobst = vpart_position( const_cast<vehicle &>( *veh ), part ).obstacle_at_part();
-        part = vpobst ? vpobst->part_index() : -1;
-        int dummy = -1;
-        const bool is_outside_veh = ccb::domains::maps::veh_at_internal( map_self,  cur, dummy ) != veh;
-
-        if( part >= 0 ) {
-            if( allow_open_doors && ccb::domains::vehicles::interaction::next_part_to_open( *(veh),  part, is_outside_veh ) != -1 ) {
-                // Handle car doors, but don't try to path through curtains
-                return 10; // One turn to open, 4 to move there
-            } else if( allow_unlock_doors && ccb::domains::vehicles::interaction::next_part_to_unlock( *(veh),  part, is_outside_veh ) != -1 ) {
-                return 12; // 2 turns to open, 4 to move there
-            } else if( !bash.empty() ) {
-                int damage = std::accumulate( bash.begin(), bash.end(), 0, []( int so_far,
-                const std::pair<damage_type_id, int> &pr ) {
-                    return so_far + static_cast<int>( pr.second * pr.first->bash_conversion_factor );
-                } );
-                // Car obstacle that isn't a door
-                // TODO: Account for armor
-                int hp = veh->part( part ).hp();
-                if( hp / 20 > damage ) {
-                    // Threshold damage thing means we just can't bash this down
-                    return PF_IMPASSABLE;
-                } else if( hp / 10 > damage ) {
-                    // Threshold damage thing means we will fail to deal damage pretty often
-                    hp *= 2;
-                }
-
-                if( damage == 0 ) {
-                    return PF_IMPASSABLE;
-                }
-                return 2 * hp / damage + 8 + 4;
-            } else {
-                const vehicle_part &vp = veh->part( part );
-                if( allow_open_doors && vp.info().has_flag( VPFLAG_OPENABLE ) ) {
-                    // If we can open doors in general but weren't
-                    // able to open this one, we might be able to
-                    // open it if we try from another direction.
-                    return PF_IMPASSABLE_FROM_HERE;
-                } else {
-                    // Won't be openable, don't try from other sides
-                    return PF_IMPASSABLE;
-                }
-            }
+    if( allow_open_doors &&
+        ccb::domains::vehicles::interaction::next_part_to_open( veh, part, is_outside_veh ) != -1 ) {
+        // Handle car doors, but don't try to path through curtains
+        return 10; // One turn to open, 4 to move there
+    }
+    if( allow_unlock_doors &&
+        ccb::domains::vehicles::interaction::next_part_to_unlock( veh, part, is_outside_veh ) != -1 ) {
+        return 12; // 2 turns to open, 4 to move there
+    }
+    if( !bash.empty() ) {
+        int damage = std::accumulate( bash.begin(), bash.end(), 0, []( int so_far,
+        const std::pair<damage_type_id, int> &pr ) {
+            return so_far + static_cast<int>( pr.second * pr.first->bash_conversion_factor );
+        } );
+        // Car obstacle that isn't a door
+        // TODO: Account for armor
+        int hp = veh.part( part ).hp();
+        if( hp / 20 > damage ) {
+            // Threshold damage thing means we just can't bash this down
+            return PF_IMPASSABLE;
+        } else if( hp / 10 > damage ) {
+            // Threshold damage thing means we will fail to deal damage pretty often
+            hp *= 2;
         }
-    }
 
-    // If we can climb it, great!
-    if( climb_cost > 0 && p_special & PathfindingFlag::Climbable ) {
-        return climb_cost;
+        if( damage == 0 ) {
+            return PF_IMPASSABLE;
+        }
+        return 2 * hp / damage + 8 + 4;
     }
+    const vehicle_part &vp = veh.part( part );
+    if( allow_open_doors && vp.info().has_flag( VPFLAG_OPENABLE ) ) {
+        // If we can open doors in general but weren't
+        // able to open this one, we might be able to
+        // open it if we try from another direction.
+        return PF_IMPASSABLE_FROM_HERE;
+    }
+    // Won't be openable, don't try from other sides
+    return PF_IMPASSABLE;
+}
+
+int terrain_door_or_bash_pass_cost( const map &map_self, const tripoint_bub_ms &cur,
+                                    const pathfinding_settings &settings,
+                                    const ter_t &terrain, const furn_t &furniture,
+                                    const vehicle *veh, int part )
+{
+    const std::map<damage_type_id, int> &bash = settings.bash_strength;
+    const bool allow_open_doors = settings.allow_open_doors;
 
     // If terrain/furniture is openable but we can't fit through the open version, ignore the tile
     if( settings.size && allow_open_doors &&
@@ -399,7 +367,8 @@ int ccb::domains::maps::cost_to_pass( const map &map_self,  const tripoint_bub_m
 
     // Otherwise, if we can bash, we'll consider that.
     if( !bash.empty() ) {
-        const int rating = ccb::domains::maps::bash_rating_internal( map_self,  bash, furniture, terrain, false, veh, part );
+        const int rating = ccb::domains::maps::bash_rating_internal( map_self, bash, furniture, terrain,
+                           false, veh, part );
 
         if( rating > 1 ) {
             // Expected number of turns to bash it down, 1 turn to move there
@@ -424,6 +393,69 @@ int ccb::domains::maps::cost_to_pass( const map &map_self,  const tripoint_bub_m
     }
 
     return PF_IMPASSABLE;
+}
+} // namespace
+
+int ccb::domains::maps::cost_to_pass( const map &map_self,  const tripoint_bub_ms &cur, const tripoint_bub_ms &p,
+                       const pathfinding_settings &settings,
+                       PathfindingFlags p_special )
+{
+    constexpr PathfindingFlags non_normal = PathfindingFlag::Slow |
+                                            PathfindingFlag::Obstacle | PathfindingFlag::Vehicle | PathfindingFlag::DangerousTrap |
+                                            PathfindingFlag::Sharp;
+    if( !( p_special & non_normal ) ) {
+        // Boring flat dirt - the most common case above the ground
+        return 2;
+    }
+
+    if( settings.avoid_rough_terrain ) {
+        return PF_IMPASSABLE;
+    }
+
+    if( settings.avoid_sharp && ( p_special & PathfindingFlag::Sharp ) ) {
+        return PF_IMPASSABLE;
+    }
+
+    // RestrictTiny isn't checked since it's unclear how it would actually work as there's no category smaller than tiny
+    if( settings.size && (
+            ( p_special & PathfindingFlag::RestrictSmall && settings.size > creature_size::tiny ) ||
+            ( p_special & PathfindingFlag::RestrictMedium && settings.size > creature_size::small ) ||
+            ( p_special & PathfindingFlag::RestrictLarge && settings.size > creature_size::medium ) ||
+            ( p_special & PathfindingFlag::RestrictHuge && settings.size > creature_size::large ) ) ) {
+        return PF_IMPASSABLE;
+    }
+
+    int part = -1;
+    const const_maptile &tile = ccb::domains::maps::maptile_at_internal( map_self,  p );
+    const ter_t &terrain = tile.get_ter_t();
+    const furn_t &furniture = tile.get_furn_t();
+    const field &field = tile.get_field();
+    const vehicle *veh = ccb::domains::maps::veh_at_internal( map_self,  p, part );
+
+    const int cost = ccb::domains::maps::move_cost_internal( map_self,  furniture, terrain, field, veh, part );
+
+    // If we can just walk into the tile, great. That's the cost.
+    if( cost != 0 ) {
+        return cost;
+    }
+
+    // Otherwise we'll consider climbing, opening doors, and bashing, in that order.
+    // Should match logic in monster::move_to and npc::move_to.
+
+    // If there's a vehicle here, we need to assess that instead of the terrain.
+    if( veh != nullptr ) {
+        if( const std::optional<int> veh_cost =
+                vehicle_obstacle_pass_cost( map_self, cur, settings, *veh, part ) ) {
+            return *veh_cost;
+        }
+    }
+
+    // If we can climb it, great!
+    if( settings.climb_cost > 0 && p_special & PathfindingFlag::Climbable ) {
+        return settings.climb_cost;
+    }
+
+    return terrain_door_or_bash_pass_cost( map_self, cur, settings, terrain, furniture, veh, part );
 }
 
 int ccb::domains::maps::cost_to_avoid( const map &map_self,  const tripoint_bub_ms & /*cur*/, const tripoint_bub_ms &p,
@@ -471,6 +503,250 @@ std::vector<tripoint_bub_ms> ccb::domains::maps::route( const map &map_self,  co
     return ccb::domains::maps::route( map_self,  who.pos_bub(), target, who.get_pathfinding_settings(), who.get_path_avoid() );
 }
 
+namespace
+{
+std::optional<std::vector<tripoint_bub_ms>> try_straight_route_fast_path(
+    const map &map_self, const tripoint_bub_ms &f, const tripoint_bub_ms &t,
+    const std::function<bool( const tripoint_bub_ms & )> &avoid )
+{
+    if( f.z() != t.z() ) {
+        return std::nullopt;
+    }
+    auto line_path = ccb::domains::maps::straight_route( map_self, f, t );
+    if( line_path.empty() ) {
+        return std::nullopt;
+    }
+    const pathfinding_cache &pf_cache = map_self.get_pathfinding_cache_ref( f.z() );
+    auto should_avoid = [&avoid, &pf_cache]( const tripoint_bub_ms & p ) {
+        PathfindingFlags flags_copy = PathfindingFlags( pf_cache.special[p.xy()] );
+        flags_copy.set_clear( PathfindingFlag::Ground );
+        if( flags_copy.is_any_set() ) {
+            // If the straight line goes through any tile with any sort of special, then we
+            // don't use the straight-line optimization. Instead, we fall back to regular
+            // pathfinding. The costs might make the pathfinder pick a different path.
+            return true;
+        }
+        return avoid( p );
+    };
+    if( std::none_of( line_path.begin(), line_path.end(), should_avoid ) ) {
+        return line_path;
+    }
+    return std::nullopt;
+}
+
+void expand_route_horizontal_neighbors(
+    const map &map_self, const tripoint_bub_ms &cur, const tripoint_bub_ms &t,
+    const tripoint_bub_ms &min, const tripoint_bub_ms &max,
+    const pathfinding_target &target, const pathfinding_settings &settings,
+    const std::function<bool( const tripoint_bub_ms & )> &avoid,
+    const pathfinding_cache &pf_cache, int parent_index,
+    path_data_layer &layer, pathfinder &pf )
+{
+    for( size_t i = 0; i < 8; i++ ) {
+        const tripoint_bub_ms p( cur.x() + pf_x_offset[i], cur.y() + pf_y_offset[i], cur.z() );
+        const int index = flat_index( p.xy() );
+
+        // TODO: Remove this and instead have sentinels at the edges
+        if( p.x() < min.x() || p.x() >= max.x() || p.y() < min.y() || p.y() >= max.y() ) {
+            continue;
+        }
+
+        if( !target.contains( p ) && avoid( p ) ) {
+            layer.closed[index] = true;
+            continue;
+        }
+
+        if( layer.closed[index] ) {
+            continue;
+        }
+
+        // Penalize for diagonals or the path will look "unnatural"
+        int newg = layer.gscore[parent_index] + ( ( cur.x() != p.x() && cur.y() != p.y() ) ? 1 : 0 );
+
+        const PathfindingFlags p_special = pf_cache.special[p.x()][p.y()];
+        const int cost = ccb::domains::maps::extra_cost( map_self, cur, p, settings, p_special );
+        if( cost < 0 ) {
+            if( cost == PF_IMPASSABLE ) {
+                layer.closed[index] = true;
+            }
+            continue;
+        }
+        newg += cost;
+
+        // Special case: pathfinders that avoid traps can avoid ledges by
+        // climbing down. This can't be covered by |extra_cost| because it
+        // can add a new point to the search.
+        if( settings.avoid_traps && ( p_special & PathfindingFlag::DangerousTrap ) ) {
+            const const_maptile &tile = ccb::domains::maps::maptile_at_internal( map_self, p );
+            const ter_t &terrain = tile.get_ter_t();
+            const trap &ter_trp = terrain.trap.obj();
+            const trap &trp = ter_trp.is_benign() ? tile.get_trap_t() : ter_trp;
+            if( !trp.is_benign() && terrain.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
+                // Warning: really expensive, needs a cache
+                tripoint_bub_ms below( p + tripoint::below );
+                if( ccb::domains::maps::valid_move( map_self, p, below, false, true ) ) {
+                    if( !map_self.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, below ) ) {
+                        // From cur, not p, because we won't be walking on air.
+                        // Use outer layer (cur.z()) for gscore -- the destination
+                        // layer may contain stale data at parent_index.
+                        int new_g = layer.gscore[parent_index] + 10;
+                        pf.add_point( new_g, new_g + 2 * rl_dist( below, t ),
+                                      cur, below );
+                    }
+
+                    // Close p on the current z-level -- we won't walk on air
+                    layer.closed[index] = true;
+                    continue;
+                }
+            }
+        }
+
+        // Bare NO_FLOOR tiles without a trap: try to climb down, then close.
+        if( settings.avoid_traps && ( p_special & PathfindingFlag::Air ) ) {
+            tripoint_bub_ms below( p + tripoint::below );
+            if( ccb::domains::maps::valid_move( map_self, p, below, false, true ) ) {
+                if( !map_self.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, below ) ) {
+                    int new_g = layer.gscore[parent_index] + 10;
+                    pf.add_point( new_g, new_g + 2 * rl_dist( below, t ),
+                                  cur, below );
+                }
+            }
+            layer.closed[index] = true;
+            continue;
+        }
+
+        pf.add_point( newg, newg + 2 * rl_dist( p, t ), cur, p );
+    }
+}
+
+void add_ramp_neighbors( const map &map_self, const tripoint_bub_ms &cur, const tripoint_bub_ms &t,
+                         int dz, int parent_g, pathfinder &pf )
+{
+    for( size_t it = 0; it < 8; it++ ) {
+        const tripoint_bub_ms dest( cur.x() + pf_x_offset[it], cur.y() + pf_y_offset[it],
+                                    cur.z() + dz );
+        if( !map_self.inbounds( dest ) ) {
+            continue;
+        }
+        const int new_g = parent_g + 4;
+        pf.add_point( new_g, new_g + 2 * rl_dist( dest, t ), cur, dest );
+    }
+}
+
+void expand_route_vertical_transitions(
+    const map &map_self, const tripoint_bub_ms &cur, const tripoint_bub_ms &t,
+    const tripoint_bub_ms &min, const tripoint_bub_ms &max,
+    const pathfinding_settings &settings, PathfindingFlags cur_special,
+    int parent_g, pathfinder &pf )
+{
+    if( settings.allow_climb_stairs ) {
+        if( const optional_vpart_position source = map_self.veh_at( cur ) ) {
+            for( int dz : {
+                     -1, 1
+                     } ) {
+                const auto dest = ccb::domains::vehicles::topology::deck_transition( source->vehicle(), map_self,
+                                  cur, dz );
+                if( !dest || dest->z() < min.z() || dest->z() > max.z() ||
+                    !map_self.inbounds( *dest ) ||
+                    ( settings.avoid_traps && !map_self.tr_at( *dest ).is_benign() ) ) {
+                    continue;
+                }
+                const int new_g = parent_g + 2;
+                pf.add_point( new_g, new_g + 2 * rl_dist( *dest, t ), cur, *dest );
+            }
+        }
+    }
+
+    // TODO: We should be able to go up ramps even if we can't climb stairs.
+    if( !( cur_special & ( PathfindingFlag::GoesUp | PathfindingFlag::GoesDown ) ) ||
+        !settings.allow_climb_stairs ) {
+        // The part below is only for z-level pathing
+        return;
+    }
+
+    bool rope_ladder = false;
+    const const_maptile &parent_tile = ccb::domains::maps::maptile_at_internal( map_self, cur );
+    const ter_t &parent_terrain = parent_tile.get_ter_t();
+    if( settings.allow_climb_stairs && cur.z() > min.z() &&
+        parent_terrain.has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) ) {
+        std::optional<tripoint_bub_ms> opt_dest = g->find_or_make_stairs( get_map(),
+                cur.z() - 1, rope_ladder, false, cur );
+        if( !opt_dest ) {
+            return;
+        }
+        tripoint_bub_ms dest( opt_dest.value() );
+        if( vertical_move_destination( map_self, ter_furn_flag::TFLAG_GOES_UP, dest ) ) {
+            if( !map_self.inbounds( dest ) ) {
+                return;
+            }
+            // Use outer layer (cur.z()) for gscore -- the destination
+            // layer may contain stale data at parent_index.
+            const int new_g = parent_g + 2;
+            pf.add_point( new_g, new_g + 2 * rl_dist( dest, t ), cur, dest );
+        }
+    }
+    if( settings.allow_climb_stairs && cur.z() < max.z() &&
+        parent_terrain.has_flag( ter_furn_flag::TFLAG_GOES_UP ) ) {
+        std::optional<tripoint_bub_ms> opt_dest = g->find_or_make_stairs( get_map(),
+                cur.z() + 1, rope_ladder, false, cur );
+        if( !opt_dest ) {
+            return;
+        }
+        tripoint_bub_ms dest( opt_dest.value() );
+        if( vertical_move_destination( map_self, ter_furn_flag::TFLAG_GOES_DOWN, dest ) ) {
+            if( !map_self.inbounds( dest ) ) {
+                return;
+            }
+            const int new_g = parent_g + 2;
+            pf.add_point( new_g, new_g + 2 * rl_dist( dest, t ), cur, dest );
+        }
+    }
+    if( cur.z() < max.z() && parent_terrain.has_flag( ter_furn_flag::TFLAG_RAMP ) &&
+        ccb::domains::maps::valid_move( map_self, cur, cur + tripoint::above, false, true ) ) {
+        add_ramp_neighbors( map_self, cur, t, 1, parent_g, pf );
+    }
+    if( cur.z() < max.z() && parent_terrain.has_flag( ter_furn_flag::TFLAG_RAMP_UP ) &&
+        ccb::domains::maps::valid_move( map_self, cur, cur + tripoint::above, false, true, true ) ) {
+        add_ramp_neighbors( map_self, cur, t, 1, parent_g, pf );
+    }
+    if( cur.z() > min.z() && parent_terrain.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN ) &&
+        ccb::domains::maps::valid_move( map_self, cur, cur + tripoint::below, false, true, true ) ) {
+        add_ramp_neighbors( map_self, cur, t, -1, parent_g, pf );
+    }
+}
+
+std::vector<tripoint_bub_ms> reconstruct_route( const tripoint_bub_ms &f,
+        const tripoint_bub_ms &found_target, int max_length, pathfinder &pf )
+{
+    std::vector<tripoint_bub_ms> ret;
+    ret.reserve( rl_dist( f, found_target ) * 2 );
+    tripoint_bub_ms cur = found_target;
+    // Just to limit max distance, in case something weird happens
+    for( int fdist = max_length; fdist != 0; fdist-- ) {
+        const int cur_index = flat_index( cur.xy() );
+        const path_data_layer &layer = pf.get_layer( cur.z() );
+        const tripoint_bub_ms &par = layer.parent[cur_index];
+        if( cur == f ) {
+            break;
+        }
+
+        ret.push_back( cur );
+        // Jumps are acceptable on 1 z-level changes
+        // This is because stairs teleport the player too
+        if( rl_dist( cur, par ) > 1 && std::abs( cur.z() - par.z() ) != 1 ) {
+            debugmsg( "Jump in our route!  %d:%d:%d->%d:%d:%d",
+                      cur.x(), cur.y(), cur.z(), par.x(), par.y(), par.z() );
+            return ret;
+        }
+
+        cur = par;
+    }
+
+    std::reverse( ret.begin(), ret.end() );
+    return ret;
+}
+} // namespace
+
 std::vector<tripoint_bub_ms> ccb::domains::maps::route( const map &map_self,  const tripoint_bub_ms &f,
         const pathfinding_target &target,
         const pathfinding_settings &settings,
@@ -495,25 +771,9 @@ std::vector<tripoint_bub_ms> ccb::domains::maps::route( const map &map_self,  co
     }
     // First, check for a simple straight line on flat ground
     // Except when the line contains a pre-closed tile - we need to do regular pathing then
-    if( f.z() == t.z() ) {
-        auto line_path = ccb::domains::maps::straight_route( map_self,  f, t );
-        if( !line_path.empty() ) {
-            const pathfinding_cache &pf_cache = map_self.get_pathfinding_cache_ref( f.z() );
-            auto should_avoid = [&avoid, &pf_cache]( const tripoint_bub_ms & p ) {
-                PathfindingFlags flags_copy = PathfindingFlags( pf_cache.special[p.xy()] );
-                flags_copy.set_clear( PathfindingFlag::Ground );
-                if( flags_copy.is_any_set() ) {
-                    // If the straight line goes through any tile with any sort of special, then we
-                    // don't use the straight-line optimization. Instead, we fall back to regular
-                    // pathfinding. The costs might make the pathfinder pick a different path.
-                    return true;
-                }
-                return avoid( p );
-            };
-            if( std::none_of( line_path.begin(), line_path.end(), should_avoid ) ) {
-                return line_path;
-            }
-        }
+    if( std::optional<std::vector<tripoint_bub_ms>> straight =
+            try_straight_route_fast_path( map_self, f, t, avoid ) ) {
+        return std::move( *straight );
     }
 
     // If expected path length is greater than max distance, allow only line path, like above
@@ -564,215 +824,14 @@ std::vector<tripoint_bub_ms> ccb::domains::maps::route( const map &map_self,  co
 
         const pathfinding_cache &pf_cache = map_self.get_pathfinding_cache_ref( cur.z() );
         const PathfindingFlags cur_special = pf_cache.special[cur.x()][cur.y()];
-
-        // 7 3 5
-        // 1 . 2
-        // 6 4 8
-        constexpr std::array<int, 8> x_offset{ { -1,  1,  0,  0,  1, -1, -1, 1 } };
-        constexpr std::array<int, 8> y_offset{ {  0,  0, -1,  1, -1,  1, -1, 1 } };
-        for( size_t i = 0; i < 8; i++ ) {
-            const tripoint_bub_ms p( cur.x() + x_offset[i], cur.y() + y_offset[i], cur.z() );
-            const int index = flat_index( p.xy() );
-
-            // TODO: Remove this and instead have sentinels at the edges
-            if( p.x() < min.x() || p.x() >= max.x() || p.y() < min.y() || p.y() >= max.y() ) {
-                continue;
-            }
-
-            if( !target.contains( p ) && avoid( p ) ) {
-                layer.closed[index] = true;
-                continue;
-            }
-
-            if( layer.closed[index] ) {
-                continue;
-            }
-
-            // Penalize for diagonals or the path will look "unnatural"
-            int newg = layer.gscore[parent_index] + ( ( cur.x() != p.x() && cur.y() != p.y() ) ? 1 : 0 );
-
-            const PathfindingFlags p_special = pf_cache.special[p.x()][p.y()];
-            const int cost = ccb::domains::maps::extra_cost( map_self,  cur, p, settings, p_special );
-            if( cost < 0 ) {
-                if( cost == PF_IMPASSABLE ) {
-                    layer.closed[index] = true;
-                }
-                continue;
-            }
-            newg += cost;
-
-            // Special case: pathfinders that avoid traps can avoid ledges by
-            // climbing down. This can't be covered by |extra_cost| because it
-            // can add a new point to the search.
-            if( settings.avoid_traps && ( p_special & PathfindingFlag::DangerousTrap ) ) {
-                const const_maptile &tile = ccb::domains::maps::maptile_at_internal( map_self,  p );
-                const ter_t &terrain = tile.get_ter_t();
-                const trap &ter_trp = terrain.trap.obj();
-                const trap &trp = ter_trp.is_benign() ? tile.get_trap_t() : ter_trp;
-                if( !trp.is_benign() && terrain.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
-                    // Warning: really expensive, needs a cache
-                    tripoint_bub_ms below( p + tripoint::below );
-                    if( ccb::domains::maps::valid_move( map_self,  p, below, false, true ) ) {
-                        if( !map_self.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, below ) ) {
-                            // From cur, not p, because we won't be walking on air.
-                            // Use outer layer (cur.z()) for gscore -- the destination
-                            // layer may contain stale data at parent_index.
-                            int new_g = layer.gscore[parent_index] + 10;
-                            pf.add_point( new_g, new_g + 2 * rl_dist( below, t ),
-                                          cur, below );
-                        }
-
-                        // Close p on the current z-level -- we won't walk on air
-                        layer.closed[index] = true;
-                        continue;
-                    }
-                }
-            }
-
-            // Bare NO_FLOOR tiles without a trap: try to climb down, then close.
-            if( settings.avoid_traps && ( p_special & PathfindingFlag::Air ) ) {
-                tripoint_bub_ms below( p + tripoint::below );
-                if( ccb::domains::maps::valid_move( map_self,  p, below, false, true ) ) {
-                    if( !map_self.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, below ) ) {
-                        int new_g = layer.gscore[parent_index] + 10;
-                        pf.add_point( new_g, new_g + 2 * rl_dist( below, t ),
-                                      cur, below );
-                    }
-                }
-                layer.closed[index] = true;
-                continue;
-            }
-
-            pf.add_point( newg, newg + 2 * rl_dist( p, t ), cur, p );
-        }
-
-        if( settings.allow_climb_stairs ) {
-            if( const optional_vpart_position source = map_self.veh_at( cur ) ) {
-                for( int dz : {
-                         -1, 1
-                         } ) {
-                    const auto dest = ccb::domains::vehicles::topology::deck_transition( source->vehicle(),  map_self, cur, dz );
-                    if( !dest || dest->z() < min.z() || dest->z() > max.z() ||
-                        !map_self.inbounds( *dest ) ||
-                        ( settings.avoid_traps && !map_self.tr_at( *dest ).is_benign() ) ) {
-                        continue;
-                    }
-                    const int new_g = layer.gscore[parent_index] + 2;
-                    pf.add_point( new_g, new_g + 2 * rl_dist( *dest, t ), cur, *dest );
-                }
-            }
-        }
-
-        // TODO: We should be able to go up ramps even if we can't climb stairs.
-        if( !( cur_special & ( PathfindingFlag::GoesUp | PathfindingFlag::GoesDown ) ) ||
-            !settings.allow_climb_stairs ) {
-            // The part below is only for z-level pathing
-            continue;
-        }
-
-        bool rope_ladder = false;
-        const const_maptile &parent_tile = ccb::domains::maps::maptile_at_internal( map_self,  cur );
-        const ter_t &parent_terrain = parent_tile.get_ter_t();
-        if( settings.allow_climb_stairs && cur.z() > min.z() &&
-            parent_terrain.has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) ) {
-            std::optional<tripoint_bub_ms> opt_dest = g->find_or_make_stairs( get_map(),
-                    cur.z() - 1, rope_ladder, false, cur );
-            if( !opt_dest ) {
-                continue;
-            }
-            tripoint_bub_ms dest( opt_dest.value() );
-            if( vertical_move_destination( map_self, ter_furn_flag::TFLAG_GOES_UP, dest ) ) {
-                if( !map_self.inbounds( dest ) ) {
-                    continue;
-                }
-                // Use outer layer (cur.z()) for gscore -- the destination
-                // layer may contain stale data at parent_index.
-                int new_g = layer.gscore[parent_index] + 2;
-                pf.add_point( new_g, new_g + 2 * rl_dist( dest, t ),
-                              cur, dest );
-            }
-        }
-        if( settings.allow_climb_stairs && cur.z() < max.z() &&
-            parent_terrain.has_flag( ter_furn_flag::TFLAG_GOES_UP ) ) {
-            std::optional<tripoint_bub_ms> opt_dest = g->find_or_make_stairs( get_map(),
-                    cur.z() + 1, rope_ladder, false, cur );
-            if( !opt_dest ) {
-                continue;
-            }
-            tripoint_bub_ms dest( opt_dest.value() );
-            if( vertical_move_destination( map_self, ter_furn_flag::TFLAG_GOES_DOWN, dest ) ) {
-                if( !map_self.inbounds( dest ) ) {
-                    continue;
-                }
-                int new_g = layer.gscore[parent_index] + 2;
-                pf.add_point( new_g, new_g + 2 * rl_dist( dest, t ),
-                              cur, dest );
-            }
-        }
-        if( cur.z() < max.z() && parent_terrain.has_flag( ter_furn_flag::TFLAG_RAMP ) &&
-            ccb::domains::maps::valid_move( map_self,  cur, cur + tripoint::above, false, true ) ) {
-            for( size_t it = 0; it < 8; it++ ) {
-                const tripoint_bub_ms above( cur.x() + x_offset[it], cur.y() + y_offset[it], cur.z() + 1 );
-                if( !map_self.inbounds( above ) ) {
-                    continue;
-                }
-                int new_g = layer.gscore[parent_index] + 4;
-                pf.add_point( new_g, new_g + 2 * rl_dist( above, t ),
-                              cur, above );
-            }
-        }
-        if( cur.z() < max.z() && parent_terrain.has_flag( ter_furn_flag::TFLAG_RAMP_UP ) &&
-            ccb::domains::maps::valid_move( map_self,  cur, cur + tripoint::above, false, true, true ) ) {
-            for( size_t it = 0; it < 8; it++ ) {
-                const tripoint_bub_ms above( cur.x() + x_offset[it], cur.y() + y_offset[it], cur.z() + 1 );
-                if( !map_self.inbounds( above ) ) {
-                    continue;
-                }
-                int new_g = layer.gscore[parent_index] + 4;
-                pf.add_point( new_g, new_g + 2 * rl_dist( above, t ),
-                              cur, above );
-            }
-        }
-        if( cur.z() > min.z() && parent_terrain.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN ) &&
-            ccb::domains::maps::valid_move( map_self,  cur, cur + tripoint::below, false, true, true ) ) {
-            for( size_t it = 0; it < 8; it++ ) {
-                const tripoint_bub_ms below( cur.x() + x_offset[it], cur.y() + y_offset[it], cur.z() - 1 );
-                if( !map_self.inbounds( below ) ) {
-                    continue;
-                }
-                int new_g = layer.gscore[parent_index] + 4;
-                pf.add_point( new_g, new_g + 2 * rl_dist( below, t ),
-                              cur, below );
-            }
-        }
-
+        expand_route_horizontal_neighbors( map_self, cur, t, min, max, target, settings, avoid,
+                                           pf_cache, parent_index, layer, pf );
+        expand_route_vertical_transitions( map_self, cur, t, min, max, settings, cur_special,
+                                           layer.gscore[parent_index], pf );
     } while( !done && !pf.empty() );
 
     if( done ) {
-        ret.reserve( rl_dist( f, found_target ) * 2 );
-        tripoint_bub_ms cur = found_target;
-        // Just to limit max distance, in case something weird happens
-        for( int fdist = max_length; fdist != 0; fdist-- ) {
-            const int cur_index = flat_index( cur.xy() );
-            const path_data_layer &layer = pf.get_layer( cur.z() );
-            const tripoint_bub_ms &par = layer.parent[cur_index];
-            if( cur == f ) {
-                break;
-            }
-
-            ret.push_back( cur );
-            // Jumps are acceptable on 1 z-level changes
-            // This is because stairs teleport the player too
-            if( rl_dist( cur, par ) > 1 && std::abs( cur.z() - par.z() ) != 1 ) {
-                debugmsg( "Jump in our route!  %d:%d:%d->%d:%d:%d",
-                          cur.x(), cur.y(), cur.z(), par.x(), par.y(), par.z() );
-                return ret;
-            }
-
-            cur = par;
-        }
-
-        std::reverse( ret.begin(), ret.end() );
+        return reconstruct_route( f, found_target, max_length, pf );
     }
 
     return ret;
@@ -988,6 +1047,216 @@ bool has_grabbed_single_tile_vehicle( const Character &you, const map &here )
     return ovp && ovp->vehicle().get_points().size() == 1;
 }
 
+namespace
+{
+struct grab_step_result {
+    tripoint_rel_ms next_grab;
+    int veh_terrain_cost = 0;
+};
+
+std::optional<grab_step_result> evaluate_grab_vehicle_step(
+    map &here, const point_bub_ms &cur_pos, int z, const tripoint_rel_ms &cur_grab,
+    const tripoint_rel_ms &dp, vehicle &grabbed_veh, int cached_arm_str )
+{
+    tripoint_rel_ms dp_veh = -cur_grab;
+    tripoint_rel_ms next_grab = cur_grab;
+    bool vehicle_moves = true;
+    bool is_zigzag = false;
+    bool is_push = false;
+
+    if( dp == cur_grab ) {
+        // PUSH: vehicle moves in same direction as player
+        dp_veh = dp;
+        is_push = true;
+    } else if( std::abs( dp.x() + dp_veh.x() ) != 2 &&
+               std::abs( dp.y() + dp_veh.y() ) != 2 ) {
+        // SIDEWAYS: vehicle stays put, grab rotates
+        next_grab = -( dp + dp_veh );
+        vehicle_moves = false;
+    } else if( ( dp.x() == cur_grab.x() || dp.y() == cur_grab.y() ) &&
+               cur_grab.x() != 0 && cur_grab.y() != 0 ) {
+        // ZIGZAG: player is diagonal to vehicle, moves partially away
+        dp_veh.x() = dp.x() == -dp_veh.x() ? 0 : dp_veh.x();
+        dp_veh.y() = dp.y() == -dp_veh.y() ? 0 : dp_veh.y();
+        next_grab = -dp_veh;
+        is_zigzag = true;
+    } else {
+        // PULL: vehicle moves to player's old position
+        next_grab = -dp;
+        // dp_veh stays as -cur_grab (initialized above)
+    }
+
+    if( !vehicle_moves ) {
+        return grab_step_result{ next_grab, 0 };
+    }
+
+    const tripoint_bub_ms veh_cur( cur_pos + cur_grab.xy(), z );
+    const tripoint_bub_ms veh_new( cur_pos + cur_grab.xy() + dp_veh.xy(), z );
+    // veh_at() needed because other vehicles (e.g. ambulance aisles)
+    // have passable move_cost but still block placement. dp_veh is
+    // always non-zero here, so veh_new != current vehicle position.
+    const bool other_veh = static_cast<bool>( here.veh_at( veh_new ) );
+    // Push/zigzag: doors stay closed (vehicle goes to unvisited tiles)
+    const bool allow_doors = !( is_push || is_zigzag );
+    const bool veh_blocked = other_veh || tile_blocks_vehicle( here, veh_new, allow_doors );
+    if( veh_blocked ) {
+        // Zigzag recovery: fall back to pull when vehicle collides
+        if( !is_zigzag ) {
+            return std::nullopt;
+        }
+        dp_veh = -cur_grab;
+        next_grab = -dp;
+        const tripoint_bub_ms veh_recover( cur_pos + cur_grab.xy() + dp_veh.xy(), z );
+        if( here.veh_at( veh_recover ) || tile_blocks_vehicle( here, veh_recover ) ) {
+            return std::nullopt;
+        }
+        const int req_cur = ccb::domains::vehicles::kinematics::drag_str_req_at( grabbed_veh, here,
+                            veh_cur );
+        const int req_rec = ccb::domains::vehicles::kinematics::drag_str_req_at( grabbed_veh, here,
+                            veh_recover );
+        if( req_cur > cached_arm_str || req_rec > cached_arm_str ) {
+            return std::nullopt;
+        }
+        return grab_step_result{ next_grab, veh_drag_cost( here, veh_recover ) };
+    }
+
+    // Strength check: both current and new vehicle positions
+    const int req_cur = ccb::domains::vehicles::kinematics::drag_str_req_at( grabbed_veh, here,
+                        veh_cur );
+    const int req_new = ccb::domains::vehicles::kinematics::drag_str_req_at( grabbed_veh, here,
+                        veh_new );
+    if( req_cur > cached_arm_str || req_new > cached_arm_str ) {
+        return std::nullopt;
+    }
+    return grab_step_result{ next_grab, veh_drag_cost( here, veh_new ) };
+}
+
+void expand_grab_neighbors(
+    map &here, const point_bub_ms &cur_pos, int z, const tripoint_rel_ms &cur_grab,
+    int cur_state, int cur_g, const point_bub_ms &min_bound, const point_bub_ms &max_bound,
+    const pathfinding_target &target, const pathfinding_settings &settings,
+    const pathfinding_cache &pf_cache, vehicle &grabbed_veh, int cached_arm_str,
+    const std::function<bool( const tripoint_bub_ms & )> &avoid,
+    pathfinding_workspace::state &state )
+{
+    for( size_t i = 0; i < 8; i++ ) {
+        const point_bub_ms next_pos( cur_pos.x() + pf_x_offset[i], cur_pos.y() + pf_y_offset[i] );
+
+        if( next_pos.x() < min_bound.x() || next_pos.x() >= max_bound.x() ||
+            next_pos.y() < min_bound.y() || next_pos.y() >= max_bound.y() ) {
+            continue;
+        }
+
+        const tripoint_bub_ms next3d( next_pos, z );
+
+        // Avoid callback (matching map::route semantics)
+        if( !target.contains( next3d ) && avoid && avoid( next3d ) ) {
+            continue;
+        }
+
+        // Danger check on player's next position
+        const PathfindingFlags p_special = pf_cache.special[next_pos.x()][next_pos.y()];
+        const int danger = tile_danger_cost( settings, p_special );
+        if( danger == PF_IMPASSABLE ) {
+            continue;
+        }
+
+        // Player passability (grabbed vehicle vacates the tile on push)
+        if( here.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, next3d ) ) {
+            continue;
+        }
+        int tile_cost = here.move_cost( next3d, &grabbed_veh );
+        if( tile_cost == 0 ) {
+            // Closed doors cost 4 (auto-move opens them).
+            // Windows excluded - multi-step open, vehicle can't follow.
+            const bool is_door = ( here.ter( next3d ).obj().open &&
+                                   here.ter( next3d ).obj().has_flag( ter_furn_flag::TFLAG_DOOR ) ) ||
+                                 ( here.furn( next3d ).obj().open &&
+                                   here.furn( next3d ).obj().has_flag( ter_furn_flag::TFLAG_DOOR ) );
+            if( is_door ) {
+                tile_cost = 4;
+            } else {
+                continue;
+            }
+        }
+
+        if( danger > 0 ) {
+            tile_cost += danger;
+        }
+
+        const tripoint_rel_ms dp( pf_x_offset[i], pf_y_offset[i], 0 );
+        const std::optional<grab_step_result> step = evaluate_grab_vehicle_step(
+                    here, cur_pos, z, cur_grab, dp, grabbed_veh, cached_arm_str );
+        if( !step ) {
+            continue;
+        }
+
+        const int next_grab_idx = grab_to_idx( step->next_grab );
+        const int next_state = grab_state_index( next_pos, next_grab_idx );
+
+        if( state.grab_closed[next_state] ) {
+            continue;
+        }
+
+        // Diagonal penalty
+        const bool diagonal = cur_pos.x() != next_pos.x() && cur_pos.y() != next_pos.y();
+        const int newg = cur_g + tile_cost + step->veh_terrain_cost + ( diagonal ? 1 : 0 );
+
+        if( state.grab_open[next_state] && newg >= state.grab_gscore[next_state] ) {
+            continue;
+        }
+
+        state.grab_open[next_state] = true;
+        state.grab_gscore[next_state] = newg;
+        state.grab_parent[next_state] = cur_state;
+        const int h = std::max( 0, 4 * square_dist( next3d, target.center ) - 2 );
+        state.grab_queue.emplace( newg + h, next_state );
+    }
+}
+
+int init_grab_search_state( pathfinding_workspace::state &state, const tripoint_bub_ms &start,
+                            const tripoint_rel_ms &start_grab, const tripoint_bub_ms &t )
+{
+    const int total_states = MAPSIZE_X * MAPSIZE_Y * GRAB_DIRS;
+    state.grab_closed.resize( total_states );
+    state.grab_open.resize( total_states );
+    state.grab_gscore.resize( total_states );
+    state.grab_parent.resize( total_states );
+
+    // Only closed and open need clearing; gscore and parent are only read
+    // for states where open[state] is true.
+    std::fill( state.grab_closed.begin(), state.grab_closed.end(), false );
+    std::fill( state.grab_open.begin(), state.grab_open.end(), false );
+
+    // Priority queue: (f-score, state_index), smallest f-score first
+    state.grab_queue.clear();
+
+    const int start_grab_idx = grab_to_idx( start_grab );
+    const int start_state = grab_state_index( start.xy(), start_grab_idx );
+    state.grab_gscore[start_state] = 0;
+    state.grab_open[start_state] = true;
+    state.grab_parent[start_state] = start_state;
+    // Heuristic: 4 * chebyshev - 2 (one sideways move costs only 2).
+    // Uses square_dist to stay admissible regardless of trigdist setting.
+    state.grab_queue.emplace( std::max( 0, 4 * square_dist( start, t ) - 2 ), start_state );
+    return start_state;
+}
+
+std::vector<tripoint_bub_ms> reconstruct_grab_route(
+    const std::vector<int> &parent, int start_state, int found_state, int z )
+{
+    std::vector<tripoint_bub_ms> ret;
+    int trace = found_state;
+    while( trace != start_state ) {
+        const point_bub_ms pos = state_to_pos( trace );
+        ret.emplace_back( pos, z );
+        trace = parent[trace];
+    }
+    std::reverse( ret.begin(), ret.end() );
+    return ret;
+}
+} // namespace
+
 // State is (player_position, grab_direction), so it finds routes where
 // both the player and the dragged vehicle can physically move.
 // Returns an empty vector if no path exists or if the player isn't
@@ -1049,65 +1318,29 @@ std::vector<tripoint_bub_ms> route_with_grab(
     const int pad = 16;
     const tripoint_bub_ms &t = target.center;
 
-    point_bub_ms min_bound( std::min( start.x(), t.x() ) - pad,
-                            std::min( start.y(), t.y() ) - pad );
-    point_bub_ms max_bound( std::max( start.x(), t.x() ) + pad,
-                            std::max( start.y(), t.y() ) + pad );
-    min_bound.x() = std::max( min_bound.x(), 0 );
-    min_bound.y() = std::max( min_bound.y(), 0 );
-    max_bound.x() = std::min( max_bound.x(), MAPSIZE_X );
-    max_bound.y() = std::min( max_bound.y(), MAPSIZE_Y );
-
-    const int total_states = MAPSIZE_X * MAPSIZE_Y * GRAB_DIRS;
+    point_bub_ms min_bound( std::max( std::min( start.x(), t.x() ) - pad, 0 ),
+                            std::max( std::min( start.y(), t.y() ) - pad, 0 ) );
+    point_bub_ms max_bound( std::min( std::max( start.x(), t.x() ) + pad, MAPSIZE_X ),
+                            std::min( std::max( start.y(), t.y() ) + pad, MAPSIZE_Y ) );
 
     auto search = pf_cache.workspace.acquire();
     auto &state = search.get();
-    auto &closed = state.grab_closed;
-    auto &open = state.grab_open;
-    auto &gscore = state.grab_gscore;
-    auto &parent = state.grab_parent;
-
-    closed.resize( total_states );
-    open.resize( total_states );
-    gscore.resize( total_states );
-    parent.resize( total_states );
-
-    // Only closed and open need clearing; gscore and parent are only read
-    // for states where open[state] is true.
-    std::fill( closed.begin(), closed.end(), false );
-    std::fill( open.begin(), open.end(), false );
-
-    // Priority queue: (f-score, state_index), smallest f-score first
-    auto &pq = state.grab_queue;
-    pq.clear();
-
-    const int start_grab_idx = grab_to_idx( start_grab );
-    const int start_state = grab_state_index( start.xy(), start_grab_idx );
-    gscore[start_state] = 0;
-    open[start_state] = true;
-    parent[start_state] = start_state;
-    // Heuristic: 4 * chebyshev - 2 (one sideways move costs only 2).
-    // Uses square_dist to stay admissible regardless of trigdist setting.
-    pq.emplace( std::max( 0, 4 * square_dist( start, t ) - 2 ), start_state );
-
-    // Movement offsets: W, E, N, S, NE, SW, NW, SE
-    constexpr std::array<int, 8> x_off{ { -1,  1,  0,  0,  1, -1, -1, 1 } };
-    constexpr std::array<int, 8> y_off{ {  0,  0, -1,  1, -1,  1, -1, 1 } };
+    const int start_state = init_grab_search_state( state, start, start_grab, t );
 
     bool done = false;
     int found_state = -1;
     int states_explored = 0;
 
-    while( !pq.empty() ) {
-        const auto [cur_score, cur_state] = pq.top();
-        pq.pop();
+    while( !state.grab_queue.empty() ) {
+        const auto [cur_score, cur_state] = state.grab_queue.top();
+        state.grab_queue.pop();
 
-        if( closed[cur_state] ) {
+        if( state.grab_closed[cur_state] ) {
             continue;
         }
 
         states_explored++;
-        const int cur_g = gscore[cur_state];
+        const int cur_g = state.grab_gscore[cur_state];
         if( cur_g > max_length ) {
             add_msg_debug( debugmode::DF_ACTIVITY,
                            "route_with_grab: ABORTED max_length=%d explored=%d grab=%s",
@@ -1126,152 +1359,10 @@ std::vector<tripoint_bub_ms> route_with_grab(
             break;
         }
 
-        closed[cur_state] = true;
-
-        for( size_t i = 0; i < 8; i++ ) {
-            const point_bub_ms next_pos( cur_pos.x() + x_off[i], cur_pos.y() + y_off[i] );
-
-            if( next_pos.x() < min_bound.x() || next_pos.x() >= max_bound.x() ||
-                next_pos.y() < min_bound.y() || next_pos.y() >= max_bound.y() ) {
-                continue;
-            }
-
-            const tripoint_bub_ms next3d( next_pos, start.z() );
-
-            // Avoid callback (matching map::route semantics)
-            if( !target.contains( next3d ) && avoid && avoid( next3d ) ) {
-                continue;
-            }
-
-            // Danger check on player's next position
-            const PathfindingFlags p_special = pf_cache.special[next_pos.x()][next_pos.y()];
-            const int danger = tile_danger_cost( settings, p_special );
-            if( danger == PF_IMPASSABLE ) {
-                continue;
-            }
-
-            // Player passability (grabbed vehicle vacates the tile on push)
-            if( here.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, next3d ) ) {
-                continue;
-            }
-            int tile_cost = here.move_cost( next3d, &grabbed_veh );
-            if( tile_cost == 0 ) {
-                // Closed doors cost 4 (auto-move opens them).
-                // Windows excluded - multi-step open, vehicle can't follow.
-                const bool is_door = ( here.ter( next3d ).obj().open &&
-                                       here.ter( next3d ).obj().has_flag( ter_furn_flag::TFLAG_DOOR ) ) ||
-                                     ( here.furn( next3d ).obj().open &&
-                                       here.furn( next3d ).obj().has_flag( ter_furn_flag::TFLAG_DOOR ) );
-                if( is_door ) {
-                    tile_cost = 4;
-                } else {
-                    continue;
-                }
-            }
-
-            if( danger > 0 ) {
-                tile_cost += danger;
-            }
-
-            const tripoint_rel_ms dp( x_off[i], y_off[i], 0 );
-            tripoint_rel_ms dp_veh = -cur_grab;
-            tripoint_rel_ms next_grab = cur_grab;
-            bool vehicle_moves = true;
-            bool is_zigzag = false;
-            bool is_push = false;
-
-            if( dp == cur_grab ) {
-                // PUSH: vehicle moves in same direction as player
-                dp_veh = dp;
-                is_push = true;
-            } else if( std::abs( dp.x() + dp_veh.x() ) != 2 &&
-                       std::abs( dp.y() + dp_veh.y() ) != 2 ) {
-                // SIDEWAYS: vehicle stays put, grab rotates
-                next_grab = -( dp + dp_veh );
-                vehicle_moves = false;
-            } else if( ( dp.x() == cur_grab.x() || dp.y() == cur_grab.y() ) &&
-                       cur_grab.x() != 0 && cur_grab.y() != 0 ) {
-                // ZIGZAG: player is diagonal to vehicle, moves partially away
-                dp_veh.x() = dp.x() == -dp_veh.x() ? 0 : dp_veh.x();
-                dp_veh.y() = dp.y() == -dp_veh.y() ? 0 : dp_veh.y();
-                next_grab = -dp_veh;
-                is_zigzag = true;
-            } else {
-                // PULL: vehicle moves to player's old position
-                next_grab = -dp;
-                // dp_veh stays as -cur_grab (initialized above)
-            }
-
-            // FLAT/ROAD drag penalty for vehicle terrain
-            int veh_terrain_cost = 0;
-
-            if( vehicle_moves ) {
-                const tripoint_bub_ms veh_new( cur_pos + cur_grab.xy() + dp_veh.xy(), start.z() );
-                // veh_at() needed because other vehicles (e.g. ambulance aisles)
-                // have passable move_cost but still block placement. dp_veh is
-                // always non-zero here, so veh_new != current vehicle position.
-                const bool other_veh = static_cast<bool>( here.veh_at( veh_new ) );
-                // Push/zigzag: doors stay closed (vehicle goes to unvisited tiles)
-                const bool allow_doors = !( is_push || is_zigzag );
-                const bool veh_blocked = other_veh || tile_blocks_vehicle( here, veh_new, allow_doors );
-                if( veh_blocked ) {
-                    // Zigzag recovery: fall back to pull when vehicle collides
-                    if( is_zigzag ) {
-                        dp_veh = -cur_grab;
-                        next_grab = -dp;
-                        const tripoint_bub_ms veh_recover( cur_pos + cur_grab.xy() + dp_veh.xy(),
-                                                           start.z() );
-                        if( here.veh_at( veh_recover ) || tile_blocks_vehicle( here, veh_recover ) ) {
-                            continue;
-                        }
-                        // Strength check on recovery position
-                        {
-                            const tripoint_bub_ms veh_cur( cur_pos + cur_grab.xy(), start.z() );
-                            const int req_cur = ccb::domains::vehicles::kinematics::drag_str_req_at( grabbed_veh,  here, veh_cur );
-                            const int req_rec = ccb::domains::vehicles::kinematics::drag_str_req_at( grabbed_veh,  here, veh_recover );
-                            if( req_cur > cached_arm_str || req_rec > cached_arm_str ) {
-                                continue;
-                            }
-                        }
-                        veh_terrain_cost = veh_drag_cost( here, veh_recover );
-                    } else {
-                        continue;
-                    }
-                } else {
-                    // Strength check: both current and new vehicle positions
-                    {
-                        const tripoint_bub_ms veh_cur( cur_pos + cur_grab.xy(), start.z() );
-                        const int req_cur = ccb::domains::vehicles::kinematics::drag_str_req_at( grabbed_veh,  here, veh_cur );
-                        const int req_new = ccb::domains::vehicles::kinematics::drag_str_req_at( grabbed_veh,  here, veh_new );
-                        if( req_cur > cached_arm_str || req_new > cached_arm_str ) {
-                            continue;
-                        }
-                    }
-                    veh_terrain_cost = veh_drag_cost( here, veh_new );
-                }
-            }
-
-            const int next_grab_idx = grab_to_idx( next_grab );
-            const int next_state = grab_state_index( next_pos, next_grab_idx );
-
-            if( closed[next_state] ) {
-                continue;
-            }
-
-            // Diagonal penalty
-            const bool diagonal = cur_pos.x() != next_pos.x() && cur_pos.y() != next_pos.y();
-            const int newg = cur_g + tile_cost + veh_terrain_cost + ( diagonal ? 1 : 0 );
-
-            if( open[next_state] && newg >= gscore[next_state] ) {
-                continue;
-            }
-
-            open[next_state] = true;
-            gscore[next_state] = newg;
-            parent[next_state] = cur_state;
-            const int h = std::max( 0, 4 * square_dist( next3d, t ) - 2 );
-            pq.emplace( newg + h, next_state );
-        }
+        state.grab_closed[cur_state] = true;
+        expand_grab_neighbors( here, cur_pos, start.z(), cur_grab, cur_state, cur_g,
+                               min_bound, max_bound, target, settings, pf_cache,
+                               grabbed_veh, cached_arm_str, avoid, state );
     }
 
     if( !done ) {
@@ -1283,15 +1374,7 @@ std::vector<tripoint_bub_ms> route_with_grab(
         return ret;
     }
 
-    // Reconstruct path
-    int trace = found_state;
-    while( trace != start_state ) {
-        const point_bub_ms pos = state_to_pos( trace );
-        ret.emplace_back( pos, start.z() );
-        trace = parent[trace];
-    }
-    std::reverse( ret.begin(), ret.end() );
-
+    ret = reconstruct_grab_route( state.grab_parent, start_state, found_state, start.z() );
     add_msg_debug( debugmode::DF_ACTIVITY,
                    "route_with_grab: found path len=%zu from %s to %s first_step=%s",
                    ret.size(), start.to_string_writable(), target.center.to_string_writable(),

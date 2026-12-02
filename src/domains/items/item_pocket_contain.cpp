@@ -150,6 +150,83 @@ ret_val<item_pocket::contain_code> item_pocket::can_contain( const item &it,
     return _can_contain( it, copies, ignore_contents );
 }
 
+namespace
+{
+
+ret_val<item_pocket::contain_code> check_pocket_phase_mixing(
+    const pocket_data &data, const std::list<item> &contents, const item &it )
+{
+    const size_t pocket_size = contents.size();
+    if( it.made_of( phase_id::LIQUID ) ) {
+        if( pocket_size != 0 && !ccb::domains::items::can_combine( contents.front(), it ) &&
+            data.watertight ) {
+            return ret_val<item_pocket::contain_code>::make_failure(
+                       item_pocket::contain_code::ERR_LIQUID, _( "can't mix liquid with contained item" ) );
+        }
+    } else if( pocket_size == 1 && !ccb::domains::items::is_frozen_liquid( it ) &&
+               contents.front().made_of( phase_id::LIQUID ) && data.watertight ) {
+        return ret_val<item_pocket::contain_code>::make_failure(
+                   item_pocket::contain_code::ERR_LIQUID, _( "can't put non liquid into pocket with liquid" ) );
+    }
+
+    if( ccb::domains::items::is_frozen_liquid( it ) ) {
+        if( pocket_size != 0 && !ccb::domains::items::can_combine( contents.front(), it ) &&
+            data.watertight ) {
+            return ret_val<item_pocket::contain_code>::make_failure(
+                       item_pocket::contain_code::ERR_LIQUID,
+                       _( "can't mix frozen liquid with contained item in the watertight container" ) );
+        }
+    } else if( data.watertight ) {
+        if( pocket_size == 1 && ccb::domains::items::is_frozen_liquid( contents.front() ) &&
+            !ccb::domains::items::can_combine( contents.front(), it ) ) {
+            return ret_val<item_pocket::contain_code>::make_failure(
+                       item_pocket::contain_code::ERR_LIQUID,
+                       _( "can't mix item with contained frozen liquid in the watertight container" ) );
+        }
+    }
+
+    if( it.made_of( phase_id::GAS ) ) {
+        if( pocket_size != 0 && !ccb::domains::items::can_combine( contents.front(), it ) ) {
+            return ret_val<item_pocket::contain_code>::make_failure(
+                       item_pocket::contain_code::ERR_GAS, _( "can't mix gas with contained item" ) );
+        }
+    } else if( pocket_size == 1 && contents.front().made_of( phase_id::GAS ) ) {
+        return ret_val<item_pocket::contain_code>::make_failure(
+                   item_pocket::contain_code::ERR_GAS, _( "can't put non gas into pocket with gas" ) );
+    }
+
+    return ret_val<item_pocket::contain_code>::make_success();
+}
+
+ret_val<item_pocket::contain_code> check_ablative_pocket_contain(
+    const std::list<item> &contents, const std::set<sub_bodypart_id> &no_rigid,
+    const item &it, int &copies_remaining )
+{
+    if( !contents.empty() ) {
+        if( ccb::domains::items::can_combine( contents.front(), it ) ) {
+            // Only items with charges can succeed here.
+            return ret_val<item_pocket::contain_code>::make_success();
+        }
+        return ret_val<item_pocket::contain_code>::make_failure(
+                   item_pocket::contain_code::ERR_NO_SPACE, _( "ablative pocket already contains a plate" ) );
+    }
+
+    if( ccb::domains::items::is_rigid( it ) ) {
+        for( const sub_bodypart_id &sbp : ccb::domains::items::get_covered_sub_body_parts( it ) ) {
+            if( ccb::domains::items::is_bp_rigid( it, sbp ) &&
+                std::count( no_rigid.begin(), no_rigid.end(), sbp ) != 0 ) {
+                return ret_val<item_pocket::contain_code>::make_failure(
+                           item_pocket::contain_code::ERR_NO_SPACE,
+                           _( "ablative pocket is being worn with hard armor can't support hard plate" ) );
+            }
+        }
+    }
+    copies_remaining = std::max( 0, copies_remaining - 1 );
+    return ret_val<item_pocket::contain_code>::make_success();
+}
+
+} // namespace
+
 ret_val<item_pocket::contain_code> item_pocket::_can_contain( const item &it,
         int &copies_remaining, const bool ignore_contents ) const
 {
@@ -172,39 +249,9 @@ ret_val<item_pocket::contain_code> item_pocket::_can_contain( const item &it,
         return ret_val<item_pocket::contain_code>::make_success();
     }
 
-    if( it.made_of( phase_id::LIQUID ) ) {
-        if( size() != 0 && !ccb::domains::items::can_combine( contents.front(),  it ) && data->watertight ) {
-            return ret_val<item_pocket::contain_code>::make_failure(
-                       contain_code::ERR_LIQUID, _( "can't mix liquid with contained item" ) );
-        }
-    } else if( size() == 1 && !ccb::domains::items::is_frozen_liquid( it ) &&
-               contents.front().made_of( phase_id::LIQUID ) && data->watertight ) {
-        return ret_val<item_pocket::contain_code>::make_failure(
-                   contain_code::ERR_LIQUID, _( "can't put non liquid into pocket with liquid" ) );
-    }
-
-    if( ccb::domains::items::is_frozen_liquid( it ) ) {
-        if( size() != 0 && !ccb::domains::items::can_combine( contents.front(),  it ) && data->watertight ) {
-            return ret_val<item_pocket::contain_code>::make_failure(
-                       contain_code::ERR_LIQUID,
-                       _( "can't mix frozen liquid with contained item in the watertight container" ) );
-        }
-    } else if( data->watertight ) {
-        if( size() == 1 && ccb::domains::items::is_frozen_liquid( contents.front() ) && !ccb::domains::items::can_combine( contents.front(),  it ) ) {
-            return ret_val<item_pocket::contain_code>::make_failure(
-                       contain_code::ERR_LIQUID,
-                       _( "can't mix item with contained frozen liquid in the watertight container" ) );
-        }
-    }
-
-    if( it.made_of( phase_id::GAS ) ) {
-        if( size() != 0 && !ccb::domains::items::can_combine( contents.front(),  it ) ) {
-            return ret_val<item_pocket::contain_code>::make_failure(
-                       contain_code::ERR_GAS, _( "can't mix gas with contained item" ) );
-        }
-    } else if( size() == 1 && contents.front().made_of( phase_id::GAS ) ) {
-        return ret_val<item_pocket::contain_code>::make_failure(
-                   contain_code::ERR_GAS, _( "can't put non gas into pocket with gas" ) );
+    ret_val<item_pocket::contain_code> phase_check = check_pocket_phase_mixing( *data, contents, it );
+    if( !phase_check.success() ) {
+        return phase_check;
     }
 
     if( ignore_contents ) {
@@ -232,31 +279,11 @@ ret_val<item_pocket::contain_code> item_pocket::_can_contain( const item &it,
     }
 
     if( data->ablative ) {
-        if( !contents.empty() ) {
-            if( ccb::domains::items::can_combine( contents.front(),  it ) ) {
-                // Only items with charges can succeed here.
-                return ret_val<item_pocket::contain_code>::make_success();
-            } else {
-                return ret_val<item_pocket::contain_code>::make_failure(
-                           contain_code::ERR_NO_SPACE, _( "ablative pocket already contains a plate" ) );
-            }
-        }
-
-        if( ccb::domains::items::is_rigid( it ) ) {
-            for( const sub_bodypart_id &sbp : ccb::domains::items::get_covered_sub_body_parts( it ) ) {
-                if( ccb::domains::items::is_bp_rigid( it,  sbp ) && std::count( no_rigid.begin(), no_rigid.end(), sbp ) != 0 ) {
-                    return ret_val<item_pocket::contain_code>::make_failure(
-                               contain_code::ERR_NO_SPACE,
-                               _( "ablative pocket is being worn with hard armor can't support hard plate" ) );
-                }
-            }
-        }
-        copies_remaining = std::max( 0, copies_remaining - 1 );
-        return ret_val<item_pocket::contain_code>::make_success();
+        return check_ablative_pocket_contain( contents, no_rigid, it, copies_remaining );
     }
 
     if( data->holster && !contents.empty() ) {
-        if( ccb::domains::items::can_combine( contents.front(),  it ) ) {
+        if( ccb::domains::items::can_combine( contents.front(), it ) ) {
             // Only items with charges can succeed here.
             return ret_val<item_pocket::contain_code>::make_success();
         } else {

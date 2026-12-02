@@ -115,8 +115,113 @@ static const itype_id itype_blood( "blood" );
 static const skill_id skill_weapon( "weapon" );
 static const std::string flag_BLACKPOWDER_FOULING_DAMAGE( "BLACKPOWDER_FOULING_DAMAGE" );
 
-bool ccb::domains::items::process_internal( item &item_self,  map &here, Character *carrier, const tripoint_bub_ms &pos,
-                             float insulation, const temperature_flag flag, float spoil_modifier, bool watertight_container )
+namespace
+{
+
+bool process_active_countdown( item &item_self, Character *carrier, const tripoint_bub_ms &pos )
+{
+    item_self.active = false;
+    if( item_self.type->countdown_action ) {
+        item_self.type->countdown_action.call( carrier, item_self, pos );
+    }
+    item_self.countdown_point = calendar::turn_max;
+    if( item_self.type->transform_into ) {
+        item_self.type->transform_into.value().transform( carrier, item_self, true );
+        item_self.active = ccb::domains::items::needs_processing( item_self );
+    } else {
+        return true;
+    }
+    if( carrier ) {
+        carrier->invalidate_inventory_validity_cache();
+    }
+    return false;
+}
+
+std::optional<bool> process_active_item_tags( item &item_self, map &here, Character *carrier,
+        const tripoint_bub_ms &pos )
+{
+    bool mark = false;
+    const auto mark_flag = [&mark]() {
+        mark = true;
+        return true;
+    };
+
+    if( item_self.has_flag( flag_FAKE_SMOKE ) && mark_flag() &&
+        ccb::domains::items::process_fake_smoke( item_self, here, carrier, pos ) ) {
+        return true;
+    }
+    if( item_self.has_flag( flag_FAKE_MILL ) && mark_flag() &&
+        ccb::domains::items::process_fake_mill( item_self, here, carrier, pos ) ) {
+        return true;
+    }
+    if( item_self.is_corpse() && mark_flag() &&
+        ccb::domains::items::process_corpse( item_self, here, carrier, pos ) ) {
+        return true;
+    }
+    if( item_self.has_flag( flag_WET ) && mark_flag() &&
+        ccb::domains::items::process_wet( item_self, carrier, pos ) ) {
+        return false;
+    }
+    if( item_self.has_flag( flag_LITCIG ) && mark_flag() &&
+        ccb::domains::items::process_litcig( item_self, here, carrier, pos ) ) {
+        return true;
+    }
+    if( ( item_self.has_flag( flag_WATER_EXTINGUISH ) || item_self.has_flag( flag_WIND_EXTINGUISH ) ) &&
+        mark_flag() && ccb::domains::items::process_extinguish( item_self, here, carrier, pos ) ) {
+        return false;
+    }
+    if( item_self.has_flag( flag_CABLE_SPOOL ) && mark_flag() ) {
+        item_self.active = false;
+        return false;
+    }
+    if( item_self.has_flag( flag_IS_UPS ) && mark_flag() ) {
+        return ccb::domains::items::process_linked_item( item_self, carrier, pos, link_state::ups );
+    }
+    if( ( item_self.has_flag( flag_SOLARPACK ) || item_self.has_flag( flag_SOLARPACK_ON ) ) &&
+        mark_flag() ) {
+        return ccb::domains::items::process_linked_item( item_self, carrier, pos, link_state::solarpack );
+    }
+    if( !mark ) {
+        item_self.tags_state().requires_tags_processing = false;
+    }
+    return std::nullopt;
+}
+
+bool process_inactive_item( item &item_self, Character *carrier )
+{
+    if( ccb::domains::items::has_fault_flag( item_self, flag_BLACKPOWDER_FOULING_DAMAGE ) ) {
+        return ccb::domains::items::process_blackpowder_fouling( item_self, carrier );
+    }
+    if( item_self.get_var( "gun_heat", 0 ) > 0 ) {
+        return ccb::domains::items::process_gun_cooling( item_self, carrier );
+    }
+    if( ccb::domains::items::has_fault( item_self, fault_emp_reboot ) ) {
+        if( one_in( 60 ) ) {
+            if( !one_in( 20 ) ) {
+                ccb::domains::items::remove_fault( item_self, fault_emp_reboot );
+                if( carrier ) {
+                    carrier->add_msg_if_player( m_good, _( "Your %s reboots successfully." ),
+                                                item_self.tname() );
+                }
+            } else {
+                ccb::domains::items::remove_fault( item_self, fault_emp_reboot );
+                ccb::domains::items::set_random_fault_of_type( item_self, "shorted", true );
+                if( carrier ) {
+                    carrier->add_msg_if_player( m_bad, _( "Your %s fails to reboot properly." ),
+                                                item_self.tname() );
+                }
+            }
+        }
+        return false;
+    }
+    return false;
+}
+
+} // namespace
+
+bool ccb::domains::items::process_internal( item &item_self, map &here, Character *carrier,
+        const tripoint_bub_ms &pos, float insulation, const temperature_flag flag,
+        float spoil_modifier, bool watertight_container )
 {
     if( item_self.ethereal ) {
         diag_value const &eth = item_self.get_value( "ethereal" );
@@ -132,151 +237,51 @@ bool ccb::domains::items::process_internal( item &item_self,  map &here, Charact
         return processed;
     }
 
-    // How this works: it checks what kind of processing has to be done
-    // (e.g. for food, for drying towels, lit cigars), and if that matches,
-    // call the processing function. If that function returns true, the item
-    // has been destroyed by the processing, so no further processing has to be
-    // done.
-    // Otherwise processing continues. This allows items that are processed as
-    // food and as litcig and as ...
-
     if( item_self.wetness > 0 ) {
         item_self.wetness -= 1;
     }
-
     if( ccb::domains::items::has_link_data( item_self ) ) {
-        ccb::domains::items::process_link( item_self,  here, carrier, pos );
+        ccb::domains::items::process_link( item_self, here, carrier, pos );
+    }
+    if( !item_self.active ) {
+        return process_inactive_item( item_self, carrier );
     }
 
-    // Remaining stuff is only done for active items.
-    if( item_self.active ) {
-
-        if( item_self.wetness && item_self.has_flag( flag_WATER_BREAK ) ) {
-            item_self.deactivate();
-            ccb::domains::items::set_random_fault_of_type( item_self,  "wet", true );
-            if( item_self.has_flag( flag_ELECTRONIC ) ) {
-                ccb::domains::items::set_random_fault_of_type( item_self,  "shorted", true );
-            }
+    if( item_self.wetness && item_self.has_flag( flag_WATER_BREAK ) ) {
+        item_self.deactivate();
+        ccb::domains::items::set_random_fault_of_type( item_self, "wet", true );
+        if( item_self.has_flag( flag_ELECTRONIC ) ) {
+            ccb::domains::items::set_random_fault_of_type( item_self, "shorted", true );
         }
-
-        if( !item_self.is_food() && item_self.item_counter > 0 ) {
-            item_self.item_counter--;
+    }
+    if( !item_self.is_food() && item_self.item_counter > 0 ) {
+        item_self.item_counter--;
+    }
+    if( calendar::turn >= item_self.countdown_point &&
+        process_active_countdown( item_self, carrier, pos ) ) {
+        return true;
+    }
+    for( const emit_id &e : item_self.type->emits ) {
+        here.emit_field( pos, e );
+    }
+    if( item_self.tags_state().requires_tags_processing ) {
+        if( const std::optional<bool> res = process_active_item_tags( item_self, here, carrier, pos ) ) {
+            return *res;
         }
-
-        if( calendar::turn >= item_self.countdown_point ) {
-            item_self.active = false;
-            if( item_self.type->countdown_action ) {
-                item_self.type->countdown_action.call( carrier, item_self, pos );
-            }
-            item_self.countdown_point = calendar::turn_max;
-            if( item_self.type->transform_into ) {
-                item_self.type->transform_into.value().transform( carrier, item_self, true );
-
-                item_self.active = ccb::domains::items::needs_processing( item_self );
-            } else {
-                return true;
-            }
-            // Result may not fit current pocket; queue overflow to spill
-            // into a fitting ancestor pocket or onto the ground.
-            if( carrier ) {
-                carrier->invalidate_inventory_validity_cache();
-            }
+    }
+    if( item_self.is_tool() ) {
+        return ccb::domains::items::process_tool( item_self, carrier, pos );
+    }
+    if( ccb::domains::items::has_temperature( item_self ) &&
+        ccb::domains::items::process_temperature_rot( item_self, insulation, pos, here, carrier,
+                flag, spoil_modifier, watertight_container ) ) {
+        if( item_self.is_comestible() ) {
+            ccb::domains::maps::rotten_item_spawn( here, item_self, pos );
         }
-
-        for( const emit_id &e : item_self.type->emits ) {
-            here.emit_field( pos, e );
+        if( item_self.is_corpse() ) {
+            ccb::domains::maps::handle_decayed_corpse( here, item_self, here.get_abs( pos ) );
         }
-
-        if( item_self.tags_state().requires_tags_processing ) {
-            // `mark` becomes true if any of the flags that require processing are present
-            bool mark = false;
-            const auto mark_flag = [&mark]() {
-                mark = true;
-                return true;
-            };
-
-            if( item_self.has_flag( flag_FAKE_SMOKE ) && mark_flag() && ccb::domains::items::process_fake_smoke( item_self,  here, carrier, pos ) ) {
-                return true;
-            }
-            if( item_self.has_flag( flag_FAKE_MILL ) && mark_flag() && ccb::domains::items::process_fake_mill( item_self,  here, carrier, pos ) ) {
-                return true;
-            }
-            if( item_self.is_corpse() && mark_flag() && ccb::domains::items::process_corpse( item_self,  here, carrier, pos ) ) {
-                return true;
-            }
-            if( item_self.has_flag( flag_WET ) && mark_flag() && ccb::domains::items::process_wet( item_self,  carrier, pos ) ) {
-                // Drying items are never destroyed, but we want to exit so they don't get processed as tools.
-                return false;
-            }
-            if( item_self.has_flag( flag_LITCIG ) && mark_flag() && ccb::domains::items::process_litcig( item_self,  here, carrier, pos ) ) {
-                return true;
-            }
-            if( ( item_self.has_flag( flag_WATER_EXTINGUISH ) || item_self.has_flag( flag_WIND_EXTINGUISH ) ) &&
-                mark_flag() && ccb::domains::items::process_extinguish( item_self,  here, carrier, pos ) ) {
-                return false;
-            }
-            if( item_self.has_flag( flag_CABLE_SPOOL ) && mark_flag() ) {
-                // DO NOT process this as a tool! It really isn't!
-                // Cables have been reworked and shouldn't be active items anymore.
-                item_self.active = false;
-                return false;
-            }
-            if( item_self.has_flag( flag_IS_UPS ) && mark_flag() ) {
-                // DO NOT process this as a tool! It really isn't!
-                return ccb::domains::items::process_linked_item( item_self,  carrier, pos, link_state::ups );
-            }
-            if( ( item_self.has_flag( flag_SOLARPACK ) || item_self.has_flag( flag_SOLARPACK_ON ) ) && mark_flag() ) {
-                // DO NOT process this as a tool! It really isn't!
-                return ccb::domains::items::process_linked_item( item_self,  carrier, pos, link_state::solarpack );
-            }
-
-            if( !mark ) {
-                // no flag checks above were successful and no additional processing logic
-                // that could've changed flags was executed
-                item_self.tags_state().requires_tags_processing = false;
-            }
-        }
-
-        if( item_self.is_tool() ) {
-            return ccb::domains::items::process_tool( item_self,  carrier, pos );
-        }
-        // All foods that go bad have temperature
-        if( ccb::domains::items::has_temperature( item_self ) &&
-            ccb::domains::items::process_temperature_rot( item_self,  insulation, pos, here, carrier, flag, spoil_modifier,
-                                     watertight_container ) ) {
-            if( item_self.is_comestible() ) {
-                ccb::domains::maps::rotten_item_spawn( here,  item_self, pos );
-            }
-            if( item_self.is_corpse() ) {
-                ccb::domains::maps::handle_decayed_corpse( here,  item_self, here.get_abs( pos ) );
-            }
-            return true;
-        }
-    } else {
-        // guns are never active so we only need to tick this on inactive items. For performance reasons.
-        if( ccb::domains::items::has_fault_flag( item_self,  flag_BLACKPOWDER_FOULING_DAMAGE ) ) {
-            return ccb::domains::items::process_blackpowder_fouling( item_self,  carrier );
-        }
-        if( item_self.get_var( "gun_heat", 0 ) > 0 ) {
-            return ccb::domains::items::process_gun_cooling( item_self,  carrier );
-        }
-        if( ccb::domains::items::has_fault( item_self,  fault_emp_reboot ) ) {
-            if( one_in( 60 ) ) {
-                if( !one_in( 20 ) ) {
-                    ccb::domains::items::remove_fault( item_self,  fault_emp_reboot );
-                    if( carrier ) {
-                        carrier->add_msg_if_player( m_good, _( "Your %s reboots successfully." ), item_self.tname() );
-                    }
-                } else {
-                    ccb::domains::items::remove_fault( item_self,  fault_emp_reboot );
-                    ccb::domains::items::set_random_fault_of_type( item_self,  "shorted", true );
-                    if( carrier ) {
-                        carrier->add_msg_if_player( m_bad, _( "Your %s fails to reboot properly." ), item_self.tname() );
-                    }
-                }
-            }
-            return false;
-        }
+        return true;
     }
     return false;
 }

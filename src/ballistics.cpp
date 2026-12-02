@@ -360,12 +360,13 @@ struct ballistics_shot_context {
 };
 
 projectile_attack_aim compute_ballistics_aim( const projectile &proj_arg, const map &here,
-        const tripoint_bub_ms &source, const tripoint_bub_ms &target_arg,
-        const dispersion_sources &dispersion, Creature *origin, const weakpoint_attack &wp_attack,
+        creature_tracker &creatures, const tripoint_bub_ms &source,
+        const tripoint_bub_ms &target_arg, const dispersion_sources &dispersion,
+        Creature *origin, const weakpoint_attack &wp_attack,
         double &range_out, double &target_size_out )
 {
     range_out = rl_dist( source, target_arg );
-    Creature *target_critter = get_creature_tracker().creature_at( target_arg );
+    Creature *target_critter = creatures.creature_at( target_arg );
     bool hard_to_hit_bypass = false;
     const Character *target_ch = target_critter != nullptr ? target_critter->as_character() : nullptr;
 
@@ -416,8 +417,9 @@ projectile_attack_aim compute_ballistics_aim( const projectile &proj_arg, const 
 }
 
 ballistics_shot_context build_ballistics_trace( const projectile &proj_arg, map *here,
-        const tripoint_bub_ms &source, const tripoint_bub_ms &target_arg,
-        const projectile_attack_aim &aim, const double initial_range, const double target_size,
+        creature_tracker &creatures, const tripoint_bub_ms &source,
+        const tripoint_bub_ms &target_arg, const projectile_attack_aim &aim,
+        const double initial_range, const double target_size,
         const weakpoint_attack &wp_attack )
 {
     ballistics_shot_context ctx;
@@ -452,7 +454,7 @@ ballistics_shot_context build_ballistics_trace( const projectile &proj_arg, map 
 
     ctx.no_overshoot = proj_effects.count( ammo_effect_NO_OVERSHOOT ) ||
                        ( !wp_attack.sweeping &&
-                         get_creature_tracker().creature_at( here->get_abs( target_arg ) ) == nullptr &&
+                         creatures.creature_at( here->get_abs( target_arg ) ) == nullptr &&
                          here->passable( target_arg ) );
     ctx.range = initial_range;
     ctx.extend_to_range = ctx.no_overshoot ? ctx.range : proj_arg.range;
@@ -680,7 +682,7 @@ void publish_projectile_combat_event( const ballistics_shot_context &ctx,
 }
 
 bool step_pellet_tile_impact( const ballistics_shot_context &ctx, dealt_projectile_attack &attack,
-                              projectile &proj, map *here,
+                              projectile &proj, map *here, creature_tracker &creatures,
                               const tripoint_bub_ms &target_arg, const tripoint_bub_ms &target_c,
                               const tripoint_bub_ms &tp, const projectile_attack_aim &aim,
                               Creature *origin, const vehicle *in_veh,
@@ -693,7 +695,7 @@ bool step_pellet_tile_impact( const ballistics_shot_context &ctx, dealt_projecti
     const auto &proj_effects = proj.proj_effects;
     const bool contact_obstacle = proj_effects.count( ammo_effect_STOP_ON_CONTACT ) &&
                                   here->impassable( tp );
-    Creature *critter = get_creature_tracker().creature_at( tp );
+    Creature *critter = creatures.creature_at( tp );
     if( origin == critter ) {
         critter = nullptr;
     }
@@ -763,6 +765,7 @@ bool step_pellet_tile_impact( const ballistics_shot_context &ctx, dealt_projecti
 
 void run_single_pellet_trace( const ballistics_shot_context &ctx, const projectile &proj_arg,
                               dealt_projectile_attack &attack, map *here,
+                              creature_tracker &creatures,
                               const tripoint_bub_ms &source, const tripoint_bub_ms &target_arg,
                               const projectile_attack_aim &aim, Creature *origin,
                               const vehicle *in_veh, const weakpoint_attack &wp_attack,
@@ -845,7 +848,7 @@ void run_single_pellet_trace( const ballistics_shot_context &ctx, const projecti
             }
         }
         if( !step_pellet_tile_impact(
-                ctx, attack, proj, here, target_arg, target_c, tp, aim, origin, in_veh,
+                ctx, attack, proj, here, creatures, target_arg, target_c, tp, aim, origin, in_veh,
                 wp_attack, t_copy, i, distance, spread, first, print_messages, multishot,
                 point_blank_rescale, has_momentum, stop_idx ) ) {
             break;
@@ -918,11 +921,12 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
                         const dispersion_sources &dispersion, Creature *origin, const vehicle *in_veh,
                         const weakpoint_attack &wp_attack )
 {
+    creature_tracker &creatures = get_creature_tracker();
     double initial_range = 0.0;
     double target_size = 1.0;
     const projectile_attack_aim aim = compute_ballistics_aim(
-                                          proj_arg, *here, source, target_arg, dispersion, origin,
-                                          wp_attack, initial_range, target_size );
+                                          proj_arg, *here, creatures, source, target_arg,
+                                          dispersion, origin, wp_attack, initial_range, target_size );
 
     attack.proj = proj_arg;
     attack.last_hit_critter = nullptr;
@@ -936,7 +940,7 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
     }
 
     const ballistics_shot_context ctx = build_ballistics_trace(
-                                            proj_arg, here, source, target_arg, aim,
+                                            proj_arg, here, creatures, source, target_arg, aim,
                                             initial_range, target_size, wp_attack );
 
     bool first = true;
@@ -946,8 +950,8 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
     const tripoint_bub_ms first_p = ctx.trajectory[1];
     for( int j = 0; j < attack.proj.count; ++j ) {
         run_single_pellet_trace(
-            ctx, proj_arg, attack, here, source, target_arg, aim, origin, in_veh, wp_attack,
-            first_p, first, print_messages, multishot, point_blank_rescale );
+            ctx, proj_arg, attack, here, creatures, source, target_arg, aim, origin, in_veh,
+            wp_attack, first_p, first, print_messages, multishot, point_blank_rescale );
         first = false;
     }
 

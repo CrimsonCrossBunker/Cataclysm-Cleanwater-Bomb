@@ -817,6 +817,88 @@ bool mission::is_complete( const character_id &_npc_id ) const
     return !is_assigned() && is_complete( _npc_id, get_avatar() );
 }
 
+namespace
+{
+
+bool check_mission_find_item_goal( const itype_id &item_id, const int item_count,
+                                   const character_id &mission_npc_id,
+                                   const character_id &_npc_id, Character &player_character )
+{
+    if( mission_npc_id.is_valid() && mission_npc_id != _npc_id ) {
+        return false;
+    }
+    if( player_character.mind().activity ) {
+        return false;
+    }
+    item item_sought( item_id );
+    map &here = get_map();
+    int found_quantity = 0;
+    const bool charges = item_sought.count_by_charges();
+    const bool software = ccb::domains::items::is_software( item_sought );
+    auto count_items = [&item_id, item_count, &found_quantity, charges, software]( const item & i ) {
+        if( software ) {
+            for( const item *soft : ccb::domains::items::softwares( i ) ) {
+                if( soft->typeId() == item_id ) {
+                    found_quantity++;
+                }
+            }
+        }
+        if( charges ) {
+            found_quantity += i.charges_of( item_id, item_count - found_quantity );
+        } else {
+            found_quantity += i.amount_of( item_id, false, item_count - found_quantity );
+        }
+    };
+    ccb::domains::maps::for_each_visible_item( here, player_character.pos_bub(), 5, &player_character,
+    [&]( const item & it ) {
+        if( found_quantity < item_count ) {
+            count_items( it );
+        }
+    } );
+    if( software ) {
+        found_quantity += ccb::domains::character::count_softwares( player_character, item_id );
+    }
+    if( charges ) {
+        return player_character.charges_of( item_id ) + found_quantity >= item_count;
+    }
+    return player_character.amount_of( item_id ) + found_quantity >= item_count;
+}
+
+bool check_mission_condition_goal( const mission_type &type, const character_id &mission_npc_id,
+                                   const character_id &_npc_id, Character &player_character )
+{
+    std::unique_ptr<talker> beta;
+    std::vector<mission *> miss;
+    if( mission_npc_id.is_valid() || type.origins.empty() || type.origins.size() != 1 ||
+        type.origins.front() != mission_origin::ORIGIN_GAME_START ) {
+        if( mission_npc_id != _npc_id ) {
+            return false;
+        }
+        npc *n = g->find_npc( _npc_id );
+        if( n == nullptr ) {
+            return false;
+        }
+        beta = get_talker_for( *n );
+        for( mission *m : n->chatbin.missions_assigned ) {
+            if( m->get_assigned_player_id() == player_character.getID() ) {
+                miss.emplace_back( m );
+            }
+        }
+    } else {
+        for( mission *m : player_character.get_active_missions() ) {
+            if( m->mission_id() == type.id ) {
+                miss.emplace_back( m );
+            }
+        }
+    }
+    dialogue cc( get_talker_for( player_character ), std::move( beta ) );
+    cc.missions_assigned = std::move( miss );
+
+    return type.test_goal_condition( cc );
+}
+
+} // namespace
+
 bool mission::is_complete( const character_id &_npc_id,
                            Character &player_character ) const
 {
@@ -858,56 +940,17 @@ bool mission::is_complete( const character_id &_npc_id,
 
             if( total_match >= ( type->item_count ) ) {
                 return true;
-
             }
         }
         return false;
 
-        case MGOAL_FIND_ITEM: {
-            if( npc_id.is_valid() && npc_id != _npc_id ) {
-                return false;
-            }
-            if( player_character.mind().activity ) {
-                return false;
-            }
-            item item_sought( type->item_id );
-            map &here = get_map();
-            int found_quantity = 0;
-            bool charges = item_sought.count_by_charges();
-            bool software = ccb::domains::items::is_software( item_sought );
-            auto count_items = [this, &found_quantity, charges, software]( const item & i ) {
-                if( software ) {
-                    for( const item *soft : ccb::domains::items::softwares( i ) ) {
-                        if( soft->typeId() == type->item_id ) {
-                            found_quantity ++;
-                        }
-                    }
-                }
-                if( charges ) {
-                    found_quantity += i.charges_of( type->item_id, item_count - found_quantity );
-                } else {
-                    found_quantity += i.amount_of( type->item_id, false, item_count - found_quantity );
-                }
-            };
-            ccb::domains::maps::for_each_visible_item( here,  player_character.pos_bub(), 5, &player_character,
-            [&]( const item & it ) {
-                if( found_quantity < item_count ) {
-                    count_items( it );
-                }
-            } );
-            if( software ) {
-                found_quantity += ccb::domains::character::count_softwares( player_character,  type->item_id );
-            }
-            if( charges ) {
-                return player_character.charges_of( type->item_id ) + found_quantity >= item_count;
-            } else {
-                return player_character.amount_of( type->item_id ) + found_quantity >= item_count;
-            }
-        }
-        return true;
+        case MGOAL_FIND_ITEM:
+            return check_mission_find_item_goal( type->item_id, item_count, npc_id, _npc_id,
+                                                 player_character );
 
         case MGOAL_FIND_ANY_ITEM:
-            return ccb::domains::character::has_mission_item( player_character,  uid ) && ( !npc_id.is_valid() || npc_id == _npc_id );
+            return ccb::domains::character::has_mission_item( player_character, uid ) &&
+                   ( !npc_id.is_valid() || npc_id == _npc_id );
 
         case MGOAL_FIND_MONSTER:
             if( npc_id.is_valid() && npc_id != _npc_id ) {
@@ -942,43 +985,15 @@ bool mission::is_complete( const character_id &_npc_id,
             return step >= 1;
 
         case MGOAL_KILL_MONSTER_TYPE:
-            return ccb::domains::character::get_kill_statistics( player_character ).kill_count( monster_type ) >= kill_count_to_reach;
+            return ccb::domains::character::get_kill_statistics( player_character ).kill_count( monster_type ) >=
+                   kill_count_to_reach;
 
         case MGOAL_KILL_MONSTER_SPEC:
-            return ccb::domains::character::get_kill_statistics( player_character ).kill_count( monster_species ) >= kill_count_to_reach;
+            return ccb::domains::character::get_kill_statistics( player_character ).kill_count( monster_species ) >=
+                   kill_count_to_reach;
 
-        case MGOAL_CONDITION: {
-            std::unique_ptr<talker> beta;
-            std::vector<mission *> miss;
-            // Skip the NPC check if the mission was obtained via a scenario/profession/hobby
-            if( npc_id.is_valid() || type->origins.empty() || type->origins.size() != 1 ||
-                type->origins.front() != mission_origin::ORIGIN_GAME_START ) {
-                // Only allow completing when talking to the mission originator.
-                if( npc_id != _npc_id ) {
-                    return false;
-                }
-                npc *n = g->find_npc( _npc_id );
-                if( n == nullptr ) {
-                    return false;
-                }
-                beta = get_talker_for( *n );
-                for( mission*&mission : n->chatbin.missions_assigned ) {
-                    if( mission->get_assigned_player_id() == player_character.getID() ) {
-                        miss.emplace_back( mission );
-                    }
-                }
-            } else {
-                for( mission*&mission : player_character.get_active_missions() ) {
-                    if( mission->type->id == type->id ) {
-                        miss.emplace_back( mission );
-                    }
-                }
-            }
-            dialogue cc( get_talker_for( player_character ), std::move( beta ) );
-            cc.missions_assigned = std::move( miss );
-
-            return type->test_goal_condition( cc );
-        }
+        case MGOAL_CONDITION:
+            return check_mission_condition_goal( *type, npc_id, _npc_id, player_character );
 
         default:
             return false;

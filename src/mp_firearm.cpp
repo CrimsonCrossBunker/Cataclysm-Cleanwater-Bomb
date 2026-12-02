@@ -53,6 +53,162 @@ item_location firearm_source( Character &who, firearm_state &state, const firear
     }
     return item_location();
 }
+
+bool resolve_reload_and_shoot_ammo_and_range(
+    Character &who, map &here, const item_location &weapon, const gun_mode &selected_mode,
+    const firearm_intent &intent, bool prepare, item_location &ammo )
+{
+    const bool reload_and_shoot = selected_mode->has_flag( flag_RELOAD_AND_SHOOT );
+    const bool needs_ammo = reload_and_shoot && !selected_mode->ammo_remaining();
+    if( !prepare && needs_ammo ) {
+        if( !intent.ammo ) {
+            return false;
+        }
+        ammo = resolve_item_source( who, here, *intent.ammo );
+        item_location used_gun = selected_mode.target == &*weapon ? weapon :
+                                 item_location( weapon, selected_mode.target );
+        std::vector<item::reload_option> options;
+        who.list_ammo( used_gun, options, false );
+        if( !ammo || std::none_of( options.begin(), options.end(),
+        [&]( const item::reload_option & option ) {
+            return option.ammo == ammo;
+        } ) ) {
+            return false;
+        }
+    }
+    int range = ccb::domains::items::gun_range( *( selected_mode ), &who );
+    if( ammo ) {
+        item loaded = *selected_mode;
+        loaded.ammo_set( ammo->typeId(), 1 );
+        range = ccb::domains::items::gun_range( loaded, &who );
+    }
+    return prepare || ( here.inbounds( intent.target ) && intent.origin != intent.target &&
+                        std::round( rl_dist_exact( intent.origin, intent.target ) ) <= range );
+}
+
+bool prepare_firearm_session( Character &who, const character_action_guard &actor,
+                              firearm_state &state, const firearm_intent &intent,
+                              item_location &weapon )
+{
+    const bool continuing = intent.bionic && state.weapon == 0 &&
+                            state.bionic == intent.bionic && state.bionic_weapon;
+    if( !continuing ) {
+        finish_firearm_activity( who, state, true );
+        if( !actor || who.mind().activity ) {
+            return false;
+        }
+        if( intent.bionic ) {
+            const auto bio = who.find_bionic_by_uid( intent.bionic );
+            const item *installed = bionic_firearm_source( who, intent.bionic );
+            if( !bio || !installed || installed->uid().get_value() != intent.weapon ) {
+                return false;
+            }
+            const auto previous = who.mind().activity.execution();
+            who.mind().activity.set_execution( activity_execution::authoritative );
+            const on_out_of_scope restore_role( [&]() {
+                if( actor ) {
+                    who.mind().activity.set_execution( who.mind().activity ?
+                                                       activity_execution::authoritative : previous );
+                }
+            } );
+            if( !who.activate_bionic( **bio ) || !actor || who.mind().activity ) {
+                return false;
+            }
+            installed = bionic_firearm_source( who, intent.bionic );
+            if( !installed || installed->uid().get_value() != intent.weapon ) {
+                return false;
+            }
+            state.bionic = intent.bionic;
+            state.bionic_weapon = std::make_shared<item>( *installed );
+            state.bionic_weapon_source = intent.weapon;
+        }
+    }
+    weapon = firearm_source( who, state, intent );
+    if( !weapon || ( !intent.bionic && weapon->uid().get_value() != intent.weapon ) ||
+        !supports_firearm_intents( *weapon ) ) {
+        finish_firearm_activity( who, state, true );
+        return false;
+    }
+    ccb::domains::items::gun_set_mode( *( weapon ), intent.mode );
+    if( ( !intent.bionic && !ccb::domains::character::try_break_relax_gas( who,
+            _( "Your willpower asserts itself, and so do you!" ),
+            _( "You're too pacified to strike anything…" ) ) ) ||
+        !prepare_gun_to_fire( who, *weapon ) ) {
+        finish_firearm_activity( who, state, true );
+        return false;
+    }
+    if( !actor || who.mind().activity ) {
+        reset_firearm_state( state );
+        return false;
+    }
+    state.weapon = intent.weapon;
+    state.activity_started = true;
+    get_event_bus().send<event_type::character_starts_activity>(
+        who.getID(), activity_id( "ACT_AIM" ), false );
+    if( !actor || who.mind().activity ) {
+        reset_firearm_state( state );
+        return false;
+    }
+    weapon = firearm_source( who, state, intent );
+    if( !weapon || ( !intent.bionic && weapon->uid().get_value() != intent.weapon ) ||
+        !supports_firearm_intents( *weapon ) ) {
+        finish_firearm_activity( who, state, true );
+        return false;
+    }
+    return true;
+}
+
+firearm_outcome execute_firearm_aim_or_fire(
+    Character &who, map &here, const character_action_guard &actor, firearm_state &state,
+    const firearm_intent &intent, item_location &weapon, gun_mode &gun, item_location &ammo,
+    bool aim, bool threshold, bool needs_burst )
+{
+    const tripoint_bub_ms target = here.get_bub( intent.target );
+    if( aim || threshold ) {
+        const auto previous = who.mind().last_target_pos ?
+                              std::optional<tripoint_bub_ms>( here.get_bub( *who.mind().last_target_pos ) ) :
+                              std::nullopt;
+        who.body_state().recoil = aim_turning_recoil( who, who.pos_bub(), previous, target );
+    }
+    who.mind().last_target_pos = intent.target;
+    Creature *victim = get_creature_tracker().creature_at( target, true );
+    who.mind().last_target = victim ? g->shared_from( *victim ) : shared_ptr_fast<Creature>();
+    if( aim ) {
+        aim_gun_for_moves( who, *weapon, target, 10 );
+        if( who.get_moves() > 0 && ammo ) {
+            ready_ranged_ammo( who, *gun, ammo );
+        }
+        return firearm_outcome::aiming;
+    }
+    if( threshold && !aim_gun_until_threshold( who, *weapon, target, intent.action ) ) {
+        return firearm_outcome::aiming;
+    }
+    mark_ranged_target( who, true );
+    if( !actor ) {
+        reset_firearm_state( state );
+        return firearm_outcome::rejected;
+    }
+    const auto firing_weapon = state.bionic_weapon;
+    finish_firearm_activity( who, state, false );
+    if( !actor || who.is_dead_state() ) {
+        return firearm_outcome::rejected;
+    }
+    weapon = firearm_source( who, state, intent );
+    if( !weapon || ( !intent.bionic && weapon->uid().get_value() != intent.weapon ) ||
+        !supports_firearm_intents( *weapon ) ) {
+        return firearm_outcome::rejected;
+    }
+    gun = ccb::domains::items::gun_current_mode( *( weapon ) );
+    if( !gun || gun.melee() || gun.full_auto() != needs_burst ||
+        ccb::domains::items::gun_get_mode_id( *( weapon ) ) != intent.mode ) {
+        return firearm_outcome::rejected;
+    }
+    if( gun->has_flag( flag_RELOAD_AND_SHOOT ) && !gun->ammo_remaining() && !ammo ) {
+        return firearm_outcome::rejected;
+    }
+    who.fire_gun( here, target, gun, ammo, intent.burst_rounds );
+    return firearm_outcome::finished;
+}
 } // namespace
 
 const item *bionic_firearm_source( const Character &who, unsigned int uid )
@@ -124,7 +280,8 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
         !supports_firearm_intents( *weapon ) ||
         who.has_flag( json_character_flag( "CANNOT_ATTACK" ) ) ||
         who.has_flag( json_character_flag( "TEMPORARY_SHAPESHIFT_NO_HANDS" ) ) ||
-        ( ccb::domains::items::is_firearm( *(weapon) ) && who.has_flag( json_character_flag( "HANDS_CANNOT_USE_FIREARMS" ) ) ) ) {
+        ( ccb::domains::items::is_firearm( *( weapon ) ) &&
+          who.has_flag( json_character_flag( "HANDS_CANNOT_USE_FIREARMS" ) ) ) ) {
         return firearm_outcome::rejected;
     }
     if( is_sling_launcher( *weapon ) ) {
@@ -132,14 +289,15 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
             return firearm_outcome::rejected;
         }
         finish_firearm_activity( who, state, true );
-        if( !actor || !ccb::domains::character::try_break_relax_gas( who,  _( "Your willpower asserts itself, and so do you!" ),
-                                                _( "You're too pacified to strike anything…" ) ) ) {
+        if( !actor || !ccb::domains::character::try_break_relax_gas( who,
+                _( "Your willpower asserts itself, and so do you!" ),
+                _( "You're too pacified to strike anything…" ) ) ) {
             return firearm_outcome::rejected;
         }
         state.weapon = intent.weapon;
         return firearm_outcome::aiming;
     }
-    const auto modes = ccb::domains::items::gun_all_modes( *(weapon) );
+    const auto modes = ccb::domains::items::gun_all_modes( *( weapon ) );
     const auto selected = modes.find( intent.mode );
     if( selected == modes.end() || selected->second.melee() ) {
         return firearm_outcome::rejected;
@@ -148,7 +306,7 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
     const bool aim = intent.action == "AIM";
     const bool drop = intent.action == "DROP_AIM";
     const bool fire = intent.action == "FIRE";
-    const auto aim_modes = ccb::domains::character::get_aim_types( who,  *weapon );
+    const auto aim_modes = ccb::domains::character::get_aim_types( who, *weapon );
     const bool threshold = std::any_of( aim_modes.begin(), aim_modes.end(),
     [&]( const aim_type & mode ) {
         return mode.has_threshold && mode.action == intent.action;
@@ -162,108 +320,19 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
         return firearm_outcome::rejected;
     }
     item_location ammo;
-    const bool reload_and_shoot = selected->second->has_flag( flag_RELOAD_AND_SHOOT );
-    const bool needs_ammo = reload_and_shoot && !selected->second->ammo_remaining();
-    if( !prepare && needs_ammo ) {
-        if( !intent.ammo ) {
-            return firearm_outcome::rejected;
-        }
-        ammo = resolve_item_source( who, here, *intent.ammo );
-        item_location used_gun = selected->second.target == &*weapon ? weapon :
-                                 item_location( weapon, selected->second.target );
-        std::vector<item::reload_option> options;
-        who.list_ammo( used_gun, options, false );
-        if( !ammo || std::none_of( options.begin(), options.end(),
-        [&]( const item::reload_option & option ) {
-        return option.ammo == ammo;
-    } ) ) {
-            return firearm_outcome::rejected;
-        }
-    }
-    int range = ccb::domains::items::gun_range( *(selected->second),  &who );
-    if( ammo ) {
-        item loaded = *selected->second;
-        loaded.ammo_set( ammo->typeId(), 1 );
-        range = ccb::domains::items::gun_range( loaded,  &who );
-    }
-    if( !prepare && ( !here.inbounds( intent.target ) || intent.origin == intent.target ||
-                      std::round( rl_dist_exact( intent.origin, intent.target ) ) > range ) ) {
+    if( !resolve_reload_and_shoot_ammo_and_range( who, here, weapon, selected->second,
+            intent, prepare, ammo ) ) {
         return firearm_outcome::rejected;
     }
-    if( prepare ) {
-        const bool continuing = intent.bionic && state.weapon == 0 &&
-                                state.bionic == intent.bionic && state.bionic_weapon;
-        if( !continuing ) {
-            finish_firearm_activity( who, state, true );
-            if( !actor || who.mind().activity ) {
-                return firearm_outcome::rejected;
-            }
-            if( intent.bionic ) {
-                const auto bio = who.find_bionic_by_uid( intent.bionic );
-                const item *installed = bionic_firearm_source( who, intent.bionic );
-                if( !bio || !installed || installed->uid().get_value() != intent.weapon ) {
-                    return firearm_outcome::rejected;
-                }
-                const auto previous = who.mind().activity.execution();
-                who.mind().activity.set_execution( activity_execution::authoritative );
-                const on_out_of_scope restore_role( [&]() {
-                    if( actor ) {
-                        who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
-                    }
-                } );
-                if( !who.activate_bionic( **bio ) || !actor || who.mind().activity ) {
-                    return firearm_outcome::rejected;
-                }
-                installed = bionic_firearm_source( who, intent.bionic );
-                if( !installed || installed->uid().get_value() != intent.weapon ) {
-                    return firearm_outcome::rejected;
-                }
-                state.bionic = intent.bionic;
-                state.bionic_weapon = std::make_shared<item>( *installed );
-                state.bionic_weapon_source = intent.weapon;
-            }
-        }
-        weapon = firearm_source( who, state, intent );
-        if( !weapon || ( !intent.bionic && weapon->uid().get_value() != intent.weapon ) ||
-            !supports_firearm_intents( *weapon ) ) {
-            finish_firearm_activity( who, state, true );
-            return firearm_outcome::rejected;
-        }
-        ccb::domains::items::gun_set_mode( *(weapon),  intent.mode );
-        // Native CBM activation enters aiming directly; the wielded fire key
-        // additionally checks pacification before startup.
-        if( ( !intent.bionic && !ccb::domains::character::try_break_relax_gas( who, 
-                  _( "Your willpower asserts itself, and so do you!" ),
-                  _( "You're too pacified to strike anything…" ) ) ) ||
-            !prepare_gun_to_fire( who, *weapon ) ) {
-            finish_firearm_activity( who, state, true );
-            return firearm_outcome::rejected;
-        }
-        if( !actor || who.mind().activity ) {
-            reset_firearm_state( state );
-            return firearm_outcome::rejected;
-        }
-        state.weapon = intent.weapon;
-        state.activity_started = true;
-        get_event_bus().send<event_type::character_starts_activity>(
-            who.getID(), activity_id( "ACT_AIM" ), false );
-        if( !actor || who.mind().activity ) {
-            reset_firearm_state( state );
-            return firearm_outcome::rejected;
-        }
-        weapon = firearm_source( who, state, intent );
-        if( !weapon || ( !intent.bionic && weapon->uid().get_value() != intent.weapon ) ||
-            !supports_firearm_intents( *weapon ) ) {
-            finish_firearm_activity( who, state, true );
-            return firearm_outcome::rejected;
-        }
+    if( prepare && !prepare_firearm_session( who, actor, state, intent, weapon ) ) {
+        return firearm_outcome::rejected;
     }
-    if( ccb::domains::items::gun_all_modes( *(weapon) ).count( intent.mode ) == 0 ) {
+    if( ccb::domains::items::gun_all_modes( *( weapon ) ).count( intent.mode ) == 0 ) {
         finish_firearm_activity( who, state, true );
         return firearm_outcome::rejected;
     }
-    ccb::domains::items::gun_set_mode( *(weapon),  intent.mode );
-    gun_mode gun = ccb::domains::items::gun_current_mode( *(weapon) );
+    ccb::domains::items::gun_set_mode( *( weapon ), intent.mode );
+    gun_mode gun = ccb::domains::items::gun_current_mode( *( weapon ) );
     if( !gun || gun.melee() ) {
         finish_firearm_activity( who, state, true );
         return firearm_outcome::rejected;
@@ -279,8 +348,9 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
     }
     const int64_t turn = to_turn<int64_t>( calendar::turn );
     if( state.checked_turn != turn ) {
-        if( !ccb::domains::character::try_break_relax_gas( who,  _( "Your eyes steel, and you raise your weapon!" ),
-                                      _( "You can't fire your weapon, it's too heavy…" ) ) ) {
+        if( !ccb::domains::character::try_break_relax_gas( who,
+                _( "Your eyes steel, and you raise your weapon!" ),
+                _( "You can't fire your weapon, it's too heavy…" ) ) ) {
             finish_firearm_activity( who, state, true );
             return firearm_outcome::rejected;
         }
@@ -296,49 +366,7 @@ firearm_outcome execute_firearm_intent( Character &who, map &here,
         who.body_state().recoil = MAX_RECOIL;
         return firearm_outcome::aiming;
     }
-    const tripoint_bub_ms target = here.get_bub( intent.target );
-    if( aim || threshold ) {
-        const auto previous = who.mind().last_target_pos ?
-                              std::optional<tripoint_bub_ms>( here.get_bub( *who.mind().last_target_pos ) ) : std::nullopt;
-        who.body_state().recoil = aim_turning_recoil( who, who.pos_bub(), previous, target );
-    }
-    who.mind().last_target_pos = intent.target;
-    Creature *victim = get_creature_tracker().creature_at( target, true );
-    who.mind().last_target = victim ? g->shared_from( *victim ) : shared_ptr_fast<Creature>();
-    if( aim ) {
-        aim_gun_for_moves( who, *weapon, target, 10 );
-        if( who.get_moves() > 0 && ammo ) {
-            ready_ranged_ammo( who, *gun, ammo );
-        }
-        return firearm_outcome::aiming;
-    }
-    if( threshold && !aim_gun_until_threshold( who, *weapon, target, intent.action ) ) {
-        return firearm_outcome::aiming;
-    }
-    mark_ranged_target( who, true );
-    if( !actor ) {
-        reset_firearm_state( state );
-        return firearm_outcome::rejected;
-    }
-    const auto firing_weapon = state.bionic_weapon;
-    finish_firearm_activity( who, state, false );
-    if( !actor || who.is_dead_state() ) {
-        return firearm_outcome::rejected;
-    }
-    weapon = firearm_source( who, state, intent );
-    if( !weapon || ( !intent.bionic && weapon->uid().get_value() != intent.weapon ) ||
-        !supports_firearm_intents( *weapon ) ) {
-        return firearm_outcome::rejected;
-    }
-    gun = ccb::domains::items::gun_current_mode( *(weapon) );
-    if( !gun || gun.melee() || gun.full_auto() != needs_burst ||
-        ccb::domains::items::gun_get_mode_id( *(weapon) ) != intent.mode ) {
-        return firearm_outcome::rejected;
-    }
-    if( gun->has_flag( flag_RELOAD_AND_SHOOT ) && !gun->ammo_remaining() && !ammo ) {
-        return firearm_outcome::rejected;
-    }
-    who.fire_gun( here, target, gun, ammo, intent.burst_rounds );
-    return firearm_outcome::finished;
+    return execute_firearm_aim_or_fire( who, here, actor, state, intent, weapon, gun, ammo,
+                                        aim, threshold, needs_burst );
 }
 } // namespace cata_mp

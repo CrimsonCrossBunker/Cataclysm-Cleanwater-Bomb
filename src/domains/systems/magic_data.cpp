@@ -372,9 +372,158 @@ void spell_type::finalize_all()
 }
 
 
+namespace
+{
+
+void load_spell_effect_and_conditions( spell_type &sp, const JsonObject &jo, std::string_view src
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+                                       , const JsonObject &callbacks
+#endif
+                                     )
+{
+    sp.src_mod = mod_id( src );
+    bool load_native_effect = !sp.was_loaded || jo.has_member( "effect" );
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    if( const auto marker = jo.get_member_opt( "//ccb_lua_spell" ); marker &&
+        marker->has_source_file() ) {
+        marker->throw_error( "spell callbacks are reserved for ordered Lua definitions" );
+    }
+    if( callbacks.has_string( "impact" ) ) {
+        load_native_effect = false;
+        sp.effect_name = "lua";
+        sp.effect = [owner = std::string( src ), handler = callbacks.get_string( "impact" )](
+        const spell & cast_spell, Creature & caster, const tripoint_bub_ms & target ) {
+            ccb::sim::scripting::domain_script_port().invoke_spell_impact_handler(
+                owner, handler, cast_spell, caster, ccb::sim::scripting::to_domain_point3( target ) );
+        };
+    }
+#endif
+    if( load_native_effect ) {
+        mandatory( jo, sp.was_loaded, "effect", sp.effect_name );
+        const auto found_effect = spell_effect::effect_map.find( sp.effect_name );
+        if( found_effect == spell_effect::effect_map.cend() ) {
+            sp.effect = spell_effect::none;
+            debugmsg( "ERROR: spell %s has invalid effect %s", sp.id.c_str(), sp.effect_name );
+        } else {
+            sp.effect = found_effect->second;
+        }
+    }
+    mandatory( jo, sp.was_loaded, "shape", sp.spell_area );
+    sp.spell_area_function = spell_effect::shape_map.at( sp.spell_area );
+
+    const auto targeted_monster_ids_reader = string_id_reader<::mtype> {};
+    optional( jo, sp.was_loaded, "targeted_monster_ids", sp.targeted_monster_ids,
+              targeted_monster_ids_reader );
+
+    const auto targeted_monster_species_reader = string_id_reader<::species_type> {};
+    optional( jo, sp.was_loaded, "targeted_monster_species", sp.targeted_species_ids,
+              targeted_monster_species_reader );
+
+    const auto ignored_monster_species_reader = string_id_reader<::species_type> {};
+    optional( jo, sp.was_loaded, "ignored_monster_species", sp.ignored_species_ids,
+              ignored_monster_species_reader );
+
+    const auto trigger_reader = enum_flags_reader<spell_target> { "valid_targets" };
+    mandatory( jo, sp.was_loaded, "valid_targets", sp.valid_targets, trigger_reader );
+
+    if( jo.has_member( "caster_condition" ) ) {
+        read_condition( jo, "caster_condition", sp.caster_condition, false );
+        sp.has_caster_condition = true;
+    }
+    optional( jo, sp.was_loaded, "caster_condition_fail_message", sp.caster_condition_fail_message_ );
+
+    if( jo.has_member( "target_condition" ) ) {
+        read_condition( jo, "target_condition", sp.target_condition, false );
+        sp.has_target_condition = true;
+    }
+    optional( jo, sp.was_loaded, "target_condition_fail_message", sp.target_condition_fail_message_ );
+
+#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
+    const auto bind_condition = [&]( const char *phase, auto & condition, bool & present ) {
+        if( callbacks.has_string( phase ) ) {
+            condition = [owner = std::string( src ), spell_name = sp.id.str(), phase,
+                         handler = callbacks.get_string( phase )]( const const_dialogue & d ) {
+                return ccb::sim::scripting::domain_script_port().invoke_spell_condition_handler(
+                           owner, spell_name, phase, handler, d ).value_or( false );
+            };
+            present = true;
+        }
+    };
+    bind_condition( "caster", sp.caster_condition, sp.has_caster_condition );
+    bind_condition( "target", sp.target_condition, sp.has_target_condition );
+#endif
+}
+
+void load_spell_flags_and_field( spell_type &sp, const JsonObject &jo )
+{
+    optional( jo, sp.was_loaded, "extra_effects", sp.additional_spells );
+    optional( jo, sp.was_loaded, "affected_body_parts", sp.affected_bps );
+
+    if( jo.has_array( "flags" ) ) {
+        for( auto &flag : jo.get_string_array( "flags" ) ) {
+            // Save all provided flags as strings in spell_type.flags
+            // If the flag is listed as a possible enum of type spell_flag, we also save it to spell_type.spell_tags
+            sp.flags.insert( flag );
+            std::optional<spell_flag> f = io::string_to_enum_optional<spell_flag>( flag );
+            if( f.has_value() ) {
+                sp.spell_tags.set( f.value() );
+            }
+        }
+    } else if( jo.has_string( "flags" ) ) {
+        const std::string flag = jo.get_string( "flags" );
+        sp.flags.insert( flag );
+        std::optional<spell_flag> f = io::string_to_enum_optional<spell_flag>( flag );
+        if( f.has_value() ) {
+            sp.spell_tags.set( f.value() );
+        }
+    }
+
+    optional( jo, sp.was_loaded, "explosion_light", sp.explosion_light, explosion_light_str_id() );
+
+    std::string field_input;
+    // Because the field this is loading into is not part of this type,
+    // the default value will not be supplied when using copy-from if we pass was_loaded
+    // So just pass false instead
+    optional( jo, false, "field_id", field_input, "none" );
+    if( field_input != "none" ) {
+        if( field_type_str_id( field_input ).is_valid() ) {
+            sp.field = field_type_id( field_input );
+            pending_spell_fields.erase( sp.id );
+        } else {
+            pending_spell_fields[sp.id] = field_input;
+        }
+    } else if( jo.has_member( "field_id" ) ) {
+        sp.field.reset();
+        pending_spell_fields.erase( sp.id );
+    } else if( sp.was_loaded && jo.has_string( "copy-from" ) ) {
+        const auto parent_it = pending_spell_fields.find( spell_id( jo.get_string( "copy-from" ) ) );
+        if( parent_it != pending_spell_fields.end() ) {
+            pending_spell_fields[sp.id] = parent_it->second;
+        }
+    }
+}
+
+void load_spell_channel_and_learn( spell_type &sp, const JsonObject &jo )
+{
+    if( jo.has_object( "channel_data" ) ) {
+        const JsonObject jo_channel_data = jo.get_object( "channel_data" );
+        mandatory( jo_channel_data, sp.was_loaded, "max_channel_turns", sp.channelling_turns );
+        optional( jo_channel_data, sp.was_loaded, "channel_uses_energy", sp.channel_uses_energy, false );
+        mandatory( jo_channel_data, sp.was_loaded, "channel_spell", sp.channel_spell );
+        mandatory( jo_channel_data, sp.was_loaded, "channel_end_spell", sp.channel_end_spell );
+        optional( jo_channel_data, sp.was_loaded, "channel_interrupt_spell", sp.channel_interrupt_spell,
+                  "" );
+    }
+
+    for( const JsonMember member : jo.get_object( "learn_spells" ) ) {
+        sp.learn_spells.insert( std::pair<std::string, int>( member.name(), member.get_int() ) );
+    }
+}
+
+} // namespace
+
 void spell_type::load( const JsonObject &jo, std::string_view src )
 {
-    src_mod = mod_id( src );
     mandatory( jo, was_loaded, "name", name );
     mandatory( jo, was_loaded, "description", description );
     optional( jo, was_loaded, "skill", skill, skill_default );
@@ -386,145 +535,33 @@ void spell_type::load( const JsonObject &jo, std::string_view src )
     optional( jo, was_loaded, "sound_ambient", sound_ambient, sound_ambient_default );
     optional( jo, was_loaded, "sound_id", sound_id, sound_id_default );
     optional( jo, was_loaded, "sound_variant", sound_variant, sound_variant_default );
-    bool load_native_effect = !was_loaded || jo.has_member( "effect" );
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     const JsonObject callbacks = jo.get_object( "//ccb_lua_spell" );
-    if( const auto marker = jo.get_member_opt( "//ccb_lua_spell" ); marker &&
-        marker->has_source_file() ) {
-        marker->throw_error( "spell callbacks are reserved for ordered Lua definitions" );
-    }
-    if( callbacks.has_string( "impact" ) ) {
-        load_native_effect = false;
-        effect_name = "lua";
-        effect = [owner = std::string( src ), handler = callbacks.get_string( "impact" )](
-        const spell & cast_spell, Creature & caster, const tripoint_bub_ms & target ) {
-            ccb::sim::scripting::domain_script_port().invoke_spell_impact_handler(
-                owner, handler, cast_spell, caster, ccb::sim::scripting::to_domain_point3( target ) );
-        };
-    }
-#endif
-    if( load_native_effect ) {
-        mandatory( jo, was_loaded, "effect", effect_name );
-        const auto found_effect = spell_effect::effect_map.find( effect_name );
-        if( found_effect == spell_effect::effect_map.cend() ) {
-            effect = spell_effect::none;
-            debugmsg( "ERROR: spell %s has invalid effect %s", id.c_str(), effect_name );
-        } else {
-            effect = found_effect->second;
-        }
-    }
-    mandatory( jo, was_loaded, "shape", spell_area );
-    spell_area_function = spell_effect::shape_map.at( spell_area );
-
-    const auto targeted_monster_ids_reader = string_id_reader<::mtype> {};
-    optional( jo, was_loaded, "targeted_monster_ids", targeted_monster_ids,
-              targeted_monster_ids_reader );
-
-    const auto targeted_monster_species_reader = string_id_reader<::species_type> {};
-    optional( jo, was_loaded, "targeted_monster_species", targeted_species_ids,
-              targeted_monster_species_reader );
-
-    const auto ignored_monster_species_reader = string_id_reader<::species_type> {};
-    optional( jo, was_loaded, "ignored_monster_species", ignored_species_ids,
-              ignored_monster_species_reader );
-
-
-
-
-    const auto trigger_reader = enum_flags_reader<spell_target> { "valid_targets" };
-    mandatory( jo, was_loaded, "valid_targets", valid_targets, trigger_reader );
-
-    if( jo.has_member( "caster_condition" ) ) {
-        read_condition( jo, "caster_condition", caster_condition, false );
-        has_caster_condition = true;
-    }
-    optional( jo, was_loaded, "caster_condition_fail_message", caster_condition_fail_message_ );
-
-    if( jo.has_member( "target_condition" ) ) {
-        read_condition( jo, "target_condition", target_condition, false );
-        has_target_condition = true;
-    }
-    optional( jo, was_loaded, "target_condition_fail_message", target_condition_fail_message_ );
-
-#if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    const auto bind_condition = [&]( const char *phase, auto & condition, bool & present ) {
-        if( callbacks.has_string( phase ) ) {
-            condition = [owner = std::string( src ), spell_name = id.str(), phase,
-                         handler = callbacks.get_string( phase )]( const const_dialogue & d ) {
-                return ccb::sim::scripting::domain_script_port().invoke_spell_condition_handler(
-                           owner, spell_name, phase, handler, d ).value_or( false );
-            };
-            present = true;
-        }
-    };
-    bind_condition( "caster", caster_condition, has_caster_condition );
-    bind_condition( "target", target_condition, has_target_condition );
+    load_spell_effect_and_conditions( *this, jo, src, callbacks );
     const JsonObject stat_handlers = callbacks.get_object( "stats" );
+#else
+    load_spell_effect_and_conditions( *this, jo, src );
 #endif
-    const auto load_stat = [&]( const char *name, dbl_or_var & stat, const auto & default_value ) {
-        optional( jo, was_loaded, name, stat, default_value );
+    const auto load_stat = [&]( const char *stat_name, dbl_or_var & stat, const auto & default_value ) {
+        optional( jo, was_loaded, stat_name, stat, default_value );
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-        if( stat_handlers.has_string( name ) ) {
-            const double fallback = jo.get_float( name );
+        if( stat_handlers.has_string( stat_name ) ) {
+            const double fallback = jo.get_float( stat_name );
             stat.min.val = runtime_dbl_provider{
-                [owner = std::string( src ), spell_name = id.str(), name,
-                 handler = stat_handlers.get_string( name ), fallback]( const const_dialogue & d )
+                [owner = std::string( src ), spell_name = id.str(), stat_name,
+                 handler = stat_handlers.get_string( stat_name ), fallback]( const const_dialogue & d )
                 {
                     return ccb::sim::scripting::domain_script_port().invoke_spell_stat_handler(
-                        owner, spell_name, name, handler, d ).value_or( fallback );
+                        owner, spell_name, stat_name, handler, d ).value_or( fallback );
                 }
             };
         }
 #endif
     };
 
-    optional( jo, was_loaded, "extra_effects", additional_spells );
-
-    optional( jo, was_loaded, "affected_body_parts", affected_bps );
-
-    if( jo.has_array( "flags" ) ) {
-        for( auto &flag : jo.get_string_array( "flags" ) ) {
-            // Save all provided flags as strings in spell_type.flags
-            // If the flag is listed as a possible enum of type spell_flag, we also save it to spell_type.spell_tags
-            flags.insert( flag );
-            std::optional<spell_flag> f = io::string_to_enum_optional<spell_flag>( flag );
-            if( f.has_value() ) {
-                spell_tags.set( f.value() );
-            }
-        }
-    } else if( jo.has_string( "flags" ) ) {
-        const std::string flag = jo.get_string( "flags" );
-        flags.insert( flag );
-        std::optional<spell_flag> f = io::string_to_enum_optional<spell_flag>( flag );
-        if( f.has_value() ) {
-            spell_tags.set( f.value() );
-        }
-    }
-
     optional( jo, was_loaded, "effect_str", effect_str, effect_str_default );
-    optional( jo, was_loaded, "explosion_light", explosion_light, explosion_light_str_id() );
+    load_spell_flags_and_field( *this, jo );
 
-    std::string field_input;
-    // Because the field this is loading into is not part of this type,
-    // the default value will not be supplied when using copy-from if we pass was_loaded
-    // So just pass false instead
-    optional( jo, false, "field_id", field_input, "none" );
-    if( field_input != "none" ) {
-        if( field_type_str_id( field_input ).is_valid() ) {
-            field = field_type_id( field_input );
-            pending_spell_fields.erase( id );
-        } else {
-            pending_spell_fields[id] = field_input;
-        }
-    } else if( jo.has_member( "field_id" ) ) {
-        field.reset();
-        pending_spell_fields.erase( id );
-    } else if( was_loaded && jo.has_string( "copy-from" ) ) {
-        const auto parent_it = pending_spell_fields.find( spell_id( jo.get_string( "copy-from" ) ) );
-        if( parent_it != pending_spell_fields.end() ) {
-            pending_spell_fields[id] = parent_it->second;
-        }
-    }
     load_stat( "field_chance", field_chance, field_chance_default );
     load_stat( "min_field_intensity", min_field_intensity, min_field_intensity_default );
     load_stat( "max_field_intensity", max_field_intensity, max_field_intensity_default );
@@ -569,15 +606,6 @@ void spell_type::load( const JsonObject &jo, std::string_view src )
         optional( jo_energy, was_loaded, "color", energy_color_, nc_color_reader{}, c_cyan );
     }
 
-    if( jo.has_object( "channel_data" ) ) {
-        const JsonObject jo_channel_data = jo.get_object( "channel_data" );
-        mandatory( jo_channel_data, was_loaded, "max_channel_turns", channelling_turns );
-        optional( jo_channel_data, was_loaded, "channel_uses_energy", channel_uses_energy, false );
-        mandatory( jo_channel_data, was_loaded, "channel_spell", channel_spell );
-        mandatory( jo_channel_data, was_loaded, "channel_end_spell", channel_end_spell );
-        optional( jo_channel_data, was_loaded, "channel_interrupt_spell", channel_interrupt_spell, "" );
-    }
-
     optional( jo, was_loaded, "damage_type", dmg_type, dmg_type_default );
     optional( jo, was_loaded, "get_level_formula_id", get_level_formula_id );
     optional( jo, was_loaded, "exp_for_level_formula_id", exp_for_level_formula_id );
@@ -596,9 +624,7 @@ void spell_type::load( const JsonObject &jo, std::string_view src )
     load_stat( "max_damage", max_damage, max_damage_default );
     load_stat( "casting_time_increment", casting_time_increment, casting_time_increment_default );
 
-    for( const JsonMember member : jo.get_object( "learn_spells" ) ) {
-        learn_spells.insert( std::pair<std::string, int>( member.name(), member.get_int() ) );
-    }
+    load_spell_channel_and_learn( *this, jo );
 }
 
 static bool spell_infinite_loop_check( std::set<spell_id> spell_effects, const spell_id &sp )

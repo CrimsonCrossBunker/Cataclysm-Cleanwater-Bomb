@@ -489,6 +489,55 @@ static void build_behavior_tree( mtype &type )
     type.rebuild_goals();
 }
 
+namespace
+{
+int finalize_mtype_armor_and_difficulty( mtype &mon )
+{
+    finalize_damage_map( mon.armor.resist_vals, true );
+    if( mon.armor_proportional.has_value() ) {
+        finalize_damage_map( mon.armor_proportional->resist_vals, false, 1.f );
+        for( std::pair<const damage_type_id, float> &dt : mon.armor.resist_vals ) {
+            const auto iter = mon.armor_proportional->resist_vals.find( dt.first );
+            if( iter != mon.armor_proportional->resist_vals.end() ) {
+                dt.second *= iter->second;
+            }
+        }
+    }
+    if( mon.armor_relative.has_value() ) {
+        finalize_damage_map( mon.armor_relative->resist_vals, false, 0.f );
+        for( std::pair<const damage_type_id, float> &dt : mon.armor.resist_vals ) {
+            const auto iter = mon.armor_relative->resist_vals.find( dt.first );
+            if( iter != mon.armor_relative->resist_vals.end() ) {
+                dt.second += iter->second;
+            }
+        }
+    }
+
+    float melee_dmg_total = mon.melee_damage.total_damage();
+    float armor_diff = 3.0f;
+    for( const auto &dt : mon.armor.resist_vals ) {
+        if( dt.first->mon_difficulty ) {
+            armor_diff += dt.second;
+        }
+    }
+    std::unordered_set<std::string> blacklisted_specials{
+        "PARROT", "PARROT_AT_DANGER", "GRAZE", "EAT_CROP", "EAT_FOOD", "EAT_CARRION"
+    };
+    int special_attacks_diff = 0;
+    for( const auto &special : mon.special_attacks ) {
+        if( !blacklisted_specials.count( special.first ) ) {
+            special_attacks_diff++;
+        }
+    }
+    int difficulty = ( mon.melee_skill + 1 ) * mon.melee_dice * ( melee_dmg_total + mon.melee_sides ) *
+                     0.04 + ( mon.sk_dodge + 1 ) * armor_diff * 0.04 +
+                     ( mon.get_difficulty_adjustment() + special_attacks_diff + 8 * mon.emit_fields.size() );
+    difficulty *= ( mon.hp + mon.speed - mon.attack_cost + ( mon.morale + mon.agro ) * 0.1 ) * 0.01
+                  + ( mon.vision_day + 2 * mon.vision_night ) * 0.01;
+    return std::max( 1, difficulty );
+}
+} // namespace
+
 void MonsterGenerator::finalize_mtypes()
 {
     mon_templates->finalize();
@@ -535,47 +584,7 @@ void MonsterGenerator::finalize_mtypes()
             mon.bash_skill = calc_bash_skill( mon );
         }
 
-        finalize_damage_map( mon.armor.resist_vals, true );
-        if( mon.armor_proportional.has_value() ) {
-            finalize_damage_map( mon.armor_proportional->resist_vals, false, 1.f );
-            for( std::pair<const damage_type_id, float> &dt : mon.armor.resist_vals ) {
-                const auto iter = mon.armor_proportional->resist_vals.find( dt.first );
-                if( iter != mon.armor_proportional->resist_vals.end() ) {
-                    dt.second *= iter->second;
-                }
-            }
-        }
-        if( mon.armor_relative.has_value() ) {
-            finalize_damage_map( mon.armor_relative->resist_vals, false, 0.f );
-            for( std::pair<const damage_type_id, float> &dt : mon.armor.resist_vals ) {
-                const auto iter = mon.armor_relative->resist_vals.find( dt.first );
-                if( iter != mon.armor_relative->resist_vals.end() ) {
-                    dt.second += iter->second;
-                }
-            }
-        }
-
-        float melee_dmg_total = mon.melee_damage.total_damage();
-        float armor_diff = 3.0f;
-        for( const auto &dt : mon.armor.resist_vals ) {
-            if( dt.first->mon_difficulty ) {
-                armor_diff += dt.second;
-            }
-        }
-        std::unordered_set<std::string> blacklisted_specials{"PARROT", "PARROT_AT_DANGER", "GRAZE", "EAT_CROP", "EAT_FOOD", "EAT_CARRION"};
-        int special_attacks_diff = 0;
-        for( const auto &special : mon.special_attacks ) {
-            if( !blacklisted_specials.count( special.first ) ) {
-                special_attacks_diff++;
-            }
-        }
-        mon.difficulty = ( mon.melee_skill + 1 ) * mon.melee_dice * ( melee_dmg_total + mon.melee_sides ) *
-                         0.04 + ( mon.sk_dodge + 1 ) * armor_diff * 0.04 +
-                         ( mon.get_difficulty_adjustment() + special_attacks_diff + 8 * mon.emit_fields.size() );
-        mon.difficulty *= ( mon.hp + mon.speed - mon.attack_cost + ( mon.morale + mon.agro ) * 0.1 ) * 0.01
-                          + ( mon.vision_day + 2 * mon.vision_night ) * 0.01;
-
-        mon.difficulty = std::max( 1, mon.difficulty );
+        mon.difficulty = finalize_mtype_armor_and_difficulty( mon );
 
         if( mon.status_chance_multiplier < 0 ) {
             mon.status_chance_multiplier = 0;
@@ -1118,6 +1127,295 @@ struct special_attacks_reader : generic_typed_reader<special_attacks_reader> {
     }
 };
 
+namespace
+{
+void load_mtype_combat_and_armor( mtype &mon, const JsonObject &jo )
+{
+    optional( jo, mon.was_loaded, "hp", mon.hp, numeric_bound_reader<int> {1} );
+    optional( jo, mon.was_loaded, "speed", mon.speed, numeric_bound_reader<int> {0}, 0 );
+    optional( jo, mon.was_loaded, "aggression", mon.agro, numeric_bound_reader<int> {-100, 100}, 0 );
+    optional( jo, mon.was_loaded, "morale", mon.morale, 0 );
+
+    optional( jo, mon.was_loaded, "tracking_distance", mon.tracking_distance,
+              numeric_bound_reader<int> {3}, 8 );
+
+    //In its 1920 Manual of Horse Management, The U.S. Cavalry suggested a horse should not be asked to carry more than 20% of its body weight. This assumed a combined weight of rider, saddle, bridle, and other equipment.
+    optional( jo, mon.was_loaded, "mountable_weight_ratio", mon.mountable_weight_ratio, 0.2f );
+
+    optional( jo, mon.was_loaded, "attack_cost", mon.attack_cost, numeric_bound_reader<int> {0}, 100 );
+    optional( jo, mon.was_loaded, "melee_skill", mon.melee_skill, numeric_bound_reader<int> {0}, 0 );
+    optional( jo, mon.was_loaded, "melee_dice", mon.melee_dice, numeric_bound_reader<int> {0}, 0 );
+    optional( jo, mon.was_loaded, "melee_dice_sides", mon.melee_sides,
+              numeric_bound_reader<int> {0}, 0 );
+    optional( jo, mon.was_loaded, "melee_dice_ap", mon.melee_dice_ap, 0 );
+
+    optional( jo, mon.was_loaded, "grab_strength", mon.grab_strength,
+              numeric_bound_reader<int> {0}, 1 );
+
+    optional( jo, mon.was_loaded, "dodge", mon.sk_dodge, numeric_bound_reader<int> {0} );
+
+    // FIXME: load resistances by reader class
+    if( jo.has_member( "block" ) ) {
+        JsonObject block_jo = jo.get_object( "block" );
+
+        mon.block.chance = block_jo.get_int( "chance", 0 );
+        mon.block.effectiveness = block_jo.get_int( "effectiveness", 0 );
+        mon.block.count = block_jo.get_int( "count", 0 );
+        mon.block.ranged = block_jo.get_bool( "ranged", false );
+    }
+    if( jo.has_object( "armor" ) ) {
+        mon.armor = load_resistances_instance( jo.get_object( "armor" ) );
+    }
+    if( mon.was_loaded && jo.has_object( "extend" ) ) {
+        JsonObject ext = jo.get_object( "extend" );
+        ext.allow_omitted_members();
+        if( ext.has_object( "armor" ) ) {
+            mon.armor = extend_resistances_instance( mon.armor, ext.get_object( "armor" ) );
+        }
+    }
+    mon.armor_proportional.reset();
+    if( jo.has_object( "proportional" ) ) {
+        JsonObject jprop = jo.get_object( "proportional" );
+        jprop.allow_omitted_members();
+        if( jprop.has_object( "armor" ) ) {
+            mon.armor_proportional = load_resistances_instance( jprop.get_object( "armor" ) );
+        }
+    }
+    mon.armor_relative.reset();
+    if( jo.has_object( "relative" ) ) {
+        JsonObject jrel = jo.get_object( "relative" );
+        jrel.allow_omitted_members();
+        if( jrel.has_object( "armor" ) ) {
+            mon.armor_relative = load_resistances_instance( jrel.get_object( "armor" ) );
+        }
+    }
+
+    optional( jo, mon.was_loaded, "trap_avoids", mon.trap_avoids );
+}
+
+void load_mtype_traits_and_behavior( mtype &mon, const JsonObject &jo, const std::string_view src,
+                                     MonsterGenerator &gen )
+{
+    optional( jo, mon.was_loaded, "status_chance_multiplier", mon.status_chance_multiplier,
+              numeric_bound_reader{0.0f, 5.0f}, 1.f );
+
+    optional( jo, mon.was_loaded, "families", mon.families );
+
+    optional( jo, mon.was_loaded, "absorb_ml_per_hp", mon.absorb_ml_per_hp, 250 );
+    optional( jo, mon.was_loaded, "split_move_cost", mon.split_move_cost, 200 );
+    optional( jo, mon.was_loaded, "absorb_move_cost_per_ml", mon.absorb_move_cost_per_ml, 0.025f );
+    optional( jo, mon.was_loaded, "absorb_move_cost_min", mon.absorb_move_cost_min, 1 );
+    optional( jo, mon.was_loaded, "absorb_move_cost_max", mon.absorb_move_cost_max, -1 );
+
+    optional( jo, mon.was_loaded, "absorb_material", mon.absorb_material );
+    optional( jo, mon.was_loaded, "no_absorb_material", mon.no_absorb_material );
+
+    optional( jo, mon.was_loaded, "bleed_rate", mon.bleed_rate, 100 );
+
+    optional( jo, mon.was_loaded, "petfood", mon.petfood );
+
+    optional( jo, mon.was_loaded, "move_skills", mon.move_skills );
+
+    optional( jo, mon.was_loaded, "vision_day", mon.vision_day, numeric_bound_reader{0}, 40 );
+    optional( jo, mon.was_loaded, "vision_night", mon.vision_night, numeric_bound_reader{0}, 1 );
+
+    optional( jo, mon.was_loaded, "regenerates", mon.regenerates, 0 );
+    optional( jo, mon.was_loaded, "regenerates_in_dark", mon.regenerates_in_dark, false );
+    optional( jo, mon.was_loaded, "regen_morale", mon.regen_morale, false );
+
+    optional( jo, mon.was_loaded, "regeneration_modifiers", mon.regeneration_modifiers,
+              weighted_string_id_reader<efftype_id, int> { 1 } );
+
+    optional( jo, mon.was_loaded, "starting_ammo", mon.starting_ammo );
+    optional( jo, mon.was_loaded, "luminance", mon.luminance, 0 );
+    optional( jo, mon.was_loaded, "revert_to_itype", mon.revert_to_itype, itype_id() );
+    optional( jo, mon.was_loaded, "broken_itype", mon.broken_itype, itype_id() );
+    optional( jo, mon.was_loaded, "mech_weapon", mon.mech_weapon, itype_id() );
+    optional( jo, mon.was_loaded, "mech_str_bonus", mon.mech_str_bonus, 0 );
+    optional( jo, mon.was_loaded, "mech_battery", mon.mech_battery, itype_id() );
+
+    optional( jo, mon.was_loaded, "mount_items", mon.mount_items );
+
+    optional( jo, mon.was_loaded, "revive_forms", mon.revive_types );
+
+    optional( jo, mon.was_loaded, "zombify_into", mon.zombify_into, string_id_reader<::mtype> {},
+              mtype_id() );
+
+    optional( jo, mon.was_loaded, "fungalize_into", mon.fungalize_into,
+              string_id_reader<::mtype> {}, mtype_id() );
+
+    optional( jo, mon.was_loaded, "aggro_character", mon.aggro_character, true );
+
+    optional( jo, mon.was_loaded, "attack_effs", mon.atk_effs );
+
+    optional( jo, mon.was_loaded, "melee_damage", mon.melee_damage );
+
+    optional( jo, mon.was_loaded, "scents_tracked", mon.scents_tracked );
+    optional( jo, mon.was_loaded, "scents_ignored", mon.scents_ignored );
+
+    if( jo.has_member( "death_drops" ) ) {
+        mon.death_drops =
+            item_group::load_item_group( jo.get_member( "death_drops" ), "distribution",
+                                         "death_drops for mtype " + mon.id.str() );
+    }
+
+    // FIXME: there's code to check if harvest is null, which will never trigger as it defaults to human
+    optional( jo, mon.was_loaded, "harvest", mon.harvest, harvest_list_human );
+
+    optional( jo, mon.was_loaded, "dissect", mon.dissect );
+
+    optional( jo, mon.was_loaded, "decay", mon.decay, harvest_id::NULL_ID() );
+
+    optional( jo, mon.was_loaded, "shearing", mon.shearing );
+
+    optional( jo, mon.was_loaded, "speed_description", mon.speed_desc, speed_description_DEFAULT );
+    optional( jo, mon.was_loaded, "death_function", mon.mdeath_effect );
+    if( const auto handler = jo.get_member_opt( "//ccb_lua_monster_death_handler" ) ) {
+        if( handler->has_source_file() ) {
+            handler->throw_error( "Monster death handler metadata is reserved for ordered Lua definitions" );
+        }
+        mon.mdeath_effect.eoc.reset();
+        mon.mdeath_effect.lua_platform_mod = std::string( src );
+        mon.mdeath_effect.lua_platform_handler = handler->get_string();
+    }
+
+    optional( jo, mon.was_loaded, "emit_fields", mon.emit_fields,
+              named_pair_reader<emit_id, time_duration> {"emit_id", "delay"} );
+
+    if( jo.has_member( "special_when_hit" ) ) {
+        JsonArray jsarr = jo.get_array( "special_when_hit" );
+        const auto defense = gen.find_defense( jsarr.get_string( 0 ) );
+        if( !defense ) {
+            jsarr.throw_error( "Invalid monster defense function" );
+        }
+        mon.sp_defense = *defense;
+        mon.def_chance = jsarr.get_int( 1 );
+    } else if( !mon.was_loaded ) {
+        mon.sp_defense = &mdefense::none;
+        mon.def_chance = 0;
+    }
+
+    // this is really gross, and special_attacks + special_attacks_names should be combined into one struct
+    if( jo.has_member( "special_attacks" ) ) {
+        mon.special_attacks_names.clear();
+    }
+    optional( jo, mon.was_loaded, "special_attacks", mon.special_attacks,
+              special_attacks_reader{mon.special_attacks_names, src, mon.id} );
+    // to be extra safe
+    for( const std::pair<const std::string, mtype_special_attack> &atk : mon.special_attacks ) {
+        if( !atk.second->is_valid_attack() ) {
+            jo.throw_error( string_format( "Invalid special attack format for %s", atk.first ) );
+        }
+    }
+
+    optional( jo, mon.was_loaded, "melee_training_cap", mon.melee_training_cap,
+              std::min( mon.melee_skill + 2, MAX_SKILL ) );
+    optional( jo, mon.was_loaded, "chat_topics", mon.chat_topics );
+}
+
+void load_mtype_upgrades_and_reproduction( mtype &mon, const JsonObject &jo )
+{
+    // Disable upgrading when JSON contains `"upgrades": false`, but fallback to the
+    // normal behavior (including error checking) if "upgrades" is not boolean or not `false`.
+    if( jo.has_bool( "upgrades" ) && !jo.get_bool( "upgrades" ) ) {
+        mon.upgrade_group = mongroup_id::NULL_ID();
+        mon.upgrade_into = mtype_id::NULL_ID();
+        mon.upgrades = false;
+        mon.upgrade_null_despawn = false;
+    } else if( jo.has_member( "upgrades" ) ) {
+        JsonObject up = jo.get_object( "upgrades" );
+        optional( up, mon.was_loaded, "half_life", mon.half_life, -1 );
+        optional( up, mon.was_loaded, "age_grow", mon.age_grow, -1 );
+        if( up.has_string( "into_group" ) ) {
+            if( up.has_string( "into" ) ) {
+                jo.throw_error_at( "upgrades", "Cannot specify both into_group and into." );
+            }
+            mandatory( up, mon.was_loaded, "into_group", mon.upgrade_group,
+                       string_id_reader<::MonsterGroup> {} );
+            mon.upgrade_into = mtype_id::NULL_ID();
+        } else if( up.has_string( "into" ) ) {
+            mandatory( up, mon.was_loaded, "into", mon.upgrade_into, string_id_reader<::mtype> {} );
+            mon.upgrade_group = mongroup_id::NULL_ID();
+        }
+        bool multi = !!mon.upgrade_multi_range;
+        optional( up, mon.was_loaded, "multiple_spawns", multi, false );
+        if( multi && jo.has_bool( "multiple_spawns" ) ) {
+            mandatory( up, mon.was_loaded, "spawn_range", mon.upgrade_multi_range );
+        } else if( multi ) {
+            optional( up, mon.was_loaded, "spawn_range", mon.upgrade_multi_range );
+        } else {
+            jo.get_int( "spawn_range", 0 ); // ignore if defined
+        }
+        optional( up, mon.was_loaded, "despawn_when_null", mon.upgrade_null_despawn, false );
+        mon.upgrades = true;
+    }
+
+    //Reproduction
+    if( jo.has_member( "reproduction" ) ) {
+        JsonObject repro = jo.get_object( "reproduction" );
+        optional( repro, mon.was_loaded, "baby_count", mon.baby_count, -1 );
+        if( repro.has_int( "baby_timer" ) ) {
+            mon.baby_timer = time_duration::from_days( repro.get_int( "baby_timer" ) );
+        } else if( repro.has_string( "baby_timer" ) ) {
+            mon.baby_timer = read_from_json_string<time_duration>( repro.get_member( "baby_timer" ),
+                             time_duration::units );
+        }
+
+        if( repro.has_object( "baby_type" ) ) {
+            JsonObject jo_type = repro.get_object( "baby_type" );
+            if( jo_type.has_member( "baby_monster" ) ) {
+                mandatory( jo_type, mon.was_loaded, "baby_monster", mon.baby_type.baby_monster );
+                mon.baby_type.baby_monster_group = mongroup_id::NULL_ID();
+                mon.baby_type.baby_egg = itype_id::NULL_ID();
+                mon.baby_type.baby_egg_group = item_group_id::NULL_ID();
+            } else if( jo_type.has_member( "baby_monster_group" ) ) {
+                mandatory( jo_type, mon.was_loaded, "baby_monster_group", mon.baby_type.baby_monster_group );
+                mon.baby_type.baby_monster = mtype_id::NULL_ID();
+                mon.baby_type.baby_egg = itype_id::NULL_ID();
+                mon.baby_type.baby_egg_group = item_group_id::NULL_ID();
+            } else if( jo_type.has_member( "baby_egg" ) ) {
+                mandatory( jo_type, mon.was_loaded, "baby_egg", mon.baby_type.baby_egg );
+                mon.baby_type.baby_monster = mtype_id::NULL_ID();
+                mon.baby_type.baby_monster_group = mongroup_id::NULL_ID();
+                mon.baby_type.baby_egg_group = item_group_id::NULL_ID();
+            } else if( jo_type.has_member( "baby_egg_group" ) ) {
+                mandatory( jo_type, mon.was_loaded, "baby_egg_group", mon.baby_type.baby_egg_group );
+                mon.baby_type.baby_monster = mtype_id::NULL_ID();
+                mon.baby_type.baby_monster_group = mongroup_id::NULL_ID();
+                mon.baby_type.baby_egg = itype_id::NULL_ID();
+            }
+            if( jo_type.has_member( "baby_monster" ) + jo_type.has_member( "baby_monster_group" ) +
+                jo_type.has_member( "baby_egg" ) + jo_type.has_member( "baby_egg_group" ) > 1 ) {
+                debugmsg( "Reproduction has more than one baby_type defined, which is prohibited" );
+            }
+            mon.reproduces = true;
+        }
+    }
+
+    if( jo.has_member( "baby_flags" ) ) {
+        // Because this determines mating season and some monsters have a mating season but not in-game offspring, declare this separately
+        mon.baby_flags.clear();
+        for( const std::string line : jo.get_array( "baby_flags" ) ) {
+            mon.baby_flags.push_back( line );
+        }
+    }
+
+    if( jo.has_member( "biosignature" ) ) {
+        JsonObject biosig = jo.get_object( "biosignature" );
+        if( biosig.has_int( "biosig_timer" ) ) {
+            mon.biosig_timer = time_duration::from_days( biosig.get_int( "biosig_timer" ) );
+        } else if( biosig.has_string( "biosig_timer" ) ) {
+            mon.biosig_timer = read_from_json_string<time_duration>( biosig.get_member( "biosig_timer" ),
+                               time_duration::units );
+        }
+
+        optional( biosig, mon.was_loaded, "biosig_item", mon.biosig_item,
+                  string_id_reader<::itype> {}, itype_id::NULL_ID() );
+        mon.biosignatures = true;
+    }
+}
+} // namespace
+
 void mtype::load( const JsonObject &jo, const std::string_view src )
 {
     MonsterGenerator &gen = MonsterGenerator::generator();
@@ -1159,64 +1457,7 @@ void mtype::load( const JsonObject &jo, const std::string_view src )
               phase_id::SOLID );
 
     optional( jo, was_loaded, "diff", difficulty_adjustment, numeric_bound_reader<int> {0}, 0 );
-    optional( jo, was_loaded, "hp", hp, numeric_bound_reader<int> {1} );
-    optional( jo, was_loaded, "speed", speed, numeric_bound_reader<int> {0}, 0 );
-    optional( jo, was_loaded, "aggression", agro, numeric_bound_reader<int> {-100, 100}, 0 );
-    optional( jo, was_loaded, "morale", morale, 0 );
-
-    optional( jo, was_loaded, "tracking_distance", tracking_distance, numeric_bound_reader<int> {3},
-              8 );
-
-    //In its 1920 Manual of Horse Management, The U.S. Cavalry suggested a horse should not be asked to carry more than 20% of its body weight. This assumed a combined weight of rider, saddle, bridle, and other equipment.
-    optional( jo, was_loaded, "mountable_weight_ratio", mountable_weight_ratio, 0.2f );
-
-    optional( jo, was_loaded, "attack_cost", attack_cost, numeric_bound_reader<int> {0}, 100 );
-    optional( jo, was_loaded, "melee_skill", melee_skill, numeric_bound_reader<int> {0}, 0 );
-    optional( jo, was_loaded, "melee_dice", melee_dice, numeric_bound_reader<int> {0}, 0 );
-    optional( jo, was_loaded, "melee_dice_sides", melee_sides, numeric_bound_reader<int> {0}, 0 );
-    optional( jo, was_loaded, "melee_dice_ap", melee_dice_ap, 0 );
-
-    optional( jo, was_loaded, "grab_strength", grab_strength, numeric_bound_reader<int> {0}, 1 );
-
-    optional( jo, was_loaded, "dodge", sk_dodge, numeric_bound_reader<int> {0} );
-
-    // FIXME: load resistances by reader class
-    if( jo.has_member( "block" ) ) {
-        JsonObject block_jo = jo.get_object( "block" );
-
-        block.chance = block_jo.get_int( "chance", 0 );
-        block.effectiveness = block_jo.get_int( "effectiveness", 0 );
-        block.count = block_jo.get_int( "count", 0 );
-        block.ranged = block_jo.get_bool( "ranged", false );
-    }
-    if( jo.has_object( "armor" ) ) {
-        armor = load_resistances_instance( jo.get_object( "armor" ) );
-    }
-    if( was_loaded && jo.has_object( "extend" ) ) {
-        JsonObject ext = jo.get_object( "extend" );
-        ext.allow_omitted_members();
-        if( ext.has_object( "armor" ) ) {
-            armor = extend_resistances_instance( armor, ext.get_object( "armor" ) );
-        }
-    }
-    armor_proportional.reset();
-    if( jo.has_object( "proportional" ) ) {
-        JsonObject jprop = jo.get_object( "proportional" );
-        jprop.allow_omitted_members();
-        if( jprop.has_object( "armor" ) ) {
-            armor_proportional = load_resistances_instance( jprop.get_object( "armor" ) );
-        }
-    }
-    armor_relative.reset();
-    if( jo.has_object( "relative" ) ) {
-        JsonObject jrel = jo.get_object( "relative" );
-        jrel.allow_omitted_members();
-        if( jrel.has_object( "armor" ) ) {
-            armor_relative = load_resistances_instance( jrel.get_object( "armor" ) );
-        }
-    }
-
-    optional( jo, was_loaded, "trap_avoids", trap_avoids );
+    load_mtype_combat_and_armor( *this, jo );
 
     if( !was_loaded ) {
         weakpoints_deferred.clear();
@@ -1232,216 +1473,8 @@ void mtype::load( const JsonObject &jo, const std::string_view src )
     // any matching weakpoints from the previous sets.
     optional( jo, was_loaded, "weakpoints", weakpoints_deferred_inline, weakpoints_reader{weakpoints_deferred_deleted} );
 
-    optional( jo, was_loaded, "status_chance_multiplier", status_chance_multiplier, numeric_bound_reader{0.0f, 5.0f},
-              1.f );
-
-    optional( jo, was_loaded, "families", families );
-
-    optional( jo, was_loaded, "absorb_ml_per_hp", absorb_ml_per_hp, 250 );
-    optional( jo, was_loaded, "split_move_cost", split_move_cost, 200 );
-    optional( jo, was_loaded, "absorb_move_cost_per_ml", absorb_move_cost_per_ml, 0.025f );
-    optional( jo, was_loaded, "absorb_move_cost_min", absorb_move_cost_min, 1 );
-    optional( jo, was_loaded, "absorb_move_cost_max", absorb_move_cost_max, -1 );
-
-    optional( jo, was_loaded, "absorb_material", absorb_material );
-    optional( jo, was_loaded, "no_absorb_material", no_absorb_material );
-
-    optional( jo, was_loaded, "bleed_rate", bleed_rate, 100 );
-
-    optional( jo, was_loaded, "petfood", petfood );
-
-    optional( jo, was_loaded, "move_skills", move_skills );
-
-    optional( jo, was_loaded, "vision_day", vision_day, numeric_bound_reader{0}, 40 );
-    optional( jo, was_loaded, "vision_night", vision_night, numeric_bound_reader{0}, 1 );
-
-    optional( jo, was_loaded, "regenerates", regenerates, 0 );
-    optional( jo, was_loaded, "regenerates_in_dark", regenerates_in_dark, false );
-    optional( jo, was_loaded, "regen_morale", regen_morale, false );
-
-    optional( jo, was_loaded, "regeneration_modifiers", regeneration_modifiers,
-              weighted_string_id_reader<efftype_id, int> { 1 } );
-
-    optional( jo, was_loaded, "starting_ammo", starting_ammo );
-    optional( jo, was_loaded, "luminance", luminance, 0 );
-    optional( jo, was_loaded, "revert_to_itype", revert_to_itype, itype_id() );
-    optional( jo, was_loaded, "broken_itype", broken_itype, itype_id() );
-    optional( jo, was_loaded, "mech_weapon", mech_weapon, itype_id() );
-    optional( jo, was_loaded, "mech_str_bonus", mech_str_bonus, 0 );
-    optional( jo, was_loaded, "mech_battery", mech_battery, itype_id() );
-
-    optional( jo, was_loaded, "mount_items", mount_items );
-
-    optional( jo, was_loaded, "revive_forms", revive_types );
-
-    optional( jo, was_loaded, "zombify_into", zombify_into, string_id_reader<::mtype> {},
-              mtype_id() );
-
-    optional( jo, was_loaded, "fungalize_into", fungalize_into, string_id_reader<::mtype> {},
-              mtype_id() );
-
-    optional( jo, was_loaded, "aggro_character", aggro_character, true );
-
-    optional( jo, was_loaded, "attack_effs", atk_effs );
-
-    optional( jo, was_loaded, "melee_damage", melee_damage );
-
-    optional( jo, was_loaded, "scents_tracked", scents_tracked );
-    optional( jo, was_loaded, "scents_ignored", scents_ignored );
-
-    if( jo.has_member( "death_drops" ) ) {
-        death_drops =
-            item_group::load_item_group( jo.get_member( "death_drops" ), "distribution",
-                                         "death_drops for mtype " + id.str() );
-    }
-
-    // FIXME: there's code to check if harvest is null, which will never trigger as it defaults to human
-    optional( jo, was_loaded, "harvest", harvest, harvest_list_human );
-
-    optional( jo, was_loaded, "dissect", dissect );
-
-    optional( jo, was_loaded, "decay", decay, harvest_id::NULL_ID() );
-
-    optional( jo, was_loaded, "shearing", shearing );
-
-    optional( jo, was_loaded, "speed_description", speed_desc, speed_description_DEFAULT );
-    optional( jo, was_loaded, "death_function", mdeath_effect );
-    if( const auto handler = jo.get_member_opt( "//ccb_lua_monster_death_handler" ) ) {
-        if( handler->has_source_file() ) {
-            handler->throw_error( "Monster death handler metadata is reserved for ordered Lua definitions" );
-        }
-        mdeath_effect.eoc.reset();
-        mdeath_effect.lua_platform_mod = std::string( src );
-        mdeath_effect.lua_platform_handler = handler->get_string();
-    }
-
-    optional( jo, was_loaded, "emit_fields", emit_fields, named_pair_reader<emit_id, time_duration> {"emit_id", "delay"} );
-
-    if( jo.has_member( "special_when_hit" ) ) {
-        JsonArray jsarr = jo.get_array( "special_when_hit" );
-        const auto defense = gen.find_defense( jsarr.get_string( 0 ) );
-        if( !defense ) {
-            jsarr.throw_error( "Invalid monster defense function" );
-        }
-        sp_defense = *defense;
-        def_chance = jsarr.get_int( 1 );
-    } else if( !was_loaded ) {
-        sp_defense = &mdefense::none;
-        def_chance = 0;
-    }
-
-    // this is really gross, and special_attacks + special_attacks_names should be combined into one struct
-    if( jo.has_member( "special_attacks" ) ) {
-        special_attacks_names.clear();
-    }
-    optional( jo, was_loaded, "special_attacks", special_attacks, special_attacks_reader{special_attacks_names, src, id} );
-    // to be extra safe
-    for( const std::pair<const std::string, mtype_special_attack> &atk : special_attacks ) {
-        if( !atk.second->is_valid_attack() ) {
-            jo.throw_error( string_format( "Invalid special attack format for %s", atk.first ) );
-        }
-    }
-
-    optional( jo, was_loaded, "melee_training_cap", melee_training_cap, std::min( melee_skill + 2,
-              MAX_SKILL ) );
-    optional( jo, was_loaded, "chat_topics", chat_topics );
-    // Disable upgrading when JSON contains `"upgrades": false`, but fallback to the
-    // normal behavior (including error checking) if "upgrades" is not boolean or not `false`.
-    if( jo.has_bool( "upgrades" ) && !jo.get_bool( "upgrades" ) ) {
-        upgrade_group = mongroup_id::NULL_ID();
-        upgrade_into = mtype_id::NULL_ID();
-        upgrades = false;
-        upgrade_null_despawn = false;
-    } else if( jo.has_member( "upgrades" ) ) {
-        JsonObject up = jo.get_object( "upgrades" );
-        optional( up, was_loaded, "half_life", half_life, -1 );
-        optional( up, was_loaded, "age_grow", age_grow, -1 );
-        if( up.has_string( "into_group" ) ) {
-            if( up.has_string( "into" ) ) {
-                jo.throw_error_at( "upgrades", "Cannot specify both into_group and into." );
-            }
-            mandatory( up, was_loaded, "into_group", upgrade_group, string_id_reader<::MonsterGroup> {} );
-            upgrade_into = mtype_id::NULL_ID();
-        } else if( up.has_string( "into" ) ) {
-            mandatory( up, was_loaded, "into", upgrade_into, string_id_reader<::mtype> {} );
-            upgrade_group = mongroup_id::NULL_ID();
-        }
-        bool multi = !!upgrade_multi_range;
-        optional( up, was_loaded, "multiple_spawns", multi, false );
-        if( multi && jo.has_bool( "multiple_spawns" ) ) {
-            mandatory( up, was_loaded, "spawn_range", upgrade_multi_range );
-        } else if( multi ) {
-            optional( up, was_loaded, "spawn_range", upgrade_multi_range );
-        } else {
-            jo.get_int( "spawn_range", 0 ); // ignore if defined
-        }
-        optional( up, was_loaded, "despawn_when_null", upgrade_null_despawn, false );
-        upgrades = true;
-    }
-
-    //Reproduction
-    if( jo.has_member( "reproduction" ) ) {
-        JsonObject repro = jo.get_object( "reproduction" );
-        optional( repro, was_loaded, "baby_count", baby_count, -1 );
-        if( repro.has_int( "baby_timer" ) ) {
-            baby_timer = time_duration::from_days( repro.get_int( "baby_timer" ) );
-        } else if( repro.has_string( "baby_timer" ) ) {
-            baby_timer = read_from_json_string<time_duration>( repro.get_member( "baby_timer" ),
-                         time_duration::units );
-        }
-
-        if( repro.has_object( "baby_type" ) ) {
-            JsonObject jo_type = repro.get_object( "baby_type" );
-            if( jo_type.has_member( "baby_monster" ) ) {
-                mandatory( jo_type, was_loaded, "baby_monster", baby_type.baby_monster );
-                baby_type.baby_monster_group = mongroup_id::NULL_ID();
-                baby_type.baby_egg = itype_id::NULL_ID();
-                baby_type.baby_egg_group = item_group_id::NULL_ID();
-            } else if( jo_type.has_member( "baby_monster_group" ) ) {
-                mandatory( jo_type, was_loaded, "baby_monster_group", baby_type.baby_monster_group );
-                baby_type.baby_monster = mtype_id::NULL_ID();
-                baby_type.baby_egg = itype_id::NULL_ID();
-                baby_type.baby_egg_group = item_group_id::NULL_ID();
-            } else if( jo_type.has_member( "baby_egg" ) ) {
-                mandatory( jo_type, was_loaded, "baby_egg", baby_type.baby_egg );
-                baby_type.baby_monster = mtype_id::NULL_ID();
-                baby_type.baby_monster_group = mongroup_id::NULL_ID();
-                baby_type.baby_egg_group = item_group_id::NULL_ID();
-            } else if( jo_type.has_member( "baby_egg_group" ) ) {
-                mandatory( jo_type, was_loaded, "baby_egg_group", baby_type.baby_egg_group );
-                baby_type.baby_monster = mtype_id::NULL_ID();
-                baby_type.baby_monster_group = mongroup_id::NULL_ID();
-                baby_type.baby_egg = itype_id::NULL_ID();
-            }
-            if( jo_type.has_member( "baby_monster" ) + jo_type.has_member( "baby_monster_group" ) +
-                jo_type.has_member( "baby_egg" ) + jo_type.has_member( "baby_egg_group" ) > 1 ) {
-                debugmsg( "Reproduction has more than one baby_type defined, which is prohibited" );
-            }
-            reproduces = true;
-        }
-    }
-
-    if( jo.has_member( "baby_flags" ) ) {
-        // Because this determines mating season and some monsters have a mating season but not in-game offspring, declare this separately
-        baby_flags.clear();
-        for( const std::string line : jo.get_array( "baby_flags" ) ) {
-            baby_flags.push_back( line );
-        }
-    }
-
-    if( jo.has_member( "biosignature" ) ) {
-        JsonObject biosig = jo.get_object( "biosignature" );
-        if( biosig.has_int( "biosig_timer" ) ) {
-            biosig_timer = time_duration::from_days( biosig.get_int( "biosig_timer" ) );
-        } else if( biosig.has_string( "biosig_timer" ) ) {
-            biosig_timer = read_from_json_string<time_duration>( biosig.get_member( "biosig_timer" ),
-                           time_duration::units );
-        }
-
-        optional( biosig, was_loaded, "biosig_item", biosig_item, string_id_reader<::itype> {},
-                  itype_id::NULL_ID() );
-        biosignatures = true;
-    }
+    load_mtype_traits_and_behavior( *this, jo, src, gen );
+    load_mtype_upgrades_and_reproduction( *this, jo );
 
     optional( jo, was_loaded, "burn_into", burn_into, string_id_reader<::mtype> {},
               mtype_id::NULL_ID() );
@@ -1670,210 +1703,226 @@ void MonsterGenerator::load_monster_attack( const JsonObject &jo, const std::str
     add_attack( create_actor( jo, src ) );
 }
 
+namespace
+{
+void check_monster_items_and_harvest( const mtype &mon )
+{
+    if( !mon.src.empty() && is_core_data_source( mon.src.back().second.str() ) ) {
+        std::string mon_id = mon.id.str();
+        std::string suffix_id = mon_id.substr( 0, mon_id.find( '_' ) );
+        if( suffix_id != "mon" && suffix_id != "pseudo" ) {
+            debugmsg( "monster %s is missing mon_ (or pseudo_) prefix from id", mon.id.c_str() );
+        }
+    }
+    if( mon.harvest.is_null() && !mon.has_flag( mon_flag_ELECTRONIC ) && !mon.id.is_null() ) {
+        debugmsg( "monster %s has no harvest entry", mon.id.c_str(), mon.harvest.c_str() );
+    }
+    if( mon.has_flag( mon_flag_MILKABLE ) && mon.starting_ammo.empty() ) {
+        debugmsg( "monster %s is flagged milkable, but has no starting ammo", mon.id.c_str() );
+    }
+    if( mon.has_flag( mon_flag_MILKABLE ) && !mon.starting_ammo.empty() &&
+        !item( mon.starting_ammo.begin()->first ).made_of( phase_id::LIQUID ) ) {
+        debugmsg( "monster %s is flagged milkable, but starting ammo %s is not a liquid type",
+                  mon.id.c_str(), mon.starting_ammo.begin()->first.str() );
+    }
+    if( mon.has_flag( mon_flag_MILKABLE ) && mon.starting_ammo.size() > 1 ) {
+        debugmsg( "monster %s is flagged milkable, but has multiple starting_ammo defined",
+                  mon.id.c_str() );
+    }
+    for( const species_id &spec : mon.species ) {
+        if( !spec.is_valid() ) {
+            debugmsg( "monster %s has invalid species %s", mon.id.c_str(), spec.c_str() );
+        }
+    }
+    if( !mon.death_drops.is_empty() && !item_group::group_is_defined( mon.death_drops ) ) {
+        debugmsg( "monster %s has unknown death drop item group: %s", mon.id.c_str(),
+                  mon.death_drops.c_str() );
+    }
+    for( const auto &m : mon.mat ) {
+        if( m.first.str() == "null" || !m.first.is_valid() ) {
+            debugmsg( "monster %s has unknown material: %s", mon.id.c_str(), m.first.c_str() );
+        }
+    }
+    if( !mon.revert_to_itype.is_empty() && !item::type_is_defined( mon.revert_to_itype ) ) {
+        debugmsg( "monster %s has unknown revert_to_itype: %s", mon.id.c_str(),
+                  mon.revert_to_itype.c_str() );
+    }
+    if( !mon.broken_itype.is_empty() && !item::type_is_defined( mon.broken_itype ) ) {
+        debugmsg( "monster %s has unknown broken_itype: %s", mon.id.c_str(),
+                  mon.broken_itype.c_str() );
+    }
+    if( !mon.zombify_into.is_empty() && !mon.zombify_into.is_valid() ) {
+        debugmsg( "monster %s has unknown zombify_into: %s", mon.id.c_str(),
+                  mon.zombify_into.c_str() );
+    }
+    if( !mon.fungalize_into.is_empty() && !mon.fungalize_into.is_valid() ) {
+        debugmsg( "monster %s has unknown fungalize_into: %s", mon.id.c_str(),
+                  mon.fungalize_into.c_str() );
+    }
+}
+
+void check_monster_equipment_and_effects( const mtype &mon )
+{
+    if( !mon.mech_weapon.is_empty() && !item::type_is_defined( mon.mech_weapon ) ) {
+        debugmsg( "monster %s has unknown mech_weapon: %s", mon.id.c_str(),
+                  mon.mech_weapon.c_str() );
+    }
+    if( !mon.mech_battery.is_empty() && !item::type_is_defined( mon.mech_battery ) ) {
+        debugmsg( "monster %s has unknown mech_battery: %s", mon.id.c_str(),
+                  mon.mech_battery.c_str() );
+    }
+    if( !mon.mount_items.tied.is_empty() && !item::type_is_defined( mon.mount_items.tied ) ) {
+        debugmsg( "monster %s has unknown mount_items.tied: %s", mon.id.c_str(),
+                  mon.mount_items.tied.c_str() );
+    }
+    if( !mon.mount_items.tack.is_empty() && !item::type_is_defined( mon.mount_items.tack ) ) {
+        debugmsg( "monster %s has unknown mount_items.tack: %s", mon.id.c_str(),
+                  mon.mount_items.tack.c_str() );
+    }
+    if( !mon.mount_items.armor.is_empty() && !item::type_is_defined( mon.mount_items.armor ) ) {
+        debugmsg( "monster %s has unknown mount_items.armor: %s", mon.id.c_str(),
+                  mon.mount_items.armor.c_str() );
+    }
+    if( !mon.mount_items.storage.is_empty() && !item::type_is_defined( mon.mount_items.storage ) ) {
+        debugmsg( "monster %s has unknown mount_items.storage: %s", mon.id.c_str(),
+                  mon.mount_items.storage.c_str() );
+    }
+    if( !mon.harvest.is_valid() ) {
+        debugmsg( "monster %s has invalid harvest_entry: %s", mon.id.c_str(), mon.harvest.c_str() );
+    }
+    if( !mon.dissect.is_empty() && !mon.dissect.is_valid() ) {
+        debugmsg( "monster %s has invalid dissection harvest_entry: %s", mon.id.c_str(),
+                  mon.dissect.c_str() );
+    }
+    if( mon.has_flag( mon_flag_WATER_CAMOUFLAGE ) && !monster( mon.id ).can_submerge() ) {
+        debugmsg( "monster %s has WATER_CAMOUFLAGE but cannot submerge", mon.id.c_str() );
+    }
+    for( const scenttype_id &s_id : mon.scents_tracked ) {
+        if( !s_id.is_empty() && !s_id.is_valid() ) {
+            debugmsg( "monster %s has unknown scents_tracked %s", mon.id.c_str(), s_id.c_str() );
+        }
+    }
+    for( const scenttype_id &s_id : mon.scents_ignored ) {
+        if( !s_id.is_empty() && !s_id.is_valid() ) {
+            debugmsg( "monster %s has unknown scents_ignored %s", mon.id.c_str(), s_id.c_str() );
+        }
+    }
+    for( const std::pair<const itype_id, int> &s : mon.starting_ammo ) {
+        if( !item::type_is_defined( s.first ) ) {
+            debugmsg( "starting ammo %s of monster %s is unknown", s.first.c_str(), mon.id.c_str() );
+        }
+    }
+    for( const mon_effect_data &e : mon.atk_effs ) {
+        if( !e.id.is_valid() ) {
+            debugmsg( "attack effect %s of monster %s is unknown", e.id.c_str(), mon.id.c_str() );
+        }
+    }
+
+    for( const std::pair<const emit_id, time_duration> &e : mon.emit_fields ) {
+        const emit_id emid = e.first;
+        if( !emid.is_valid() ) {
+            debugmsg( "monster %s has invalid emit source %s", mon.id.c_str(), emid.c_str() );
+        }
+    }
+}
+
+void check_monster_lifecycle_and_combat( const mtype &mon )
+{
+    if( mon.upgrades ) {
+        if( mon.half_life < 0 && mon.age_grow < 0 ) {
+            debugmsg( "half_life %d and age_grow %d (<0) of monster %s is invalid",
+                      mon.half_life, mon.age_grow, mon.id.c_str() );
+        }
+        if( !mon.upgrade_into && !mon.upgrade_group ) {
+            debugmsg( "no into nor into_group defined for monster %s", mon.id.c_str() );
+        }
+        if( mon.upgrade_into && mon.upgrade_group ) {
+            debugmsg( "both into and into_group defined for monster %s", mon.id.c_str() );
+        }
+        if( !mon.upgrade_into.is_valid() ) {
+            debugmsg( "upgrade_into %s of monster %s is not a valid monster id",
+                      mon.upgrade_into.c_str(), mon.id.c_str() );
+        }
+        if( !mon.upgrade_group.is_valid() ) {
+            debugmsg( "upgrade_group %s of monster %s is not a valid monster group id",
+                      mon.upgrade_group.c_str(), mon.id.c_str() );
+        }
+    }
+
+    if( mon.reproduces ) {
+        if( !mon.baby_timer || *mon.baby_timer <= 0_seconds ) {
+            debugmsg( "Time between reproductions (%d) is invalid for %s",
+                      mon.baby_timer ? to_turns<int>( *mon.baby_timer ) : -1, mon.id.c_str() );
+        }
+        if( mon.baby_count < 1 ) {
+            debugmsg( "Number of children (%d) is invalid for %s",
+                      mon.baby_count, mon.id.c_str() );
+        }
+
+        bool baby_monster = mon.baby_type.baby_monster != mtype_id::NULL_ID(); // if null then false
+        bool baby_monster_group = mon.baby_type.baby_monster_group != mongroup_id::NULL_ID();
+        bool baby_egg = mon.baby_type.baby_egg != itype_id::NULL_ID();
+        bool baby_egg_group = mon.baby_type.baby_egg_group != item_group_id::NULL_ID();
+        if( !baby_monster && !baby_monster_group && !baby_egg && !baby_egg_group ) {
+            debugmsg( "No baby_monster, baby_monster_group, baby_egg or baby_egg_group defined for monster %s",
+                      mon.id.c_str() );
+        }
+        if( !mon.baby_type.baby_monster.is_valid() ) {
+            debugmsg( "baby_monster %s of monster %s is not a valid monster id",
+                      mon.baby_type.baby_monster.c_str(), mon.id.c_str() );
+        }
+        if( !mon.baby_type.baby_monster_group.is_valid() ) {
+            debugmsg( "baby_monster_group %s of monster %s is not a valid monster group id",
+                      mon.baby_type.baby_monster.c_str(), mon.id.c_str() );
+        }
+        if( !item::type_is_defined( mon.baby_type.baby_egg ) ) {
+            debugmsg( "item_id %s of monster %s is not a valid item id",
+                      mon.baby_type.baby_egg.c_str(), mon.id.c_str() );
+        }
+        if( !item_group::group_is_defined( mon.baby_type.baby_egg_group ) && baby_egg_group ) {
+            debugmsg( "item_group_id %s of monster %s is not a valid itemgroup id",
+                      mon.baby_type.baby_egg_group.c_str(), mon.id.c_str() );
+        }
+    }
+
+    if( mon.biosignatures ) {
+        if( !mon.biosig_timer || *mon.biosig_timer <= 0_seconds ) {
+            debugmsg( "Time between biosignature drops (%d) is invalid for %s",
+                      mon.biosig_timer ? to_turns<int>( *mon.biosig_timer ) : -1, mon.id.c_str() );
+        }
+        if( mon.biosig_item.is_null() ) {
+            debugmsg( "No biosignature drop defined for monster %s", mon.id.c_str() );
+        }
+        if( !item::type_is_defined( mon.biosig_item ) ) {
+            debugmsg( "item_id %s of monster %s is not a valid item id",
+                      mon.biosig_item.c_str(), mon.id.c_str() );
+        }
+    }
+
+    for( const std::pair<const damage_type_id, float> &dt : mon.armor.resist_vals ) {
+        if( !dt.first.is_valid() ) {
+            debugmsg( "Invalid armor type \"%s\" for monster %s", dt.first.c_str(), mon.id.c_str() );
+        }
+    }
+
+    for( const std::pair<const std::string, mtype_special_attack> &spatk : mon.special_attacks ) {
+        spatk.second->validate_damage_types( mon.id );
+    }
+
+    mon.weakpoints.check();
+}
+} // namespace
+
 void MonsterGenerator::check_monster_definitions() const
 {
     for( const mtype &mon : mon_templates->get_all() ) {
-        if( !mon.src.empty() && is_core_data_source( mon.src.back().second.str() ) ) {
-            std::string mon_id = mon.id.str();
-            std::string suffix_id = mon_id.substr( 0, mon_id.find( '_' ) );
-            if( suffix_id != "mon" && suffix_id != "pseudo" ) {
-                debugmsg( "monster %s is missing mon_ (or pseudo_) prefix from id", mon.id.c_str() );
-            }
-        }
-        if( mon.harvest.is_null() && !mon.has_flag( mon_flag_ELECTRONIC ) && !mon.id.is_null() ) {
-            debugmsg( "monster %s has no harvest entry", mon.id.c_str(), mon.harvest.c_str() );
-        }
-        if( mon.has_flag( mon_flag_MILKABLE ) && mon.starting_ammo.empty() ) {
-            debugmsg( "monster %s is flagged milkable, but has no starting ammo", mon.id.c_str() );
-        }
-        if( mon.has_flag( mon_flag_MILKABLE ) && !mon.starting_ammo.empty() &&
-            !item( mon.starting_ammo.begin()->first ).made_of( phase_id::LIQUID ) ) {
-            debugmsg( "monster %s is flagged milkable, but starting ammo %s is not a liquid type",
-                      mon.id.c_str(), mon.starting_ammo.begin()->first.str() );
-        }
-        if( mon.has_flag( mon_flag_MILKABLE ) && mon.starting_ammo.size() > 1 ) {
-            debugmsg( "monster %s is flagged milkable, but has multiple starting_ammo defined",
-                      mon.id.c_str() );
-        }
-        for( const species_id &spec : mon.species ) {
-            if( !spec.is_valid() ) {
-                debugmsg( "monster %s has invalid species %s", mon.id.c_str(), spec.c_str() );
-            }
-        }
-        if( !mon.death_drops.is_empty() && !item_group::group_is_defined( mon.death_drops ) ) {
-            debugmsg( "monster %s has unknown death drop item group: %s", mon.id.c_str(),
-                      mon.death_drops.c_str() );
-        }
-        for( const auto &m : mon.mat ) {
-            if( m.first.str() == "null" || !m.first.is_valid() ) {
-                debugmsg( "monster %s has unknown material: %s", mon.id.c_str(), m.first.c_str() );
-            }
-        }
-        if( !mon.revert_to_itype.is_empty() && !item::type_is_defined( mon.revert_to_itype ) ) {
-            debugmsg( "monster %s has unknown revert_to_itype: %s", mon.id.c_str(),
-                      mon.revert_to_itype.c_str() );
-        }
-        if( !mon.broken_itype.is_empty() && !item::type_is_defined( mon.broken_itype ) ) {
-            debugmsg( "monster %s has unknown broken_itype: %s", mon.id.c_str(),
-                      mon.broken_itype.c_str() );
-        }
-        if( !mon.zombify_into.is_empty() && !mon.zombify_into.is_valid() ) {
-            debugmsg( "monster %s has unknown zombify_into: %s", mon.id.c_str(),
-                      mon.zombify_into.c_str() );
-        }
-        if( !mon.fungalize_into.is_empty() && !mon.fungalize_into.is_valid() ) {
-            debugmsg( "monster %s has unknown fungalize_into: %s", mon.id.c_str(),
-                      mon.fungalize_into.c_str() );
-        }
+        check_monster_items_and_harvest( mon );
         if( !mon.picture_id.is_empty() && !mon.picture_id.is_valid() ) {
             debugmsg( "monster %s has unknown ascii_picture: %s", mon.id.c_str(),
                       mon.picture_id.c_str() );
         }
-        if( !mon.mech_weapon.is_empty() && !item::type_is_defined( mon.mech_weapon ) ) {
-            debugmsg( "monster %s has unknown mech_weapon: %s", mon.id.c_str(),
-                      mon.mech_weapon.c_str() );
-        }
-        if( !mon.mech_battery.is_empty() && !item::type_is_defined( mon.mech_battery ) ) {
-            debugmsg( "monster %s has unknown mech_battery: %s", mon.id.c_str(),
-                      mon.mech_battery.c_str() );
-        }
-        if( !mon.mount_items.tied.is_empty() && !item::type_is_defined( mon.mount_items.tied ) ) {
-            debugmsg( "monster %s has unknown mount_items.tied: %s", mon.id.c_str(),
-                      mon.mount_items.tied.c_str() );
-        }
-        if( !mon.mount_items.tack.is_empty() && !item::type_is_defined( mon.mount_items.tack ) ) {
-            debugmsg( "monster %s has unknown mount_items.tack: %s", mon.id.c_str(),
-                      mon.mount_items.tack.c_str() );
-        }
-        if( !mon.mount_items.armor.is_empty() && !item::type_is_defined( mon.mount_items.armor ) ) {
-            debugmsg( "monster %s has unknown mount_items.armor: %s", mon.id.c_str(),
-                      mon.mount_items.armor.c_str() );
-        }
-        if( !mon.mount_items.storage.is_empty() && !item::type_is_defined( mon.mount_items.storage ) ) {
-            debugmsg( "monster %s has unknown mount_items.storage: %s", mon.id.c_str(),
-                      mon.mount_items.storage.c_str() );
-        }
-        if( !mon.harvest.is_valid() ) {
-            debugmsg( "monster %s has invalid harvest_entry: %s", mon.id.c_str(), mon.harvest.c_str() );
-        }
-        if( !mon.dissect.is_empty() && !mon.dissect.is_valid() ) {
-            debugmsg( "monster %s has invalid dissection harvest_entry: %s", mon.id.c_str(),
-                      mon.dissect.c_str() );
-        }
-        if( mon.has_flag( mon_flag_WATER_CAMOUFLAGE ) && !monster( mon.id ).can_submerge() ) {
-            debugmsg( "monster %s has WATER_CAMOUFLAGE but cannot submerge", mon.id.c_str() );
-        }
-        for( const scenttype_id &s_id : mon.scents_tracked ) {
-            if( !s_id.is_empty() && !s_id.is_valid() ) {
-                debugmsg( "monster %s has unknown scents_tracked %s", mon.id.c_str(), s_id.c_str() );
-            }
-        }
-        for( const scenttype_id &s_id : mon.scents_ignored ) {
-            if( !s_id.is_empty() && !s_id.is_valid() ) {
-                debugmsg( "monster %s has unknown scents_ignored %s", mon.id.c_str(), s_id.c_str() );
-            }
-        }
-        for( const std::pair<const itype_id, int> &s : mon.starting_ammo ) {
-            if( !item::type_is_defined( s.first ) ) {
-                debugmsg( "starting ammo %s of monster %s is unknown", s.first.c_str(), mon.id.c_str() );
-            }
-        }
-        for( const mon_effect_data &e : mon.atk_effs ) {
-            if( !e.id.is_valid() ) {
-                debugmsg( "attack effect %s of monster %s is unknown", e.id.c_str(), mon.id.c_str() );
-            }
-        }
-
-        for( const std::pair<const emit_id, time_duration> &e : mon.emit_fields ) {
-            const emit_id emid = e.first;
-            if( !emid.is_valid() ) {
-                debugmsg( "monster %s has invalid emit source %s", mon.id.c_str(), emid.c_str() );
-            }
-        }
-
-        if( mon.upgrades ) {
-            if( mon.half_life < 0 && mon.age_grow < 0 ) {
-                debugmsg( "half_life %d and age_grow %d (<0) of monster %s is invalid",
-                          mon.half_life, mon.age_grow, mon.id.c_str() );
-            }
-            if( !mon.upgrade_into && !mon.upgrade_group ) {
-                debugmsg( "no into nor into_group defined for monster %s", mon.id.c_str() );
-            }
-            if( mon.upgrade_into && mon.upgrade_group ) {
-                debugmsg( "both into and into_group defined for monster %s", mon.id.c_str() );
-            }
-            if( !mon.upgrade_into.is_valid() ) {
-                debugmsg( "upgrade_into %s of monster %s is not a valid monster id",
-                          mon.upgrade_into.c_str(), mon.id.c_str() );
-            }
-            if( !mon.upgrade_group.is_valid() ) {
-                debugmsg( "upgrade_group %s of monster %s is not a valid monster group id",
-                          mon.upgrade_group.c_str(), mon.id.c_str() );
-            }
-        }
-
-        if( mon.reproduces ) {
-
-            if( !mon.baby_timer || *mon.baby_timer <= 0_seconds ) {
-                debugmsg( "Time between reproductions (%d) is invalid for %s",
-                          mon.baby_timer ? to_turns<int>( *mon.baby_timer ) : -1, mon.id.c_str() );
-            }
-            if( mon.baby_count < 1 ) {
-                debugmsg( "Number of children (%d) is invalid for %s",
-                          mon.baby_count, mon.id.c_str() );
-            }
-
-            bool baby_monster = mon.baby_type.baby_monster != mtype_id::NULL_ID(); // if null then false
-            bool baby_monster_group = mon.baby_type.baby_monster_group != mongroup_id::NULL_ID();
-            bool baby_egg = mon.baby_type.baby_egg != itype_id::NULL_ID();
-            bool baby_egg_group = mon.baby_type.baby_egg_group != item_group_id::NULL_ID();
-            if( !baby_monster && !baby_monster_group && !baby_egg && !baby_egg_group ) {
-                debugmsg( "No baby_monster, baby_monster_group, baby_egg or baby_egg_group defined for monster %s",
-                          mon.id.c_str() );
-            }
-            if( !mon.baby_type.baby_monster.is_valid() ) {
-                debugmsg( "baby_monster %s of monster %s is not a valid monster id",
-                          mon.baby_type.baby_monster.c_str(), mon.id.c_str() );
-            }
-            if( !mon.baby_type.baby_monster_group.is_valid() ) {
-                debugmsg( "baby_monster_group %s of monster %s is not a valid monster group id",
-                          mon.baby_type.baby_monster.c_str(), mon.id.c_str() );
-            }
-            if( !item::type_is_defined( mon.baby_type.baby_egg ) ) {
-                debugmsg( "item_id %s of monster %s is not a valid item id",
-                          mon.baby_type.baby_egg.c_str(), mon.id.c_str() );
-            }
-            if( !item_group::group_is_defined( mon.baby_type.baby_egg_group ) && baby_egg_group ) {
-                debugmsg( "item_group_id %s of monster %s is not a valid itemgroup id",
-                          mon.baby_type.baby_egg_group.c_str(), mon.id.c_str() );
-            }
-        }
-
-        if( mon.biosignatures ) {
-            if( !mon.biosig_timer || *mon.biosig_timer <= 0_seconds ) {
-                debugmsg( "Time between biosignature drops (%d) is invalid for %s",
-                          mon.biosig_timer ? to_turns<int>( *mon.biosig_timer ) : -1, mon.id.c_str() );
-            }
-            if( mon.biosig_item.is_null() ) {
-                debugmsg( "No biosignature drop defined for monster %s", mon.id.c_str() );
-            }
-            if( !item::type_is_defined( mon.biosig_item ) ) {
-                debugmsg( "item_id %s of monster %s is not a valid item id",
-                          mon.biosig_item.c_str(), mon.id.c_str() );
-            }
-        }
-
-        for( const std::pair<const damage_type_id, float> &dt : mon.armor.resist_vals ) {
-            if( !dt.first.is_valid() ) {
-                debugmsg( "Invalid armor type \"%s\" for monster %s", dt.first.c_str(), mon.id.c_str() );
-            }
-        }
-
-        for( const std::pair<const std::string, mtype_special_attack> &spatk : mon.special_attacks ) {
-            spatk.second->validate_damage_types( mon.id );
-        }
-
-        mon.weakpoints.check();
+        check_monster_equipment_and_effects( mon );
+        check_monster_lifecycle_and_combat( mon );
     }
 }
 

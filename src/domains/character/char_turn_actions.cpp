@@ -183,144 +183,84 @@ void ccb::domains::character::action_taken( Character &char_self )
     char_self.body_state().nv_cached = false;
 }
 
-void Character::process_turn()
+namespace
 {
-    map &here = get_map();
-    // Has to happen before reset_stats
-    ccb::domains::character::clear_miss_reasons( *this );
-    ccb::domains::character::migrate_items_to_storage( *this,  false );
 
-    for( bionic &i : *body_state_.my_bionics ) {
-        if( i.incapacitated_time > 0_turns ) {
-            i.incapacitated_time -= 1_turns;
-            if( i.incapacitated_time == 0_turns ) {
-                add_msg_if_player( m_bad, _( "Your %s bionic comes back online." ), i.info().name );
-            }
-        }
-    }
-
-    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
-        ccb::domains::character::mutation_reflex_trigger( *this,  mut );
-    }
-
-    //Creature::process_turn() cannot be used directly here because Character::speed has not yet been calculated
-    Creature::process_turn_no_moves();
-
-    // If we're actively handling something we can't just drop it on the ground
-    // in the middle of handling it
-    if( mind_.activity.targets.empty() && mind_.activity.do_drop_invalid_inventory() ) {
-        ccb::domains::character::drop_invalid_inventory( *this );
-    }
-    if( inventory_.leak_level_dirty ) {
-        ccb::domains::character::calculate_leak_level( *this );
-    }
-    ccb::domains::character::process_items( *this,  &here );
-    ccb::domains::character::leak_items( *this );
-    // Didn't just pick something up
-    inventory_.last_item = itype_id::NULL_ID();
-
-    ccb::domains::character::cache_visit_items_with( *this,  "is_relic", &item::is_relic, [this]( item_location & it ) {
-        ccb::domains::items::process_relic( *(it),  this, pos_bub() );
-    } );
-
-    ccb::domains::character::suffer( *this );
-    recalc_speed_bonus();
-    //
-    if( !has_effect( effect_ridden ) ) {
-        moves += get_speed();
-    }
+void update_character_scent_turn( Character &guy )
+{
     // NPCs currently don't make any use of their scent, pointless to calculate it
     // TODO: make use of NPC scent.
-    if( capabilities().requires_prompts ) {
-        if( !has_effect( effect_masked_scent ) ) {
-            ccb::domains::character::restore_scent( *this );
-        }
-        const int mask_intensity = get_effect_int( effect_masked_scent );
+    if( !guy.capabilities().requires_prompts ) {
+        return;
+    }
+    if( !guy.has_effect( effect_masked_scent ) ) {
+        ccb::domains::character::restore_scent( guy );
+    }
+    const int mask_intensity = guy.get_effect_int( effect_masked_scent );
 
-        // Set our scent towards the norm
-        int norm_scent = 500;
-        int temp_norm_scent = INT_MIN;
-        bool found_intensity = false;
-        for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
-            const std::optional<int> &scent_intensity = mut->scent_intensity;
-            if( scent_intensity ) {
-                found_intensity = true;
-                temp_norm_scent = std::max( temp_norm_scent, *scent_intensity );
-            }
-        }
-        if( found_intensity ) {
-            norm_scent = temp_norm_scent;
-        }
-
-        norm_scent = enchantment_cache->modify_value( enchant_vals::mod::SCENT_MASK, norm_scent );
-        //mask from scent altering items;
-        norm_scent += mask_intensity;
-
-        // Scent increases fast at first, and slows down as it approaches normal levels.
-        // Estimate it will take about norm_scent * 2 turns to go from 0 - norm_scent / 2
-        // Without smelly trait this is about 1.5 hrs. Slows down significantly after that.
-        if( body_state_.scent < rng( 0, norm_scent ) ) {
-            body_state_.scent++;
-        }
-
-        // Unusually high scent decreases steadily until it reaches normal levels.
-        if( body_state_.scent > norm_scent ) {
-            body_state_.scent--;
+    // Set our scent towards the norm
+    int norm_scent = 500;
+    int temp_norm_scent = INT_MIN;
+    bool found_intensity = false;
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( guy ) ) {
+        const std::optional<int> &scent_intensity = mut->scent_intensity;
+        if( scent_intensity ) {
+            found_intensity = true;
+            temp_norm_scent = std::max( temp_norm_scent, *scent_intensity );
         }
     }
-
-    update_wounds( 1_turns );
-
-    // We can dodge again! Assuming we can actually move...
-    if( in_sleep_state() ) {
-        body_state_.blocks_left = 0;
-        ccb::domains::character::set_dodges_left( *this,  0 );
-        ccb::domains::character::set_free_dodges_left( *this,  0 );
-    } else if( moves > 0 ) {
-        body_state_.blocks_left = get_num_blocks();
-        ccb::domains::character::set_dodges_left( *this,  get_num_dodges() );
-        ccb::domains::character::set_free_dodges_left( *this,  get_num_free_dodges() );
+    if( found_intensity ) {
+        norm_scent = temp_norm_scent;
     }
 
-    // auto-learning. This is here because skill-increases happens all over the place:
-    // SkillLevel::readBook (has no connection to the skill or the player),
-    // player::read, player::practice, ...
-    // Check for spontaneous discovery of martial art styles
-    for( auto &style : autolearn_martialart_types() ) {
-        const matype_id &ma( style );
+    norm_scent = guy.enchantment_cache->modify_value( enchant_vals::mod::SCENT_MASK, norm_scent );
+    //mask from scent altering items;
+    norm_scent += mask_intensity;
 
-        if( !progression_.martial_arts_data->has_martialart( ma ) && ccb::domains::character::can_autolearn( *this,  ma ) ) {
-            progression_.martial_arts_data->add_martialart( ma );
-            add_msg_if_player( m_info, _( "You have learned a new style: %s!" ), ma.obj().name );
-        }
+    // Scent increases fast at first, and slows down as it approaches normal levels.
+    // Estimate it will take about norm_scent * 2 turns to go from 0 - norm_scent / 2
+    // Without smelly trait this is about 1.5 hrs. Slows down significantly after that.
+    if( guy.body_state().scent < rng( 0, norm_scent ) ) {
+        guy.body_state().scent++;
     }
 
+    // Unusually high scent decreases steadily until it reaches normal levels.
+    if( guy.body_state().scent > norm_scent ) {
+        guy.body_state().scent--;
+    }
+}
+
+void update_nomad_overmap_time( Character &guy )
+{
     // Update time spent conscious in this overmap tile for the Nomad traits.
-    if( capabilities().requires_prompts && ( has_trait( trait_NOMAD ) || has_trait( trait_NOMAD2 ) ||
-                       has_trait( trait_NOMAD3 ) ) &&
-        !has_effect( effect_sleep ) && !has_effect( effect_narcosis ) ) {
-        const tripoint_abs_omt ompos = pos_abs_omt();
+    if( guy.capabilities().requires_prompts &&
+        ( guy.has_trait( trait_NOMAD ) || guy.has_trait( trait_NOMAD2 ) ||
+          guy.has_trait( trait_NOMAD3 ) ) &&
+        !guy.has_effect( effect_sleep ) && !guy.has_effect( effect_narcosis ) ) {
+        const tripoint_abs_omt ompos = guy.pos_abs_omt();
         const point_abs_omt pos = ompos.xy();
-        if( progression_.overmap_time.find( pos ) == progression_.overmap_time.end() ) {
-            progression_.overmap_time[pos] = 1_turns;
+        auto &overmap_time = guy.progression().overmap_time;
+        if( overmap_time.find( pos ) == overmap_time.end() ) {
+            overmap_time[pos] = 1_turns;
         } else {
-            progression_.overmap_time[pos] += 1_turns;
+            overmap_time[pos] += 1_turns;
         }
     }
     // Decay time spent in other overmap tiles.
-    if( capabilities().requires_prompts && calendar::once_every( 1_hours ) ) {
-        const tripoint_abs_omt ompos = pos_abs_omt();
+    if( guy.capabilities().requires_prompts && calendar::once_every( 1_hours ) ) {
+        const tripoint_abs_omt ompos = guy.pos_abs_omt();
         const time_point now = calendar::turn;
         time_duration decay_time = 0_days;
-        if( has_trait( trait_NOMAD ) ) {
+        if( guy.has_trait( trait_NOMAD ) ) {
             decay_time = 7_days;
-        } else if( has_trait( trait_NOMAD2 ) ) {
+        } else if( guy.has_trait( trait_NOMAD2 ) ) {
             decay_time = 14_days;
-        } else if( has_trait( trait_NOMAD3 ) ) {
+        } else if( guy.has_trait( trait_NOMAD3 ) ) {
             decay_time = 28_days;
         }
-        auto it = progression_.overmap_time.begin();
-        while( it != progression_.overmap_time.end() ) {
+        auto &overmap_time = guy.progression().overmap_time;
+        auto it = overmap_time.begin();
+        while( it != overmap_time.end() ) {
             if( it->first == ompos.xy() ) {
                 ++it;
                 continue;
@@ -337,7 +277,7 @@ void Character::process_turn()
                 const time_duration updated_value = it->second - decay_amount;
                 if( updated_value <= 0_turns ) {
                     // We can stop tracking this tile if there's no longer any time recorded there.
-                    it = progression_.overmap_time.erase( it );
+                    it = overmap_time.erase( it );
                     continue;
                 } else {
                     it->second = updated_value;
@@ -346,6 +286,85 @@ void Character::process_turn()
             ++it;
         }
     }
+}
+
+} // namespace
+
+void Character::process_turn()
+{
+    map &here = get_map();
+    // Has to happen before reset_stats
+    ccb::domains::character::clear_miss_reasons( *this );
+    ccb::domains::character::migrate_items_to_storage( *this, false );
+
+    for( bionic &i : *body_state_.my_bionics ) {
+        if( i.incapacitated_time > 0_turns ) {
+            i.incapacitated_time -= 1_turns;
+            if( i.incapacitated_time == 0_turns ) {
+                add_msg_if_player( m_bad, _( "Your %s bionic comes back online." ), i.info().name );
+            }
+        }
+    }
+
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
+        ccb::domains::character::mutation_reflex_trigger( *this, mut );
+    }
+
+    //Creature::process_turn() cannot be used directly here because Character::speed has not yet been calculated
+    Creature::process_turn_no_moves();
+
+    // If we're actively handling something we can't just drop it on the ground
+    // in the middle of handling it
+    if( mind_.activity.targets.empty() && mind_.activity.do_drop_invalid_inventory() ) {
+        ccb::domains::character::drop_invalid_inventory( *this );
+    }
+    if( inventory_.leak_level_dirty ) {
+        ccb::domains::character::calculate_leak_level( *this );
+    }
+    ccb::domains::character::process_items( *this, &here );
+    ccb::domains::character::leak_items( *this );
+    // Didn't just pick something up
+    inventory_.last_item = itype_id::NULL_ID();
+
+    ccb::domains::character::cache_visit_items_with( *this, "is_relic", &item::is_relic, [this]( item_location & it ) {
+        ccb::domains::items::process_relic( *( it ), this, pos_bub() );
+    } );
+
+    ccb::domains::character::suffer( *this );
+    recalc_speed_bonus();
+    //
+    if( !has_effect( effect_ridden ) ) {
+        moves += get_speed();
+    }
+    update_character_scent_turn( *this );
+    update_wounds( 1_turns );
+
+    // We can dodge again! Assuming we can actually move...
+    if( in_sleep_state() ) {
+        body_state_.blocks_left = 0;
+        ccb::domains::character::set_dodges_left( *this, 0 );
+        ccb::domains::character::set_free_dodges_left( *this, 0 );
+    } else if( moves > 0 ) {
+        body_state_.blocks_left = get_num_blocks();
+        ccb::domains::character::set_dodges_left( *this, get_num_dodges() );
+        ccb::domains::character::set_free_dodges_left( *this, get_num_free_dodges() );
+    }
+
+    // auto-learning. This is here because skill-increases happens all over the place:
+    // SkillLevel::readBook (has no connection to the skill or the player),
+    // player::read, player::practice, ...
+    // Check for spontaneous discovery of martial art styles
+    for( auto &style : autolearn_martialart_types() ) {
+        const matype_id &ma( style );
+
+        if( !progression_.martial_arts_data->has_martialart( ma ) &&
+            ccb::domains::character::can_autolearn( *this, ma ) ) {
+            progression_.martial_arts_data->add_martialart( ma );
+            add_msg_if_player( m_info, _( "You have learned a new style: %s!" ), ma.obj().name );
+        }
+    }
+
+    update_nomad_overmap_time( *this );
     ccb::domains::character::process_turn_tasks( *this );
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     ccb::sim::scripting::domain_script_port().runtime_process_character_recurring( *this );

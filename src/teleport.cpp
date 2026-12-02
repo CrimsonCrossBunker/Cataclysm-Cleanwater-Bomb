@@ -184,6 +184,147 @@ bool teleport::teleport_creature( Creature &critter, int min_distance, int max_d
     return teleport_to_point( critter, new_pos, safe, add_teleglow );
 }
 
+namespace
+{
+
+void apply_teleport_collision_damage( Creature &target, map &here )
+{
+    std::vector<bodypart_id> target_bdpts = target.get_all_body_parts(
+            get_body_part_flags::only_main );
+    for( const bodypart_id &bp_id : target_bdpts ) {
+        const float damage_to_deal =
+            static_cast<float>( target.get_part_hp_max( bp_id ) ) / static_cast<float>( rng( 6, 12 ) );
+        target.apply_damage( nullptr, bp_id, damage_to_deal );
+    }
+    target.check_dead_state( &here );
+}
+
+bool resolve_solid_teleport_target( Creature &critter, Character *p, map &here, map *dest,
+                                    tripoint_bub_ms &dest_target, bool c_is_u, bool safe,
+                                    bool display_message, bool force, bool force_safe )
+{
+    if( !dest->impassable( dest_target ) ) {
+        return true;
+    }
+    if( force || force_safe ) {
+        std::vector<tripoint_bub_ms> nearest_points = closest_points_first( dest_target, 5 );
+        nearest_points.erase( nearest_points.begin() );
+        for( const tripoint_bub_ms &pt : nearest_points ) {
+            if( dest->passable_through( pt ) ) {
+                dest_target = pt;
+                break;
+            }
+        }
+        return true;
+    }
+    if( safe ) {
+        if( c_is_u && display_message ) {
+            add_msg( m_bad, _( "You cannot teleport safely." ) );
+        }
+        return false;
+    }
+    critter.apply_damage( nullptr, bodypart_id( "torso" ), 9999 );
+    if( c_is_u ) {
+        get_event_bus().send<event_type::teleports_into_wall>( p->getID(),
+                ccb::domains::maps::obstacle_name( *( dest ), dest_target ) );
+        if( display_message ) {
+            add_msg( m_bad, _( "You die after teleporting into a solid." ) );
+        }
+    }
+    critter.check_dead_state( &here );
+    return true;
+}
+
+bool resolve_force_safe_collision( Character *p, map &here, const map *dest,
+                                   tripoint_abs_ms &abs_ms, tripoint_bub_ms &target,
+                                   bool c_is_u, bool display_message )
+{
+    if( get_creature_tracker().creature_at<Creature>( abs_ms ) == nullptr ) {
+        return true;
+    }
+    std::vector<tripoint_abs_ms> nearest_points = closest_points_first( abs_ms, 5 );
+    nearest_points.erase( nearest_points.begin() );
+    for( const tripoint_abs_ms &pt : nearest_points ) {
+        if( ( !dest->inbounds( here.get_bub( pt ) ) || dest->passable_through( here.get_bub( pt ) ) ) &&
+            get_creature_tracker().creature_at<Creature>( pt ) == nullptr ) {
+            abs_ms = pt;
+            target = here.get_bub( pt );
+            return true;
+        }
+    }
+    if( c_is_u && display_message ) {
+        add_msg( m_bad, _( "You cannot teleport safely." ) );
+    } else if( !c_is_u && p != nullptr ) {
+        add_msg( m_bad, _( "%s flickers but remains exactly where they are." ), p->get_name() );
+    }
+    return false;
+}
+
+bool resolve_telefrag_collisions( Creature &critter, Character *p, map &here,
+                                  const tripoint_abs_ms &abs_ms, const tripoint_bub_ms &target,
+                                  bool c_is_u, bool safe, bool display_message, bool force,
+                                  bool &collision, int &collision_angle )
+{
+    int tfrag_attempts = 5;
+    while( Creature *const poor_soul = get_creature_tracker().creature_at<Creature>( abs_ms ) ) {
+        // Fail if we run out of telefrag attempts
+        if( tfrag_attempts-- < 1 ) {
+            if( p && display_message ) {
+                p->add_msg_player_or_npc( m_warning, _( "You flicker." ), _( "<npcname> flickers." ) );
+            } else if( get_player_view().sees( here, critter ) && display_message ) {
+                add_msg( _( "%1$s flickers." ), critter.disp_name() );
+            }
+            return false;
+        }
+        // If the thing that was going to be teleported into has a dimensional anchor, abort.
+        if( Character *poor_char = poor_soul->as_character(); poor_char != nullptr &&
+            ( poor_char->worn_with_flag( json_flag_DIMENSIONAL_ANCHOR ) ||
+              poor_char->has_effect_with_flag( json_flag_DIMENSIONAL_ANCHOR ) ) ) {
+            poor_char->add_msg_if_player( m_warning, _( "You feel disjointed." ) );
+            return false;
+        }
+        if( force ) {
+            poor_soul->apply_damage( nullptr, bodypart_id( "torso" ), 9999 );
+            poor_soul->check_dead_state( &here );
+        } else if( safe ) {
+            if( c_is_u && display_message ) {
+                add_msg( m_bad, _( "You cannot teleport safely." ) );
+            }
+            return false;
+        } else if( !collision ) {
+            const bool poor_soul_is_u = poor_soul->capabilities().requires_prompts;
+            if( poor_soul_is_u && display_message ) {
+                add_msg( m_bad, _( "You're blasted with strange energy!" ) );
+            }
+            if( p ) {
+                if( display_message ) {
+                    p->add_msg_player_or_npc( m_warning,
+                                              _( "You collide with %s mid teleport, and you are both knocked away by a violent explosion of energy." ),
+                                              _( "<npcname> collides with %s mid teleport, and they are both knocked away by a violent explosion of energy." ),
+                                              poor_soul->disp_name() );
+                }
+            } else {
+                if( get_player_view().sees( here, *poor_soul ) && display_message ) {
+                    add_msg( m_warning,
+                             _( "%1$s collides with %2$s mid teleport, and they are both knocked away by a violent explosion of energy!" ),
+                             critter.disp_name(), poor_soul->disp_name() );
+                }
+                collision = true;
+                collision_angle = rng( 0, 360 );
+                g->fling_creature( poor_soul, units::from_degrees( collision_angle - 180 ), 40, false, true );
+                explosion_handler::explosion( &critter, target, 10 );
+                for( const effect &grab : poor_soul->get_effects_with_flag( json_flag_GRAB ) ) {
+                    poor_soul->remove_effect( grab.get_id() );
+                }
+                apply_teleport_collision_damage( *poor_soul, here );
+            }
+        }
+    }
+    return true;
+}
+
+} // namespace
+
 bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, bool safe,
                                   bool add_teleglow, bool display_message, bool force, bool force_safe )
 {
@@ -199,7 +340,7 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
                   abs_ms.to_string() );
         return false;
     }
-    //The teleportee is dimensionally anchored so nothing happens
+    // The teleportee is dimensionally anchored so nothing happens
     if( !force && !force_safe && p && ( p->worn_with_flag( json_flag_DIMENSIONAL_ANCHOR ) ||
                                         p->has_effect_with_flag( json_flag_DIMENSIONAL_ANCHOR ) ||
                                         p->has_effect_with_flag( json_flag_TELEPORT_LOCK ) ) ) {
@@ -209,13 +350,11 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
         return false;
     }
     if( p && p->body_state().in_vehicle ) {
-        ccb::domains::maps::unboard_vehicle( here,  p->pos_bub() );
+        ccb::domains::maps::unboard_vehicle( here, p->pos_bub() );
     }
     map tm;
     map *dest = &here;
     tripoint_bub_ms dest_target = target;
-    // Track whether we reloaded the map for the avatar so we can restore it
-    // if the teleport fails (otherwise pos_bub() goes out of bounds).
     bool map_reloaded_for_avatar = false;
     tripoint_abs_omt original_omt;
     if( !here.inbounds( target ) ) {
@@ -237,169 +376,31 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
         }
     };
 
-    //handles teleporting into solids.
-    if( dest->impassable( dest_target ) ) {
-        if( force || force_safe ) {
-            std::vector<tripoint_bub_ms> nearest_points = closest_points_first( dest_target, 5 );
-            nearest_points.erase( nearest_points.begin() );
-            //TODO: Swap for this once #75961 merges
-            //std::vector<tripoint_bub_ms> nearest_points = closest_points_first( dest_target, 1, 5 );
-            for( tripoint_bub_ms p : nearest_points ) {
-                if( dest->passable_through( p ) ) {
-                    dest_target = p;
-                    break;
-                }
-            }
-
-        } else {
-            if( safe ) {
-                if( c_is_u && display_message ) {
-                    add_msg( m_bad, _( "You cannot teleport safely." ) );
-                }
-                restore_map_on_failure();
-                return false;
-            }
-            critter.apply_damage( nullptr, bodypart_id( "torso" ), 9999 );
-            if( c_is_u ) {
-                get_event_bus().send<event_type::teleports_into_wall>( p->getID(),
-                        ccb::domains::maps::obstacle_name( *(dest),  dest_target ) );
-                if( display_message ) {
-                    add_msg( m_bad, _( "You die after teleporting into a solid." ) );
-                }
-            }
-            critter.check_dead_state( &here );
-        }
+    if( !resolve_solid_teleport_target( critter, p, here, dest, dest_target, c_is_u, safe,
+                                        display_message, force, force_safe ) ) {
+        restore_map_on_failure();
+        return false;
     }
-    //update pos
+
     abs_ms = dest->get_abs( dest_target );
     target = here.get_bub( abs_ms );
-    //handles telefragging other creatures
-    int tfrag_attempts = 5;
     bool collision = false;
     int collision_angle = 0;
 
-    if( force_safe ) {
-        // creature_at<Creature> doesn't seem to function for NPCs when teleporting far distances.
-        if( get_creature_tracker().creature_at<Creature>( abs_ms ) != nullptr ) {
-            bool found_new_spot = false;
-            std::vector<tripoint_abs_ms> nearest_points = closest_points_first( abs_ms, 5 );
-            nearest_points.erase( nearest_points.begin() );
-            //TODO: Swap for this once #75961 merges
-            //std::vector<tripoint_abs_ms> nearest_points = closest_points_first( abs_ms, 1, 5 );
+    const bool creatures_ok = force_safe ?
+                              resolve_force_safe_collision( p, here, dest, abs_ms, target, c_is_u, display_message ) :
+                              resolve_telefrag_collisions( critter, p, here, abs_ms, target, c_is_u, safe,
+                                      display_message, force, collision, collision_angle );
+    if( !creatures_ok ) {
+        restore_map_on_failure();
+        return false;
+    }
 
-            // get nearest safe point and teleport there instead
-            for( tripoint_abs_ms p : nearest_points ) {
-                // If point is not inbounds, ignore if spot is passible or not.  Creatures in impassable terrain will be automatically teleported out in their turn.
-                // some way of validating terrain passability out of bounds would be superior, however.
-                if( ( !dest->inbounds( here.get_bub( p ) ) || dest->passable_through( here.get_bub( p ) ) ) &&
-                    get_creature_tracker().creature_at<Creature>( p ) == nullptr ) {
-                    found_new_spot = true;
-                    abs_ms = p;
-                    target = here.get_bub( p );
-                    break;
-                }
-            }
-            if( !found_new_spot ) {
-                if( c_is_u && display_message ) {
-                    add_msg( m_bad, _( "You cannot teleport safely." ) );
-                } else if( !c_is_u && p != nullptr ) {
-                    add_msg( m_bad, _( "%s flickers but remains exactly where they are." ), p->get_name() );
-                }
-                restore_map_on_failure();
-                return false;
-            }
-        }
-    } else {
-        while( Creature *const poor_soul = get_creature_tracker().creature_at<Creature>( abs_ms ) ) {
-            //Fail if we run out of telefrag attempts
-            if( tfrag_attempts-- < 1 ) {
-                if( p && display_message ) {
-                    p->add_msg_player_or_npc( m_warning, _( "You flicker." ), _( "<npcname> flickers." ) );
-                } else if( get_player_view().sees( here, critter ) && display_message ) {
-                    add_msg( _( "%1$s flickers." ), critter.disp_name() );
-                }
-                restore_map_on_failure();
-                return false;
-            }
-            //if the thing that was going to be teleported into has a dimensional anchor, break out early and don't teleport.
-            if( Character *poor_char = poor_soul->as_character(); poor_char != nullptr &&
-                ( poor_char->worn_with_flag( json_flag_DIMENSIONAL_ANCHOR ) ||
-                  poor_char->has_effect_with_flag( json_flag_DIMENSIONAL_ANCHOR ) ) ) {
-                poor_char->add_msg_if_player( m_warning, _( "You feel disjointed." ) );
-                restore_map_on_failure();
-                return false;
-            }
-            if( force ) {
-                //this should only happen through debug menu, so this won't affect the player.
-                poor_soul->apply_damage( nullptr, bodypart_id( "torso" ), 9999 );
-                poor_soul->check_dead_state( &here );
-            } else if( safe ) {
-                if( c_is_u && display_message ) {
-                    add_msg( m_bad, _( "You cannot teleport safely." ) );
-                }
-                restore_map_on_failure();
-                return false;
-            } else if( !collision ) {
-                //we passed all the conditions needed for a teleport accident, so handle messages for teleport accidents here
-                const bool poor_soul_is_u = poor_soul->capabilities().requires_prompts;
-                if( poor_soul_is_u && display_message ) {
-                    add_msg( m_bad, _( "You're blasted with strange energy!" ) );
-                }
-                if( p ) {
-                    if( display_message ) {
-                        p->add_msg_player_or_npc( m_warning,
-                                                  _( "You collide with %s mid teleport, and you are both knocked away by a violent explosion of energy." ),
-                                                  _( "<npcname> collides with %s mid teleport, and they are both knocked away by a violent explosion of energy." ),
-                                                  poor_soul->disp_name() );
-                    }
-                } else {
-                    if( get_player_view().sees( here, *poor_soul ) ) {
-                        if( display_message ) {
-                            add_msg( m_warning,
-                                     _( "%1$s collides with %2$s mid teleport, and they are both knocked away by a violent explosion of energy!" ),
-                                     critter.disp_name(), poor_soul->disp_name() );
-                        }
-                    }
-                    //once collision this if block shouldn't run so everything here should only happen once
-                    collision = true;
-                    //determine a random angle to throw the thing it teleported into, then fling it.
-                    collision_angle = rng( 0, 360 );
-                    g->fling_creature( poor_soul, units::from_degrees( collision_angle - 180 ), 40, false, true );
-                    //spawn a mostly cosmetic explosion for flair.
-                    explosion_handler::explosion( &critter, target, 10 );
-                    //if it was grabbed, it isn't anymore.
-                    for( const effect &grab : poor_soul->get_effects_with_flag( json_flag_GRAB ) ) {
-                        poor_soul->remove_effect( grab.get_id() );
-                    }
-                    //apply a bunch of damage to it
-                    std::vector<bodypart_id> target_bdpts = poor_soul->get_all_body_parts(
-                            get_body_part_flags::only_main );
-                    for( const bodypart_id &bp_id : target_bdpts ) {
-                        const float damage_to_deal =
-                            static_cast<float>( poor_soul->get_part_hp_max( bp_id ) ) / static_cast<float>( rng( 6, 12 ) );
-                        poor_soul->apply_damage( nullptr, bp_id, damage_to_deal );
-                    }
-                    poor_soul->check_dead_state( &here );
-                }
-            }
-        }
-    }
     critter.move_to( abs_ms );
-    //there was a collision with a creature at some point, so handle that.
     if( collision ) {
-        //throw the thing that teleported in the opposite direction as the thing it teleported into.
         g->fling_creature( &critter, units::from_degrees( collision_angle - 180 ), 40, false, true );
-        //do a bunch of damage to it too.
-        std::vector<bodypart_id> target_bdpts = critter.get_all_body_parts(
-                get_body_part_flags::only_main );
-        for( const bodypart_id &bp_id : target_bdpts ) {
-            float damage_to_deal =
-                static_cast<float>( critter.get_part_hp_max( bp_id ) ) / static_cast<float>( rng( 6, 12 ) );
-            critter.apply_damage( nullptr, bp_id, damage_to_deal );
-        }
-        critter.check_dead_state( &here );
+        apply_teleport_collision_damage( critter, here );
     }
-    //player and npc exclusive teleporting effects
     if( p && add_teleglow ) {
         p->add_effect( effect_teleglow, 30_minutes );
     }

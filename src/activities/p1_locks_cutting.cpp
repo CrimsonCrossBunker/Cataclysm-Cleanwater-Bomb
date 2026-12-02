@@ -391,6 +391,96 @@ void lockpick_activity_actor::do_turn( player_activity &act, Character &who )
     }
 }
 
+namespace
+{
+
+struct lockpick_target_info {
+    int locked_part = -1;
+    ter_id new_ter_type;
+    furn_id new_furn_type;
+    std::string open_message = _( "The lock opens…" );
+};
+
+bool resolve_lockpick_target( map &here, Character &who, const tripoint_bub_ms &target,
+                              const ter_id &ter_type, const furn_id &furn_type,
+                              const optional_vpart_position &veh, lockpick_target_info &info )
+{
+    if( veh ) {
+        std::vector<vehicle_part *> parts_at_target = veh->vehicle().get_parts_at(
+                &here, target, "LOCKABLE_DOOR", part_status_flag::available );
+        if( !parts_at_target.empty() ) {
+            info.locked_part = ccb::domains::vehicles::interaction::next_part_to_unlock( veh->vehicle(),
+                               veh->vehicle().index_of_part( parts_at_target.front() ) );
+        }
+    }
+
+    if( here.has_furn( target ) ) {
+        if( furn_type->lockpick_result.is_null() ) {
+            who.add_msg_if_player( m_bad, _( "You can't open this lock." ) );
+            return false;
+        }
+        info.new_furn_type = furn_type->lockpick_result;
+        if( !furn_type->lockpick_message.empty() ) {
+            info.open_message = furn_type->lockpick_message.translated();
+        }
+    } else if( info.locked_part >= 0 ) {
+        // no-op.
+    } else {
+        if( ter_type->lockpick_result.is_null() ) {
+            who.add_msg_if_player( m_bad, _( "You can't open this lock." ) );
+            return false;
+        }
+        info.new_ter_type = ter_type->lockpick_result;
+        if( !ter_type->lockpick_message.empty() ) {
+            info.open_message = ter_type->lockpick_message.translated();
+        }
+    }
+    return true;
+}
+
+void resolve_lockpick_outcome( map &here, Character &who, const tripoint_bub_ms &target,
+                               const furn_id &furn_type, const optional_vpart_position &veh,
+                               const lockpick_target_info &info, item &it, bool perfect,
+                               int pick_roll, int lock_roll, int &xp_gain, bool &destroy )
+{
+    if( perfect || ( pick_roll >= lock_roll ) ) {
+        if( !perfect ) {
+            // Increase your XP if you successfully pick the lock, unless you were using a Perfect Lockpick.
+            xp_gain = xp_gain * 2;
+        }
+        if( here.has_furn( target ) ) {
+            here.furn_set( target, info.new_furn_type );
+        } else if( info.locked_part >= 0 ) {
+            ccb::domains::vehicles::interaction::unlock( veh->vehicle(), info.locked_part );
+        } else {
+            here.ter_set( target, info.new_ter_type );
+        }
+        sounds::sound( target, 5, sounds::sound_t::combat, _( "Click!" ),
+                       true, "tool", "lockpick_success" );
+        who.add_msg_if_player( m_good, info.open_message );
+    } else if( furn_type == furn_f_gunsafe_ml && lock_roll > ( 3 * pick_roll ) ) {
+        who.add_msg_if_player( m_bad, _( "Your clumsy attempt jams the lock!" ) );
+        here.furn_set( target, furn_f_gunsafe_mj );
+    } else if( lock_roll > ( 1.5 * pick_roll ) ) {
+        if( ccb::domains::items::inc_damage( it ) ) {
+            sounds::sound( target, 5, sounds::sound_t::combat, _( "Snap!" ),
+                           true, "tool", "lockpick_break" );
+            who.add_msg_if_player( m_bad,
+                                   _( "The lock stumps your efforts to pick it, and you destroy your tool." ) );
+            destroy = true;
+        } else {
+            sounds::sound( target, 5, sounds::sound_t::combat, _( "Crrk!" ),
+                           true, "tool", "lockpick_damage" );
+            who.add_msg_if_player( m_bad,
+                                   _( "The lock stumps your efforts to pick it, and you damage your tool." ) );
+        }
+    } else {
+        who.add_msg_if_player( m_bad, _( "The lock stumps your efforts to pick it." ) );
+    }
+}
+
+} // namespace
+
 void lockpick_activity_actor::finish( player_activity &act, Character &who )
 {
     if( !check_bionic( act, who ) ||
@@ -416,42 +506,9 @@ void lockpick_activity_actor::finish( player_activity &act, Character &who )
     const ter_id &ter_type = here.ter( target );
     const furn_id &furn_type = here.furn( target );
     optional_vpart_position const veh = here.veh_at( target );
-    int locked_part = -1;
-    ter_id new_ter_type;
-    furn_id new_furn_type;
-    std::string open_message = _( "The lock opens…" );
-
-    if( veh ) {
-        std::vector<vehicle_part *> parts_at_target = veh->vehicle().get_parts_at(
-                &here, target, "LOCKABLE_DOOR", part_status_flag::available );
-        if( !parts_at_target.empty() ) {
-            locked_part = ccb::domains::vehicles::interaction::next_part_to_unlock( veh->vehicle(), 
-                              veh->vehicle().index_of_part( parts_at_target.front() ) );
-        }
-    }
-
-    if( here.has_furn( target ) ) {
-        if( furn_type->lockpick_result.is_null() ) {
-            who.add_msg_if_player( m_bad, _( "You can't open this lock." ) );
-            return;
-        }
-
-        new_furn_type = furn_type->lockpick_result;
-        if( !furn_type->lockpick_message.empty() ) {
-            open_message = furn_type->lockpick_message.translated();
-        }
-    } else if( locked_part >= 0 ) {
-        // no-op.
-    } else {
-        if( ter_type->lockpick_result.is_null() ) {
-            who.add_msg_if_player( m_bad, _( "You can't open this lock." ) );
-            return;
-        }
-
-        new_ter_type = ter_type->lockpick_result;
-        if( !ter_type->lockpick_message.empty() ) {
-            open_message = ter_type->lockpick_message.translated();
-        }
+    lockpick_target_info info;
+    if( !resolve_lockpick_target( here, who, target, ter_type, furn_type, veh, info ) ) {
+        return;
     }
 
     bool perfect = it->has_flag( flag_PERFECT_LOCKPICK );
@@ -466,7 +523,8 @@ void lockpick_activity_actor::finish( player_activity &act, Character &who )
                                           who.get_int() ) / 9.0f;
 
     // Get a bonus from your lockpick quality if the quality is higher than 3, or a penalty if it is lower. For a bobby pin this puts you at -2, for a locksmith kit, +2.
-    const float tool_effect = ( ccb::domains::items::get_quality( *(it),  qual_LOCKPICK ) - 3 ) - ( it->damage() / 2000.0 );
+    const float tool_effect = ( ccb::domains::items::get_quality( *it, qual_LOCKPICK ) - 3 ) -
+                              ( it->damage() / 2000.0 );
 
     // With both Proficiencies your skill is effectively 3 levels higher.
     int proficiency_effect = 3;
@@ -498,40 +556,8 @@ void lockpick_activity_actor::finish( player_activity &act, Character &who )
 
     // Your base skill XP gain is derived from the lock difficulty (which is currently random but shouldn't be).
     int xp_gain = 3 * lock_roll;
-    if( perfect || ( pick_roll >= lock_roll ) ) {
-        if( !perfect ) {
-            // Increase your XP if you successfully pick the lock, unless you were using a Perfect Lockpick.
-            xp_gain = xp_gain * 2;
-        }
-        if( here.has_furn( target ) ) {
-            here.furn_set( target, new_furn_type );
-        } else if( locked_part >= 0 ) {
-            ccb::domains::vehicles::interaction::unlock( veh->vehicle(),  locked_part );
-        } else {
-            here.ter_set( target, new_ter_type );
-        }
-        sounds::sound( target, 5, sounds::sound_t::combat, _( "Click!" ),
-                       true, "tool", "lockpick_success" );
-        who.add_msg_if_player( m_good, open_message );
-    } else if( furn_type == furn_f_gunsafe_ml && lock_roll > ( 3 * pick_roll ) ) {
-        who.add_msg_if_player( m_bad, _( "Your clumsy attempt jams the lock!" ) );
-        here.furn_set( target, furn_f_gunsafe_mj );
-    } else if( lock_roll > ( 1.5 * pick_roll ) ) {
-        if( ccb::domains::items::inc_damage( *(it) ) ) {
-            sounds::sound( target, 5, sounds::sound_t::combat, _( "Snap!" ),
-                           true, "tool", "lockpick_break" );
-            who.add_msg_if_player( m_bad,
-                                   _( "The lock stumps your efforts to pick it, and you destroy your tool." ) );
-            destroy = true;
-        } else {
-            sounds::sound( target, 5, sounds::sound_t::combat, _( "Crrk!" ),
-                           true, "tool", "lockpick_damage" );
-            who.add_msg_if_player( m_bad,
-                                   _( "The lock stumps your efforts to pick it, and you damage your tool." ) );
-        }
-    } else {
-        who.add_msg_if_player( m_bad, _( "The lock stumps your efforts to pick it." ) );
-    }
+    resolve_lockpick_outcome( here, who, target, furn_type, veh, info, *it, perfect, pick_roll,
+                              lock_roll, xp_gain, destroy );
 
     if( who.capabilities().controllable_by_player ) {
         // Gives another boost to XP, reduced by your skill level.

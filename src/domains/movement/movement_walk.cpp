@@ -470,6 +470,93 @@ void commit_walk_position( Character &who, map &here, const tripoint_bub_ms &pos
     ccb::internal::game_split::on_move_effects( who );
 }
 
+bool check_walk_destination_passable( Character &who, map &here, const tripoint_bub_ms &pos,
+                                      const tripoint_bub_ms &dest_loc, const WalkGrabState &grab_st,
+                                      const std::function<bool( vehicle & )> &permitted_vehicle )
+{
+    const std::vector<field_type_id> impassable_field_ids =
+        ccb::domains::maps::get_impassable_field_type_ids_at( here, dest_loc );
+    if( ( !ccb::domains::maps::passable_skip_fields( here, dest_loc ) ||
+          ( !impassable_field_ids.empty() && !who.is_immune_fields( impassable_field_ids ) ) ) &&
+        !grab_st.pushing && !grab_st.shifting_furniture ) {
+        const optional_vpart_position vp_there = here.veh_at( dest_loc );
+        if( vp_there && who.body_state().mounted_creature &&
+            who.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) &&
+            permitted_vehicle( vp_there->vehicle() ) ) {
+            tripoint_rel_ms diff = dest_loc - pos;
+            diff.x() += diff.x() < 0 ? -2 : ( diff.x() > 0 ? 2 : 0 );
+            diff.y() += diff.y() < 0 ? -2 : ( diff.y() > 0 ? 2 : 0 );
+            who.body_state().mounted_creature->shove_vehicle( dest_loc + diff.xy(), dest_loc );
+        } else if( who.capabilities().requires_prompts && vp_there &&
+                   ccb::domains::vehicles::interaction::part_has_lock( vp_there->vehicle(), vp_there->part_index() ) ) {
+            if( doors::can_unlock_door( here, who, dest_loc ) ) {
+                doors::unlock_door( here, who, dest_loc );
+            } else {
+                iexamine::locked_object( who, dest_loc );
+            }
+        }
+        return false;
+    }
+    return true;
+}
+
+bool check_walk_vehicle_permissions( Character &who, map &here, const tripoint_bub_ms &pos,
+                                     const tripoint_bub_ms &dest_loc, const WalkGrabState &grab_st,
+                                     const walk_move_choices *const choices,
+                                     const std::function<bool()> &still_at_origin,
+                                     const std::function<bool( vehicle & )> &permitted_vehicle )
+{
+    if( const optional_vpart_position vp_grab = here.veh_at( pos + who.body_state().grab_point );
+        choices && vp_grab && who.get_grab_type() == object_type::VEHICLE &&
+        vp_grab->vehicle().has_owner() && !vp_grab->vehicle().is_owned_by( who ) &&
+        !choices->permits_theft( vp_grab->vehicle() ) ) {
+        return false;
+    }
+    if( const optional_vpart_position vp_there = here.veh_at( dest_loc );
+        vp_there && !permitted_vehicle( vp_there->vehicle() ) ) {
+        return false;
+    }
+    if( !still_at_origin() ) {
+        return false;
+    }
+    if( const optional_vpart_position vp_there = here.veh_at( dest_loc );
+        who.is_mounted() && !grab_st.pushing && vp_there ) {
+        who.add_msg_if_player( m_warning, _( "You cannot board a vehicle whilst riding." ) );
+        return false;
+    }
+    return true;
+}
+
+bool verify_walk_state_after_hooks( Character &who, map &here, const tripoint_bub_ms &pos,
+                                    const tripoint_bub_ms &dest_loc, bool furniture_move,
+                                    const WalkGrabState &grab_st,
+                                    const std::function<bool()> &still_at_origin,
+                                    const vehicle *&grabbed_vehicle,
+                                    std::vector<field_type_id> &impassable_field_ids )
+{
+    const optional_vpart_position vp_grab_now = here.veh_at( pos + who.body_state().grab_point );
+    grabbed_vehicle = veh_pointer_or_null( vp_grab_now );
+    impassable_field_ids = ccb::domains::maps::get_impassable_field_type_ids_at( here, dest_loc );
+    if( !still_at_origin() ||
+        ( !grab_st.pushing && !grab_st.shifting_furniture &&
+          ( !ccb::domains::maps::passable_skip_fields( here, dest_loc ) ||
+            ( !impassable_field_ids.empty() && !who.is_immune_fields( impassable_field_ids ) ) ) ) ) {
+        return false;
+    }
+    if( grab_st.grabbed && ( ( !furniture_move && !ccb::domains::character::grab_matches( who, here ) ) ||
+                             ccb::domains::character::grab_generation( who ) != grab_st.expected_grab_generation ||
+                             who.get_grab_type() != grab_st.expected_grab_type ||
+                             who.body_state().grab_point != grab_st.expected_grab_point ||
+                             ( grab_st.expected_grab_type == object_type::VEHICLE &&
+                               ( !grabbed_vehicle ||
+                                 grabbed_vehicle->uid().get_value() != grab_st.expected_grab_vehicle ) ) ||
+                             ( grab_st.expected_grab_type == object_type::FURNITURE &&
+                               here.furn( pos + who.body_state().grab_point ) != grab_st.expected_grab_furniture ) ) ) {
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 namespace detail
@@ -511,7 +598,8 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
     if( !lifetime || !here.inbounds( dest_loc ) ) {
         return false;
     }
-    if( !furniture_move && who.get_grab_type() != object_type::NONE && !ccb::domains::character::validate_grab( who,  here ) ) {
+    if( !furniture_move && who.get_grab_type() != object_type::NONE &&
+        !ccb::domains::character::validate_grab( who, here ) ) {
         who.grab( object_type::NONE );
     }
     if( const Character *occupant = creatures.creature_at<Character>( dest_loc ) ) {
@@ -545,71 +633,20 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
     const tripoint_abs_ms dest_loc_abs = here.get_abs( dest_loc );
     const WalkGrabState grab_st = inspect_walk_grab_state( who, here, pos, dest_loc, furniture_move );
 
-    std::vector<field_type_id> impassable_field_ids = ccb::domains::maps::get_impassable_field_type_ids_at( here, 
-                dest_loc );
-    if( ( !ccb::domains::maps::passable_skip_fields( here,  dest_loc ) ||
-          ( !impassable_field_ids.empty() && !who.is_immune_fields( impassable_field_ids ) ) ) &&
-        !grab_st.pushing && !grab_st.shifting_furniture ) {
-        const optional_vpart_position vp_there = here.veh_at( dest_loc );
-        if( vp_there && who.body_state().mounted_creature &&
-            who.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) &&
-            permitted_vehicle( vp_there->vehicle() ) ) {
-            tripoint_rel_ms diff = dest_loc - pos;
-            diff.x() += diff.x() < 0 ? -2 : ( diff.x() > 0 ? 2 : 0 );
-            diff.y() += diff.y() < 0 ? -2 : ( diff.y() > 0 ? 2 : 0 );
-            who.body_state().mounted_creature->shove_vehicle( dest_loc + diff.xy(), dest_loc );
-        } else if( who.capabilities().requires_prompts && vp_there &&
-                   ccb::domains::vehicles::interaction::part_has_lock( vp_there->vehicle(),  vp_there->part_index() ) ) {
-            if( doors::can_unlock_door( here, who, dest_loc ) ) {
-                doors::unlock_door( here, who, dest_loc );
-            } else {
-                iexamine::locked_object( who, dest_loc );
-            }
-        }
+    if( !check_walk_destination_passable( who, here, pos, dest_loc, grab_st, permitted_vehicle ) ||
+        !check_walk_vehicle_permissions( who, here, pos, dest_loc, grab_st, choices,
+                                         still_at_origin, permitted_vehicle ) ) {
         return false;
     }
-
-    if( const optional_vpart_position vp_grab = here.veh_at( pos + who.body_state().grab_point );
-        choices && vp_grab && who.get_grab_type() == object_type::VEHICLE &&
-        vp_grab->vehicle().has_owner() && !vp_grab->vehicle().is_owned_by( who ) &&
-        !choices->permits_theft( vp_grab->vehicle() ) ) {
-        return false;
-    }
-    if( const optional_vpart_position vp_there = here.veh_at( dest_loc );
-        vp_there && !permitted_vehicle( vp_there->vehicle() ) ) {
-        return false;
-    }
-    if( !still_at_origin() ) {
-        return false;
-    }
-    if( const optional_vpart_position vp_there = here.veh_at( dest_loc );
-        who.is_mounted() && !grab_st.pushing && vp_there ) {
-        who.add_msg_if_player( m_warning, _( "You cannot board a vehicle whilst riding." ) );
-        return false;
-    }
-    ccb::domains::character::set_underwater( who,  false );
+    ccb::domains::character::set_underwater( who, false );
     if( !dispatch_lua_try_move_hooks( who, pos, dest_loc, via_ramp, still_at_origin ) ) {
         return false;
     }
 
-    const optional_vpart_position vp_grab_now = here.veh_at( pos + who.body_state().grab_point );
-    const vehicle *grabbed_vehicle = veh_pointer_or_null( vp_grab_now );
-    impassable_field_ids = ccb::domains::maps::get_impassable_field_type_ids_at( here,  dest_loc );
-    if( !still_at_origin() ||
-        ( !grab_st.pushing && !grab_st.shifting_furniture &&
-          ( !ccb::domains::maps::passable_skip_fields( here,  dest_loc ) ||
-            ( !impassable_field_ids.empty() && !who.is_immune_fields( impassable_field_ids ) ) ) ) ) {
-        return false;
-    }
-    if( grab_st.grabbed && ( ( !furniture_move && !ccb::domains::character::grab_matches( who,  here ) ) ||
-                             ccb::domains::character::grab_generation( who ) != grab_st.expected_grab_generation ||
-                             who.get_grab_type() != grab_st.expected_grab_type ||
-                             who.body_state().grab_point != grab_st.expected_grab_point ||
-                             ( grab_st.expected_grab_type == object_type::VEHICLE &&
-                               ( !grabbed_vehicle ||
-                                 grabbed_vehicle->uid().get_value() != grab_st.expected_grab_vehicle ) ) ||
-                             ( grab_st.expected_grab_type == object_type::FURNITURE &&
-                               here.furn( pos + who.body_state().grab_point ) != grab_st.expected_grab_furniture ) ) ) {
+    const vehicle *grabbed_vehicle = nullptr;
+    std::vector<field_type_id> impassable_field_ids;
+    if( !verify_walk_state_after_hooks( who, here, pos, dest_loc, furniture_move, grab_st,
+                                        still_at_origin, grabbed_vehicle, impassable_field_ids ) ) {
         return false;
     }
 
@@ -636,7 +673,7 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
         ( pos + who.body_state().grab_point ) == dest_loc ) {
         modifier = -here.furn( dest_loc ).obj().movecost;
     }
-    const int mcost = ccb::domains::maps::combined_movecost( here,  pos, dest_loc,
+    const int mcost = ccb::domains::maps::combined_movecost( here, pos, dest_loc,
                       grab_st.grabbed ? grabbed_vehicle : nullptr, modifier, via_ramp, false,
                       !impassable_field_ids.empty() && who.is_immune_fields( impassable_field_ids ) );
 

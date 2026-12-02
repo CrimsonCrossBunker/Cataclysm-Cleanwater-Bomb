@@ -147,6 +147,94 @@ void ccb::domains::items::med_info( const item &item_self,  const item *med_item
     ccb::domains::items::rot_info( item_self,  med_item, info, parts, batch, debug );
 }
 
+namespace
+{
+
+std::string format_food_vitamin_entry( const Character &player_character,
+                                       const nutrients &min_nutr,
+                                       const std::pair<vitamin_id, int> &v,
+                                       const bool display_vitamins )
+{
+    const bool is_vitamin = v.first->type() == vitamin_type::VITAMIN;
+    // only display vitamins that we actually require
+    if( player_character.vitamin_rate( v.first ) == 0_turns || v.second == 0 ||
+        display_vitamins != is_vitamin || v.first->has_flag( flag_NO_DISPLAY ) ) {
+        return std::string();
+    }
+    const int min_value = min_nutr.get_vitamin( v.first );
+    const int max_value = v.second;
+    const int min_rda = ccb::domains::character::vitamin_RDA( player_character, v.first, min_value );
+    const int max_rda = ccb::domains::character::vitamin_RDA( player_character, v.first, max_value );
+    std::pair<std::string, std::string> weight_and_units = v.first->mass_str_from_units( v.second );
+    std::string weight_str;
+    if( !weight_and_units.first.empty() ) {
+        if( min_value != max_value ) {
+            std::pair<std::string, std::string> min_weight_and_units = v.first->mass_str_from_units(
+                        min_nutr.get_vitamin( v.first ) );
+            const bool show_first_unit = ( min_value != 0 ) &&
+                                         ( min_weight_and_units.second != weight_and_units.second );
+            std::string first_string = string_format( !show_first_unit ? "%s" : "%s %s",
+                                       min_weight_and_units.first, min_weight_and_units.second );
+            weight_str = string_format( "%s-%s %s ", first_string, weight_and_units.first,
+                                        weight_and_units.second );
+        } else {
+            weight_str = string_format( "%s %s ", weight_and_units.first, weight_and_units.second );
+        }
+    }
+    if( is_vitamin ) {
+        const char *format = min_value == max_value ? "%s%s (%i%%)" : "%s%s (%i-%i%%)";
+        return string_format( format, weight_str, v.first->name(), min_rda, max_rda );
+    }
+    const char *format = min_value == max_value ? "%s%s (%i U)" : "%s%s (%i-%i U)";
+    return string_format( format, weight_str, v.first->name(), min_value, max_value );
+}
+
+void append_food_safety_info( Character &player_character, const item *food_item,
+                              std::vector<iteminfo> &info, const iteminfo_query *parts )
+{
+    if( parts->test( iteminfo_parts::FOOD_ALLERGEN )
+        && ccb::domains::character::allergy_type( player_character, *food_item ) != morale_type::NULL_ID() ) {
+        info.emplace_back( "DESCRIPTION",
+                           _( "* This food will cause an <bad>allergic reaction</bad>." ) );
+    }
+
+    if( ccb::domains::items::has_vitamin( *food_item, vitamin_human_flesh_vitamin ) &&
+        parts->test( iteminfo_parts::FOOD_CANNIBALISM ) ) {
+        if( !player_character.has_flag( json_flag_CANNIBAL ) &&
+            !player_character.has_flag( json_flag_PSYCHOPATH ) &&
+            !player_character.has_flag( json_flag_SAPIOVORE ) ) {
+            info.emplace_back( "DESCRIPTION",
+                               _( "* This food contains <bad>human flesh</bad>." ) );
+        } else {
+            info.emplace_back( "DESCRIPTION",
+                               _( "* This food contains <good>human flesh</good>." ) );
+        }
+    }
+
+    if( ccb::domains::items::is_tainted( *food_item ) && parts->test( iteminfo_parts::FOOD_CANNIBALISM ) ) {
+        info.emplace_back( "DESCRIPTION",
+                           _( "* This food is <bad>tainted</bad> and will poison you." ) );
+    }
+
+    if( food_item->has_flag( flag_HIDDEN_POISON ) &&
+        ccb::domains::character::get_greater_skill_or_knowledge_level( player_character, skill_survival ) >= 3 &&
+        parts->test( iteminfo_parts::FOOD_POISON ) ) {
+        info.emplace_back( "DESCRIPTION",
+                           _( "* On closer inspection, this appears to be "
+                              "<bad>poisonous</bad>." ) );
+    }
+
+    if( food_item->has_flag( flag_HIDDEN_HALLU ) &&
+        ccb::domains::character::get_greater_skill_or_knowledge_level( player_character, skill_survival ) >= 5 &&
+        parts->test( iteminfo_parts::FOOD_HALLUCINOGENIC ) ) {
+        info.emplace_back( "DESCRIPTION",
+                           _( "* On closer inspection, this appears to be "
+                              "<neutral>hallucinogenic</neutral>." ) );
+    }
+}
+
+} // namespace
+
 void ccb::domains::items::food_info( const item &item_self,  const item *food_item, std::vector<iteminfo> &info,
                       const iteminfo_query *parts, int batch, bool debug )
 {
@@ -190,7 +278,6 @@ void ccb::domains::items::food_info( const item &item_self,  const item *food_it
                                food_item->get_comestible()->quench );
         }
         if( parts->test( iteminfo_parts::FOOD_SATIATION ) ) {
-
             if( max_nutr.kcal() == min_nutr.kcal() ) {
                 info.emplace_back( "FOOD", _( "<bold>Satiety: </bold>" ),
                                    satiety_bar( ccb::domains::character::compute_calories_per_effective_volume( player_character,  *food_item ) ) );
@@ -236,51 +323,15 @@ void ccb::domains::items::food_info( const item &item_self,  const item *food_it
                            to_string( ccb::domains::character::get_consume_time( player_character,  *food_item ) ) );
     }
 
-    auto format_vitamin = [&]( const std::pair<vitamin_id, int> &v, bool display_vitamins ) {
-        const bool is_vitamin = v.first->type() == vitamin_type::VITAMIN;
-        // only display vitamins that we actually require
-        if( player_character.vitamin_rate( v.first ) == 0_turns || v.second == 0 ||
-            display_vitamins != is_vitamin || v.first->has_flag( flag_NO_DISPLAY ) ) {
-            return std::string();
-        }
-        const int min_value = min_nutr.get_vitamin( v.first );
-        const int max_value = v.second;
-        const int min_rda = ccb::domains::character::vitamin_RDA( player_character,  v.first, min_value );
-        const int max_rda = ccb::domains::character::vitamin_RDA( player_character,  v.first, max_value );
-        std::pair<std::string, std::string> weight_and_units = v.first->mass_str_from_units( v.second );
-        std::string weight_str;
-        if( !weight_and_units.first.empty() ) {
-            if( min_value != max_value ) {
-                std::pair<std::string, std::string> min_weight_and_units = v.first->mass_str_from_units(
-                        min_nutr.get_vitamin( v.first ) );
-                const bool show_first_unit = ( min_value != 0 ) &&
-                                             ( min_weight_and_units.second != weight_and_units.second );
-                std::string first_string = string_format( !show_first_unit ? "%s" : "%s %s",
-                    min_weight_and_units.first, min_weight_and_units.second );
-                weight_str = string_format( "%s-%s %s ", first_string, weight_and_units.first,
-                                            weight_and_units.second );
-            } else {
-                weight_str = string_format( "%s %s ", weight_and_units.first, weight_and_units.second );
-            }
-        }
-        std::string format;
-        if( is_vitamin ) {
-            format = min_value == max_value ? "%s%s (%i%%)" : "%s%s (%i-%i%%)";
-            return string_format( format, weight_str, v.first->name(), min_rda, max_rda );
-        }
-        format = min_value == max_value ? "%s%s (%i U)" : "%s%s (%i-%i U)";
-        return string_format( format, weight_str, v.first->name(), min_value, max_value );
-    };
-
     const auto max_nutr_vitamins = sorted_lex( max_nutr.vitamins() );
     const std::string required_vits = enumerate_as_string( max_nutr_vitamins,
     [&]( const std::pair<vitamin_id, int> &v ) {
-        return format_vitamin( v, true );
+        return format_food_vitamin_entry( player_character, min_nutr, v, true );
     } );
 
     const std::string effect_vits = enumerate_as_string( max_nutr_vitamins,
     [&]( const std::pair<vitamin_id, int> &v ) {
-        return format_vitamin( v, false );
+        return format_food_vitamin_entry( player_character, min_nutr, v, false );
     } );
 
     if( !required_vits.empty() && parts->test( iteminfo_parts::FOOD_VITAMINS ) ) {
@@ -292,49 +343,7 @@ void ccb::domains::items::food_info( const item &item_self,  const item *food_it
     }
 
     insert_separation_line( info );
-
-    if( parts->test( iteminfo_parts::FOOD_ALLERGEN )
-        && ccb::domains::character::allergy_type( player_character,  *food_item ) != morale_type::NULL_ID() ) {
-        info.emplace_back( "DESCRIPTION",
-                           _( "* This food will cause an <bad>allergic reaction</bad>." ) );
-    }
-
-    if( ccb::domains::items::has_vitamin( *(food_item),  vitamin_human_flesh_vitamin ) &&
-        parts->test( iteminfo_parts::FOOD_CANNIBALISM ) ) {
-        if( !player_character.has_flag( json_flag_CANNIBAL ) &&
-            !player_character.has_flag( json_flag_PSYCHOPATH ) &&
-            !player_character.has_flag( json_flag_SAPIOVORE ) ) {
-            info.emplace_back( "DESCRIPTION",
-                               _( "* This food contains <bad>human flesh</bad>." ) );
-        } else {
-            info.emplace_back( "DESCRIPTION",
-                               _( "* This food contains <good>human flesh</good>." ) );
-        }
-    }
-
-    if( ccb::domains::items::is_tainted( *(food_item) ) && parts->test( iteminfo_parts::FOOD_CANNIBALISM ) ) {
-        info.emplace_back( "DESCRIPTION",
-                           _( "* This food is <bad>tainted</bad> and will poison you." ) );
-    }
-
-    ///\EFFECT_SURVIVAL >=3 allows detection of poisonous food
-    if( food_item->has_flag( flag_HIDDEN_POISON ) &&
-        ccb::domains::character::get_greater_skill_or_knowledge_level( player_character,  skill_survival ) >= 3 &&
-        parts->test( iteminfo_parts::FOOD_POISON ) ) {
-        info.emplace_back( "DESCRIPTION",
-                           _( "* On closer inspection, this appears to be "
-                              "<bad>poisonous</bad>." ) );
-    }
-
-    ///\EFFECT_SURVIVAL >=5 allows detection of hallucinogenic food
-    if( food_item->has_flag( flag_HIDDEN_HALLU ) &&
-        ccb::domains::character::get_greater_skill_or_knowledge_level( player_character,  skill_survival ) >= 5 &&
-        parts->test( iteminfo_parts::FOOD_HALLUCINOGENIC ) ) {
-        info.emplace_back( "DESCRIPTION",
-                           _( "* On closer inspection, this appears to be "
-                              "<neutral>hallucinogenic</neutral>." ) );
-    }
-
+    append_food_safety_info( player_character, food_item, info, parts );
     ccb::domains::items::rot_info( item_self,  food_item, info, parts, batch, debug );
 }
 

@@ -129,34 +129,30 @@ static const proficiency_id proficiency_prof_wound_care( "prof_wound_care" );
 static const proficiency_id proficiency_prof_wound_care_expert( "prof_wound_care_expert" );
 static const skill_id skill_firstaid( "firstaid" );
 
-bool game::npc_menu( npc &who )
+namespace
 {
-    if( !ccb::sim::scripting::domain_script_port().begin_native_npc_interaction(
-            sim_world().u, who ) ) {
-        return false;
-    }
 
-    enum choices : int {
-        talk = 0,
-        swap_pos,
-        push,
-        tap_shoulder,
-        help_with_task,
-        pass_item,
-        high_five,
-        examine_wounds,
-        examine_status,
-        use_item,
-        sort_armor,
-        attack,
-        disarm,
-        steal,
-        trade
-    };
+enum npc_menu_choices : int {
+    npc_choice_talk = 0,
+    npc_choice_swap_pos,
+    npc_choice_push,
+    npc_choice_tap_shoulder,
+    npc_choice_help_with_task,
+    npc_choice_pass_item,
+    npc_choice_high_five,
+    npc_choice_examine_wounds,
+    npc_choice_examine_status,
+    npc_choice_use_item,
+    npc_choice_sort_armor,
+    npc_choice_attack,
+    npc_choice_disarm,
+    npc_choice_steal,
+    npc_choice_trade
+};
 
-    const bool obeys = debug_mode || ( who.is_friendly( sim_world().u ) && !who.in_sleep_state() );
-    const std::string title = string_format( _( "What to do with %s?" ), who.disp_name() );
-
+std::vector<ccb::sim::prompts::PromptMenuOption> build_npc_menu_options(
+    const avatar &u, const npc &who, const bool obeys )
+{
     struct npc_menu_entry {
         int retval;
         bool enabled;
@@ -168,47 +164,47 @@ bool game::npc_menu( npc &who )
 #ifdef MP_ENABLED
     if( !cata_mp::is_partner_npc( who.getID() ) ) {
 #endif
-        entries.push_back( { talk, true, 't', "talk", _( "Talk" ) } );
+        entries.push_back( { npc_choice_talk, true, 't', "talk", _( "Talk" ) } );
 #ifdef MP_ENABLED
     }
 #endif
-    entries.push_back( { swap_pos, obeys && !who.is_mounted() && !sim_world().u.is_mounted(), 's', "swap_pos", _( "Swap positions" ) } );
-    entries.push_back( { push, ( debug_mode || ( !who.is_enemy() && !who.in_sleep_state() ) ) && !who.is_mounted(), 'p', "push", _( "Push away" ) } );
+    entries.push_back( { npc_choice_swap_pos, obeys && !who.is_mounted() && !u.is_mounted(), 's', "swap_pos", _( "Swap positions" ) } );
+    entries.push_back( { npc_choice_push, ( debug_mode || ( !who.is_enemy() && !who.in_sleep_state() ) ) && !who.is_mounted(), 'p', "push", _( "Push away" ) } );
 #ifdef MP_ENABLED
     if( ( cata_mp::is_client_mode() || cata_mp::is_hosting() ) &&
         cata_mp::is_partner_npc( who.getID() ) &&
         cata_mp::is_partner_in_wait_activity( who.getID() ) ) {
-        entries.push_back( { tap_shoulder, true, 't', "tap_shoulder", _( "Tap on shoulder" ) } );
+        entries.push_back( { npc_choice_tap_shoulder, true, 't', "tap_shoulder", _( "Tap on shoulder" ) } );
     }
     if( ( cata_mp::is_client_mode() || cata_mp::is_hosting() ) &&
         cata_mp::is_partner_npc( who.getID() ) &&
         cata_mp::partner_activity_accepts_help( who.getID() ) &&
-        !sim_world().u.mind().activity ) {
-        entries.push_back( { help_with_task, true, 'h', "help_with_task", _( "Help with task" ) } );
+        !u.mind().activity ) {
+        entries.push_back( { npc_choice_help_with_task, true, 'h', "help_with_task", _( "Help with task" ) } );
     }
     if( ( cata_mp::is_client_mode() || cata_mp::is_hosting() ) &&
         cata_mp::is_partner_npc( who.getID() ) ) {
-        entries.push_back( { pass_item, true, 'g', "pass_item", _( "Pass item" ) } );
-        entries.push_back( { high_five, true, 'f', "high_five", _( "High five" ) } );
+        entries.push_back( { npc_choice_pass_item, true, 'g', "pass_item", _( "Pass item" ) } );
+        entries.push_back( { npc_choice_high_five, true, 'f', "high_five", _( "High five" ) } );
     }
 #endif
-    entries.push_back( { examine_wounds, true, 'w', "examine_wounds", _( "Examine wounds" ) } );
-    entries.push_back( { examine_status, true, 'e', "examine_status", _( "Examine status" ) } );
-    entries.push_back( { use_item, true, 'i', "use_item", _( "Use item on" ) } );
+    entries.push_back( { npc_choice_examine_wounds, true, 'w', "examine_wounds", _( "Examine wounds" ) } );
+    entries.push_back( { npc_choice_examine_status, true, 'e', "examine_status", _( "Examine status" ) } );
+    entries.push_back( { npc_choice_use_item, true, 'i', "use_item", _( "Use item on" ) } );
 #ifdef MP_ENABLED
     const bool partner = cata_mp::is_partner_npc( who.getID() );
     if( !partner ) {
 #endif
-        entries.push_back( { sort_armor, true, 'r', "sort_armor", _( "Sort armor" ) } );
-        entries.push_back( { attack, true, 'a', "attack", _( "Attack" ) } );
+        entries.push_back( { npc_choice_sort_armor, true, 'r', "sort_armor", _( "Sort armor" ) } );
+        entries.push_back( { npc_choice_attack, true, 'a', "attack", _( "Attack" ) } );
 #ifdef MP_ENABLED
     }
 #endif
     if( !who.is_player_ally() ) {
-        entries.push_back( { disarm, who.is_armed(), 'd', "disarm", _( "Disarm" ) } );
-        entries.push_back( { steal, !who.is_enemy(), 'S', "steal", _( "Steal" ) } );
+        entries.push_back( { npc_choice_disarm, who.is_armed(), 'd', "disarm", _( "Disarm" ) } );
+        entries.push_back( { npc_choice_steal, !who.is_enemy(), 'S', "steal", _( "Steal" ) } );
     } else {
-        entries.push_back( { trade, true, 'b', "trade", _( "Trade" ) } );
+        entries.push_back( { npc_choice_trade, true, 'b', "trade", _( "Trade" ) } );
     }
 
     std::vector<ccb::sim::prompts::PromptMenuOption> options;
@@ -216,22 +212,20 @@ bool game::npc_menu( npc &who )
     for( const npc_menu_entry &entry : entries ) {
         options.emplace_back( entry.retval, entry.id, entry.label, entry.enabled, entry.hotkey );
     }
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.text = title;
-    cfg.allow_cancel = true;
-    const int choice = ccb::sim::prompts::choose_gameplay_menu(
-                           "game::npc_menu", cfg, options );
+    return options;
+}
+
+void handle_npc_menu_displacement( game &gm, npc &who, const int choice, const bool obeys )
+{
+    avatar &u = gm.sim_world().u;
 #ifdef MP_ENABLED
-    const bool mp_partner = cata_mp::is_client_mode() &&
-                            cata_mp::is_partner_npc( who.getID() );
+    const bool mp_partner = cata_mp::is_client_mode() && cata_mp::is_partner_npc( who.getID() );
 #endif
-    if( choice == talk ) {
-        sim_world().u.talk_to( get_talker_for( who ) );
-    } else if( choice == swap_pos ) {
-        if( !prompt_dangerous_tile( who.pos_bub() ) ) {
-            return true;
+    if( choice == npc_choice_swap_pos ) {
+        if( !gm.prompt_dangerous_tile( who.pos_bub() ) ) {
+            return;
         }
-        if( sim_world().u.get_grab_type() != object_type::NONE ) {
+        if( u.get_grab_type() != object_type::NONE ) {
             add_msg( _( "You cannot swap places while grabbing something." ) );
         } else {
 #ifdef MP_ENABLED
@@ -239,14 +233,12 @@ bool game::npc_menu( npc &who )
                 add_msg( _( "You swap places with %s." ), who.get_name() );
                 cata_mp::client_send( cata_mp::client_partner_action( "swap_with_partner", who.getID() ) );
                 cata_mp::client_mark_action_sent();
-                sim_world().u.mod_moves( -200 );
+                u.mod_moves( -200 );
             } else {
 #endif
-                // TODO: Make NPCs protest when displaced onto dangerous crap
                 add_msg( _( "You swap places with %s." ), who.get_name() );
-                swap_critters( sim_world().u, who );
-                // TODO: Make that depend on stuff
-                sim_world().u.mod_moves( -200 );
+                gm.swap_critters( u, who );
+                u.mod_moves( -200 );
 #ifdef MP_ENABLED
                 if( cata_mp::is_hosting() && cata_mp::is_partner_npc( who.getID() ) ) {
                     cata_mp::mark_partner_swap_pending( who.getID() );
@@ -254,46 +246,163 @@ bool game::npc_menu( npc &who )
             }
 #endif
         }
-    } else if( choice == push ) {
-        if( !obeys ) {
-            if( !ccb::sim::prompts::confirm_gameplay_yn( "game::npc_push",
-                    string_format( _( "%s may be upset by this.  Continue?" ),
-                                   who.identity().name ) ) ) {
-                return true;
-            }
-            npc_opinion &attitude = who.op_of_u;
-            attitude.anger += 3;
-            attitude.trust -= 3;
-            attitude.value -= 1;
-            who.form_opinion( sim_world().u );
-
+        return;
+    }
+    if( !obeys ) {
+        if( !ccb::sim::prompts::confirm_gameplay_yn( "game::npc_push",
+                string_format( _( "%s may be upset by this.  Continue?" ), who.identity().name ) ) ) {
+            return;
         }
+        npc_opinion &attitude = who.op_of_u;
+        attitude.anger += 3;
+        attitude.trust -= 3;
+        attitude.value -= 1;
+        who.form_opinion( u );
+    }
 #ifdef MP_ENABLED
-        if( mp_partner ) {
-            add_msg( _( "You push %s." ), who.get_name() );
-            cata_mp::client_send( cata_mp::client_partner_action( "push_partner", who.getID() ) );
-            cata_mp::client_mark_action_sent();
-            sim_world().u.mod_moves( -20 );
+    if( mp_partner ) {
+        add_msg( _( "You push %s." ), who.get_name() );
+        cata_mp::client_send( cata_mp::client_partner_action( "push_partner", who.getID() ) );
+        cata_mp::client_mark_action_sent();
+        u.mod_moves( -20 );
+    } else {
+#endif
+        const tripoint_bub_ms oldpos = who.pos_bub();
+        who.move_away_from( u.pos_bub(), true );
+        u.mod_moves( -20 );
+        if( oldpos != who.pos_bub() ) {
+            add_msg( _( "%s moves out of the way." ), who.get_name() );
+#ifdef MP_ENABLED
+            if( cata_mp::is_hosting() && cata_mp::is_partner_npc( who.getID() ) ) {
+                cata_mp::mark_partner_push_pending( who.getID() );
+            }
+#endif
         } else {
-#endif
-            // TODO: Make NPCs protest when displaced onto dangerous crap
-            tripoint_bub_ms oldpos = who.pos_bub();
-            who.move_away_from( sim_world().u.pos_bub(), true );
-            sim_world().u.mod_moves( -20 );
-            if( oldpos != who.pos_bub() ) {
-                add_msg( _( "%s moves out of the way." ), who.get_name() );
-#ifdef MP_ENABLED
-                if( cata_mp::is_hosting() && cata_mp::is_partner_npc( who.getID() ) ) {
-                    cata_mp::mark_partner_push_pending( who.getID() );
-                }
-#endif
-            } else {
-                add_msg( m_warning, _( "%s has nowhere to go!" ), who.get_name() );
-            }
-#ifdef MP_ENABLED
+            add_msg( m_warning, _( "%s has nowhere to go!" ), who.get_name() );
         }
+#ifdef MP_ENABLED
+    }
 #endif
-    } else if( choice == tap_shoulder ) {
+}
+
+bool handle_npc_menu_use_item( avatar &u, npc &who )
+{
+    static const std::string heal_string( "heal" );
+    const auto will_accept = [&who]( const item & it ) {
+        if( it.has_flag( json_flag_SPLINT ) && who.can_wear( it ).success() ) {
+            return true;
+        }
+        const use_function *use_fun = it.get_use( heal_string );
+        if( use_fun == nullptr ) {
+            return false;
+        }
+        const iuse_actor *actor = use_fun->get_actor_ptr();
+        return actor != nullptr &&
+               actor->is_healing_actor() &&
+               actor->healing_limb_power() >= 0 &&
+               actor->healing_head_power() >= 0 &&
+               actor->healing_torso_power() >= 0;
+    };
+    item_location loc;
+    ccb::sim::prompts::inv_titled_filter_item_into( will_accept, u, _( "Use which item?" ), -1, {},
+            loc );
+    if( !loc ) {
+        add_msg( _( "Never mind" ) );
+        return false;
+    }
+    item &used = *loc;
+    if( used.has_flag( json_flag_SPLINT ) ) {
+        std::string reason = _( "Nope." );
+        if( who.wear_if_wanted( used, reason ) ) {
+            u.i_rem( &used );
+        }
+    } else {
+        if( u.invoke_item( &used, heal_string, who.pos_bub() ) ) {
+            u.mod_moves( -300 );
+        }
+    }
+    return true;
+}
+
+void handle_npc_menu_examine_and_combat( avatar &u, npc &who, const int choice )
+{
+    if( choice == npc_choice_examine_wounds ) {
+        float prof_bonus = u.get_skill_level( skill_firstaid );
+        prof_bonus = u.has_proficiency( proficiency_prof_wound_care ) ? prof_bonus + 1 : prof_bonus;
+        prof_bonus = u.has_proficiency( proficiency_prof_wound_care_expert ) ? prof_bonus + 2 : prof_bonus;
+        const bool precise = prof_bonus * 4 + u.get_per() >= 20;
+        ccb::domains::character::body_window( who, _( "Limbs of: " ) + who.disp_name(), true, precise,
+                                              0, 0, 0, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f );
+    } else if( choice == npc_choice_examine_status ) {
+        const npc *who_npc = who.as_npc();
+        if( debug_mode || ( who_npc != nullptr && ( who_npc->op_of_u.trust >= 5 ||
+                                              who.is_friendly( u ) ) ) ||
+            who.in_sleep_state() ) {
+            ccb::sim::prompts::show_bodygraph( who, "" );
+        } else {
+            who.say( SNIPPET.random_from_category( "<no>" ).value_or( translation() ).translated() );
+        }
+    } else if( choice == npc_choice_sort_armor ) {
+        if( who.is_hallucination() ) {
+            who.say( SNIPPET.random_from_category( "<no>" ).value_or( translation() ).translated() );
+        } else {
+            ccb::sim::prompts::sort_armor_ui( who );
+            u.mod_moves( -100 );
+        }
+    } else if( choice == npc_choice_attack ) {
+        if( who.is_enemy() || ccb::sim::prompts::confirm_gameplay_yn( "game::npc_attack",
+                _( "You may be attacked!  Proceed?" ) ) ) {
+            if( cata_mp::is_client_mode() ) {
+                cata_mp::client_request_melee( who.pos_bub(), cata_mp::melee_action::strike );
+            } else {
+                u.melee_attack( who, true );
+                who.on_attacked( u );
+            }
+        }
+    } else if( choice == npc_choice_disarm ) {
+        if( who.is_enemy() || ccb::sim::prompts::confirm_gameplay_yn( "game::npc_disarm",
+                _( "You may be attacked!  Proceed?" ) ) ) {
+            ccb::domains::character::disarm_npc( u, who );
+        }
+    } else if( choice == npc_choice_steal && ccb::sim::prompts::confirm_gameplay_yn( "game::npc_steal",
+               _( "You may be attacked!  Proceed?" ) ) ) {
+        ccb::domains::character::steal_from_npc( u, who );
+    } else if( choice == npc_choice_trade ) {
+        if( who.is_hallucination() ) {
+            who.say( SNIPPET.random_from_category( "<hallu_dont_trade>" ).value_or(
+                         translation() ).translated() );
+        } else {
+            npc_trading::trade( who, 0, _( "Trade" ) );
+        }
+    }
+}
+
+} // namespace
+
+bool game::npc_menu( npc &who )
+{
+    if( !ccb::sim::scripting::domain_script_port().begin_native_npc_interaction(
+            sim_world().u, who ) ) {
+        return false;
+    }
+
+    const bool obeys = debug_mode || ( who.is_friendly( sim_world().u ) && !who.in_sleep_state() );
+    std::vector<ccb::sim::prompts::PromptMenuOption> options =
+        build_npc_menu_options( sim_world().u, who, obeys );
+    ccb::sim::prompts::PromptMenuConfig cfg;
+    cfg.text = string_format( _( "What to do with %s?" ), who.disp_name() );
+    cfg.allow_cancel = true;
+    const int choice = ccb::sim::prompts::choose_gameplay_menu(
+                           "game::npc_menu", cfg, options );
+#ifdef MP_ENABLED
+    const bool mp_partner = cata_mp::is_client_mode() &&
+                            cata_mp::is_partner_npc( who.getID() );
+#endif
+    if( choice == npc_choice_talk ) {
+        sim_world().u.talk_to( get_talker_for( who ) );
+    } else if( choice == npc_choice_swap_pos || choice == npc_choice_push ) {
+        handle_npc_menu_displacement( *this, who, choice, obeys );
+    } else if( choice == npc_choice_tap_shoulder ) {
 #ifdef MP_ENABLED
         if( mp_partner ) {
             add_msg( _( "You tap %s on the shoulder." ), who.get_name() );
@@ -308,109 +417,24 @@ bool game::npc_menu( npc &who )
             }
         }
 #endif
-    } else if( choice == help_with_task ) {
+    } else if( choice == npc_choice_help_with_task ) {
 #ifdef MP_ENABLED
         if( cata_mp::start_helping_partner( who.getID() ) ) {
             add_msg( m_info, _( "You join %s to help with their task." ), who.identity().name );
         }
 #endif
-    } else if( choice == pass_item ) {
+    } else if( choice == npc_choice_pass_item ) {
 #ifdef MP_ENABLED
         cata_mp::mp_handle_pass_item( who.getID() );
 #endif
-    } else if( choice == high_five ) {
+    } else if( choice == npc_choice_high_five ) {
 #ifdef MP_ENABLED
         cata_mp::mp_high_five( who.getID() );
 #endif
-    } else if( choice == examine_wounds ) {
-        ///\EFFECT_PER slightly increases precision when examining NPCs' wounds
-        ///\EFFECT_FIRSTAID increases precision when examining NPCs' wounds
-        float prof_bonus = sim_world().u.get_skill_level( skill_firstaid );
-        prof_bonus = sim_world().u.has_proficiency( proficiency_prof_wound_care ) ? prof_bonus + 1 : prof_bonus;
-        prof_bonus = sim_world().u.has_proficiency( proficiency_prof_wound_care_expert ) ? prof_bonus + 2 : prof_bonus;
-        const bool precise = prof_bonus * 4 + sim_world().u.get_per() >= 20;
-        ccb::domains::character::body_window( who,  _( "Limbs of: " ) + who.disp_name(), true, precise, 0, 0, 0, 0.0f, 0.0f, 0.0f,
-                         0.0f, 0.0f );
-    } else if( choice == examine_status ) {
-        const npc *who_npc = who.as_npc();
-        if( debug_mode || ( who_npc != nullptr && ( who_npc->op_of_u.trust >= 5 ||
-                                              who.is_friendly( sim_world().u ) ) ) ||
-            who.in_sleep_state() ) {
-            ccb::sim::prompts::show_bodygraph( who, "" );
-        } else {
-            who.say( SNIPPET.random_from_category( "<no>" ).value_or( translation() ).translated() );
-        }
-    } else if( choice == use_item ) {
-        static const std::string heal_string( "heal" );
-        const auto will_accept = [&who]( const item & it ) {
-            if( it.has_flag( json_flag_SPLINT ) && who.can_wear( it ).success() ) {
-                return true;
-            }
-            const use_function *use_fun = it.get_use( heal_string );
-            if( use_fun == nullptr ) {
-                return false;
-            }
-
-            const iuse_actor *actor = use_fun->get_actor_ptr();
-
-            return actor != nullptr &&
-                   actor->is_healing_actor() &&
-                   actor->healing_limb_power() >= 0 &&
-                   actor->healing_head_power() >= 0 &&
-                   actor->healing_torso_power() >= 0;
-        };
-        item_location loc;
-        ccb::sim::prompts::inv_titled_filter_item_into( will_accept, sim_world().u, _( "Use which item?" ), -1, {}, loc );
-
-        if( !loc ) {
-            add_msg( _( "Never mind" ) );
-            return false;
-        }
-        item &used = *loc;
-        if( used.has_flag( json_flag_SPLINT ) ) {
-            std::string reason = _( "Nope." );
-            if( who.wear_if_wanted( used, reason ) ) {
-                sim_world().u.i_rem( &used );
-            }
-        } else {
-            bool did_use = sim_world().u.invoke_item( &used, heal_string, who.pos_bub() );
-            if( did_use ) {
-                // Note: exiting a body part selection menu counts as use here
-                sim_world().u.mod_moves( -300 );
-            }
-        }
-    } else if( choice == sort_armor ) {
-        if( who.is_hallucination() ) {
-            who.say( SNIPPET.random_from_category( "<no>" ).value_or( translation() ).translated() );
-        } else {
-            ccb::sim::prompts::sort_armor_ui( who );
-            sim_world().u.mod_moves( -100 );
-        }
-    } else if( choice == attack ) {
-        if( who.is_enemy() || ccb::sim::prompts::confirm_gameplay_yn( "game::npc_attack",
-                _( "You may be attacked!  Proceed?" ) ) ) {
-            if( cata_mp::is_client_mode() ) {
-                cata_mp::client_request_melee( who.pos_bub(), cata_mp::melee_action::strike );
-            } else {
-                sim_world().u.melee_attack( who, true );
-                who.on_attacked( sim_world().u );
-            }
-        }
-    } else if( choice == disarm ) {
-        if( who.is_enemy() || ccb::sim::prompts::confirm_gameplay_yn( "game::npc_disarm",
-                _( "You may be attacked!  Proceed?" ) ) ) {
-            ccb::domains::character::disarm_npc( sim_world().u, who );
-        }
-    } else if( choice == steal && ccb::sim::prompts::confirm_gameplay_yn( "game::npc_steal",
-            _( "You may be attacked!  Proceed?" ) ) ) {
-        ccb::domains::character::steal_from_npc( sim_world().u, who );
-    } else if( choice == trade ) {
-        if( who.is_hallucination() ) {
-            who.say( SNIPPET.random_from_category( "<hallu_dont_trade>" ).value_or(
-                         translation() ).translated() );
-        } else {
-            npc_trading::trade( who, 0, _( "Trade" ) );
-        }
+    } else if( choice == npc_choice_use_item ) {
+        return handle_npc_menu_use_item( sim_world().u, who );
+    } else {
+        handle_npc_menu_examine_and_combat( sim_world().u, who, choice );
     }
 
     return true;

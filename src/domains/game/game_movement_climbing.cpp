@@ -497,6 +497,105 @@ std::optional<std::string> game::climb_down_prompt( Character &you,
     return string_format( query, here.disp_name( fall.pos_furniture_or_floor() ) );
 }
 
+namespace
+{
+
+bool consume_climb_down_aid( Character &you, const climbing_aid &aid,
+                             const character_action_guard &lifetime,
+                             const tripoint_abs_ms &ledge_position, bool &aid_paid )
+{
+    if( aid_paid ) {
+        return true;
+    }
+    const auto still_at_ledge = [&]() {
+        return lifetime && you.pos_abs() == ledge_position;
+    };
+    if( aid.base_condition.cat == climbing_aid::category::item && aid.base_condition.uses_item > 0 ) {
+        const itype_id type( aid.base_condition.flag );
+        const int needed = aid.base_condition.uses_item;
+        if( !you.has_amount( type, needed ) ) {
+            return false;
+        }
+        auto used = you.use_amount( type, needed );
+        const int consumed = std::accumulate( used.begin(), used.end(), 0,
+        []( int count, const item & entry ) {
+            return count + entry.count();
+        } );
+        if( !still_at_ledge() ) {
+            return false;
+        }
+        if( consumed != needed ) {
+            for( item &entry : used ) {
+                you.i_add_or_drop( entry );
+                if( !still_at_ledge() ) {
+                    return false;
+                }
+            }
+            return false;
+        }
+        aid_paid = true;
+        for( item &entry : used ) {
+            ccb::domains::items::spill_contents( entry, you );
+            if( !still_at_ledge() ) {
+                return false;
+            }
+        }
+    }
+    aid_paid = true;
+    return true;
+}
+
+void finalize_climb_down( game &gm, Character &you, map &here, const climbing_aid &aid,
+                          const character_action_guard &lifetime,
+                          const tripoint_abs_ms &ledge_position, bool &aid_paid,
+                          int descended_levels )
+{
+    // Non-deploying aids retain their successful-climb payment timing.
+    if( !consume_climb_down_aid( you, aid, lifetime, ledge_position, aid_paid ) ||
+        !lifetime || you.pos_abs() != ledge_position ) {
+        return;
+    }
+    // Pre-descent message.
+    if( !aid.down.msg_after.empty() ) {
+        you.add_msg_if_player( aid.down.msg_after.translated() );
+    }
+
+    // You ride the ride, you pay the tithe.
+    if( aid.down.cost.damage > 0 ) {
+        you.apply_damage( nullptr, bodypart_id( "torso" ), aid.down.cost.damage );
+    }
+    if( !lifetime ) {
+        return;
+    }
+    if( aid.down.cost.pain > 0 ) {
+        you.mod_pain( aid.down.cost.pain );
+    }
+    if( aid.down.cost.kcal > 0 ) {
+        you.mod_stored_kcal( -aid.down.cost.kcal );
+    }
+    if( aid.down.cost.thirst > 0 ) {
+        you.mod_thirst( aid.down.cost.thirst );
+    }
+
+    // vertical_move with force=true triggers traps at the end of the move.
+    gm.vertical_move( you, -descended_levels, true );
+    if( !lifetime ) {
+        return;
+    }
+
+    if( here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, you.pos_bub() ) ) {
+        if( you.has_flag( json_flag_WATERWALKING ) ) {
+            you.add_msg_if_player( _( "You climb down and stand on the water's surface." ) );
+        } else {
+            ccb::domains::character::set_underwater( you, true );
+            gm.water_affect_items( you );
+            you.add_msg_if_player( _( "You climb down and dive underwater." ) );
+        }
+    }
+}
+
+} // namespace
+
 void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
                              climbing_aid_id aid_id, bool /*deploy_affordance*/, bool confirmed )
 {
@@ -551,8 +650,9 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
     if( !at_origin() || !can_climb_down_using( you, examp, aid_id ) ) {
         return;
     }
-    ccb::domains::character::set_activity_level( you,  ACTIVE_EXERCISE );
-    float weary_mult = 1.0f / ccb::domains::character::exertion_adjusted_move_multiplier( you,  ACTIVE_EXERCISE );
+    ccb::domains::character::set_activity_level( you, ACTIVE_EXERCISE );
+    float weary_mult = 1.0f / ccb::domains::character::exertion_adjusted_move_multiplier( you,
+                       ACTIVE_EXERCISE );
 
     you.mod_moves( -to_moves<int>( 1_seconds + 1_seconds * fall_mod ) * weary_mult );
     you.setpos( here, examp, false );
@@ -572,44 +672,6 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
     const auto still_at_ledge = [&]() {
         return lifetime && you.pos_abs() == ledge_position;
     };
-    const auto consume_aid = [&]() {
-        if( aid_paid ) {
-            return true;
-        }
-        if( aid.base_condition.cat == climbing_aid::category::item && aid.base_condition.uses_item > 0 ) {
-            const itype_id type( aid.base_condition.flag );
-            const int needed = aid.base_condition.uses_item;
-            if( !you.has_amount( type, needed ) ) {
-                return false;
-            }
-            auto used = you.use_amount( type, needed );
-            const int consumed = std::accumulate( used.begin(), used.end(), 0,
-            []( int count, const item & entry ) {
-                return count + entry.count();
-            } );
-            if( !still_at_ledge() ) {
-                return false;
-            }
-            if( consumed != needed ) {
-                for( item &entry : used ) {
-                    you.i_add_or_drop( entry );
-                    if( !still_at_ledge() ) {
-                        return false;
-                    }
-                }
-                return false;
-            }
-            aid_paid = true;
-            for( item &entry : used ) {
-                ccb::domains::items::spill_contents( entry,  you );
-                if( !still_at_ledge() ) {
-                    return false;
-                }
-            }
-        }
-        aid_paid = true;
-        return true;
-    };
 
     // Descent: perform one slip check per level.
     tripoint_bub_ms descent_pos = here.get_bub( ledge_position );
@@ -626,7 +688,8 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
             return;
         }
         if( aid.down.deploys_furniture() ) {
-            if( here.has_furn( descent_pos ) || !consume_aid() ) {
+            if( here.has_furn( descent_pos ) ||
+                !consume_climb_down_aid( you, aid, lifetime, ledge_position, aid_paid ) ) {
                 return;
             }
             // Item callbacks may have changed the map or occupied this tile.
@@ -644,49 +707,7 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
     const int descended_levels = ledge_position.z() - descent_pos.z();
     add_msg_debug( debugmode::DF_IEXAMINE, "Safe movement down %d Z-levels", descended_levels );
 
-    // Post-descent logic...
-
-    // Non-deploying aids retain their successful-climb payment timing.
-    if( !consume_aid() || !still_at_ledge() ) {
-        return;
-    }
-    // Pre-descent message.
-    if( !aid.down.msg_after.empty() ) {
-        you.add_msg_if_player( aid.down.msg_after.translated() );
-    }
-
-    // You ride the ride, you pay the tithe.
-    if( aid.down.cost.damage > 0 ) {
-        you.apply_damage( nullptr, bodypart_id( "torso" ), aid.down.cost.damage );
-    }
-    if( !lifetime ) {
-        return;
-    }
-    if( aid.down.cost.pain > 0 ) {
-        you.mod_pain( aid.down.cost.pain );
-    }
-    if( aid.down.cost.kcal > 0 ) {
-        you.mod_stored_kcal( -aid.down.cost.kcal );
-    }
-    if( aid.down.cost.thirst > 0 ) {
-        you.mod_thirst( aid.down.cost.thirst );
-    }
-
-    // vertical_move with force=true triggers traps at the end of the move.
-    vertical_move( you, -descended_levels, true );
-    if( !lifetime ) {
-        return;
-    }
-
-    if( here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, you.pos_bub() ) ) {
-        if( you.has_flag( json_flag_WATERWALKING ) ) {
-            you.add_msg_if_player( _( "You climb down and stand on the water's surface." ) );
-        } else {
-            ccb::domains::character::set_underwater( you,  true );
-            water_affect_items( you );
-            you.add_msg_if_player( _( "You climb down and dive underwater." ) );
-        }
-    }
+    finalize_climb_down( *this, you, here, aid, lifetime, ledge_position, aid_paid, descended_levels );
 }
 
 namespace ccb::internal::game_split

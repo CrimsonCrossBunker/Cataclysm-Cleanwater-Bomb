@@ -1615,6 +1615,95 @@ void item_location::favorite_settings_menu()
     ccb::domains::items::favorite_settings_menu( *(( *this )),  *this );
 }
 
+namespace
+{
+
+item_location find_uid_on_character( Character *c, int64_t uid )
+{
+    if( c == nullptr ) {
+        return item_location::nowhere;
+    }
+    item *found = retrieve_by_uid( *c, uid );
+    if( found == nullptr ) {
+        return item_location::nowhere;
+    }
+    return item_location( *c, found );
+}
+
+item_location find_uid_in_vehicle_hint( map &terrain, const vehicle_hint &vh, int64_t uid )
+{
+    const optional_vpart_position vp = terrain.veh_at( vh.cargo_square );
+    if( !vp ) {
+        return item_location::nowhere;
+    }
+    vehicle &veh = vp->vehicle();
+    // Try in order: stored part_index (if in range), then
+    // mount_offset lookup, then the cargo-square part.
+    std::vector<int> candidates;
+    if( vh.part_index >= 0 && vh.part_index < veh.part_count() ) {
+        candidates.push_back( vh.part_index );
+    }
+    const std::vector<int> at_mount = veh.parts_at_relative(
+                                          tripoint_rel_ms( vh.mount_offset, vp->mount_pos3().z() ),
+                                          true, false );
+    for( int p : at_mount ) {
+        if( p != vh.part_index ) {
+            candidates.push_back( p );
+        }
+    }
+    const int square_part = static_cast<int>( vp->part_index() );
+    if( std::find( candidates.begin(), candidates.end(), square_part ) == candidates.end() ) {
+        candidates.push_back( square_part );
+    }
+    for( int part : candidates ) {
+        if( part < 0 || part >= veh.part_count() ) {
+            continue;
+        }
+        vehicle_cursor vc( veh, part );
+        item *found = retrieve_by_uid( vc, uid );
+        if( found != nullptr ) {
+            return item_location( vc, found );
+        }
+    }
+    return item_location::nowhere;
+}
+
+item_location scan_map_view_for_uid( map &here, map &terrain,
+                                     const map_simulation_regions *regions, int64_t uid )
+{
+    std::optional<swap_map> context;
+    if( &terrain != &here ) {
+        context.emplace( terrain );
+    }
+    for( const wrapped_vehicle &wv : terrain.get_vehicles() ) {
+        if( wv.v == nullptr ||
+            ( regions && !regions->owns( terrain, wv.v->sm_pos ) ) ) {
+            continue;
+        }
+        for( const vpart_reference &vpr : wv.v->get_all_parts() ) {
+            vehicle_cursor vc( *wv.v, vpr.part_index() );
+            item *found = retrieve_by_uid( vc, uid );
+            if( found != nullptr ) {
+                return item_location( vc, found );
+            }
+        }
+    }
+    for( const tripoint_bub_ms &p : terrain.points_on_zlevel() ) {
+        if( ( regions && !regions->owns( terrain, project_to<coords::sm>( terrain.get_abs( p ) ) ) ) ||
+            !terrain.has_items( p ) ) {
+            continue;
+        }
+        map_cursor mc( terrain.get_abs( p ) );
+        item *found = retrieve_by_uid( mc, uid );
+        if( found != nullptr ) {
+            return item_location( mc, found );
+        }
+    }
+    return item_location::nowhere;
+}
+
+} // namespace
+
 // Hint-driven uid resolution with bounded fallback.  No world-wide scan.
 // Returns invalid for items in monster stomachs, portals, or off-bubble.
 item_location find_item_by_uid( int64_t uid, const item_locator_hint &hint )
@@ -1631,36 +1720,20 @@ item_location find_item_by_uid( int64_t uid, const item_locator_hint &hint )
         return regional ? session.map_for( primary, project_to<coords::sm>( position ) ) : here;
     };
 
-    auto try_character = [uid]( Character * c ) -> item_location {
-        if( c == nullptr )
-        {
-            return item_location::nowhere;
-        }
-        item *found = retrieve_by_uid( *c, uid );
-        if( found == nullptr )
-        {
-            return item_location::nowhere;
-        }
-        return item_location( *c, found );
-    };
-
     // Off-bubble would wrap a pointer into a temporary tinymap; gate to
     // in-bounds.  Owners must call rebuild_for_item once back in range.
     auto try_map_at = [uid, &map_at, &here]( const tripoint_abs_ms & abs ) -> item_location {
         map &terrain = map_at( abs );
-        if( !terrain.has_loaded_submap( terrain.get_bub( abs ) ) )
-        {
+        if( !terrain.has_loaded_submap( terrain.get_bub( abs ) ) ) {
             return item_location::nowhere;
         }
         std::optional<swap_map> context;
-        if( &terrain != &here )
-        {
+        if( &terrain != &here ) {
             context.emplace( terrain );
         }
         map_cursor mc( abs );
         item *found = retrieve_by_uid( mc, uid );
-        if( found == nullptr )
-        {
+        if( found == nullptr ) {
             return item_location::nowhere;
         }
         return item_location( mc, found );
@@ -1672,15 +1745,12 @@ item_location find_item_by_uid( int64_t uid, const item_locator_hint &hint )
             if( cid != nullptr && cid->is_valid() ) {
                 Character &u = get_player_character();
                 if( u.getID() == *cid ) {
-                    item_location loc = try_character( &u );
-                    if( loc ) {
+                    if( item_location loc = find_uid_on_character( &u, uid ) ) {
                         return loc;
                     }
                 }
-                npc *n = g->find_npc( *cid );
-                if( n != nullptr ) {
-                    item_location loc = try_character( n );
-                    if( loc ) {
+                if( npc *n = g->find_npc( *cid ) ) {
+                    if( item_location loc = find_uid_on_character( n, uid ) ) {
                         return loc;
                     }
                 }
@@ -1690,8 +1760,7 @@ item_location find_item_by_uid( int64_t uid, const item_locator_hint &hint )
         case item_locator_hint::place::map: {
             const tripoint_abs_ms *p = std::get_if<tripoint_abs_ms>( &hint.location );
             if( p != nullptr ) {
-                item_location loc = try_map_at( *p );
-                if( loc ) {
+                if( item_location loc = try_map_at( *p ) ) {
                     return loc;
                 }
             }
@@ -1700,38 +1769,8 @@ item_location find_item_by_uid( int64_t uid, const item_locator_hint &hint )
         case item_locator_hint::place::vehicle: {
             const vehicle_hint *vh = std::get_if<vehicle_hint>( &hint.location );
             if( vh != nullptr ) {
-                map &terrain = map_at( vh->cargo_square );
-                const optional_vpart_position vp = terrain.veh_at( vh->cargo_square );
-                if( vp ) {
-                    vehicle &veh = vp->vehicle();
-                    // Try in order: stored part_index (if in range), then
-                    // mount_offset lookup, then the cargo-square part.
-                    std::vector<int> candidates;
-                    if( vh->part_index >= 0 && vh->part_index < veh.part_count() ) {
-                        candidates.push_back( vh->part_index );
-                    }
-                    const std::vector<int> at_mount = veh.parts_at_relative(
-                                                          tripoint_rel_ms( vh->mount_offset, vp->mount_pos3().z() ), true, false );
-                    for( int p : at_mount ) {
-                        if( p != vh->part_index ) {
-                            candidates.push_back( p );
-                        }
-                    }
-                    const int square_part = static_cast<int>( vp->part_index() );
-                    if( std::find( candidates.begin(), candidates.end(),
-                                   square_part ) == candidates.end() ) {
-                        candidates.push_back( square_part );
-                    }
-                    for( int part : candidates ) {
-                        if( part < 0 || part >= veh.part_count() ) {
-                            continue;
-                        }
-                        vehicle_cursor vc( veh, part );
-                        item *found = retrieve_by_uid( vc, uid );
-                        if( found != nullptr ) {
-                            return item_location( vc, found );
-                        }
-                    }
+                if( item_location loc = find_uid_in_vehicle_hint( map_at( vh->cargo_square ), *vh, uid ) ) {
+                    return loc;
                 }
             }
             break;
@@ -1742,58 +1781,20 @@ item_location find_item_by_uid( int64_t uid, const item_locator_hint &hint )
 
     // Bounded fallback: avatar + nearby NPCs + loaded vehicles + map tiles.
     // No world-wide scan.
-    item_location loc = try_character( &get_player_character() );
-    if( loc ) {
+    if( item_location loc = find_uid_on_character( &get_player_character(), uid ) ) {
         return loc;
     }
     for( npc &n : g->all_npcs() ) {
-        item_location l2 = try_character( &n );
-        if( l2 ) {
+        if( item_location l2 = find_uid_on_character( &n, uid ) ) {
             return l2;
         }
     }
-    const auto scan_view = [&]( map & terrain,
-    const map_simulation_regions * regions ) -> item_location {
-        std::optional<swap_map> context;
-        if( &terrain != &here )
-        {
-            context.emplace( terrain );
-        }
-        for( const wrapped_vehicle &wv : terrain.get_vehicles() )
-        {
-            if( wv.v == nullptr ||
-                ( regions && !regions->owns( terrain, wv.v->sm_pos ) ) ) {
-                continue;
-            }
-            for( const vpart_reference &vpr : wv.v->get_all_parts() ) {
-                vehicle_cursor vc( *wv.v, vpr.part_index() );
-                item *found = retrieve_by_uid( vc, uid );
-                if( found != nullptr ) {
-                    return item_location( vc, found );
-                }
-            }
-        }
-        for( const tripoint_bub_ms &p : terrain.points_on_zlevel() )
-        {
-            if( ( regions && !regions->owns( terrain, project_to<coords::sm>( terrain.get_abs( p ) ) ) ) ||
-                !terrain.has_items( p ) ) {
-                continue;
-            }
-            map_cursor mc( terrain.get_abs( p ) );
-            item *found = retrieve_by_uid( mc, uid );
-            if( found != nullptr ) {
-                return item_location( mc, found );
-            }
-        }
-
-        return item_location::nowhere;
-    };
     if( !regional ) {
-        return scan_view( here, nullptr );
+        return scan_map_view_for_uid( here, here, nullptr, uid );
     }
     const map_simulation_regions regions = session.simulation_regions( primary );
     for( map &terrain : session.active_maps( primary ) ) {
-        if( item_location result = scan_view( terrain, &regions ) ) {
+        if( item_location result = scan_map_view_for_uid( here, terrain, &regions, uid ) ) {
             return result;
         }
     }

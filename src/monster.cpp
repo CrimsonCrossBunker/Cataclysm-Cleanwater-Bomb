@@ -190,24 +190,30 @@ std::string monster::speed_description( float mon_speed_rating,
     return std::string();
 }
 
-std::vector<std::string> monster::extended_description() const
+namespace
 {
-    const map &here = get_map();
 
-    std::vector<std::string> tmp;
-    // Reserve the number of elements we know we will need.
-    // Likely we will need more, but it's best to leave that to
-    // exponential growth.
-    tmp.reserve( 12 );
+struct monster_debug_snapshot {
+    int upgrade_time;
+    const std::map<std::string, mon_special_attack, std::less<>> &special_attacks;
+    const std::optional<time_point> &baby_timer;
+    bool reproduces;
+    const std::optional<time_point> &biosig_timer;
+    bool biosignatures;
+    const std::optional<time_point> &lifespan_end;
+};
 
+void append_monster_status_description( const monster &mon, const map &here, Character &pc,
+                                        int cur_hp, std::vector<std::string> &tmp )
+{
     if( get_option<bool>( "SHOW_OVERMAP_MOD_SOURCE" ) ) {
-        tmp.emplace_back( get_origin( type->src ) );
+        tmp.emplace_back( get_origin( mon.type->src ) );
         tmp.emplace_back( "--" );
     }
     if( debug_mode ) {
-        tmp.emplace_back( colorize( type->id.str(), c_white ) );
+        tmp.emplace_back( colorize( mon.type->id.str(), c_white ) );
 
-        const std::vector<std::pair<std::string, std::string>> overlays = get_overlay_ids();
+        const std::vector<std::pair<std::string, std::string>> overlays = mon.get_overlay_ids();
         const std::string overlay_str = enumerate_as_string(
                                             overlays.begin(), overlays.end(),
         []( const std::pair<std::string, std::string> &overlay ) {
@@ -222,52 +228,51 @@ std::vector<std::string> monster::extended_description() const
 
     nc_color bar_color = c_white;
     std::string bar_str;
-    get_HP_Bar( bar_color, bar_str );
+    mon.get_HP_Bar( bar_color, bar_str );
     std::string hpbar = colorize( bar_str, bar_color ) +
                         colorize( std::string( 5 - utf8_width( bar_str ), '.' ), c_white );
-    Character &pc = get_player_character();
     const bool player_knows = !pc.has_trait( trait_INATTENTIVE );
-    const std::pair<std::string, nc_color> att = get_attitude();
+    const std::pair<std::string, nc_color> att = mon.get_attitude();
 
     std::string att_colored = colorize( att.first, att.second );
 
-    tmp.emplace_back( string_format( _( "This is a %s %s. %s" ), hpbar, colorize( name(),
-            basic_symbol_color() ), player_knows ? att_colored : std::string() ) );
+    tmp.emplace_back( string_format( _( "This is a %s %s. %s" ), hpbar, colorize( mon.name(),
+                                     mon.basic_symbol_color() ), player_knows ? att_colored : std::string() ) );
     tmp.emplace_back( "--" );
 
     std::string difficulty_str;
     if( debug_mode ) {
-        difficulty_str = _( "Difficulty " ) + std::to_string( type->get_total_difficulty() );
+        difficulty_str = _( "Difficulty " ) + std::to_string( mon.type->get_total_difficulty() );
     } else {
-        difficulty_str = type->get_difficulty_description();
+        difficulty_str = mon.type->get_difficulty_description();
     }
     tmp.emplace_back( difficulty_str );
 
-    std::string eff = get_effect_status();
+    std::string eff = mon.get_effect_status();
     if( !eff.empty() ) {
         tmp.emplace_back( string_format( _( "<stat>It is %s.</stat>" ), eff ) );
     }
 
-    bool sees_player = sees( here, pc );
+    bool sees_player = mon.sees( here, pc );
     std::string senses_str = sees_player ? colorize( _( "Can see to your current location" ), c_red ) :
                              colorize( _( "Can't see to your current location" ), c_green );
     tmp.emplace_back( senses_str );
 
-    const std::pair<std::string, nc_color> hp_bar = hp_description( hp, type->hp );
+    const std::pair<std::string, nc_color> hp_bar = hp_description( cur_hp, mon.type->hp );
     tmp.emplace_back( colorize( hp_bar.first, hp_bar.second ) );
 
-    const std::string speed_desc = speed_description(
-                                       speed_rating(),
-                                       has_flag( mon_flag_IMMOBILE ) || has_flag( json_flag_CANNOT_MOVE ),
-                                       type->speed_desc );
+    const std::string speed_desc = monster::speed_description(
+                                       mon.speed_rating(),
+                                       mon.has_flag( mon_flag_IMMOBILE ) || mon.has_flag( json_flag_CANNOT_MOVE ),
+                                       mon.type->speed_desc );
     tmp.emplace_back( speed_desc );
 
     // Print "taming" food information
-    if( !type->petfood.food.empty() ) {
+    if( !mon.type->petfood.food.empty() ) {
         tmp.emplace_back( colorize( _( "Seems to be familiar with people and could be tamed with:" ),
                                     c_light_blue ) );
 
-        for( std::string food_category : type->petfood.food ) {
+        for( std::string food_category : mon.type->petfood.food ) {
             std::vector<const itype *> food_items = Item_factory::find( [&]( const itype & t ) {
                 return t.use_methods.count( "PETFOOD" ) && t.comestible &&
                        t.comestible->petfood.count( food_category );
@@ -279,21 +284,24 @@ std::vector<std::string> monster::extended_description() const
     }
 
     tmp.emplace_back( "--" );
-    tmp.emplace_back( string_format( "<dark>%s</dark>", type->get_description() ) );
+    tmp.emplace_back( string_format( "<dark>%s</dark>", mon.type->get_description() ) );
     tmp.emplace_back( "--" );
-    if( !mission_fused.empty() ) {
+    if( !mon.mission_fused.empty() ) {
         // Mission monsters fused into this monster
         const std::string fused_desc = string_format( _( "Parts of %s protrude from its body." ),
-            enumerate_as_string( mission_fused ) );
+                                       enumerate_as_string( mon.mission_fused ) );
         tmp.emplace_back( string_format( "<dark>%s</dark>", fused_desc ) );
         tmp.emplace_back( "--" );
     }
+}
 
+void append_monster_traits_description( const monster &mon, std::vector<std::string> &tmp )
+{
     tmp.emplace_back( string_format( _( "It is %s in size." ),
-                                     size_names.at( get_size() ) ) );
+                                     size_names.at( mon.get_size() ) ) );
 
-    std::vector<std::string> types = type->species_descriptions();
-    if( type->has_flag( mon_flag_ANIMAL ) ) {
+    std::vector<std::string> types = mon.type->species_descriptions();
+    if( mon.type->has_flag( mon_flag_ANIMAL ) ) {
         types.emplace_back( _( "an animal" ) );
     }
     if( !types.empty() ) {
@@ -302,13 +310,13 @@ std::vector<std::string> monster::extended_description() const
     }
 
     using flag_description = std::pair<const mon_flag_id, std::string>;
-    const auto describe_flags = [this, &tmp](
+    const auto describe_flags = [&mon, &tmp](
                                     std::string_view format,
                                     const std::vector<flag_description> &flags_names,
     const std::string &if_empty = "" ) {
         std::string flag_descriptions = enumerate_as_string( flags_names.begin(),
-        flags_names.end(), [this]( const flag_description & fd ) {
-            return type->has_flag( fd.first ) ? fd.second : "";
+        flags_names.end(), [&mon]( const flag_description & fd ) {
+            return mon.type->has_flag( fd.first ) ? fd.second : "";
         } );
         if( !flag_descriptions.empty() ) {
             tmp.emplace_back( string_format( format, flag_descriptions ) );
@@ -340,10 +348,10 @@ std::vector<std::string> monster::extended_description() const
     }, _( "It doesn't have senses." ) );
 
     describe_properties( _( "It can %s." ), {
-        {swims(), pgettext( "Swim as an action", "swim" )},
-        {flies(), pgettext( "Fly as an action", "fly" )},
-        {can_dig(), pgettext( "Dig as an action", "dig" )},
-        {climbs(), pgettext( "Climb as an action", "climb" )}
+        {mon.swims(), pgettext( "Swim as an action", "swim" )},
+        {mon.flies(), pgettext( "Fly as an action", "fly" )},
+        {mon.can_dig(), pgettext( "Dig as an action", "dig" )},
+        {mon.climbs(), pgettext( "Climb as an action", "climb" )}
     } );
 
     describe_flags( _( "<bad>In fight it can %s.</bad>" ), {
@@ -352,80 +360,107 @@ std::vector<std::string> monster::extended_description() const
         {mon_flag_PARALYZEVENOM, pgettext( "Paralyze as an action", "paralyze" )}
     } );
 
-    if( !type->has_flag( mon_flag_NOHEAD ) ) {
+    if( !mon.type->has_flag( mon_flag_NOHEAD ) ) {
         tmp.emplace_back( _( "It has a head." ) );
     }
+}
+
+void append_monster_debug_description( const monster &mon, const monster_debug_snapshot &dbg,
+                                       std::vector<std::string> &tmp )
+{
+    tmp.emplace_back( "--" );
+
+    tmp.emplace_back( string_format( _( "Current Speed: %1$d" ), mon.get_speed() ) );
+    tmp.emplace_back( string_format( _( "Anger: %1$d" ), mon.anger ) );
+    tmp.emplace_back( string_format( _( "Friendly: %1$d" ), mon.friendly ) );
+    tmp.emplace_back( string_format( _( "Morale: %1$d" ), mon.morale ) );
+    if( mon.aggro_character ) {
+        tmp.emplace_back( string_format( _( "<color_red>Aggressive towards characters</color>" ) ) );
+    }
+
+    const time_duration current_time = calendar::turn - calendar::turn_zero;
+    tmp.emplace_back( string_format( _( "Current Time: Turn %1$d  |  Day: %2$d" ),
+                                     to_turns<int>( current_time ),
+                                     to_days<int>( current_time ) ) );
+
+    tmp.emplace_back( string_format( _( "Upgrade time: %1$d (turns left %2$d) %3$s" ),
+                                     dbg.upgrade_time,
+                                     to_turns<int>( time_duration::from_days( dbg.upgrade_time ) - current_time ),
+                                     mon.can_upgrade() ? "" : _( "<color_red>(can't upgrade)</color>" ) ) );
+
+    if( !dbg.special_attacks.empty() ) {
+        std::string sattack_str = string_format( _( "%d special attack(s): " ), dbg.special_attacks.size() );
+        for( const auto &attack : dbg.special_attacks ) {
+            sattack_str += string_format( _( "%s, cooldown %d; " ), attack.first.c_str(),
+                                          attack.second.cooldown );
+        }
+        tmp.emplace_back( sattack_str );
+    }
+
+    if( dbg.baby_timer.has_value() ) {
+        tmp.emplace_back( string_format( _( "Reproduce time: %1$d (turns left %2$d) %3$s" ),
+                                         to_turn<int>( dbg.baby_timer.value() ),
+                                         to_turn<int>( dbg.baby_timer.value() - current_time ),
+                                         dbg.reproduces ? "" : _( "<color_red>(can't reproduce)</color>" ) ) );
+    }
+
+    if( dbg.biosig_timer.has_value() ) {
+        tmp.emplace_back( string_format( _( "Biosignature time: %1$d (turns left %2$d) %3$s" ),
+                                         to_turn<int>( dbg.biosig_timer.value() ),
+                                         to_turn<int>( dbg.biosig_timer.value() - current_time ),
+                                         dbg.biosignatures ? "" : _( "<color_red>(no biosignature)</color>" ) ) );
+    }
+
+    if( dbg.lifespan_end.has_value() ) {
+        tmp.emplace_back( string_format( _( "Lifespan end time: %1$d (turns left %2$d)" ),
+                                         to_turn<int>( dbg.lifespan_end.value() ),
+                                         to_turn<int>( dbg.lifespan_end.value() - current_time ) ) );
+    } else {
+        tmp.emplace_back( "Lifespan end time: n/a <color_yellow>(indefinite)</color>" );
+    }
+
+    if( !mon.type->weakpoints.weakpoint_list.empty() ) {
+        tmp.emplace_back( colorize( "weakpoints:", c_white ) );
+        for( const weakpoint &wp : mon.type->weakpoints.weakpoint_list ) {
+            tmp.emplace_back( string_format( "%s - coverage %.3f", wp.id, wp.coverage ) );
+        }
+    }
+
+    const std::vector<std::reference_wrapper<const effect>> all_effects = mon.get_effects();
+    if( !all_effects.empty() ) {
+        tmp.emplace_back( "Applied effects:" );
+        for( const effect &eff : all_effects ) {
+            const std::string is_permanent = eff.is_permanent() ? "(permanent)" : "";
+            tmp.emplace_back( string_format( "%s [%d] (%s) %s", eff.get_id().c_str(),
+                                             eff.get_intensity(),
+                                             to_string_writable( eff.get_duration() ),
+                                             is_permanent ) );
+        }
+    }
+}
+
+} // namespace
+
+std::vector<std::string> monster::extended_description() const
+{
+    const map &here = get_map();
+    Character &pc = get_player_character();
+
+    std::vector<std::string> tmp;
+    // Reserve the number of elements we know we will need.
+    // Likely we will need more, but it's best to leave that to
+    // exponential growth.
+    tmp.reserve( 12 );
+
+    append_monster_status_description( *this, here, pc, hp, tmp );
+    append_monster_traits_description( *this, tmp );
 
     if( debug_mode ) {
-        tmp.emplace_back( "--" );
-
-        tmp.emplace_back( string_format( _( "Current Speed: %1$d" ), get_speed() ) );
-        tmp.emplace_back( string_format( _( "Anger: %1$d" ), anger ) );
-        tmp.emplace_back( string_format( _( "Friendly: %1$d" ), friendly ) );
-        tmp.emplace_back( string_format( _( "Morale: %1$d" ), morale ) );
-        if( aggro_character ) {
-            tmp.emplace_back( string_format( _( "<color_red>Aggressive towards characters</color>" ) ) );
-        }
-
-        const time_duration current_time = calendar::turn - calendar::turn_zero;
-        tmp.emplace_back( string_format( _( "Current Time: Turn %1$d  |  Day: %2$d" ),
-                                         to_turns<int>( current_time ),
-                                         to_days<int>( current_time ) ) );
-
-        tmp.emplace_back( string_format( _( "Upgrade time: %1$d (turns left %2$d) %3$s" ),
-                                         upgrade_time,
-                                         to_turns<int>( time_duration::from_days( upgrade_time ) - current_time ),
-                                         can_upgrade() ? "" : _( "<color_red>(can't upgrade)</color>" ) ) );
-
-        if( !special_attacks.empty() ) {
-            std::string sattack_str = string_format( _( "%d special attack(s): " ), special_attacks.size() );
-            for( const auto &attack : special_attacks ) {
-                sattack_str += string_format( _( "%s, cooldown %d; " ), attack.first.c_str(),
-                                              attack.second.cooldown );
-            }
-            tmp.emplace_back( sattack_str );
-        }
-
-        if( baby_timer.has_value() ) {
-            tmp.emplace_back( string_format( _( "Reproduce time: %1$d (turns left %2$d) %3$s" ),
-                                             to_turn<int>( baby_timer.value() ),
-                                             to_turn<int>( baby_timer.value() - current_time ),
-                                             reproduces ? "" : _( "<color_red>(can't reproduce)</color>" ) ) );
-        }
-
-        if( biosig_timer.has_value() ) {
-            tmp.emplace_back( string_format( _( "Biosignature time: %1$d (turns left %2$d) %3$s" ),
-                                             to_turn<int>( biosig_timer.value() ),
-                                             to_turn<int>( biosig_timer.value()  - current_time ),
-                                             biosignatures ? "" : _( "<color_red>(no biosignature)</color>" ) ) );
-        }
-
-        if( lifespan_end.has_value() ) {
-            tmp.emplace_back( string_format( _( "Lifespan end time: %1$d (turns left %2$d)" ),
-                                             to_turn<int>( lifespan_end.value() ),
-                                             to_turn<int>( lifespan_end.value() - current_time ) ) );
-        } else {
-            tmp.emplace_back( "Lifespan end time: n/a <color_yellow>(indefinite)</color>" );
-        }
-
-        if( !type->weakpoints.weakpoint_list.empty() ) {
-            tmp.emplace_back( colorize( "weakpoints:", c_white ) );
-            for( const weakpoint &wp : type->weakpoints.weakpoint_list ) {
-                tmp.emplace_back( string_format( "%s - coverage %.3f", wp.id, wp.coverage ) );
-            }
-        }
-
-        const std::vector<std::reference_wrapper<const effect>> all_effects = get_effects();
-        if( !all_effects.empty() ) {
-            tmp.emplace_back( "Applied effects:" );
-            for( const effect &eff : all_effects ) {
-                const std::string is_permanent = eff.is_permanent() ? "(permanent)" : "";
-                tmp.emplace_back( string_format( "%s [%d] (%s) %s", eff.get_id().c_str(),
-                                                 eff.get_intensity(),
-                                                 to_string_writable( eff.get_duration() ),
-                                                 is_permanent ) );
-            }
-        }
+        const monster_debug_snapshot dbg{
+            upgrade_time, special_attacks, baby_timer, reproduces,
+            biosig_timer, biosignatures, lifespan_end
+        };
+        append_monster_debug_description( *this, dbg, tmp );
     }
 
     std::vector<std::string> ret;

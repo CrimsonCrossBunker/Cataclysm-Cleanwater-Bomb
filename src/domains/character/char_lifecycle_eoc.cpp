@@ -402,6 +402,154 @@ void Character::normalize()
 
 
 
+namespace
+{
+
+void set_fake_effect_dur( Character &who, const efftype_id &type, const time_duration &dur )
+{
+    effect &eff = who.get_effect( type );
+    if( eff.get_duration() == dur ) {
+        return;
+    }
+    if( eff.is_null() && dur > 0_turns ) {
+        who.add_effect( type, dur, true );
+    } else if( dur > 0_turns ) {
+        eff.set_duration( dur );
+    } else {
+        who.remove_effect( type );
+    }
+}
+
+void apply_reset_stats_traits_and_conditions( Character &who )
+{
+    const int current_stim = who.get_stim();
+
+    if( who.has_trait( trait_THICK_SCALES ) ) {
+        ccb::domains::character::add_miss_reason( who, _( "Your thick scales get in the way." ), 2 );
+    }
+    if( who.has_trait( trait_CHITIN2 ) || who.has_trait( trait_CHITIN3 ) ||
+        who.has_trait( trait_CHITIN_FUR3 ) ) {
+        ccb::domains::character::add_miss_reason( who, _( "Your chitin gets in the way." ), 1 );
+    }
+    if( who.has_trait( trait_INSECT_ARMS ) ) {
+        ccb::domains::character::add_miss_reason( who, _( "Your insect limbs get in the way." ), 2 );
+    }
+    if( who.has_trait( trait_INSECT_ARMS_OK ) ) {
+        if( !ccb::domains::character::wearing_fitting_on( who, bodypart_id( "torso" ) ) ) {
+            ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::dex,
+                    "reset_stats:trait:insect_arms_ok", "Insect Arms", 1 );
+        } else {
+            ccb::domains::character::add_miss_reason( who, _( "Your clothing restricts your insect arms." ), 1 );
+        }
+    }
+    if( who.has_flag( json_flag_WEBBED_HANDS ) ) {
+        ccb::domains::character::add_miss_reason( who, _( "Your webbed hands get in the way." ), 1 );
+    }
+    if( who.has_trait( trait_ARACHNID_ARMS ) ) {
+        ccb::domains::character::add_miss_reason( who, _( "Your arachnid limbs get in the way." ), 4 );
+    }
+    if( who.has_trait( trait_ARACHNID_ARMS_OK ) ) {
+        if( !ccb::domains::character::wearing_fitting_on( who, bodypart_id( "torso" ) ) ) {
+            ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::dex,
+                    "reset_stats:trait:arachnid_arms_ok", "Arachnid Arms", 2 );
+        } else {
+            ccb::domains::character::add_miss_reason( who, _( "Your clothing constricts your arachnid limbs." ), 2 );
+        }
+    }
+
+    set_fake_effect_dur( who, effect_pkill, 1_turns * who.get_painkiller() );
+
+    auto &body = who.body_state();
+    if( who.get_perceived_pain() > 0 ) {
+        const stat_mod ppen = ccb::domains::character::get_pain_penalty( who );
+        body.ppen_str = ppen.strength;
+        body.ppen_dex = ppen.dexterity;
+        body.ppen_int = ppen.intelligence;
+        body.ppen_per = ppen.perception;
+        body.ppen_spd = ppen.speed;
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::str, "reset_stats:pain", "Pain", -body.ppen_str );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::dex, "reset_stats:pain", "Pain", -body.ppen_dex );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::intel, "reset_stats:pain", "Pain", -body.ppen_int );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::per, "reset_stats:pain", "Pain", -body.ppen_per );
+        if( ppen.dexterity > 0 ) {
+            ccb::domains::character::add_miss_reason( who, _( "Your pain distracts you!" ),
+                    static_cast<unsigned>( ppen.dexterity ) );
+        }
+    } else {
+        body.ppen_str = 0;
+        body.ppen_dex = 0;
+        body.ppen_int = 0;
+        body.ppen_per = 0;
+        body.ppen_spd = 0;
+    }
+
+    set_fake_effect_dur( who, effect_irradiated, 1_turns * who.get_rad() );
+    const int morale_lvl = who.get_morale_level();
+    set_fake_effect_dur( who, effect_happy, 1_turns * morale_lvl );
+    set_fake_effect_dur( who, effect_sad, 1_turns * -morale_lvl );
+
+    set_fake_effect_dur( who, effect_stim, 1_turns * current_stim );
+    set_fake_effect_dur( who, effect_depressants, 1_turns * -current_stim );
+    set_fake_effect_dur( who, effect_stim_overdose,
+                         1_turns * ( current_stim - ( who.has_trait( trait_STIMBOOST ) ? 60 : 30 ) ) );
+
+    const float bmi = who.get_bmi_fat();
+    if( bmi < character_weight_category::normal ) {
+        const stat_mod wpen = ccb::domains::character::get_weight_penalty( who );
+        ccb::domains::character::add_miss_reason( who, _( "You're weak from hunger." ),
+                static_cast<unsigned>( ( who.get_starvation() + 300 ) / 1000 ) );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::str, "reset_stats:starvation", "Hunger", -wpen.strength );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::dex, "reset_stats:starvation", "Hunger", -wpen.dexterity );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::intel, "reset_stats:starvation", "Hunger", -wpen.intelligence );
+    }
+    if( who.get_thirst() >= 200 ) {
+        const int dex_mod = -who.get_thirst() / 200;
+        ccb::domains::character::add_miss_reason( who, _( "You're weak from thirst." ),
+                static_cast<unsigned>( -dex_mod ) );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::str, "reset_stats:thirst", "Thirst", -who.get_thirst() / 200 );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::dex, "reset_stats:thirst", "Thirst", dex_mod );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::intel, "reset_stats:thirst", "Thirst", -who.get_thirst() / 200 );
+        ccb::domains::character::add_stat_modifier( who, ccb::sim::StatId::per, "reset_stats:thirst", "Thirst", -who.get_thirst() / 200 );
+    }
+    if( who.get_sleep_deprivation() >= SLEEP_DEPRIVATION_HARMLESS ) {
+        set_fake_effect_dur( who, effect_sleep_deprived, 1_turns * who.get_sleep_deprivation() );
+    } else if( who.has_effect( effect_sleep_deprived ) ) {
+        who.remove_effect( effect_sleep_deprived );
+    }
+}
+
+void apply_reset_stats_dodge_modifiers( Character &who )
+{
+    who.mod_dodge_bonus( who.mabuff_dodge_bonus() );
+    if( who.has_trait( trait_WHISKERS ) &&
+        !ccb::domains::character::natural_attack_restricted_on( who, bodypart_id( "mouth" ) ) ) {
+        who.mod_dodge_bonus( 1 );
+    }
+    if( who.has_trait( trait_WHISKERS_RAT ) &&
+        !ccb::domains::character::natural_attack_restricted_on( who, bodypart_id( "mouth" ) ) ) {
+        who.mod_dodge_bonus( 2 );
+    }
+    if( who.is_mounted() ) {
+        who.mod_dodge_bonus( -4 );
+    }
+    if( who.has_trait( trait_CHITIN_FUR3 ) ) {
+        static const std::array<bodypart_str_id, 5> parts {
+            body_part_head, body_part_arm_r, body_part_arm_l,
+            body_part_leg_r, body_part_leg_l
+        };
+        for( const bodypart_str_id &bp : parts ) {
+            if( !ccb::domains::character::wearing_something_on( who, bp ) ) {
+                who.mod_dodge_bonus( +1 );
+            }
+        }
+        if( !ccb::domains::character::wearing_something_on( who, bodypart_id( "torso" ) ) ) {
+            who.mod_dodge_bonus( 4 );
+        }
+    }
+}
+
+} // namespace
+
 void Character::reset_stats()
 {
     for( const ccb::sim::StatId stat : {
@@ -411,157 +559,8 @@ void Character::reset_stats()
         body_state_.stat_modifiers.remove_sources_by_prefix( stat, "reset_stats:" );
     }
 
-    const int current_stim = get_stim();
-
-    // Trait / mutation buffs
-    if( has_trait( trait_THICK_SCALES ) ) {
-        ccb::domains::character::add_miss_reason( *this,  _( "Your thick scales get in the way." ), 2 );
-    }
-    if( has_trait( trait_CHITIN2 ) || has_trait( trait_CHITIN3 ) || has_trait( trait_CHITIN_FUR3 ) ) {
-        ccb::domains::character::add_miss_reason( *this,  _( "Your chitin gets in the way." ), 1 );
-    }
-    if( has_trait( trait_INSECT_ARMS ) ) {
-        ccb::domains::character::add_miss_reason( *this,  _( "Your insect limbs get in the way." ), 2 );
-    }
-    if( has_trait( trait_INSECT_ARMS_OK ) ) {
-        if( !ccb::domains::character::wearing_fitting_on( *this,  bodypart_id( "torso" ) ) ) {
-            ccb::domains::character::add_stat_modifier( *this,  ccb::sim::StatId::dex, "reset_stats:trait:insect_arms_ok",
-                               "Insect Arms", 1 );
-        } else {
-            ccb::domains::character::add_miss_reason( *this,  _( "Your clothing restricts your insect arms." ), 1 );
-        }
-    }
-    if( has_flag( json_flag_WEBBED_HANDS ) ) {
-        ccb::domains::character::add_miss_reason( *this,  _( "Your webbed hands get in the way." ), 1 );
-    }
-    if( has_trait( trait_ARACHNID_ARMS ) ) {
-        ccb::domains::character::add_miss_reason( *this,  _( "Your arachnid limbs get in the way." ), 4 );
-    }
-    if( has_trait( trait_ARACHNID_ARMS_OK ) ) {
-        if( !ccb::domains::character::wearing_fitting_on( *this,  bodypart_id( "torso" ) ) ) {
-            ccb::domains::character::add_stat_modifier( *this,  ccb::sim::StatId::dex, "reset_stats:trait:arachnid_arms_ok",
-                               "Arachnid Arms", 2 );
-        } else {
-            ccb::domains::character::add_miss_reason( *this,  _( "Your clothing constricts your arachnid limbs." ), 2 );
-        }
-    }
-    const auto set_fake_effect_dur = [this]( const efftype_id & type, const time_duration & dur ) {
-        effect &eff = get_effect( type );
-        if( eff.get_duration() == dur ) {
-            return;
-        }
-
-        if( eff.is_null() && dur > 0_turns ) {
-            add_effect( type, dur, true );
-        } else if( dur > 0_turns ) {
-            eff.set_duration( dur );
-        } else {
-            remove_effect( type );
-        }
-    };
-    // Painkiller
-    set_fake_effect_dur( effect_pkill, 1_turns * get_painkiller() );
-
-    // Pain
-    if( get_perceived_pain() > 0 ) {
-        const stat_mod ppen = ccb::domains::character::get_pain_penalty( *this );
-        body_state_.ppen_str = ppen.strength;
-        body_state_.ppen_dex = ppen.dexterity;
-        body_state_.ppen_int = ppen.intelligence;
-        body_state_.ppen_per = ppen.perception;
-        body_state_.ppen_spd = ppen.speed;
-        ccb::domains::character::add_stat_modifier( *this,  ccb::sim::StatId::str, "reset_stats:pain", "Pain", -body_state_.ppen_str );
-        ccb::domains::character::add_stat_modifier( *this,  ccb::sim::StatId::dex, "reset_stats:pain", "Pain", -body_state_.ppen_dex );
-        ccb::domains::character::add_stat_modifier( *this,  ccb::sim::StatId::intel, "reset_stats:pain", "Pain", -body_state_.ppen_int );
-        ccb::domains::character::add_stat_modifier( *this,  ccb::sim::StatId::per, "reset_stats:pain", "Pain", -body_state_.ppen_per );
-        if( ppen.dexterity > 0 ) {
-            ccb::domains::character::add_miss_reason( *this,  _( "Your pain distracts you!" ), static_cast<unsigned>( ppen.dexterity ) );
-        }
-    } else {
-        body_state_.ppen_str = 0;
-        body_state_.ppen_dex = 0;
-        body_state_.ppen_int = 0;
-        body_state_.ppen_per = 0;
-        body_state_.ppen_spd = 0;
-    }
-
-    // Radiation
-    set_fake_effect_dur( effect_irradiated, 1_turns * get_rad() );
-    // Morale
-    const int morale_lvl = get_morale_level();
-    set_fake_effect_dur( effect_happy, 1_turns * morale_lvl );
-    set_fake_effect_dur( effect_sad, 1_turns * -morale_lvl );
-
-    // Stimulants
-    set_fake_effect_dur( effect_stim, 1_turns * current_stim );
-    set_fake_effect_dur( effect_depressants, 1_turns * -current_stim );
-    if( has_trait( trait_STIMBOOST ) ) {
-        set_fake_effect_dur( effect_stim_overdose, 1_turns * ( current_stim - 60 ) );
-    } else {
-        set_fake_effect_dur( effect_stim_overdose, 1_turns * ( current_stim - 30 ) );
-    }
-    // Starvation
-    const float bmi = get_bmi_fat();
-    if( bmi < character_weight_category::normal ) {
-        const stat_mod wpen = ccb::domains::character::get_weight_penalty( *this );
-        ccb::domains::character::add_miss_reason( *this,  _( "You're weak from hunger." ),
-                         static_cast<unsigned>( ( get_starvation() + 300 ) / 1000 ) );
-        ccb::domains::character::add_stat_modifier( *this,  ccb::sim::StatId::str, "reset_stats:starvation", "Hunger",
-                           -wpen.strength );
-        ccb::domains::character::add_stat_modifier( *this,  ccb::sim::StatId::dex, "reset_stats:starvation", "Hunger",
-                           -wpen.dexterity );
-        ccb::domains::character::add_stat_modifier( *this,  ccb::sim::StatId::intel, "reset_stats:starvation", "Hunger",
-                           -wpen.intelligence );
-    }
-    // Thirst
-    if( get_thirst() >= 200 ) {
-        // We die at 1200
-        const int dex_mod = -get_thirst() / 200;
-        ccb::domains::character::add_miss_reason( *this,  _( "You're weak from thirst." ), static_cast<unsigned>( -dex_mod ) );
-        ccb::domains::character::add_stat_modifier( *this,  ccb::sim::StatId::str, "reset_stats:thirst", "Thirst",
-                           -get_thirst() / 200 );
-        ccb::domains::character::add_stat_modifier( *this,  ccb::sim::StatId::dex, "reset_stats:thirst", "Thirst", dex_mod );
-        ccb::domains::character::add_stat_modifier( *this,  ccb::sim::StatId::intel, "reset_stats:thirst", "Thirst",
-                           -get_thirst() / 200 );
-        ccb::domains::character::add_stat_modifier( *this,  ccb::sim::StatId::per, "reset_stats:thirst", "Thirst",
-                           -get_thirst() / 200 );
-    }
-    if( get_sleep_deprivation() >= SLEEP_DEPRIVATION_HARMLESS ) {
-        set_fake_effect_dur( effect_sleep_deprived, 1_turns * get_sleep_deprivation() );
-    } else if( has_effect( effect_sleep_deprived ) ) {
-        remove_effect( effect_sleep_deprived );
-    }
-
-    // Dodge-related effects
-    mod_dodge_bonus( mabuff_dodge_bonus() );
-    // Whiskers don't work so well if they're covered
-    if( has_trait( trait_WHISKERS ) && !ccb::domains::character::natural_attack_restricted_on( *this,  bodypart_id( "mouth" ) ) ) {
-        mod_dodge_bonus( 1 );
-    }
-    if( has_trait( trait_WHISKERS_RAT ) && !ccb::domains::character::natural_attack_restricted_on( *this,  bodypart_id( "mouth" ) ) ) {
-        mod_dodge_bonus( 2 );
-    }
-    // depending on mounts size, attacks will hit the mount and use their dodge rating.
-    // if they hit the player, the player cannot dodge as effectively.
-    if( is_mounted() ) {
-        mod_dodge_bonus( -4 );
-    }
-    // Spider hair is basically a full-body set of whiskers, once you get the brain for it
-    if( has_trait( trait_CHITIN_FUR3 ) ) {
-        static const std::array<bodypart_str_id, 5> parts {
-            body_part_head, body_part_arm_r, body_part_arm_l,
-            body_part_leg_r, body_part_leg_l
-        };
-        for( const bodypart_str_id &bp : parts ) {
-            if( !ccb::domains::character::wearing_something_on( *this,  bp ) ) {
-                mod_dodge_bonus( +1 );
-            }
-        }
-        // Torso handled separately, bigger bonus
-        if( !ccb::domains::character::wearing_something_on( *this,  bodypart_id( "torso" ) ) ) {
-            mod_dodge_bonus( 4 );
-        }
-    }
+    apply_reset_stats_traits_and_conditions( *this );
+    apply_reset_stats_dodge_modifiers( *this );
 
     // Apply static martial arts buffs
     progression_.martial_arts_data->ma_static_effects( *this );
@@ -573,14 +572,14 @@ void Character::reset_stats()
             const bool reduced = resists_effect( it );
             const std::string source_id = "reset_stats:effect:" + maps.first.str() + ":" + i.first.id().str();
             const std::string label = it.disp_name();
-            ccb::domains::character::add_stat_modifier( *this,  ccb::sim::StatId::str, source_id, label,
-                               it.get_mod( "STR", reduced ) );
-            ccb::domains::character::add_stat_modifier( *this,  ccb::sim::StatId::dex, source_id, label,
-                               it.get_mod( "DEX", reduced ) );
-            ccb::domains::character::add_stat_modifier( *this,  ccb::sim::StatId::per, source_id, label,
-                               it.get_mod( "PER", reduced ) );
-            ccb::domains::character::add_stat_modifier( *this,  ccb::sim::StatId::intel, source_id, label,
-                               it.get_mod( "INT", reduced ) );
+            ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::str, source_id, label,
+                    it.get_mod( "STR", reduced ) );
+            ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::dex, source_id, label,
+                    it.get_mod( "DEX", reduced ) );
+            ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::per, source_id, label,
+                    it.get_mod( "PER", reduced ) );
+            ccb::domains::character::add_stat_modifier( *this, ccb::sim::StatId::intel, source_id, label,
+                    it.get_mod( "INT", reduced ) );
         }
     }
 
@@ -591,23 +590,16 @@ void Character::reset_stats()
 
     mod_dodge_bonus( enchantment_cache->modify_value( enchant_vals::mod::DODGE_CHANCE, 0 ) );
 
-    /** @EFFECT_STR_MAX above 15 decreases Dodge bonus by 1 (NEGATIVE) */
     if( get_str_base() >= 16 ) {
-        mod_dodge_bonus( -1 );   // Penalty if we're huge
-    }
-    /** @EFFECT_STR_MAX below 6 increases Dodge bonus by 1 */
-    else if( get_str_base() <= 5 ) {
-        mod_dodge_bonus( 1 );   // Bonus if we're small
+        mod_dodge_bonus( -1 );
+    } else if( get_str_base() <= 5 ) {
+        mod_dodge_bonus( 1 );
     }
 
-    if( ccb::sim::scripting::domain_script_port().has_native_hook(
-            "on_character_reset_stats" ) ) {
+    if( ccb::sim::scripting::domain_script_port().has_native_hook( "on_character_reset_stats" ) ) {
         ccb::sim::scripting::domain_script_port().dispatch_native_hook(
         "on_character_reset_stats", {
-            {
-                "character",
-                static_cast<const Character *>( this )
-            }
+            { "character", static_cast<const Character *>( this ) }
         } );
     }
 

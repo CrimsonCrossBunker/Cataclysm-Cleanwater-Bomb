@@ -407,10 +407,282 @@ void mod_manager::load_mods_from( const cata_path &path )
     }
 }
 
-void mod_manager::load_lua_platform_mod( const cata_path &root )
+namespace
+{
+
+struct validated_lua_mod_metadata {
+    std::vector<mod_id> dependencies;
+    std::set<std::string> authors;
+    std::vector<mod_id> conflicts;
+    std::set<std::string> maintainers;
+    std::set<std::string> loading_images;
+    std::filesystem::path data_path;
+    std::optional<std::pair<int, translation>> category;
+};
+
+bool prepare_lua_mod_rejection( const cata_path &root, const std::string &default_id,
+                                const std::string &unbounded_reason,
+                                const std::vector<MOD_INFORMATION *> &legacy_mods,
+                                const std::map<mod_id, MOD_INFORMATION> &mod_map,
+                                MOD_INFORMATION &diagnostic, std::string &diagnostic_name )
+{
+    const std::string reason = bounded_lua_platform_diagnostic( unbounded_reason );
+    DebugLog( D_WARNING, D_MAIN ) << "Rejected Lua-first Mod at " << root << ": " << reason;
+    if( legacy_mods.size() == 1 ) {
+        MOD_INFORMATION &hybrid = *legacy_mods.front();
+        hybrid.lua_platform_version = 0;
+        hybrid.lua_load_with_data = false;
+        hybrid.lua_ordered_data_files = false;
+        hybrid.lua_platform_error = reason;
+        hybrid.lua_platform_entry = cata_path();
+        hybrid.lua_world_options.clear();
+        hybrid.lua_interaction_world_options.clear();
+        hybrid.mod_root_path = root;
+        return false;
+    }
+    std::string diagnostic_base = default_id.empty() ? "lua_platform_candidate" : default_id;
+    std::replace( diagnostic_base.begin(), diagnostic_base.end(), '#', '_' );
+    if( diagnostic_base.empty() ) {
+        diagnostic_base = "lua_platform_candidate";
+    }
+    std::string diagnostic_ident = diagnostic_base;
+    std::size_t suffix = 1;
+    while( mod_map.count( mod_id( diagnostic_ident ) ) > 0 ) {
+        diagnostic_ident = diagnostic_base + "_lua_platform_rejected_" + std::to_string( suffix++ );
+    }
+    const mod_id diagnostic_id( diagnostic_ident );
+    diagnostic.ident = diagnostic_id;
+    diagnostic_name = diagnostic_ident == default_id ? default_id :
+                      diagnostic_base + " (rejected Lua-first candidate)";
+    const size_t default_category = get_mod_list_categories().size() - 1;
+    diagnostic.category = { static_cast<int>( default_category ),
+                            get_mod_list_categories()[default_category].second
+                          };
+    diagnostic.path = root;
+    diagnostic.mod_root_path = root;
+    diagnostic.lua_platform_entry = root / "main.lua";
+    diagnostic.lua_platform_version = cata::lua_platform::platform_version;
+    diagnostic.lua_platform_error = reason;
+    return true;
+}
+
+bool validate_lua_mod_core_fields( const cata::lua_platform::mod_definition &definition,
+                                   const std::string &ident_string, const mod_id &ident,
+                                   validated_lua_mod_metadata &meta, std::string &rejection )
+{
+    if( definition.name_set &&
+        ( definition.name.empty() || definition.name.size() > 512 ||
+          definition.name.find( '\0' ) != std::string::npos ) ) {
+        rejection = "Mod display name must contain between 1 and 512 bytes";
+        return false;
+    }
+    if( definition.version_set &&
+        ( definition.version.empty() || definition.version.size() > 128 ||
+          definition.version.find( '\0' ) != std::string::npos ) ) {
+        rejection = "Mod version must contain between 1 and 128 bytes";
+        return false;
+    }
+    if( definition.description_set &&
+        ( definition.description.size() > 4096 ||
+          definition.description.find( '\0' ) != std::string::npos ) ) {
+        rejection = "Mod description cannot exceed 4096 bytes or contain NUL";
+        return false;
+    }
+    if( definition.category_set &&
+        ( definition.category.empty() || definition.category.size() > 128 ||
+          definition.category.find( '\0' ) != std::string::npos ) ) {
+        rejection = "Mod category must contain between 1 and 128 bytes";
+        return false;
+    }
+    if( ident_string.find( '#' ) != std::string::npos ) {
+        rejection = "Mod id '" + ident_string + "' contains illegal '#' character";
+        return false;
+    }
+    meta.dependencies.reserve( definition.dependencies.size() );
+    for( const std::string &dependency_string : definition.dependencies ) {
+        if( dependency_string.empty() || dependency_string.size() > 256 ||
+            dependency_string.find( '#' ) != std::string::npos ||
+            dependency_string.find( '\0' ) != std::string::npos ) {
+            rejection = "invalid dependency id '" + dependency_string + "'";
+            return false;
+        }
+        const mod_id dependency( dependency_string );
+        if( dependency == ident ) {
+            rejection = "Mod specifies itself as a dependency";
+            return false;
+        }
+        if( std::find( meta.dependencies.begin(), meta.dependencies.end(),
+                       dependency ) != meta.dependencies.end() ) {
+            rejection = "duplicate dependency id '" + dependency_string + "'";
+            return false;
+        }
+        meta.dependencies.push_back( dependency );
+    }
+    for( const std::string &author : definition.authors ) {
+        if( author.empty() || author.size() > 256 || author.find( '\0' ) != std::string::npos ) {
+            rejection = "Mod authors must contain between 1 and 256 bytes";
+            return false;
+        }
+        if( !meta.authors.insert( author ).second ) {
+            rejection = "duplicate Mod author '" + author + "'";
+            return false;
+        }
+    }
+    return true;
+}
+
+bool validate_lua_mod_extra_fields( const cata::lua_platform::mod_definition &definition,
+                                    const std::string &ident_string,
+                                    validated_lua_mod_metadata &meta, std::string &rejection )
+{
+    std::set<mod_id> unique_conflicts;
+    if( definition.conflicts ) {
+        for( const std::string &conflict : *definition.conflicts ) {
+            if( conflict.empty() || conflict.size() > 256 ||
+                conflict.find( '#' ) != std::string::npos || conflict.find( '\0' ) != std::string::npos ||
+                conflict == ident_string || !unique_conflicts.emplace( conflict ).second ) {
+                rejection = "invalid or duplicate conflict id '" + conflict + "'";
+                return false;
+            }
+            meta.conflicts.emplace_back( conflict );
+        }
+    }
+    if( definition.maintainers ) {
+        for( const std::string &maintainer : *definition.maintainers ) {
+            if( maintainer.empty() || maintainer.size() > 256 ||
+                maintainer.find( '\0' ) != std::string::npos ||
+                !meta.maintainers.insert( maintainer ).second ) {
+                rejection = "invalid or duplicate Mod maintainer '" + maintainer + "'";
+                return false;
+            }
+        }
+    }
+    if( definition.loading_images ) {
+        for( const std::string &image : *definition.loading_images ) {
+            if( image.empty() || image.size() > 256 || image.find_first_of( "/\\" ) != std::string::npos ||
+                image.find( '\0' ) != std::string::npos || !meta.loading_images.insert( image ).second ) {
+                rejection = "invalid or duplicate Mod loading image filename '" + image + "'";
+                return false;
+            }
+        }
+    }
+    meta.data_path = std::filesystem::u8path( definition.data_path );
+    if( meta.data_path.has_root_path() || definition.data_path.find( '\0' ) != std::string::npos ) {
+        rejection = "Mod data_path must be relative to the Mod directory";
+        return false;
+    }
+    if( definition.category_set ) {
+        const auto found = std::find_if(
+                               get_mod_list_categories().begin(),
+                               get_mod_list_categories().end(),
+        [&definition]( const auto & entry ) {
+            return entry.first == definition.category;
+        } );
+        if( found == get_mod_list_categories().end() ) {
+            rejection = "unknown Mod category '" + definition.category + "'";
+            return false;
+        }
+        meta.category = std::make_pair(
+                            static_cast<int>( std::distance( get_mod_list_categories().begin(), found ) ),
+                            found->second );
+    }
+    return true;
+}
+
+bool resolve_lua_mod_entry( const cata_path &root,
+                            const cata::lua_platform::mod_definition &definition,
+                            const std::string &platform_error, cata_path &entry,
+                            std::string &rejection )
 {
     namespace fs = std::filesystem;
+    const std::string entry_string = definition.entry_set ? definition.entry : "main.lua";
+    const fs::path relative_entry = fs::u8path( entry_string );
+    entry = root / relative_entry;
+    if( ( definition.ordered_data_files || !definition.world_options.empty() ||
+          !definition.interaction_world_options.empty() ) && !definition.entry_set &&
+        !file_exist( entry ) ) {
+        entry = cata_path();
+        return true;
+    }
+    if( !platform_error.empty() ) {
+        return true;
+    }
+    if( entry_string.empty() || entry_string.size() > 4096 ||
+        entry_string.find( '\0' ) != std::string::npos || relative_entry.is_absolute() ) {
+        rejection = "entry must be a non-empty relative path";
+        return false;
+    }
+    std::error_code filesystem_error;
+    const fs::path canonical_root = fs::canonical( root.get_unrelative_path(), filesystem_error );
+    if( filesystem_error ) {
+        rejection = "cannot resolve Mod root: " + filesystem_error.message();
+        return false;
+    }
+    const fs::path canonical_entry = fs::canonical( entry.get_unrelative_path(), filesystem_error );
+    if( filesystem_error || !path_is_within( canonical_entry, canonical_root ) ) {
+        rejection = "entry escapes the Mod root or cannot be resolved";
+        return false;
+    }
+    if( !fs::is_regular_file( canonical_entry, filesystem_error ) || filesystem_error ) {
+        rejection = "entry is not a regular file";
+        return false;
+    }
+    return true;
+}
 
+void apply_lua_mod_public_metadata( MOD_INFORMATION &mod, const cata_path &root,
+                                    cata::lua_platform::mod_definition &definition,
+                                    validated_lua_mod_metadata &meta, cata_path entry,
+                                    std::string platform_error )
+{
+    if( !meta.data_path.empty() ) {
+        mod.path = root / meta.data_path;
+    }
+    if( definition.description_set ) {
+        mod.description = definition.localized_description.value_or(
+                              no_translation( definition.description ) );
+    }
+    if( definition.version_set ) {
+        mod.version = definition.version;
+    }
+    if( definition.authors_set ) {
+        mod.authors = std::move( meta.authors );
+    }
+    if( definition.dependencies_set ) {
+        mod.dependencies = std::move( meta.dependencies );
+    }
+    if( definition.conflicts ) {
+        mod.conflicts = std::move( meta.conflicts );
+    }
+    if( definition.maintainers ) {
+        mod.maintainers = std::move( meta.maintainers );
+    }
+    if( definition.loading_images ) {
+        mod.loading_images = std::move( meta.loading_images );
+    }
+    if( definition.disable_other_loading_screens ) {
+        mod.disable_other_loading_screens = *definition.disable_other_loading_screens;
+    }
+    if( definition.core_set ) {
+        mod.core = definition.core;
+    }
+    if( definition.obsolete ) {
+        mod.obsolete = *definition.obsolete;
+    }
+    mod.mod_root_path = root;
+    mod.lua_platform_entry = std::move( entry );
+    mod.lua_load_with_data = definition.load_with_data;
+    mod.lua_ordered_data_files = definition.ordered_data_files;
+    mod.lua_world_options = std::move( definition.world_options );
+    mod.lua_interaction_world_options = std::move( definition.interaction_world_options );
+    mod.lua_platform_version = cata::lua_platform::platform_version;
+    mod.lua_platform_error = std::move( platform_error );
+}
+
+} // namespace
+
+void mod_manager::load_lua_platform_mod( const cata_path &root )
+{
     const std::string default_id = root.get_relative_path().filename().u8string();
     cata::lua_platform::mod_definition definition;
     const bool has_metadata = file_exist( root / "mod.lua" );
@@ -427,63 +699,21 @@ void mod_manager::load_lua_platform_mod( const cata_path &root )
     }
 
     const auto record_rejection = [&]( const std::string & unbounded_reason ) {
-        const std::string reason = bounded_lua_platform_diagnostic( unbounded_reason );
-        DebugLog( D_WARNING, D_MAIN ) << "Rejected Lua-first Mod at " << root << ": " << reason;
-        if( legacy_mods.size() == 1 ) {
-            MOD_INFORMATION &hybrid = *legacy_mods.front();
-            // Keep a legacy hybrid usable when its optional Platform entry is
-            // malformed, while retaining the rejected-entry diagnostic.
-            hybrid.lua_platform_version = 0;
-            hybrid.lua_load_with_data = false;
-            hybrid.lua_ordered_data_files = false;
-            hybrid.lua_platform_error = reason;
-            hybrid.lua_platform_entry = cata_path();
-            hybrid.lua_world_options.clear();
-            hybrid.lua_interaction_world_options.clear();
-            hybrid.mod_root_path = root;
-            return;
-        }
-        std::string diagnostic_base = default_id.empty() ?
-                                      "lua_platform_candidate" : default_id;
-        std::replace( diagnostic_base.begin(), diagnostic_base.end(), '#', '_' );
-        if( diagnostic_base.empty() ) {
-            diagnostic_base = "lua_platform_candidate";
-        }
-        std::string diagnostic_ident = diagnostic_base;
-        std::size_t suffix = 1;
-        while( mod_map.count( mod_id( diagnostic_ident ) ) > 0 ) {
-            diagnostic_ident = diagnostic_base + "_lua_platform_rejected_" +
-                               std::to_string( suffix++ );
-        }
-        const mod_id diagnostic_id( diagnostic_ident );
         MOD_INFORMATION diagnostic;
-        diagnostic.ident = diagnostic_id;
-        diagnostic.name_ = no_translation( diagnostic_ident == default_id ? default_id :
-                                           diagnostic_base +
-                                           " (rejected Lua-first candidate)" );
-        const size_t default_category = get_mod_list_categories().size() - 1;
-        diagnostic.category = { static_cast<int>( default_category ),
-                                get_mod_list_categories()[default_category].second
-                              };
-        diagnostic.path = root;
-        diagnostic.mod_root_path = root;
-        diagnostic.lua_platform_entry = root / "main.lua";
-        diagnostic.lua_platform_version = cata::lua_platform::platform_version;
-        diagnostic.lua_platform_error = reason;
-        mod_map.emplace( diagnostic_id, std::move( diagnostic ) );
+        std::string diagnostic_name;
+        if( prepare_lua_mod_rejection( root, default_id, unbounded_reason, legacy_mods, mod_map,
+                                       diagnostic, diagnostic_name ) ) {
+            diagnostic.name_ = no_translation( diagnostic_name );
+            mod_id diagnostic_id = diagnostic.ident;
+            mod_map.emplace( std::move( diagnostic_id ), std::move( diagnostic ) );
+        }
     };
 
     if( !cata::lua_platform::is_enabled() ) {
-        // Keep pure Platform candidates visible but unavailable.  A hybrid's
-        // legacy content remains loadable because record_rejection() retires
-        // only its optional Platform entry.
         record_rejection( "Lua-first Platform is not enabled in this build" );
         return;
     }
 
-    // Discovery itself executes metadata, so a world-load notice is too late.
-    // Keep this before read_mod_definition and before accepting main.lua-only
-    // candidates. Refreshing the catalog does not repeat the session notice.
     if( !lua_execution_notice_shown ) {
         lua_execution_notice();
         lua_execution_notice_shown = true;
@@ -497,9 +727,6 @@ void mod_manager::load_lua_platform_mod( const cata_path &root )
         }
     }
 
-    // An omitted Platform id inherits the sole legacy id in a hybrid root.
-    // This keeps a transitional Mod zero-configuration even when its packaged
-    // directory name and stable MOD_INFO id differ.
     const bool use_legacy_id = !definition.id_set && legacy_mods.size() == 1;
     const std::string ident_string = use_legacy_id ? legacy_mods.front()->ident.str() :
                                      ( definition.id_set ? definition.id : default_id );
@@ -509,200 +736,19 @@ void mod_manager::load_lua_platform_mod( const cata_path &root )
         return;
     }
 
-    if( definition.name_set &&
-        ( definition.name.empty() || definition.name.size() > 512 ||
-          definition.name.find( '\0' ) != std::string::npos ) ) {
-        record_rejection( "Mod display name must contain between 1 and 512 bytes" );
-        return;
-    }
-    if( definition.version_set &&
-        ( definition.version.empty() || definition.version.size() > 128 ||
-          definition.version.find( '\0' ) != std::string::npos ) ) {
-        record_rejection( "Mod version must contain between 1 and 128 bytes" );
-        return;
-    }
-    if( definition.description_set &&
-        ( definition.description.size() > 4096 ||
-          definition.description.find( '\0' ) != std::string::npos ) ) {
-        record_rejection( "Mod description cannot exceed 4096 bytes or contain NUL" );
-        return;
-    }
-    if( definition.category_set &&
-        ( definition.category.empty() || definition.category.size() > 128 ||
-          definition.category.find( '\0' ) != std::string::npos ) ) {
-        record_rejection( "Mod category must contain between 1 and 128 bytes" );
-        return;
-    }
-    if( ident_string.find( '#' ) != std::string::npos ) {
-        record_rejection( "Mod id '" + ident_string +
-                          "' contains illegal '#' character" );
-        return;
-    }
-
     const mod_id ident( ident_string );
-    std::vector<mod_id> dependencies;
-    dependencies.reserve( definition.dependencies.size() );
-    for( const std::string &dependency_string : definition.dependencies ) {
-        if( dependency_string.empty() || dependency_string.size() > 256 ||
-            dependency_string.find( '#' ) != std::string::npos ||
-            dependency_string.find( '\0' ) != std::string::npos ) {
-            record_rejection( "invalid dependency id '" + dependency_string + "'" );
-            return;
-        }
-        const mod_id dependency( dependency_string );
-        if( dependency == ident ) {
-            record_rejection( "Mod specifies itself as a dependency" );
-            return;
-        }
-        if( std::find( dependencies.begin(), dependencies.end(), dependency ) != dependencies.end() ) {
-            record_rejection( "duplicate dependency id '" + dependency_string + "'" );
-            return;
-        }
-        dependencies.push_back( dependency );
-    }
-    std::set<std::string> authors;
-    for( const std::string &author : definition.authors ) {
-        if( author.empty() || author.size() > 256 ||
-            author.find( '\0' ) != std::string::npos ) {
-            record_rejection( "Mod authors must contain between 1 and 256 bytes" );
-            return;
-        }
-        if( !authors.insert( author ).second ) {
-            record_rejection( "duplicate Mod author '" + author + "'" );
-            return;
-        }
-    }
-
-    std::vector<mod_id> conflicts;
-    std::set<mod_id> unique_conflicts;
-    if( definition.conflicts ) {
-        for( const std::string &conflict : *definition.conflicts ) {
-            if( conflict.empty() || conflict.size() > 256 ||
-                conflict.find( '#' ) != std::string::npos || conflict.find( '\0' ) != std::string::npos ||
-                conflict == ident_string || !unique_conflicts.emplace( conflict ).second ) {
-                record_rejection( "invalid or duplicate conflict id '" + conflict + "'" );
-                return;
-            }
-            conflicts.emplace_back( conflict );
-        }
-    }
-
-    std::set<std::string> maintainers;
-    if( definition.maintainers ) {
-        for( const std::string &maintainer : *definition.maintainers ) {
-            if( maintainer.empty() || maintainer.size() > 256 ||
-                maintainer.find( '\0' ) != std::string::npos ||
-                !maintainers.insert( maintainer ).second ) {
-                record_rejection( "invalid or duplicate Mod maintainer '" + maintainer + "'" );
-                return;
-            }
-        }
-    }
-
-    std::set<std::string> loading_images;
-    if( definition.loading_images ) {
-        for( const std::string &image : *definition.loading_images ) {
-            if( image.empty() || image.size() > 256 || image.find_first_of( "/\\" ) != std::string::npos ||
-                image.find( '\0' ) != std::string::npos || !loading_images.insert( image ).second ) {
-                record_rejection( "invalid or duplicate Mod loading image filename '" + image + "'" );
-                return;
-            }
-        }
-    }
-
-    const fs::path data_path = fs::u8path( definition.data_path );
-    if( data_path.has_root_path() || definition.data_path.find( '\0' ) != std::string::npos ) {
-        record_rejection( "Mod data_path must be relative to the Mod directory" );
+    validated_lua_mod_metadata meta;
+    std::string rejection;
+    if( !validate_lua_mod_core_fields( definition, ident_string, ident, meta, rejection ) ||
+        !validate_lua_mod_extra_fields( definition, ident_string, meta, rejection ) ) {
+        record_rejection( rejection );
         return;
     }
 
-    const auto apply_metadata = [&]( MOD_INFORMATION & mod ) {
-        if( !data_path.empty() ) {
-            mod.path = root / data_path;
-        }
-        if( definition.name_set ) {
-            mod.name_ = definition.localized_name.value_or( no_translation( definition.name ) );
-        }
-        if( definition.description_set ) {
-            mod.description = definition.localized_description.value_or( no_translation(
-                                  definition.description ) );
-        }
-        if( definition.version_set ) {
-            mod.version = definition.version;
-        }
-        if( definition.authors_set ) {
-            mod.authors = std::move( authors );
-        }
-        if( definition.dependencies_set ) {
-            mod.dependencies = std::move( dependencies );
-        }
-        if( definition.conflicts ) {
-            mod.conflicts = std::move( conflicts );
-        }
-        if( definition.maintainers ) {
-            mod.maintainers = std::move( maintainers );
-        }
-        if( definition.loading_images ) {
-            mod.loading_images = std::move( loading_images );
-        }
-        if( definition.disable_other_loading_screens ) {
-            mod.disable_other_loading_screens = *definition.disable_other_loading_screens;
-        }
-        if( definition.core_set ) {
-            mod.core = definition.core;
-        }
-        if( definition.obsolete ) {
-            mod.obsolete = *definition.obsolete;
-        }
-    };
-
-    std::optional<std::pair<int, translation>> category;
-    if( definition.category_set ) {
-        const auto found = std::find_if(
-                               get_mod_list_categories().begin(),
-                               get_mod_list_categories().end(),
-        [&definition]( const auto & entry ) {
-            return entry.first == definition.category;
-        } );
-        if( found == get_mod_list_categories().end() ) {
-            record_rejection( "unknown Mod category '" + definition.category + "'" );
-            return;
-        }
-        category = std::make_pair(
-                       static_cast<int>( std::distance(
-                                             get_mod_list_categories().begin(), found ) ),
-                       found->second );
-    }
-
-    const std::string entry_string = definition.entry_set ? definition.entry : "main.lua";
-    const fs::path relative_entry = fs::u8path( entry_string );
-    cata_path entry = root / relative_entry;
-    if( ( definition.ordered_data_files || !definition.world_options.empty() ||
-          !definition.interaction_world_options.empty() ) && !definition.entry_set && !file_exist( entry ) ) {
-        // Static data and world options do not require a persistent world Lua runtime.
-        entry = cata_path();
-    } else if( platform_error.empty() ) {
-        if( entry_string.empty() || entry_string.size() > 4096 ||
-            entry_string.find( '\0' ) != std::string::npos || relative_entry.is_absolute() ) {
-            record_rejection( "entry must be a non-empty relative path" );
-            return;
-        }
-
-        std::error_code filesystem_error;
-        const fs::path canonical_root = fs::canonical( root.get_unrelative_path(), filesystem_error );
-        if( filesystem_error ) {
-            record_rejection( "cannot resolve Mod root: " + filesystem_error.message() );
-            return;
-        }
-        const fs::path canonical_entry = fs::canonical( entry.get_unrelative_path(), filesystem_error );
-        if( filesystem_error || !path_is_within( canonical_entry, canonical_root ) ) {
-            record_rejection( "entry escapes the Mod root or cannot be resolved" );
-            return;
-        }
-        if( !fs::is_regular_file( canonical_entry, filesystem_error ) || filesystem_error ) {
-            record_rejection( "entry is not a regular file" );
-            return;
-        }
+    cata_path entry;
+    if( !resolve_lua_mod_entry( root, definition, platform_error, entry, rejection ) ) {
+        record_rejection( rejection );
+        return;
     }
 
     if( legacy_mods.size() > 1 ) {
@@ -716,18 +762,14 @@ void mod_manager::load_lua_platform_mod( const cata_path &root )
                               "' conflicts with legacy id '" + hybrid.ident.str() + "'" );
             return;
         }
-        apply_metadata( hybrid );
-        if( category ) {
-            hybrid.category = *category;
+        if( definition.name_set ) {
+            hybrid.name_ = definition.localized_name.value_or( no_translation( definition.name ) );
         }
-        hybrid.lua_platform_entry = std::move( entry );
-        hybrid.lua_load_with_data = definition.load_with_data;
-        hybrid.lua_ordered_data_files = definition.ordered_data_files;
-        hybrid.lua_world_options = std::move( definition.world_options );
-        hybrid.lua_interaction_world_options = std::move( definition.interaction_world_options );
-        hybrid.mod_root_path = root;
-        hybrid.lua_platform_version = cata::lua_platform::platform_version;
-        hybrid.lua_platform_error = std::move( platform_error );
+        if( meta.category ) {
+            hybrid.category = *meta.category;
+        }
+        apply_lua_mod_public_metadata( hybrid, root, definition, meta, std::move( entry ),
+                                       std::move( platform_error ) );
         return;
     }
 
@@ -738,21 +780,16 @@ void mod_manager::load_lua_platform_mod( const cata_path &root )
 
     MOD_INFORMATION mod;
     mod.ident = ident;
-    mod.name_ = no_translation( ident_string );
+    mod.name_ = definition.name_set ?
+                definition.localized_name.value_or( no_translation( definition.name ) ) :
+                no_translation( ident_string );
     const size_t default_category = get_mod_list_categories().size() - 1;
-    mod.category = category.value_or( std::make_pair(
-                                          static_cast<int>( default_category ),
-                                          get_mod_list_categories()[default_category].second ) );
+    mod.category = meta.category.value_or( std::make_pair(
+            static_cast<int>( default_category ),
+            get_mod_list_categories()[default_category].second ) );
     mod.path = root;
-    apply_metadata( mod );
-    mod.mod_root_path = root;
-    mod.lua_platform_entry = std::move( entry );
-    mod.lua_load_with_data = definition.load_with_data;
-    mod.lua_ordered_data_files = definition.ordered_data_files;
-    mod.lua_world_options = std::move( definition.world_options );
-    mod.lua_interaction_world_options = std::move( definition.interaction_world_options );
-    mod.lua_platform_version = cata::lua_platform::platform_version;
-    mod.lua_platform_error = std::move( platform_error );
+    apply_lua_mod_public_metadata( mod, root, definition, meta, std::move( entry ),
+                                   std::move( platform_error ) );
     mod_map.emplace( ident, std::move( mod ) );
 }
 

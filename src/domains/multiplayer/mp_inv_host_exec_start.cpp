@@ -92,39 +92,102 @@ namespace ccb::internal::mp_split
 {
 using namespace cata_mp;
 
-void execute_inventory_activity_start( Character &who, map &here, const JsonObject &request,
-                                       inventory_activity_host_state &state,
-                                       bool &zone_editor_requested, bool &zone_action_menu,
-                                       std::optional<vertical_move_prompt> &vertical_prompt,
-                                       const character_action_guard &lifetime, int64_t sequence )
+namespace
 {
-    state.needs_placement = false;
-    const std::string kind = request.get_string( "kind", "reload" );
-    state.tracks_dialogue = kind == "dialogue";
-    state.tracks_walking = kind == "walk" || kind == "vertical_move" || kind == "vertical_query" ||
-                           kind == "ledge_peek" || kind == "peek";
-    state.tracks_crafting = kind == "craft" || kind == "craft_resume";
-    state.tracks_item_use = kind == "item_use" || kind == "auto_mine" || kind == "examine_pry" ||
-                            kind == "bionic_activation" || kind == "bionic_deactivation" ||
-                            kind == "spell" || kind == "spellbook" || kind == "read" || kind == "butcher" ||
-                            kind == "disassemble" || kind == "farming" || kind == "kiln" || kind == "smoking_rack" ||
-                            kind == "fermentation" || kind == "keg" || kind == "furniture_reload" ||
-                            kind == "autoclave" || kind == "mill" ||
-                            kind == "item_move" || kind == "wear" || kind == "smash" ||
-                            kind == "vehicle_work" || kind == "mend_fault" || kind == "repair_selected";
-    if( !who.mind().activity ) {
-        state.automatic_mining_target.reset();
+
+void handle_farming_start( Character &who, map &here, const JsonObject &request,
+                           inventory_activity_host_state &state )
+{
+    farming_command command;
+    request.read( "farm", command, true );
+    state.refresh_observers = true;
+    if( here.inbounds( command.target.position ) ) {
+        state.changed_tiles.push_back( command.target.position );
     }
-    const bool construction_request = kind == "construction" || kind == "construction_auto" ||
-                                      kind == "construction_resume" || kind == "construction_cancel";
-    state.tracks_body = kind == "firstaid" || kind == "consume_ground" || kind == "sleep" ||
-                        kind == "wait" ||
-                        state.tracks_crafting || construction_request ||
-                        state.tracks_dialogue || state.tracks_item_use || state.tracks_walking ||
-                        kind == "martial_style" || kind == "vehicle_control" || kind == "plug_appliance" ||
-                        kind == "radio_car_drive" || kind == "zone_sort" || kind == "grab" || kind == "haul";
-    state.tracks_needs = state.tracks_needs || construction_request || state.tracks_dialogue;
-    state.healing_patient = character_id();
+    state.changed_tiles.push_back( who.pos_abs() );
+    // Selected supplies and sap destinations may be on another
+    // nearby tile. Resolve their real positions before moving them.
+    for( const auto *source : {
+             &command.tap, &command.container
+         } ) {
+        if( *source ) {
+            const item_location value = ::resolve_item_source( who, here, **source, pickup_range );
+            if( value ) {
+                state.changed_tiles.push_back( value.pos_abs() );
+            }
+        }
+    }
+    if( command.sap_destination && command.container ) {
+        const item_location source = ::resolve_item_source( who, here, *command.container, pickup_range );
+        liquid_dest_opt destination;
+        std::optional<int> tank;
+        if( source && resolve_liquid_destination( who, *command.sap_destination, *source,
+                destination, tank ) ) {
+            const tripoint_abs_ms target = destination.dest_opt == LD_ITEM ?
+                                           destination.item_loc.pos_abs() :
+                                           here.get_abs( destination.dest_opt == LD_VEH ?
+                                               destination.veh->bub_part_pos( here, *tank ) : destination.pos );
+            if( here.inbounds( target ) ) {
+                state.changed_tiles.push_back( target );
+            }
+        }
+    }
+    execute_farming_command( who, command );
+}
+
+void handle_smash_start( Character &who, map &here, const JsonObject &request,
+                         inventory_activity_host_state &state,
+                         const character_action_guard &lifetime )
+{
+    tripoint_abs_ms origin;
+    tripoint_abs_ms target;
+    ter_str_id terrain;
+    furn_str_id furniture;
+    request.read( "origin", origin, true );
+    request.read( "target", target, true );
+    request.read( "terrain", terrain, true );
+    request.read( "furniture", furniture, true );
+    const bool theft = request.get_bool( "allow_vehicle_theft", false );
+    bash_activity_actor continuation( who, target, terrain, furniture,
+                                      request.get_int64( "vehicle" ), theft );
+    if( !who.mind().activity && who.get_moves() > 0 && origin == who.pos_abs() &&
+        continuation.can_smash_at( who, here ) ) {
+        tripoint_bub_ms position = here.get_bub( target );
+        if( melee::has_revivable_corpse( here, position ) ||
+            g->warn_character_maybe_anger_local_faction( who, true, false,
+                    request.get_bool( "allow_faction_consequences", false ) ) ) {
+            state.changed_tiles.push_back( target );
+            state.refresh_observers = true;
+            const auto context = here.get_context_reference();
+            const auto activity = who.mind().activity.identity_generation();
+            const std::string name = here.has_furn( position ) ? here.furnname( position ) :
+                                     here.tername( position );
+            const auto result = ccb::domains::character::smash( who, here, position, theft );
+            if( lifetime && result.did_smash ) {
+                if( result.success ) {
+                    who.add_msg_player_or_npc( m_good, _( "You smash the %s to pieces!" ),
+                                               _( "<npcname> smashes the %s to pieces!" ), name );
+                } else if( !result.can_smash ) {
+                    who.add_msg_player_or_npc( m_info, _( "You can't damage the %s." ),
+                                               _( "<npcname> can't damage the %s." ), name );
+                }
+            }
+            if( lifetime && context && who.mind().activity.identity_generation() == activity &&
+                result.did_smash && result.can_smash && !result.success &&
+                continuation.can_smash_at( who, here ) ) {
+                player_activity work{ continuation };
+                work.set_execution( activity_execution::authoritative );
+                who.assign_activity( work );
+            }
+        }
+    }
+}
+
+bool try_handle_world_interact_start(
+    Character &who, map &here, const JsonObject &request, const std::string &kind,
+    inventory_activity_host_state &state, bool &zone_editor_requested, bool &zone_action_menu,
+    const character_action_guard &lifetime )
+{
     if( kind == "sleep" ) {
         sleep_selection choice;
         request.read( "sleep", choice, true );
@@ -137,43 +200,7 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
         zone_editor_requested = !who.mind().activity;
         zone_action_menu = request.get_bool( "zone_actions", false );
     } else if( kind == "farming" ) {
-        farming_command command;
-        request.read( "farm", command, true );
-        state.refresh_observers = true;
-        if( here.inbounds( command.target.position ) ) {
-            state.changed_tiles.push_back( command.target.position );
-        }
-        state.changed_tiles.push_back( who.pos_abs() );
-        // Selected supplies and sap destinations may be on another
-        // nearby tile. Resolve their real positions before moving them.
-        for( const auto *source : {
-                 &command.tap, &command.container
-             } ) {
-            if( *source ) {
-                const item_location value = ::resolve_item_source( who, here, **source,
-                    pickup_range );
-                if( value ) {
-                    state.changed_tiles.push_back( value.pos_abs() );
-                }
-            }
-        }
-        if( command.sap_destination && command.container ) {
-            const item_location source = ::resolve_item_source( who, here, *command.container,
-                pickup_range );
-            liquid_dest_opt destination;
-            std::optional<int> tank;
-            if( source && resolve_liquid_destination( who, *command.sap_destination, *source,
-                    destination, tank ) ) {
-                const tripoint_abs_ms target = destination.dest_opt == LD_ITEM ?
-                                               destination.item_loc.pos_abs() :
-                                               here.get_abs( destination.dest_opt == LD_VEH ?
-                                                   destination.veh->bub_part_pos( here, *tank ) : destination.pos );
-                if( here.inbounds( target ) ) {
-                    state.changed_tiles.push_back( target );
-                }
-            }
-        }
-        execute_farming_command( who, command );
+        handle_farming_start( who, here, request, state );
     } else if( kind == "kiln" ) {
         charcoal_kiln::command command;
         request.read( "kiln", command, true );
@@ -235,48 +262,7 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
                                    _( "The vehicle work is no longer available or its requirements are unmet." ) );
         }
     } else if( kind == "smash" ) {
-        tripoint_abs_ms origin;
-        tripoint_abs_ms target;
-        ter_str_id terrain;
-        furn_str_id furniture;
-        request.read( "origin", origin, true );
-        request.read( "target", target, true );
-        request.read( "terrain", terrain, true );
-        request.read( "furniture", furniture, true );
-        const bool theft = request.get_bool( "allow_vehicle_theft", false );
-        bash_activity_actor continuation( who, target, terrain, furniture,
-                                          request.get_int64( "vehicle" ), theft );
-        if( !who.mind().activity && who.get_moves() > 0 && origin == who.pos_abs() &&
-            continuation.can_smash_at( who, here ) ) {
-            tripoint_bub_ms position = here.get_bub( target );
-            if( melee::has_revivable_corpse( here, position ) ||
-                g->warn_character_maybe_anger_local_faction( who, true, false,
-                        request.get_bool( "allow_faction_consequences", false ) ) ) {
-                state.changed_tiles.push_back( target );
-                state.refresh_observers = true;
-                const auto context = here.get_context_reference();
-                const auto activity = who.mind().activity.identity_generation();
-                const std::string name = here.has_furn( position ) ? here.furnname( position ) :
-                                         here.tername( position );
-                const auto result = ccb::domains::character::smash( who,  here, position, theft );
-                if( lifetime && result.did_smash ) {
-                    if( result.success ) {
-                        who.add_msg_player_or_npc( m_good, _( "You smash the %s to pieces!" ),
-                                                   _( "<npcname> smashes the %s to pieces!" ), name );
-                    } else if( !result.can_smash ) {
-                        who.add_msg_player_or_npc( m_info, _( "You can't damage the %s." ),
-                                                   _( "<npcname> can't damage the %s." ), name );
-                    }
-                }
-                if( lifetime && context && who.mind().activity.identity_generation() == activity &&
-                    result.did_smash && result.can_smash && !result.success &&
-                    continuation.can_smash_at( who, here ) ) {
-                    player_activity work{ continuation };
-                    work.set_execution( activity_execution::authoritative );
-                    who.assign_activity( work );
-                }
-            }
-        }
+        handle_smash_start( who, here, request, state, lifetime );
     } else if( kind == "zone_work" ) {
         state.tracks_body = state.tracks_needs = state.refresh_observers = true;
         start_owned_zone_work( who, request.get_string( "zone_action" ) );
@@ -296,7 +282,18 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
         if( scope >= 0 && scope <= static_cast<int>( zone_scope::personal_only ) ) {
             start_owned_zone_sort( who, static_cast<zone_scope>( scope ) );
         }
-    } else if( kind == "peek" ) {
+    } else {
+        return false;
+    }
+    return true;
+}
+
+bool try_handle_movement_and_peek_start(
+    Character &who, map &here, const JsonObject &request, const std::string &kind,
+    inventory_activity_host_state &state, std::optional<vertical_move_prompt> &vertical_prompt,
+    int64_t sequence )
+{
+    if( kind == "peek" ) {
         tripoint_abs_ms origin;
         tripoint_abs_ms target;
         request.read( "origin", origin, true );
@@ -332,7 +329,33 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
     } else if( kind == "walk" || kind == "vertical_move" ) {
         state.refresh_observers = true;
         start_movement( who, here, request, kind == "vertical_move", &state.changed_tiles );
-    } else if( kind == "take_down_furniture" ) {
+    } else if( kind == "grab" ) {
+        grab_selection choice;
+        request.read( "grab", choice, true );
+        state.refresh_observers = execute_grab( who, here, choice );
+    } else if( kind == "haul" ) {
+        hauling_selection choice;
+        request.read( "haul", choice, true );
+        state.refresh_observers = execute_hauling( who, here, choice );
+    } else if( kind == "radio_car_drive" ) {
+        radio_car_binding expected;
+        point_rel_ms direction;
+        request.read( "car", expected.car, true );
+        request.read( "position", expected.position, true );
+        request.read( "direction", direction, true );
+        state.refresh_observers = true;
+        drive_radio_car( who, here, direction, expected );
+    } else {
+        return false;
+    }
+    return true;
+}
+
+bool try_handle_furniture_and_appliance_start(
+    Character &who, map &here, const JsonObject &request, const std::string &kind,
+    inventory_activity_host_state &state )
+{
+    if( kind == "take_down_furniture" ) {
         deployed_furniture_selection choice;
         request.read( "furniture", choice, true );
         if( !who.mind().activity && who.get_moves() > 0 ) {
@@ -403,22 +426,6 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
             state.refresh_observers = true;
             refresh_vehicles_at_changed_tiles( here, state );
         }
-    } else if( kind == "grab" ) {
-        grab_selection choice;
-        request.read( "grab", choice, true );
-        state.refresh_observers = execute_grab( who, here, choice );
-    } else if( kind == "haul" ) {
-        hauling_selection choice;
-        request.read( "haul", choice, true );
-        state.refresh_observers = execute_hauling( who, here, choice );
-    } else if( kind == "radio_car_drive" ) {
-        radio_car_binding expected;
-        point_rel_ms direction;
-        request.read( "car", expected.car, true );
-        request.read( "position", expected.position, true );
-        request.read( "direction", direction, true );
-        state.refresh_observers = true;
-        drive_radio_car( who, here, direction, expected );
     } else if( kind == "plug_appliance" ) {
         appliance_connection_selection selection;
         request.read( "connection", selection, true );
@@ -427,7 +434,17 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
             state.changed_tiles = { selection.source.position, selection.destination.position };
             state.refresh_vehicle_snapshots = { selection.source.vehicle_id, selection.destination.vehicle_id };
         }
-    } else if( kind == "vehicle_control" ) {
+    } else {
+        return false;
+    }
+    return true;
+}
+
+bool try_handle_character_action_start(
+    Character &who, map &here, const JsonObject &request, const std::string &kind,
+    inventory_activity_host_state &state, const character_action_guard &lifetime )
+{
+    if( kind == "vehicle_control" ) {
         vehicle_control_selection selection;
         request.read( "vehicle_control", selection, true );
         state.refresh_observers = true;
@@ -507,7 +524,17 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
             start_owned_repair( who, resolve_item_source( who, here, tool ),
                                 request.get_string( "method" ), std::move( target ) );
         }
-    } else if( state.tracks_item_use ) {
+    } else {
+        return false;
+    }
+    return true;
+}
+
+void handle_fallback_activity_start(
+    Character &who, map &here, const JsonObject &request, const std::string &kind,
+    bool construction_request, inventory_activity_host_state &state )
+{
+    if( state.tracks_item_use ) {
         start_item_use( who, here, request, state, kind );
     } else if( kind == "reload" ) {
         start_reload( who, here, request );
@@ -545,6 +572,53 @@ void execute_inventory_activity_start( Character &who, map &here, const JsonObje
         state.refresh_observers = true;
         start_owned_dialogue( who, here, request, state );
     }
+}
+
+} // namespace
+
+void execute_inventory_activity_start( Character &who, map &here, const JsonObject &request,
+                                       inventory_activity_host_state &state,
+                                       bool &zone_editor_requested, bool &zone_action_menu,
+                                       std::optional<vertical_move_prompt> &vertical_prompt,
+                                       const character_action_guard &lifetime, int64_t sequence )
+{
+    state.needs_placement = false;
+    const std::string kind = request.get_string( "kind", "reload" );
+    state.tracks_dialogue = kind == "dialogue";
+    state.tracks_walking = kind == "walk" || kind == "vertical_move" || kind == "vertical_query" ||
+                           kind == "ledge_peek" || kind == "peek";
+    state.tracks_crafting = kind == "craft" || kind == "craft_resume";
+    state.tracks_item_use = kind == "item_use" || kind == "auto_mine" || kind == "examine_pry" ||
+                            kind == "bionic_activation" || kind == "bionic_deactivation" ||
+                            kind == "spell" || kind == "spellbook" || kind == "read" || kind == "butcher" ||
+                            kind == "disassemble" || kind == "farming" || kind == "kiln" || kind == "smoking_rack" ||
+                            kind == "fermentation" || kind == "keg" || kind == "furniture_reload" ||
+                            kind == "autoclave" || kind == "mill" ||
+                            kind == "item_move" || kind == "wear" || kind == "smash" ||
+                            kind == "vehicle_work" || kind == "mend_fault" || kind == "repair_selected";
+    if( !who.mind().activity ) {
+        state.automatic_mining_target.reset();
+    }
+    const bool construction_request = kind == "construction" || kind == "construction_auto" ||
+                                      kind == "construction_resume" || kind == "construction_cancel";
+    state.tracks_body = kind == "firstaid" || kind == "consume_ground" || kind == "sleep" ||
+                        kind == "wait" ||
+                        state.tracks_crafting || construction_request ||
+                        state.tracks_dialogue || state.tracks_item_use || state.tracks_walking ||
+                        kind == "martial_style" || kind == "vehicle_control" || kind == "plug_appliance" ||
+                        kind == "radio_car_drive" || kind == "zone_sort" || kind == "grab" || kind == "haul";
+    state.tracks_needs = state.tracks_needs || construction_request || state.tracks_dialogue;
+    state.healing_patient = character_id();
+
+    if( !try_handle_world_interact_start( who, here, request, kind, state,
+                                          zone_editor_requested, zone_action_menu, lifetime ) &&
+        !try_handle_movement_and_peek_start( who, here, request, kind, state,
+                                             vertical_prompt, sequence ) &&
+        !try_handle_furniture_and_appliance_start( who, here, request, kind, state ) &&
+        !try_handle_character_action_start( who, here, request, kind, state, lifetime ) ) {
+        handle_fallback_activity_start( who, here, request, kind, construction_request, state );
+    }
+
     if( !lifetime ) {
         return;
     }

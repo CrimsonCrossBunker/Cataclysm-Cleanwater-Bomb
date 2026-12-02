@@ -415,15 +415,144 @@ void ccb::domains::items::bionic_info( const item &item_self,  std::vector<itemi
 
 }
 
-void ccb::domains::items::melee_combat_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts,
-                              int /*batch*/,
-                              bool /*debug*/ )
+namespace
+{
+
+void melee_base_stats_info( const item &item_self, Character &player_character,
+                            std::vector<iteminfo> &info, const iteminfo_query *parts )
+{
+    const std::string space = "  ";
+    int stam = 0;
+    float stam_pct = 0.0f;
+    std::map<std::string, double> dps_data;
+
+    const bool base_tohit = parts->test( iteminfo_parts::BASE_TOHIT );
+    const bool base_moves = parts->test( iteminfo_parts::BASE_MOVES );
+    const bool base_dps = parts->test( iteminfo_parts::BASE_DPS );
+    const bool base_stamina = parts->test( iteminfo_parts::BASE_STAMINA );
+    const bool base_dpstam = parts->test( iteminfo_parts::BASE_DPSTAM );
+
+    if( base_stamina || base_dpstam ) {
+        stam = ccb::domains::character::get_total_melee_stamina_cost( player_character, &item_self ) * -1;
+        stam_pct = std::truncf( stam * 1000.0 / player_character.get_stamina_max() ) / 10;
+    }
+
+    if( base_dps || base_dpstam ) {
+        dps_data = ccb::domains::items::dps( item_self, true, false );
+    }
+
+    if( base_tohit ) {
+        info.emplace_back( "BASE", space + _( "To-hit bonus: " ), "",
+                           iteminfo::show_plus, ccb::domains::items::get_to_hit( item_self ) );
+    }
+
+    if( base_moves ) {
+        info.emplace_back( "BASE", _( "Base moves per attack: " ), "",
+                           iteminfo::lower_is_better, ccb::domains::items::attack_time( item_self, player_character ) );
+    }
+
+    if( base_dps ) {
+        info.emplace_back( "BASE", _( "Typical damage per second:" ), "" );
+        std::string sep;
+        for( const std::pair<const std::string, double> &dps_entry : dps_data ) {
+            info.emplace_back( "BASE", sep + dps_entry.first + ": ", "",
+                               iteminfo::no_newline | iteminfo::is_decimal, dps_entry.second );
+            sep = space;
+        }
+        info.emplace_back( "BASE", "" );
+    }
+
+    if( base_stamina ) {
+        info.emplace_back( "BASE", _( "<bold>Stamina use</bold>: Costs " ), "", iteminfo::no_newline );
+        info.emplace_back( "BASE", ( stam_pct ? _( "about " ) : _( "less than " ) ), "",
+                           iteminfo::no_newline | iteminfo::is_decimal | iteminfo::lower_is_better,
+                           ( stam_pct > 0.1 ? stam_pct : 0.1 ) );
+        // xgettext:no-c-format
+        info.emplace_back( "BASE", _( "% stamina to swing." ), "" );
+    }
+
+    if( base_dpstam ) {
+        info.emplace_back( "BASE", _( "Typical damage per stamina:" ), "" );
+        std::string sep;
+        for( const std::pair<const std::string, double> &dps_entry : dps_data ) {
+            info.emplace_back( "BASE", sep + dps_entry.first + ": ", "",
+                               iteminfo::no_newline | iteminfo::is_decimal,
+                               100 * dps_entry.second / stam );
+            sep = space;
+        }
+        info.emplace_back( "BASE", "" );
+    }
+}
+
+void melee_average_damage_info( const item &item_self, Character &player_character,
+                                const std::map<damage_type_id, int> &dmg_types,
+                                std::vector<iteminfo> &info, const iteminfo_query *parts )
+{
+    const std::string space = "  ";
+    ///\EFFECT_MELEE >2 allows seeing melee damage stats on weapons
+    if( ( player_character.get_skill_level( skill_melee ) >= 3 &&
+          ( !dmg_types.empty() || ccb::domains::items::get_to_hit( item_self ) > 0 ) ) || debug_mode ) {
+        bodypart_id bp = bodypart_id( "torso" );
+        damage_instance non_crit;
+        ccb::domains::character::roll_all_damage( player_character, false, non_crit, true, item_self,
+                attack_vector_id::NULL_ID(), sub_bodypart_str_id::NULL_ID(), nullptr, bp );
+        damage_instance crit;
+        ccb::domains::character::roll_all_damage( player_character, true, crit, true, item_self,
+                attack_vector_id::NULL_ID(), sub_bodypart_str_id::NULL_ID(), nullptr, bp );
+        const int attack_cost = player_character.attack_speed( item_self );
+        insert_separation_line( info );
+        if( parts->test( iteminfo_parts::DESCRIPTION_MELEEDMG ) ) {
+            info.emplace_back( "DESCRIPTION", _( "<bold>Average melee damage</bold>:" ) );
+        }
+        if( parts->test( iteminfo_parts::DESCRIPTION_MELEEDMG_CRIT ) ) {
+            info.emplace_back( "DESCRIPTION",
+                               string_format( _( "Critical hit chance <neutral>%d%% - %d%%</neutral>" ),
+                                              static_cast<int>( ccb::domains::character::crit_chance( player_character, 0, 100, item_self ) *
+                                                      100 ),
+                                              static_cast<int>( ccb::domains::character::crit_chance( player_character, 100, 0, item_self ) *
+                                                      100 ) ) );
+        }
+        if( parts->test( iteminfo_parts::DESCRIPTION_MELEEDMG_TYPES ) ) {
+            for( const damage_info_order &dio : damage_info_order::get_all(
+                     damage_info_order::info_type::MELEE ) ) {
+                if( non_crit.type_damage( dio.dmg_type ) > 0 || crit.type_damage( dio.dmg_type ) > 0 ) {
+                    info.emplace_back( "BASE", string_format( _( "%s: " ),
+                                       uppercase_first_letter( dio.dmg_type->name.translated() ) ),
+                                       "<num>", iteminfo::no_newline, non_crit.type_damage( dio.dmg_type ) );
+                    //~ Label used in the melee damage section in the item info screen (ex: "  Critical bash: ")
+                    //~ %1$s = a prepended space, %2$s = the name of the damage type (bash, cut, pierce, etc.)
+                    info.emplace_back( "BASE", string_format( _( "%1$sCritical %2$s: " ), space,
+                                       dio.dmg_type->name.translated() ),
+                                       "<num>", iteminfo::no_flags, crit.type_damage( dio.dmg_type ) );
+                }
+            }
+        }
+        if( parts->test( iteminfo_parts::DESCRIPTION_MELEEDMG_MOVES ) ) {
+            info.emplace_back( "BASE", _( "Adjusted moves per attack: " ), "<num>",
+                               iteminfo::lower_is_better, attack_cost );
+        }
+        insert_separation_line( info );
+    } else if( player_character.get_skill_level( skill_melee ) < 3 &&
+               ( !dmg_types.empty() || ccb::domains::items::get_to_hit( item_self ) > 0 ) ) {
+        insert_separation_line( info );
+        if( parts->test( iteminfo_parts::DESCRIPTION_MELEEDMG ) ) {
+            info.emplace_back( "DESCRIPTION", _( "<bold>Average melee damage</bold>:" ) );
+            info.emplace_back( "BASE",
+                               _( "You don't know enough about fighting to know how effectively you could use this." ) );
+        }
+    }
+}
+
+} // namespace
+
+void ccb::domains::items::melee_combat_info( const item &item_self, std::vector<iteminfo> &info,
+        const iteminfo_query *parts, int /*batch*/, bool /*debug*/ )
 {
     const std::string space = "  ";
 
     std::map<damage_type_id, int> dmg_types;
     for( const damage_type &dt : damage_type::get_all() ) {
-        int val = ccb::domains::items::damage_melee( item_self,  dt.id );
+        int val = ccb::domains::items::damage_melee( item_self, dt.id );
         if( val ) {
             dmg_types.emplace( dt.id, val );
         }
@@ -444,72 +573,13 @@ void ccb::domains::items::melee_combat_info( const item &item_self,  std::vector
     }
 
     if( !dmg_types.empty() ) {
-        int stam = 0;
-        float stam_pct = 0.0f;
-        std::map<std::string, double> dps_data;
-
-        bool base_tohit = parts->test( iteminfo_parts::BASE_TOHIT );
-        bool base_moves = parts->test( iteminfo_parts::BASE_MOVES );
-        bool base_dps = parts->test( iteminfo_parts::BASE_DPS );
-        bool base_stamina = parts->test( iteminfo_parts::BASE_STAMINA );
-        bool base_dpstam = parts->test( iteminfo_parts::BASE_DPSTAM );
-
-        if( base_stamina || base_dpstam ) {
-            stam = ccb::domains::character::get_total_melee_stamina_cost( player_character,  (&item_self) ) * -1;
-            stam_pct = std::truncf( stam * 1000.0 / player_character.get_stamina_max() ) / 10;
-        }
-
-        if( base_dps || base_dpstam ) {
-            dps_data = ccb::domains::items::dps( item_self,  true, false );
-        }
-
-        if( base_tohit ) {
-            info.emplace_back( "BASE", space + _( "To-hit bonus: " ), "",
-                               iteminfo::show_plus, ccb::domains::items::get_to_hit( item_self ) );
-        }
-
-        if( base_moves ) {
-            info.emplace_back( "BASE", _( "Base moves per attack: " ), "",
-                               iteminfo::lower_is_better, ccb::domains::items::attack_time( item_self,  player_character ) );
-        }
-
-        if( base_dps ) {
-            info.emplace_back( "BASE", _( "Typical damage per second:" ), "" );
-            std::string sep;
-            for( const std::pair<const std::string, double> &dps_entry : dps_data ) {
-                info.emplace_back( "BASE", sep + dps_entry.first + ": ", "",
-                                   iteminfo::no_newline | iteminfo::is_decimal,
-                                   dps_entry.second );
-                sep = space;
-            }
-            info.emplace_back( "BASE", "" );
-        }
-
-        if( base_stamina ) {
-            info.emplace_back( "BASE", _( "<bold>Stamina use</bold>: Costs " ), "", iteminfo::no_newline );
-            info.emplace_back( "BASE", ( stam_pct ? _( "about " ) : _( "less than " ) ), "",
-                               iteminfo::no_newline | iteminfo::is_decimal | iteminfo::lower_is_better,
-                               ( stam_pct > 0.1 ? stam_pct : 0.1 ) );
-            // xgettext:no-c-format
-            info.emplace_back( "BASE", _( "% stamina to swing." ), "" );
-        }
-
-        if( base_dpstam ) {
-            info.emplace_back( "BASE", _( "Typical damage per stamina:" ), "" );
-            std::string sep;
-            for( const std::pair<const std::string, double> &dps_entry : dps_data ) {
-                info.emplace_back( "BASE", sep + dps_entry.first + ": ", "",
-                                   iteminfo::no_newline | iteminfo::is_decimal,
-                                   100 * dps_entry.second / stam );
-                sep = space;
-            }
-            info.emplace_back( "BASE", "" );
-        }
+        melee_base_stats_info( item_self, player_character, info, parts );
     }
 
     if( parts->test( iteminfo_parts::DESCRIPTION_TECHNIQUES ) ) {
         std::set<matec_id> all_techniques = item_self.type->techniques;
-        all_techniques.insert( item_self.tags_state().techniques.begin(), item_self.tags_state().techniques.end() );
+        all_techniques.insert( item_self.tags_state().techniques.begin(),
+                               item_self.tags_state().techniques.end() );
 
         if( !all_techniques.empty() ) {
             const std::vector<matec_id> all_tec_sorted = sorted_lex( all_techniques );
@@ -524,8 +594,8 @@ void ccb::domains::items::melee_combat_info( const item &item_self,  std::vector
 
     // display which martial arts styles character can use with this weapon
     if( parts->test( iteminfo_parts::DESCRIPTION_APPLICABLEMARTIALARTS ) ) {
-        const std::string valid_styles = player_character.progression().martial_arts_data->enumerate_known_styles(
-                                             item_self.typeId() );
+        const std::string valid_styles =
+            player_character.progression().martial_arts_data->enumerate_known_styles( item_self.typeId() );
         if( !valid_styles.empty() ) {
             insert_separation_line( info );
             info.emplace_back( "DESCRIPTION",
@@ -548,61 +618,6 @@ void ccb::domains::items::melee_combat_info( const item &item_self,  std::vector
         }
     }
 
-    ///\EFFECT_MELEE >2 allows seeing melee damage stats on weapons
-    if( ( player_character.get_skill_level( skill_melee ) >= 3 &&
-          ( !dmg_types.empty() || ccb::domains::items::get_to_hit( item_self ) > 0 ) ) || debug_mode ) {
-        bodypart_id bp = bodypart_id( "torso" );
-        damage_instance non_crit;
-        ccb::domains::character::roll_all_damage( player_character,  false, non_crit, true, item_self, attack_vector_id::NULL_ID(),
-                                          sub_bodypart_str_id::NULL_ID(), nullptr, bp );
-        damage_instance crit;
-        ccb::domains::character::roll_all_damage( player_character,  true, crit, true, item_self, attack_vector_id::NULL_ID(),
-                                          sub_bodypart_str_id::NULL_ID(), nullptr, bp );
-        int attack_cost = player_character.attack_speed( item_self );
-        insert_separation_line( info );
-        if( parts->test( iteminfo_parts::DESCRIPTION_MELEEDMG ) ) {
-            info.emplace_back( "DESCRIPTION", _( "<bold>Average melee damage</bold>:" ) );
-        }
-        // Chance of critical hit
-        if( parts->test( iteminfo_parts::DESCRIPTION_MELEEDMG_CRIT ) ) {
-            info.emplace_back( "DESCRIPTION",
-                               string_format( _( "Critical hit chance <neutral>%d%% - %d%%</neutral>" ),
-                                              static_cast<int>( ccb::domains::character::crit_chance( player_character,  0, 100, item_self ) *
-                                                      100 ),
-                                              static_cast<int>( ccb::domains::character::crit_chance( player_character,  100, 0, item_self ) *
-                                                      100 ) ) );
-        }
-        if( parts->test( iteminfo_parts::DESCRIPTION_MELEEDMG_TYPES ) ) {
-            for( const damage_info_order &dio : damage_info_order::get_all(
-                     damage_info_order::info_type::MELEE ) ) {
-                if( non_crit.type_damage( dio.dmg_type ) > 0 || crit.type_damage( dio.dmg_type ) > 0 ) {
-                    // NOTE: Using "BASE" instead of "DESCRIPTION", so numerical formatting will work
-                    // (output.cpp:format_item_info does not interpolate <num> for DESCRIPTION info)
-                    info.emplace_back( "BASE", string_format( _( "%s: " ),
-                            uppercase_first_letter( dio.dmg_type->name.translated() ) ),
-                                       "<num>", iteminfo::no_newline, non_crit.type_damage( dio.dmg_type ) );
-                    //~ Label used in the melee damage section in the item info screen (ex: "  Critical bash: ")
-                    //~ %1$s = a prepended space, %2$s = the name of the damage type (bash, cut, pierce, etc.)
-                    info.emplace_back( "BASE", string_format( _( "%1$sCritical %2$s: " ), space,
-                            dio.dmg_type->name.translated() ),
-                                       "<num>", iteminfo::no_flags, crit.type_damage( dio.dmg_type ) );
-                }
-            }
-        }
-        // Moves
-        if( parts->test( iteminfo_parts::DESCRIPTION_MELEEDMG_MOVES ) ) {
-            info.emplace_back( "BASE", _( "Adjusted moves per attack: " ), "<num>",
-                               iteminfo::lower_is_better, attack_cost );
-        }
-        insert_separation_line( info );
-    } else if( player_character.get_skill_level( skill_melee ) < 3 &&
-               ( !dmg_types.empty() || ccb::domains::items::get_to_hit( item_self ) > 0 ) ) {
-        insert_separation_line( info );
-        if( parts->test( iteminfo_parts::DESCRIPTION_MELEEDMG ) ) {
-            info.emplace_back( "DESCRIPTION", _( "<bold>Average melee damage</bold>:" ) );
-            info.emplace_back( "BASE",
-                               _( "You don't know enough about fighting to know how effectively you could use this." ) );
-        }
-    }
+    melee_average_damage_info( item_self, player_character, dmg_types, info, parts );
 }
 

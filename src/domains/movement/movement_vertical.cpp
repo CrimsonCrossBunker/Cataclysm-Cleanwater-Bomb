@@ -466,6 +466,130 @@ void finalize_vertical_landing( Character &who, map &here, creature_tracker &cre
     cata_event_dispatch::character_moves( old_abs_pos, who, here );
 }
 
+bool prepare_vertical_descent_or_reject( Character &who, map &here, const tripoint_bub_ms &pos,
+        const int movez, const bool force, const bool has_vehicle_stairs, const bool wall_cling,
+        bool &climbing, climbing_aid_id &climbing_aid, int &move_cost )
+{
+    if( !force && !has_vehicle_stairs && movez == -1 &&
+        !here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, pos ) &&
+        !who.is_underwater() && !here.has_flag( ter_furn_flag::TFLAG_NO_FLOOR_WATER, pos ) &&
+        !who.has_effect( effect_gliding ) ) {
+        tripoint_bub_ms dest_phase = pos;
+        dest_phase.z() -= 1;
+        if( wall_cling && !ccb::domains::maps::has_floor_or_support( here, pos ) ) {
+            climbing = true;
+            climbing_aid = climbing_aid_ability_WALL_CLING;
+            ccb::domains::character::set_activity_level( who, EXTRA_EXERCISE );
+            ccb::domains::character::burn_energy_all( who, -750 );
+            move_cost += 500;
+            return true;
+        }
+        if( ccb::internal::game_split::phasing_move_enchant(
+                who, dest_phase, who.calculate_by_enchantment( 0, enchant_vals::mod::PHASE_DISTANCE ) ) ) {
+            return false;
+        }
+        who.add_msg_if_player( m_info, _( "You can't go down here!" ) );
+        return false;
+    }
+    if( !climbing && !force && !has_vehicle_stairs && movez == 1 &&
+        !here.has_flag( ter_furn_flag::TFLAG_GOES_UP, pos ) && !who.is_underwater() ) {
+        who.add_msg_if_player( m_info, _( "You can't go up here!" ) );
+        return false;
+    }
+    return true;
+}
+
+template<typename AtOriginFn, typename MapContext>
+bool resolve_and_validate_vertical_target( Character &who, map &here, creature_tracker &creatures,
+        const tripoint_bub_ms &pos, const int movez, const int z_after, const bool force,
+        const bool climbing, const bool swimming, const bool peeking, const bool local_input,
+        const vertical_move_choices *const choices,
+        const std::optional<tripoint_bub_ms> &vehicle_stairs, const int64_t deck_vehicle_uid,
+        const AtOriginFn &at_origin, const MapContext &map_context,
+        bool &rope_ladder, tripoint_bub_ms &stairs )
+{
+    if( !force && !climbing && !swimming && !vehicle_stairs ) {
+        const std::optional<tripoint_bub_ms> pnt =
+            ccb::internal::game_split::find_or_make_stairs(
+                who, here, z_after, rope_ladder, peeking, pos, choices );
+        if( !pnt ) {
+            return false;
+        }
+        stairs = *pnt;
+    }
+    if( !force && !climbing && here.dangerous_field_at( stairs ) ) {
+        bool danger_ok = choices ? choices->allow_danger : false;
+        if( !choices && local_input ) {
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::confirm(
+                    "move::vertical_danger",
+                    _( "There appears to be a dangerous field at your destination.  Continue?" ) ) );
+            danger_ok = ans != nullptr && ans->confirmed && !ans->cancelled;
+        }
+        if( !danger_ok ) {
+            return false;
+        }
+    }
+    if( !at_origin() || ( vehicle_stairs && !map_context ) || !here.inbounds( stairs ) ) {
+        return false;
+    }
+    if( const Character *other = creatures.creature_at<Character>( stairs ) ) {
+        if( other != &who && other->capabilities().controllable_by_player ) {
+            who.add_msg_if_player( _( "Another player is blocking the stairs." ) );
+            return false;
+        }
+    }
+    if( vehicle_stairs ) {
+        const optional_vpart_position source = here.veh_at( pos );
+        if( !source || source->vehicle().uid().get_value() != deck_vehicle_uid ||
+            ccb::domains::vehicles::topology::deck_transition( source->vehicle(), here, pos, movez ) !=
+            vehicle_stairs ||
+            creatures.creature_at( stairs ) ) {
+            return false;
+        }
+        if( who.body_state().in_vehicle ) {
+            ccb::domains::maps::unboard_vehicle( here, pos );
+            if( !at_origin() || !map_context ) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool check_vertical_move_allowed( Character &who, const int64_t requested_z )
+{
+    if( requested_z < -OVERMAP_DEPTH || requested_z > OVERMAP_HEIGHT ) {
+        who.add_msg_if_player( _( "The way is blocked off." ) );
+        return false;
+    }
+    if( who.has_flag( json_flag_CANNOT_MOVE ) ) {
+        return false;
+    }
+    if( who.is_mounted() ) {
+        monster *mons = who.body_state().mounted_creature.get();
+        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) && !mons->check_mech_powered() ) {
+            who.add_msg_if_player( m_bad, _( "Your %s refuses to move as its batteries have been drained." ),
+                                   mons->get_name() );
+            return false;
+        }
+    }
+    return true;
+}
+
+void spend_vertical_move_cost( Character &who, const int move_cost )
+{
+    if( who.is_mounted() ) {
+        monster *crit = who.body_state().mounted_creature.get();
+        if( crit->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+            crit->use_mech_power( who.current_movement_mode()->mech_power_use() + 1_kJ );
+        }
+    } else if( !who.body_state().in_vehicle ) {
+        who.mod_moves( -move_cost );
+        ccb::domains::character::burn_energy_all( who, -move_cost );
+    }
+}
+
 } // namespace
 
 void MovementSystem::execute_vertical( Character &who, const int movez, const bool force,
@@ -483,20 +607,8 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         return lifetime && who.pos_abs() == origin && who.body_state().mounted_creature == mount;
     };
     const int64_t requested_z = static_cast<int64_t>( who.posz() ) + movez;
-    if( requested_z < -OVERMAP_DEPTH || requested_z > OVERMAP_HEIGHT ) {
-        who.add_msg_if_player( _( "The way is blocked off." ) );
+    if( !check_vertical_move_allowed( who, requested_z ) ) {
         return;
-    }
-    if( who.has_flag( json_flag_CANNOT_MOVE ) ) {
-        return;
-    }
-    if( who.is_mounted() ) {
-        monster *mons = who.body_state().mounted_creature.get();
-        if( mons->has_flag( mon_flag_RIDEABLE_MECH ) && !mons->check_mech_powered() ) {
-            who.add_msg_if_player( m_bad, _( "Your %s refuses to move as its batteries have been drained." ),
-                                   mons->get_name() );
-            return;
-        }
     }
 
     map &here = get_map();
@@ -505,11 +617,10 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
     tripoint_bub_ms pos = who.pos_bub( here );
     const optional_vpart_position vehicle_here = here.veh_at( pos );
     const std::optional<tripoint_bub_ms> vehicle_stairs = !force && vehicle_here
-            ? ccb::domains::vehicles::topology::deck_transition( vehicle_here->vehicle(),  here, pos, movez )
+            ? ccb::domains::vehicles::topology::deck_transition( vehicle_here->vehicle(), here, pos, movez )
             : std::nullopt;
     const int64_t deck_vehicle_uid = vehicle_stairs ? vehicle_here->vehicle().uid().get_value() : 0;
-    if( vehicle_stairs && ( who.is_mounted() ||
-                            creatures.creature_at( *vehicle_stairs ) ) ) {
+    if( vehicle_stairs && ( who.is_mounted() || creatures.creature_at( *vehicle_stairs ) ) ) {
         who.add_msg_if_player( m_info, _( "The vehicle stairs are blocked." ) );
         return;
     }
@@ -528,29 +639,8 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
             return;
         }
     }
-
-    if( !force && !vehicle_stairs && movez == -1 &&
-        !here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, pos ) &&
-        !who.is_underwater() && !here.has_flag( ter_furn_flag::TFLAG_NO_FLOOR_WATER, pos ) &&
-        !who.has_effect( effect_gliding ) ) {
-        tripoint_bub_ms dest_phase = pos;
-        dest_phase.z() -= 1;
-        if( wall_cling && !ccb::domains::maps::has_floor_or_support( here,  pos ) ) {
-            climbing = true;
-            climbing_aid = climbing_aid_ability_WALL_CLING;
-            ccb::domains::character::set_activity_level( who,  EXTRA_EXERCISE );
-            ccb::domains::character::burn_energy_all( who,  -750 );
-            move_cost += 500;
-        } else if( ccb::internal::game_split::phasing_move_enchant(
-                       who, dest_phase, who.calculate_by_enchantment( 0, enchant_vals::mod::PHASE_DISTANCE ) ) ) {
-            return;
-        } else {
-            who.add_msg_if_player( m_info, _( "You can't go down here!" ) );
-            return;
-        }
-    } else if( !climbing && !force && !vehicle_stairs && movez == 1 &&
-               !here.has_flag( ter_furn_flag::TFLAG_GOES_UP, pos ) && !who.is_underwater() ) {
-        who.add_msg_if_player( m_info, _( "You can't go up here!" ) );
+    if( !prepare_vertical_descent_or_reject( who, here, pos, movez, force, vehicle_stairs.has_value(),
+            wall_cling, climbing, climbing_aid, move_cost ) ) {
         return;
     }
 
@@ -587,64 +677,16 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
     }
 
     bool rope_ladder = false;
-    if( !force && !climbing && !swimming && !vehicle_stairs ) {
-        const std::optional<tripoint_bub_ms> pnt =
-            ccb::internal::game_split::find_or_make_stairs(
-                who, here, z_after, rope_ladder, peeking, pos, choices );
-        if( !pnt ) {
-            return;
-        }
-        stairs = *pnt;
-    }
-    if( !force && !climbing && here.dangerous_field_at( stairs ) ) {
-        bool danger_ok = choices ? choices->allow_danger : false;
-        if( !choices && local_input ) {
-            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-                ccb::protocol::ChoiceSpec::confirm(
-                    "move::vertical_danger",
-                    _( "There appears to be a dangerous field at your destination.  Continue?" ) ) );
-            danger_ok = ans != nullptr && ans->confirmed && !ans->cancelled;
-        }
-        if( !danger_ok ) {
-            return;
-        }
-    }
-    if( !at_origin() || ( vehicle_stairs && !map_context ) || !here.inbounds( stairs ) ) {
+    if( !resolve_and_validate_vertical_target( who, here, creatures, pos, movez, z_after, force,
+            climbing, swimming, peeking, local_input, choices, vehicle_stairs, deck_vehicle_uid,
+            at_origin, map_context, rope_ladder, stairs ) ) {
         return;
-    }
-    if( const Character *other = creatures.creature_at<Character>( stairs ) ) {
-        if( other != &who && other->capabilities().controllable_by_player ) {
-            who.add_msg_if_player( _( "Another player is blocking the stairs." ) );
-            return;
-        }
-    }
-    if( vehicle_stairs ) {
-        const optional_vpart_position source = here.veh_at( pos );
-        if( !source || source->vehicle().uid().get_value() != deck_vehicle_uid ||
-            ccb::domains::vehicles::topology::deck_transition( source->vehicle(),  here, pos, movez ) != vehicle_stairs ||
-            creatures.creature_at( stairs ) ) {
-            return;
-        }
-        if( who.body_state().in_vehicle ) {
-            ccb::domains::maps::unboard_vehicle( here,  pos );
-            if( !at_origin() || !map_context ) {
-                return;
-            }
-        }
     }
 
     const std::vector<shared_ptr_fast<monster>> monsters_following =
         collect_vertical_followers( who, here, creatures, pos, movez );
 
-    if( who.is_mounted() ) {
-        monster *crit = who.body_state().mounted_creature.get();
-        if( crit->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-            crit->use_mech_power( who.current_movement_mode()->mech_power_use() + 1_kJ );
-        }
-    } else if( !who.body_state().in_vehicle ) {
-        who.mod_moves( -move_cost );
-        ccb::domains::character::burn_energy_all( who,  -move_cost );
-    }
+    spend_vertical_move_cost( who, move_cost );
     if( surfacing || submerging ) {
         return;
     }

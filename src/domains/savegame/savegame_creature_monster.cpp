@@ -83,6 +83,106 @@ void monster::load( const JsonObject &data, const tripoint_abs_sm &submap_loc )
     }
 }
 
+namespace
+{
+
+void read_optional_monster_item( const JsonObject &data, const char *key,
+                                 cata::value_ptr<item> &out )
+{
+    if( data.has_object( key ) ) {
+        JsonValue item_json = data.get_member( key );
+        item newitem;
+        newitem.deserialize( item_json );
+        out = cata::make_value<item>( newitem );
+    }
+}
+
+void load_monster_special_attacks( monster &mon, const JsonObject &data, const mtype *type,
+                                   std::map<std::string, mon_special_attack, std::less<>> &special_attacks )
+{
+    // sp_timeout indicates an old save, prior to the special_attacks refactor
+    if( data.has_array( "sp_timeout" ) ) {
+        JsonArray parray = data.get_array( "sp_timeout" );
+        size_t index = 0;
+        int ptimeout = 0;
+        while( parray.has_more() && index < type->special_attacks_names.size() ) {
+            if( parray.read_next( ptimeout ) ) {
+                const std::string &aname = type->special_attacks_names[index++];
+                auto &entry = special_attacks[aname];
+                if( ptimeout >= 0 ) {
+                    entry.cooldown = ptimeout;
+                } else {
+                    dialogue d( get_talker_for( &mon ), get_talker_for( get_avatar() ) );
+                    entry.cooldown = type->special_attacks.at( aname )->cooldown.evaluate( d );
+                    entry.enabled = false;
+                }
+            }
+        }
+    }
+
+    // special_attacks indicates a save after the special_attacks refactor
+    if( data.has_object( "special_attacks" ) ) {
+        for( const JsonMember member : data.get_object( "special_attacks" ) ) {
+            JsonObject saobject = member.get_object();
+            saobject.allow_omitted_members();
+            auto &entry = special_attacks[member.name()];
+            entry.cooldown = saobject.get_int( "cooldown" );
+            entry.enabled = saobject.get_bool( "enabled" );
+        }
+    }
+
+    // make sure the loaded monster has every special attack its type says it should have
+    for( const auto &sa : type->special_attacks ) {
+        const std::string &aname = sa.first;
+        if( special_attacks.find( aname ) == special_attacks.end() ) {
+            auto &entry = special_attacks[aname];
+            dialogue d( get_talker_for( &mon ), get_talker_for( get_avatar() ) );
+            entry.cooldown = rng( 0, sa.second->cooldown.evaluate( d ) );
+        }
+    }
+}
+
+void load_monster_lifecycle_fields( const JsonObject &data, const mtype *type,
+                                    bool &upgrades, int &upgrade_time,
+                                    bool &reproduces, std::optional<time_point> &baby_timer,
+                                    bool &biosignatures, std::optional<time_point> &biosig_timer )
+{
+    upgrades = data.get_bool( "upgrades", type->upgrades );
+    upgrade_time = data.get_int( "upgrade_time", -1 );
+
+    reproduces = data.get_bool( "reproduces", type->reproduces );
+    baby_timer.reset();
+    data.read( "baby_timer", baby_timer );
+    if( baby_timer && *baby_timer == calendar::before_time_starts ) {
+        baby_timer.reset();
+    } else if( reproduces && type->baby_timer && !baby_timer ) { // Remove after 0.I
+        baby_timer.emplace( calendar::turn + *type->baby_timer );
+    }
+
+    biosignatures = data.get_bool( "biosignatures", type->biosignatures );
+    biosig_timer = time_point( data.get_int( "biosig_timer", -1 ) );
+}
+
+void load_monster_pet_equipment( monster &mon, const JsonObject &data )
+{
+    if( !data.has_array( "pet_equipment" ) ) {
+        return;
+    }
+    JsonArray equipment_entries = data.get_array( "pet_equipment" );
+    while( equipment_entries.has_more() ) {
+        JsonObject entry = equipment_entries.next_object();
+        const pet_slot_id slot( entry.get_string( "slot" ) );
+        item equipment;
+        equipment.deserialize( entry.get_member( "item" ) );
+        if( !slot.is_valid() || !mon.equip_pet_equipment( slot, equipment ) ) {
+            // Preserve equipment from removed or incompatible mods instead of deleting it.
+            mon.inv.push_back( std::move( equipment ) );
+        }
+    }
+}
+
+} // namespace
+
 void monster::load( const JsonObject &data )
 {
     Creature::load( data );
@@ -129,79 +229,14 @@ void monster::load( const JsonObject &data )
         data.read( "next_patrol_point", next_patrol_point );
         data.read( "patrol_route", patrol_route );
     }
-    if( data.has_object( "tied_item" ) ) {
-        JsonValue tied_item_json = data.get_member( "tied_item" );
-        item newitem;
-        newitem.deserialize( tied_item_json );
-        tied_item = cata::make_value<item>( newitem );
-    }
-    if( data.has_object( "tack_item" ) ) {
-        JsonValue tack_item_json = data.get_member( "tack_item" );
-        item newitem;
-        newitem.deserialize( tack_item_json );
-        tack_item = cata::make_value<item>( newitem );
-    }
-    if( data.has_object( "armor_item" ) ) {
-        JsonValue armor_item_json = data.get_member( "armor_item" );
-        item newitem;
-        newitem.deserialize( armor_item_json );
-        armor_item = cata::make_value<item>( newitem );
-    }
-    if( data.has_object( "storage_item" ) ) {
-        JsonValue storage_item_json = data.get_member( "storage_item" );
-        item newitem;
-        newitem.deserialize( storage_item_json );
-        storage_item = cata::make_value<item>( newitem );
-    }
-    if( data.has_object( "battery_item" ) ) {
-        JsonValue battery_item_json = data.get_member( "battery_item" );
-        item newitem;
-        newitem.deserialize( battery_item_json );
-        battery_item = cata::make_value<item>( newitem );
-    }
+    read_optional_monster_item( data, "tied_item", tied_item );
+    read_optional_monster_item( data, "tack_item", tack_item );
+    read_optional_monster_item( data, "armor_item", armor_item );
+    read_optional_monster_item( data, "storage_item", storage_item );
+    read_optional_monster_item( data, "battery_item", battery_item );
     data.read( "hp", hp );
 
-    // sp_timeout indicates an old save, prior to the special_attacks refactor
-    if( data.has_array( "sp_timeout" ) ) {
-        JsonArray parray = data.get_array( "sp_timeout" );
-        size_t index = 0;
-        int ptimeout = 0;
-        while( parray.has_more() && index < type->special_attacks_names.size() ) {
-            if( parray.read_next( ptimeout ) ) {
-                // assume timeouts saved in same order as current monsters.json listing
-                const std::string &aname = type->special_attacks_names[index++];
-                auto &entry = special_attacks[aname];
-                if( ptimeout >= 0 ) {
-                    entry.cooldown = ptimeout;
-                } else { // -1 means disabled, unclear what <-1 values mean in old saves
-                    dialogue d( get_talker_for( this ), get_talker_for( get_avatar() ) );
-                    entry.cooldown = type->special_attacks.at( aname )->cooldown.evaluate( d );
-                    entry.enabled = false;
-                }
-            }
-        }
-    }
-
-    // special_attacks indicates a save after the special_attacks refactor
-    if( data.has_object( "special_attacks" ) ) {
-        for( const JsonMember member : data.get_object( "special_attacks" ) ) {
-            JsonObject saobject = member.get_object();
-            saobject.allow_omitted_members();
-            auto &entry = special_attacks[member.name()];
-            entry.cooldown = saobject.get_int( "cooldown" );
-            entry.enabled = saobject.get_bool( "enabled" );
-        }
-    }
-
-    // make sure the loaded monster has every special attack its type says it should have
-    for( const auto &sa : type->special_attacks ) {
-        const std::string &aname = sa.first;
-        if( special_attacks.find( aname ) == special_attacks.end() ) {
-            auto &entry = special_attacks[aname];
-            dialogue d( get_talker_for( this ), get_talker_for( get_avatar() ) );
-            entry.cooldown = rng( 0, sa.second->cooldown.evaluate( d ) );
-        }
-    }
+    load_monster_special_attacks( *this, data, type, special_attacks );
 
     data.read( "friendly", friendly );
     if( data.has_member( "mission_ids" ) ) {
@@ -222,50 +257,23 @@ void monster::load( const JsonObject &data )
     data.read( "hallucination", hallucination );
     data.read( "aggro_character", aggro_character );
     data.read( "fish_population", fish_population );
-    //for older saves convert summon time limit to lifespan end
     std::optional<time_duration> summon_time_limit;
     data.read( "summon_time_limit", summon_time_limit );
     if( summon_time_limit ) {
         set_summon_time( *summon_time_limit );
     }
 
-    upgrades = data.get_bool( "upgrades", type->upgrades );
-    upgrade_time = data.get_int( "upgrade_time", -1 );
-
-    reproduces = data.get_bool( "reproduces", type->reproduces );
-    baby_timer.reset();
-    data.read( "baby_timer", baby_timer );
-    if( baby_timer && *baby_timer == calendar::before_time_starts ) {
-        baby_timer.reset();
-    } else if( reproduces && type->baby_timer && !baby_timer ) {  // Remove after 0.I
-        baby_timer.emplace( calendar::turn + *type->baby_timer );
-    }
-
-    biosignatures = data.get_bool( "biosignatures", type->biosignatures );
-    biosig_timer = time_point( data.get_int( "biosig_timer", -1 ) );
+    load_monster_lifecycle_fields( data, type, upgrades, upgrade_time, reproduces, baby_timer,
+                                   biosignatures, biosig_timer );
 
     data.read( "udder_timer", udder_timer );
     data.read( "times_combatted_player", times_combatted_player );
-
     horde_attraction = static_cast<monster_horde_attraction>( data.get_int( "horde_attraction", 0 ) );
 
     data.read( "inv", inv );
-    if( data.has_array( "pet_equipment" ) ) {
-        JsonArray equipment_entries = data.get_array( "pet_equipment" );
-        while( equipment_entries.has_more() ) {
-            JsonObject entry = equipment_entries.next_object();
-            const pet_slot_id slot( entry.get_string( "slot" ) );
-            item equipment;
-            equipment.deserialize( entry.get_member( "item" ) );
-            if( !slot.is_valid() || !equip_pet_equipment( slot, equipment ) ) {
-                // Preserve equipment from removed or incompatible mods instead of deleting it.
-                inv.push_back( std::move( equipment ) );
-            }
-        }
-    }
+    load_monster_pet_equipment( *this, data );
     data.read( "dissectable_inv", dissectable_inv );
     data.read( "dragged_foe_id", dragged_foe_id );
-
     data.read( "ammo", ammo );
 
     const mfaction_str_id mfac( data.get_string( "faction", "invalid*faction" ) );
@@ -278,7 +286,6 @@ void monster::load( const JsonObject &data )
 
     data.read( "mounted_player_id", mounted_player_id );
     data.read( "path", path );
-
     data.read( "grabbed_limbs", grabbed_limbs );
 
     ensure_uid();

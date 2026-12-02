@@ -530,6 +530,86 @@ float Character::fall_damage_mod() const
     return std::max( 0.0f, ret );
 }
 
+namespace
+{
+
+struct impact_surface_profile {
+    std::string target_name = "a swarm of bugs";
+    float mod = 1.0f;
+    int effective_force = 0;
+    int cut = 0;
+    float armor_eff = 1.0f;
+};
+
+impact_surface_profile compute_impact_surface_profile( const Character &guy, map &here,
+        int force, const tripoint_bub_ms &p, bool slam )
+{
+    impact_surface_profile out;
+    out.effective_force = force;
+    Creature *critter = get_creature_tracker().creature_at( p );
+    if( critter != &guy && critter != nullptr ) {
+        out.target_name = critter->disp_name();
+        // Slamming into creatures and NPCs
+        // TODO: Handle spikes/horns and hard materials
+        out.armor_eff = 0.5f; // 2x as much as with the ground
+        // TODO: Modify based on something?
+        out.mod = 1.0f;
+        out.effective_force = force;
+    } else if( const optional_vpart_position vp = here.veh_at( p ) ) {
+        // Slamming into vehicles
+        // TODO: Integrate it with vehicle collision function somehow
+        out.target_name = vp->vehicle().disp_name();
+        if( vp.part_with_feature( "SHARP", true ) ) {
+            // Now we're actually getting impaled
+            out.cut = force; // Lots of fun
+        }
+        out.mod = slam ? 1.0f : guy.fall_damage_mod();
+        out.armor_eff = 0.25f; // Not much
+        if( !slam && vp->part_with_feature( "ROOF", true ) ) {
+            // Roof offers better landing than frame or pavement
+            // TODO: Make this not happen with heavy-duty/plated roof
+            out.effective_force /= 2;
+        }
+    } else {
+        // Slamming into terrain/furniture
+        out.target_name = here.disp_name( p );
+        int hard_ground = here.has_flag( ter_furn_flag::TFLAG_DIGGABLE, p ) ? 0 : 3;
+        out.armor_eff = 0.25f; // Not much
+        // Get cut by stuff
+        // This isn't impalement on metal wreckage, more like flying through a closed window
+        out.cut = here.has_flag( ter_furn_flag::TFLAG_SHARP, p ) ? 5 : 0;
+        out.effective_force = force + hard_ground;
+        out.mod = slam ? 1.0f : guy.fall_damage_mod();
+        if( here.has_furn( p ) ) {
+            out.effective_force = std::max( 0, out.effective_force - here.furn( p )->fall_damage_reduction );
+        } else if( here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, p ) ) {
+            const float swim_skill = guy.get_skill_level( skill_swimming );
+            out.effective_force /= 4.0f + 0.1f * swim_skill;
+            if( here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, p ) ) {
+                out.effective_force /= 1.5f;
+                out.mod /= 1.0f + ( 0.1f * swim_skill );
+            }
+        }
+        //checking for items on floor
+        if( !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, p ) &&
+        !here.items_with( p, [&]( item const & it ) {
+        return ccb::domains::items::affects_fall( it );
+        } ).empty() ) {
+            std::list<item_location> fall_affecting_items =
+            here.items_with( p, [&]( const item & it ) {
+                return ccb::domains::items::affects_fall( it );
+            } );
+            for( const item_location &floor_item : fall_affecting_items ) {
+                out.effective_force = std::max( 0,
+                                                out.effective_force - ccb::domains::items::fall_damage_reduction( *( floor_item.get_item() ) ) );
+            }
+        }
+    }
+    return out;
+}
+
+} // namespace
+
 // force is maximum damage to hp before scaling
 int Character::impact( const int force, const tripoint_bub_ms &p )
 {
@@ -541,87 +621,23 @@ int Character::impact( const int force, const tripoint_bub_ms &p )
         return force;
     }
 
-    // Damage modifier (post armor)
-    float mod = 1.0f;
-    int effective_force = force;
-    int cut = 0;
-    // Percentage armor penetration - armor won't help much here
-    // TODO: Make cushioned items like bike helmets help more
-    float armor_eff = 1.0f;
     // Shock Absorber CBM heavily reduces damage
-    const bool shock_absorbers = ccb::domains::character::has_active_bionic( *this,  bio_shock_absorber );
-
+    const bool shock_absorbers = ccb::domains::character::has_active_bionic( *this, bio_shock_absorber );
     // Being slammed against things rather than landing means we can't
     // control the impact as well
     const bool slam = p != pos_bub();
-    std::string target_name = "a swarm of bugs";
-    Creature *critter = get_creature_tracker().creature_at( p );
     map &here = get_map();
-    if( critter != this && critter != nullptr ) {
-        target_name = critter->disp_name();
-        // Slamming into creatures and NPCs
-        // TODO: Handle spikes/horns and hard materials
-        armor_eff = 0.5f; // 2x as much as with the ground
-        // TODO: Modify based on something?
-        mod = 1.0f;
-        effective_force = force;
-    } else if( const optional_vpart_position vp = here.veh_at( p ) ) {
-        // Slamming into vehicles
-        // TODO: Integrate it with vehicle collision function somehow
-        target_name = vp->vehicle().disp_name();
-        if( vp.part_with_feature( "SHARP", true ) ) {
-            // Now we're actually getting impaled
-            cut = force; // Lots of fun
-        }
+    impact_surface_profile surface = compute_impact_surface_profile( *this, here, force, p, slam );
+    float mod = surface.mod;
+    int effective_force = surface.effective_force;
+    const int cut = surface.cut;
+    float armor_eff = surface.armor_eff;
+    const std::string &target_name = surface.target_name;
 
-        mod = slam ? 1.0f : fall_damage_mod();
-        armor_eff = 0.25f; // Not much
-        if( !slam && vp->part_with_feature( "ROOF", true ) ) {
-            // Roof offers better landing than frame or pavement
-            // TODO: Make this not happen with heavy-duty/plated roof
-            effective_force /= 2;
-        }
-    } else {
-        // Slamming into terrain/furniture
-        target_name = here.disp_name( p );
-        int hard_ground = here.has_flag( ter_furn_flag::TFLAG_DIGGABLE, p ) ? 0 : 3;
-        armor_eff = 0.25f; // Not much
-        // Get cut by stuff
-        // This isn't impalement on metal wreckage, more like flying through a closed window
-        cut = here.has_flag( ter_furn_flag::TFLAG_SHARP, p ) ? 5 : 0;
-        effective_force = force + hard_ground;
-        mod = slam ? 1.0f : fall_damage_mod();
-        if( here.has_furn( p ) ) {
-            effective_force = std::max( 0, effective_force - here.furn( p )->fall_damage_reduction );
-        } else if( here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, p ) ) {
-            const float swim_skill = get_skill_level( skill_swimming );
-            effective_force /= 4.0f + 0.1f * swim_skill;
-            if( here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, p ) ) {
-                effective_force /= 1.5f;
-                mod /= 1.0f + ( 0.1f * swim_skill );
-            }
-        }
-        //checking for items on floor
-        if( !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, p ) &&
-        !here.items_with( p, [&]( item const & it ) {
-        return ccb::domains::items::affects_fall( it );
-        } ).empty() ) {
-            std::list < item_location > fall_affecting_items =
-            here.items_with( p, [&]( const item & it ) {
-                return ccb::domains::items::affects_fall( it );
-            } );
-
-            for( const item_location &floor_item : fall_affecting_items ) {
-                effective_force = std::max( 0, effective_force - ccb::domains::items::fall_damage_reduction( *(floor_item.get_item()) ) );
-            }
-
-        }
-    }
     //for wielded items
     if( !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, p ) &&
         ccb::domains::items::affects_fall( inventory_.weapon ) ) {
         effective_force = std::max( 0, effective_force - ccb::domains::items::fall_damage_reduction( inventory_.weapon ) );
-
     }
     // Rescale for huge force
     // At >30 force, proper landing is impossible and armor helps way less

@@ -29,67 +29,255 @@ static bool furn_is_supported( const map &m, const tripoint_bub_ms &p )
 }
 
 
-void ccb::domains::maps::bash_ter_furn( map &map_self,  const tripoint_bub_ms &p, bash_params &params, bool repair_missing_ground )
+namespace
 {
-    int sound_volume = 0;
-    std::string soundfxid;
-    std::string soundfxvariant;
-    const ter_t &terid = map_self.ter( p ).obj();
-    const furn_t &furnid = map_self.furn( p ).obj();
+
+struct bash_target_state {
+    const ter_t &terid;
+    const furn_t &furnid;
+    tripoint_bub_ms below;
+    bool roof_of_below_tile = false;
     bool smash_furn = false;
     bool smash_ter = false;
-    std::optional<map_common_bash_info> bash;
-    map_ter_bash_info ter_bash;
-    map_furn_bash_info furn_bash;
+    std::optional<map_common_bash_info> bash = std::nullopt;
+    map_ter_bash_info ter_bash{};
+    map_furn_bash_info furn_bash{};
+};
 
-    tripoint_bub_ms below = p + tripoint_rel_ms::below;
+bash_target_state resolve_bash_target( map &map_self, const tripoint_bub_ms &p,
+                                       const bash_params &params )
+{
+    bash_target_state state{ map_self.ter( p ).obj(), map_self.furn( p ).obj(),
+                             p + tripoint_rel_ms::below };
     ter_str_id below_tile_roof = ter_t_dirt;
-    bool roof_of_below_tile = false;
 
     if( map_self.supports_zlevels() ) {
-        below_tile_roof = ccb::domains::maps::get_roof( map_self,  below, false );
-        roof_of_below_tile = ( terid.id.id() == below_tile_roof.id() );
+        below_tile_roof = ccb::domains::maps::get_roof( map_self, state.below, false );
+        state.roof_of_below_tile = ( state.terid.id.id() == below_tile_roof.id() );
     }
 
-    bool success = false;
-
-    if( map_self.has_furn( p ) && furnid.bash ) {
-        furn_bash = *furnid.bash;
-        bash = static_cast<map_common_bash_info &>( furn_bash );
-        smash_furn = true;
+    if( map_self.has_furn( p ) && state.furnid.bash ) {
+        state.furn_bash = *state.furnid.bash;
+        state.bash = static_cast<map_common_bash_info &>( state.furn_bash );
+        state.smash_furn = true;
     } else if( map_self.ter( p ).obj().bash ) {
-        ter_bash = *map_self.ter( p ).obj().bash;
-        bash = static_cast<map_common_bash_info &>( ter_bash );
-        smash_ter = true;
+        state.ter_bash = *map_self.ter( p ).obj().bash;
+        state.bash = static_cast<map_common_bash_info &>( state.ter_bash );
+        state.smash_ter = true;
     }
 
     // Floor bashing check
     // Only allow bashing floors when we want to bash floors and we're in z-level mode
     // Unless we're destroying, then it gets a little weird
-    if( smash_ter && bash->bash_below && ( !map_self.supports_zlevels() || !params.bash_floor ) ) {
+    if( state.smash_ter && state.bash->bash_below &&
+        ( !map_self.supports_zlevels() || !params.bash_floor ) ) {
         if( !params.destroy ) { // NOLINT(bugprone-branch-clone)
-            smash_ter = false;
-            bash.reset();
-        } else if( !ter_bash.ter_set && map_self.supports_zlevels() ) {
+            state.smash_ter = false;
+            state.bash.reset();
+        } else if( !state.ter_bash.ter_set && map_self.supports_zlevels() ) {
             // HACK: A hack for destroy && !bash_floor
             // We have to check what would we create and cancel if it is what we have now
-            if( roof_of_below_tile ) {
-                smash_ter = false;
-                bash.reset();
+            if( state.roof_of_below_tile ) {
+                state.smash_ter = false;
+                state.bash.reset();
             }
-        } else if( !ter_bash.ter_set && north_america::canonical_soil( map_self.ter( p ) ) == ter_t_dirt ) {
+        } else if( !state.ter_bash.ter_set &&
+                   north_america::canonical_soil( map_self.ter( p ) ) == ter_t_dirt ) {
             // As above, except for no-z-levels case
-            smash_ter = false;
-            bash.reset();
+            state.smash_ter = false;
+            state.bash.reset();
         }
     }
+
+    return state;
+}
+
+bool try_damage_bash_target( map &map_self, const tripoint_bub_ms &p, bash_params &params,
+                             const bash_target_state &state, bool &success,
+                             std::string &soundfxvariant )
+{
+    bool blocked = false;
+    bool supported = false;
+    const int sound_fail_vol = state.bash->sound_fail_vol;
+    if( !params.destroy ) {
+        blocked = ( state.bash->str_min_blocked != -1 || state.bash->str_max_blocked != -1 ) &&
+                  furn_is_supported( map_self, p );
+
+        if( state.bash->str_min_supported != -1 || state.bash->str_max_supported != -1 ) {
+            if( !map_self.supports_zlevels() ||
+                map_self.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, state.below ) ) {
+                supported = true;
+            }
+        }
+        // Semi-persistant map damage. Increment by one for each bash over smin
+        // Gradually makes hard bashes easier
+        int damage = ccb::domains::maps::get_map_damage( map_self, tripoint_bub_ms( p ) );
+        int damage_dealt = state.bash->damage_to( params.strength, supported, blocked );
+        add_msg_debug( debugmode::DF_MAP,
+                       "Smash: damage is %d + %d, hp: %d)",
+                       damage_dealt, damage, state.bash->hp( supported, blocked ) );
+        if( damage_dealt + damage >= state.bash->hp( supported, blocked ) ) {
+            damage = 0;
+            success = true;
+        } else if( damage_dealt > 0 ) {
+            damage += damage_dealt;
+            params.can_bash = true;
+        }
+        ccb::domains::maps::set_map_damage( map_self, p, damage );
+    }
+
+    soundfxvariant = state.smash_furn ? state.furnid.id.str() : state.terid.id.str();
+
+    if( !params.destroy && !success ) {
+        const int sound_volume = sound_fail_vol == -1 ? 12 : sound_fail_vol;
+        params.did_bash = true;
+        if( !params.silent ) {
+            sounds::sound( p, sound_volume, sounds::sound_t::combat, state.bash->sound_fail, false,
+                           "smash_fail", soundfxvariant );
+        }
+
+        // add here because early return, otherwise they're added at the end
+        if( !state.bash->hit_field.first.is_null() ) {
+            map_self.add_field( p, state.bash->hit_field.first, state.bash->hit_field.second );
+        }
+
+        return false;
+    }
+
+    return true;
+}
+
+void collapse_bashed_tent( map &map_self, const tripoint_bub_ms &p, const bash_target_state &state )
+{
+    // Get ids of possible centers
+    std::set<furn_id> centers;
+    for( const auto &cur_id : state.bash->tent_centers ) {
+        if( cur_id.is_valid() ) {
+            centers.insert( cur_id );
+        }
+    }
+
+    std::optional<std::pair<tripoint_bub_ms, furn_id>> tentp;
+
+    // Find the center of the tent
+    // First check if we're not currently bashing the center
+    if( centers.count( map_self.furn( p ) ) > 0 ) {
+        tentp.emplace( p, map_self.furn( p ) );
+    } else {
+        for( const tripoint_bub_ms &pt : map_self.points_in_radius( p, state.bash->collapse_radius ) ) {
+            const furn_id &f_at = map_self.furn( pt );
+            // Check if we found the center of the current tent
+            if( centers.count( f_at ) > 0 ) {
+                tentp.emplace( pt, f_at );
+                break;
+            }
+        }
+    }
+    // Didn't find any tent center, wreck the current tile
+    if( !tentp ) {
+        if( state.bash ) {
+            if( state.smash_ter ) {
+                ccb::domains::maps::drop_bash_results( map_self, state.terid, p );
+            } else {
+                ccb::domains::maps::drop_bash_results( map_self, state.furnid, p );
+            }
+            map_self.spawn_items( p, item_group::items_from( state.bash->drop_group, calendar::turn ) );
+            map_self.furn_set( p, state.furn_bash.furn_set );
+        }
+    } else {
+        // Take the tent down
+        const std::optional<map_furn_bash_info> &tent_bash = tentp->second.obj().bash;
+        const int rad = tent_bash ? tent_bash->collapse_radius : 0;
+        for( const tripoint_bub_ms &pt : map_self.points_in_radius( tentp->first, rad ) ) {
+            const furn_id &frn = map_self.furn( pt );
+            if( frn == furn_str_id::NULL_ID() ) {
+                continue;
+            }
+            const std::optional<map_furn_bash_info> &tent_recur_bash = frn.obj().bash;
+            // Check if we share a center type and thus a "tent type"
+            if( tent_recur_bash ) {
+                for( const auto &cur_id : tent_recur_bash->tent_centers ) {
+                    if( centers.count( cur_id.id() ) > 0 ) {
+                        // Found same center, wreck current tile
+                        map_self.spawn_items( p, item_group::items_from( tent_recur_bash->drop_group, calendar::turn ) );
+                        map_self.furn_set( pt, tent_recur_bash->furn_set );
+                        break;
+                    }
+                }
+            }
+        }
+    }
+}
+
+void apply_bash_tile_destruction( map &map_self, const tripoint_bub_ms &p,
+                                  const bash_params &params, const bash_target_state &state,
+                                  bool repair_missing_ground, bool tent,
+                                  std::string &soundfxvariant, bool &set_to_air, bool &phased )
+{
+    if( tent ) {
+        collapse_bashed_tent( map_self, p, state );
+        soundfxvariant = "smash_cloth";
+    } else if( state.smash_furn ) {
+        map_self.furn_set( p, state.furn_bash.furn_set );
+        for( item &it : map_self.i_at( p ) ) {
+            ccb::domains::items::on_drop( it, p, map_self );
+        }
+        // HACK: Hack alert.
+        // Signs have cosmetics associated with them on the submap since
+        // furniture can't store dynamic data to disk. To prevent writing
+        // mysteriously appearing for a sign later built here, remove the
+        // writing from the submap.
+        ccb::domains::maps::delete_signage( map_self, p );
+    } else if( !state.smash_ter ) {
+        // Handle error earlier so that we can assume smash_ter is true below
+        debugmsg( "terrain %s does not have bash.ter_set set!",
+                  map_self.ter( p ).obj().id.c_str() );
+    } else if( ccb::domains::maps::has_original_terrain_at( map_self, p ) &&
+               map_self.ter( p )->has_flag( "PHASE_BACK" ) ) {
+        const ter_id orig = ccb::domains::maps::get_original_terrain_at( map_self, p );
+        map_self.ter_set( p, orig );
+        phased = true;
+    } else if( params.bashing_from_above && state.ter_bash.ter_set_bashed_from_above ) {
+        // If this terrain is being bashed from above and this terrain
+        // has a valid post-destroy bashed-from-above terrain, set it
+        map_self.ter_set( p, state.ter_bash.ter_set_bashed_from_above );
+    } else if( state.ter_bash.ter_set && !state.roof_of_below_tile ) {
+        // If the terrain has a valid post-destroy terrain, set it
+        map_self.ter_set( p, state.ter_bash.ter_set );
+    } else {
+        const ter_t &ter_below = map_self.ter( state.below ).obj();
+        if( state.bash->bash_below && ter_below.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF ) ) {
+            // When bashing the tile below, don't allow bashing the floor
+            bash_params params_below = params; // Make a copy
+            params_below.bashing_from_above = true;
+            //the roof tile will be destroyed, so the below tile should also be destroyed
+            params_below.destroy = true;
+            ccb::domains::maps::bash_ter_furn( map_self, state.below, params_below );
+        }
+
+        set_to_air = state.roof_of_below_tile; //do not add the roof for the tile below if it was already removed
+        map_self.furn_set( p, furn_str_id::NULL_ID() );
+        if( repair_missing_ground && ter_below.has_flag( "NATURAL_UNDERGROUND" ) ) {
+            map_self.ter_set( p, ter_below.roof );
+        } else {
+            map_self.ter_set( p, ter_t_open_air );
+        }
+    }
+}
+
+} // namespace
+
+void ccb::domains::maps::bash_ter_furn( map &map_self, const tripoint_bub_ms &p, bash_params &params,
+                                        bool repair_missing_ground )
+{
+    bash_target_state state = resolve_bash_target( map_self, p, params );
 
     if( map_self.has_flag( ter_furn_flag::TFLAG_ALARMED, p ) ) {
         sounds::sound( p, 40, sounds::sound_t::alarm, _( "an alarm go off!" ),
                        false, "environment", "alarm" );
     }
 
-    if( !bash || ( bash->destroy_only && !params.destroy ) ) {
+    if( !state.bash || ( state.bash->destroy_only && !params.destroy ) ) {
         // Nothing bashable here
         if( map_self.impassable( p ) ) {
             if( !params.silent ) {
@@ -104,61 +292,9 @@ void ccb::domains::maps::bash_ter_furn( map &map_self,  const tripoint_bub_ms &p
         return;
     }
 
-    bool blocked = false;
-    bool supported = false;
-    int sound_vol = bash->sound_vol;
-    int sound_fail_vol = bash->sound_fail_vol;
-    if( !params.destroy ) {
-        blocked = ( bash->str_min_blocked != -1 || bash->str_max_blocked != -1 ) &&
-                  furn_is_supported( map_self, p );
-
-        if( bash->str_min_supported != -1 || bash->str_max_supported != -1 ) {
-            tripoint_bub_ms below = p + tripoint_rel_ms::below;
-            if( !map_self.supports_zlevels() || map_self.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, below ) ) {
-                supported = true;
-            }
-        }
-        // Semi-persistant map damage. Increment by one for each bash over smin
-        // Gradually makes hard bashes easier
-        int damage = ccb::domains::maps::get_map_damage( map_self,  tripoint_bub_ms( p ) );
-        int damage_dealt = bash->damage_to( params.strength, supported, blocked );
-        add_msg_debug( debugmode::DF_MAP,
-                       "Smash: damage is %d + %d, hp: %d)",
-                       damage_dealt, damage, bash->hp( supported, blocked ) );
-        if( damage_dealt + damage >= bash->hp( supported, blocked ) ) {
-            damage = 0;
-            success = true;
-        } else if( damage_dealt > 0 ) {
-            damage += damage_dealt;
-            params.can_bash = true;
-        }
-        ccb::domains::maps::set_map_damage( map_self,  p, damage );
-    }
-
-    if( smash_furn ) {
-        soundfxvariant = furnid.id.str();
-    } else {
-        soundfxvariant = terid.id.str();
-    }
-
-    if( !params.destroy && !success ) {
-        if( sound_fail_vol == -1 ) {
-            sound_volume = 12;
-        } else {
-            sound_volume = sound_fail_vol;
-        }
-
-        params.did_bash = true;
-        if( !params.silent ) {
-            sounds::sound( p, sound_volume, sounds::sound_t::combat, bash->sound_fail, false,
-                           "smash_fail", soundfxvariant );
-        }
-
-        // add here because early return, otherwise they're added at the end
-        if( !bash->hit_field.first.is_null() ) {
-            map_self.add_field( p, bash->hit_field.first, bash->hit_field.second );
-        }
-
+    bool success = false;
+    std::string soundfxvariant;
+    if( !try_damage_bash_target( map_self, p, params, state, success, soundfxvariant ) ) {
         return;
     }
 
@@ -167,165 +303,65 @@ void ccb::domains::maps::bash_ter_furn( map &map_self,  const tripoint_bub_ms &p
         map_self.i_clear( p );
     }
 
-    if( ( ( smash_furn && map_self.has_flag_furn( ter_furn_flag::TFLAG_FUNGUS, p ) ) ||
-          ( smash_ter && map_self.has_flag_ter( ter_furn_flag::TFLAG_FUNGUS, p ) ) ) &&
+    if( ( ( state.smash_furn && map_self.has_flag_furn( ter_furn_flag::TFLAG_FUNGUS, p ) ) ||
+          ( state.smash_ter && map_self.has_flag_ter( ter_furn_flag::TFLAG_FUNGUS, p ) ) ) &&
         map_self.field_at( p ).find_field( fd_fire ) == nullptr ) {
         fungal_effects().create_spores( p );
     }
 
+    const int sound_vol = state.bash->sound_vol;
+    int sound_volume = 0;
     if( params.destroy ) {
-        sound_volume = bash->str_min * 2;
+        sound_volume = state.bash->str_min * 2;
+    } else if( sound_vol == -1 ) {
+        sound_volume = std::min<int>( state.bash->str_min * 1.5, state.bash->str_max );
     } else {
-        if( sound_vol == -1 ) {
-            sound_volume = std::min<int>( bash->str_min * 1.5, bash->str_max );
-        } else {
-            sound_volume = sound_vol;
-        }
+        sound_volume = sound_vol;
     }
 
-    soundfxid = "smash_success";
-    const translation &sound = bash->sound;
+    const std::string soundfxid = "smash_success";
+    const translation &sound = state.bash->sound;
     // Set this now in case the ter_set below changes this
-    const bool will_collapse = smash_ter &&
-                               map_self.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, p ) && !map_self.has_flag( ter_furn_flag::TFLAG_INDOORS, p );
-    const bool tent = smash_furn && !bash->tent_centers.empty();
+    const bool will_collapse = state.smash_ter &&
+                               map_self.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, p ) &&
+                               !map_self.has_flag( ter_furn_flag::TFLAG_INDOORS, p );
+    const bool tent = state.smash_furn && !state.bash->tent_centers.empty();
     bool set_to_air = false;
     bool phased = false;
 
-    // Special code to collapse the tent if destroyed
-    if( tent ) {
-        // Get ids of possible centers
-        std::set<furn_id> centers;
-        for( const auto &cur_id : bash->tent_centers ) {
-            if( cur_id.is_valid() ) {
-                centers.insert( cur_id );
-            }
-        }
-
-        std::optional<std::pair<tripoint_bub_ms, furn_id>> tentp;
-
-        // Find the center of the tent
-        // First check if we're not currently bashing the center
-        if( centers.count( map_self.furn( p ) ) > 0 ) {
-            tentp.emplace( p, map_self.furn( p ) );
-        } else {
-            for( const tripoint_bub_ms &pt : map_self.points_in_radius( p, bash->collapse_radius ) ) {
-                const furn_id &f_at = map_self.furn( pt );
-                // Check if we found the center of the current tent
-                if( centers.count( f_at ) > 0 ) {
-                    tentp.emplace( pt, f_at );
-                    break;
-                }
-            }
-        }
-        // Didn't find any tent center, wreck the current tile
-        if( !tentp ) {
-            if( bash ) {
-                if( smash_ter ) {
-                    ccb::domains::maps::drop_bash_results( map_self,  terid, p );
-                } else {
-                    ccb::domains::maps::drop_bash_results( map_self,  furnid, p );
-                }
-                map_self.spawn_items( p, item_group::items_from( bash->drop_group, calendar::turn ) );
-                map_self.furn_set( p, furn_bash.furn_set );
-            }
-        } else {
-            // Take the tent down
-            const std::optional<map_furn_bash_info> &tent_bash = tentp->second.obj().bash;
-            const int rad = tent_bash ? tent_bash->collapse_radius : 0;
-            for( const tripoint_bub_ms &pt : map_self.points_in_radius( tentp->first, rad ) ) {
-                const furn_id &frn = map_self.furn( pt );
-                if( frn == furn_str_id::NULL_ID() ) {
-                    continue;
-                }
-                const std::optional<map_furn_bash_info> &tent_recur_bash = frn.obj().bash;
-                // Check if we share a center type and thus a "tent type"
-                if( tent_recur_bash ) {
-                    for( const auto &cur_id : tent_recur_bash->tent_centers ) {
-                        if( centers.count( cur_id.id() ) > 0 ) {
-                            // Found same center, wreck current tile
-                            map_self.spawn_items( p, item_group::items_from( tent_recur_bash->drop_group, calendar::turn ) );
-                            map_self.furn_set( pt, tent_recur_bash->furn_set );
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-        soundfxvariant = "smash_cloth";
-    } else if( smash_furn ) {
-        map_self.furn_set( p, furn_bash.furn_set );
-        for( item &it : map_self.i_at( p ) ) {
-            ccb::domains::items::on_drop( it,  p, map_self );
-        }
-        // HACK: Hack alert.
-        // Signs have cosmetics associated with them on the submap since
-        // furniture can't store dynamic data to disk. To prevent writing
-        // mysteriously appearing for a sign later built here, remove the
-        // writing from the submap.
-        ccb::domains::maps::delete_signage( map_self,  p );
-    } else if( !smash_ter ) {
-        // Handle error earlier so that we can assume smash_ter is true below
-        debugmsg( "terrain %s does not have bash.ter_set set!",
-                  map_self.ter( p ).obj().id.c_str() );
-    } else if( ccb::domains::maps::has_original_terrain_at( map_self,  p ) && map_self.ter( p )->has_flag( "PHASE_BACK" ) ) {
-        const ter_id orig = ccb::domains::maps::get_original_terrain_at( map_self,  p );
-        map_self.ter_set( p, orig );
-        phased = true;
-    } else if( params.bashing_from_above && ter_bash.ter_set_bashed_from_above ) {
-        // If this terrain is being bashed from above and this terrain
-        // has a valid post-destroy bashed-from-above terrain, set it
-        map_self.ter_set( p, ter_bash.ter_set_bashed_from_above );
-    } else if( ter_bash.ter_set && !roof_of_below_tile ) {
-        // If the terrain has a valid post-destroy terrain, set it
-        map_self.ter_set( p, ter_bash.ter_set );
-    } else {
-        const ter_t &ter_below = map_self.ter( below ).obj();
-        if( bash->bash_below && ter_below.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF ) ) {
-            // When bashing the tile below, don't allow bashing the floor
-            bash_params params_below = params; // Make a copy
-            params_below.bashing_from_above = true;
-            //the roof tile will be destroyed, so the below tile should also be destroyed
-            params_below.destroy = true;
-            ccb::domains::maps::bash_ter_furn( map_self,  below, params_below );
-        }
-
-        set_to_air = roof_of_below_tile; //do not add the roof for the tile below if it was already removed
-        map_self.furn_set( p, furn_str_id::NULL_ID() );
-        if( repair_missing_ground && ter_below.has_flag( "NATURAL_UNDERGROUND" ) ) {
-            map_self.ter_set( p, ter_below.roof );
-        } else {
-            map_self.ter_set( p, ter_t_open_air );
-        }
-    }
+    apply_bash_tile_destruction( map_self, p, params, state, repair_missing_ground, tent,
+                                 soundfxvariant, set_to_air, phased );
 
     if( !tent ) {
-        if( smash_ter ) {
-            ccb::domains::maps::drop_bash_results( map_self,  terid, p );
+        if( state.smash_ter ) {
+            ccb::domains::maps::drop_bash_results( map_self, state.terid, p );
         } else {
-            ccb::domains::maps::drop_bash_results( map_self,  furnid, p );
+            ccb::domains::maps::drop_bash_results( map_self, state.furnid, p );
         }
     }
     //regenerates roofs for tiles that should be walkable from above
-    if( map_self.supports_zlevels() && smash_ter && !set_to_air && map_self.ter( p )->has_flag( "EMPTY_SPACE" ) &&
-        map_self.ter( below )->has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF ) && !phased ) {
-        const ter_str_id roof = ccb::domains::maps::get_roof( map_self,  below, params.bash_floor && map_self.ter( below ).obj().movecost != 0 );
+    if( map_self.supports_zlevels() && state.smash_ter && !set_to_air &&
+        map_self.ter( p )->has_flag( "EMPTY_SPACE" ) &&
+        map_self.ter( state.below )->has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF ) && !phased ) {
+        const ter_str_id roof = ccb::domains::maps::get_roof( map_self, state.below,
+                                params.bash_floor && map_self.ter( state.below ).obj().movecost != 0 );
         map_self.ter_set( p, roof );
     }
 
-    if( bash->explosive > 0 ) {
-        explosion_handler::explosion( nullptr, p, bash->explosive, 0.8, false );
+    if( state.bash->explosive > 0 ) {
+        explosion_handler::explosion( nullptr, p, state.bash->explosive, 0.8, false );
     }
 
     if( will_collapse && !map_self.has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, p ) ) {
-        ccb::domains::maps::collapse_at( map_self,  tripoint_bub_ms( p ), params.silent, true, bash->explosive > 0 );
+        ccb::domains::maps::collapse_at( map_self, tripoint_bub_ms( p ), params.silent, true,
+                                         state.bash->explosive > 0 );
     }
 
-    if( !bash->hit_field.first.is_null() ) {
-        map_self.add_field( p, bash->hit_field.first, bash->hit_field.second );
+    if( !state.bash->hit_field.first.is_null() ) {
+        map_self.add_field( p, state.bash->hit_field.first, state.bash->hit_field.second );
     }
-    if( !bash->destroyed_field.first.is_null() ) {
-        map_self.add_field( p, bash->destroyed_field.first, bash->destroyed_field.second );
+    if( !state.bash->destroyed_field.first.is_null() ) {
+        map_self.add_field( p, state.bash->destroyed_field.first, state.bash->destroyed_field.second );
     }
 
     params.did_bash = true;

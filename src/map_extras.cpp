@@ -749,13 +749,17 @@ static bool mx_reed( map &m, const tripoint_abs_sm &abs_sub )
     return true;
 }
 
-static bool mx_roadworks( map &m, const tripoint_abs_sm &abs_sub )
-{
-    // This map extra creates road works on NS & EW roads, including barricades (as barrier poles),
-    // holes in the road, scattered soil, chance for heavy utility vehicles and some working
-    // equipment in a box
-    // (curved roads & intersections excluded, perhaps TODO)
+struct roadworks_layout {
+    point_bub_ms defects_from;
+    point_bub_ms defects_to;
+    point_bub_ms defects_centered;
+    tripoint_bub_ms veh;
+    point_bub_ms equipment;
+};
 
+static bool resolve_roadworks_orientation( const tripoint_abs_sm &abs_sub, bool &straight,
+        int &turns )
+{
     const tripoint_abs_omt abs_omt( coords::project_to<coords::omt>( abs_sub ) );
     const oter_id &north = overmap_buffer.ter( abs_omt + point::north );
     const oter_id &south = overmap_buffer.ter( abs_omt + point::south );
@@ -767,36 +771,12 @@ static bool mx_roadworks( map &m, const tripoint_abs_sm &abs_sub )
     const bool road_at_west = west->get_type_id() == oter_type_road;
     const bool road_at_east = east->get_type_id() == oter_type_road;
 
-    // defect types
-    weighted_int_list<ter_id> road_defects;
-    road_defects.add( ter_t_pit_shallow, 15 );
-    road_defects.add( ter_t_dirt, 15 );
-    road_defects.add( ter_t_dirtmound, 15 );
-    road_defects.add( ter_t_pavement, 55 );
-    const weighted_int_list<ter_id> defects = road_defects;
-
-    // location holders
-    point_bub_ms defects_from; // road defects square start
-    point_bub_ms defects_to; // road defects square end
-    point_bub_ms defects_centered; //  road defects centered
-    tripoint_bub_ms veh; // vehicle
-    point_bub_ms equipment; // equipment
-
-    bool straight = true;
-    int turns = -1;
-    // determine placement of effects
+    straight = true;
+    turns = -1;
     if( road_at_north && road_at_south && !road_at_east && !road_at_west ) {
-        if( one_in( 2 ) ) { // west side of the NS road
-            turns = 0;
-        } else { // east side of the NS road
-            turns = 2;
-        }
+        turns = one_in( 2 ) ? 0 : 2;
     } else if( road_at_west && road_at_east && !road_at_north && !road_at_south ) {
-        if( one_in( 2 ) ) { // north side of the EW road
-            turns = 1;
-        } else { // south side of the EW road
-            turns = 3;
-        }
+        turns = one_in( 2 ) ? 1 : 3;
     } else if( road_at_north && road_at_east && !road_at_west && !road_at_south ) {
         straight = false;
         turns = 0;
@@ -812,9 +792,14 @@ static bool mx_roadworks( map &m, const tripoint_abs_sm &abs_sub )
     } else {
         return false; // crossroads and strange roads - no generation, bail out
     }
+    return true;
+}
 
+static roadworks_layout place_roadworks_barricades( map &m, const tripoint_abs_sm &abs_sub,
+        bool straight, int turns )
+{
+    roadworks_layout layout;
     if( straight ) {
-        // road barricade
         line_furn( &m, furn_f_barricade_road,
                    point_bub_ms( 4, 0 ).rotate_in_map( turns ), point_bub_ms( 11, 7 ).rotate_in_map( turns ),
                    abs_sub.z() );
@@ -824,20 +809,14 @@ static bool mx_roadworks( map &m, const tripoint_abs_sm &abs_sub )
         line_furn( &m, furn_f_barricade_road,
                    point_bub_ms( 11, 16 ).rotate_in_map( turns ), point_bub_ms( 4, 23 ).rotate_in_map( turns ),
                    abs_sub.z() );
-        // road defects
-        defects_from = point_bub_ms( 9, 7 ).rotate_in_map( turns );
-        defects_to = point_bub_ms( 4, 16 ).rotate_in_map( turns );
-        defects_centered = point_bub_ms( rng( 4, 7 ), rng( 10, 16 ) ).rotate_in_map( turns );
-        // vehicle
-        veh = tripoint_bub_ms( rng( 4, 6 ), rng( 8, 10 ), abs_sub.z() ).rotate_in_map( turns );
-        // equipment
-        if( one_in( 2 ) ) {
-            equipment = point_bub_ms( rng( 0, 4 ), rng( 1, 2 ) ).rotate_in_map( turns );
-        } else {
-            equipment = point_bub_ms( rng( 0, 4 ), rng( 21, 22 ) ).rotate_in_map( turns );
-        }
+        layout.defects_from = point_bub_ms( 9, 7 ).rotate_in_map( turns );
+        layout.defects_to = point_bub_ms( 4, 16 ).rotate_in_map( turns );
+        layout.defects_centered = point_bub_ms( rng( 4, 7 ), rng( 10, 16 ) ).rotate_in_map( turns );
+        layout.veh = tripoint_bub_ms( rng( 4, 6 ), rng( 8, 10 ), abs_sub.z() ).rotate_in_map( turns );
+        layout.equipment = one_in( 2 ) ?
+                           point_bub_ms( rng( 0, 4 ), rng( 1, 2 ) ).rotate_in_map( turns ) :
+                           point_bub_ms( rng( 0, 4 ), rng( 21, 22 ) ).rotate_in_map( turns );
     } else {
-        // road barricade
         line_furn( &m, furn_f_barricade_road,
                    // NOLINTNEXTLINE(cata-use-named-point-constants)
                    point_bub_ms( 1, 0 ).rotate_in_map( turns ), point_bub_ms( 11, 0 ).rotate_in_map( turns ),
@@ -848,75 +827,88 @@ static bool mx_roadworks( map &m, const tripoint_abs_sm &abs_sub )
         line_furn( &m, furn_f_barricade_road,
                    point_bub_ms( 23, 22 ).rotate_in_map( turns ), point_bub_ms( 23, 11 ).rotate_in_map( turns ),
                    abs_sub.z() );
-        // road defects
         switch( rng( 1, 3 ) ) {
             case 1:
-                defects_from = point_bub_ms( 9, 8 ).rotate_in_map( turns );
-                defects_to = point_bub_ms( 14, 3 ).rotate_in_map( turns );
+                layout.defects_from = point_bub_ms( 9, 8 ).rotate_in_map( turns );
+                layout.defects_to = point_bub_ms( 14, 3 ).rotate_in_map( turns );
                 break;
             case 2:
-                defects_from = point_bub_ms( 12, 11 ).rotate_in_map( turns );
-                defects_to = point_bub_ms( 17, 6 ).rotate_in_map( turns );
+                layout.defects_from = point_bub_ms( 12, 11 ).rotate_in_map( turns );
+                layout.defects_to = point_bub_ms( 17, 6 ).rotate_in_map( turns );
                 break;
             case 3:
-                defects_from = point_bub_ms( 16, 15 ).rotate_in_map( turns );
-                defects_to = point_bub_ms( 21, 10 ).rotate_in_map( turns );
+                layout.defects_from = point_bub_ms( 16, 15 ).rotate_in_map( turns );
+                layout.defects_to = point_bub_ms( 21, 10 ).rotate_in_map( turns );
                 break;
         }
-        defects_centered = point_bub_ms( rng( 8, 14 ), rng( 8, 14 ) ).rotate_in_map( turns );
-        // vehicle
-        veh = tripoint_bub_ms( rng( 7, 15 ), rng( 7, 15 ), abs_sub.z() ).rotate_in_map( turns );
-        // equipment
-        if( one_in( 2 ) ) {
-            equipment = point_bub_ms( rng( 0, 1 ), rng( 2, 23 ) ).rotate_in_map( turns );
-        } else {
-            equipment = point_bub_ms( rng( 0, 22 ), rng( 22, 23 ) ).rotate_in_map( turns );
-        }
+        layout.defects_centered = point_bub_ms( rng( 8, 14 ), rng( 8, 14 ) ).rotate_in_map( turns );
+        layout.veh = tripoint_bub_ms( rng( 7, 15 ), rng( 7, 15 ), abs_sub.z() ).rotate_in_map( turns );
+        layout.equipment = one_in( 2 ) ?
+                           point_bub_ms( rng( 0, 1 ), rng( 2, 23 ) ).rotate_in_map( turns ) :
+                           point_bub_ms( rng( 0, 22 ), rng( 22, 23 ) ).rotate_in_map( turns );
     }
+    return layout;
+}
+
+static bool mx_roadworks( map &m, const tripoint_abs_sm &abs_sub )
+{
+    bool straight = true;
+    int turns = -1;
+    if( !resolve_roadworks_orientation( abs_sub, straight, turns ) ) {
+        return false;
+    }
+
+    weighted_int_list<ter_id> road_defects;
+    road_defects.add( ter_t_pit_shallow, 15 );
+    road_defects.add( ter_t_dirt, 15 );
+    road_defects.add( ter_t_dirtmound, 15 );
+    road_defects.add( ter_t_pavement, 55 );
+    const weighted_int_list<ter_id> defects = road_defects;
+
+    const roadworks_layout layout = place_roadworks_barricades( m, abs_sub, straight, turns );
+
     // road defects generator
     switch( rng( 1, 5 ) ) {
         case 1:
-            square( &m, defects, defects_from,
-                    defects_to );
+            square( &m, defects, layout.defects_from, layout.defects_to );
             break;
         case 2:
-            rough_circle( &m, ter_t_pit_shallow, defects_centered, rng( 2, 4 ) );
+            rough_circle( &m, ter_t_pit_shallow, layout.defects_centered, rng( 2, 4 ) );
             break;
         case 3:
-            circle( &m, ter_t_pit_shallow, defects_centered, rng( 2, 4 ) );
+            circle( &m, ter_t_pit_shallow, layout.defects_centered, rng( 2, 4 ) );
             break;
         case 4:
-            rough_circle( &m, ter_t_dirtmound, defects_centered, rng( 2, 4 ) );
+            rough_circle( &m, ter_t_dirtmound, layout.defects_centered, rng( 2, 4 ) );
             break;
         case 5:
-            circle( &m, ter_t_dirtmound, defects_centered, rng( 2, 4 ) );
+            circle( &m, ter_t_dirtmound, layout.defects_centered, rng( 2, 4 ) );
             break;
     }
     // soil generator
     for( int i = 1; i <= 10; i++ ) {
-        m.spawn_item( point_bub_ms( rng( defects_from.x(), defects_to.x() ),
-                                    rng( defects_from.y(), defects_to.y() ) ), itype_material_soil );
+        m.spawn_item( point_bub_ms( rng( layout.defects_from.x(), layout.defects_to.x() ),
+                                    rng( layout.defects_from.y(), layout.defects_to.y() ) ), itype_material_soil );
     }
     // vehicle placer
     switch( rng( 1, 6 ) ) {
         case 1:
-            m.add_vehicle( vehicle_prototype_road_roller, veh, random_direction() );
+            m.add_vehicle( vehicle_prototype_road_roller, layout.veh, random_direction() );
             break;
         case 2:
-            m.add_vehicle( vehicle_prototype_excavator, veh, random_direction() );
+            m.add_vehicle( vehicle_prototype_excavator, layout.veh, random_direction() );
             break;
         case 3:
         case 4:
         case 5:
         case 6:
             break;
-            // 3-6 empty to reduce chance of vehicles on site
     }
     // equipment placer
     if( one_in( 3 ) ) {
-        m.furn_set( equipment, furn_f_crate_c );
-        m.place_items( Item_spawn_data_mine_equipment, 100, tripoint_bub_ms( equipment, abs_sub.z() ),
-                       tripoint_bub_ms( equipment, abs_sub.z() ), true, calendar::start_of_cataclysm, 100 );
+        m.furn_set( layout.equipment, furn_f_crate_c );
+        m.place_items( Item_spawn_data_mine_equipment, 100, tripoint_bub_ms( layout.equipment, abs_sub.z() ),
+                       tripoint_bub_ms( layout.equipment, abs_sub.z() ), true, calendar::start_of_cataclysm, 100 );
     }
 
     return true;

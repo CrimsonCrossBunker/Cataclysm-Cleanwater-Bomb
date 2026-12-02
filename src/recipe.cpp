@@ -260,11 +260,26 @@ bool recipe::has_flag( const std::string &flag_name ) const
     return flags.count( flag_name );
 }
 
-void recipe::load( const JsonObject &jo, const std::string_view )
+namespace
+{
+
+struct recipe_steps_load_state {
+    bool child_has_steps = false;
+    bool effectively_step_recipe = false;
+};
+
+struct recipe_inherited_reqs {
+    bool tools = false;
+    bool qualities = false;
+    bool components = false;
+};
+
+void load_recipe_identity( const JsonObject &jo, const std::string &type, bool was_loaded,
+                           bool &abstract, recipe_id &id, itype_id &result_, translation &name_,
+                           std::vector<effect_on_condition_id> &result_eocs, bool &never_learn,
+                           std::string &variant_, bool &obsolete )
 {
     abstract = jo.has_string( "abstract" );
-
-    const std::string type = jo.get_string( "type" );
     if( jo.has_member( "result_eocs" ) ) {
         result_eocs.clear();
         static_cast<void>( jo.get_member( "result_eocs" ) );
@@ -321,13 +336,16 @@ void recipe::load( const JsonObject &jo, const std::string_view )
     if( jo.has_bool( "obsolete" ) ) {
         mandatory( jo, was_loaded, "obsolete", obsolete );
     }
+}
 
-    // If it's an obsolete recipe, we don't need any more data, skip loading
-    if( obsolete ) {
-        return;
-    }
-
-    // --- Recipe steps detection and schema validation ---
+recipe_steps_load_state prepare_recipe_steps_state(
+    const JsonObject &jo, std::vector<recipe_step> &steps_,
+    std::vector<recipe_proficiency> &aggregate_proficiencies_, requirement_data &requirements_,
+    deduped_requirement_data &deduped_requirements_,
+    std::vector<std::pair<requirement_id, int>> &reqs_internal,
+    std::vector<recipe_proficiency> &proficiencies, int64_t &time, batch_savings &batch_info,
+    float &exertion )
+{
     const bool child_has_steps = jo.has_array( "steps" );
     const bool had_inherited_steps = !steps_.empty();
 
@@ -369,6 +387,17 @@ void recipe::load( const JsonObject &jo, const std::string_view )
         deduped_requirements_ = deduped_requirement_data();
     }
 
+    return { child_has_steps, effectively_step_recipe };
+}
+
+void load_recipe_output_and_timing( const JsonObject &jo, bool was_loaded,
+                                    bool effectively_step_recipe, int64_t &time, int &difficulty,
+                                    std::set<std::string> &flags, rot_inherit_mode &rot_inherit_,
+                                    character_resource_costs &character_resources, bool &contained,
+                                    itype_id &container, std::string &container_variant,
+                                    bool &sealed, batch_savings &batch_info,
+                                    std::optional<int> &charges, int &result_mult )
+{
     // --- Fields that only apply to stepless recipes ---
     if( !effectively_step_recipe ) {
         optional( jo, was_loaded, "time", time, time_duration_as_moves_reader{}, 0 );
@@ -418,7 +447,17 @@ void recipe::load( const JsonObject &jo, const std::string_view )
 
     optional( jo, was_loaded, "charges", charges );
     optional( jo, was_loaded, "result_mult", result_mult, 1 );
+}
 
+void load_recipe_skills_and_learning(
+    const JsonObject &jo, bool was_loaded, bool effectively_step_recipe, skill_id &skill_used,
+    std::map<skill_id, int> &required_skills, std::map<scaling_stat, int> &character_requirements_,
+    std::vector<recipe_proficiency> &proficiencies, bool &autolearn,
+    std::map<skill_id, int> &autolearn_requirements,
+    std::pair<int, time_duration> &morale_modifier, float &exertion, bool &never_learn,
+    std::map<skill_id, int> &learn_by_disassembly, std::map<itype_id, book_recipe_data> &booksets,
+    std::set<flag_id> &flags_to_delete )
+{
     optional( jo, was_loaded, "skill_used", skill_used, skill_id::NULL_ID() );
 
     if( jo.has_member( "skills_required" ) ) {
@@ -510,19 +549,180 @@ void recipe::load( const JsonObject &jo, const std::string_view )
     if( jo.has_member( "delete_flags" ) ) {
         flags_to_delete = jo.get_tags<flag_id>( "delete_flags" );
     }
+}
+
+void load_recipe_byproducts( const JsonObject &jo, const recipe_id &id, bool reversible,
+                             bool check_reversible_for_byproducts,
+                             std::map<itype_id, int> &byproducts,
+                             std::optional<item_group_id> &byproduct_group )
+{
+    if( jo.has_member( "byproducts" ) ) {
+        if( check_reversible_for_byproducts && reversible ) {
+            jo.throw_error( "Recipe cannot be reversible and have byproducts" );
+        }
+        byproducts.clear();
+        for( JsonArray arr : jo.get_array( "byproducts" ) ) {
+            itype_id byproduct( arr.get_string( 0 ) );
+            byproducts[ byproduct ] += arr.size() == 2 ? arr.get_int( 1 ) : 1;
+        }
+    }
+    if( jo.has_member( "byproduct_group" ) ) {
+        if( reversible ) {
+            jo.throw_error( "Recipe cannot be reversible and have byproducts" );
+        }
+        byproduct_group = item_group::load_item_group( jo.get_member( "byproduct_group" ),
+                          "collection", "byproducts of recipe " + id.str() );
+    }
+}
+
+void load_recipe_blueprint(
+    const JsonObject &jo, const std::string &type, const recipe_id &id, const itype_id &result_,
+    bool was_loaded, update_mapgen_id &blueprint, translation &bp_name,
+    std::map<std::string, std::map<std::string, translation>> &bp_parameter_names,
+    std::vector<itype_id> &bp_resources, std::vector<std::pair<std::string, int>> &bp_provides,
+    std::vector<std::pair<std::string, int>> &bp_requires,
+    std::vector<std::pair<std::string, int>> &bp_excludes, bool &check_blueprint_needs,
+    cata::value_ptr<parameterized_build_reqs> &bp_build_reqs, bool &bp_autocalc )
+{
+    optional( jo, was_loaded, "construction_blueprint", blueprint );
+    if( blueprint.is_empty() ) {
+        return;
+    }
+    optional( jo, was_loaded, "blueprint_name", bp_name );
+    optional( jo, was_loaded, "blueprint_parameter_names", bp_parameter_names );
+    bp_resources.clear();
+    for( const std::string resource : jo.get_array( "blueprint_resources" ) ) {
+        bp_resources.emplace_back( resource );
+    }
+    for( JsonObject provide : jo.get_array( "blueprint_provides" ) ) {
+        bp_provides.emplace_back( provide.get_string( "id" ),
+                                  provide.get_int( "amount", 1 ) );
+    }
+    // all blueprints provide themselves with needing it written in JSON
+    bp_provides.emplace_back( result_.str(), 1 );
+    for( JsonObject require : jo.get_array( "blueprint_requires" ) ) {
+        bp_requires.emplace_back( require.get_string( "id" ),
+                                  require.get_int( "amount", 1 ) );
+    }
+    // all blueprints exclude themselves with needing it written in JSON
+    bp_excludes.emplace_back( result_.str(), 1 );
+    for( JsonObject exclude : jo.get_array( "blueprint_excludes" ) ) {
+        bp_excludes.emplace_back( exclude.get_string( "id" ),
+                                  exclude.get_int( "amount", 1 ) );
+    }
+    check_blueprint_needs = jo.get_bool( "check_blueprint_needs", true );
+    bool has_needs = jo.has_member( "blueprint_needs" );
+    if( has_needs && !bp_parameter_names.empty() ) {
+        debugmsg( "blueprint %s has parameters but also provides explicit needs; "
+                  "these are incompatible", result_.str() );
+    }
+    if( bp_parameter_names.empty() ) {
+        bp_build_reqs = cata::make_value<parameterized_build_reqs>();
+        build_reqs &default_reqs =
+            bp_build_reqs->reqs_by_parameters.emplace().first->second;
+        const JsonObject jneeds = jo.get_object( "blueprint_needs" );
+        if( jneeds.has_member( "time" ) ) {
+            default_reqs.time =
+                to_moves<int>( read_from_json_string<time_duration>(
+                                   jneeds.get_member( "time" ), time_duration::units ) );
+        }
+        if( jneeds.has_member( "skills" ) ) {
+            std::vector<std::pair<skill_id, int>> blueprint_skills;
+            jneeds.read( "skills", blueprint_skills );
+            default_reqs.skills = { blueprint_skills.begin(), blueprint_skills.end() };
+        }
+        if( jneeds.has_member( "inline" ) ) {
+            const requirement_id req_id( "inline_blueprint_" + type + "_" + id.str() );
+            requirement_data::load_requirement( jneeds.get_object( "inline" ), req_id );
+            default_reqs.raw_reqs.emplace( req_id, 1 );
+        }
+    }
+
+    if( check_blueprint_needs && !has_needs ) {
+        bp_autocalc = true;
+    }
+}
+
+void load_recipe_inline_reqs_and_steps(
+    const JsonObject &jo, const std::string &type, const recipe_id &id, bool abstract,
+    const recipe_steps_load_state &steps_state, const recipe_inherited_reqs &inherited,
+    std::vector<std::pair<requirement_id, int>> &reqs_internal, std::vector<recipe_step> &steps_ )
+{
+    const requirement_id req_id( "inline_" + type + "_" + id.str() );
+    // Step recipes legitimately have root-level components; suppress abstract
+    // debugmsg for them (tools/qualities are already caught by field validation).
+    requirement_data::load_requirement( jo, req_id, false,
+                                        abstract && !steps_state.effectively_step_recipe );
+    reqs_internal.emplace_back( req_id, 1 );
+
+    // Parse recipe steps
+    if( steps_state.child_has_steps ) {
+        int step_index = 0;
+        for( JsonObject step_jo : jo.get_array( "steps" ) ) {
+            recipe_step step;
+            step.load( step_jo, id.str(), step_index++ );
+            steps_.emplace_back( std::move( step ) );
+        }
+        if( steps_.empty() ) {
+            jo.throw_error( "steps array must not be empty" );
+        }
+    }
+
+    if( !steps_state.effectively_step_recipe ) {
+        if( inherited.tools && !jo.has_member( "tools" ) ) {
+            debugmsg( "Recipe %s inherits from recipe that has tools, but does not have any of its own.  "
+                      "This is probably an error.", id.str() );
+        }
+
+        if( inherited.qualities && !jo.has_member( "qualities" ) ) {
+            debugmsg( "Recipe %s inherits from recipe that has qualities, but does not have any of its own.  "
+                      "This is probably an error.", id.str() );
+        }
+    }
+    if( inherited.components && !jo.has_member( "components" ) ) {
+        debugmsg( "Recipe %s inherits from recipe that has components, but does not have any of its own.  "
+                  "This is probably an error.", id.str() );
+    }
+}
+
+} // namespace
+
+void recipe::load( const JsonObject &jo, const std::string_view )
+{
+    const std::string type = jo.get_string( "type" );
+    load_recipe_identity( jo, type, was_loaded, abstract, id, result_, name_, result_eocs,
+                          never_learn, variant_, obsolete );
+
+    // If it's an obsolete recipe, we don't need any more data, skip loading
+    if( obsolete ) {
+        return;
+    }
+
+    // --- Recipe steps detection and schema validation ---
+    const recipe_steps_load_state steps_state = prepare_recipe_steps_state(
+                jo, steps_, aggregate_proficiencies_, requirements_, deduped_requirements_,
+                reqs_internal, proficiencies, time, batch_info, exertion );
+
+    load_recipe_output_and_timing( jo, was_loaded, steps_state.effectively_step_recipe, time,
+                                   difficulty, flags, rot_inherit_, character_resources, contained,
+                                   container, container_variant, sealed, batch_info, charges,
+                                   result_mult );
+
+    load_recipe_skills_and_learning( jo, was_loaded, steps_state.effectively_step_recipe,
+                                     skill_used, required_skills, character_requirements_,
+                                     proficiencies, autolearn, autolearn_requirements,
+                                     morale_modifier, exertion, never_learn, learn_by_disassembly,
+                                     booksets, flags_to_delete );
 
     optional( jo, was_loaded, "using", reqs_external,
               weighted_string_id_reader<requirement_id, int> { 1 } );
 
-    bool inherited_tools = false;
-    bool inherited_qualities = false;
-    bool inherited_components = false;
-
+    recipe_inherited_reqs inherited;
     if( !reqs_internal.empty() ) {
         requirement_data r_data = reqs_internal.front().first.obj();
-        inherited_tools = !r_data.get_tools().empty();
-        inherited_qualities = !r_data.get_qualities().empty();
-        inherited_components = !r_data.get_components().empty();
+        inherited.tools = !r_data.get_tools().empty();
+        inherited.qualities = !r_data.get_qualities().empty();
+        inherited.components = !r_data.get_components().empty();
     }
 
     // inline requirements are always replaced (cannot be inherited)
@@ -534,7 +734,6 @@ void recipe::load( const JsonObject &jo, const std::string_view )
     bp_build_reqs.reset();
 
     if( type == "recipe" ) {
-
         mandatory( jo, was_loaded, "category", category );
         mandatory( jo, was_loaded, "subcategory", subcategory );
         optional( jo, was_loaded, "description", description );
@@ -548,79 +747,10 @@ void recipe::load( const JsonObject &jo, const std::string_view )
                                           ( jo.get_object( "reversible" ).get_member( "time" ), time_duration::units ) );
         }
 
-        if( jo.has_member( "byproducts" ) ) {
-            if( this->reversible ) {
-                jo.throw_error( "Recipe cannot be reversible and have byproducts" );
-            }
-            byproducts.clear();
-            for( JsonArray arr : jo.get_array( "byproducts" ) ) {
-                itype_id byproduct( arr.get_string( 0 ) );
-                byproducts[ byproduct ] += arr.size() == 2 ? arr.get_int( 1 ) : 1;
-            }
-        }
-        if( jo.has_member( "byproduct_group" ) ) {
-            if( this->reversible ) {
-                jo.throw_error( "Recipe cannot be reversible and have byproducts" );
-            }
-            byproduct_group = item_group::load_item_group( jo.get_member( "byproduct_group" ),
-                "collection", "byproducts of recipe " + id.str() );
-        }
-        optional( jo, was_loaded, "construction_blueprint", blueprint );
-        if( !blueprint.is_empty() ) {
-            optional( jo, was_loaded, "blueprint_name", bp_name );
-            optional( jo, was_loaded, "blueprint_parameter_names", bp_parameter_names );
-            bp_resources.clear();
-            for( const std::string resource : jo.get_array( "blueprint_resources" ) ) {
-                bp_resources.emplace_back( resource );
-            }
-            for( JsonObject provide : jo.get_array( "blueprint_provides" ) ) {
-                bp_provides.emplace_back( provide.get_string( "id" ),
-                                          provide.get_int( "amount", 1 ) );
-            }
-            // all blueprints provide themselves with needing it written in JSON
-            bp_provides.emplace_back( result_.str(), 1 );
-            for( JsonObject require : jo.get_array( "blueprint_requires" ) ) {
-                bp_requires.emplace_back( require.get_string( "id" ),
-                                          require.get_int( "amount", 1 ) );
-            }
-            // all blueprints exclude themselves with needing it written in JSON
-            bp_excludes.emplace_back( result_.str(), 1 );
-            for( JsonObject exclude : jo.get_array( "blueprint_excludes" ) ) {
-                bp_excludes.emplace_back( exclude.get_string( "id" ),
-                                          exclude.get_int( "amount", 1 ) );
-            }
-            check_blueprint_needs = jo.get_bool( "check_blueprint_needs", true );
-            bool has_needs = jo.has_member( "blueprint_needs" );
-            if( has_needs && !bp_parameter_names.empty() ) {
-                debugmsg( "blueprint %s has parameters but also provides explicit needs; "
-                          "these are incompatible", result_.str() );
-            }
-            if( bp_parameter_names.empty() ) {
-                bp_build_reqs = cata::make_value<parameterized_build_reqs>();
-                build_reqs &default_reqs =
-                    bp_build_reqs->reqs_by_parameters.emplace().first->second;
-                const JsonObject jneeds = jo.get_object( "blueprint_needs" );
-                if( jneeds.has_member( "time" ) ) {
-                    default_reqs.time =
-                        to_moves<int>( read_from_json_string<time_duration>(
-                                           jneeds.get_member( "time" ), time_duration::units ) );
-                }
-                if( jneeds.has_member( "skills" ) ) {
-                    std::vector<std::pair<skill_id, int>> blueprint_skills;
-                    jneeds.read( "skills", blueprint_skills );
-                    default_reqs.skills = { blueprint_skills.begin(), blueprint_skills.end() };
-                }
-                if( jneeds.has_member( "inline" ) ) {
-                    const requirement_id req_id( "inline_blueprint_" + type + "_" + id.str() );
-                    requirement_data::load_requirement( jneeds.get_object( "inline" ), req_id );
-                    default_reqs.raw_reqs.emplace( req_id, 1 );
-                }
-            }
-
-            if( check_blueprint_needs && !has_needs ) {
-                bp_autocalc = true;
-            }
-        }
+        load_recipe_byproducts( jo, id, this->reversible, true, byproducts, byproduct_group );
+        load_recipe_blueprint( jo, type, id, result_, was_loaded, blueprint, bp_name,
+                               bp_parameter_names, bp_resources, bp_provides, bp_requires,
+                               bp_excludes, check_blueprint_needs, bp_build_reqs, bp_autocalc );
     } else if( type == "practice" ) {
         mandatory( jo, false, "name", name_ );
         mandatory( jo, was_loaded, "category", category );
@@ -628,20 +758,7 @@ void recipe::load( const JsonObject &jo, const std::string_view )
         optional( jo, was_loaded, "description", description );
         mandatory( jo, was_loaded, "practice_data", practice_data );
 
-        if( jo.has_member( "byproducts" ) ) {
-            byproducts.clear();
-            for( JsonArray arr : jo.get_array( "byproducts" ) ) {
-                itype_id byproduct( arr.get_string( 0 ) );
-                byproducts[ byproduct ] += arr.size() == 2 ? arr.get_int( 1 ) : 1;
-            }
-        }
-        if( jo.has_member( "byproduct_group" ) ) {
-            if( this->reversible ) {
-                jo.throw_error( "Recipe cannot be reversible and have byproducts" );
-            }
-            byproduct_group = item_group::load_item_group( jo.get_member( "byproduct_group" ),
-                "collection", "byproducts of recipe " + id.str() );
-        }
+        load_recipe_byproducts( jo, id, this->reversible, false, byproducts, byproduct_group );
     } else if( type == "uncraft" ) {
         reversible = true;
     } else if( type == "nested_category" ) {
@@ -650,45 +767,12 @@ void recipe::load( const JsonObject &jo, const std::string_view )
         mandatory( jo, was_loaded, "subcategory", subcategory );
         optional( jo, was_loaded, "description", description );
         mandatory( jo, was_loaded, "nested_category_data", nested_category_data );
-
     } else {
         jo.throw_error_at( "type", "unknown recipe type" );
     }
 
-    const requirement_id req_id( "inline_" + type + "_" + id.str() );
-    // Step recipes legitimately have root-level components; suppress abstract
-    // debugmsg for them (tools/qualities are already caught by field validation).
-    requirement_data::load_requirement( jo, req_id, false, abstract && !effectively_step_recipe );
-    reqs_internal.emplace_back( req_id, 1 );
-
-    // Parse recipe steps
-    if( child_has_steps ) {
-        int step_index = 0;
-        for( JsonObject step_jo : jo.get_array( "steps" ) ) {
-            recipe_step step;
-            step.load( step_jo, id.str(), step_index++ );
-            steps_.emplace_back( std::move( step ) );
-        }
-        if( steps_.empty() ) {
-            jo.throw_error( "steps array must not be empty" );
-        }
-    }
-
-    if( !effectively_step_recipe ) {
-        if( inherited_tools && !jo.has_member( "tools" ) ) {
-            debugmsg( "Recipe %s inherits from recipe that has tools, but does not have any of its own.  "
-                      "This is probably an error.", id.str() );
-        }
-
-        if( inherited_qualities && !jo.has_member( "qualities" ) ) {
-            debugmsg( "Recipe %s inherits from recipe that has qualities, but does not have any of its own.  "
-                      "This is probably an error.", id.str() );
-        }
-    }
-    if( inherited_components && !jo.has_member( "components" ) ) {
-        debugmsg( "Recipe %s inherits from recipe that has components, but does not have any of its own.  "
-                  "This is probably an error.", id.str() );
-    }
+    load_recipe_inline_reqs_and_steps( jo, type, id, abstract, steps_state, inherited,
+                                       reqs_internal, steps_ );
 }
 
 void recipe_step::load( const JsonObject &jo, const std::string &recipe_name, int step_index )

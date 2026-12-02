@@ -612,6 +612,165 @@ static bool describe_sound( sounds::sound_t category, bool from_player_position 
     return true;
 }
 
+namespace
+{
+
+bool apply_sound_deafening( Character *you, int felt_volume, bool &is_deaf )
+{
+    // Deafening is based on the felt volume, as a player may be too deaf to
+    // hear the deafening sound but still suffer additional hearing loss.
+    const bool is_sound_deafening = rng( felt_volume / 2, felt_volume ) >= 150;
+
+    // Deaf players hear no sound, but still are at risk of additional hearing loss.
+    if( is_deaf ) {
+        if( is_sound_deafening && !you->is_immune_effect( effect_deaf ) ) {
+            you->add_effect( effect_deaf, std::min( 4_minutes,
+                                                    time_duration::from_turns( felt_volume - 130 ) / 8 ) );
+            if( !you->has_flag( json_flag_PAIN_IMMUNE ) ) {
+                you->add_msg_if_player( m_bad, _( "Your eardrums suddenly ache!" ) );
+                if( you->get_pain() < 10 ) {
+                    you->mod_pain( rng( 0, 2 ) );
+                }
+            }
+        }
+        return true;
+    }
+
+    if( is_sound_deafening && !you->is_immune_effect( effect_deaf ) ) {
+        const time_duration deafness_duration = time_duration::from_turns( felt_volume - 130 ) / 4;
+        you->add_effect( effect_deaf, deafness_duration );
+        if( you->is_deaf() && !is_deaf ) {
+            is_deaf = true;
+            return true;
+        }
+    }
+    return false;
+}
+
+void report_heard_sound_to_player( Character *you, const map &here, const tripoint_bub_ms &pos,
+                                   const sound_event &sound, const std::string &description,
+                                   int distance_to_sound, bool client_view, bool slept_through )
+{
+    if( sound.category == sounds::sound_t::music ) {
+        music::activate_music_id( music::music_id::sound );
+    }
+
+    // don't print our own noise or things without descriptions
+    if( !sound.ambient && ( pos != you->pos_bub() ) && !here.pl_sees( pos, distance_to_sound ) ) {
+        if( uistate.distraction_noise &&
+            !you->mind().activity.is_distraction_ignored( distraction_type::noise ) &&
+            !get_safemode().is_sound_safe( sound.description, distance_to_sound,
+                                           you->body_state().controlling_vehicle ) ) {
+            const std::string query = string_format( _( "Heard %s!" ),
+                                      trim_trailing_punctuations( description ) );
+            g->cancel_activity_or_ignore_query( distraction_type::noise, query );
+        }
+    }
+
+    // skip some sounds to avoid message spam
+    const bool from_player = pos == you->pos_bub() || ( sound.category == sounds::sound_t::movement &&
+                             distance_to_sound <= 1 );
+    if( describe_sound( sound.category, from_player ) ) {
+        game_message_type severity = m_info;
+        if( sound.category == sounds::sound_t::combat || sound.category == sounds::sound_t::alarm ) {
+            severity = m_warning;
+        }
+        // if we can see it, don't print a direction
+        if( pos == you->pos_bub( here ) ) {
+            add_msg( severity, _( "From your position you hear %1$s" ), description );
+        } else if( you->sees( here, pos ) ) {
+            add_msg( severity, _( "You hear %1$s" ), description );
+        } else {
+            std::string direction = direction_name( direction_from( you->pos_bub(), pos ) );
+            add_msg( severity, _( "From the %1$s you hear %2$s" ), direction, description );
+        }
+    }
+
+    if( !client_view && !you->has_effect( effect_sleep ) && you->has_effect( effect_alarm_clock ) &&
+        !you->has_flag( json_flag_ALARMCLOCK ) ) {
+        // if we don't have effect_sleep but we're in_sleep_state, either
+        // we were trying to fall asleep for so long our alarm is now going
+        // off or something disturbed us while trying to sleep
+        const bool trying_to_sleep = you->in_sleep_state();
+        if( you->get_effect( effect_alarm_clock ).get_duration() == 1_turns ) {
+            if( slept_through ) {
+                add_msg( _( "Your alarm clock finally wakes you up." ) );
+            } else if( !trying_to_sleep ) {
+                add_msg( _( "Your alarm clock wakes you up." ) );
+            } else {
+                add_msg( _( "Your alarm clock goes off and you haven't slept a wink." ) );
+                you->mind().activity.set_to_null();
+            }
+            add_msg( _( "You turn off your alarm-clock." ) );
+            you->get_effect( effect_alarm_clock ).set_duration( 0_turns );
+        }
+    }
+
+    const std::string &sfx_id = sound.id;
+    const std::string &sfx_variant = sound.variant;
+    const std::string &sfx_season = sound.season;
+    const bool indoors = !is_creature_outside( get_player_character() );
+    const bool night = is_night( calendar::turn );
+    if( !sfx_id.empty() ) {
+        sfx::play_variant_sound( sfx_id, sfx_variant, sfx_season, indoors, night,
+                                 sfx::get_heard_volume( pos ) );
+    }
+}
+
+void place_sound_marker( Character *you, const map &here, const tripoint_bub_ms &pos,
+                         const sound_event &sound, int heard_volume, int distance_to_sound )
+{
+    // Place footstep markers.
+    if( pos == you->pos_bub() || ( you->sees( here, pos ) &&
+                                   ( sound.category != sounds::sound_t::sensory ) ) ) {
+        // If we are or can see the source, don't draw a marker, except for sonar etc
+        return;
+    }
+
+    int err_offset;
+    if( ( heard_volume + distance_to_sound ) / distance_to_sound < 2 ) {
+        err_offset = rng( 0, 3 );
+    } else if( ( heard_volume + distance_to_sound ) / distance_to_sound < 3 ) {
+        err_offset = rng( 0, 2 );
+    } else {
+        err_offset = rng( 0, 1 );
+    }
+
+    // Echolocation has to be fairly precise or it's worse than useless.
+    // However, it is never perfect.
+    if( sound.category == sounds::sound_t::sensory ) {
+        if( ( heard_volume + distance_to_sound ) / distance_to_sound < 2 ) {
+            err_offset = rng( 0, 3 );
+        } else if( ( heard_volume + distance_to_sound ) / distance_to_sound < 3 ) {
+            err_offset = rng( 0, 2 );
+        } else if( one_in( 3 ) ) {
+            err_offset = rng( 0, 1 );
+        } else {
+            err_offset = 0;
+        }
+    }
+
+    // If Z-coordinate is different, draw even when you can see the source
+    const bool diff_z = pos.z() != you->posz();
+
+    // Enumerate the valid points the player *cannot* see.
+    // Unless the source is on a different z-level, then any point is fine
+    // Also show sensory sounds like SONAR even if we can see the point.
+    std::vector<tripoint_bub_ms> unseen_points;
+    for( const tripoint_bub_ms &newp : here.points_in_radius( pos, err_offset ) ) {
+        if( diff_z || sound.category == sounds::sound_t::sensory || !you->sees( here, newp ) ) {
+            unseen_points.emplace_back( newp );
+        }
+    }
+
+    // Then place the sound marker in a random one.
+    if( !unseen_points.empty() ) {
+        sound_markers.emplace( random_entry( unseen_points ), sound );
+    }
+}
+
+} // namespace
+
 void sounds::process_sound_markers( Character *you )
 {
     const bool client_view = you->capabilities().requires_prompts && cata_mp::is_client_mode();
@@ -643,32 +802,8 @@ void sounds::process_sound_markers( Character *you )
         if( you->has_flag( json_flag_HEARING_PROTECTION ) ) {
             felt_volume /= 2;
         }
-        // Deafening is based on the felt volume, as a player may be too deaf to
-        // hear the deafening sound but still suffer additional hearing loss.
-        const bool is_sound_deafening = rng( felt_volume / 2, felt_volume ) >= 150;
-
-        // Deaf players hear no sound, but still are at risk of additional hearing loss.
-        if( is_deaf ) {
-            if( is_sound_deafening && !you->is_immune_effect( effect_deaf ) ) {
-                you->add_effect( effect_deaf, std::min( 4_minutes,
-                                                        time_duration::from_turns( felt_volume - 130 ) / 8 ) );
-                if( !you->has_flag( json_flag_PAIN_IMMUNE ) ) {
-                    you->add_msg_if_player( m_bad, _( "Your eardrums suddenly ache!" ) );
-                    if( you->get_pain() < 10 ) {
-                        you->mod_pain( rng( 0, 2 ) );
-                    }
-                }
-            }
+        if( apply_sound_deafening( you, felt_volume, is_deaf ) ) {
             continue;
-        }
-
-        if( is_sound_deafening && !you->is_immune_effect( effect_deaf ) ) {
-            const time_duration deafness_duration = time_duration::from_turns( felt_volume - 130 ) / 4;
-            you->add_effect( effect_deaf, deafness_duration );
-            if( you->is_deaf() && !is_deaf ) {
-                is_deaf = true;
-                continue;
-            }
         }
 
         // The heard volume of a sound is the player heard volume, regardless of true volume level.
@@ -717,120 +852,9 @@ void sounds::process_sound_markers( Character *you )
             continue;
         }
 
-        if( sound.category == sound_t::music ) {
-            music::activate_music_id( music::music_id::sound );
-        }
-
-        // don't print our own noise or things without descriptions
-        if( !sound.ambient && ( pos != you->pos_bub() ) && !here.pl_sees( pos, distance_to_sound ) ) {
-            if( uistate.distraction_noise &&
-                !you->mind().activity.is_distraction_ignored( distraction_type::noise ) &&
-                !get_safemode().is_sound_safe( sound.description, distance_to_sound, you->body_state().controlling_vehicle ) ) {
-                const std::string query = string_format( _( "Heard %s!" ),
-                                          trim_trailing_punctuations( description ) );
-                g->cancel_activity_or_ignore_query( distraction_type::noise, query );
-            }
-        }
-
-        // skip some sounds to avoid message spam
-        const bool from_player = pos == you->pos_bub() || ( sound.category == sound_t::movement &&
-                                 distance_to_sound <= 1 );
-        if( describe_sound( sound.category, from_player ) ) {
-            game_message_type severity = m_info;
-            if( sound.category == sound_t::combat || sound.category == sound_t::alarm ) {
-                severity = m_warning;
-            }
-            // if we can see it, don't print a direction
-            if( pos == you->pos_bub( here ) ) {
-                add_msg( severity, _( "From your position you hear %1$s" ), description );
-            } else if( you->sees( here, pos ) ) {
-                add_msg( severity, _( "You hear %1$s" ), description );
-            } else {
-                std::string direction = direction_name( direction_from( you->pos_bub(), pos ) );
-                add_msg( severity, _( "From the %1$s you hear %2$s" ), direction, description );
-            }
-        }
-
-        if( !client_view && !you->has_effect( effect_sleep ) && you->has_effect( effect_alarm_clock ) &&
-            !you->has_flag( json_flag_ALARMCLOCK ) ) {
-            // if we don't have effect_sleep but we're in_sleep_state, either
-            // we were trying to fall asleep for so long our alarm is now going
-            // off or something disturbed us while trying to sleep
-            const bool trying_to_sleep = you->in_sleep_state();
-            if( you->get_effect( effect_alarm_clock ).get_duration() == 1_turns ) {
-                if( slept_through ) {
-                    add_msg( _( "Your alarm clock finally wakes you up." ) );
-                } else if( !trying_to_sleep ) {
-                    add_msg( _( "Your alarm clock wakes you up." ) );
-                } else {
-                    add_msg( _( "Your alarm clock goes off and you haven't slept a wink." ) );
-                    you->mind().activity.set_to_null();
-                }
-                add_msg( _( "You turn off your alarm-clock." ) );
-                you->get_effect( effect_alarm_clock ).set_duration( 0_turns );
-            }
-        }
-
-        const std::string &sfx_id = sound.id;
-        const std::string &sfx_variant = sound.variant;
-        const std::string &sfx_season = sound.season;
-        const bool indoors = !is_creature_outside( get_player_character() );
-        const bool night = is_night( calendar::turn );
-        if( !sfx_id.empty() ) {
-            sfx::play_variant_sound( sfx_id, sfx_variant, sfx_season, indoors, night,
-                                     sfx::get_heard_volume( pos ) );
-        }
-
-        // Place footstep markers.
-        if( pos == you->pos_bub() || ( you->sees( here, pos ) &&
-                                       ( sound.category != sound_t::sensory ) ) ) {
-            // If we are or can see the source, don't draw a marker, except for sonar etc
-            continue;
-        }
-
-        int err_offset;
-
-        if( ( heard_volume + distance_to_sound ) / distance_to_sound < 2 ) {
-            err_offset = rng( 0, 3 );
-        } else if( ( heard_volume + distance_to_sound ) / distance_to_sound < 3 ) {
-            err_offset = rng( 0, 2 );
-        } else {
-            err_offset = rng( 0, 1 );
-        }
-
-        // Echolocation has to be fairly precise or it's worse than useless.
-        // However, it is never perfect.
-        if( sound.category == sound_t::sensory ) {
-            if( ( heard_volume + distance_to_sound ) / distance_to_sound < 2 ) {
-                err_offset = rng( 0, 3 );
-            } else if( ( heard_volume + distance_to_sound ) / distance_to_sound < 3 ) {
-                err_offset = rng( 0, 2 );
-            } else {
-                if( one_in( 3 ) ) {
-                    err_offset = rng( 0, 1 );
-                } else {
-                    err_offset = 0;
-                }
-            }
-        }
-
-        // If Z-coordinate is different, draw even when you can see the source
-        const bool diff_z = pos.z() != you->posz();
-
-        // Enumerate the valid points the player *cannot* see.
-        // Unless the source is on a different z-level, then any point is fine
-        // Also show sensory sounds like SONAR even if we can see the point.
-        std::vector<tripoint_bub_ms> unseen_points;
-        for( const tripoint_bub_ms &newp : here.points_in_radius( pos, err_offset ) ) {
-            if( diff_z || sound.category == sound_t::sensory || !you->sees( here,  newp ) ) {
-                unseen_points.emplace_back( newp );
-            }
-        }
-
-        // Then place the sound marker in a random one.
-        if( !unseen_points.empty() ) {
-            sound_markers.emplace( random_entry( unseen_points ), sound );
-        }
+        report_heard_sound_to_player( you, here, pos, sound, description, distance_to_sound,
+                                      client_view, slept_through );
+        place_sound_marker( you, here, pos, sound, heard_volume, distance_to_sound );
     }
     if( you->capabilities().requires_prompts ) {
         sounds_since_last_turn.clear();
@@ -949,6 +973,67 @@ int sfx::set_channel_volume( channel channel, int volume )
     return sound_backend::set_reserved_volume( channel, volume );
 }
 
+namespace
+{
+
+std::pair<std::string, std::string> find_active_engine_sound_variant(
+    vehicle &veh, const char *sound_id, const std::string &seas_str,
+    const bool indoors, const bool night )
+{
+    std::pair<std::string, std::string> id_and_variant;
+    for( const int p : veh.engines ) {
+        const vehicle_part &vp = veh.part( p );
+        if( !ccb::domains::vehicles::fuel::is_engine_on( veh, vp ) ) {
+            continue;
+        }
+        std::string variant = vp.info().id.str();
+        if( sfx::has_variant_sound( sound_id, variant, seas_str, indoors, night ) ) {
+            // has special sound variant for this vpart id
+        } else if( ccb::domains::vehicles::fuel::is_engine_type( veh, vp, fuel_type_muscle ) ) {
+            variant = "muscle";
+        } else if( ccb::domains::vehicles::fuel::is_engine_type( veh, vp, fuel_type_wind ) ) {
+            variant = "wind";
+        } else if( ccb::domains::vehicles::fuel::is_engine_type( veh, vp, fuel_type_battery ) ) {
+            variant = "electric";
+        } else {
+            variant = "combustion";
+        }
+        id_and_variant = std::make_pair( sound_id, variant );
+    }
+    return id_and_variant;
+}
+
+template<typename SafeSpeedFn>
+int compute_vehicle_engine_gear( vehicle &veh, const int current_speed, const bool in_reverse,
+                                 const int prev_gear, SafeSpeedFn &&safe_speed )
+{
+    int current_gear;
+    if( in_reverse ) {
+        current_gear = -1;
+    } else if( current_speed == 0 ) {
+        current_gear = 0;
+    } else if( current_speed > 0 && current_speed <= safe_speed() / 12 ) {
+        current_gear = 1;
+    } else if( current_speed > safe_speed() / 12 && current_speed <= safe_speed() / 5 ) {
+        current_gear = 2;
+    } else if( current_speed > safe_speed() / 5 && current_speed <= safe_speed() / 4 ) {
+        current_gear = 3;
+    } else if( current_speed > safe_speed() / 4 && current_speed <= safe_speed() / 3 ) {
+        current_gear = 4;
+    } else if( current_speed > safe_speed() / 3 && current_speed <= safe_speed() / 2 ) {
+        current_gear = 5;
+    } else {
+        current_gear = 6;
+    }
+    if( ccb::domains::vehicles::fuel::has_engine_type( veh, fuel_type_muscle, true ) ||
+        ccb::domains::vehicles::fuel::has_engine_type( veh, fuel_type_wind, true ) ) {
+        current_gear = prev_gear;
+    }
+    return current_gear;
+}
+
+} // namespace
+
 void sfx::do_vehicle_engine_sfx()
 {
     map &here = get_map();
@@ -984,31 +1069,12 @@ void sfx::do_vehicle_engine_sfx()
         return;
     }
 
-    std::pair<std::string, std::string> id_and_variant;
     const season_type seas = season_of_year( calendar::turn );
     const std::string seas_str = season_str( seas );
     const bool indoors = !is_creature_outside( player_character );
     const bool night = is_night( calendar::turn );
-
-    for( const int p : veh->engines ) {
-        const vehicle_part &vp = veh->part( p );
-        if( !ccb::domains::vehicles::fuel::is_engine_on( *(veh),  vp ) ) {
-            continue;
-        }
-        std::string variant = vp.info().id.str();
-        if( sfx::has_variant_sound( "engine_working_internal", variant, seas_str, indoors, night ) ) {
-            // has special sound variant for this vpart id
-        } else if( ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, fuel_type_muscle ) ) {
-            variant = "muscle";
-        } else if( ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, fuel_type_wind ) ) {
-            variant = "wind";
-        } else if( ccb::domains::vehicles::fuel::is_engine_type( *(veh),  vp, fuel_type_battery ) ) {
-            variant = "electric";
-        } else {
-            variant = "combustion";
-        }
-        id_and_variant = std::make_pair( "engine_working_internal", variant );
-    }
+    const std::pair<std::string, std::string> id_and_variant =
+        find_active_engine_sound_variant( *veh, "engine_working_internal", seas_str, indoors, night );
 
     if( !is_channel_playing( ch ) ) {
         play_ambient_variant_sound( id_and_variant.first, id_and_variant.second,
@@ -1033,28 +1099,8 @@ void sfx::do_vehicle_engine_sfx()
         }
         return *safe_speed_cached;
     };
-    int current_gear;
-    if( in_reverse ) {
-        current_gear = -1;
-    } else if( current_speed == 0 ) {
-        current_gear = 0;
-    } else if( current_speed > 0 && current_speed <= safe_speed() / 12 ) {
-        current_gear = 1;
-    } else if( current_speed > safe_speed() / 12 && current_speed <= safe_speed() / 5 ) {
-        current_gear = 2;
-    } else if( current_speed > safe_speed() / 5 && current_speed <= safe_speed() / 4 ) {
-        current_gear = 3;
-    } else if( current_speed > safe_speed() / 4 && current_speed <= safe_speed() / 3 ) {
-        current_gear = 4;
-    } else if( current_speed > safe_speed() / 3 && current_speed <= safe_speed() / 2 ) {
-        current_gear = 5;
-    } else {
-        current_gear = 6;
-    }
-    if( ccb::domains::vehicles::fuel::has_engine_type( *(veh),  fuel_type_muscle, true ) ||
-        ccb::domains::vehicles::fuel::has_engine_type( *(veh),  fuel_type_wind, true ) ) {
-        current_gear = previous_gear;
-    }
+    const int current_gear =
+        compute_vehicle_engine_gear( *veh, current_speed, in_reverse, previous_gear, safe_speed );
 
     if( !veh->is_autodriving ) {
         if( current_gear > previous_gear ) {
@@ -1197,6 +1243,107 @@ void sfx::do_vehicle_exterior_engine_sfx()
     }
 }
 
+namespace
+{
+
+std::set<sfx::channel> active_outdoor_weather_channels( const bool first_only )
+{
+    static const std::set<sfx::channel> outdoor_channels {
+        sfx::channel::outdoors_snow_env,
+        sfx::channel::outdoors_flurry_env,
+        sfx::channel::outdoors_thunderstorm_env,
+        sfx::channel::outdoors_rainstorm_env,
+        sfx::channel::outdoors_rain_env,
+        sfx::channel::outdoors_drizzle_env,
+        sfx::channel::outdoor_blizzard,
+        sfx::channel::outdoors_clear_env,
+        sfx::channel::outdoors_sunny_env,
+        sfx::channel::outdoors_cloudy_env,
+        sfx::channel::outdoors_portal_storm_env
+    };
+    std::set<sfx::channel> active_channels;
+    for( const sfx::channel &ch : outdoor_channels ) {
+        if( sfx::is_channel_playing( ch ) ) {
+            active_channels.emplace( ch );
+            if( first_only ) {
+                return active_channels;
+            }
+        }
+    }
+    return active_channels;
+}
+
+void play_outdoor_weather_ambient( const weather_sound_category category,
+                                   const std::string &seas_str, const bool indoors,
+                                   const bool night, const int heard_volume )
+{
+    // We are outside and there is audible weather
+    switch( category ) {
+        case weather_sound_category::drizzle:
+            sfx::play_ambient_variant_sound( "environment", "WEATHER_DRIZZLE", seas_str,
+                                             indoors, night, heard_volume,
+                                             sfx::channel::outdoors_drizzle_env, 1000 );
+            break;
+        case weather_sound_category::rainy:
+            sfx::play_ambient_variant_sound( "environment", "WEATHER_RAINY", seas_str,
+                                             indoors, night, heard_volume,
+                                             sfx::channel::outdoors_rain_env, 1000 );
+            break;
+        case weather_sound_category::rainstorm:
+            sfx::play_ambient_variant_sound( "environment", "WEATHER_RAINSTORM", seas_str,
+                                             indoors, night, heard_volume,
+                                             sfx::channel::outdoors_rainstorm_env, 1000 );
+            break;
+        case weather_sound_category::thunder:
+            sfx::play_ambient_variant_sound( "environment", "WEATHER_THUNDER", seas_str,
+                                             indoors, night, heard_volume,
+                                             sfx::channel::outdoors_thunderstorm_env, 1000 );
+            break;
+        case weather_sound_category::flurries:
+            sfx::play_ambient_variant_sound( "environment", "WEATHER_FLURRIES", seas_str,
+                                             indoors, night, heard_volume,
+                                             sfx::channel::outdoors_flurry_env, 1000 );
+            break;
+        case weather_sound_category::snowstorm:
+            sfx::play_ambient_variant_sound( "environment", "WEATHER_SNOWSTORM", seas_str,
+                                             indoors, night, heard_volume,
+                                             sfx::channel::outdoor_blizzard, 1000 );
+            break;
+        case weather_sound_category::snow:
+            sfx::play_ambient_variant_sound( "environment", "WEATHER_SNOW", seas_str,
+                                             indoors, night, heard_volume,
+                                             sfx::channel::outdoors_snow_env, 1000 );
+            break;
+        case weather_sound_category::silent:
+            break;
+        case weather_sound_category::portal_storm:
+            sfx::play_ambient_variant_sound( "environment", "WEATHER_PORTAL_STORM", seas_str,
+                                             indoors, night, heard_volume,
+                                             sfx::channel::outdoors_portal_storm_env, 1000 );
+            break;
+        case weather_sound_category::clear:
+            sfx::play_ambient_variant_sound( "environment", "WEATHER_CLEAR", seas_str,
+                                             indoors, night, heard_volume,
+                                             sfx::channel::outdoors_clear_env, 1000 );
+            break;
+        case weather_sound_category::sunny:
+            sfx::play_ambient_variant_sound( "environment", "WEATHER_SUNNY", seas_str,
+                                             indoors, night, heard_volume,
+                                             sfx::channel::outdoors_sunny_env, 1000 );
+            break;
+        case weather_sound_category::cloudy:
+            sfx::play_ambient_variant_sound( "environment", "WEATHER_CLOUDY", seas_str,
+                                             indoors, night, heard_volume,
+                                             sfx::channel::outdoors_cloudy_env, 1000 );
+            break;
+        case weather_sound_category::last:
+            debugmsg( "Invalid weather sound category." );
+            break;
+    }
+}
+
+} // namespace
+
 void sfx::do_ambient()
 {
     if( test_mode ) {
@@ -1266,106 +1413,20 @@ void sfx::do_ambient()
         play_ambient_variant_sound( "environment", "indoors_rain", seas_str, indoors,
                                     night, heard_volume, channel::indoors_rain_env, 1000 );
     }
-    auto outdoor_playing = []( bool first_only ) {
-        static const std::set<channel> outdoor_channels {
-            channel::outdoors_snow_env,
-            channel::outdoors_flurry_env,
-            channel::outdoors_thunderstorm_env,
-            channel::outdoors_rainstorm_env,
-            channel::outdoors_rain_env,
-            channel::outdoors_drizzle_env,
-            channel::outdoor_blizzard,
-            channel::outdoors_clear_env,
-            channel::outdoors_sunny_env,
-            channel::outdoors_cloudy_env,
-            channel::outdoors_portal_storm_env
-        };
-        std::set<channel> active_channels;
-        for( const channel &ch : outdoor_channels ) {
-            if( is_channel_playing( ch ) ) {
-                active_channels.emplace( ch );
-                if( first_only ) {
-                    return active_channels;
-                }
-            }
-        }
-        return active_channels;
-    };
     if( !is_sheltered && !is_deaf &&
         get_weather().weather_id->sound_category != weather_sound_category::silent ) {
-        if( weather_changed || outdoor_playing( true ).empty() ) {
+        if( weather_changed || active_outdoor_weather_channels( true ).empty() ) {
             fade_audio_group( group::weather, 1000 );
-            for( const channel &ch : outdoor_playing( false ) ) {
+            for( const channel &ch : active_outdoor_weather_channels( false ) ) {
                 fade_audio_channel( ch, 1000 );
             }
-            // We are outside and there is audible weather
-            switch( get_weather().weather_id->sound_category ) {
-                case weather_sound_category::drizzle:
-                    play_ambient_variant_sound( "environment", "WEATHER_DRIZZLE", seas_str,
-                                                indoors, night, heard_volume,
-                                                channel::outdoors_drizzle_env, 1000 );
-                    break;
-                case weather_sound_category::rainy:
-                    play_ambient_variant_sound( "environment", "WEATHER_RAINY", seas_str,
-                                                indoors, night, heard_volume,
-                                                channel::outdoors_rain_env, 1000 );
-                    break;
-                case weather_sound_category::rainstorm:
-                    play_ambient_variant_sound( "environment", "WEATHER_RAINSTORM", seas_str,
-                                                indoors, night, heard_volume,
-                                                channel::outdoors_rainstorm_env, 1000 );
-                    break;
-                case weather_sound_category::thunder:
-                    play_ambient_variant_sound( "environment", "WEATHER_THUNDER", seas_str,
-                                                indoors, night, heard_volume,
-                                                channel::outdoors_thunderstorm_env, 1000 );
-                    break;
-                case weather_sound_category::flurries:
-                    play_ambient_variant_sound( "environment", "WEATHER_FLURRIES", seas_str,
-                                                indoors, night, heard_volume,
-                                                channel::outdoors_flurry_env, 1000 );
-                    break;
-                case weather_sound_category::snowstorm:
-                    play_ambient_variant_sound( "environment", "WEATHER_SNOWSTORM", seas_str,
-                                                indoors, night, heard_volume,
-                                                channel::outdoor_blizzard, 1000 );
-                    break;
-                case weather_sound_category::snow:
-                    play_ambient_variant_sound( "environment", "WEATHER_SNOW", seas_str,
-                                                indoors, night, heard_volume,
-                                                channel::outdoors_snow_env, 1000 );
-                    break;
-                case weather_sound_category::silent:
-                    break;
-                case weather_sound_category::portal_storm:
-                    play_ambient_variant_sound( "environment", "WEATHER_PORTAL_STORM", seas_str,
-                                                indoors, night, heard_volume,
-                                                channel::outdoors_portal_storm_env, 1000 );
-                    break;
-                case weather_sound_category::clear:
-                    play_ambient_variant_sound( "environment", "WEATHER_CLEAR", seas_str,
-                                                indoors, night, heard_volume,
-                                                channel::outdoors_clear_env, 1000 );
-                    break;
-                case weather_sound_category::sunny:
-                    play_ambient_variant_sound( "environment", "WEATHER_SUNNY", seas_str,
-                                                indoors, night, heard_volume,
-                                                channel::outdoors_sunny_env, 1000 );
-                    break;
-                case weather_sound_category::cloudy:
-                    play_ambient_variant_sound( "environment", "WEATHER_CLOUDY", seas_str,
-                                                indoors, night, heard_volume,
-                                                channel::outdoors_cloudy_env, 1000 );
-                    break;
-                case weather_sound_category::last:
-                    debugmsg( "Invalid weather sound category." );
-                    break;
-            }
+            play_outdoor_weather_ambient( get_weather().weather_id->sound_category, seas_str,
+                                          indoors, night, heard_volume );
         }
     } else {
         // Sheltered, deaf, or silent weather.
         // Don't play outdoor weather, fade out active audio channels
-        std::set<channel> outdoor_active = outdoor_playing( false );
+        std::set<channel> outdoor_active = active_outdoor_weather_channels( false );
         for( const channel &ch : outdoor_active ) {
             fade_audio_channel( ch, 1000 );
         }
@@ -1736,6 +1797,109 @@ void sfx::remove_hearing_loss()
     do_ambient();
 }
 
+namespace
+{
+
+std::string_view classify_footstep_terrain_variant( const ter_str_id &terrain )
+{
+    static const std::set<ter_str_id> grass = {
+        ter_t_grass,
+        ter_t_shrub,
+        ter_t_shrub_peanut,
+        ter_t_shrub_peanut_harvested,
+        ter_t_shrub_blueberry,
+        ter_t_shrub_blueberry_harvested,
+        ter_t_shrub_strawberry,
+        ter_t_shrub_strawberry_harvested,
+        ter_t_shrub_blackberry,
+        ter_t_shrub_blackberry_harvested,
+        ter_t_shrub_huckleberry,
+        ter_t_shrub_huckleberry_harvested,
+        ter_t_shrub_raspberry,
+        ter_t_shrub_raspberry_harvested,
+        ter_t_shrub_grape,
+        ter_t_shrub_grape_harvested,
+        ter_t_shrub_rose,
+        ter_t_shrub_rose_harvested,
+        ter_t_shrub_hydrangea,
+        ter_t_shrub_hydrangea_harvested,
+        ter_t_shrub_lilac,
+        ter_t_shrub_lilac_harvested,
+        ter_t_underbrush,
+        ter_t_underbrush_harvested,
+        ter_t_moss,
+        ter_t_grass_white,
+        ter_t_grass_long,
+        ter_t_grass_tall,
+        ter_t_grass_dead,
+        ter_t_grass_golf,
+        ter_t_golf_hole,
+        ter_t_trunk,
+        ter_t_stump,
+    };
+    static const std::set<ter_str_id> dirt = {
+        ter_t_dirt,
+        ter_t_dirtmound,
+        ter_t_dirtmoundfloor,
+        ter_t_sand,
+        ter_t_clay,
+        ter_t_dirtfloor,
+        ter_t_palisade_gate_o,
+        ter_t_sandbox,
+        ter_t_claymound,
+        ter_t_sandmound,
+        ter_t_rootcellar,
+        ter_t_railroad_rubble,
+        ter_t_railroad_track,
+        ter_t_railroad_track_h,
+        ter_t_railroad_track_v,
+        ter_t_railroad_track_d,
+        ter_t_railroad_track_d1,
+        ter_t_railroad_track_d2,
+        ter_t_railroad_tie,
+        ter_t_railroad_tie_d,
+        ter_t_railroad_tie_h,
+        ter_t_railroad_tie_v,
+        ter_t_railroad_track_on_tie,
+        ter_t_railroad_track_h_on_tie,
+        ter_t_railroad_track_v_on_tie,
+        ter_t_railroad_track_d_on_tie,
+        ter_t_railroad_tie_d1,
+        ter_t_railroad_tie_d2,
+        ter_t_forestfloor,
+    };
+    static const std::set<ter_str_id> metal = {
+        ter_t_ov_smreb_cage,
+        ter_t_metal_floor,
+        ter_t_grate,
+        ter_t_bridge,
+        ter_t_elevator,
+        ter_t_guardrail_bg_dp,
+        ter_t_slide,
+        ter_t_conveyor,
+    };
+    static const std::set<ter_str_id> chain_fence = {
+        ter_t_chainfence,
+    };
+
+    const ter_str_id canonical = north_america::canonical_soil( terrain.id() ).id();
+    if( grass.count( canonical ) > 0 ) {
+        return "walk_grass";
+    }
+    if( dirt.count( canonical ) > 0 ) {
+        return "walk_dirt";
+    }
+    if( metal.count( terrain ) > 0 ) {
+        return "walk_metal";
+    }
+    if( chain_fence.count( terrain ) > 0 ) {
+        return "clear_obstacle";
+    }
+    return "walk_tarmac";
+}
+
+} // namespace
+
 void sfx::do_footstep( const Character &ch )
 {
     map &here = get_map();
@@ -1755,85 +1919,6 @@ void sfx::do_footstep( const Character &ch )
 
         units::angle heard_angle = !ch.capabilities().requires_prompts ? sfx::get_heard_angle( ch.pos_bub() ) : 0_degrees;
         const auto terrain = here.ter( ch.pos_bub() ).id();
-        static const std::set<ter_str_id> grass = {
-            ter_t_grass,
-            ter_t_shrub,
-            ter_t_shrub_peanut,
-            ter_t_shrub_peanut_harvested,
-            ter_t_shrub_blueberry,
-            ter_t_shrub_blueberry_harvested,
-            ter_t_shrub_strawberry,
-            ter_t_shrub_strawberry_harvested,
-            ter_t_shrub_blackberry,
-            ter_t_shrub_blackberry_harvested,
-            ter_t_shrub_huckleberry,
-            ter_t_shrub_huckleberry_harvested,
-            ter_t_shrub_raspberry,
-            ter_t_shrub_raspberry_harvested,
-            ter_t_shrub_grape,
-            ter_t_shrub_grape_harvested,
-            ter_t_shrub_rose,
-            ter_t_shrub_rose_harvested,
-            ter_t_shrub_hydrangea,
-            ter_t_shrub_hydrangea_harvested,
-            ter_t_shrub_lilac,
-            ter_t_shrub_lilac_harvested,
-            ter_t_underbrush,
-            ter_t_underbrush_harvested,
-            ter_t_moss,
-            ter_t_grass_white,
-            ter_t_grass_long,
-            ter_t_grass_tall,
-            ter_t_grass_dead,
-            ter_t_grass_golf,
-            ter_t_golf_hole,
-            ter_t_trunk,
-            ter_t_stump,
-        };
-        static const std::set<ter_str_id> dirt = {
-            ter_t_dirt,
-            ter_t_dirtmound,
-            ter_t_dirtmoundfloor,
-            ter_t_sand,
-            ter_t_clay,
-            ter_t_dirtfloor,
-            ter_t_palisade_gate_o,
-            ter_t_sandbox,
-            ter_t_claymound,
-            ter_t_sandmound,
-            ter_t_rootcellar,
-            ter_t_railroad_rubble,
-            ter_t_railroad_track,
-            ter_t_railroad_track_h,
-            ter_t_railroad_track_v,
-            ter_t_railroad_track_d,
-            ter_t_railroad_track_d1,
-            ter_t_railroad_track_d2,
-            ter_t_railroad_tie,
-            ter_t_railroad_tie_d,
-            ter_t_railroad_tie_h,
-            ter_t_railroad_tie_v,
-            ter_t_railroad_track_on_tie,
-            ter_t_railroad_track_h_on_tie,
-            ter_t_railroad_track_v_on_tie,
-            ter_t_railroad_track_d_on_tie,
-            ter_t_railroad_tie_d1,
-            ter_t_railroad_tie_d2,
-            ter_t_forestfloor,
-        };
-        static const std::set<ter_str_id> metal = {
-            ter_t_ov_smreb_cage,
-            ter_t_metal_floor,
-            ter_t_grate,
-            ter_t_bridge,
-            ter_t_elevator,
-            ter_t_guardrail_bg_dp,
-            ter_t_slide,
-            ter_t_conveyor,
-        };
-        static const std::set<ter_str_id> chain_fence = {
-            ter_t_chainfence,
-        };
 
         const auto play_plmove_sound_variant = [&]( std::string_view variant,
                                                std::string_view season,
@@ -1874,25 +1959,8 @@ void sfx::do_footstep( const Character &ch )
             play_plmove_sound_variant( terrain.str(), seas_str, indoors, night );
             return;
         }
-        const ter_str_id canonical = north_america::canonical_soil( terrain.id() ).id();
-        if( grass.count( canonical ) > 0 ) {
-            play_plmove_sound_variant( "walk_grass", seas_str, indoors, night );
-            return;
-        }
-        if( dirt.count( canonical ) > 0 ) {
-            play_plmove_sound_variant( "walk_dirt", seas_str, indoors, night );
-            return;
-        }
-        if( metal.count( terrain ) > 0 ) {
-            play_plmove_sound_variant( "walk_metal", seas_str, indoors, night );
-            return;
-        }
-        if( chain_fence.count( terrain ) > 0 ) {
-            play_plmove_sound_variant( "clear_obstacle", seas_str, indoors, night );
-            return;
-        }
 
-        play_plmove_sound_variant( "walk_tarmac", seas_str, indoors, night );
+        play_plmove_sound_variant( classify_footstep_terrain_variant( terrain ), seas_str, indoors, night );
     }
 }
 

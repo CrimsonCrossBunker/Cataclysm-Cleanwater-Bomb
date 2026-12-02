@@ -849,6 +849,152 @@ void enchant_cache::load( const JsonObject &jo, std::string_view,
     }
 }
 
+namespace
+{
+void serialize_enchant_values( JsonOut &jsout, const enchant_cache &cache,
+                               const std::map<enchant_vals::mod, double> &values_add,
+                               const std::map<enchant_vals::mod, double> &values_multiply )
+{
+    if( values_add.empty() && values_multiply.empty() ) {
+        return;
+    }
+    jsout.member( "values" );
+    jsout.start_array();
+    std::set<enchant_vals::mod> values_add_multiply;
+    for( const auto& [ enchant, add ] : values_add ) {
+        if( float_equals( add, 0.0 ) ) {
+            continue;
+        }
+        jsout.start_object();
+        jsout.member( "value", io::enum_to_string<enchant_vals::mod>( enchant ) );
+        jsout.member( "add", add );
+        const double multiply = cache.get_value_multiply( enchant );
+        if( !float_equals( multiply, 0.0 ) ) {
+            jsout.member( "multiply", multiply );
+            values_add_multiply.insert( enchant );
+        }
+        jsout.end_object();
+    }
+    for( const auto& [ enchant, multiply ] : values_multiply ) {
+        if( float_equals( multiply, 0.0 ) ||
+            values_add_multiply.find( enchant ) != values_add_multiply.end() ) {
+            continue;
+        }
+        jsout.start_object();
+        jsout.member( "value", io::enum_to_string<enchant_vals::mod>( enchant ) );
+        jsout.member( "multiply", multiply );
+        jsout.end_object();
+    }
+    jsout.end_array();
+}
+
+void serialize_limb_score_modifiers(
+    JsonOut &jsout, const enchant_cache &cache,
+    const std::map<limb_score_id, double> &limb_score_add,
+    const std::map<limb_score_id, double> &limb_score_multiply,
+    const std::map<std::pair<bodypart_str_id, limb_score_id>, double> &limb_score_bp_add,
+    const std::map<std::pair<bodypart_str_id, limb_score_id>, double> &limb_score_bp_multiply )
+{
+    if( limb_score_add.empty() && limb_score_multiply.empty() &&
+        limb_score_bp_add.empty() && limb_score_bp_multiply.empty() ) {
+        return;
+    }
+    jsout.member( "limb_score_modifier" );
+    jsout.start_array();
+    std::set<limb_score_id> scores_add_multiply;
+    for( const std::pair<const limb_score_id, double> &pair : limb_score_add ) {
+        if( float_equals( pair.second, 0.0 ) ) {
+            continue;
+        }
+        jsout.start_object();
+        jsout.member( "score", pair.first );
+        jsout.member( "add", pair.second );
+        const double multiply = cache.get_value<limb_score_id>( pair.first, limb_score_multiply );
+        if( !float_equals( multiply, 0.0 ) ) {
+            jsout.member( "multiply", multiply );
+            scores_add_multiply.insert( pair.first );
+        }
+        jsout.end_object();
+    }
+    for( const std::pair<const limb_score_id, double> &pair : limb_score_multiply ) {
+        if( float_equals( pair.second, 0.0 ) ||
+            scores_add_multiply.find( pair.first ) != scores_add_multiply.end() ) {
+            continue;
+        }
+        jsout.start_object();
+        jsout.member( "score", pair.first );
+        jsout.member( "multiply", pair.second );
+        jsout.end_object();
+    }
+    std::set<std::pair<bodypart_str_id, limb_score_id>> bp_add_multiply;
+    for( const std::pair<const std::pair<bodypart_str_id, limb_score_id>, double> &pair :
+         limb_score_bp_add ) {
+        if( float_equals( pair.second, 0.0 ) ) {
+            continue;
+        }
+        jsout.start_object();
+        jsout.member( "score", pair.first.second );
+        jsout.member( "part", pair.first.first );
+        jsout.member( "add", pair.second );
+        const double multiply = cache.get_value<std::pair<bodypart_str_id, limb_score_id>>( pair.first,
+                                limb_score_bp_multiply );
+        if( !float_equals( multiply, 0.0 ) ) {
+            jsout.member( "multiply", multiply );
+            bp_add_multiply.insert( pair.first );
+        }
+        jsout.end_object();
+    }
+    for( const std::pair<const std::pair<bodypart_str_id, limb_score_id>, double> &pair :
+         limb_score_bp_multiply ) {
+        if( float_equals( pair.second, 0.0 ) ||
+            bp_add_multiply.find( pair.first ) != bp_add_multiply.end() ) {
+            continue;
+        }
+        jsout.start_object();
+        jsout.member( "score", pair.first.second );
+        jsout.member( "part", pair.first.first );
+        jsout.member( "multiply", pair.second );
+        jsout.end_object();
+    }
+    jsout.end_array();
+}
+
+void serialize_special_vision(
+    JsonOut &jsout, const std::vector<enchant_cache::special_vision> &special_vision_vector )
+{
+    jsout.member( "special_vision" );
+    jsout.start_array();
+    for( const enchant_cache::special_vision &struc : special_vision_vector ) {
+        jsout.start_object();
+        jsout.member( "distance", struc.range );
+        jsout.member( "precise", struc.precise );
+        jsout.member( "ignores_aiming_cone", struc.ignores_aiming_cone );
+        if( !struc.definition_source.is_empty() ) {
+            jsout.member( "definition_source", struc.definition_source );
+            jsout.member( "definition_index", struc.definition_index );
+        }
+        jsout.member( "descriptions" );
+        jsout.start_array();
+        for( const enchant_cache::special_vision_descriptions &struc_desc :
+             struc.special_vision_descriptions_vector ) {
+            jsout.start_object();
+            jsout.member( "id", struc_desc.id );
+            jsout.member( "color", string_from_color( struc_desc.color ) );
+            jsout.member( "symbol", struc_desc.symbol );
+            if( struc_desc.description.empty() ) {
+                jsout.member( "text", struc_desc.text );
+            } else {
+                jsout.member( "text", struc_desc.description.translated() );
+            }
+            jsout.end_object();
+        }
+        jsout.end_array();
+        jsout.end_object();
+    }
+    jsout.end_array();
+}
+} // namespace
+
 void enchant_cache::serialize( JsonOut &jsout ) const
 {
     jsout.start_object();
@@ -907,36 +1053,7 @@ void enchant_cache::serialize( JsonOut &jsout ) const
     jsout.member( "modified_bodyparts", modified_bodyparts );
     jsout.member( "mutations", mutations );
 
-    if( !values_add.empty() || !values_multiply.empty() ) {
-        jsout.member( "values" );
-        jsout.start_array();
-        std::set<enchant_vals::mod> values_add_multiply;
-        for( const auto& [ enchant, add ] : values_add ) {
-            if( float_equals( add, 0.0 ) ) {
-                continue;
-            }
-            jsout.start_object();
-            jsout.member( "value", io::enum_to_string<enchant_vals::mod>( enchant ) );
-            jsout.member( "add", add );
-            const double multiply = get_value_multiply( enchant );
-            if( !float_equals( multiply, 0.0 ) ) {
-                jsout.member( "multiply", multiply );
-                values_add_multiply.insert( enchant );
-            }
-            jsout.end_object();
-        }
-        for( const auto& [ enchant, multiply ] : values_multiply ) {
-            if( float_equals( multiply, 0.0 ) ||
-                values_add_multiply.find( enchant ) != values_add_multiply.end() ) {
-                continue;
-            }
-            jsout.start_object();
-            jsout.member( "value", io::enum_to_string<enchant_vals::mod>( enchant ) );
-            jsout.member( "multiply", multiply );
-            jsout.end_object();
-        }
-        jsout.end_array();
-    }
+    serialize_enchant_values( jsout, *this, values_add, values_multiply );
 
     save_add_and_multiply<skill_id>( jsout, "skills", "value", skill_values_add,
                                      skill_values_multiply );
@@ -950,67 +1067,8 @@ void enchant_cache::serialize( JsonOut &jsout ) const
     save_add_and_multiply<bodypart_str_id>( jsout, "max_hp_modifier", "part",
                                             max_hp_values_add, max_hp_values_multiply );
 
-    if( !limb_score_add.empty() || !limb_score_multiply.empty() ||
-        !limb_score_bp_add.empty() || !limb_score_bp_multiply.empty() ) {
-        jsout.member( "limb_score_modifier" );
-        jsout.start_array();
-        std::set<limb_score_id> scores_add_multiply;
-        for( const std::pair<const limb_score_id, double> &pair : limb_score_add ) {
-            if( float_equals( pair.second, 0.0 ) ) {
-                continue;
-            }
-            jsout.start_object();
-            jsout.member( "score", pair.first );
-            jsout.member( "add", pair.second );
-            const double multiply = get_value<limb_score_id>( pair.first, limb_score_multiply );
-            if( !float_equals( multiply, 0.0 ) ) {
-                jsout.member( "multiply", multiply );
-                scores_add_multiply.insert( pair.first );
-            }
-            jsout.end_object();
-        }
-        for( const std::pair<const limb_score_id, double> &pair : limb_score_multiply ) {
-            if( float_equals( pair.second, 0.0 ) ||
-                scores_add_multiply.find( pair.first ) != scores_add_multiply.end() ) {
-                continue;
-            }
-            jsout.start_object();
-            jsout.member( "score", pair.first );
-            jsout.member( "multiply", pair.second );
-            jsout.end_object();
-        }
-        std::set<std::pair<bodypart_str_id, limb_score_id>> bp_add_multiply;
-        for( const std::pair<const std::pair<bodypart_str_id, limb_score_id>, double> &pair :
-             limb_score_bp_add ) {
-            if( float_equals( pair.second, 0.0 ) ) {
-                continue;
-            }
-            jsout.start_object();
-            jsout.member( "score", pair.first.second );
-            jsout.member( "part", pair.first.first );
-            jsout.member( "add", pair.second );
-            const double multiply = get_value<std::pair<bodypart_str_id, limb_score_id>>( pair.first,
-                                    limb_score_bp_multiply );
-            if( !float_equals( multiply, 0.0 ) ) {
-                jsout.member( "multiply", multiply );
-                bp_add_multiply.insert( pair.first );
-            }
-            jsout.end_object();
-        }
-        for( const std::pair<const std::pair<bodypart_str_id, limb_score_id>, double> &pair :
-             limb_score_bp_multiply ) {
-            if( float_equals( pair.second, 0.0 ) ||
-                bp_add_multiply.find( pair.first ) != bp_add_multiply.end() ) {
-                continue;
-            }
-            jsout.start_object();
-            jsout.member( "score", pair.first.second );
-            jsout.member( "part", pair.first.first );
-            jsout.member( "multiply", pair.second );
-            jsout.end_object();
-        }
-        jsout.end_array();
-    }
+    serialize_limb_score_modifiers( jsout, *this, limb_score_add, limb_score_multiply,
+                                    limb_score_bp_add, limb_score_bp_multiply );
 
     save_add_and_multiply<damage_type_id>( jsout, "melee_damage_bonus", "type", damage_values_add,
                                            damage_values_multiply );
@@ -1021,35 +1079,7 @@ void enchant_cache::serialize( JsonOut &jsout ) const
     save_add_and_multiply<damage_type_id>( jsout, "incoming_damage_mod_post_absorbed", "type",
                                            extra_damage_add, extra_damage_multiply );
 
-    jsout.member( "special_vision" );
-    jsout.start_array();
-    for( const special_vision &struc : special_vision_vector ) {
-        jsout.start_object();
-        jsout.member( "distance", struc.range );
-        jsout.member( "precise", struc.precise );
-        jsout.member( "ignores_aiming_cone", struc.ignores_aiming_cone );
-        if( !struc.definition_source.is_empty() ) {
-            jsout.member( "definition_source", struc.definition_source );
-            jsout.member( "definition_index", struc.definition_index );
-        }
-        jsout.member( "descriptions" );
-        jsout.start_array();
-        for( const special_vision_descriptions &struc_desc : struc.special_vision_descriptions_vector ) {
-            jsout.start_object();
-            jsout.member( "id", struc_desc.id );
-            jsout.member( "color", string_from_color( struc_desc.color ) );
-            jsout.member( "symbol", struc_desc.symbol );
-            if( struc_desc.description.empty() ) {
-                jsout.member( "text", struc_desc.text );
-            } else {
-                jsout.member( "text", struc_desc.description.translated() );
-            }
-            jsout.end_object();
-        }
-        jsout.end_array();
-        jsout.end_object();
-    }
-    jsout.end_array();
+    serialize_special_vision( jsout, special_vision_vector );
 
     jsout.end_object();
 }
@@ -1084,109 +1114,42 @@ void enchant_cache::force_add_mutation( const enchantment &rhs )
     }
 }
 
+namespace
+{
+template<typename Key>
+void add_enchant_map( std::map<Key, double> &dst, const std::map<Key, double> &src )
+{
+    for( const std::pair<const Key, double> &pair_values : src ) {
+        dst[pair_values.first] += pair_values.second;
+    }
+}
+} // namespace
+
 void enchant_cache::force_add( const enchant_cache &rhs )
 {
-    for( const std::pair<const enchant_vals::mod, double> &pair_values :
-         rhs.values_add ) {
-        values_add[pair_values.first] += pair_values.second;
-    }
-    for( const std::pair<const enchant_vals::mod, double> &pair_values : rhs.values_multiply ) {
-        // values do not multiply against each other, they add.
-        // so +10% and -10% will add to 0%
-        values_multiply[pair_values.first] += pair_values.second;
-    }
+    add_enchant_map( values_add, rhs.values_add );
+    // values do not multiply against each other, they add.
+    // so +10% and -10% will add to 0%
+    add_enchant_map( values_multiply, rhs.values_multiply );
+    add_enchant_map( skill_values_add, rhs.skill_values_add );
+    add_enchant_map( skill_values_multiply, rhs.skill_values_multiply );
+    add_enchant_map( custom_values_add, rhs.custom_values_add );
+    add_enchant_map( custom_values_multiply, rhs.custom_values_multiply );
+    add_enchant_map( damage_values_add, rhs.damage_values_add );
+    add_enchant_map( damage_values_multiply, rhs.damage_values_multiply );
+    add_enchant_map( encumbrance_values_add, rhs.encumbrance_values_add );
+    add_enchant_map( encumbrance_values_multiply, rhs.encumbrance_values_multiply );
+    add_enchant_map( max_hp_values_add, rhs.max_hp_values_add );
+    add_enchant_map( max_hp_values_multiply, rhs.max_hp_values_multiply );
+    add_enchant_map( limb_score_add, rhs.limb_score_add );
+    add_enchant_map( limb_score_multiply, rhs.limb_score_multiply );
+    add_enchant_map( limb_score_bp_add, rhs.limb_score_bp_add );
+    add_enchant_map( limb_score_bp_multiply, rhs.limb_score_bp_multiply );
+    add_enchant_map( armor_values_add, rhs.armor_values_add );
+    add_enchant_map( armor_values_multiply, rhs.armor_values_multiply );
+    add_enchant_map( extra_damage_add, rhs.extra_damage_add );
+    add_enchant_map( extra_damage_multiply, rhs.extra_damage_multiply );
 
-    for( const std::pair<const skill_id, double> &pair_values :
-         rhs.skill_values_add ) {
-        skill_values_add[pair_values.first] += pair_values.second;
-    }
-    for( const std::pair<const skill_id, double> &pair_values :
-         rhs.skill_values_multiply ) {
-        // values do not multiply against each other, they add.
-        // so +10% and -10% will add to 0%
-        skill_values_multiply[pair_values.first] += pair_values.second;
-    }
-
-    for( const std::pair<const std::string, double> &pair_values :
-         rhs.custom_values_add ) {
-        custom_values_add[pair_values.first] += pair_values.second;
-    }
-    for( const std::pair<const std::string, double> &pair_values :
-         rhs.custom_values_multiply ) {
-        // values do not multiply against each other, they add.
-        // so +10% and -10% will add to 0%
-        custom_values_multiply[pair_values.first] += pair_values.second;
-    }
-
-    for( const std::pair<const damage_type_id, double> &pair_values : rhs.damage_values_add ) {
-        damage_values_add[pair_values.first] += pair_values.second;
-    }
-    for( const std::pair<const damage_type_id, double> &pair_values :
-         rhs.damage_values_multiply ) {
-        // values do not multiply against each other, they add.
-        // so +10% and -10% will add to 0%
-        damage_values_multiply[pair_values.first] += pair_values.second;
-    }
-
-    for( const std::pair<const bodypart_str_id, double> &pair_values : rhs.encumbrance_values_add ) {
-        encumbrance_values_add[pair_values.first] += pair_values.second;
-    }
-    for( const std::pair<const bodypart_str_id, double> &pair_values :
-         rhs.encumbrance_values_multiply ) {
-        // values do not multiply against each other, they add.
-        // so +10% and -10% will add to 0%
-        encumbrance_values_multiply[pair_values.first] += pair_values.second;
-    }
-
-    for( const std::pair<const bodypart_str_id, double> &pair_values : rhs.max_hp_values_add ) {
-        max_hp_values_add[pair_values.first] += pair_values.second;
-    }
-    for( const std::pair<const bodypart_str_id, double> &pair_values :
-         rhs.max_hp_values_multiply ) {
-        // values do not multiply against each other, they add.
-        // so +10% and -10% will add to 0%
-        max_hp_values_multiply[pair_values.first] += pair_values.second;
-    }
-
-    for( const std::pair<const limb_score_id, double> &pair_values : rhs.limb_score_add ) {
-        limb_score_add[pair_values.first] += pair_values.second;
-    }
-    for( const std::pair<const limb_score_id, double> &pair_values :
-         rhs.limb_score_multiply ) {
-        // values do not multiply against each other, they add.
-        // so +10% and -10% will add to 0%
-        limb_score_multiply[pair_values.first] += pair_values.second;
-    }
-    for( const std::pair<const std::pair<bodypart_str_id, limb_score_id>, double> &pair_values :
-         rhs.limb_score_bp_add ) {
-        limb_score_bp_add[pair_values.first] += pair_values.second;
-    }
-    for( const std::pair<const std::pair<bodypart_str_id, limb_score_id>, double> &pair_values :
-         rhs.limb_score_bp_multiply ) {
-        // values do not multiply against each other, they add.
-        // so +10% and -10% will add to 0%
-        limb_score_bp_multiply[pair_values.first] += pair_values.second;
-    }
-
-    for( const std::pair<const damage_type_id, double> &pair_values : rhs.armor_values_add ) {
-        armor_values_add[pair_values.first] += pair_values.second;
-    }
-    for( const std::pair<const damage_type_id, double> &pair_values :
-         rhs.armor_values_multiply ) {
-        // values do not multiply against each other, they add.
-        // so +10% and -10% will add to 0%
-        armor_values_multiply[pair_values.first] += pair_values.second;
-    }
-
-    for( const std::pair<const damage_type_id, double> &pair_values : rhs.extra_damage_add ) {
-        extra_damage_add[pair_values.first] += pair_values.second;
-    }
-    for( const std::pair<const damage_type_id, double> &pair_values :
-         rhs.extra_damage_multiply ) {
-        // values do not multiply against each other, they add.
-        // so +10% and -10% will add to 0%
-        extra_damage_multiply[pair_values.first] += pair_values.second;
-    }
     // from cache to cache?
     for( const special_vision &struc : rhs.special_vision_vector ) {
         special_vision_vector.emplace_back( special_vision{
@@ -1245,58 +1208,71 @@ void enchant_cache::force_add( const enchantment &rhs )
     force_add_with_dialogue( rhs, d );
 }
 
+namespace
+{
+template<typename Key>
+void add_evaluated_enchant_map( std::map<Key, double> &dst,
+                                const std::map<Key, dbl_or_var> &src,
+                                const const_dialogue &d )
+{
+    for( const std::pair<const Key, dbl_or_var> &pair_values : src ) {
+        dst[pair_values.first] += pair_values.second.evaluate( d );
+    }
+}
+
+void append_enchant_side_effects( enchant_cache &dst, const enchantment &rhs,
+                                  const const_dialogue &d )
+{
+    for( std::size_t index = 0; index < rhs.special_vision_vector.size(); ++index ) {
+        const enchantment::special_vision &struc = rhs.special_vision_vector[index];
+        dst.special_vision_vector.emplace_back( enchant_cache::special_vision{
+            struc.special_vision_descriptions_vector, struc.condition, struc.range_value( d ),
+            struc.precise, struc.ignores_aiming_cone, rhs.id, index } );
+    }
+
+    dst.hit_me_effect.insert( dst.hit_me_effect.end(), rhs.hit_me_effect.begin(),
+                              rhs.hit_me_effect.end() );
+    dst.hit_you_effect.insert( dst.hit_you_effect.end(), rhs.hit_you_effect.begin(),
+                               rhs.hit_you_effect.end() );
+    dst.ench_effects.insert( rhs.ench_effects.begin(), rhs.ench_effects.end() );
+
+    if( rhs.emitter ) {
+        dst.emitter = rhs.emitter;
+    }
+
+    for( const enchantment::bodypart_changes &bp : rhs.modified_bodyparts ) {
+        dst.modified_bodyparts.emplace_back( bp );
+    }
+
+    for( const trait_id &branch : rhs.mutations ) {
+        dst.mutations.push_back( branch );
+    }
+
+    for( const std::pair<const time_duration, std::vector<fake_spell>> &act_pair :
+         rhs.intermittent_activation ) {
+        for( const fake_spell &fake : act_pair.second ) {
+            dst.intermittent_activation[act_pair.first].emplace_back( fake );
+        }
+    }
+
+    dst.details.emplace_back( rhs.name.translated(), rhs.description.translated() );
+}
+} // namespace
+
 void enchant_cache::force_add_with_dialogue( const enchantment &rhs, const const_dialogue &d )
 {
-    for( const std::pair<const enchant_vals::mod, dbl_or_var> &pair_values :
-         rhs.values_add ) {
-        values_add[pair_values.first] += pair_values.second.evaluate( d );
-    }
-    for( const std::pair<const enchant_vals::mod, dbl_or_var> &pair_values :
-         rhs.values_multiply ) {
-        // values do not multiply against each other, they add.
-        // so +10% and -10% will add to 0%
-        values_multiply[pair_values.first] += pair_values.second.evaluate( d );
-    }
-
-    for( const std::pair<const skill_id, dbl_or_var> &pair_values :
-         rhs.skill_values_add ) {
-        skill_values_add[pair_values.first] += pair_values.second.evaluate( d );
-    }
-    for( const std::pair<const skill_id, dbl_or_var> &pair_values :
-         rhs.skill_values_multiply ) {
-        // values do not multiply against each other, they add.
-        // so +10% and -10% will add to 0%
-        skill_values_multiply[pair_values.first] += pair_values.second.evaluate( d );
-    }
-
-    for( const std::pair<const std::string, dbl_or_var> &pair_values :
-         rhs.custom_values_add ) {
-        custom_values_add[pair_values.first] += pair_values.second.evaluate( d );
-    }
-    for( const std::pair<const std::string, dbl_or_var> &pair_values :
-         rhs.custom_values_multiply ) {
-        // values do not multiply against each other, they add.
-        // so +10% and -10% will add to 0%
-        custom_values_multiply[pair_values.first] += pair_values.second.evaluate( d );
-    }
-
-    for( const std::pair<const bodypart_str_id, dbl_or_var> &pair_values :
-         rhs.encumbrance_values_add ) {
-        encumbrance_values_add[pair_values.first] += pair_values.second.evaluate( d );
-    }
-    for( const std::pair<const bodypart_str_id, dbl_or_var> &pair_values :
-         rhs.encumbrance_values_multiply ) {
-        encumbrance_values_multiply[pair_values.first] += pair_values.second.evaluate( d );
-    }
-
-    for( const std::pair<const bodypart_str_id, dbl_or_var> &pair_values :
-         rhs.max_hp_values_add ) {
-        max_hp_values_add[pair_values.first] += pair_values.second.evaluate( d );
-    }
-    for( const std::pair<const bodypart_str_id, dbl_or_var> &pair_values :
-         rhs.max_hp_values_multiply ) {
-        max_hp_values_multiply[pair_values.first] += pair_values.second.evaluate( d );
-    }
+    add_evaluated_enchant_map( values_add, rhs.values_add, d );
+    // values do not multiply against each other, they add.
+    // so +10% and -10% will add to 0%
+    add_evaluated_enchant_map( values_multiply, rhs.values_multiply, d );
+    add_evaluated_enchant_map( skill_values_add, rhs.skill_values_add, d );
+    add_evaluated_enchant_map( skill_values_multiply, rhs.skill_values_multiply, d );
+    add_evaluated_enchant_map( custom_values_add, rhs.custom_values_add, d );
+    add_evaluated_enchant_map( custom_values_multiply, rhs.custom_values_multiply, d );
+    add_evaluated_enchant_map( encumbrance_values_add, rhs.encumbrance_values_add, d );
+    add_evaluated_enchant_map( encumbrance_values_multiply, rhs.encumbrance_values_multiply, d );
+    add_evaluated_enchant_map( max_hp_values_add, rhs.max_hp_values_add, d );
+    add_evaluated_enchant_map( max_hp_values_multiply, rhs.max_hp_values_multiply, d );
 
     for( const enchantment::limb_score_mod_bp &mod : rhs.limb_score_mods ) {
         if( mod.part.is_null() ) {
@@ -1308,32 +1284,13 @@ void enchant_cache::force_add_with_dialogue( const enchantment &rhs, const const
         }
     }
 
-    for( const std::pair<const damage_type_id, dbl_or_var> &pair_values :
-         rhs.damage_values_add ) {
-        damage_values_add[pair_values.first] += pair_values.second.evaluate( d );
-    }
-    for( const std::pair<const damage_type_id, dbl_or_var> &pair_values :
-         rhs.damage_values_multiply ) {
-        damage_values_multiply[pair_values.first] += pair_values.second.evaluate( d );
-    }
+    add_evaluated_enchant_map( damage_values_add, rhs.damage_values_add, d );
+    add_evaluated_enchant_map( damage_values_multiply, rhs.damage_values_multiply, d );
+    add_evaluated_enchant_map( armor_values_add, rhs.armor_values_add, d );
+    add_evaluated_enchant_map( armor_values_multiply, rhs.armor_values_multiply, d );
+    add_evaluated_enchant_map( extra_damage_add, rhs.extra_damage_add, d );
+    add_evaluated_enchant_map( extra_damage_multiply, rhs.extra_damage_multiply, d );
 
-    for( const std::pair<const damage_type_id, dbl_or_var> &pair_values :
-         rhs.armor_values_add ) {
-        armor_values_add[pair_values.first] += pair_values.second.evaluate( d );
-    }
-    for( const std::pair<const damage_type_id, dbl_or_var> &pair_values :
-         rhs.armor_values_multiply ) {
-        armor_values_multiply[pair_values.first] += pair_values.second.evaluate( d );
-    }
-
-    for( const std::pair<const damage_type_id, dbl_or_var> &pair_values :
-         rhs.extra_damage_add ) {
-        extra_damage_add[pair_values.first] += pair_values.second.evaluate( d );
-    }
-    for( const std::pair<const damage_type_id, dbl_or_var> &pair_values :
-         rhs.extra_damage_multiply ) {
-        extra_damage_multiply[pair_values.first] += pair_values.second.evaluate( d );
-    }
     for( const enchantment::platform_modifier &modifier : rhs.platform_modifiers ) {
         const double add = modifier.add ? modifier.add( d ) : 0.0;
         const double multiply = modifier.multiply ? modifier.multiply( d ) : 0.0;
@@ -1374,39 +1331,8 @@ void enchant_cache::force_add_with_dialogue( const enchantment &rhs, const const
             extra_damage_multiply[damage_type_id( modifier.target )] += multiply;
         }
     }
-    for( std::size_t index = 0; index < rhs.special_vision_vector.size(); ++index ) {
-        const enchantment::special_vision &struc = rhs.special_vision_vector[index];
-        special_vision_vector.emplace_back( special_vision{
-            struc.special_vision_descriptions_vector, struc.condition, struc.range_value( d ),
-            struc.precise, struc.ignores_aiming_cone, rhs.id, index } );
-    }
 
-    hit_me_effect.insert( hit_me_effect.end(), rhs.hit_me_effect.begin(), rhs.hit_me_effect.end() );
-
-    hit_you_effect.insert( hit_you_effect.end(), rhs.hit_you_effect.begin(), rhs.hit_you_effect.end() );
-
-    ench_effects.insert( rhs.ench_effects.begin(), rhs.ench_effects.end() );
-
-    if( rhs.emitter ) {
-        emitter = rhs.emitter;
-    }
-
-    for( const bodypart_changes &bp : rhs.modified_bodyparts ) {
-        modified_bodyparts.emplace_back( bp );
-    }
-
-    for( const trait_id &branch : rhs.mutations ) {
-        mutations.push_back( branch );
-    }
-
-    for( const std::pair<const time_duration, std::vector<fake_spell>> &act_pair :
-         rhs.intermittent_activation ) {
-        for( const fake_spell &fake : act_pair.second ) {
-            intermittent_activation[act_pair.first].emplace_back( fake );
-        }
-    }
-
-    details.emplace_back( rhs.name.translated(), rhs.description.translated() );
+    append_enchant_side_effects( *this, rhs, d );
 }
 
 void enchant_cache::set_has( enchantment::has value )

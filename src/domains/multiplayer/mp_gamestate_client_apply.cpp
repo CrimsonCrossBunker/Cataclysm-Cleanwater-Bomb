@@ -71,13 +71,64 @@ namespace cata_mp
 {
 using namespace ccb::internal::mp_split;
 
-bool client_apply_message( const std::string &msg )
+namespace
 {
-    if( !is_client_mode() || g->sim_world().uquit != QUIT_NO ) {
+
+bool try_apply_firearm_result( const std::string &msg, avatar &you )
+{
+    if( msg.find( "firearm_result" ) == std::string::npos ) {
         return false;
     }
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
-    avatar &you = get_avatar();
+    try {
+        JsonValue value = json_loader::from_string( msg );
+        JsonObject message = value.get_object();
+        message.allow_omitted_members();
+        if( message.get_string( "type", "" ) != "firearm_result" ) {
+            return false;
+        }
+        const int64_t revision = message.get_int64( "inventory_revision" );
+        if( revision <= mp_session().client_pickup.revision ) {
+            return true;
+        }
+        const int outcome = message.get_int( "outcome" );
+        if( outcome < 0 || outcome > static_cast<int>( firearm_outcome::finished ) ) {
+            message.throw_error_at( "outcome", "Invalid firearm outcome" );
+        }
+        if( message.has_object( "combat" ) ) {
+            JsonObject combat = message.get_object( "combat" );
+            combat.allow_omitted_members();
+            if( !apply_combat_result( you, combat, mp_session().client_pickup ) ) {
+                return true;
+            }
+        } else {
+            mp_session().client_pickup.revision = revision;
+        }
+        you.body_state().recoil = message.get_float( "recoil" );
+        you.mark_aim_cache_dirty();
+        firearm_view_state &view = mp_session().client_firearm;
+        if( view.phase == firearm_view_phase::pending && view.weapon ==
+            message.get_int64( "weapon" ) &&
+            view.bionic == ( message.has_member( "bionic" ) ? message.get_int64( "bionic" ) : 0 ) &&
+            view.pending_request == ( message.has_member( "request" ) ? message.get_int64( "request" ) : 0 ) ) {
+            if( view.bionic && message.has_object( "bionic_preview" ) ) {
+                const restore_on_out_of_scope restore_rng( rng_get_engine() );
+                view.bionic_preview = std::make_shared<item>();
+                message.read( "bionic_preview", *view.bionic_preview, true );
+            }
+            view.phase = outcome == static_cast<int>( firearm_outcome::finished ) ?
+                         firearm_view_phase::finished :
+                         outcome == static_cast<int>( firearm_outcome::aiming ) ?
+                         firearm_view_phase::aiming : firearm_view_phase::rejected;
+        }
+        return true;
+    } catch( const JsonError & ) {
+        leave_client_replica( _( "Invalid firearm response.  Reconnect to synchronize your character." ) );
+        return true;
+    }
+}
+
+bool try_apply_action_result_message( const std::string &msg, avatar &you )
+{
     if( msg.find( "player_resume" ) != std::string::npos ) {
         try {
             const JsonValue value = json_loader::from_string( msg );
@@ -107,52 +158,8 @@ bool client_apply_message( const std::string &msg )
             return true;
         }
     }
-    if( msg.find( "firearm_result" ) != std::string::npos ) {
-        try {
-            JsonValue value = json_loader::from_string( msg );
-            JsonObject message = value.get_object();
-            message.allow_omitted_members();
-            if( message.get_string( "type", "" ) == "firearm_result" ) {
-                const int64_t revision = message.get_int64( "inventory_revision" );
-                if( revision <= mp_session().client_pickup.revision ) {
-                    return true;
-                }
-                const int outcome = message.get_int( "outcome" );
-                if( outcome < 0 || outcome > static_cast<int>( firearm_outcome::finished ) ) {
-                    message.throw_error_at( "outcome", "Invalid firearm outcome" );
-                }
-                if( message.has_object( "combat" ) ) {
-                    JsonObject combat = message.get_object( "combat" );
-                    combat.allow_omitted_members();
-                    if( !apply_combat_result( you, combat, mp_session().client_pickup ) ) {
-                        return true;
-                    }
-                } else {
-                    mp_session().client_pickup.revision = revision;
-                }
-                you.body_state().recoil = message.get_float( "recoil" );
-                you.mark_aim_cache_dirty();
-                firearm_view_state &view = mp_session().client_firearm;
-                if( view.phase == firearm_view_phase::pending && view.weapon ==
-                    message.get_int64( "weapon" ) &&
-                    view.bionic == ( message.has_member( "bionic" ) ? message.get_int64( "bionic" ) : 0 ) &&
-                    view.pending_request == ( message.has_member( "request" ) ? message.get_int64( "request" ) : 0 ) ) {
-                    if( view.bionic && message.has_object( "bionic_preview" ) ) {
-                        const restore_on_out_of_scope restore_rng( rng_get_engine() );
-                        view.bionic_preview = std::make_shared<item>();
-                        message.read( "bionic_preview", *view.bionic_preview, true );
-                    }
-                    view.phase = outcome == static_cast<int>( firearm_outcome::finished ) ?
-                                 firearm_view_phase::finished :
-                                 outcome == static_cast<int>( firearm_outcome::aiming ) ?
-                                 firearm_view_phase::aiming : firearm_view_phase::rejected;
-                }
-                return true;
-            }
-        } catch( const JsonError & ) {
-            leave_client_replica( _( "Invalid firearm response.  Reconnect to synchronize your character." ) );
-            return true;
-        }
+    if( try_apply_firearm_result( msg, you ) ) {
+        return true;
     }
     if( msg.find( "combat_result" ) != std::string::npos ) {
         try {
@@ -195,11 +202,11 @@ bool client_apply_message( const std::string &msg )
             return true;
         }
     }
-    // Log a preview of every received packet so we can confirm moves=90 packets arrive.
-    {
-        const size_t preview_len = std::min( msg.size(), static_cast<size_t>( 120 ) );
-        mp_log( "[cdda-mp] recv-packet: " + msg.substr( 0, preview_len ) );
-    }
+    return false;
+}
+
+std::optional<bool> try_apply_session_message( const std::string &msg, avatar &you )
+{
     if( msg.find( R"("type":"error")" ) != std::string::npos ) {
         std::string reason = _( "The co-op host rejected the connection." );
         try {
@@ -285,7 +292,11 @@ bool client_apply_message( const std::string &msg )
         apply_map_sync_msg( msg );
         return true;
     }
+    return std::nullopt;
+}
 
+std::optional<bool> try_apply_lifecycle_and_social_message( const std::string &msg, avatar &you )
+{
     if( msg.find( R"("type":"host_died")" ) != std::string::npos ) {
         leave_client_replica( _( "The co-op host has died.  Rejoin when their world is available." ) );
         return true;
@@ -367,7 +378,258 @@ bool client_apply_message( const std::string &msg )
         leave_client_replica( _( "Lost connection to the co-op host.  Rejoin to resume your character." ) );
         return true;
     }
+    return std::nullopt;
+}
 
+void apply_host_roster_and_metrics( JsonObject &jo, avatar &you )
+{
+    std::string host_name;
+    jo.read( "host_name", host_name );
+    if( !host_name.empty() ) {
+        mp_session().host_observation.partner_name_cached = host_name;
+    }
+
+    if( jo.has_object( "host_pos" ) ) {
+        JsonObject hpos = jo.get_object( "host_pos" );
+        hpos.allow_omitted_members();
+        const tripoint_abs_ms host_pos{
+            hpos.get_int( "x" ), hpos.get_int( "y" ), hpos.get_int( "z" )
+        };
+        const bool host_in_veh  = jo.has_bool( "host_in_vehicle" )
+                                  ? jo.get_bool( "host_in_vehicle" ) : false;
+        const bool host_ctrl_v  = jo.has_bool( "host_ctrl_veh" )
+                                  ? jo.get_bool( "host_ctrl_veh" ) : false;
+        update_client_host_npc( host_pos, host_name, host_in_veh, host_ctrl_v );
+    }
+
+    if( jo.has_array( "players" ) ) {
+        apply_player_roster( jo );
+        mp_cancel_help_if_partner_done();
+    }
+    if( jo.has_object( "missions" ) ) {
+        apply_mission_view( jo.get_object( "missions" ), you );
+    }
+    if( jo.has_array( "radio_contacts" ) ) {
+        apply_radio_contacts( jo.get_array( "radio_contacts" ), mp_session().client_radio_contacts );
+    }
+    if( jo.has_array( "npcs" ) ) {
+        apply_npc_roster( jo );
+    }
+
+    // Track the host's current activity for HUD + partner-notice display.
+    if( jo.has_string( "host_activity" ) ) {
+        mp_session().host_observation.partner_activity = jo.get_string( "host_activity" );
+        mp_session().host_observation.partner_help_target = jo.get_string( "host_help_target", "" );
+        mp_partner_activity_transition_check();
+    }
+    if( jo.has_int( "host_activity_pct" ) ) {
+        const int new_pct = jo.get_int( "host_activity_pct" );
+        // ASSIST-DISPLAY diag: when does the client actually receive a fresh
+        // host pct vs. when its screen redraws?  Change-gated.
+        if( new_pct != mp_session().host_observation.partner_activity_pct ) {
+            mp_log( "[cdda-mp] ASSIST-PCT: client recv host_activity_pct=" +
+                    std::to_string( new_pct ) );
+        }
+        mp_session().host_observation.partner_activity_pct = new_pct;
+    }
+    if( jo.has_int( "host_activity_moves_total" ) ) {
+        mp_session().host_observation.partner_activity_moves_total =
+            jo.get_int( "host_activity_moves_total" );
+    }
+    if( jo.has_int( "host_morale" ) ) {
+        mp_session().host_observation.partner_morale = jo.get_int( "host_morale" );
+    }
+    if( jo.has_int( "host_hp_cur" ) ) {
+        mp_session().host_observation.partner_hp_cur = jo.get_int( "host_hp_cur" );
+    }
+    if( jo.has_int( "host_hp_max" ) ) {
+        mp_session().host_observation.partner_hp_max = jo.get_int( "host_hp_max" );
+    }
+    // Ping (CLIENT ONLY — the host adopts the mirrored client_rtt instead,
+    // since subtracting our stamp against the host's clock would be garbage).
+    // Measure RTT only when the echo matches the stamp we're currently
+    // awaiting, then clear it: a host re-echoing the same stamp during idle
+    // must not keep growing the number against an ever-advancing clock.
+    if( is_client_mode() && jo.has_int( "host_ping_echo" ) ) {
+        const int64_t stamp = jo.get_int( "host_ping_echo" );
+        if( stamp >= 0 && stamp == mp_session().client_turn.pending_ping_stamp ) {
+            mp_session().host_observation.partner_ping_ms = static_cast<int>( mp_mono_ms() - stamp );
+            mp_session().client_turn.pending_ping_stamp = -1; // consumed; hold this value until next send
+        }
+    }
+    // Snapshot host's calendar BEFORE the local sync above overwrites it,
+    // so the panel can show drift = local - last_received_partner.  Since
+    // the client sets local = host on every state packet, drift here is
+    // the gap between packets — useful sanity indicator.
+    if( jo.has_int( "calendar_turn" ) ) {
+        mp_session().host_observation.partner_calendar_turn = jo.get_int( "calendar_turn" );
+    }
+}
+
+void apply_host_proxy_visuals_and_actions( JsonObject &jo, avatar &you )
+{
+    // Host→client swap/push: the host did the action locally and flagged it
+    // here.  Render the observer message locally from the host proxy's real
+    // name so it always reads "<host> swaps places with you." — no relayed
+    // text, no POV rewriting, robust even when both players share a name.
+    if( ( jo.has_bool( "partner_swapped" ) && jo.get_bool( "partner_swapped" ) ) ||
+        ( jo.has_bool( "partner_pushed" ) && jo.get_bool( "partner_pushed" ) ) ) {
+        std::string host_name = _( "Your partner" );
+        if( mp_session().client_host_actor.id().is_valid() ) {
+            if( npc *hnpc = mp_host_view_actor() ) {
+                host_name = hnpc->get_name();
+            }
+        }
+        mp_log( "[cdda-mp] DIAG cli-render: proxy='" + host_name + "' own_av='" +
+                you.identity().name + "'" );
+        if( jo.has_bool( "partner_swapped" ) && jo.get_bool( "partner_swapped" ) ) {
+            add_msg( _( "%s swaps places with you." ), jo.get_string( "swap_from", host_name ) );
+        }
+        if( jo.has_bool( "partner_pushed" ) && jo.get_bool( "partner_pushed" ) ) {
+            add_msg( _( "%s pushes you out of the way." ), jo.get_string( "push_from", host_name ) );
+        }
+    }
+
+    if( jo.has_float( "host_light" ) || jo.has_int( "host_light" ) ) {
+        mp_session().host_observation.mp_host_luminance = static_cast<float>
+            ( jo.get_float( "host_light" ) );
+    }
+
+    // Dress the host NPC with the items the host player is wearing and apply
+    // all appearance mutations. Signature-gated to avoid redoing every tick.
+    apply_host_appearance_and_gear( jo );
+
+    // Apply host's move_mode to the host NPC proxy every tick (changes per-action).
+    if( jo.has_string( "host_move_mode" ) && mp_session().client_host_spawned ) {
+        npc *host_npc = mp_host_view_actor();
+        if( host_npc ) {
+            const move_mode_id mode_id( jo.get_string( "host_move_mode" ) );
+            if( mode_id.is_valid() ) {
+                host_npc->body_state().move_mode = mode_id;
+            }
+        }
+    }
+
+    // Sync host facing direction for correct sprite flip.
+    if( jo.has_int( "host_facing" ) && mp_session().client_host_spawned ) {
+        npc *host_npc = mp_host_view_actor();
+        if( host_npc ) {
+            host_npc->facing = jo.get_int( "host_facing" ) == 0
+                               ? FacingDirection::LEFT : FacingDirection::RIGHT;
+        }
+    }
+
+    // Apply the host's active effects to the proxy so its status + overhead
+    // markers (bleeding, etc.) match the host. NOT signature-gated — effects
+    // change every turn. Full-state: clear then re-add the host's current set
+    // (empty array correctly clears, e.g. host stopped bleeding).
+    apply_host_effects_and_hp( jo );
+}
+
+void apply_world_and_turn_state( JsonObject &jo, avatar &you )
+{
+    {
+        mp_apply_step _s( "monster" );
+        if( jo.has_member( "peek" ) ) {
+            auto &pending_peek = mp_session().client_inventory_activity.peek;
+            if( pending_peek && ( !jo.has_object( "peek" ) ||
+                                  jo.get_object( "peek" ).get_int64( "request" ) != pending_peek->request ) ) {
+                pending_peek.reset();
+            }
+        }
+        apply_monster_sync( jo );
+    }
+    {
+        mp_apply_step _s( "tile" );
+        apply_tile_changes( jo );
+    }
+    {
+        mp_apply_step _s( "vehicle" );
+        apply_vehicle_sync( jo );
+    }
+
+    if( jo.has_object( "character_turn" ) ) {
+        std::optional<kill_statistics> updated_kills;
+        if( jo.has_object( "kill_tracker" ) ) {
+            updated_kills.emplace();
+            updated_kills->deserialize( jo.get_object( "kill_tracker" ) );
+        }
+        you.load_turn_state( jo.get_object( "character_turn" ) );
+        client_sync_rest_activity( jo );
+        if( updated_kills ) {
+            ccb::domains::character::get_kill_statistics( you ).reset( updated_kills->monster_kills(),
+                                             updated_kills->character_kills() );
+        }
+        mp_session().client_turn.last_character_revision = jo.get_int64( "character_revision" );
+    }
+
+    // Apply per-bodypart HP to the client avatar so the sidebar stays accurate.
+    // Also synthesise "you were hit" messages from HP deltas.
+    apply_client_bodyparts_and_damage( jo );
+
+    // Packet reception only updates state. The main loop owns activity
+    // execution; repeated/older grants cannot restore a spent move budget.
+    if( jo.has_int( "moves" ) && jo.has_int( "grant_seq" ) ) {
+        const int64_t sequence = jo.get_int64( "grant_seq" );
+        if( sequence <= 0 || sequence > std::numeric_limits<uint32_t>::max() ) {
+            jo.throw_error_at( "grant_seq", "Invalid turn grant" );
+        }
+        client_turn_state &turn = mp_session().client_turn;
+        const uint32_t grant_seq = static_cast<uint32_t>( sequence );
+        const int moves = jo.get_int( "moves" );
+        turn.last_grant_time = std::chrono::steady_clock::now();
+        const bool fresh = grant_seq > turn.client_last_grant_seq;
+        const bool response = grant_seq == turn.client_last_grant_seq &&
+                              ( moves <= 0 || jo.get_bool( "free", false ) );
+        if( fresh || response ) {
+            turn.client_last_grant_seq = grant_seq;
+            turn.client_waiting_for_ack = false;
+            you.set_moves( moves );
+        }
+    }
+
+    // Sync authoritative client stats from the server's NPC proxy.
+    // The server is the source of truth for stamina, move_mode, and vehicle control —
+    // it drains proxy stamina during movement and manages controlling_vehicle.
+    mp_session().client_turn.client_ctrl_veh = jo.get_bool( "client_ctrl_veh", false );
+    if( jo.has_object( "client_veh_pos" ) ) {
+        JsonObject cvp = jo.get_object( "client_veh_pos" );
+        cvp.allow_omitted_members();
+        mp_session().client_turn.client_ctrl_veh_abs = tripoint_abs_ms{
+            cvp.get_int( "x" ), cvp.get_int( "y" ), cvp.get_int( "z" )
+        };
+    } else {
+        mp_session().client_turn.client_ctrl_veh_abs = tripoint_abs_ms{ 0, 0, 0 };
+    }
+    if( jo.has_string( "client_move_mode" ) ) {
+        const move_mode_id mode_id( jo.get_string( "client_move_mode" ) );
+        you.body_state().move_mode = mode_id;
+        // Do NOT cancel desired_move_mode here — that would nuke a pending run/crouch
+        // toggle the player just pressed before this state packet arrived.
+        // The commit in handle_action already calls cancel_desired when set_movement_mode
+        // fails (e.g. on stamina exhaustion), so no-op cancellation is redundant.
+    }
+
+    // Display structured and private feedback messages from the host.
+    apply_craft_notifications( jo );
+    apply_observer_messages( jo );
+    apply_player_feedback( jo );
+
+    // Play sfx events forwarded from the host's turn.
+    if( jo.has_array( "sfx" ) ) {
+        for( const JsonValue &sv : jo.get_array( "sfx" ) ) {
+            JsonObject so = sv.get_object();
+            so.allow_omitted_members();
+            if( so.has_string( "id" ) && so.has_string( "v" ) && so.has_int( "vol" ) ) {
+                sfx::play_variant_sound( so.get_string( "id" ), so.get_string( "v" ),
+                                         so.get_int( "vol" ) );
+            }
+        }
+    }
+}
+
+void apply_state_packet( const std::string &msg, avatar &you )
+{
     try {
         mp_log( "[cdda-mp] STATE-APPLY: parse (" + std::to_string( msg.size() ) + " bytes) start" );
         JsonValue jv = json_loader::from_string( msg );
@@ -376,19 +638,17 @@ bool client_apply_message( const std::string &msg )
         mp_log( "[cdda-mp] STATE-APPLY: parse done" );
         if( jo.has_int( "grant_seq" ) &&
             jo.get_int64( "grant_seq" ) < mp_session().client_turn.client_last_grant_seq ) {
-            return true;
+            return;
         }
-
         if( jo.has_object( "character_turn" ) &&
             jo.get_int64( "character_revision" ) <= mp_session().client_turn.last_character_revision ) {
-            return true;
+            return;
         }
-
         // Sync host's calendar turn so the client sees the correct time, lighting, and weather.
         if( jo.has_int( "calendar_turn" ) ) {
             const time_point host_turn( jo.get_int( "calendar_turn" ) );
             if( host_turn < mp_session().client_turn.observed_host_turn ) {
-                return true;
+                return;
             }
             mp_session().client_turn.observed_host_turn = host_turn;
             calendar::turn = host_turn;
@@ -405,254 +665,42 @@ bool client_apply_message( const std::string &msg )
             client_teleport_avatar( mp_session().host_observation.mp_remote_pos );
         }
 
-        std::string host_name;
-        jo.read( "host_name", host_name );
-        if( !host_name.empty() ) {
-            mp_session().host_observation.partner_name_cached = host_name;
-        }
-
-        if( jo.has_object( "host_pos" ) ) {
-            JsonObject hpos = jo.get_object( "host_pos" );
-            hpos.allow_omitted_members();
-            const tripoint_abs_ms host_pos{
-                hpos.get_int( "x" ), hpos.get_int( "y" ), hpos.get_int( "z" )
-            };
-            const bool host_in_veh  = jo.has_bool( "host_in_vehicle" )
-                                      ? jo.get_bool( "host_in_vehicle" ) : false;
-            const bool host_ctrl_v  = jo.has_bool( "host_ctrl_veh" )
-                                      ? jo.get_bool( "host_ctrl_veh" ) : false;
-            update_client_host_npc( host_pos, host_name, host_in_veh, host_ctrl_v );
-        }
-
-        if( jo.has_array( "players" ) ) {
-            apply_player_roster( jo );
-            mp_cancel_help_if_partner_done();
-        }
-        if( jo.has_object( "missions" ) ) {
-            apply_mission_view( jo.get_object( "missions" ), you );
-        }
-        if( jo.has_array( "radio_contacts" ) ) {
-            apply_radio_contacts( jo.get_array( "radio_contacts" ), mp_session().client_radio_contacts );
-        }
-        if( jo.has_array( "npcs" ) ) {
-            apply_npc_roster( jo );
-        }
-
-        // Track the host's current activity for HUD + partner-notice display.
-        if( jo.has_string( "host_activity" ) ) {
-            mp_session().host_observation.partner_activity = jo.get_string( "host_activity" );
-            mp_session().host_observation.partner_help_target = jo.get_string( "host_help_target", "" );
-            mp_partner_activity_transition_check();
-        }
-        if( jo.has_int( "host_activity_pct" ) ) {
-            const int new_pct = jo.get_int( "host_activity_pct" );
-            // ASSIST-DISPLAY diag: when does the client actually receive a fresh
-            // host pct vs. when its screen redraws?  Change-gated.
-            if( new_pct != mp_session().host_observation.partner_activity_pct ) {
-                mp_log( "[cdda-mp] ASSIST-PCT: client recv host_activity_pct=" +
-                        std::to_string( new_pct ) );
-            }
-            mp_session().host_observation.partner_activity_pct = new_pct;
-        }
-        if( jo.has_int( "host_activity_moves_total" ) ) {
-            mp_session().host_observation.partner_activity_moves_total =
-                jo.get_int( "host_activity_moves_total" );
-        }
-        if( jo.has_int( "host_morale" ) ) {
-            mp_session().host_observation.partner_morale = jo.get_int( "host_morale" );
-        }
-        if( jo.has_int( "host_hp_cur" ) ) {
-            mp_session().host_observation.partner_hp_cur = jo.get_int( "host_hp_cur" );
-        }
-        if( jo.has_int( "host_hp_max" ) ) {
-            mp_session().host_observation.partner_hp_max = jo.get_int( "host_hp_max" );
-        }
-        // Ping (CLIENT ONLY — the host adopts the mirrored client_rtt instead,
-        // since subtracting our stamp against the host's clock would be garbage).
-        // Measure RTT only when the echo matches the stamp we're currently
-        // awaiting, then clear it: a host re-echoing the same stamp during idle
-        // must not keep growing the number against an ever-advancing clock.
-        if( is_client_mode() && jo.has_int( "host_ping_echo" ) ) {
-            const int64_t stamp = jo.get_int( "host_ping_echo" );
-            if( stamp >= 0 && stamp == mp_session().client_turn.pending_ping_stamp ) {
-                mp_session().host_observation.partner_ping_ms = static_cast<int>( mp_mono_ms() - stamp );
-                mp_session().client_turn.pending_ping_stamp = -1; // consumed; hold this value until next send
-            }
-        }
-        // Snapshot host's calendar BEFORE the local sync above overwrites it,
-        // so the panel can show drift = local - last_received_partner.  Since
-        // the client sets local = host on every state packet, drift here is
-        // the gap between packets — useful sanity indicator.
-        if( jo.has_int( "calendar_turn" ) ) {
-            mp_session().host_observation.partner_calendar_turn = jo.get_int( "calendar_turn" );
-        }
-
-        // Host→client swap/push: the host did the action locally and flagged it
-        // here.  Render the observer message locally from the host proxy's real
-        // name so it always reads "<host> swaps places with you." — no relayed
-        // text, no POV rewriting, robust even when both players share a name.
-        if( ( jo.has_bool( "partner_swapped" ) && jo.get_bool( "partner_swapped" ) ) ||
-            ( jo.has_bool( "partner_pushed" ) && jo.get_bool( "partner_pushed" ) ) ) {
-            std::string host_name = _( "Your partner" );
-            if( mp_session().client_host_actor.id().is_valid() ) {
-                if( npc *hnpc = mp_host_view_actor() ) {
-                    host_name = hnpc->get_name();
-                }
-            }
-            mp_log( "[cdda-mp] DIAG cli-render: proxy='" + host_name + "' own_av='" +
-                    you.identity().name + "'" );
-            if( jo.has_bool( "partner_swapped" ) && jo.get_bool( "partner_swapped" ) ) {
-                add_msg( _( "%s swaps places with you." ), jo.get_string( "swap_from", host_name ) );
-            }
-            if( jo.has_bool( "partner_pushed" ) && jo.get_bool( "partner_pushed" ) ) {
-                add_msg( _( "%s pushes you out of the way." ), jo.get_string( "push_from", host_name ) );
-            }
-        }
-
-        if( jo.has_float( "host_light" ) || jo.has_int( "host_light" ) ) {
-            mp_session().host_observation.mp_host_luminance = static_cast<float>
-                ( jo.get_float( "host_light" ) );
-        }
-
-        // Dress the host NPC with the items the host player is wearing and apply
-        // all appearance mutations. Signature-gated to avoid redoing every tick.
-        apply_host_appearance_and_gear( jo );
-
-        // Apply host's move_mode to the host NPC proxy every tick (changes per-action).
-        if( jo.has_string( "host_move_mode" ) && mp_session().client_host_spawned ) {
-            npc *host_npc = mp_host_view_actor();
-            if( host_npc ) {
-                const move_mode_id mode_id( jo.get_string( "host_move_mode" ) );
-                if( mode_id.is_valid() ) {
-                    host_npc->body_state().move_mode = mode_id;
-                }
-            }
-        }
-
-        // Sync host facing direction for correct sprite flip.
-        if( jo.has_int( "host_facing" ) && mp_session().client_host_spawned ) {
-            npc *host_npc = mp_host_view_actor();
-            if( host_npc ) {
-                host_npc->facing = jo.get_int( "host_facing" ) == 0
-                                   ? FacingDirection::LEFT : FacingDirection::RIGHT;
-            }
-        }
-
-        // Apply the host's active effects to the proxy so its status + overhead
-        // markers (bleeding, etc.) match the host. NOT signature-gated — effects
-        // change every turn. Full-state: clear then re-add the host's current set
-        // (empty array correctly clears, e.g. host stopped bleeding).
-        apply_host_effects_and_hp( jo );
-
-        {
-            mp_apply_step _s( "monster" );
-            if( jo.has_member( "peek" ) ) {
-                auto &pending_peek = mp_session().client_inventory_activity.peek;
-                if( pending_peek && ( !jo.has_object( "peek" ) ||
-                                      jo.get_object( "peek" ).get_int64( "request" ) != pending_peek->request ) ) {
-                    pending_peek.reset();
-                }
-            }
-            apply_monster_sync( jo );
-        }
-        {
-            mp_apply_step _s( "tile" );
-            apply_tile_changes( jo );
-        }
-        {
-            mp_apply_step _s( "vehicle" );
-            apply_vehicle_sync( jo );
-        }
-
-        if( jo.has_object( "character_turn" ) ) {
-            std::optional<kill_statistics> updated_kills;
-            if( jo.has_object( "kill_tracker" ) ) {
-                updated_kills.emplace();
-                updated_kills->deserialize( jo.get_object( "kill_tracker" ) );
-            }
-            you.load_turn_state( jo.get_object( "character_turn" ) );
-            client_sync_rest_activity( jo );
-            if( updated_kills ) {
-                ccb::domains::character::get_kill_statistics( you ).reset( updated_kills->monster_kills(),
-                                                 updated_kills->character_kills() );
-            }
-            mp_session().client_turn.last_character_revision = jo.get_int64( "character_revision" );
-        }
-
-        // Apply per-bodypart HP to the client avatar so the sidebar stays accurate.
-        // Also synthesise "you were hit" messages from HP deltas.
-        apply_client_bodyparts_and_damage( jo );
-
-        // Packet reception only updates state. The main loop owns activity
-        // execution; repeated/older grants cannot restore a spent move budget.
-        if( jo.has_int( "moves" ) && jo.has_int( "grant_seq" ) ) {
-            const int64_t sequence = jo.get_int64( "grant_seq" );
-            if( sequence <= 0 || sequence > std::numeric_limits<uint32_t>::max() ) {
-                jo.throw_error_at( "grant_seq", "Invalid turn grant" );
-            }
-            client_turn_state &turn = mp_session().client_turn;
-            const uint32_t grant_seq = static_cast<uint32_t>( sequence );
-            const int moves = jo.get_int( "moves" );
-            turn.last_grant_time = std::chrono::steady_clock::now();
-            const bool fresh = grant_seq > turn.client_last_grant_seq;
-            const bool response = grant_seq == turn.client_last_grant_seq &&
-                                  ( moves <= 0 || jo.get_bool( "free", false ) );
-            if( fresh || response ) {
-                turn.client_last_grant_seq = grant_seq;
-                turn.client_waiting_for_ack = false;
-                you.set_moves( moves );
-            }
-        }
-
-        // Sync authoritative client stats from the server's NPC proxy.
-        // The server is the source of truth for stamina, move_mode, and vehicle control —
-        // it drains proxy stamina during movement and manages controlling_vehicle.
-        mp_session().client_turn.client_ctrl_veh = jo.get_bool( "client_ctrl_veh", false );
-        if( jo.has_object( "client_veh_pos" ) ) {
-            JsonObject cvp = jo.get_object( "client_veh_pos" );
-            cvp.allow_omitted_members();
-            mp_session().client_turn.client_ctrl_veh_abs = tripoint_abs_ms{
-                cvp.get_int( "x" ), cvp.get_int( "y" ), cvp.get_int( "z" )
-            };
-        } else {
-            mp_session().client_turn.client_ctrl_veh_abs = tripoint_abs_ms{ 0, 0, 0 };
-        }
-        if( jo.has_string( "client_move_mode" ) ) {
-            const move_mode_id mode_id( jo.get_string( "client_move_mode" ) );
-            you.body_state().move_mode = mode_id;
-            // Do NOT cancel desired_move_mode here — that would nuke a pending run/crouch
-            // toggle the player just pressed before this state packet arrived.
-            // The commit in handle_action already calls cancel_desired when set_movement_mode
-            // fails (e.g. on stamina exhaustion), so no-op cancellation is redundant.
-        }
-
-        // Display structured and private feedback messages from the host.
-        apply_craft_notifications( jo );
-        apply_observer_messages( jo );
-        apply_player_feedback( jo );
-
-        // Play sfx events forwarded from the host's turn.
-        if( jo.has_array( "sfx" ) ) {
-            for( const JsonValue &sv : jo.get_array( "sfx" ) ) {
-                JsonObject so = sv.get_object();
-                so.allow_omitted_members();
-                if( so.has_string( "id" ) && so.has_string( "v" ) && so.has_int( "vol" ) ) {
-                    sfx::play_variant_sound( so.get_string( "id" ), so.get_string( "v" ),
-                                             so.get_int( "vol" ) );
-                }
-            }
-        }
-
-        // Client manages its own inventory via the normal pickup dialog.
-        // No server-driven inventory sync needed.
+        apply_host_roster_and_metrics( jo, you );
+        apply_host_proxy_visuals_and_actions( jo, you );
+        apply_world_and_turn_state( jo, you );
 
         std::cout << "[cdda-mp] state applied ok" << std::endl;
-
     } catch( const std::exception &e ) {
         std::cout << "[cdda-mp] exception in state processing: " << e.what() << std::endl;
     } catch( ... ) {
         std::cout << "[cdda-mp] unknown exception in state processing" << std::endl;
     }
+}
+
+} // namespace
+
+bool client_apply_message( const std::string &msg )
+{
+    if( !is_client_mode() || g->sim_world().uquit != QUIT_NO ) {
+        return false;
+    }
+    const restore_on_out_of_scope restore_rng( rng_get_engine() );
+    avatar &you = get_avatar();
+    if( try_apply_action_result_message( msg, you ) ) {
+        return true;
+    }
+    // Log a preview of every received packet so we can confirm moves=90 packets arrive.
+    {
+        const size_t preview_len = std::min( msg.size(), static_cast<size_t>( 120 ) );
+        mp_log( "[cdda-mp] recv-packet: " + msg.substr( 0, preview_len ) );
+    }
+    if( const std::optional<bool> handled = try_apply_session_message( msg, you ) ) {
+        return *handled;
+    }
+    if( const std::optional<bool> handled = try_apply_lifecycle_and_social_message( msg, you ) ) {
+        return *handled;
+    }
+    apply_state_packet( msg, you );
     return true;
 }
 } // namespace cata_mp

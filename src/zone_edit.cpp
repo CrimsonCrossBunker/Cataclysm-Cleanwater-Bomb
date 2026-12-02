@@ -399,6 +399,213 @@ vehicle *resolve_zone_vehicle( const zone_edit_definition &definition, const fac
     }
     return nullptr;
 }
+
+bool collect_live_zones( std::vector<zone_data> &zones, map &here, const faction_id &faction,
+                         const zone_query_context &query, std::map<std::string, zone_data *> &live,
+                         std::vector<std::string> &current_order )
+{
+    std::vector<zone_data *> all;
+    all.reserve( zones.size() );
+    for( zone_data &zone : zones ) {
+        all.push_back( &zone );
+    }
+    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
+        for( zone_data *zone : ccb::domains::maps::get_vehicle_zones( here, z ) ) {
+            all.push_back( zone );
+        }
+    }
+    for( zone_data *zone : all ) {
+        const std::string &id = zone->get_identity();
+        if( !zone_data::valid_identity( id ) ) {
+            return false;
+        }
+        const auto inserted = live.emplace( id, zone );
+        if( !inserted.second && inserted.first->second != zone ) {
+            return false;
+        }
+    }
+    for( const zone_data &zone : zones ) {
+        if( zone.get_faction() == faction && zone.matches_query( query ) ) {
+            current_order.push_back( zone.get_identity() );
+        }
+    }
+    return true;
+}
+
+bool validate_zone_edit_change(
+    const Character &who, const faction_id &faction, const zone_query_context &query,
+    bool local_debug, const std::map<std::string, zone_data *> &live,
+    const zone_edit_change &change, int64_t &geometry_budget, std::set<std::string> &changed,
+    std::set<std::string> &resulting_ids,
+    std::map<std::string, std::pair<vehicle *, tripoint_rel_ms>> &vehicle_targets,
+    zone_data *&found_zone )
+{
+    if( !zone_data::valid_identity( change.identity ) || !changed.insert( change.identity ).second ||
+        ( !change.before && !change.after ) ) {
+        return false;
+    }
+    const auto found = live.find( change.identity );
+    found_zone = found != live.end() ? found->second : nullptr;
+    if( change.before ) {
+        if( !found_zone || found_zone->get_faction() != faction ||
+            !found_zone->matches_query( query ) ||
+            zone_edit_definition::capture( *found_zone ) != *change.before ) {
+            return false;
+        }
+        if( change.before->vehicle_bound && !resolve_zone_vehicle( *change.before, faction ) ) {
+            return false;
+        }
+        if( !local_debug && change.before->type.is_valid() && change.before->type->hidden ) {
+            return false;
+        }
+    } else if( found_zone != nullptr ) {
+        return false;
+    }
+    if( !change.after ) {
+        resulting_ids.erase( change.identity );
+        return true;
+    }
+    const zone_edit_definition &definition = *change.after;
+    if( definition.name.empty() || definition.name.size() > 256 || !definition.type.is_valid() ||
+        ( !local_debug && definition.type->hidden ) ||
+        ( definition.personal && !definition.type->can_be_personal ) ||
+        ( !definition.vehicle_bound && ( definition.vehicle != 0 || definition.part != 0 ) ) ||
+        ( change.before && ( definition.personal != change.before->personal ||
+                             definition.vehicle_bound != change.before->vehicle_bound ||
+                             definition.invert != change.before->invert ) ) ||
+        ( !change.before && definition.invert ) ) {
+        return false;
+    }
+    const bool geometry_changed = !change.before || definition.start != change.before->start ||
+                                  definition.end != change.before->end;
+    const bool display_changed = !change.before || definition.displayed != change.before->displayed ||
+                                 ( definition.displayed && definition.type != change.before->type );
+    if( ( geometry_changed || display_changed ) && !bounded_edit_geometry( who, definition ) ) {
+        return false;
+    }
+    if( geometry_changed || display_changed ) {
+        geometry_budget -= ( static_cast<int64_t>( definition.end.x ) - definition.start.x + 1 ) *
+                           ( static_cast<int64_t>( definition.end.y ) - definition.start.y + 1 );
+        if( geometry_budget < 0 ) {
+            return false;
+        }
+    }
+    if( definition.vehicle_bound ) {
+        if( ( definition.displayed && ( !change.before || !change.before->displayed ) ) ||
+            ( ( !change.before || definition.type != change.before->type ) &&
+              ( definition.type == zone_type_FARM_PLOT ||
+                definition.type == zone_type_CONSTRUCTION_BLUEPRINT ) ) ) {
+            return false;
+        }
+        tripoint_rel_ms mount;
+        vehicle *owner = resolve_zone_vehicle( definition, faction, &mount );
+        if( !owner || ( change.before && ( definition.vehicle != change.before->vehicle ||
+                                           definition.part != change.before->part || geometry_changed ) ) ) {
+            return false;
+        }
+        vehicle_targets.emplace( change.identity, std::make_pair( owner, mount ) );
+    } else if( !change.before ) {
+        resulting_ids.insert( change.identity );
+    }
+    return true;
+}
+
+void build_replacement_zones(
+    const std::vector<zone_data> &current_zones, const faction_id &faction,
+    const zone_query_context &query, const std::vector<std::string> &order,
+    const std::set<std::string> &changed, const std::map<std::string, zone_data *> &live,
+    const std::map<std::string, zone_data> &prepared, std::vector<zone_data> &replacement,
+    std::vector<zone_data> &erase_display )
+{
+    const auto editable = [&]( const zone_data & zone ) {
+        return zone.get_faction() == faction && zone.matches_query( query );
+    };
+    std::map<std::string, zone_data> ordered;
+    for( const zone_data &zone : current_zones ) {
+        if( !editable( zone ) ) {
+            continue;
+        }
+        const std::string &id = zone.get_identity();
+        const auto update = prepared.find( id );
+        if( changed.count( id ) == 0 ) {
+            ordered.emplace( id, zone );
+        } else if( update != prepared.end() ) {
+            ordered.emplace( id, update->second );
+        }
+        if( changed.count( id ) != 0 && zone.get_is_displayed() ) {
+            erase_display.push_back( zone );
+        }
+    }
+    for( const auto &entry : prepared ) {
+        if( !entry.second.get_is_vehicle() && live.count( entry.first ) == 0 ) {
+            ordered.emplace( entry.first, entry.second );
+        }
+    }
+    auto next = order.begin();
+    for( const zone_data &zone : current_zones ) {
+        if( !editable( zone ) ) {
+            replacement.push_back( zone );
+        } else if( next != order.end() ) {
+            replacement.push_back( ordered.at( *next++ ) );
+        }
+    }
+    while( next != order.end() ) {
+        replacement.push_back( ordered.at( *next++ ) );
+    }
+}
+
+void install_vehicle_zone_changes(
+    map &here, const zone_edit_batch &batch, const std::map<std::string, zone_data *> &live,
+    const std::map<std::string, zone_data> &prepared,
+    const std::map<std::string, std::pair<vehicle *, tripoint_rel_ms>> &vehicle_targets )
+{
+    for( const zone_edit_change &change : batch.changes ) {
+        if( change.before && change.before->vehicle_bound ) {
+            zone_data *zone = live.at( change.identity );
+            if( !change.after ) {
+                ccb::domains::maps::deregister_vehicle_zone( here, *zone );
+            } else {
+                *zone = prepared.at( change.identity );
+                zone->set_vehicle_owner( *vehicle_targets.at( change.identity ).first );
+            }
+            vehicle *owner = vehicle::find_vehicle_by_uid( here, change.before->vehicle );
+            owner->zones_dirty = true;
+        } else if( !change.before && change.after && change.after->vehicle_bound ) {
+            const auto &target = vehicle_targets.at( change.identity );
+            vehicle *owner = target.first;
+            zone_data zone = prepared.at( change.identity );
+            zone.set_vehicle_owner( *owner );
+            owner->loot_zones.emplace( target.second, std::move( zone ) );
+            owner->zones_dirty = true;
+            ccb::domains::maps::register_vehicle_zone( here, owner );
+        }
+    }
+}
+
+std::vector<zone_data> collect_redraw_zones( const std::vector<zone_data> &zones,
+        const std::vector<zone_data> &erase_display,
+        const std::set<std::string> &changed_identities )
+{
+    std::vector<zone_data> redraw;
+    for( const zone_data &zone : zones ) {
+        if( !zone.get_is_displayed() ) {
+            continue;
+        }
+        const bool overlap = std::any_of( erase_display.begin(), erase_display.end(),
+        [&]( const zone_data & old ) {
+            return zone.get_type() == old.get_type() &&
+                   zone.get_start_point().z() == old.get_start_point().z() &&
+                   zone.get_start_point().x() <= old.get_end_point().x() &&
+                   old.get_start_point().x() <= zone.get_end_point().x() &&
+                   zone.get_start_point().y() <= old.get_end_point().y() &&
+                   old.get_start_point().y() <= zone.get_end_point().y();
+        } );
+        if( changed_identities.count( zone.get_identity() ) != 0 || overlap ) {
+            redraw.push_back( zone );
+        }
+    }
+    return redraw;
+}
 } // namespace
 
 bool zone_edit_session::apply( Character &who, zone_manager &manager, const zone_edit_batch &batch )
@@ -414,38 +621,11 @@ bool zone_edit_session::apply( Character &who, zone_manager &manager, const zone
         return false;
     }
     const zone_query_context query = zone_query_context::for_character( who, who.pos_abs() );
-    const auto editable = [&]( const zone_data & zone ) {
-        return zone.get_faction() == faction && zone.matches_query( query );
-    };
-    // Inspect identities across native containers, including zones not owned by this player.
-    std::map<std::string, zone_data *> live;
-    std::vector<zone_data *> all;
-    all.reserve( manager.zones.size() );
-    for( zone_data &zone : manager.zones ) {
-        all.push_back( &zone );
-    }
     map &here = get_map();
-    for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
-        for( zone_data *zone : ccb::domains::maps::get_vehicle_zones( here,  z ) ) {
-            all.push_back( zone );
-        }
-    }
-    for( zone_data *zone : all ) {
-        if( !zone_data::valid_identity( zone->identity ) ) {
-            return false;
-        }
-        const auto inserted = live.emplace( zone->identity, zone );
-        if( !inserted.second && inserted.first->second != zone ) {
-            return false;
-        }
-    }
+    std::map<std::string, zone_data *> live;
     std::vector<std::string> current_order;
-    for( const zone_data &zone : manager.zones ) {
-        if( editable( zone ) ) {
-            current_order.push_back( zone.identity );
-        }
-    }
-    if( current_order != batch.expected_order ) {
+    if( !collect_live_zones( manager.zones, here, faction, query, live, current_order ) ||
+        current_order != batch.expected_order ) {
         return false;
     }
     if( batch.empty() ) {
@@ -459,95 +639,37 @@ bool zone_edit_session::apply( Character &who, zone_manager &manager, const zone
     std::map<std::string, std::pair<vehicle *, tripoint_rel_ms>> vehicle_targets;
     std::set<std::string> resulting_ids( current_order.begin(), current_order.end() );
     for( const zone_edit_change &change : batch.changes ) {
-        if( !zone_data::valid_identity( change.identity ) || !changed.insert( change.identity ).second ||
-            ( !change.before && !change.after ) ) {
-            return false;
-        }
-        const auto found = live.find( change.identity );
-        if( change.before ) {
-            if( found == live.end() || !editable( *found->second ) ||
-                zone_edit_definition::capture( *found->second ) != *change.before ) {
-                return false;
-            }
-            if( change.before->vehicle_bound && !resolve_zone_vehicle( *change.before, faction ) ) {
-                return false;
-            }
-            if( !local_debug && change.before->type.is_valid() && change.before->type->hidden ) {
-                return false;
-            }
-        } else if( found != live.end() ) {
+        zone_data *found_zone = nullptr;
+        if( !validate_zone_edit_change( who, faction, query, local_debug, live, change,
+                                        geometry_budget, changed, resulting_ids,
+                                        vehicle_targets, found_zone ) ) {
             return false;
         }
         if( !change.after ) {
-            resulting_ids.erase( change.identity );
             continue;
         }
         const zone_edit_definition &definition = *change.after;
-        if( definition.name.empty() || definition.name.size() > 256 || !definition.type.is_valid() ||
-            ( !local_debug && definition.type->hidden ) ||
-            ( definition.personal && !definition.type->can_be_personal ) ||
-            ( !definition.vehicle_bound && ( definition.vehicle != 0 || definition.part != 0 ) ) ||
-            ( change.before && ( definition.personal != change.before->personal ||
-                                 definition.vehicle_bound != change.before->vehicle_bound ||
-                                 definition.invert != change.before->invert ) ) ||
-            ( !change.before && definition.invert ) ) {
-            return false;
-        }
-        const bool geometry_changed = !change.before || definition.start != change.before->start ||
-                                      definition.end != change.before->end;
-        const bool display_changed = !change.before || definition.displayed != change.before->displayed ||
-                                     ( definition.displayed && definition.type != change.before->type );
-        if( ( geometry_changed || display_changed ) && !bounded_edit_geometry( who, definition ) ) {
-            return false;
-        }
-        if( geometry_changed || display_changed ) {
-            geometry_budget -= ( static_cast<int64_t>( definition.end.x ) - definition.start.x + 1 ) *
-                               ( static_cast<int64_t>( definition.end.y ) - definition.start.y + 1 );
-            if( geometry_budget < 0 ) {
-                return false;
-            }
-        }
-        if( definition.vehicle_bound ) {
-            if( ( definition.displayed && ( !change.before || !change.before->displayed ) ) ||
-                ( ( !change.before || definition.type != change.before->type ) &&
-                  ( definition.type == zone_type_FARM_PLOT ||
-                    definition.type == zone_type_CONSTRUCTION_BLUEPRINT ) ) ) {
-                return false;
-            }
-            tripoint_rel_ms mount;
-            vehicle *owner = resolve_zone_vehicle( definition, faction, &mount );
-            if( !owner || ( change.before && ( definition.vehicle != change.before->vehicle ||
-                                               definition.part != change.before->part || geometry_changed ) ) ) {
-                return false;
-            }
-            vehicle_targets.emplace( change.identity, std::make_pair( owner, mount ) );
-        } else if( !change.before ) {
-            resulting_ids.insert( change.identity );
-        }
         const auto options = change.before && definition.type == change.before->type &&
-                             definition.options == change.before->options ? found->second->options :
+                             definition.options == change.before->options ? found_zone->options :
                              read_edit_options( definition );
         if( !options ) {
             return false;
         }
         zone_data result = definition.personal ?
-                           zone_data( definition.name, definition.type, faction, definition.invert, definition.enabled,
-                                      tripoint_rel_ms( definition.start ), tripoint_rel_ms( definition.end ), options,
-                                      definition.displayed ) :
-                           zone_data( definition.name, definition.type, faction, definition.invert, definition.enabled,
-                                      tripoint_abs_ms( definition.start ), tripoint_abs_ms( definition.end ), options,
-                                      definition.displayed );
-        // New identities are assigned by the authority. The draft identity is only
-        // a transaction-local reference used to order newly created zones.
+                           zone_data( definition.name, definition.type, faction, definition.invert,
+                                      definition.enabled, tripoint_rel_ms( definition.start ),
+                                      tripoint_rel_ms( definition.end ), options, definition.displayed ) :
+                           zone_data( definition.name, definition.type, faction, definition.invert,
+                                      definition.enabled, tripoint_abs_ms( definition.start ),
+                                      tripoint_abs_ms( definition.end ), options, definition.displayed );
         result.identity = change.before ? change.identity : zone_data::new_identity();
         changed_identities.insert( result.identity );
         result.personal_owner = definition.personal ? who.getID() : character_id();
         result.cached_shift = who.pos_abs();
         result.is_vehicle = definition.vehicle_bound;
         if( change.before ) {
-            // In-place edits retain native handles. Removal/recreation never does.
-            result.lifetime_identity = found->second->lifetime_identity;
-            result.temporarily_disabled = found->second->temporarily_disabled;
+            result.lifetime_identity = found_zone->lifetime_identity;
+            result.temporarily_disabled = found_zone->temporarily_disabled;
         }
         prepared.emplace( change.identity, std::move( result ) );
     }
@@ -556,63 +678,12 @@ bool zone_edit_session::apply( Character &who, zone_manager &manager, const zone
         return false;
     }
 
-    // Prepare the replacement static vector before changing either native container.
     std::vector<zone_data> replacement;
-    std::map<std::string, zone_data> ordered;
     std::vector<zone_data> erase_display;
-    for( const zone_data &zone : manager.zones ) {
-        if( !editable( zone ) ) {
-            continue;
-        }
-        const auto update = prepared.find( zone.identity );
-        if( changed.count( zone.identity ) == 0 ) {
-            ordered.emplace( zone.identity, zone );
-        } else if( update != prepared.end() ) {
-            ordered.emplace( zone.identity, update->second );
-        }
-        if( changed.count( zone.identity ) != 0 && zone.is_displayed ) {
-            erase_display.push_back( zone );
-        }
-    }
-    for( const auto &entry : prepared ) {
-        if( !entry.second.is_vehicle && live.count( entry.first ) == 0 ) {
-            ordered.emplace( entry.first, entry.second );
-        }
-    }
-    auto next = batch.order.begin();
-    for( const zone_data &zone : manager.zones ) {
-        if( !editable( zone ) ) {
-            replacement.push_back( zone );
-        } else if( next != batch.order.end() ) {
-            replacement.push_back( ordered.at( *next++ ) );
-        }
-    }
-    while( next != batch.order.end() ) {
-        replacement.push_back( ordered.at( *next++ ) );
-    }
+    build_replacement_zones( manager.zones, faction, query, batch.order, changed, live, prepared,
+                             replacement, erase_display );
 
-    // No prompts or gameplay callbacks occur during native container installation.
-    for( const zone_edit_change &change : batch.changes ) {
-        if( change.before && change.before->vehicle_bound ) {
-            zone_data *zone = live.at( change.identity );
-            if( !change.after ) {
-                ccb::domains::maps::deregister_vehicle_zone( here,  *zone );
-            } else {
-                *zone = prepared.at( change.identity );
-                zone->set_vehicle_owner( *vehicle_targets.at( change.identity ).first );
-            }
-            vehicle *owner = vehicle::find_vehicle_by_uid( here, change.before->vehicle );
-            owner->zones_dirty = true;
-        } else if( !change.before && change.after && change.after->vehicle_bound ) {
-            const auto &target = vehicle_targets.at( change.identity );
-            vehicle *owner = target.first;
-            zone_data zone = prepared.at( change.identity );
-            zone.set_vehicle_owner( *owner );
-            owner->loot_zones.emplace( target.second, std::move( zone ) );
-            owner->zones_dirty = true;
-            ccb::domains::maps::register_vehicle_zone( here,  owner );
-        }
-    }
+    install_vehicle_zone_changes( here, batch, live, prepared, vehicle_targets );
     manager.zones = std::move( replacement );
     manager.num_personal_zones = std::count_if( manager.zones.begin(), manager.zones.end(),
     []( const zone_data & zone ) {
@@ -621,25 +692,8 @@ bool zone_edit_session::apply( Character &who, zone_manager &manager, const zone
     manager.cache_data();
     manager.cache_vzones();
 
-    // Keep presentation effects after the atomic state installation. Copy records before
-    // loading overlay submaps, which can invalidate map/zone references through mapgen.
-    std::vector<zone_data> redraw;
-    for( const zone_data &zone : manager.zones ) {
-        if( !zone.is_displayed ) {
-            continue;
-        }
-        const bool overlap = std::any_of( erase_display.begin(), erase_display.end(),
-        [&]( const zone_data & old ) {
-            return zone.type == old.type && zone.get_start_point().z() == old.get_start_point().z() &&
-                   zone.get_start_point().x() <= old.get_end_point().x() &&
-                   old.get_start_point().x() <= zone.get_end_point().x() &&
-                   zone.get_start_point().y() <= old.get_end_point().y() &&
-                   old.get_start_point().y() <= zone.get_end_point().y();
-        } );
-        if( changed_identities.count( zone.identity ) != 0 || overlap ) {
-            redraw.push_back( zone );
-        }
-    }
+    const std::vector<zone_data> redraw = collect_redraw_zones( manager.zones, erase_display,
+                                          changed_identities );
     for( zone_data &old : erase_display ) {
         old.is_displayed = false;
         old.refresh_display();

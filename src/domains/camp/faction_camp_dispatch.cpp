@@ -269,6 +269,211 @@ void talk_function::basecamp_mission( npc &p )
 }
 
 
+namespace
+{
+
+bool handle_camp_management_mission( basecamp &camp, const ui_mission_id &miss_id )
+{
+    switch( miss_id.id.id ) {
+        case Camp_Distribute_Food:
+            camp.distribute_food();
+            return true;
+        case Camp_Determine_Leadership:
+            camp.choose_new_leader();
+            return true;
+        case Camp_Have_Meal:
+            ccb::sim::prompts::run_basecamp_player_eats_meal( camp );
+            return true;
+        case Camp_Hide_Mission:
+            camp.handle_hide_mission( miss_id.id.dir.value() );
+            return true;
+        case Camp_Reveal_Mission:
+            camp.handle_reveal_mission( miss_id.id.dir.value() );
+            return true;
+        case Camp_Assign_Jobs:
+            ccb::sim::prompts::run_basecamp_job_assignment_ui( camp );
+            return true;
+        case Camp_Assign_Workers:
+            ccb::sim::prompts::run_basecamp_worker_assignment_ui( camp );
+            return true;
+        case Camp_Abandon:
+            camp.abandon_camp();
+            return true;
+        case Camp_Upgrade:
+            if( miss_id.ret ) {
+                camp.upgrade_return( miss_id.id );
+            } else {
+                camp.start_upgrade( miss_id.id );
+            }
+            return true;
+        case Camp_Emergency_Recall:
+            camp.emergency_recall( miss_id.id );
+            return true;
+        case Camp_Crafting:
+            if( miss_id.ret ) {
+                const std::string bldg = recipe_group::get_building_of_recipe( miss_id.id.parameters );
+                std::string msg = _( "returns to you with something…" );
+                if( bldg == cook_recipe_group_string ) {
+                    msg = _( "returns from your kitchen with something…" );
+                } else if( bldg == farm_recipe_group_string ) {
+                    msg = _( "returns from your farm with something…" );
+                } else if( bldg == smith_recipe_group_string ) {
+                    msg = _( "returns from your blacksmith shop with something…" );
+                }
+                camp.crafting_mission_return( miss_id.id, msg, skill_construction.str(), 2 );
+            } else {
+                camp.start_crafting( miss_id.id );
+            }
+            return true;
+        case Camp_Gather_Materials:
+            if( miss_id.ret ) {
+                camp.gathering_return( miss_id.id, 3_hours );
+            } else {
+                camp.start_mission( miss_id.id, 3_hours, true,
+                                    _( "departs to search for materials…" ), false, {}, skill_survival, 0, LIGHT_EXERCISE );
+            }
+            return true;
+        case Camp_Collect_Firewood:
+            if( miss_id.ret ) {
+                camp.gathering_return( miss_id.id, 3_hours );
+            } else {
+                camp.start_mission( miss_id.id, 3_hours, true,
+                                    _( "departs to search for firewood…" ), false, {}, skill_survival, 0, LIGHT_EXERCISE );
+            }
+            return true;
+        case Camp_Menial:
+            if( miss_id.ret ) {
+                camp.menial_return( miss_id.id );
+            } else {
+                camp.start_menial_labor();
+            }
+            return true;
+        case Camp_Survey_Field:
+            if( miss_id.ret ) {
+                camp.survey_field_return( miss_id.id );
+            } else {
+                camp.start_mission( miss_id.id, 0_hours, true,
+                                    _( "departs to look for suitable fields…" ), false, {}, skill_gun, 0, MODERATE_EXERCISE );
+            }
+            return true;
+        case Camp_Survey_Expansion:
+            if( miss_id.ret ) {
+                camp.survey_return( miss_id.id );
+            } else {
+                camp.start_mission( miss_id.id, 3_hours, true,
+                                    _( "departs to survey land…" ), false, {}, skill_gun, 0, MODERATE_EXERCISE );
+            }
+            return true;
+        default:
+            return false;
+    }
+}
+
+void handle_camp_field_mission( basecamp &camp, const ui_mission_id &miss_id,
+                                const point_rel_omt &miss_dir )
+{
+    switch( miss_id.id.id ) {
+        case Camp_Cut_Logs:
+            if( miss_id.ret ) {
+                camp.mission_return( miss_id.id, 6_hours, true,
+                                     _( "returns from working in the woods…" ), skill_construction.str(), 2 );
+            } else {
+                camp.start_cut_logs( miss_id.id, ACTIVE_EXERCISE );
+            }
+            break;
+        case Camp_Clearcut:
+            if( miss_id.ret ) {
+                camp.mission_return( miss_id.id, 6_hours, true,
+                                     _( "returns from working in the woods…" ), skill_construction.str(), 1 );
+            } else {
+                camp.start_clearcut( miss_id.id, ACTIVE_EXERCISE );
+            }
+            break;
+        case Camp_Setup_Hide_Site:
+            if( miss_id.ret ) {
+                camp.mission_return( miss_id.id, 3_hours, true,
+                                     _( "returns from working on the hide site…" ), skill_survival.str(), 3 );
+            } else {
+                camp.start_setup_hide_site( miss_id.id, LIGHT_EXERCISE );
+            }
+            break;
+        case Camp_Relay_Hide_Site:
+            if( miss_id.ret ) {
+                const std::string msg = _( "returns from shuttling gear between the hide site…" );
+                camp.mission_return( miss_id.id, 3_hours, true, msg, skill_survival.str(), 3 );
+            } else {
+                camp.start_relay_hide_site( miss_id.id, LIGHT_EXERCISE );
+            }
+            break;
+        case Camp_Foraging:
+            if( miss_id.ret ) {
+                camp.gathering_return( miss_id.id, 4_hours );
+            } else {
+                camp.start_mission( miss_id.id, 4_hours, true,
+                                    _( "departs to search for edible plants…" ), false, {}, skill_survival, 0, LIGHT_EXERCISE );
+            }
+            break;
+        case Camp_Trapping:
+            if( miss_id.ret ) {
+                camp.gathering_return( miss_id.id, 6_hours );
+            } else {
+                camp.start_mission( miss_id.id, 6_hours, true,
+                                    _( "departs to set traps for small animals…" ), false, {}, skill_traps, 0, LIGHT_EXERCISE );
+            }
+            break;
+        case Camp_Hunting:
+            if( miss_id.ret ) {
+                camp.gathering_return( miss_id.id, 6_hours );
+            } else {
+                camp.start_mission( miss_id.id, 6_hours, true,
+                                    _( "departs to hunt for meat…" ), false, {}, skill_gun, 0, MODERATE_EXERCISE );
+            }
+            break;
+        case Camp_OM_Fortifications:
+            if( miss_id.ret ) {
+                camp.fortifications_return( miss_id.id );
+            } else {
+                camp.start_fortifications( miss_id.id, ACTIVE_EXERCISE );
+            }
+            break;
+        case Camp_Recruiting:
+            if( miss_id.ret ) {
+                camp.recruit_return( miss_id.id, camp.recruit_evaluation() );
+            } else {
+                camp.start_mission( miss_id.id, 4_days, true,
+                                    _( "departs to search for recruits…" ), false, {}, skill_gun, 0, MODERATE_EXERCISE );
+            }
+            break;
+        case Camp_Scouting:
+            if( miss_id.ret ) {
+                camp.combat_mission_return( miss_id.id );
+            } else {
+                camp.start_combat_mission( miss_id.id, MODERATE_EXERCISE );
+            }
+            break;
+        case Camp_Combat_Patrol:
+            if( miss_id.ret ) {
+                camp.combat_mission_return( miss_id.id );
+            } else {
+                camp.start_combat_mission( miss_id.id, BRISK_EXERCISE );
+            }
+            break;
+        case Camp_Plow:
+        case Camp_Plant:
+        case Camp_Harvest:
+            if( miss_id.ret ) {
+                camp.farm_return( miss_id.id, miss_dir );
+            } else {
+                camp.start_farm_op( miss_dir, miss_id.id, MODERATE_EXERCISE );
+            }
+            break;
+        default:
+            break;
+    }
+}
+
+} // namespace
+
 bool basecamp::handle_mission( const ui_mission_id &miss_id )
 {
     if( miss_id.id.id == No_Mission ) {
@@ -278,238 +483,8 @@ bool basecamp::handle_mission( const ui_mission_id &miss_id )
     const point_rel_omt &miss_dir = miss_id.id.dir.value();
     //  All missions should supply dir. Bug if they don't, so blow up during testing.
 
-    switch( miss_id.id.id ) {
-        case Camp_Distribute_Food:
-            distribute_food();
-            break;
-
-        case Camp_Determine_Leadership:
-            choose_new_leader();
-            break;
-
-        case Camp_Have_Meal:
-            ccb::sim::prompts::run_basecamp_player_eats_meal( *this );
-            break;
-
-        case Camp_Hide_Mission:
-            handle_hide_mission( miss_id.id.dir.value() );
-            break;
-
-        case Camp_Reveal_Mission:
-            handle_reveal_mission( miss_id.id.dir.value() );
-            break;
-
-        case Camp_Assign_Jobs:
-            ccb::sim::prompts::run_basecamp_job_assignment_ui( *this );
-            break;
-
-        case Camp_Assign_Workers:
-            ccb::sim::prompts::run_basecamp_worker_assignment_ui( *this );
-            break;
-
-        case Camp_Abandon:
-            abandon_camp();
-            break;
-
-        case Camp_Upgrade:
-            if( miss_id.ret ) {
-                upgrade_return( miss_id.id );
-            } else {
-                start_upgrade( miss_id.id );
-            }
-            break;
-
-        case Camp_Emergency_Recall:
-            emergency_recall( miss_id.id );
-            break;
-
-        case Camp_Crafting:
-            if( miss_id.ret ) {
-                const std::string bldg = recipe_group::get_building_of_recipe( miss_id.id.parameters );
-
-                std::string msg;
-
-                if( bldg == base_recipe_group_string ) {
-                    msg = _( "returns to you with something…" );
-
-                } else if( bldg == cook_recipe_group_string ) {
-                    msg = _( "returns from your kitchen with something…" );
-
-                } else if( bldg == farm_recipe_group_string ) {
-                    msg = _( "returns from your farm with something…" );
-
-                } else if( bldg == smith_recipe_group_string ) {
-                    msg = _( "returns from your blacksmith shop with something…" );
-                }
-
-                else {
-                    msg = _( "returns to you with something…" );
-                }
-
-                crafting_mission_return( miss_id.id,
-                                         msg,
-                                         skill_construction.str(), 2 );
-            } else {
-                start_crafting( miss_id.id );
-            }
-            break;
-
-        case Camp_Gather_Materials:
-            if( miss_id.ret ) {
-                gathering_return( miss_id.id, 3_hours );
-            } else {
-                start_mission( miss_id.id, 3_hours, true,
-                               _( "departs to search for materials…" ), false, {}, skill_survival, 0, LIGHT_EXERCISE );
-            }
-            break;
-
-        case Camp_Collect_Firewood:
-            if( miss_id.ret ) {
-                gathering_return( miss_id.id, 3_hours );
-            } else {
-                start_mission( miss_id.id, 3_hours, true,
-                               _( "departs to search for firewood…" ), false, {}, skill_survival, 0, LIGHT_EXERCISE );
-            }
-            break;
-
-        case Camp_Menial:
-            if( miss_id.ret ) {
-                menial_return( miss_id.id );
-            } else {
-                start_menial_labor();
-            }
-            break;
-
-        case Camp_Survey_Field:
-            if( miss_id.ret ) {
-                survey_field_return( miss_id.id );
-            } else {
-                start_mission( miss_id.id, 0_hours, true,
-                               _( "departs to look for suitable fields…" ), false, {}, skill_gun, 0, MODERATE_EXERCISE );
-            }
-            break;
-
-        case Camp_Survey_Expansion:
-            if( miss_id.ret ) {
-                survey_return( miss_id.id );
-            } else {
-                start_mission( miss_id.id, 3_hours, true,
-                               _( "departs to survey land…" ), false, {}, skill_gun, 0, MODERATE_EXERCISE );
-            }
-            break;
-
-        case Camp_Cut_Logs:
-            if( miss_id.ret ) {
-                mission_return( miss_id.id, 6_hours, true,
-                                _( "returns from working in the woods…" ),
-                                skill_construction.str(), 2 );
-            } else {
-                start_cut_logs( miss_id.id, ACTIVE_EXERCISE );
-            }
-            break;
-
-        case Camp_Clearcut:
-            if( miss_id.ret ) {
-                mission_return( miss_id.id, 6_hours, true,
-                                _( "returns from working in the woods…" ),
-                                skill_construction.str(), 1 );
-            } else {
-                start_clearcut( miss_id.id, ACTIVE_EXERCISE );
-            }
-            break;
-
-        case Camp_Setup_Hide_Site:
-            if( miss_id.ret ) {
-                mission_return( miss_id.id, 3_hours, true,
-                                _( "returns from working on the hide site…" ), skill_survival.str(), 3 );
-            } else {
-                start_setup_hide_site( miss_id.id, LIGHT_EXERCISE );
-            }
-            break;
-
-        case Camp_Relay_Hide_Site:
-            if( miss_id.ret ) {
-                const std::string msg = _( "returns from shuttling gear between the hide site…" );
-                mission_return( miss_id.id, 3_hours, true,
-                                msg, skill_survival.str(), 3 );
-            } else {
-                start_relay_hide_site( miss_id.id, LIGHT_EXERCISE );
-            }
-            break;
-
-        case Camp_Foraging:
-            if( miss_id.ret ) {
-                gathering_return( miss_id.id, 4_hours );
-            } else {
-                start_mission( miss_id.id, 4_hours, true,
-                               _( "departs to search for edible plants…" ), false, {}, skill_survival, 0, LIGHT_EXERCISE );
-            }
-            break;
-
-        case Camp_Trapping:
-            if( miss_id.ret ) {
-                gathering_return( miss_id.id, 6_hours );
-            } else {
-                start_mission( miss_id.id, 6_hours, true,
-                               _( "departs to set traps for small animals…" ), false, {}, skill_traps, 0, LIGHT_EXERCISE );
-            }
-            break;
-
-        case Camp_Hunting:
-            if( miss_id.ret ) {
-                gathering_return( miss_id.id, 6_hours );
-            } else {
-                start_mission( miss_id.id, 6_hours, true,
-                               _( "departs to hunt for meat…" ), false, {}, skill_gun, 0, MODERATE_EXERCISE );
-            }
-            break;
-
-        case Camp_OM_Fortifications:
-            if( miss_id.ret ) {
-                fortifications_return( miss_id.id );
-            } else {
-                std::string bldg_exp = miss_id.id.parameters;
-                start_fortifications( miss_id.id, ACTIVE_EXERCISE );
-            }
-            break;
-
-        case Camp_Recruiting:
-            if( miss_id.ret ) {
-                recruit_return( miss_id.id,
-                                recruit_evaluation() );
-            } else {
-                start_mission( miss_id.id, 4_days, true,
-                               _( "departs to search for recruits…" ), false, {}, skill_gun, 0, MODERATE_EXERCISE );
-            }
-            break;
-
-        case Camp_Scouting:
-            if( miss_id.ret ) {
-                combat_mission_return( miss_id.id );
-            } else {
-                start_combat_mission( miss_id.id, MODERATE_EXERCISE );
-            }
-            break;
-        case Camp_Combat_Patrol:
-            if( miss_id.ret ) {
-                combat_mission_return( miss_id.id );
-            } else {
-                start_combat_mission( miss_id.id, BRISK_EXERCISE );
-            }
-            break;
-
-        case Camp_Plow:
-        case Camp_Plant:
-        case Camp_Harvest:
-            if( miss_id.ret ) {
-                farm_return( miss_id.id, miss_dir );
-            } else {
-                start_farm_op( miss_dir, miss_id.id, MODERATE_EXERCISE );
-            }
-            break;
-
-        default:
-            break;
+    if( !handle_camp_management_mission( *this, miss_id ) ) {
+        handle_camp_field_mission( *this, miss_id, miss_dir );
     }
 
     return true;

@@ -152,6 +152,394 @@ void ccb::domains::vehicles::topology::relocate_passengers( const vehicle &veh_s
     }
 }
 
+namespace
+{
+
+vehicle *create_split_target_vehicle( vehicle &veh_self, map &here,
+                                      const std::vector<int> &split_parts, bool from_powergrid,
+                                      std::vector<vehicle *> *added_vehicles, int &deck_origin,
+                                      point_rel_ms &mnt_offset )
+{
+    int split_part0 = split_parts.front();
+    // if one part is an appliance it means we're dealing with a power grid
+    const bool is_appliance = veh_self.parts[split_part0].info().has_flag( flag_APPLIANCE );
+    const bool is_wiring = veh_self.parts[split_part0].info().base_item == itype_wall_wiring;
+
+    // make sure the split_part0 is a legal 0,0 part
+    if( split_parts.size() > 1 ) {
+        for( int sp : split_parts ) {
+            const vpart_info &vpi_split = veh_self.parts[sp].info();
+            if( vpi_split.location == vpart_location_structure && !vpi_split.has_flag( "PROTRUSION" ) ) {
+                split_part0 = sp;
+                break;
+            }
+        }
+    }
+    for( int sp : split_parts ) {
+        if( veh_self.parts[sp].mount_level < veh_self.parts[split_part0].mount_level &&
+            veh_self.parts[sp].info().location == vpart_location_structure ) {
+            split_part0 = sp;
+        }
+    }
+    deck_origin = veh_self.parts[split_part0].mount_level;
+    const tripoint_bub_ms new_v_pos3 = veh_self.bub_part_pos( here, veh_self.parts[ split_part0 ] );
+    mnt_offset = veh_self.parts[ split_part0 ].mount;
+    vehicle *new_vehicle = here.add_vehicle( vehicle_prototype_none, new_v_pos3, veh_self.face.dir() );
+    if( new_vehicle == nullptr ) {
+        // the split part was out of the map bounds.
+        return nullptr;
+    }
+    if( added_vehicles != nullptr ) {
+        added_vehicles->emplace_back( new_vehicle );
+    }
+    // If we've split a power grid down to one part, rename it from "power grid" to its part name.
+    new_vehicle->name = from_powergrid && split_parts.size() == 1 ?
+                        veh_self.parts[ split_part0 ].info().name() : veh_self.name;
+    new_vehicle->owner = veh_self.owner;
+    new_vehicle->old_owner = veh_self.old_owner;
+    new_vehicle->move = veh_self.move;
+    new_vehicle->turn_dir = veh_self.turn_dir;
+    new_vehicle->velocity = veh_self.velocity;
+    new_vehicle->vertical_velocity = veh_self.vertical_velocity;
+    new_vehicle->cruise_velocity = veh_self.cruise_velocity;
+    new_vehicle->engine_on = veh_self.engine_on;
+    new_vehicle->tracking_on = veh_self.tracking_on;
+    new_vehicle->camera_on = veh_self.camera_on;
+
+    // If we were splitting appliances the resulting vehicles are still appliances
+    if( is_appliance ) {
+        new_vehicle->add_tag( flag_APPLIANCE );
+    }
+    if( is_wiring ) {
+        new_vehicle->add_tag( flag_WIRING );
+    }
+    return new_vehicle;
+}
+
+void transfer_split_vehicle_parts( vehicle &veh_self, vehicle &new_vehicle,
+                                   const std::vector<int> &split_parts,
+                                   const std::vector<point_rel_ms> &split_mounts, int deck_origin,
+                                   const point_rel_ms &mnt_offset,
+                                   std::vector<Character *> &passengers,
+                                   decltype( veh_self.labels ) &new_labels,
+                                   decltype( veh_self.loot_zones ) &new_zones )
+{
+    for( size_t new_part = 0; new_part < split_parts.size(); new_part++ ) {
+        const int mov_part = split_parts[ new_part ];
+        vehicle_part &vp_mov = veh_self.part( mov_part );
+        const vpart_info &vpi_mov = vp_mov.info();
+        point_rel_ms new_mount = vp_mov.mount;
+        if( !split_mounts.empty() ) {
+            new_mount = split_mounts[ new_part ];
+        } else {
+            new_mount -= mnt_offset;
+        }
+
+        Character *passenger = nullptr;
+        // Unboard any entities standing on any transferred part
+        if( vpi_mov.has_flag( VPFLAG_BOARDABLE ) ) {
+            passenger = veh_self.get_passenger( mov_part );
+            if( passenger ) {
+                passengers.push_back( passenger );
+            }
+        }
+        // if this part is a towing part, transfer the tow_data to the new vehicle.
+        if( vpi_mov.has_flag( "TOW_CABLE" ) ) {
+            if( veh_self.is_towed() ) {
+                veh_self.tow_data.get_towed_by()->tow_data.set_towing( veh_self.tow_data.get_towed_by(),
+                        &new_vehicle );
+                veh_self.tow_data.clear_towing();
+            } else if( veh_self.is_towing() ) {
+                veh_self.tow_data.get_towed()->tow_data.set_towing( &new_vehicle, veh_self.tow_data.get_towed() );
+                veh_self.tow_data.clear_towing();
+            }
+        }
+        // transfer the vehicle_part to the new vehicle
+        new_vehicle.parts.emplace_back( vp_mov );
+        vehicle_part &transferred = new_vehicle.parts.back();
+        transferred.mount = new_mount;
+        transferred.mount_level -= deck_origin;
+        transferred.precalc[0].z() = veh_self.abs_part_pos( mov_part ).z() - new_vehicle.pos_abs().z();
+        transferred.precalc[1].z() = transferred.precalc[0].z();
+
+        // remove labels associated with the mov_part
+        const auto iter = veh_self.labels.find( label( vp_mov.mount_pos3() ) );
+        if( iter != veh_self.labels.end() ) {
+            std::string label_str = iter->text;
+            veh_self.labels.erase( iter );
+            new_labels.insert( label( transferred.mount_pos3(), label_str ) );
+        }
+        // Prepare the zones to be moved to the new vehicle
+        const auto zones_on_point = veh_self.loot_zones.equal_range( vp_mov.mount_pos3() );
+        for( auto lz_iter = zones_on_point.first; lz_iter != zones_on_point.second; ++lz_iter ) {
+            zone_data zone = lz_iter->second;
+            zone.set_vehicle_owner( veh_self );
+            new_zones.emplace( transferred.mount_pos3(), zone );
+        }
+
+        // Erasing on the key removes all the zones from the point at once
+        veh_self.loot_zones.erase( vp_mov.mount_pos3() );
+
+        // The zone manager will be updated when we next interact with it through get_vehicle_zones
+        veh_self.zones_dirty = true;
+
+        // remove the passenger from the old vehicle
+        if( passenger ) {
+            vp_mov.remove_flag( vp_flag::passenger_flag );
+            vp_mov.passenger_id = character_id();
+        }
+        // indicate the part needs to be removed from the old vehicle
+        vp_mov.removed = true;
+    }
+}
+
+void clear_vehicle_refresh_caches( vehicle &veh )
+{
+    veh.alternators.clear();
+    veh.engines.clear();
+    veh.reactors.clear();
+    veh.solar_panels.clear();
+    veh.wind_turbines.clear();
+    veh.sails.clear();
+    veh.water_wheels.clear();
+    veh.funnels.clear();
+    veh.emitters.clear();
+    veh.relative_parts.clear();
+    veh.loose_parts.clear();
+    veh.wheelcache.clear();
+    veh.rail_wheelcache.clear();
+    veh.rotors.clear();
+    veh.balloons.clear();
+    veh.propellers.clear();
+    veh.steering.clear();
+
+    veh.speciality.clear();
+    veh.floating.clear();
+    veh.batteries.clear();
+    veh.fuel_containers.clear();
+    veh.turret_locations.clear();
+    veh.mufflers.clear();
+    veh.planters.clear();
+    veh.accessories.clear();
+    veh.cable_ports.clear();
+    veh.control_req_parts.clear();
+
+    veh.alternator_load = 0;
+    veh.extra_drag = 0_W;
+    veh.all_wheels_on_one_axis = true;
+
+    veh.mount_min.x() = 123;
+    veh.mount_min.y() = 123;
+    veh.mount_max.x() = -123;
+    veh.mount_max.y() = -123;
+
+    veh.has_enabled_smart_controller = false;
+    veh.smart_controller_state = std::nullopt;
+}
+
+void index_available_vehicle_part( vehicle &veh, const vpart_reference &vp, size_t p,
+                                   const vpart_info &vpi, const point_rel_ms &pt,
+                                   int &first_wheel_y_mount, int &railwheel_xmin,
+                                   int &railwheel_ymin, int &railwheel_xmax, int &railwheel_ymax )
+{
+    if( vpi.has_flag( VPFLAG_ALTERNATOR ) ) {
+        veh.alternators.push_back( p );
+    }
+    if( vpi.has_flag( VPFLAG_ENGINE ) ) {
+        veh.engines.push_back( p );
+    }
+    if( vpi.has_flag( VPFLAG_REACTOR ) ) {
+        veh.reactors.push_back( p );
+    }
+    if( vpi.has_flag( VPFLAG_SOLAR_PANEL ) ) {
+        veh.solar_panels.push_back( p );
+    }
+    if( vpi.has_flag( VPFLAG_ROTOR ) ) {
+        veh.rotors.push_back( p );
+    }
+    if( vpi.has_flag( VPFLAG_BALLOON ) ) {
+        veh.balloons.push_back( p );
+    }
+    if( vpi.has_flag( VPFLAG_PROPELLER ) ) {
+        veh.propellers.push_back( p );
+    }
+
+    if( vp.part().is_battery() && !vp.part().has_flag( vp_flag::carried_flag ) ) {
+        veh.batteries.push_back( p );
+    }
+    if( vp.part().is_fuel_store( false ) ) {
+        veh.fuel_containers.push_back( p );
+    }
+    if( vp.part().is_turret() ) {
+        veh.turret_locations.push_back( p );
+    }
+    if( vpi.has_flag( "WIND_TURBINE" ) ) {
+        veh.wind_turbines.push_back( p );
+    }
+    if( vpi.has_flag( "WIND_POWERED" ) ) {
+        veh.sails.push_back( p );
+    }
+    if( vpi.has_flag( "WATER_WHEEL" ) ) {
+        veh.water_wheels.push_back( p );
+    }
+    if( vpi.has_flag( "FUNNEL" ) ) {
+        veh.funnels.push_back( p );
+    }
+    if( vpi.has_flag( "UNMOUNT_ON_MOVE" ) || vpi.has_flag( VPFLAG_POWER_TRANSFER ) ) {
+        veh.loose_parts.push_back( p );
+    }
+    if( !vpi.emissions.empty() || !vpi.exhaust.empty() ) {
+        veh.emitters.push_back( p );
+    }
+    if( vpi.has_flag( VPFLAG_WHEEL ) ) {
+        veh.wheelcache.push_back( p );
+    }
+    if( vpi.has_flag( "SMART_ENGINE_CONTROLLER" ) && vp.part().enabled ) {
+        veh.has_enabled_smart_controller = true;
+    }
+    if( vpi.has_flag( VPFLAG_WHEEL ) && vpi.has_flag( VPFLAG_RAIL ) ) {
+        veh.rail_wheelcache.push_back( p );
+        if( first_wheel_y_mount == INT_MAX ) {
+            first_wheel_y_mount = vp.part().mount.y();
+        }
+        if( first_wheel_y_mount != vp.part().mount.y() ) {
+            // vehicle have wheels on different axis
+            veh.all_wheels_on_one_axis = false;
+        }
+        railwheel_xmin = std::min( railwheel_xmin, pt.x() );
+        railwheel_ymin = std::min( railwheel_ymin, pt.y() );
+        railwheel_xmax = std::max( railwheel_xmax, pt.x() );
+        railwheel_ymax = std::max( railwheel_ymax, pt.y() );
+    }
+    if( ( vpi.has_flag( "STEERABLE" ) && veh.part_with_feature( pt, "STEERABLE", true ) != -1 ) ||
+        vpi.has_flag( "TRACKED" ) ) {
+        // TRACKED contributes to steering effectiveness but
+        //  (a) doesn't count as a steering axle for install difficulty
+        //  (b) still contributes to drag for the center of steering calculation
+        veh.steering.push_back( p );
+    }
+    if( vpi.has_flag( "SECURITY" ) ) {
+        veh.speciality.push_back( p );
+    }
+    if( vp.part().enabled && vpi.has_flag( "EXTRA_DRAG" ) ) {
+        veh.extra_drag += vpi.power;
+    }
+    if( vpi.has_flag( "EXTRA_DRAG" ) && ( vpi.has_flag( "WIND_TURBINE" ) ||
+                                          vpi.has_flag( "WATER_WHEEL" ) ) ) {
+        veh.extra_drag += vpi.power;
+    }
+    if( veh.camera_on && vpi.has_flag( "CAMERA" ) ) {
+        vp.part().enabled = true;
+    } else if( !veh.camera_on && vpi.has_flag( "CAMERA" ) ) {
+        vp.part().enabled = false;
+    }
+    if( vpi.has_flag( "TURRET" ) && !veh.has_part( veh.abs_part_pos( vp.part() ), "TURRET_CONTROLS" ) ) {
+        vp.part().enabled = false;
+    }
+    if( vpi.has_flag( "MUFFLER" ) ) {
+        veh.mufflers.push_back( p );
+    }
+    if( vpi.has_flag( "PLANTER" ) ) {
+        veh.planters.push_back( p );
+    }
+    if( vpi.has_flag( VPFLAG_ENABLED_DRAINS_EPOWER ) ) {
+        veh.accessories.push_back( p );
+    }
+    if( vpi.has_flag( VPFLAG_CABLE_PORTS ) || vpi.has_flag( VPFLAG_APPLIANCE ) ) {
+        veh.cable_ports.push_back( p );
+    }
+    if( vpi.has_control_req() ) {
+        veh.control_req_parts.push_back( p );
+    }
+}
+
+void rebuild_vehicle_fake_parts( vehicle &veh, bool remove_fakes )
+{
+    const auto need_fake_part = [&]( const tripoint_rel_ms & real_mount, const std::string & flag ) {
+        int real = veh.part_with_feature( real_mount, flag, false );
+        if( real >= 0 && real < veh.part_count() ) {
+            return real;
+        }
+        return -1;
+    };
+    const auto add_fake_part = [&]( const tripoint_rel_ms & real_mount, const std::string & flag ) {
+        // to be eligible for a fake copy, you have to be an obstacle or protrusion
+        const int real_index = need_fake_part( real_mount, flag );
+        if( real_index < 0 ) {
+            return;
+        }
+        // find neighbor info for current mount
+        vpart_edge_info edge_info = ccb::domains::vehicles::topology::get_edge_info( veh, real_mount );
+        // add fake mounts based on the edge info
+        if( edge_info.is_edge_mount() ) {
+            // get a copy of the real part and install it as an inactive fake part
+            vehicle_part &part_real = veh.parts.at( real_index );
+            if( part_real.has_fake &&
+                static_cast<size_t>( part_real.fake_part_at ) < veh.parts.size() ) {
+                veh.relative_parts[ veh.parts[ part_real.fake_part_at ].mount ].push_back(
+                    part_real.fake_part_at );
+                return;
+            }
+            vehicle_part part_fake( veh.parts.at( real_index ) );
+            part_real.has_fake = true;
+            part_fake.is_fake = true;
+            part_fake.fake_part_to = real_index;
+            part_fake.mount += edge_info.is_left_edge() ? point::north : point::south;
+            if( part_real.info().has_flag( "PROTRUSION" ) ) {
+                for( const int vp : veh.parts_at_relative( part_real.mount_pos3(), true, true ) ) {
+                    if( veh.parts.at( vp ).is_fake ) {
+                        part_fake.fake_protrusion_on = vp;
+                        break;
+                    }
+                }
+            }
+            int fake_index = veh.parts.size();
+            part_real.fake_part_at = fake_index;
+            veh.fake_parts.push_back( fake_index );
+            veh.relative_parts[ part_fake.mount ].push_back( fake_index );
+            veh.edges.emplace( real_mount, edge_info );
+            veh.parts.push_back( std::move( part_fake ) );
+        }
+    };
+    // re-install fake parts - this could be done in a separate function, but we want to
+    // guarantee that the fake parts were removed before being added
+    if( remove_fakes && !veh.has_tag( "wreckage" ) && !veh.is_appliance() ) {
+        // Calling add_fake_part can change that container, so iterate over a copy instead.
+        std::map<tripoint_rel_ms, std::vector<int>> copy_of_relative_parts;
+        for( const vpart_reference &vp : veh.get_all_parts() ) {
+            copy_of_relative_parts[vp.part().mount_pos3()].push_back( vp.part_index() );
+        }
+        // add all the obstacles first
+        for( const std::pair<const tripoint_rel_ms, std::vector<int>> &rp : copy_of_relative_parts ) {
+            add_fake_part( rp.first, "OBSTACLE" );
+        }
+        // then add protrusions that hanging on top of fake obstacles.
+        std::vector<int> current_fakes = veh.fake_parts; // copy, not a reference
+        for( const int fake_index : current_fakes ) {
+            add_fake_part( veh.parts.at( fake_index ).mount_pos3(), "PROTRUSION" );
+        }
+        // add fake camera parts so vision isn't blocked by fake parts
+        for( const std::pair<const tripoint_rel_ms, std::vector<int>> &rp : copy_of_relative_parts ) {
+            add_fake_part( rp.first, "CAMERA" );
+        }
+        // add fake curtains so vision is correctly blocked
+        for( const std::pair<const tripoint_rel_ms, std::vector<int>> &rp : copy_of_relative_parts ) {
+            add_fake_part( rp.first, "CURTAIN" );
+        }
+    } else {
+        // Always repopulate fake parts in relative_parts cache since we cleared it.
+        for( const int fake_index : veh.fake_parts ) {
+            if( veh.parts[fake_index].removed ) {
+                continue;
+            }
+            point_rel_ms pt = veh.parts[fake_index].mount;
+            veh.relative_parts[pt].push_back( fake_index );
+        }
+    }
+}
+
+} // namespace
+
 bool ccb::domains::vehicles::topology::split_vehicles( vehicle &veh_self,  map &here,
                               const std::vector<std::vector <int>> &new_vehs,
                               const std::vector<vehicle *> &new_vehicles,
@@ -161,149 +549,30 @@ bool ccb::domains::vehicles::topology::split_vehicles( vehicle &veh_self,  map &
     bool did_split = false;
     bool from_powergrid = veh_self.is_powergrid();
     std::vector<vehicle *> split_targets;
-    size_t i = 0;
-    for( i = 0; i < new_vehs.size(); i ++ ) {
-        std::vector<int> split_parts = new_vehs[ i ];
+    for( size_t i = 0; i < new_vehs.size(); i++ ) {
+        const std::vector<int> &split_parts = new_vehs[ i ];
         if( split_parts.empty() ) {
             continue;
         }
         const std::vector<point_rel_ms> &split_mounts = new_mounts[ i ];
         did_split = true;
 
-        vehicle *new_vehicle = nullptr;
-        if( i < new_vehicles.size() ) {
-            new_vehicle = new_vehicles[ i ];
-        }
-        int split_part0 = split_parts.front();
+        vehicle *new_vehicle = i < new_vehicles.size() ? new_vehicles[ i ] : nullptr;
         int deck_origin = 0;
-        tripoint_bub_ms new_v_pos3;
         point_rel_ms mnt_offset;
-
-        // if one part is an appliance it means we're dealing with a power grid
-        bool is_appliance = veh_self.parts[split_part0].info().has_flag( flag_APPLIANCE );
-        bool is_wiring = veh_self.parts[split_part0].info().base_item == itype_wall_wiring;
+        if( new_vehicle == nullptr ) {
+            new_vehicle = create_split_target_vehicle( veh_self, here, split_parts, from_powergrid,
+                          added_vehicles, deck_origin, mnt_offset );
+            if( new_vehicle == nullptr ) {
+                continue;
+            }
+        }
 
         decltype( veh_self.labels ) new_labels;
         decltype( veh_self.loot_zones ) new_zones;
-        if( new_vehicle == nullptr ) {
-            // make sure the split_part0 is a legal 0,0 part
-            if( split_parts.size() > 1 ) {
-                for( int sp : split_parts ) {
-                    const vpart_info &vpi_split = veh_self.parts[sp].info();
-                    if( vpi_split.location == vpart_location_structure && !vpi_split.has_flag( "PROTRUSION" ) ) {
-                        split_part0 = sp;
-                        break;
-                    }
-                }
-            }
-            for( int sp : split_parts ) {
-                if( veh_self.parts[sp].mount_level < veh_self.parts[split_part0].mount_level &&
-                    veh_self.parts[sp].info().location == vpart_location_structure ) {
-                    split_part0 = sp;
-                }
-            }
-            deck_origin = veh_self.parts[split_part0].mount_level;
-            new_v_pos3 = veh_self.bub_part_pos( here, veh_self.parts[ split_part0 ] );
-            mnt_offset = veh_self.parts[ split_part0 ].mount;
-            new_vehicle = here.add_vehicle( vehicle_prototype_none, new_v_pos3, veh_self.face.dir() );
-            if( new_vehicle == nullptr ) {
-                // the split part was out of the map bounds.
-                continue;
-            }
-            if( added_vehicles != nullptr ) {
-                added_vehicles->emplace_back( new_vehicle );
-            }
-            // If we've split a power grid down to one part, rename it from "power grid" to its part name.
-            new_vehicle->name = from_powergrid && split_parts.size() == 1 ?
-                                veh_self.parts[ split_part0 ].info().name() : veh_self.name;
-            new_vehicle->owner = veh_self.owner;
-            new_vehicle->old_owner = veh_self.old_owner;
-            new_vehicle->move = veh_self.move;
-            new_vehicle->turn_dir = veh_self.turn_dir;
-            new_vehicle->velocity = veh_self.velocity;
-            new_vehicle->vertical_velocity = veh_self.vertical_velocity;
-            new_vehicle->cruise_velocity = veh_self.cruise_velocity;
-            new_vehicle->engine_on = veh_self.engine_on;
-            new_vehicle->tracking_on = veh_self.tracking_on;
-            new_vehicle->camera_on = veh_self.camera_on;
-
-            // If we were splitting appliances the resulting vehicles are still appliances
-            if( is_appliance ) {
-                new_vehicle->add_tag( flag_APPLIANCE );
-            }
-            if( is_wiring ) {
-                new_vehicle->add_tag( flag_WIRING );
-            }
-        }
-
         std::vector<Character *> passengers;
-        for( size_t new_part = 0; new_part < split_parts.size(); new_part++ ) {
-            const int mov_part = split_parts[ new_part ];
-            vehicle_part &vp_mov = veh_self.part( mov_part );
-            const vpart_info &vpi_mov = vp_mov.info();
-            point_rel_ms cur_mount = vp_mov.mount;
-            point_rel_ms new_mount = cur_mount;
-            if( !split_mounts.empty() ) {
-                new_mount = split_mounts[ new_part ];
-            } else {
-                new_mount -= mnt_offset;
-            }
-
-            Character *passenger = nullptr;
-            // Unboard any entities standing on any transferred part
-            if( vpi_mov.has_flag( VPFLAG_BOARDABLE ) ) {
-                passenger = veh_self.get_passenger( mov_part );
-                if( passenger ) {
-                    passengers.push_back( passenger );
-                }
-            }
-            // if this part is a towing part, transfer the tow_data to the new vehicle.
-            if( vpi_mov.has_flag( "TOW_CABLE" ) ) {
-                if( veh_self.is_towed() ) {
-                    veh_self.tow_data.get_towed_by()->tow_data.set_towing( veh_self.tow_data.get_towed_by(), new_vehicle );
-                    veh_self.tow_data.clear_towing();
-                } else if( veh_self.is_towing() ) {
-                    veh_self.tow_data.get_towed()->tow_data.set_towing( new_vehicle, veh_self.tow_data.get_towed() );
-                    veh_self.tow_data.clear_towing();
-                }
-            }
-            // transfer the vehicle_part to the new vehicle
-            new_vehicle->parts.emplace_back( vp_mov );
-            vehicle_part &transferred = new_vehicle->parts.back();
-            transferred.mount = new_mount;
-            transferred.mount_level -= deck_origin;
-            transferred.precalc[0].z() = veh_self.abs_part_pos( mov_part ).z() - new_vehicle->pos_abs().z();
-            transferred.precalc[1].z() = transferred.precalc[0].z();
-
-            // remove labels associated with the mov_part
-            const auto iter = veh_self.labels.find( label( vp_mov.mount_pos3() ) );
-            if( iter != veh_self.labels.end() ) {
-                std::string label_str = iter->text;
-                veh_self.labels.erase( iter );
-                new_labels.insert( label( transferred.mount_pos3(), label_str ) );
-            }
-            // Prepare the zones to be moved to the new vehicle
-            const auto zones_on_point = veh_self.loot_zones.equal_range( vp_mov.mount_pos3() );
-            for( auto lz_iter = zones_on_point.first; lz_iter != zones_on_point.second; ++lz_iter ) {
-                zone_data zone = lz_iter->second;
-                zone.set_vehicle_owner( veh_self );
-                new_zones.emplace( transferred.mount_pos3(), zone );
-            }
-
-            // Erasing on the key removes all the zones from the point at once
-            veh_self.loot_zones.erase( vp_mov.mount_pos3() );
-
-            // The zone manager will be updated when we next interact with it through get_vehicle_zones
-            veh_self.zones_dirty = true;
-
-            // remove the passenger from the old vehicle
-            if( passenger ) {
-                vp_mov.remove_flag( vp_flag::passenger_flag );
-                vp_mov.passenger_id = character_id();
-            }
-            // indicate the part needs to be removed from the old vehicle
-            vp_mov.removed = true;
-        }
+        transfer_split_vehicle_parts( veh_self, *new_vehicle, split_parts, split_mounts, deck_origin,
+                                      mnt_offset, passengers, new_labels, new_zones );
 
         // We want to create the vehicle zones after we've setup the parts
         // because we need only to move the zone once per mount, not per part. If we move per
@@ -326,19 +595,20 @@ bool ccb::domains::vehicles::topology::split_vehicles( vehicle &veh_self,  map &
         }
 
         if( split_mounts.empty() ) {
-            new_vehicle->refresh( );
+            new_vehicle->refresh();
         } else {
             // include refresh
-            ccb::domains::vehicles::topology::shift_parts( *(new_vehicle),  here, - mnt_offset );
+            ccb::domains::vehicles::topology::shift_parts( *( new_vehicle ), here, -mnt_offset );
         }
 
         // update the precalc points
-        ccb::domains::vehicles::topology::precalc_mounts( *(new_vehicle),  0, new_vehicle->turn_dir, point_rel_ms::zero );
-        ccb::domains::vehicles::topology::precalc_mounts( *(new_vehicle),  1, new_vehicle->skidding ?
-                                     new_vehicle->turn_dir : new_vehicle->face.dir(),
-                                     ccb::domains::vehicles::kinematics::pivot_point( *(new_vehicle),  here ) );
+        ccb::domains::vehicles::topology::precalc_mounts( *( new_vehicle ), 0, new_vehicle->turn_dir,
+                point_rel_ms::zero );
+        ccb::domains::vehicles::topology::precalc_mounts( *( new_vehicle ), 1, new_vehicle->skidding ?
+                new_vehicle->turn_dir : new_vehicle->face.dir(),
+                ccb::domains::vehicles::kinematics::pivot_point( *( new_vehicle ), here ) );
         if( !passengers.empty() ) {
-            ccb::domains::vehicles::topology::relocate_passengers( *(new_vehicle),  passengers );
+            ccb::domains::vehicles::topology::relocate_passengers( *( new_vehicle ), passengers );
         }
         if( std::find( split_targets.begin(), split_targets.end(), new_vehicle ) == split_targets.end() ) {
             split_targets.push_back( new_vehicle );
@@ -378,40 +648,9 @@ void vehicle::refresh( const bool remove_fakes )
         return;
     }
 
-    alternators.clear();
-    engines.clear();
-    reactors.clear();
-    solar_panels.clear();
-    wind_turbines.clear();
-    sails.clear();
-    water_wheels.clear();
-    funnels.clear();
-    emitters.clear();
-    relative_parts.clear();
-    loose_parts.clear();
-    wheelcache.clear();
-    rail_wheelcache.clear();
-    rotors.clear();
-    balloons.clear();
-    propellers.clear();
-    steering.clear();
+    clear_vehicle_refresh_caches( *this );
 
-    speciality.clear();
-    floating.clear();
-    batteries.clear();
-    fuel_containers.clear();
-    turret_locations.clear();
-    mufflers.clear();
-    planters.clear();
-    accessories.clear();
-    cable_ports.clear();
-    control_req_parts.clear();
-
-    alternator_load = 0;
-    extra_drag = 0_W;
-    all_wheels_on_one_axis = true;
     int first_wheel_y_mount = INT_MAX;
-
     // Used to sort part list so it displays properly when examining
     struct sort_veh_part_vector {
         vehicle *veh;
@@ -420,19 +659,10 @@ void vehicle::refresh( const bool remove_fakes )
         }
     } svpv = { this };
 
-    mount_min.x() = 123;
-    mount_min.y() = 123;
-    mount_max.x() = -123;
-    mount_max.y() = -123;
-
     int railwheel_xmin = INT_MAX;
     int railwheel_ymin = INT_MAX;
     int railwheel_xmax = INT_MIN;
     int railwheel_ymax = INT_MIN;
-
-    has_enabled_smart_controller = false;
-    smart_controller_state = std::nullopt;
-
     bool refresh_done = false;
 
     // Main loop over all vehicle parts.
@@ -452,9 +682,9 @@ void vehicle::refresh( const bool remove_fakes )
         mount_max.y() = std::max( mount_max.y(), pt.y() );
 
         // This will keep the parts at point pt sorted
-        std::vector < int >::iterator vii = std::lower_bound( relative_parts[pt].begin(),
-            relative_parts[pt].end(),
-            static_cast < int >( p ), svpv );
+        std::vector<int>::iterator vii = std::lower_bound( relative_parts[pt].begin(),
+                                         relative_parts[pt].end(),
+                                         static_cast<int>( p ), svpv );
         relative_parts[pt].insert( vii, p );
 
         //If it doesn't leak or it's health is less than 50% then The hull has been breached and the air is leaking out
@@ -466,116 +696,9 @@ void vehicle::refresh( const bool remove_fakes )
         if( vp.part().is_unavailable() ) {
             continue;
         }
-        if( vpi.has_flag( VPFLAG_ALTERNATOR ) ) {
-            alternators.push_back( p );
-        }
-        if( vpi.has_flag( VPFLAG_ENGINE ) ) {
-            engines.push_back( p );
-        }
-        if( vpi.has_flag( VPFLAG_REACTOR ) ) {
-            reactors.push_back( p );
-        }
-        if( vpi.has_flag( VPFLAG_SOLAR_PANEL ) ) {
-            solar_panels.push_back( p );
-        }
-        if( vpi.has_flag( VPFLAG_ROTOR ) ) {
-            rotors.push_back( p );
-        }
-        if( vpi.has_flag( VPFLAG_BALLOON ) ) {
-            balloons.push_back( p );
-        }
-        if( vpi.has_flag( VPFLAG_PROPELLER ) ) {
-            propellers.push_back( p );
-        }
-
-        if( vp.part().is_battery() && !vp.part().has_flag( vp_flag::carried_flag ) ) {
-            batteries.push_back( p );
-        }
-        if( vp.part().is_fuel_store( false ) ) {
-            fuel_containers.push_back( p );
-        }
-        if( vp.part().is_turret() ) {
-            turret_locations.push_back( p );
-        }
-        if( vpi.has_flag( "WIND_TURBINE" ) ) {
-            wind_turbines.push_back( p );
-        }
-        if( vpi.has_flag( "WIND_POWERED" ) ) {
-            sails.push_back( p );
-        }
-        if( vpi.has_flag( "WATER_WHEEL" ) ) {
-            water_wheels.push_back( p );
-        }
-        if( vpi.has_flag( "FUNNEL" ) ) {
-            funnels.push_back( p );
-        }
-        if( vpi.has_flag( "UNMOUNT_ON_MOVE" ) || vpi.has_flag( VPFLAG_POWER_TRANSFER ) ) {
-            loose_parts.push_back( p );
-        }
-        if( !vpi.emissions.empty() || !vpi.exhaust.empty() ) {
-            emitters.push_back( p );
-        }
-        if( vpi.has_flag( VPFLAG_WHEEL ) ) {
-            wheelcache.push_back( p );
-        }
-        if( vpi.has_flag( "SMART_ENGINE_CONTROLLER" ) && vp.part().enabled ) {
-            has_enabled_smart_controller = true;
-        }
-        if( vpi.has_flag( VPFLAG_WHEEL ) && vpi.has_flag( VPFLAG_RAIL ) ) {
-            rail_wheelcache.push_back( p );
-            if( first_wheel_y_mount == INT_MAX ) {
-                first_wheel_y_mount = vp.part().mount.y();
-            }
-            if( first_wheel_y_mount != vp.part().mount.y() ) {
-                // vehicle have wheels on different axis
-                all_wheels_on_one_axis = false;
-            }
-
-            railwheel_xmin = std::min( railwheel_xmin, pt.x() );
-            railwheel_ymin = std::min( railwheel_ymin, pt.y() );
-            railwheel_xmax = std::max( railwheel_xmax, pt.x() );
-            railwheel_ymax = std::max( railwheel_ymax, pt.y() );
-        }
-        if( ( vpi.has_flag( "STEERABLE" ) && part_with_feature( pt, "STEERABLE", true ) != -1 ) ||
-            vpi.has_flag( "TRACKED" ) ) {
-            // TRACKED contributes to steering effectiveness but
-            //  (a) doesn't count as a steering axle for install difficulty
-            //  (b) still contributes to drag for the center of steering calculation
-            steering.push_back( p );
-        }
-        if( vpi.has_flag( "SECURITY" ) ) {
-            speciality.push_back( p );
-        }
-        if( vp.part().enabled && vpi.has_flag( "EXTRA_DRAG" ) ) {
-            extra_drag += vpi.power;
-        }
-        if( vpi.has_flag( "EXTRA_DRAG" ) && ( vpi.has_flag( "WIND_TURBINE" ) ||
-                                              vpi.has_flag( "WATER_WHEEL" ) ) ) {
-            extra_drag += vpi.power;
-        }
-        if( camera_on && vpi.has_flag( "CAMERA" ) ) {
-            vp.part().enabled = true;
-        } else if( !camera_on && vpi.has_flag( "CAMERA" ) ) {
-            vp.part().enabled = false;
-        }
-        if( vpi.has_flag( "TURRET" ) && !has_part( abs_part_pos( vp.part() ), "TURRET_CONTROLS" ) ) {
-            vp.part().enabled = false;
-        }
-        if( vpi.has_flag( "MUFFLER" ) ) {
-            mufflers.push_back( p );
-        }
-        if( vpi.has_flag( "PLANTER" ) ) {
-            planters.push_back( p );
-        }
-        if( vpi.has_flag( VPFLAG_ENABLED_DRAINS_EPOWER ) ) {
-            accessories.push_back( p );
-        }
-        if( vpi.has_flag( VPFLAG_CABLE_PORTS ) || vpi.has_flag( VPFLAG_APPLIANCE ) ) {
-            cable_ports.push_back( p );
-        }
-        if( vpi.has_control_req() ) {
-            control_req_parts.push_back( p );
-        }
+        index_available_vehicle_part( *this, vp, p, vpi, pt, first_wheel_y_mount,
+                                      railwheel_xmin, railwheel_ymin, railwheel_xmax,
+                                      railwheel_ymax );
     }
 
     rail_wheel_bounding_box.p1 = point_rel_ms( railwheel_xmin, railwheel_ymin );
@@ -590,92 +713,10 @@ void vehicle::refresh( const bool remove_fakes )
         rail_wheel_bounding_box.p2 = point_rel_ms::zero;
     }
 
-    const auto need_fake_part = [&]( const tripoint_rel_ms & real_mount, const std::string & flag ) {
-        int real = part_with_feature( real_mount, flag, false );
-        if( real >= 0 && real < part_count() ) {
-            return real;
-        }
-        return -1;
-    };
-    const auto add_fake_part = [&]( const tripoint_rel_ms & real_mount, const std::string & flag ) {
-        // to be eligible for a fake copy, you have to be an obstacle or protrusion
-        const int real_index = need_fake_part( real_mount, flag );
-        if( real_index < 0 ) {
-            return;
-        }
-        // find neighbor info for current mount
-        vpart_edge_info edge_info = ccb::domains::vehicles::topology::get_edge_info( *this,  real_mount );
-        // add fake mounts based on the edge info
-        if( edge_info.is_edge_mount() ) {
-            // get a copy of the real part and install it as an inactive fake part
-            vehicle_part &part_real = parts.at( real_index );
-            if( part_real.has_fake &&
-                static_cast < size_t >( part_real.fake_part_at ) < parts.size() ) {
-                relative_parts[ parts[ part_real.fake_part_at ].mount].push_back(
-                    part_real.fake_part_at );
-                return;
-            }
-            vehicle_part part_fake( parts.at( real_index ) );
-            part_real.has_fake = true;
-            part_fake.is_fake = true;
-            part_fake.fake_part_to = real_index;
-            part_fake.mount += edge_info.is_left_edge() ? point::north : point::south;
-            if( part_real.info().has_flag( "PROTRUSION" ) ) {
-                for( const int vp : parts_at_relative( part_real.mount_pos3(), true, true ) ) {
-                    if( parts.at( vp ).is_fake ) {
-                        part_fake.fake_protrusion_on = vp;
-                        break;
-                    }
-                }
-            }
-            int fake_index = parts.size();
-            part_real.fake_part_at = fake_index;
-            fake_parts.push_back( fake_index );
-            relative_parts[ part_fake.mount].push_back( fake_index );
-            edges.emplace( real_mount, edge_info );
-            parts.push_back( std::move( part_fake ) );
-        }
-    };
-    // re-install fake parts - this could be done in a separate function, but we want to
-    // guarantee that the fake parts were removed before being added
-    if( remove_fakes && !has_tag( "wreckage" ) && !is_appliance() ) {
-        // Calling add_fake_part can change that container, so iterate over a copy instead.
-        std::map<tripoint_rel_ms, std::vector<int>> copy_of_relative_parts;
-        for( const vpart_reference &vp : get_all_parts() ) {
-            copy_of_relative_parts[vp.part().mount_pos3()].push_back( vp.part_index() );
-        }
-        // add all the obstacles first
-        for( const std::pair <const tripoint_rel_ms, std::vector<int>> &rp : copy_of_relative_parts ) {
-            add_fake_part( rp.first, "OBSTACLE" );
-        }
-        // then add protrusions that hanging on top of fake obstacles.
-
-        std::vector < int > current_fakes = fake_parts; // copy, not a reference
-        for( const int fake_index : current_fakes ) {
-            add_fake_part( parts.at( fake_index ).mount_pos3(), "PROTRUSION" );
-        }
-
-        // add fake camera parts so vision isn't blocked by fake parts
-        for( const std::pair <const tripoint_rel_ms, std::vector<int>> &rp : copy_of_relative_parts ) {
-            add_fake_part( rp.first, "CAMERA" );
-        }
-        // add fake curtains so vision is correctly blocked
-        for( const std::pair <const tripoint_rel_ms, std::vector<int>> &rp : copy_of_relative_parts ) {
-            add_fake_part( rp.first, "CURTAIN" );
-        }
-    } else {
-        // Always repopulate fake parts in relative_parts cache since we cleared it.
-        for( const int fake_index : fake_parts ) {
-            if( parts[fake_index].removed ) {
-                continue;
-            }
-            point_rel_ms pt = parts[fake_index].mount;
-            relative_parts[pt].push_back( fake_index );
-        }
-    }
+    rebuild_vehicle_fake_parts( *this, remove_fakes );
 
     // NB: using the _old_ pivot point, don't recalc here, we only do that when moving!
-    ccb::domains::vehicles::topology::precalc_mounts( *this,  0, pivot_rotation[0], pivot_anchor[0] );
+    ccb::domains::vehicles::topology::precalc_mounts( *this, 0, pivot_rotation[0], pivot_anchor[0] );
     // update the fakes, and then repopulate the cache
     ccb::domains::vehicles::topology::update_active_fakes( *this );
     check_environmental_effects = true;

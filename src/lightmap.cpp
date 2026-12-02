@@ -532,43 +532,50 @@ void ccb::domains::maps::build_sunlight_cache( map &map_self,  int pzlev )
     }
 }
 
-void ccb::domains::maps::generate_lightmap( map &map_self,  const int zlev )
+namespace
 {
-    CATA_PROFILE_SCOPE();
-    level_cache &map_cache = map_self.get_cache( zlev );
-    if( !map_cache.lightmap_dirty ) {
+
+void apply_sunlight_tint( level_cache &map_cache, int zlev, const light_color_rgb &ddc )
+{
+    if( !ddc.is_colored() ) {
         return;
     }
-    map_cache.lightmap_dirty = false;
-    // Apparent visibility depends on the rebuilt lighting, even if sight is unchanged.
-    map_self.invalidate_visibility_cache();
-    map_cache.lightmap_generation = next_cache_generation();
+    const auto &lm = map_cache.lm;
+    const float outside_light = g->natural_light_level( 0 );
+    const float inside_light = ( zlev >= 0 && outside_light > LIGHT_SOURCE_BRIGHT )
+                               ? LIGHT_AMBIENT_DIM * 0.8f : LIGHT_AMBIENT_LOW;
+    auto &lcc = map_cache.light_color_cache;
+    bool wrote_any = false;
+    for( int x = 0; x < MAPSIZE_X; ++x ) {
+        for( int y = 0; y < MAPSIZE_Y; ++y ) {
+            const float sun = lm[x][y].max() - inside_light;
+            if( sun > 0.5f ) {
+                const light_color_rgb contrib = ddc * sun;
+                auto &cc = lcc[x][y];
+                cc.r = std::max( cc.r, contrib.r );
+                cc.g = std::max( cc.g, contrib.g );
+                cc.b = std::max( cc.b, contrib.b );
+                wrote_any = true;
+            }
+        }
+    }
+    if( wrote_any ) {
+        map_cache.has_colored_lights = true;
+    }
+}
 
+void collect_submap_light_sources( map &map_self, level_cache &map_cache, int zlev,
+                                   float natural_light, const light_color_rgb &ddc,
+                                   std::vector<std::pair<tripoint_bub_ms, float>> &lm_override )
+{
     auto &lm = map_cache.lm;
-    auto &sm = map_cache.sm;
     auto &outside_cache = map_cache.outside_cache;
-    auto &prev_floor_cache = map_self.get_cache( clamp( zlev + 1, -OVERMAP_DEPTH, OVERMAP_DEPTH ) ).floor_cache;
-    bool top_floor = zlev == OVERMAP_DEPTH;
-    lm.fill( four_quadrants{} );
-    sm.fill( 0 );
-    map_cache.light_color_cache.fill( light_color_rgb{} );
-    map_cache.has_colored_lights = false;
-
-    /* Bulk light sources wastefully cast rays into neighbors; a burning hospital can produce
-         significant slowdown, so for stuff like fire and lava:
-     * Step 1: Store the position and luminance in buffer via add_light_source, for efficient
-         checking of neighbors. Color rides the same buffer additively.
-     * Step 2: After everything else, iterate buffer and apply_light_source only in non-redundant
-         directions, propagating both scalar light and color in the same octant decisions.
-     * Step 3: ????
-     * Step 4: Profit!
-     */
-    auto &light_source_buffer = map_cache.light_source_buffer;
-    light_source_buffer.fill( level_cache::buffered_light_source{} );
-
-    constexpr std::array<int, 4> dir_x = { {  0, -1, 1, 0 } };    //    [0]
-    constexpr std::array<int, 4> dir_y = { { -1,  0, 0, 1 } };    // [1][X][2]
-    constexpr std::array<int, 4> dir_d = { { 90, 0, 180, 270 } }; //    [3]
+    auto &prev_floor_cache = map_self.get_cache( clamp( zlev + 1, -OVERMAP_DEPTH,
+                             OVERMAP_DEPTH ) ).floor_cache;
+    const bool top_floor = zlev == OVERMAP_DEPTH;
+    constexpr std::array<int, 4> dir_x = { { 0, -1, 1, 0 } };
+    constexpr std::array<int, 4> dir_y = { { -1, 0, 0, 1 } };
+    constexpr std::array<int, 4> dir_d = { { 90, 0, 180, 270 } };
     constexpr std::array<std::array<quadrant, 2>, 4> dir_quadrants = { {
             {{ quadrant::NE, quadrant::NW }},
             {{ quadrant::SW, quadrant::NW }},
@@ -577,53 +584,6 @@ void ccb::domains::maps::generate_lightmap( map &map_self,  const int zlev )
         }
     };
 
-    const float natural_light = g->natural_light_level( zlev );
-
-    ccb::domains::maps::build_sunlight_cache( map_self,  zlev );
-
-    // Dawn/dusk tint: color sunlit tiles during twilight. At this point lm
-    // contains only sunlight (no artificial sources yet), so any excess over
-    // the indoor baseline is sunlight that reached the tile.
-    // Weather tint: sunlight can be tinted by active weather, respecting dawn/dusk
-    const light_color_rgb twilight_tint =
-        dawn_dusk_color_for_lightmap( g->get_dimension_prefix() );
-    const light_color_rgb weather_tint = cached_weather_color();
-    const light_color_rgb ddc = {
-        std::max( twilight_tint.r, weather_tint.r ),
-        std::max( twilight_tint.g, weather_tint.g ),
-        std::max( twilight_tint.b, weather_tint.b )
-    };
-    if( ddc.is_colored() ) {
-        const float outside_light = g->natural_light_level( 0 );
-        const float inside_light = ( zlev >= 0 && outside_light > LIGHT_SOURCE_BRIGHT )
-                                   ? LIGHT_AMBIENT_DIM * 0.8f : LIGHT_AMBIENT_LOW;
-        auto &lcc = map_cache.light_color_cache;
-        bool wrote_any = false;
-        for( int x = 0; x < MAPSIZE_X; ++x ) {
-            for( int y = 0; y < MAPSIZE_Y; ++y ) {
-                const float sun = lm[x][y].max() - inside_light;
-                if( sun > 0.5f ) {
-                    const light_color_rgb contrib = ddc * sun;
-                    auto &cc = lcc[x][y];
-                    cc.r = std::max( cc.r, contrib.r );
-                    cc.g = std::max( cc.g, contrib.g );
-                    cc.b = std::max( cc.b, contrib.b );
-                    wrote_any = true;
-                }
-            }
-        }
-        if( wrote_any ) {
-            map_cache.has_colored_lights = true;
-        }
-    }
-
-    ccb::domains::maps::apply_character_light( map_self,  get_player_character() );
-    for( npc &guy : g->all_npcs() ) {
-        ccb::domains::maps::apply_character_light( map_self,  guy );
-    }
-
-    std::vector<std::pair<tripoint_bub_ms, float>> lm_override;
-    // Traverse the submaps in order
     for( int smx = 0; smx < map_self.getmapsize(); ++smx ) {
         for( int smy = 0; smy < map_self.getmapsize(); ++smy ) {
             const submap *cur_submap = map_self.get_submap_at_grid( tripoint_rel_sm{ smx, smy, zlev } );
@@ -631,25 +591,22 @@ void ccb::domains::maps::generate_lightmap( map &map_self,  const int zlev )
                 debugmsg( "Tried to generate lightmap at (%d,%d,%d) but the submap is not loaded", smx, smy, zlev );
                 continue;
             }
-
             for( int sx = 0; sx < SEEX; ++sx ) {
                 for( int sy = 0; sy < SEEY; ++sy ) {
                     const point_bub_ms p2( sx + smx * SEEX, sy + smy * SEEY );
                     const tripoint_bub_ms p( p2, zlev );
                     // Project light into any openings into buildings.
                     if( !outside_cache[p.x()][p.y()] || ( !top_floor && prev_floor_cache[p.x()][p.y()] ) ) {
-                        // Apply light sources for external/internal divide
                         for( int i = 0; i < 4; ++i ) {
                             point_bub_ms neighbour = p.xy() + point( dir_x[i], dir_y[i] );
                             if( lightmap_boundaries.contains( neighbour )
                                 && outside_cache[neighbour.x()][neighbour.y()] &&
-                                ( top_floor || !prev_floor_cache[neighbour.x()][neighbour.y()] )
-                              ) {
+                                ( top_floor || !prev_floor_cache[neighbour.x()][neighbour.y()] ) ) {
                                 const float source_light =
                                     std::min( natural_light, lm[neighbour.x()][neighbour.y()].max() );
-                                if( ccb::domains::maps::light_transparency( map_self,  p ) > LIGHT_TRANSPARENCY_SOLID ) {
+                                if( ccb::domains::maps::light_transparency( map_self, p ) > LIGHT_TRANSPARENCY_SOLID ) {
                                     update_light_quadrants( lm[p.x()][p.y()], source_light, quadrant::default_ );
-                                    ccb::domains::maps::apply_directional_light( map_self,  p, dir_d[i], source_light, ddc );
+                                    ccb::domains::maps::apply_directional_light( map_self, p, dir_d[i], source_light, ddc );
                                 } else {
                                     update_light_quadrants( lm[p.x()][p.y()], source_light, dir_quadrants[i][0] );
                                     update_light_quadrants( lm[p.x()][p.y()], source_light, dir_quadrants[i][1] );
@@ -666,23 +623,22 @@ void ccb::domains::maps::generate_lightmap( map &map_self,  const int zlev )
                     }
 
                     if( cur_submap->get_lum( { sx, sy } ) ) {
-                        ccb::domains::maps::add_light_from_items( map_self,  p, map_self.i_at( p ) );
+                        ccb::domains::maps::add_light_from_items( map_self, p, map_self.i_at( p ) );
                     }
-
                     const ter_id &terrain = cur_submap->get_ter( { sx, sy } );
                     if( terrain->light_emitted > 0 ) {
-                        ccb::domains::maps::add_light_source( map_self,  p, terrain->light_emitted, terrain->light_color );
+                        ccb::domains::maps::add_light_source( map_self, p, terrain->light_emitted, terrain->light_color );
                     }
-                    const furn_id &furniture = cur_submap->get_furn( {sx, sy } );
+                    const furn_id &furniture = cur_submap->get_furn( { sx, sy } );
                     if( furniture->light_emitted > 0 ) {
-                        ccb::domains::maps::add_light_source( map_self,  p, furniture->light_emitted, furniture->light_color );
+                        ccb::domains::maps::add_light_source( map_self, p, furniture->light_emitted,
+                                                              furniture->light_color );
                     }
-
                     for( const auto &fld : cur_submap->get_field( { sx, sy } ) ) {
                         const field_entry *cur = &fld.second;
                         const field_intensity_level &fil = cur->get_intensity_level();
                         if( fil.light_emitted > 0 ) {
-                            ccb::domains::maps::add_light_source( map_self,  p, fil.light_emitted, fil.light_color );
+                            ccb::domains::maps::add_light_source( map_self, p, fil.light_emitted, fil.light_color );
                         }
                         if( fil.local_light_override >= 0.0f ) {
                             lm_override.emplace_back( p, fil.local_light_override );
@@ -692,7 +648,10 @@ void ccb::domains::maps::generate_lightmap( map &map_self,  const int zlev )
             }
         }
     }
+}
 
+void apply_monster_and_mp_lights( map &map_self )
+{
     for( monster &critter : g->all_monsters() ) {
         if( critter.is_hallucination() ) {
             continue;
@@ -700,37 +659,33 @@ void ccb::domains::maps::generate_lightmap( map &map_self,  const int zlev )
         const tripoint_bub_ms mp = critter.pos_bub();
         if( map_self.inbounds( mp ) ) {
             if( critter.has_effect( effect_onfire ) ) {
-                ccb::domains::maps::apply_light_source( map_self,  mp, 8 );
+                ccb::domains::maps::apply_light_source( map_self, mp, 8 );
             }
-            // TODO: [lightmap] Attach natural light brightness to creatures
-            // TODO: [lightmap] Allow creatures to have light attacks (i.e.: eyebot)
-            // TODO: [lightmap] Allow creatures to have facing and arc lights
             float critter_luminance = critter.calculate_by_enchantment( critter.type->luminance,
                                       enchant_vals::mod::LUMINATION, true );
             if( critter_luminance > 0 ) {
-                ccb::domains::maps::apply_light_source( map_self,  mp, critter_luminance );
+                ccb::domains::maps::apply_light_source( map_self, mp, critter_luminance );
             }
         }
     }
 
     for( const cata_mp::player_light &light : cata_mp::player_lights() ) {
-        ccb::domains::maps::apply_light_source( map_self,  light.position, light.luminance );
+        ccb::domains::maps::apply_light_source( map_self, light.position, light.luminance );
     }
+}
 
-    // Apply any vehicle light sources
+void apply_vehicle_light_sources( map &map_self )
+{
     VehicleList vehs = map_self.get_vehicles();
     for( wrapped_vehicle &vv : vehs ) {
         vehicle *v = vv.v;
-
-        auto lights = ccb::domains::vehicles::power_grid::lights( *(v) );
-
+        auto lights = ccb::domains::vehicles::power_grid::lights( *( v ) );
         float veh_luminance = 0.0f;
         float iteration = 1.0f;
 
         for( const vehicle_part *pt : lights ) {
             const vpart_info &vp = pt->info();
-            if( vp.has_flag( VPFLAG_CONE_LIGHT ) ||
-                vp.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ) {
+            if( vp.has_flag( VPFLAG_CONE_LIGHT ) || vp.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ) {
                 veh_luminance += vp.bonus / iteration;
                 iteration = iteration * 1.1f;
             }
@@ -739,25 +694,22 @@ void ccb::domains::maps::generate_lightmap( map &map_self,  const int zlev )
         for( const vehicle_part *pt : lights ) {
             const vpart_info &vp = pt->info();
             tripoint_bub_ms src = v->bub_part_pos( map_self, *pt );
-
             if( !map_self.inbounds( src ) ) {
                 continue;
             }
 
             if( vp.has_flag( VPFLAG_CONE_LIGHT ) ) {
                 if( veh_luminance > lit_level::LIT ) {
-                    ccb::domains::maps::add_light_source( map_self,  src, M_SQRT2, vp.light_color ); // Add a little surrounding light
-                    ccb::domains::maps::apply_light_arc( map_self,  src, v->face.dir() + pt->direction, veh_luminance,
-                                     45_degrees, vp.light_color );
+                    ccb::domains::maps::add_light_source( map_self, src, M_SQRT2, vp.light_color );
+                    ccb::domains::maps::apply_light_arc( map_self, src, v->face.dir() + pt->direction, veh_luminance,
+                                                         45_degrees, vp.light_color );
                 }
-
             } else if( vp.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ) {
                 if( veh_luminance > lit_level::LIT ) {
-                    ccb::domains::maps::add_light_source( map_self,  src, M_SQRT2, vp.light_color ); // Add a little surrounding light
-                    ccb::domains::maps::apply_light_arc( map_self,  src, v->face.dir() + pt->direction, veh_luminance,
-                                     90_degrees, vp.light_color );
+                    ccb::domains::maps::add_light_source( map_self, src, M_SQRT2, vp.light_color );
+                    ccb::domains::maps::apply_light_arc( map_self, src, v->face.dir() + pt->direction, veh_luminance,
+                                                         90_degrees, vp.light_color );
                 }
-
             } else if( vp.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
                 if( vp.has_flag( VPFLAG_WALL_MOUNTED ) ) {
                     tileray tdir( v->face.dir() + pt->direction );
@@ -765,26 +717,23 @@ void ccb::domains::maps::generate_lightmap( map &map_self,  const int zlev )
                     tripoint_bub_ms offset = src;
                     offset.x() = src.x() + tdir.dx();
                     offset.y() = src.y() + tdir.dy();
-                    ccb::domains::maps::add_light_source( map_self,  offset, M_SQRT2, vp.light_color ); // Add a little surrounding light
-                    ccb::domains::maps::apply_light_arc( map_self,  offset, v->face.dir() + pt->direction, vp.bonus, 180_degrees,
-                                     vp.light_color );
+                    ccb::domains::maps::add_light_source( map_self, offset, M_SQRT2, vp.light_color );
+                    ccb::domains::maps::apply_light_arc( map_self, offset, v->face.dir() + pt->direction, vp.bonus,
+                                                         180_degrees, vp.light_color );
                 } else {
-                    ccb::domains::maps::add_light_source( map_self,  src, M_SQRT2, vp.light_color ); // Add a little surrounding light
-                    ccb::domains::maps::apply_light_arc( map_self,  src, v->face.dir() + pt->direction, vp.bonus, 180_degrees,
-                                     vp.light_color );
+                    ccb::domains::maps::add_light_source( map_self, src, M_SQRT2, vp.light_color );
+                    ccb::domains::maps::apply_light_arc( map_self, src, v->face.dir() + pt->direction, vp.bonus,
+                                                         180_degrees, vp.light_color );
                 }
-
             } else if( vp.has_flag( VPFLAG_CIRCLE_LIGHT ) ) {
                 const bool odd_turn = calendar::once_every( 2_turns );
                 if( ( odd_turn && vp.has_flag( VPFLAG_ODDTURN ) ) ||
                     ( !odd_turn && vp.has_flag( VPFLAG_EVENTURN ) ) ||
                     ( !( vp.has_flag( VPFLAG_EVENTURN ) || vp.has_flag( VPFLAG_ODDTURN ) ) ) ) {
-
-                    ccb::domains::maps::add_light_source( map_self,  src, vp.bonus, vp.light_color );
+                    ccb::domains::maps::add_light_source( map_self, src, vp.bonus, vp.light_color );
                 }
-
             } else {
-                ccb::domains::maps::add_light_source( map_self,  src, vp.bonus, vp.light_color );
+                ccb::domains::maps::add_light_source( map_self, src, vp.bonus, vp.light_color );
             }
         }
 
@@ -793,20 +742,98 @@ void ccb::domains::maps::generate_lightmap( map &map_self,  const int zlev )
             if( !map_self.inbounds( pos ) || vpr.info().has_flag( "COVERED" ) ) {
                 continue;
             }
-            ccb::domains::maps::add_light_from_items( map_self,  pos, vpr.items() );
+            ccb::domains::maps::add_light_from_items( map_self, pos, vpr.items() );
         }
     }
+}
 
-    /* Now that we have position and intensity of all bulk light sources, apply_ them
-      This may seem like extra work, but take a 12x12 raging inferno:
-        unbuffered: (12^2)*(160*4) = apply_light_ray x 92160
-        buffered:   (12*4)*(160)   = apply_light_ray x 7680
-    */
+void blur_light_color_cache( level_cache &map_cache )
+{
+    if( !map_cache.has_colored_lights ) {
+        return;
+    }
+    auto &light_color_cache = map_cache.light_color_cache;
+    static auto blur_buf =
+        std::make_unique<cata::mdarray<light_color_rgb, point_bub_ms>>();
+    blur_buf->fill( light_color_rgb{} );
+    for( int x = 1; x < MAPSIZE_X - 1; ++x ) {
+        for( int y = 1; y < MAPSIZE_Y - 1; ++y ) {
+            if( !light_color_cache[x][y].is_colored() ) {
+                continue;
+            }
+            light_color_rgb sum{};
+            int count = 0;
+            for( int dx = -1; dx <= 1; ++dx ) {
+                for( int dy = -1; dy <= 1; ++dy ) {
+                    sum += light_color_cache[x + dx][y + dy];
+                    ++count;
+                }
+            }
+            ( *blur_buf )[x][y] = sum * ( 1.0f / count );
+        }
+    }
+    for( int x = 1; x < MAPSIZE_X - 1; ++x ) {
+        for( int y = 1; y < MAPSIZE_Y - 1; ++y ) {
+            if( ( *blur_buf )[x][y].is_colored() ) {
+                light_color_cache[x][y] = ( *blur_buf )[x][y];
+            }
+        }
+    }
+}
+
+} // namespace
+
+void ccb::domains::maps::generate_lightmap( map &map_self, const int zlev )
+{
+    CATA_PROFILE_SCOPE();
+    level_cache &map_cache = map_self.get_cache( zlev );
+    if( !map_cache.lightmap_dirty ) {
+        return;
+    }
+    map_cache.lightmap_dirty = false;
+    // Apparent visibility depends on the rebuilt lighting, even if sight is unchanged.
+    map_self.invalidate_visibility_cache();
+    map_cache.lightmap_generation = next_cache_generation();
+
+    auto &lm = map_cache.lm;
+    auto &sm = map_cache.sm;
+    lm.fill( four_quadrants{} );
+    sm.fill( 0 );
+    map_cache.light_color_cache.fill( light_color_rgb{} );
+    map_cache.has_colored_lights = false;
+
+    auto &light_source_buffer = map_cache.light_source_buffer;
+    light_source_buffer.fill( level_cache::buffered_light_source{} );
+
+    const float natural_light = g->natural_light_level( zlev );
+    ccb::domains::maps::build_sunlight_cache( map_self, zlev );
+
+    // Dawn/dusk & weather tint on sunlit tiles before artificial sources are applied.
+    const light_color_rgb twilight_tint =
+        dawn_dusk_color_for_lightmap( g->get_dimension_prefix() );
+    const light_color_rgb weather_tint = cached_weather_color();
+    const light_color_rgb ddc = {
+        std::max( twilight_tint.r, weather_tint.r ),
+        std::max( twilight_tint.g, weather_tint.g ),
+        std::max( twilight_tint.b, weather_tint.b )
+    };
+    apply_sunlight_tint( map_cache, zlev, ddc );
+
+    ccb::domains::maps::apply_character_light( map_self, get_player_character() );
+    for( npc &guy : g->all_npcs() ) {
+        ccb::domains::maps::apply_character_light( map_self, guy );
+    }
+
+    std::vector<std::pair<tripoint_bub_ms, float>> lm_override;
+    collect_submap_light_sources( map_self, map_cache, zlev, natural_light, ddc, lm_override );
+    apply_monster_and_mp_lights( map_self );
+    apply_vehicle_light_sources( map_self );
+
     const tripoint_bub_ms cache_start( 0, 0, zlev );
     const tripoint_bub_ms cache_end( LIGHTMAP_CACHE_X, LIGHTMAP_CACHE_Y, zlev );
     for( const tripoint_bub_ms &p : map_self.points_in_rectangle( cache_start, cache_end ) ) {
         if( light_source_buffer[p.x()][p.y()].luminance > 0.0 ) {
-            ccb::domains::maps::apply_light_source( map_self,  p, light_source_buffer[p.x()][p.y()].luminance );
+            ccb::domains::maps::apply_light_source( map_self, p, light_source_buffer[p.x()][p.y()].luminance );
         }
     }
 
@@ -815,37 +842,7 @@ void ccb::domains::maps::generate_lightmap( map &map_self,  const int zlev )
     }
 
     // 3x3 box blur on the color cache softens residual octant boundary seams.
-    // Even with per-channel max in the color write, attenuation differences
-    // between adjacent octants can leave visible intensity steps.
-    if( map_cache.has_colored_lights ) {
-        auto &light_color_cache = map_cache.light_color_cache;
-        static auto blur_buf =
-            std::make_unique<cata::mdarray<light_color_rgb, point_bub_ms>>();
-        blur_buf->fill( light_color_rgb{} );
-        for( int x = 1; x < MAPSIZE_X - 1; ++x ) {
-            for( int y = 1; y < MAPSIZE_Y - 1; ++y ) {
-                if( !light_color_cache[x][y].is_colored() ) {
-                    continue;
-                }
-                light_color_rgb sum{};
-                int count = 0;
-                for( int dx = -1; dx <= 1; ++dx ) {
-                    for( int dy = -1; dy <= 1; ++dy ) {
-                        sum += light_color_cache[x + dx][y + dy];
-                        ++count;
-                    }
-                }
-                ( *blur_buf )[x][y] = sum * ( 1.0f / count );
-            }
-        }
-        for( int x = 1; x < MAPSIZE_X - 1; ++x ) {
-            for( int y = 1; y < MAPSIZE_Y - 1; ++y ) {
-                if( ( *blur_buf )[x][y].is_colored() ) {
-                    light_color_cache[x][y] = ( *blur_buf )[x][y];
-                }
-            }
-        }
-    }
+    blur_light_color_cache( map_cache );
 }
 
 void ccb::domains::maps::add_light_source( map &map_self,  const tripoint_bub_ms &p, float luminance,
@@ -1387,8 +1384,127 @@ castLightAll<fragment_cloud, fragment_cloud, shrapnel_calc, shrapnel_check,
  * @param origin the starting location
  * @param target_z Z-level to draw light map on
  */
-void ccb::domains::maps::build_seen_cache( map &map_self,  const tripoint_bub_ms &origin, const int target_z, int extension_range,
-                            bool cumulative, bool camera, int penalty )
+namespace
+{
+
+void cast_vision_to_seen_caches( map &map_self, array_of_grids_of<float> &seen_caches,
+                                 const array_of_grids_of<const float> &transparency_caches,
+                                 const array_of_grids_of<const bool> &floor_caches,
+                                 const tripoint_bub_ms &origin, int penalty,
+                                 vertical_direction directions_to_cast )
+{
+    CATA_PROFILE_SCOPE_NAMED( "vision.total" );
+    bool prepared = false;
+    const int workers = get_option<int>( "VISION_PREPARATION_WORKERS" );
+    if( workers > 0 && vision_preparation::should_prepare(
+            MAX_VIEW_DISTANCE - penalty, map_self.cache_state().vision_horizontal_cost_ms_,
+            static_cast<unsigned>( workers ), !cata_mp::is_session_active() ) ) {
+        try {
+            if( !map_self.cache_state().vision_preparation_ ) {
+                map_self.cache_state().vision_preparation_ = std::make_unique<vision_preparation::frame>( workers );
+            }
+            auto request = map_self.cache_state().vision_preparation_->try_acquire( MAX_VIEW_DISTANCE - penalty );
+            if( request ) {
+                {
+                    CATA_PROFILE_SCOPE_NAMED( "vision.capture" );
+                    auto &values = map_self.cache_state().vision_preparation_->capture();
+                    values.origin = origin;
+                    values.offset_distance = penalty;
+                    values.numerator = 1.0f;
+                    values.direction = directions_to_cast;
+                    values.trig_distance = trigdist;
+                    for( int z = 0; z < OVERMAP_LAYERS; ++z ) {
+                        values.transparency[z] = *transparency_caches[z];
+                        values.floors[z] = *floor_caches[z];
+                    }
+                }
+                if( map_self.cache_state().vision_preparation_->prepare() &&
+                    map_self.cache_state().vision_preparation_->apply( seen_caches, request ) ) {
+                    prepared = true;
+                    map_self.cache_state().vision_horizontal_cost_ms_ =
+                        map_self.cache_state().vision_preparation_->horizontal_cost_ms();
+                }
+            }
+        } catch( const std::bad_alloc & ) {
+            // No result has been applied; retain the normal serial path.
+        }
+    }
+    if( prepared ) {
+        // Vertical casting remains on the owner; its original exception
+        // semantics are not hidden by the parallel allocation fallback.
+        vision_preparation::cast_vertical( seen_caches, transparency_caches, floor_caches,
+                                           origin, penalty, 1.0f, directions_to_cast, trigdist );
+    } else {
+        cast_zlight<float, sight_calc, sight_check, accumulate_transparency>(
+            seen_caches, transparency_caches, floor_caches, origin, penalty, 1.0,
+            directions_to_cast, workers > 0 ? &map_self.cache_state().vision_horizontal_cost_ms_ : nullptr );
+    }
+}
+
+void apply_vehicle_mirrors_to_seen_cache( map &map_self, const tripoint_bub_ms &origin,
+        int extension_range, int penalty, cata::mdarray<float, point_bub_ms> &out_cache,
+        cata::mdarray<float, point_bub_ms> &camera_cache,
+        const cata::mdarray<float, point_bub_ms> &transparency_cache )
+{
+    const optional_vpart_position vp = map_self.veh_at( origin );
+    if( !vp ) {
+        return;
+    }
+    vehicle *const veh = &vp->vehicle();
+
+    // We're inside a vehicle. Do mirror calculations.
+    std::vector<int> mirrors;
+    int cam_control = -1;
+    for( const vpart_reference &vpr : veh->get_all_parts_with_fakes() ) {
+        if( vpr.part().removed || vpr.part().is_broken() ||
+            !vpr.info().has_flag( VPFLAG_EXTENDS_VISION ) ) {
+            continue;
+        }
+        const tripoint_bub_ms mirror_pos = vpr.pos_bub( map_self );
+        if( rl_dist( origin, mirror_pos ) > extension_range ) {
+            continue;
+        }
+        if( !vpr.info().has_flag( "CAMERA" ) &&
+            out_cache[mirror_pos.x()][mirror_pos.y()] < LIGHT_TRANSPARENCY_SOLID + 0.1 ) {
+            continue;
+        } else if( !vpr.info().has_flag( "CAMERA_CONTROL" ) ) {
+            mirrors.emplace_back( static_cast<int>( vpr.part_index() ) );
+        } else {
+            if( square_dist( origin, mirror_pos ) <= 1 && veh->camera_on ) {
+                cam_control = static_cast<int>( vpr.part_index() );
+            }
+        }
+    }
+
+    for( const int mirror : mirrors ) {
+        const vehicle_part &vp_mirror = veh->part( mirror );
+        const vpart_info &vpi_mirror = vp_mirror.info();
+        const bool is_camera = vpi_mirror.has_flag( "CAMERA" );
+        if( is_camera && cam_control < 0 ) {
+            continue; // Player not at camera control, so cameras don't work
+        }
+
+        const tripoint_bub_ms mirror_pos = veh->bub_part_pos( map_self, vp_mirror );
+        int offsetDistance;
+        cata::mdarray<float, point_bub_ms> *mocache = &out_cache;
+        if( !is_camera ) {
+            offsetDistance = penalty + rl_dist( origin, mirror_pos );
+        } else {
+            offsetDistance = MAX_VIEW_DISTANCE - vpi_mirror.bonus * vp_mirror.hp() / vpi_mirror.durability;
+            mocache = &camera_cache;
+            ( *mocache )[mirror_pos.x()][mirror_pos.y()] = LIGHT_TRANSPARENCY_OPEN_AIR;
+        }
+
+        castLightAll<float, float, sight_calc, sight_check, update_light, accumulate_transparency>(
+            *mocache, transparency_cache, mirror_pos.xy(), offsetDistance );
+    }
+    map_self.cache_state().seen_cache_generation = next_cache_generation();
+}
+
+} // namespace
+
+void ccb::domains::maps::build_seen_cache( map &map_self, const tripoint_bub_ms &origin,
+        const int target_z, int extension_range, bool cumulative, bool camera, int penalty )
 {
     // Notify consumers of both direct sight and camera coverage changes.
     map_self.invalidate_visibility_cache();
@@ -1429,122 +1545,14 @@ void ccb::domains::maps::build_seen_cache( map &map_self,  const tripoint_bub_ms
         ( *seen_caches[ target_z + OVERMAP_DEPTH ] )[origin.x()][origin.y()] = VISIBILITY_FULL;
     }
 
-    {
-        CATA_PROFILE_SCOPE_NAMED( "vision.total" );
-        bool prepared = false;
-        const int workers = get_option<int>( "VISION_PREPARATION_WORKERS" );
-        if( workers > 0 && vision_preparation::should_prepare(
-                MAX_VIEW_DISTANCE - penalty, map_self.cache_state().vision_horizontal_cost_ms_, static_cast<unsigned>( workers ),
-                !cata_mp::is_session_active() ) ) {
-            try {
-                if( !map_self.cache_state().vision_preparation_ ) {
-                    map_self.cache_state().vision_preparation_ = std::make_unique<vision_preparation::frame>( workers );
-                }
-                auto request = map_self.cache_state().vision_preparation_->try_acquire( MAX_VIEW_DISTANCE - penalty );
-                if( request ) {
-                    {
-                        CATA_PROFILE_SCOPE_NAMED( "vision.capture" );
-                        auto &values = map_self.cache_state().vision_preparation_->capture();
-                        values.origin = origin;
-                        values.offset_distance = penalty;
-                        values.numerator = 1.0f;
-                        values.direction = directions_to_cast;
-                        values.trig_distance = trigdist;
-                        for( int z = 0; z < OVERMAP_LAYERS; ++z ) {
-                            values.transparency[z] = *transparency_caches[z];
-                            values.floors[z] = *floor_caches[z];
-                        }
-                    }
-                    if( map_self.cache_state().vision_preparation_->prepare() && map_self.cache_state().vision_preparation_->apply( seen_caches, request ) ) {
-                        prepared = true;
-                        map_self.cache_state().vision_horizontal_cost_ms_ = map_self.cache_state().vision_preparation_->horizontal_cost_ms();
-                    }
-                }
-            } catch( const std::bad_alloc & ) {
-                // No result has been applied; retain the normal serial path.
-            }
-        }
-        if( prepared ) {
-            // Vertical casting remains on the owner; its original exception
-            // semantics are not hidden by the parallel allocation fallback.
-            vision_preparation::cast_vertical( seen_caches, transparency_caches, floor_caches,
-                                               origin, penalty, 1.0f, directions_to_cast, trigdist );
-        } else {
-            cast_zlight<float, sight_calc, sight_check, accumulate_transparency>(
-                seen_caches, transparency_caches, floor_caches, origin, penalty, 1.0,
-                directions_to_cast, workers > 0 ? &map_self.cache_state().vision_horizontal_cost_ms_ : nullptr );
-        }
-    }
-    ccb::domains::maps::seen_cache_process_ledges( map_self,  seen_caches, floor_caches, std::nullopt );
-    // set here too: the early return below skips the final set after the
-    // mirror pass
+    cast_vision_to_seen_caches( map_self, seen_caches, transparency_caches, floor_caches,
+                                origin, penalty, directions_to_cast );
+    ccb::domains::maps::seen_cache_process_ledges( map_self, seen_caches, floor_caches, std::nullopt );
+    // set here too: the early return inside mirror pass skips the final set
     map_self.cache_state().seen_cache_generation = next_cache_generation();
 
-    const optional_vpart_position vp = map_self.veh_at( origin );
-    if( !vp ) {
-        return;
-    }
-    vehicle *const veh = &vp->vehicle();
-
-    // We're inside a vehicle. Do mirror calculations.
-    std::vector<int> mirrors;
-    // Do all the sight checks first to prevent fake multiple reflection
-    // from happening due to mirrors becoming visible due to processing order.
-    // Cameras are also handled here, so that we only need to get through all vehicle parts once
-    int cam_control = -1;
-    for( const vpart_reference &vp : veh->get_all_parts_with_fakes() ) {
-        if( vp.part().removed || vp.part().is_broken() || !vp.info().has_flag( VPFLAG_EXTENDS_VISION ) ) {
-            continue;
-        }
-        const tripoint_bub_ms mirror_pos = vp.pos_bub( map_self );
-        if( rl_dist( origin, vp.pos_bub( map_self ) ) > extension_range ) {
-            continue;
-        }
-        // We can utilize the current state of the seen cache to determine
-        // if the player can see the mirror from their position.
-        if( !vp.info().has_flag( "CAMERA" ) &&
-            out_cache[mirror_pos.x()][mirror_pos.y()] < LIGHT_TRANSPARENCY_SOLID + 0.1 ) {
-            continue;
-        } else if( !vp.info().has_flag( "CAMERA_CONTROL" ) ) {
-            mirrors.emplace_back( static_cast<int>( vp.part_index() ) );
-        } else {
-            if( square_dist( origin, mirror_pos ) <= 1 && veh->camera_on ) {
-                cam_control = static_cast<int>( vp.part_index() );
-            }
-        }
-    }
-
-    for( const int mirror : mirrors ) {
-        const vehicle_part &vp_mirror = veh->part( mirror );
-        const vpart_info &vpi_mirror = vp_mirror.info();
-        const bool is_camera = vpi_mirror.has_flag( "CAMERA" );
-        if( is_camera && cam_control < 0 ) {
-            continue; // Player not at camera control, so cameras don't work
-        }
-
-        const tripoint_bub_ms mirror_pos = veh->bub_part_pos( map_self, vp_mirror );
-
-        // Determine how far the light has already traveled so mirrors
-        // don't cheat the light distance falloff.
-        int offsetDistance;
-        mdarray *mocache = &out_cache;
-        if( !is_camera ) {
-            offsetDistance = penalty + rl_dist( origin, mirror_pos );
-        } else {
-            offsetDistance = MAX_VIEW_DISTANCE - vpi_mirror.bonus * vp_mirror.hp() / vpi_mirror.durability;
-            mocache = &camera_cache;
-            ( *mocache )[mirror_pos.x()][mirror_pos.y()] = LIGHT_TRANSPARENCY_OPEN_AIR;
-        }
-
-        // TODO: Factor in the mirror facing and only cast in the
-        // directions the player's line of sight reflects to.
-        //
-        // The naive solution of making the mirrors act like a second player
-        // at an offset appears to give reasonable results though.
-        castLightAll<float, float, sight_calc, sight_check, update_light, accumulate_transparency>(
-            *mocache, transparency_cache, mirror_pos.xy(), offsetDistance );
-    }
-    map_self.cache_state().seen_cache_generation = next_cache_generation();
+    apply_vehicle_mirrors_to_seen_cache( map_self, origin, extension_range, penalty,
+                                         out_cache, camera_cache, transparency_cache );
 }
 
 void ccb::domains::maps::seen_cache_process_ledges( const map &map_self,  array_of_grids_of<float> &seen_caches,

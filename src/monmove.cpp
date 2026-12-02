@@ -949,13 +949,13 @@ bool monster::die_if_drowning( const tripoint_bub_ms &at_pos, const int chance )
 // 3) Scent-based tracking
 // 4) Sound-based tracking
 static bool resolve_monster_move_destination( monster &mon, map &here,
-        std::vector<tripoint_bub_ms> &path, const std::function<bool()> &can_pf,
+        creature_tracker &creatures, std::vector<tripoint_bub_ms> &path,
+        const std::function<bool()> &can_pf,
         const std::function<void()> &reset_pf_cd, const std::function<void()> &inc_pf_cd,
         tripoint_bub_ms &destination, bool &pathed )
 {
     bool moved = false;
     bool try_to_move = false;
-    creature_tracker &creatures = get_creature_tracker();
     for( const tripoint_bub_ms &dest : here.points_in_radius( mon.pos_bub(), 1, 1 ) ) {
         if( dest != mon.pos_bub() && mon.can_move_to( dest ) &&
             creatures.creature_at( dest, true ) == nullptr ) {
@@ -1063,12 +1063,12 @@ static bool can_monster_z_step( const monster &mon, const map &here,
 }
 
 static monster_step_selection select_monster_move_step( monster &mon, map &here,
-        const tripoint_bub_ms &destination, const bool pathed, const bool can_open_doors )
+        creature_tracker &creatures, const tripoint_bub_ms &destination,
+        const bool pathed, const bool can_open_doors )
 {
     monster_step_selection selection;
     const bool staggers = mon.has_flag( mon_flag_STUMBLES );
     const bool can_bash = !mon.type->bash_skill.empty();
-    creature_tracker &creatures = get_creature_tracker();
     const auto consider = [&]( const monster_step_candidate & candidate ) {
         const monster_step_proposal proposal =
             propose_monster_step( selection, candidate, staggers, pathed );
@@ -1326,10 +1326,11 @@ void monster::move()
         return;
     }
 
+    creature_tracker &creatures = get_creature_tracker();
     tripoint_bub_ms destination;
     bool pathed = false;
     bool moved = resolve_monster_move_destination(
-                     *this, here, path, [this]() {
+                     *this, here, creatures, path, [this]() {
         return can_pathfind();
     }, [this]() {
         reset_pathfinding_cd();
@@ -1343,7 +1344,7 @@ void monster::move()
     const bool can_open_doors = has_flag( mon_flag_CAN_OPEN_DOORS ) && !is_hallucination();
     if( moved ) {
         const monster_step_selection selection =
-            select_monster_move_step( *this, here, destination, pathed, can_open_doors );
+            select_monster_move_step( *this, here, creatures, destination, pathed, can_open_doors );
         moved = selection.selected;
         next_step = selection.destination;
     }

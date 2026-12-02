@@ -8,256 +8,197 @@ static const itype_id itype_water( "water" );
 static const itype_id itype_water_clean( "water_clean" );
 
 
-// clang-tidy is confused and thinks obj can be made into a const reference, but it can't
-// on_drop is not a const function
-// NOLINTNEXTLINE(performance-unnecessary-value-param)
-std::pair<item *, tripoint_bub_ms> ccb::domains::maps::_add_item_or_charges( map &map_self,  const tripoint_bub_ms &pos, item obj,
-        int &copies_remaining, bool overflow, Character *dropper,
-        const std::function<bool( int )> &take_source )
+namespace
 {
-    const auto context = map_self.get_context_reference();
-    std::optional<character_action_guard> dropper_lifetime;
-    if( dropper ) {
-        dropper_lifetime.emplace( *dropper );
+
+using drop_callback = std::function<bool( item &, const tripoint_bub_ms & )>;
+
+bool valid_drop_tile( map &map_self, const item &obj, const tripoint_bub_ms &e )
+{
+    if( !map_self.inbounds( e ) ) {
+        dbg( D_INFO ) << e; // should never happen
+        return false;
     }
-    const auto on_drop = [&]( item & value, const tripoint_bub_ms & tile ) {
-        if( dropper_lifetime && !*dropper_lifetime ) {
+    // Some tiles destroy items (e.g. lava)
+    if( map_self.has_flag( ter_furn_flag::TFLAG_DESTROY_ITEM, e ) ) {
+        return false;
+    }
+    // Cannot drop liquids into tiles that are comprised of liquid
+    if( obj.made_of_from_type( phase_id::LIQUID ) &&
+        map_self.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, e ) ) {
+        return false;
+    }
+    return true;
+}
+
+bool tile_accepts_drop_item( map &map_self, const item &obj, const tripoint_bub_ms &e )
+{
+    return !map_self.has_flag( ter_furn_flag::TFLAG_NOITEM, e ) ||
+           ( map_self.has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, e ) && obj.made_of( phase_id::LIQUID ) );
+}
+
+bool drop_action_applies_to( const item &it )
+{
+    return it.made_of( phase_id::LIQUID ) || !it.has_flag( flag_DROP_ACTION_ONLY_IF_LIQUID );
+}
+
+bool has_room_for_stack( map &map_self, const tripoint_bub_ms &e, const item &stack_item )
+{
+    for( item &it : map_self.i_at( e ) ) {
+        if( it.stacks_with( stack_item ) ) {
             return true;
         }
-        const int quantity = value.count();
-        const bool consumed = ccb::domains::items::on_drop( value,  tile, map_self, dropper );
-        if( consumed && take_source ) {
-            take_source( quantity );
-        }
-        return consumed || !context ||
-               ( dropper_lifetime && !*dropper_lifetime );
-    };
+    }
+    return static_cast<int>( map_self.i_at( e ).size() ) < max_item_in_square;
+}
 
-    // Checks if item would not be destroyed if added to this tile
-    auto valid_tile = [&]( const tripoint_bub_ms & e ) {
-        if( !map_self.inbounds( e ) ) {
-            dbg( D_INFO ) << e; // should never happen
-            return false;
-        }
-
-        // Some tiles destroy items (e.g. lava)
-        if( map_self.has_flag( ter_furn_flag::TFLAG_DESTROY_ITEM, e ) ) {
-            return false;
-        }
-
-        // Cannot drop liquids into tiles that are comprised of liquid
-        if( obj.made_of_from_type( phase_id::LIQUID ) && map_self.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, e ) ) {
-            return false;
-        }
-
+bool place_charge_slice_on_tile( map &map_self, const tripoint_bub_ms &e, item &obj, int qty,
+                                 const drop_callback &on_drop,
+                                 const std::function<bool( int )> &take_source,
+                                 std::optional<std::pair<item *, tripoint_bub_ms>> &charge_first_added )
+{
+    if( qty < 1 ) {
+        return false;
+    }
+    item slice = obj;
+    slice.charges = qty;
+    if( drop_action_applies_to( slice ) && on_drop( slice, e ) ) {
+        obj.charges -= qty;
         return true;
+    }
+    if( !has_room_for_stack( map_self, e, slice ) ) {
+        return false;
+    }
+    // Drop actions may replace the destination or remove the original
+    // source. Commit its debit only after those callbacks have returned.
+    if( take_source && ( !valid_drop_tile( map_self, obj, e ) ||
+                         !tile_accepts_drop_item( map_self, slice, e ) ||
+                         map_self.i_at( e ).amount_can_fit( slice ) < slice.count() || !take_source( qty ) ) ) {
+        return true;
+    }
+    item *placed = nullptr;
+    for( item &it : map_self.i_at( e ) ) {
+        if( ccb::domains::items::merge_charges( it, slice ) ) {
+            placed = &it;
+            break;
+        }
+    }
+    if( placed == nullptr ) {
+        ccb::domains::maps::support_dirty( map_self, e );
+        int one = 1;
+        placed = &map_self.add_item( e, slice, one );
+    }
+    if( placed != nullptr && !placed->is_null() ) {
+        obj.charges -= qty;
+        if( !charge_first_added ) {
+            charge_first_added = std::make_pair( placed, e );
+        }
+    }
+    return false;
+}
+
+std::pair<item *, tripoint_bub_ms> add_counted_charges_to_map(
+    map &map_self, const tripoint_bub_ms &pos, item &obj, int &copies_remaining, bool overflow,
+    const drop_callback &on_drop, const std::function<bool( int )> &take_source )
+{
+    const std::int64_t total_charges = static_cast<std::int64_t>( obj.charges ) *
+                                       std::max( copies_remaining, 1 );
+    obj.charges = static_cast<int>( std::min<std::int64_t>( total_charges, INT_MAX ) );
+
+    std::optional<std::pair<item *, tripoint_bub_ms>> charge_first_added;
+    auto charges_that_fit = [&]( const tripoint_bub_ms & e ) {
+        const units::volume avail = std::max( ccb::domains::maps::free_volume( map_self, e ), 0_ml );
+        return std::min( obj.charges, ccb::domains::items::charges_per_volume( obj, avail, true ) );
     };
 
-    // Get how many copies of the item can fit in a tile. Only used for items
-    // that are not count_by_charges; charge-counted stacks are split by charges
-    // in a dedicated branch further down.
+    // Target tile first.
+    if( tile_accepts_drop_item( map_self, obj, pos ) && has_room_for_stack( map_self, pos, obj ) ) {
+        if( place_charge_slice_on_tile( map_self, pos, obj, charges_that_fit( pos ), on_drop,
+                                        take_source, charge_first_added ) ) {
+            return { &null_item_reference(), tripoint_bub_ms::invalid };
+        }
+    }
+
+    // Spill the remainder across nearby tiles, each up to its free volume.
+    if( overflow && obj.charges > 0 ) {
+        const int max_dist = 2;
+        std::vector<tripoint_bub_ms> tiles = closest_points_first( pos, 1, max_dist );
+        const int max_path_length = 4 * max_dist;
+        const pathfinding_settings setting( {}, max_dist, max_path_length, 0, false, false, true, false,
+                                            false, false );
+        for( const tripoint_bub_ms &e : tiles ) {
+            if( obj.charges <= 0 ) {
+                break;
+            }
+            if( !map_self.inbounds( e ) || !valid_drop_tile( map_self, obj, e ) ) {
+                continue;
+            }
+            if( map_self.has_flag( ter_furn_flag::TFLAG_NOITEM, e ) ||
+                map_self.has_flag( ter_furn_flag::TFLAG_SEALED, e ) ) {
+                continue;
+            }
+            if( ccb::domains::maps::route( map_self, pos, pathfinding_target::point( e ), setting ).empty() ) {
+                continue;
+            }
+            if( has_room_for_stack( map_self, e, obj ) &&
+                place_charge_slice_on_tile( map_self, e, obj, charges_that_fit( e ), on_drop,
+                                            take_source, charge_first_added ) ) {
+                return charge_first_added ? charge_first_added.value() :
+                       std::make_pair( &null_item_reference(), tripoint_bub_ms::invalid );
+            }
+        }
+    }
+
+    copies_remaining = obj.charges > 0 ? std::max( copies_remaining, 1 ) : 0;
+    return charge_first_added ? charge_first_added.value() :
+           std::make_pair( &null_item_reference(), tripoint_bub_ms::invalid );
+}
+
+std::pair<item *, tripoint_bub_ms> add_discrete_copies_to_map(
+    map &map_self, const tripoint_bub_ms &pos, item &obj, int &copies_remaining, bool overflow,
+    const drop_callback &on_drop, const std::function<bool( int )> &take_source )
+{
     auto how_many_copies_fit = [&]( const tripoint_bub_ms & e ) {
         return std::min( { copies_remaining,
-                           obj.volume() == 0_ml ? INT_MAX : ccb::domains::maps::free_volume( map_self,  e ) / obj.volume(),
+                           obj.volume() == 0_ml ? INT_MAX : ccb::domains::maps::free_volume( map_self, e ) / obj.volume(),
                            static_cast<int>( max_item_in_square - map_self.i_at( e ).size() ) } );
     };
 
-    // Performs the actual insertion of the object onto the map
-    auto place_item = [&]( const tripoint_bub_ms & tile, int &copies ) -> item& {
-        ccb::domains::maps::support_dirty( map_self,  tile );
-        // After the final placement no overflow path needs the original.
-        // Transfer its identity; only additional copies get fresh IDs.
-        if( copies_remaining == 0 )
-        {
+    auto place_item = [&]( const tripoint_bub_ms & tile, int &copies ) -> item & {
+        ccb::domains::maps::support_dirty( map_self, tile );
+        if( copies_remaining == 0 ) {
             return map_self.add_item( tile, std::move( obj ), copies );
         }
         return map_self.add_item( tile, obj, copies );
     };
 
-    if( item_is_blacklisted( obj.typeId() ) ) {
-        return { &null_item_reference(), tripoint_bub_ms::invalid };
-    }
-
-    // Some items never exist on map as a discrete item (must be contained by another item)
-    if( obj.has_flag( flag_NO_DROP ) ) {
-        return { &null_item_reference(), tripoint_bub_ms::invalid };
-    }
-
-    // If intended drop tile destroys the item then we don't attempt to overflow
-    if( !valid_tile( pos ) ) {
-        return { &null_item_reference(), tripoint_bub_ms::invalid };
-    }
-
-    // count_by_charges items are a single divisible stack. Treating the whole
-    // stack as one indivisible "copy" makes a stack larger than a tile's volume
-    // vanish, and dumping it all onto one tile overfills the tile past its limit.
-    // Instead split it across the target tile and, if needed, adjacent tiles by
-    // each tile's free volume, so a huge stack spreads into several normal
-    // stacks. Only when no reachable tile can hold the remainder do we overfill,
-    // as a last resort, so items are never silently destroyed.
-    if( obj.count_by_charges() ) {
-        // For charge-counted items, copies collapse into a single stack's charge
-        // count (N identical stacks on a tile would merge into one anyway).
-        const std::int64_t total_charges = static_cast<std::int64_t>( obj.charges ) *
-                                           std::max( copies_remaining, 1 );
-        obj.charges = static_cast<int>( std::min<std::int64_t>( total_charges, INT_MAX ) );
-
-        std::optional<std::pair<item *, tripoint_bub_ms>> charge_first_added;
-
-        auto drop_action_applies = []( const item & it ) {
-            return it.made_of( phase_id::LIQUID ) || !it.has_flag( flag_DROP_ACTION_ONLY_IF_LIQUID );
-        };
-
-        // Whether placing item it on tile e needs no new item slot (there is
-        // already a stack to merge into) or there is still room for a new stack.
-        auto room_for_stack = [&]( const tripoint_bub_ms & e, const item & stack_item ) {
-            for( item &it : map_self.i_at( e ) ) {
-                if( it.stacks_with( stack_item ) ) {
-                    return true;
-                }
-            }
-            return static_cast<int>( map_self.i_at( e ).size() ) < max_item_in_square;
-        };
-
-        // Place up to qty charges of obj on tile e, merging into an existing
-        // identical stack when possible. Runs drop actions on the per-tile slice
-        // so quantity-scaled effects and item mutations match what is inserted.
-        // Decrements obj.charges by the amount handled and records the first
-        // stack we touched.
-        auto place_charges = [&]( const tripoint_bub_ms & e, int qty ) {
-            if( qty < 1 ) {
-                return false;
-            }
-            item slice = obj;
-            slice.charges = qty;
-            if( drop_action_applies( slice ) && on_drop( slice, e ) ) {
-                obj.charges -= qty;
-                return true;
-            }
-            if( !room_for_stack( e, slice ) ) {
-                return false;
-            }
-            // Drop actions may replace the destination or remove the original
-            // source. Commit its debit only after those callbacks have returned.
-            if( take_source && ( !valid_tile( e ) ||
-                                 ( map_self.has_flag( ter_furn_flag::TFLAG_NOITEM, e ) &&
-                                   !( map_self.has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, e ) && slice.made_of( phase_id::LIQUID ) ) ) ||
-                                 map_self.i_at( e ).amount_can_fit( slice ) < slice.count() || !take_source( qty ) ) ) {
-                return true;
-            }
-            item *placed = nullptr;
-            for( item &it : map_self.i_at( e ) ) {
-                if( ccb::domains::items::merge_charges( it,  slice ) ) {
-                    placed = &it;
-                    break;
-                }
-            }
-            if( placed == nullptr ) {
-                ccb::domains::maps::support_dirty( map_self,  e );
-                int one = 1;
-                placed = &map_self.add_item( e, slice, one );
-            }
-            if( placed != nullptr && !placed->is_null() ) {
-                obj.charges -= qty;
-                if( !charge_first_added ) {
-                    charge_first_added = std::make_pair( placed, e );
-                }
-            }
-            return false;
-        };
-
-        // How many charges of obj fit in tile e's current free volume.
-        auto charges_that_fit = [&]( const tripoint_bub_ms & e ) {
-            const units::volume avail = std::max( ccb::domains::maps::free_volume( map_self,  e ), 0_ml );
-            return std::min( obj.charges, ccb::domains::items::charges_per_volume( obj,  avail, true ) );
-        };
-
-        auto tile_accepts_items = [&]( const tripoint_bub_ms & e ) {
-            return !map_self.has_flag( ter_furn_flag::TFLAG_NOITEM, e ) ||
-                   ( map_self.has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, e ) && obj.made_of( phase_id::LIQUID ) );
-        };
-
-        // Target tile first.
-        if( tile_accepts_items( pos ) ) {
-            if( room_for_stack( pos, obj ) ) {
-                if( place_charges( pos, charges_that_fit( pos ) ) ) {
-                    return { &null_item_reference(), tripoint_bub_ms::invalid };
-                }
-            }
-        }
-
-        // Spill the remainder across nearby tiles, each up to its free volume.
-        if( overflow && obj.charges > 0 ) {
-            const int max_dist = 2;
-            std::vector<tripoint_bub_ms> tiles = closest_points_first( pos, 1, max_dist );
-            const int max_path_length = 4 * max_dist;
-            const pathfinding_settings setting( {}, max_dist, max_path_length, 0, false, false, true, false,
-                                                false, false );
-            for( const tripoint_bub_ms &e : tiles ) {
-                if( obj.charges <= 0 ) {
-                    break;
-                }
-                if( !map_self.inbounds( e ) || !valid_tile( e ) ) {
-                    continue;
-                }
-                if( map_self.has_flag( ter_furn_flag::TFLAG_NOITEM, e ) ||
-                    map_self.has_flag( ter_furn_flag::TFLAG_SEALED, e ) ) {
-                    continue;
-                }
-                // must be a path to the target tile
-                if( ccb::domains::maps::route( map_self,  pos, pathfinding_target::point( e ), setting ).empty() ) {
-                    continue;
-                }
-                if( room_for_stack( e, obj ) ) {
-                    if( place_charges( e, charges_that_fit( e ) ) ) {
-                        return charge_first_added ? charge_first_added.value() :
-                               std::make_pair( &null_item_reference(), tripoint_bub_ms::invalid );
-                    }
-                }
-            }
-        }
-
-        // If no reachable tile can hold the rest by volume, the leftover charges
-        // are intentionally dropped: every placed stack stays within its tile's
-        // volume limit (no overfilling), so the stack is effectively reduced to
-        // what the available tiles can legitimately hold.
-        copies_remaining = obj.charges > 0 ? std::max( copies_remaining, 1 ) : 0;
-        return charge_first_added ? charge_first_added.value() :
-               std::make_pair( &null_item_reference(), tripoint_bub_ms::invalid );
-    }
-
     std::optional<std::pair<item *, tripoint_bub_ms>> first_added;
     int copies_to_add_here = how_many_copies_fit( pos );
 
-    if( ( !map_self.has_flag( ter_furn_flag::TFLAG_NOITEM, pos ) ||
-          ( map_self.has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, pos ) && obj.made_of( phase_id::LIQUID ) ) ) &&
-        copies_to_add_here > 0 ) {
-        // Pass map into on_drop, because this map may not be the global map object (in mapgen, for instance).
-        if( obj.made_of( phase_id::LIQUID ) || !obj.has_flag( flag_DROP_ACTION_ONLY_IF_LIQUID ) ) {
-            if( on_drop( obj, pos ) ) {
-                return { &null_item_reference(), tripoint_bub_ms::invalid };
-            }
+    if( tile_accepts_drop_item( map_self, obj, pos ) && copies_to_add_here > 0 ) {
+        if( drop_action_applies_to( obj ) && on_drop( obj, pos ) ) {
+            return { &null_item_reference(), tripoint_bub_ms::invalid };
         }
-        // If tile can contain items place here...
-        if( take_source && ( !valid_tile( pos ) || how_many_copies_fit( pos ) < copies_to_add_here ||
-                             ( map_self.has_flag( ter_furn_flag::TFLAG_NOITEM, pos ) &&
-                               !( map_self.has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, pos ) && obj.made_of( phase_id::LIQUID ) ) ) ||
+        if( take_source && ( !valid_drop_tile( map_self, obj, pos ) ||
+                             how_many_copies_fit( pos ) < copies_to_add_here ||
+                             !tile_accepts_drop_item( map_self, obj, pos ) ||
                              !take_source( copies_to_add_here ) ) ) {
             return { &null_item_reference(), tripoint_bub_ms::invalid };
         }
         copies_remaining -= copies_to_add_here;
         first_added = first_added ? first_added : std::make_pair( &place_item( pos, copies_to_add_here ),
-            pos );
+                      pos );
     }
+
     if( overflow && copies_remaining > 0 ) {
-        // ...otherwise try to overflow to adjacent tiles (if permitted)
         const int max_dist = 2;
         std::vector<tripoint_bub_ms> tiles = closest_points_first( pos, 1, max_dist );
         const int max_path_length = 4 * max_dist;
         const pathfinding_settings setting( {}, max_dist, max_path_length, 0, false, false, true, false,
                                             false, false );
         const auto overflow_capacity = [&]( const tripoint_bub_ms & tile ) {
-            if( !valid_tile( tile ) || map_self.has_flag( ter_furn_flag::TFLAG_NOITEM, tile ) ||
+            if( !valid_drop_tile( map_self, obj, tile ) ||
+                map_self.has_flag( ter_furn_flag::TFLAG_NOITEM, tile ) ||
                 map_self.has_flag( ter_furn_flag::TFLAG_SEALED, tile ) ) {
                 return 0;
             }
@@ -268,16 +209,13 @@ std::pair<item *, tripoint_bub_ms> ccb::domains::maps::_add_item_or_charges( map
                 break;
             }
             if( overflow_capacity( e ) <= 0 ||
-                ccb::domains::maps::route( map_self,  pos, pathfinding_target::point( e ), setting ).empty() ) {
+                ccb::domains::maps::route( map_self, pos, pathfinding_target::point( e ), setting ).empty() ) {
                 continue;
             }
-            if( obj.made_of( phase_id::LIQUID ) || !obj.has_flag( flag_DROP_ACTION_ONLY_IF_LIQUID ) ) {
-                if( on_drop( obj, e ) ) {
-                    return first_added ? first_added.value() : std::make_pair( &null_item_reference(),
-                            tripoint_bub_ms::invalid );
-                }
+            if( drop_action_applies_to( obj ) && on_drop( obj, e ) ) {
+                return first_added ? first_added.value() : std::make_pair( &null_item_reference(),
+                        tripoint_bub_ms::invalid );
             }
-
             copies_to_add_here = overflow_capacity( e );
             if( take_source && ( copies_to_add_here <= 0 || !take_source( copies_to_add_here ) ) ) {
                 return first_added ? first_added.value() : std::make_pair( &null_item_reference(),
@@ -292,9 +230,56 @@ std::pair<item *, tripoint_bub_ms> ccb::domains::maps::_add_item_or_charges( map
         }
     }
 
-    // If first_added has no value, no items were added due to lack of space at target tile (+/- overflow tiles)
     return first_added ? first_added.value() : std::make_pair( &null_item_reference(),
             tripoint_bub_ms::invalid );
+}
+
+} // namespace
+
+// clang-tidy is confused and thinks obj can be made into a const reference, but it can't
+// on_drop is not a const function
+// NOLINTNEXTLINE(performance-unnecessary-value-param)
+std::pair<item *, tripoint_bub_ms> ccb::domains::maps::_add_item_or_charges( map &map_self,
+        const tripoint_bub_ms &pos, item obj, int &copies_remaining, bool overflow, Character *dropper,
+        const std::function<bool( int )> &take_source )
+{
+    const auto context = map_self.get_context_reference();
+    std::optional<character_action_guard> dropper_lifetime;
+    if( dropper ) {
+        dropper_lifetime.emplace( *dropper );
+    }
+    const drop_callback on_drop = [&]( item & value, const tripoint_bub_ms & tile ) {
+        if( dropper_lifetime && !*dropper_lifetime ) {
+            return true;
+        }
+        const int quantity = value.count();
+        const bool consumed = ccb::domains::items::on_drop( value, tile, map_self, dropper );
+        if( consumed && take_source ) {
+            take_source( quantity );
+        }
+        return consumed || !context || ( dropper_lifetime && !*dropper_lifetime );
+    };
+
+    if( item_is_blacklisted( obj.typeId() ) ) {
+        return { &null_item_reference(), tripoint_bub_ms::invalid };
+    }
+
+    // Some items never exist on map as a discrete item (must be contained by another item)
+    if( obj.has_flag( flag_NO_DROP ) ) {
+        return { &null_item_reference(), tripoint_bub_ms::invalid };
+    }
+
+    // If intended drop tile destroys the item then we don't attempt to overflow
+    if( !valid_drop_tile( map_self, obj, pos ) ) {
+        return { &null_item_reference(), tripoint_bub_ms::invalid };
+    }
+
+    if( obj.count_by_charges() ) {
+        return add_counted_charges_to_map( map_self, pos, obj, copies_remaining, overflow, on_drop,
+                                           take_source );
+    }
+    return add_discrete_copies_to_map( map_self, pos, obj, copies_remaining, overflow, on_drop,
+                                       take_source );
 }
 
 

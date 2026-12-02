@@ -4,104 +4,83 @@
 
 using namespace ccb::internal::item_sub_split;
 
-void item_pocket::general_info( std::vector<iteminfo> &info, int pocket_number,
-                                bool disp_pocket_number ) const
+namespace
 {
-    if( disp_pocket_number ) {
-        const std::string pocket_num = string_format( _( "Pocket %d:" ), pocket_number );
-        info.emplace_back( "DESCRIPTION", pocket_num );
-    }
 
-    if( !get_description().empty() ) {
-        info.emplace_back( "DESCRIPTION", string_format( "<info>%s</info>",
-                get_description().translated() ) );
-    } else if( name_as_description ) {
-        // fallback to the original items name as a description
-        info.emplace_back( "DESCRIPTION", string_format( "<info>%s</info>",
-                get_name().translated() ) );
-    }
-
-    // NOLINTNEXTLINE(cata-translate-string-literal)
-    const std::string cont_type_str = string_format( "{%d}CONTAINER", pocket_number );
-    // NOLINTNEXTLINE(cata-translate-string-literal)
-    const std::string base_type_str = string_format( "{%d}BASE", pocket_number );
-
-    // Show volume/weight for normal containers, or ammo capacity if ammo_restriction is defined if its an ablative pocket don't display any info
-    if( is_ablative() ) {
-        // its an ablative pocket volume and weight maxes don't matter
-        info.emplace_back( "DESCRIPTION",
-                           _( "Holds a <info>single armored plate</info>." ) );
-    } else if( data->ammo_restriction.empty() ) {
+void pocket_capacity_and_dimensions_info( const item_pocket &pocket, const pocket_data &data,
+        std::vector<iteminfo> &info, int pocket_number, const std::string &cont_type_str,
+        const std::string &base_type_str )
+{
+    if( pocket.is_ablative() ) {
+        info.emplace_back( "DESCRIPTION", _( "Holds a <info>single armored plate</info>." ) );
+    } else if( data.ammo_restriction.empty() ) {
         info.push_back( vol_to_info( cont_type_str, _( "Volume: " ),
-                                     volume_capacity(), 2, false ) );
+                                     pocket.volume_capacity(), 2, false ) );
         info.push_back( weight_to_info( cont_type_str, _( "  Weight: " ),
-                                        weight_capacity(), 2, false ) );
+                                        pocket.weight_capacity(), 2, false ) );
         info.back().bNewLine = true;
     } else {
         std::vector<std::pair<std::string, int>> fmts;
-        for( const ammotype &at : ammo_types() ) {
-            int capacity = ammo_capacity( at );
+        for( const ammotype &at : pocket.ammo_types() ) {
+            const int capacity = pocket.ammo_capacity( at );
             fmts.emplace_back( string_format( n_gettext( "<num> round of %s",
-                    "<num> rounds of %s", capacity ),
-                                              at->name() ),
-                               capacity );
+                                              "<num> rounds of %s", capacity ), at->name() ), capacity );
         }
         std::sort( fmts.begin(), fmts.end(), localized_compare );
         for( const std::pair<std::string, int> &fmt : fmts ) {
             // NOLINTNEXTLINE(cata-translate-string-literal)
             info.emplace_back( string_format( "{%d}MAGAZINE", pocket_number ), _( "Holds: " ), fmt.first,
-                               iteminfo::no_flags,
-                               fmt.second );
+                               iteminfo::no_flags, fmt.second );
         }
     }
 
-    if( data->max_item_length != 0_mm && !is_ablative() ) {
+    if( data.max_item_length != 0_mm && !pocket.is_ablative() ) {
         info.back().bNewLine = true;
-        // if the item has no minimum length then keep it in the same units as max
-        if( data->min_item_length == 0_mm ) {
+        if( data.min_item_length == 0_mm ) {
             info.emplace_back( base_type_str, _( "Item length: " ),
-                               string_format( "<num> %s", length_units( data->max_item_length ) ),
-                               iteminfo::no_newline,
-                               0 );
+                               string_format( "<num> %s", length_units( data.max_item_length ) ),
+                               iteminfo::no_newline, 0 );
         } else {
             info.emplace_back( base_type_str, _( "Item length: " ),
-                               string_format( "<num> %s", length_units( data->min_item_length ) ),
+                               string_format( "<num> %s", length_units( data.min_item_length ) ),
                                iteminfo::no_newline,
-                               convert_length( data->min_item_length ), data->min_item_length.value() );
+                               convert_length( data.min_item_length ), data.min_item_length.value() );
         }
         info.emplace_back( base_type_str, _( " to " ),
-                           string_format( "<num> %s", length_units( data->max_item_length ) ),
+                           string_format( "<num> %s", length_units( data.max_item_length ) ),
                            iteminfo::no_flags,
-                           convert_length( data->max_item_length ), data->max_item_length.value() );
-    } else if( data->min_item_length > 0_mm && !is_ablative() ) {
+                           convert_length( data.max_item_length ), data.max_item_length.value() );
+    } else if( data.min_item_length > 0_mm && !pocket.is_ablative() ) {
         info.back().bNewLine = true;
         info.emplace_back( base_type_str, _( "Minimum item length: " ),
-                           string_format( "<num> %s", length_units( data->min_item_length ) ),
+                           string_format( "<num> %s", length_units( data.min_item_length ) ),
                            iteminfo::no_flags,
-                           convert_length( data->min_item_length ), data->min_item_length.value() );
+                           convert_length( data.min_item_length ), data.min_item_length.value() );
     }
 
-    if( data->min_item_volume > 0_ml ) {
+    if( data.min_item_volume > 0_ml ) {
         std::string fmt = string_format( "<num> %s", volume_units_abbr() );
         info.emplace_back( base_type_str, _( "Minimum item volume: " ), fmt,
                            iteminfo::lower_is_better | iteminfo::is_three_decimal,
-                           convert_volume( data->min_item_volume.value(), nullptr ), data->min_item_volume.value() );
+                           convert_volume( data.min_item_volume.value(), nullptr ), data.min_item_volume.value() );
     }
-
-    if( data->max_item_volume ) {
+    if( data.max_item_volume ) {
         std::string fmt = string_format( "<num> %s", volume_units_abbr() );
         info.emplace_back( base_type_str, _( "Maximum item volume: " ), fmt,
-                           iteminfo::is_three_decimal, convert_volume( data->max_item_volume.value().value(), nullptr ),
-                           data->max_item_volume.value().value() );
+                           iteminfo::is_three_decimal, convert_volume( data.max_item_volume.value().value(), nullptr ),
+                           data.max_item_volume.value().value() );
     }
-
     info.emplace_back( base_type_str, _( "Base moves to remove item: " ),
-                       "<num>", iteminfo::lower_is_better, data->moves );
+                       "<num>", iteminfo::lower_is_better, data.moves );
+}
 
-    if( !data->material_restriction.empty() ) {
+void pocket_traits_and_multipliers_info( const item_pocket &pocket, const pocket_data &data,
+        std::vector<iteminfo> &info )
+{
+    if( !data.material_restriction.empty() ) {
         std::string materials;
         bool first = true;
-        for( material_id mat : data->material_restriction ) {
+        for( material_id mat : data.material_restriction ) {
             if( first ) {
                 materials += mat.obj().name();
                 first = false;
@@ -111,74 +90,67 @@ void item_pocket::general_info( std::vector<iteminfo> &info, int pocket_number,
         }
         info.emplace_back( "DESCRIPTION", string_format( _( "Allowed materials: %s" ), materials ) );
     }
-
-    if( data->rigid ) {
+    if( data.rigid ) {
         info.emplace_back( "DESCRIPTION", _( "This pocket is <info>rigid</info>." ) );
     }
-
-    if( data->holster ) {
+    if( data.holster ) {
         info.emplace_back( "DESCRIPTION",
                            _( "This is a <info>holster</info>, it only holds <info>one item at a time</info>." ) );
     }
-
-    if( data->extra_encumbrance > 0 ) {
+    if( data.extra_encumbrance > 0 ) {
         info.emplace_back( "DESCRIPTION",
                            string_format( _( "Causes %d <bad>additional encumbrance</bad> while in use." ),
-                                          data->extra_encumbrance ) ) ;
+                                          data.extra_encumbrance ) );
     }
-
-    if( data->ripoff > 0 ) {
-        info.emplace_back( "DESCRIPTION",
-                           _( "Items may <bad>fall out</bad> if grabbed." ) );
+    if( data.ripoff > 0 ) {
+        info.emplace_back( "DESCRIPTION", _( "Items may <bad>fall out</bad> if grabbed." ) );
     }
-
-    if( data->activity_noise.chance > 0 ) {
-        info.emplace_back( "DESCRIPTION",
-                           _( "Items will <bad>make noise</bad> when you move." ) );
+    if( data.activity_noise.chance > 0 ) {
+        info.emplace_back( "DESCRIPTION", _( "Items will <bad>make noise</bad> when you move." ) );
     }
-
-    if( data->watertight ) {
-        info.emplace_back( "DESCRIPTION",
-                           _( "This pocket can <info>contain a liquid</info>." ) );
+    if( data.watertight ) {
+        info.emplace_back( "DESCRIPTION", _( "This pocket can <info>contain a liquid</info>." ) );
     }
-    if( data->airtight ) {
-        info.emplace_back( "DESCRIPTION",
-                           _( "This pocket can <info>contain a gas</info>." ) );
+    if( data.airtight ) {
+        info.emplace_back( "DESCRIPTION", _( "This pocket can <info>contain a gas</info>." ) );
     }
-    if( will_spill() ) {
+    if( pocket.will_spill() ) {
         info.emplace_back( "DESCRIPTION",
                            _( "This pocket will <bad>spill</bad> if placed into another item or worn." ) );
     }
-    if( data->fire_protection ) {
+    if( data.fire_protection ) {
         info.emplace_back( "DESCRIPTION",
                            _( "This pocket <info>protects its contents from fire</info>." ) );
     }
-    if( spoil_multiplier() != 1.0f ) {
-        if( spoil_multiplier() != 0.0f ) {
+    if( pocket.spoil_multiplier() != 1.0f ) {
+        if( pocket.spoil_multiplier() != 0.0f ) {
             info.emplace_back( "DESCRIPTION",
                                string_format( _( "Contained items spoil at <neutral>%.0f%%</neutral> their original rate." ),
-                                              spoil_multiplier() * 100 ) );
+                                              pocket.spoil_multiplier() * 100 ) );
         } else {
             info.emplace_back( "DESCRIPTION", _( "Contained items <info>won't spoil</info>." ) );
         }
     }
-    if( data->weight_multiplier != 1.0f ) {
+    if( data.weight_multiplier != 1.0f ) {
         info.emplace_back( "DESCRIPTION",
                            string_format( _( "Items in this pocket weigh <neutral>%.0f%%</neutral> their original weight." ),
-                                          data->weight_multiplier * 100 ) );
+                                          data.weight_multiplier * 100 ) );
     }
-    if( data->volume_multiplier != 1.0f ) {
+    if( data.volume_multiplier != 1.0f ) {
         info.emplace_back( "DESCRIPTION",
                            string_format(
                                _( "This pocket expands at <neutral>%.0f%%</neutral> of the rate of volume of items inside." ),
-                               data->volume_multiplier * 100 ) );
+                               data.volume_multiplier * 100 ) );
     }
+}
 
-    // Display flags items need to be stored in this pocket
-    if( !data->get_flag_restrictions().empty() ) {
+void pocket_restrictions_info( const pocket_data &data, const std::set<sub_bodypart_id> &no_rigid,
+                               std::vector<iteminfo> &info )
+{
+    if( !data.get_flag_restrictions().empty() ) {
         info.emplace_back( "DESCRIPTION", _( "<bold>Restrictions</bold>:" ) );
         bool first = true;
-        for( const flag_id &e : data->get_flag_restrictions() ) {
+        for( const flag_id &e : data.get_flag_restrictions() ) {
             const json_flag &f = *e;
             if( !f.restriction().empty() ) {
                 if( first ) {
@@ -192,7 +164,6 @@ void item_pocket::general_info( std::vector<iteminfo> &info, int pocket_number,
     }
     if( !no_rigid.empty() ) {
         std::vector<sub_bodypart_id> no_rigid_vec( no_rigid.begin(), no_rigid.end() );
-        // Filter to the viewing character's actual anatomy
         const Character &viewer = get_player_character();
         body_part_set viewer_parts;
         viewer_parts.fill( viewer.get_all_body_parts() );
@@ -207,9 +178,39 @@ void item_pocket::general_info( std::vector<iteminfo> &info, int pocket_number,
                 return t.translated();
             } );
             info.emplace_back( "DESCRIPTION", string_format( _( "<bold>Can't put hard armor on: %s</bold>." ),
-                    bps ) );
+                               bps ) );
         }
     }
+}
+
+} // namespace
+
+void item_pocket::general_info( std::vector<iteminfo> &info, int pocket_number,
+                                bool disp_pocket_number ) const
+{
+    if( disp_pocket_number ) {
+        const std::string pocket_num = string_format( _( "Pocket %d:" ), pocket_number );
+        info.emplace_back( "DESCRIPTION", pocket_num );
+    }
+
+    if( !get_description().empty() ) {
+        info.emplace_back( "DESCRIPTION", string_format( "<info>%s</info>",
+                           get_description().translated() ) );
+    } else if( name_as_description ) {
+        // fallback to the original items name as a description
+        info.emplace_back( "DESCRIPTION", string_format( "<info>%s</info>",
+                           get_name().translated() ) );
+    }
+
+    // NOLINTNEXTLINE(cata-translate-string-literal)
+    const std::string cont_type_str = string_format( "{%d}CONTAINER", pocket_number );
+    // NOLINTNEXTLINE(cata-translate-string-literal)
+    const std::string base_type_str = string_format( "{%d}BASE", pocket_number );
+
+    pocket_capacity_and_dimensions_info( *this, *data, info, pocket_number, cont_type_str,
+                                         base_type_str );
+    pocket_traits_and_multipliers_info( *this, *data, info );
+    pocket_restrictions_info( *data, no_rigid, info );
 }
 
 void item_pocket::contents_info( std::vector<iteminfo> &info, int pocket_number,

@@ -191,28 +191,119 @@ Character::bionic_fuels Character::bionic_fuel_check( bionic &bio,
     return result;
 }
 
+namespace
+{
+
+bool burn_connected_fuel_items( Character &ch, const bionic &current_bio, const float efficiency,
+                                const std::vector<item *> &connected_fuel,
+                                units::energy &energy_gain )
+{
+    for( item *fuel_source : connected_fuel ) {
+        item *fuel;
+        // Fuel may be ammo or in container
+        if( fuel_source->ammo_remaining() ) {
+            fuel = &ccb::domains::items::first_ammo( *fuel_source );
+        } else {
+            fuel = ccb::domains::items::all_items_ptr( *fuel_source, pocket_type::CONTAINER ).front();
+        }
+        energy_gain = ccb::domains::items::fuel_energy( *fuel );
+
+        if( current_bio.is_safe_fuel_on() &&
+            ch.get_power_level() + energy_gain * efficiency >= ch.get_max_power_level() * std::min( 1.0f,
+                    current_bio.get_safe_fuel_thresh() ) ) {
+            // Do not waste fuel charging over limit.
+            return false;
+        }
+        bool depleted = false;
+        if( fuel->count_by_charges() ) {
+            fuel->charges--;
+            if( fuel->charges == 0 ) {
+                ch.i_rem( fuel );
+                depleted = true;
+            }
+        } else {
+            ch.i_rem( fuel );
+            depleted = true;
+        }
+        if( depleted && !current_bio.auto_shutdown ) {
+            ch.add_msg_player_or_npc( m_info,
+                                      _( "Your %s runs out of fuel." ),
+                                      _( "<npcname>'s %s runs out of fuel." ),
+                                      current_bio.info().name );
+        }
+    }
+    return true;
+}
+
+bool burn_ambient_or_metabolic_fuel( Character &ch, map &here, const bionic &current_bio,
+                                     const float efficiency,
+                                     const std::vector<item *> &connected_solar,
+                                     units::energy &energy_gain )
+{
+    const bool solar_powered = ( !current_bio.id->fuel_opts.empty() &&
+                                 current_bio.id->fuel_opts.front() == fuel_type_sun_light ) ||
+                               !connected_solar.empty();
+    if( energy_gain == 0_J && solar_powered && !g->is_sheltered( ch.pos_bub() ) ) {
+        const weather_type_id &wtype = current_weather( ch.pos_abs() );
+        float intensity = incident_sun_irradiance( wtype, calendar::turn ); // W/m2
+        if( !connected_solar.empty() ) {
+            intensity *= connected_solar.front()->type->solar_efficiency;
+        }
+        energy_gain = units::from_joule( intensity );
+    }
+
+    const bool metabolism_powered = !current_bio.id->fuel_opts.empty() &&
+                                    current_bio.id->fuel_opts.front() == fuel_type_metabolism;
+    if( energy_gain == 0_J && metabolism_powered ) {
+        // 1kcal = 4184 J
+        energy_gain = 4184_J;
+        if( current_bio.is_safe_fuel_on() &&
+            ch.get_power_level() + energy_gain * efficiency >= ch.get_max_power_level() * std::min( 1.0f,
+                    current_bio.get_safe_fuel_thresh() ) ) {
+            return false;
+        }
+        ch.mod_stored_kcal( -1, true );
+    }
+
+    const bool wind_powered = !current_bio.id->fuel_opts.empty() &&
+                              current_bio.id->fuel_opts.front() == fuel_type_wind;
+    if( energy_gain == 0_J && wind_powered ) {
+        int vehwindspeed = 0;
+        const optional_vpart_position vp = here.veh_at( ch.pos_bub() );
+        if( vp ) {
+            vehwindspeed = std::abs( vp->vehicle().velocity / 100 );
+        }
+        weather_manager &weather = get_weather();
+        const int windpower = get_local_windpower( weather.windspeed + vehwindspeed,
+                              overmap_buffer.ter( ch.pos_abs_omt() ), ch.pos_abs(), weather.winddirection,
+                              g->is_sheltered( ch.pos_bub() ) );
+        energy_gain = 1_kJ * windpower;
+    }
+    return true;
+}
+
+} // namespace
+
 void Character::burn_fuel( bionic &bio )
 {
     const safe_reference<Creature> character_reference = get_safe_reference();
     const bionic_uid bio_uid = bio.get_uid();
     float efficiency;
     if( !bio.powered ) {
-        // Modifiers for passive bionic
-        efficiency = ccb::domains::character::get_effective_efficiency( *this,  bio, bio.info().passive_fuel_efficiency );
+        efficiency = ccb::domains::character::get_effective_efficiency( *this, bio,
+                     bio.info().passive_fuel_efficiency );
         if( efficiency == 0.f ) {
             return;
         }
         return;
     } else {
-        efficiency = ccb::domains::character::get_effective_efficiency( *this,  bio, bio.info().fuel_efficiency );
+        efficiency = ccb::domains::character::get_effective_efficiency( *this, bio,
+                     bio.info().fuel_efficiency );
     }
 
     if( bio.is_safe_fuel_on()
         && get_power_level() + 1_kJ * efficiency >= get_max_power_level() * std::min( 1.0f,
                 bio.get_safe_fuel_thresh() ) ) {
-        // Do not waste fuel charging over limit.
-        // 1 kJ treshold to avoid draining full fuel on trickle charge
-        // Individual power sources need their own check for this because power per charge can be large.
         return;
     }
 
@@ -230,15 +321,9 @@ void Character::burn_fuel( bionic &bio )
     units::energy energy_gain = 0_kJ;
     map &here = get_map();
 
-    // Each bionic *should* have only one power source.
-    // Avoid draining multiple sources. So check for energy_gain = 0_kJ
-
-    // Vehicle may not have power.
-    // Return out if power was drained. Otherwise continue with other sources.
     if( !result.connected_vehicles.empty() ) {
-        // Cable bionic charging from connected vehicle(s)
         for( vehicle *veh : result.connected_vehicles ) {
-            int undrained = ccb::domains::vehicles::power_grid::discharge_battery( *(veh),  here, 1 );
+            int undrained = ccb::domains::vehicles::power_grid::discharge_battery( *veh, here, 1 );
             if( undrained == 0 ) {
                 energy_gain = 1_kJ;
                 break;
@@ -246,100 +331,15 @@ void Character::burn_fuel( bionic &bio )
         }
     }
 
-    // Rest of the fuel sources are known to exist so we can exit after any of them is used
-    if( energy_gain == 0_J && !result.connected_fuel.empty() ) {
-        // Bionic that uses fuel items from some external connected source.
-
-        for( item *fuel_source : result.connected_fuel ) {
-            item *fuel;
-            // Fuel may be ammo or in container
-            if( fuel_source->ammo_remaining( ) ) {
-                fuel = &ccb::domains::items::first_ammo( *(fuel_source) );
-            } else {
-                fuel = ccb::domains::items::all_items_ptr( *(fuel_source),  pocket_type::CONTAINER ).front();
-            }
-            energy_gain = ccb::domains::items::fuel_energy( *(fuel) );
-
-            if( current_bio.is_safe_fuel_on() &&
-                get_power_level() + energy_gain * efficiency >= get_max_power_level() * std::min( 1.0f,
-                        current_bio.get_safe_fuel_thresh() ) ) {
-                // Do not waste fuel charging over limit.
-                return;
-            }
-            bool depleted = false;
-            if( fuel->count_by_charges() ) {
-                fuel->charges--;
-                if( fuel->charges == 0 ) {
-                    i_rem( fuel );
-                    depleted = true;
-                }
-            } else {
-                i_rem( fuel );
-                depleted = true;
-            }
-            if( depleted && !current_bio.auto_shutdown ) {
-                add_msg_player_or_npc( m_info,
-                                       _( "Your %s runs out of fuel." ),
-                                       _( "<npcname>'s %s runs out of fuel." ),
-                                       current_bio.info().name );
-            }
-
-        }
+    if( energy_gain == 0_J && !result.connected_fuel.empty() &&
+        !burn_connected_fuel_items( *this, current_bio, efficiency, result.connected_fuel,
+                                    energy_gain ) ) {
+        return;
     }
-
-    // There *could* be multiple fuel sources. But we just check first for solar.
-    bool solar_powered = ( !current_bio.id->fuel_opts.empty() &&
-                           current_bio.id->fuel_opts.front() == fuel_type_sun_light ) ||
-                         !result.connected_solar.empty();
-    if( energy_gain == 0_J && solar_powered && !g->is_sheltered( pos_bub() ) ) {
-        // Some sort of solar source
-
-        const weather_type_id &wtype = current_weather( pos_abs() );
-        float intensity = incident_sun_irradiance( wtype, calendar::turn ); // W/m2
-
-        if( !result.connected_solar.empty() ) {
-            // Cable charger connected to solar panel item.
-            // There *could* be multiple items. But we only take first.
-            intensity *= result.connected_solar.front()->type->solar_efficiency;
-        }
-        energy_gain = units::from_joule( intensity );
-    }
-
-    // There *could* be multiple fuel sources. But we just check first for solar.
-    bool metabolism_powered = !current_bio.id->fuel_opts.empty() &&
-                              current_bio.id->fuel_opts.front() == fuel_type_metabolism;
-    if( energy_gain == 0_J && metabolism_powered ) {
-        // Bionic powered by metabolism
-        // 1kcal = 4184 J
-        energy_gain = 4184_J;
-
-        if( current_bio.is_safe_fuel_on() &&
-            get_power_level() + energy_gain * efficiency >= get_max_power_level() * std::min( 1.0f,
-                    current_bio.get_safe_fuel_thresh() ) ) {
-            // Do not waste fuel charging over limit.
-            // Individual power sources need their own check for this because power per charge can be large.
-            return;
-        }
-
-        mod_stored_kcal( -1, true );
-    }
-
-    // There *could* be multiple fuel sources. But we just check first for solar.
-    bool wind_powered = !current_bio.id->fuel_opts.empty() &&
-                        current_bio.id->fuel_opts.front() == fuel_type_wind;
-    if( energy_gain == 0_J && wind_powered ) {
-        // Wind power
-        int vehwindspeed = 0;
-
-        const optional_vpart_position vp = here.veh_at( pos_bub() );
-        if( vp ) {
-            vehwindspeed = std::abs( vp->vehicle().velocity / 100 );
-        }
-        weather_manager &weather = get_weather();
-        const int windpower = get_local_windpower( weather.windspeed + vehwindspeed,
-            overmap_buffer.ter( pos_abs_omt() ), pos_abs(), weather.winddirection,
-            g->is_sheltered( pos_bub() ) );
-        energy_gain = 1_kJ * windpower;
+    if( energy_gain == 0_J &&
+        !burn_ambient_or_metabolic_fuel( *this, here, current_bio, efficiency,
+                                         result.connected_solar, energy_gain ) ) {
+        return;
     }
 
     const emit_id power_generation_emission = current_bio.info().power_gen_emission;
@@ -433,12 +433,158 @@ static bool attempt_recharge( Character &p, bionic &bio, units::energy &amount )
     return recharged;
 }
 
+namespace
+{
+
+void process_bionic_nanobots( Character &ch, const safe_reference<Creature> &character_reference,
+                              const units::energy &cost )
+{
+    std::forward_list<bodypart_id> bleeding_bp_parts;
+    for( const bodypart_id &bp : ch.get_all_body_parts() ) {
+        if( ch.has_effect( effect_bleed, bp.id() ) ) {
+            bleeding_bp_parts.push_front( bp );
+        }
+    }
+    std::vector<bodypart_id> damaged_hp_parts;
+    for( const std::pair<const bodypart_str_id, bodypart> &part : ch.get_body() ) {
+        const int hp_cur = part.second.get_hp_cur();
+        if( hp_cur > 0 && hp_cur < part.second.get_hp_max() ) {
+            damaged_hp_parts.push_back( part.first.id() );
+        }
+    }
+    if( damaged_hp_parts.empty() && bleeding_bp_parts.empty() ) {
+        ccb::domains::character::mod_power_level( ch, cost );
+        return;
+    }
+    for( const bodypart_id &i : bleeding_bp_parts ) {
+        if( ch.get_stored_kcal() >= 15 ) {
+            ch.get_effect( effect_bleed, i ).mod_duration( -ch.get_effect( effect_bleed, i ).get_int_dur_factor() );
+            ch.mod_stored_kcal( -15 );
+        } else {
+            bleeding_bp_parts.clear();
+            break;
+        }
+    }
+    if( calendar::once_every( 60_turns ) ) {
+        if( ch.get_stored_kcal() >= 5 && !damaged_hp_parts.empty() ) {
+            const bodypart_id part_to_heal = damaged_hp_parts[ rng( 0, damaged_hp_parts.size() - 1 ) ];
+            ch.heal( part_to_heal, 1 );
+            if( !character_reference ) {
+                return;
+            }
+            ch.mod_stored_kcal( -5 );
+        }
+    }
+}
+
+void process_bionic_evaporator( Character &ch, const safe_reference<Creature> &character_reference,
+                                const bionic_uid processed_uid,
+                                const std::string &processed_bionic_name )
+{
+    const auto deactivate_processed_bionic = [&]() {
+        if( !character_reference ) {
+            return false;
+        }
+        const std::optional<bionic *> current_bionic = ch.find_bionic_by_uid( processed_uid );
+        if( !current_bionic ) {
+            return false;
+        }
+        ch.deactivate_bionic( **current_bionic );
+        return character_reference && ch.find_bionic_by_uid( processed_uid ).has_value();
+    };
+
+    if( ch.is_underwater() ) {
+        ch.add_msg_if_player( m_info,
+                              _( "Your %s deactivates after it finds itself completely submerged in water." ),
+                              processed_bionic_name );
+        if( !deactivate_processed_bionic() ) {
+            return;
+        }
+    }
+
+    if( calendar::once_every( 5_minutes ) ) {
+        const w_point weatherPoint = *get_weather().weather_precise;
+        const int humidity = get_local_humidity( weatherPoint.humidity, get_weather().weather_id,
+                             g->is_sheltered( ch.pos_bub() ) );
+        const int water_available = std::lround( humidity * 3.0 / 100.0 );
+        if( water_available == 0 ) {
+            ch.add_msg_if_player( m_bad,
+                                  _( "There is not enough humidity in the air for your %s to function." ),
+                                  processed_bionic_name );
+            if( !deactivate_processed_bionic() ) {
+                return;
+            }
+        } else if( water_available == 1 ) {
+            ch.add_msg_if_player( m_mixed,
+                                  _( "Your %s issues a low humidity warning.  Efficiency is reduced." ),
+                                  processed_bionic_name );
+        }
+        ch.mod_thirst( -water_available );
+    }
+
+    if( ch.get_thirst() < -40 ) {
+        ch.add_msg_if_player( m_good,
+                              _( "You are properly hydrated.  Your %s chirps happily." ),
+                              processed_bionic_name );
+        deactivate_processed_bionic();
+    }
+}
+
+void process_active_bionic_effects( Character &ch, bionic &bio,
+                                    const safe_reference<Creature> &character_reference,
+                                    const bionic_uid processed_uid, const units::energy &cost )
+{
+    if( bio.id == bio_remote ) {
+        if( get_remote_vehicle( ch, get_map() ) == nullptr &&
+            !has_radio_car_control( ch, get_map() ) ) {
+            bio.powered = false;
+            ch.add_msg_if_player( m_warning, _( "Your %s has lost connection and is turning off." ),
+                                  bio.info().name );
+        }
+    } else if( bio.id == bio_nanobots ) {
+        process_bionic_nanobots( ch, character_reference, cost );
+    } else if( bio.id == bio_painkiller ) {
+        const int pkill = ch.get_painkiller();
+        const int pain = ch.get_pain();
+        const units::energy trigger_cost = bio.info().power_trigger;
+        const int max_pkill = std::min( 150, pain );
+        if( pkill < max_pkill ) {
+            ch.mod_painkiller( 1 );
+            ccb::domains::character::mod_power_level( ch, -trigger_cost );
+        }
+        if( pkill >= 150 && pain > pkill && ch.get_stim() > -150 ) {
+            ch.mod_pain( -1 );
+            ch.mod_stim( -1 );
+            ccb::domains::character::mod_power_level( ch, -trigger_cost );
+        }
+    } else if( bio.id == bio_gills ) {
+        const units::energy trigger_cost = bio.info().power_trigger / 8;
+        if( ch.has_effect( effect_asthma ) && ch.get_power_level() >= trigger_cost ) {
+            ch.add_msg_if_player( m_good,
+                                  _( "Your %s activates and you feel your throat open up and air filling your lungs!" ),
+                                  bio.info().name );
+            ch.remove_effect( effect_asthma );
+            if( !character_reference ) {
+                return;
+            }
+            ccb::domains::character::mod_power_level( ch, -trigger_cost );
+        }
+    } else if( bio.id == bio_evap ) {
+        const std::string processed_bionic_name = bio.info().name.translated();
+        process_bionic_evaporator( ch, character_reference, processed_uid, processed_bionic_name );
+    } else if( bio.id == afs_bio_dopamine_stimulators ||
+               bio.id == fcl_bio_dopamine_stimulators ) {
+        ch.add_morale( morale_feeling_good, 20, 20, 30_minutes, 20_minutes, true );
+    }
+}
+
+} // namespace
+
 void Character::process_bionic( bionic &initial_bio )
 {
     const safe_reference<Creature> character_reference = get_safe_reference();
     const bionic_uid processed_uid = initial_bio.get_uid();
 
-    // Only powered bionics should be processed
     if( !initial_bio.powered ) {
         burn_fuel( initial_bio );
         return;
@@ -447,55 +593,43 @@ void Character::process_bionic( bionic &initial_bio )
     if( initial_bio.get_uid() == get_weapon_bionic_uid() ) {
         const bool wrong_weapon_wielded = inventory_.weapon.typeId() != initial_bio.get_weapon().typeId() ||
                                           !inventory_.weapon.has_flag( flag_NO_UNWIELD );
-
         if( wrong_weapon_wielded ) {
-            // Wielded weapon replaced in an unexpected way
             debugmsg( "Wielded weapon doesn't match the expected weapon equipped from %s",
                       initial_bio.id->name );
             body_state_.weapon_bionic_uid = 0;
         }
-
         if( inventory_.weapon.is_null() || wrong_weapon_wielded ) {
-            // Force deactivation because the weapon is gone
-            ccb::domains::character::force_bionic_deactivation( *this,  initial_bio );
+            ccb::domains::character::force_bionic_deactivation( *this, initial_bio );
             return;
         }
     }
 
-    // These might be affected by environmental conditions, status effects, faulty bionics, etc.
-    time_duration discharge_rate = 1_turns;
-
+    const time_duration discharge_rate = 1_turns;
     units::energy cost = 0_mJ;
 
     initial_bio.charge_timer = std::max( 0_turns, initial_bio.charge_timer - discharge_rate );
     if( initial_bio.charge_timer <= 0_turns ) {
         if( initial_bio.info().charge_time > 0_turns ) {
             if( initial_bio.info().has_flag( json_flag_BIONIC_POWER_SOURCE ) ) {
-                // Convert fuel to bionic power
                 burn_fuel( initial_bio );
                 if( !character_reference ) {
                     return;
                 }
-                const std::optional<bionic *> current_bio =
-                    find_bionic_by_uid( processed_uid );
+                const std::optional<bionic *> current_bio = find_bionic_by_uid( processed_uid );
                 if( !current_bio ) {
                     return;
                 }
-                // Reset timer
                 ( **current_bio ).charge_timer = ( **current_bio ).info().charge_time;
             } else {
-                // Try to recharge our bionic if it is made for it
-                bool recharged = attempt_recharge( *this, initial_bio, cost );
+                const bool recharged = attempt_recharge( *this, initial_bio, cost );
                 if( !recharged ) {
-                    // No power to recharge, so deactivate
                     initial_bio.powered = false;
                     add_msg_if_player( m_neutral, _( "Your %s powers down." ), initial_bio.info().name );
-                    // This purposely bypasses the deactivation cost
                     deactivate_bionic( initial_bio, true );
                     return;
                 }
                 if( cost > 0_mJ ) {
-                    ccb::domains::character::mod_power_level( *this,  -cost );
+                    ccb::domains::character::mod_power_level( *this, -cost );
                 }
             }
         }
@@ -504,8 +638,7 @@ void Character::process_bionic( bionic &initial_bio )
     if( !character_reference ) {
         return;
     }
-    const std::optional<bionic *> before_callbacks =
-        find_bionic_by_uid( processed_uid );
+    const std::optional<bionic *> before_callbacks = find_bionic_by_uid( processed_uid );
     if( !before_callbacks ) {
         return;
     }
@@ -523,150 +656,10 @@ void Character::process_bionic( bionic &initial_bio )
     if( !character_reference ) {
         return;
     }
-    const std::optional<bionic *> processed_bionic =
-        find_bionic_by_uid( processed_uid );
+    const std::optional<bionic *> processed_bionic = find_bionic_by_uid( processed_uid );
     if( !processed_bionic ) {
         return;
     }
-    bionic &bio = **processed_bionic;
-    const std::string processed_bionic_name = bio.info().name.translated();
-    const auto deactivate_processed_bionic = [&]() {
-        if( !character_reference ) {
-            return false;
-        }
-        const std::optional<bionic *> current_bionic =
-            find_bionic_by_uid( processed_uid );
-        if( !current_bionic ) {
-            return false;
-        }
-        deactivate_bionic( **current_bionic );
-        return character_reference &&
-               find_bionic_by_uid( processed_uid ).has_value();
-    };
-
-    // Bionic effects on every turn they are active go here.
-    if( bio.id == bio_remote ) {
-        if( get_remote_vehicle( *this, get_map() ) == nullptr &&
-            !has_radio_car_control( *this, get_map() ) ) {
-            bio.powered = false;
-            add_msg_if_player( m_warning, _( "Your %s has lost connection and is turning off." ),
-                               bio.info().name );
-        }
-    } else if( bio.id == bio_nanobots ) {
-        std::forward_list<bodypart_id> bleeding_bp_parts;
-        for( const bodypart_id &bp : get_all_body_parts() ) {
-            if( has_effect( effect_bleed, bp.id() ) ) {
-                bleeding_bp_parts.push_front( bp );
-            }
-        }
-        std::vector<bodypart_id> damaged_hp_parts;
-        for( const std::pair<const bodypart_str_id, bodypart> &part : get_body() ) {
-            const int hp_cur = part.second.get_hp_cur();
-            if( hp_cur > 0 && hp_cur < part.second.get_hp_max() ) {
-                damaged_hp_parts.push_back( part.first.id() );
-            }
-        }
-        if( damaged_hp_parts.empty() && bleeding_bp_parts.empty() ) {
-            // Nothing to heal. Return the consumed power and exit early
-            ccb::domains::character::mod_power_level( *this,  cost );
-            return;
-        }
-        for( const bodypart_id &i : bleeding_bp_parts ) {
-            // effectively reduces by 1 intensity level
-            if( get_stored_kcal() >= 15 ) {
-                get_effect( effect_bleed, i ).mod_duration( -get_effect( effect_bleed, i ).get_int_dur_factor() );
-                mod_stored_kcal( -15 );
-            } else {
-                bleeding_bp_parts.clear();
-                break;
-            }
-        }
-        if( calendar::once_every( 60_turns ) ) {
-            if( get_stored_kcal() >= 5 && !damaged_hp_parts.empty() ) {
-                const bodypart_id part_to_heal = damaged_hp_parts[ rng( 0, damaged_hp_parts.size() - 1 ) ];
-                heal( part_to_heal, 1 );
-                if( !character_reference ) {
-                    return;
-                }
-                mod_stored_kcal( -5 );
-            }
-        }
-    } else if( bio.id == bio_painkiller ) {
-        const int pkill = get_painkiller();
-        const int pain = get_pain();
-        const units::energy trigger_cost = bio.info().power_trigger;
-        int max_pkill = std::min( 150, pain );
-        if( pkill < max_pkill ) {
-            mod_painkiller( 1 );
-            ccb::domains::character::mod_power_level( *this,  -trigger_cost );
-        }
-
-        // Only dull pain so extreme that we can't pkill it safely
-        if( pkill >= 150 && pain > pkill && get_stim() > -150 ) {
-            mod_pain( -1 );
-            // Negative side effect: negative stim
-            mod_stim( -1 );
-            ccb::domains::character::mod_power_level( *this,  -trigger_cost );
-        }
-    } else if( bio.id == bio_gills ) {
-        const units::energy trigger_cost = bio.info().power_trigger / 8;
-        if( has_effect( effect_asthma ) && get_power_level() >= trigger_cost ) {
-            add_msg_if_player( m_good,
-                               _( "Your %s activates and you feel your throat open up and air filling your lungs!" ),
-                               bio.info().name );
-            remove_effect( effect_asthma );
-            if( !character_reference ) {
-                return;
-            }
-            ccb::domains::character::mod_power_level( *this,  -trigger_cost );
-        }
-    } else if( bio.id == bio_evap ) {
-        if( is_underwater() ) {
-            add_msg_if_player( m_info,
-                               _( "Your %s deactivates after it finds itself completely submerged in water." ),
-                               processed_bionic_name );
-            if( !deactivate_processed_bionic() ) {
-                return;
-            }
-        }
-
-        // Aero-Evaporator provides water at 60 watts with 2 L / kWh efficiency
-        // which is 10 mL per 5 minutes.  Humidity can modify the amount gained.
-        if( calendar::once_every( 5_minutes ) ) {
-            const w_point weatherPoint = *get_weather().weather_precise;
-            int humidity = get_local_humidity( weatherPoint.humidity, get_weather().weather_id,
-                                               g->is_sheltered( pos_bub() ) );
-            // in thirst units = 5 mL water
-            int water_available = std::lround( humidity * 3.0 / 100.0 );
-            // At 50% relative humidity or more, the player will draw 10 mL
-            // At 16% relative humidity or less, the bionic will give up
-            if( water_available == 0 ) {
-                add_msg_if_player( m_bad,
-                                   _( "There is not enough humidity in the air for your %s to function." ),
-                                   processed_bionic_name );
-                if( !deactivate_processed_bionic() ) {
-                    return;
-                }
-            } else if( water_available == 1 ) {
-                add_msg_if_player( m_mixed,
-                                   _( "Your %s issues a low humidity warning.  Efficiency is reduced." ),
-                                   processed_bionic_name );
-            }
-
-            mod_thirst( -water_available );
-        }
-
-        if( get_thirst() < -40 ) {
-            add_msg_if_player( m_good,
-                               _( "You are properly hydrated.  Your %s chirps happily." ),
-                               processed_bionic_name );
-            deactivate_processed_bionic();
-            return;
-        }
-    } else if( bio.id == afs_bio_dopamine_stimulators ||
-               bio.id == fcl_bio_dopamine_stimulators ) {
-        // Aftershock / Futurism Cataclysm Legacy
-        add_morale( morale_feeling_good, 20, 20, 30_minutes, 20_minutes, true );
-    }
+    process_active_bionic_effects( *this, **processed_bionic, character_reference, processed_uid, cost );
 }
 

@@ -1254,26 +1254,28 @@ static void write_demangled_frame( std::ostream &out, const char *frame )
 #endif // !defined(_WIN32) && !defined(__ANDROID__)
 
 #if !defined(__ANDROID__)
-void debug_write_backtrace( std::ostream &out )
+namespace
 {
 #if defined(LIBBACKTRACE)
-    auto bt_full_print = [&out]( const uintptr_t pc, const char *const filename,
-    const int lineno, const char *const function ) -> int {
-        std::string file = filename ? filename : "[unknown src]";
-        size_t src = file.find( "/src/" );
-        if( src != std::string::npos )
-        {
-            file.erase( 0, src );
-            file = "…" + file;
-        }
-        out << "\n    0x" << std::hex << pc << std::dec
-            << "    " << file << ":" << lineno
-            << "    " << ( function ? demangle( function ) : "[unknown func]" );
-        return 0;
-    };
+int bt_full_print_frame( std::ostream &out, const uintptr_t pc, const char *const filename,
+                         const int lineno, const char *const function )
+{
+    std::string file = filename ? filename : "[unknown src]";
+    size_t src = file.find( "/src/" );
+    if( src != std::string::npos ) {
+        file.erase( 0, src );
+        file = "…" + file;
+    }
+    out << "\n    0x" << std::hex << pc << std::dec
+        << "    " << file << ":" << lineno
+        << "    " << ( function ? demangle( function ) : "[unknown func]" );
+    return 0;
+}
 #endif
 
 #if defined(_WIN32)
+void write_win32_backtrace( std::ostream &out )
+{
     if( !sym_init_ ) {
         sym_init_ = std::make_unique<sym_init>();
     }
@@ -1294,8 +1296,7 @@ void debug_write_backtrace( std::ostream &out )
         if( mod_base ) {
             out << "[";
             const DWORD mod_len = GetModuleFileNameA( reinterpret_cast<HMODULE>( mod_base ), mod_path,
-                module_path_len );
-            // mod_len == module_path_len means insufficient buffer
+                                  module_path_len );
             if( mod_len > 0 && mod_len < module_path_len ) {
                 const char *mod_name = mod_path + mod_len;
                 for( ; mod_name > mod_path && *( mod_name - 1 ) != '\\'; --mod_name ) {
@@ -1316,10 +1317,9 @@ void debug_write_backtrace( std::ostream &out )
                 bt_module_info = it->second;
             } else {
                 const DWORD mod_len = GetModuleFileNameA( reinterpret_cast<HMODULE>( mod_base ), mod_path,
-                    module_path_len );
+                                      module_path_len );
                 if( mod_len > 0 && mod_len < module_path_len ) {
                     bt_module_info.state = bt_create_state( mod_path, 0,
-                                                            // error callback
                     [&out]( const char *const msg, const int errnum ) {
                         out << "\n    (backtrace_create_state failed: errno = " << errnum
                             << ", msg = " << ( msg ? msg : "[no msg]" ) << "),";
@@ -1340,7 +1340,6 @@ void debug_write_backtrace( std::ostream &out )
             const uintptr_t de_aslr_pc = reinterpret_cast<uintptr_t>( bt[i] ) - mod_base +
                                          bt_module_info.image_base;
             bt_syminfo( bt_module_info.state, de_aslr_pc,
-                        // syminfo callback
                         [&out]( const uintptr_t pc, const char *const symname,
             const uintptr_t symval, const uintptr_t ) {
                 out << "\n    (libbacktrace: " << ( symname ? demangle( symname ) : "[unknown symbol]" )
@@ -1348,14 +1347,16 @@ void debug_write_backtrace( std::ostream &out )
                     << "@0x" << std::hex << pc << std::dec
                     << "),";
             },
-            // error callback
             [&out]( const char *const msg, const int errnum ) {
                 out << "\n    (backtrace_syminfo failed: errno = " << errnum
                     << ", msg = " << ( msg ? msg : "[no msg]" )
                     << "),";
             } );
+            auto bt_full_print = [&out]( const uintptr_t pc, const char *const filename,
+            const int lineno, const char *const function ) -> int {
+                return bt_full_print_frame( out, pc, filename, lineno, function );
+            };
             bt_pcinfo( bt_module_info.state, de_aslr_pc, bt_full_print,
-                       // error callback
             [&out]( const char *const msg, const int errnum ) {
                 out << "\n    (backtrace_pcinfo failed: errno = " << errnum
                     << ", msg = " << ( msg ? msg : "[no msg]" )
@@ -1365,92 +1366,64 @@ void debug_write_backtrace( std::ostream &out )
 #endif
     }
     out << "\n";
-#else
-#   if defined(LIBBACKTRACE)
-    auto bt_error = [&out]( const char *err_msg, int errnum ) {
-        out << "\n    libbacktrace error " << errnum << ": " << err_msg;
-    };
-    static backtrace_state *bt_state = bt_create_state( nullptr, 0, bt_error );
-    if( bt_state ) {
-        bt_full( bt_state, 0, bt_full_print, bt_error );
-        out << std::endl;
-    } else {
-        out << "\n\n    Failed to initialize libbacktrace\n";
+}
+#elif !defined(LIBBACKTRACE) && !defined(__CYGWIN__)
+bool call_backtrace_addr2line( std::ostream &out,
+                               const std::map<std::string, uintptr_t> &load_offsets,
+                               const std::string &binary,
+                               const std::vector<uintptr_t> &addresses )
+{
+    const auto load_offset_it = load_offsets.find( binary );
+    const uintptr_t load_offset = ( load_offset_it == load_offsets.end() ) ? 0 :
+                                  load_offset_it->second;
+
+    std::ostringstream cmd;
+    cmd.imbue( std::locale::classic() );
+    cmd << "addr2line -i -e " << binary << " -f -C" << std::hex;
+    for( uintptr_t address : addresses ) {
+        cmd << " 0x" << ( address - load_offset );
     }
-#   elif defined(__CYGWIN__)
-    // BACKTRACE is not supported under CYGWIN!
-    ( void ) out;
-#   else
+    cmd << " 2>&1";
+    // NOLINTNEXTLINE(bugprone-command-processor): debug-only address symbolization
+    FILE *addr2line = popen( cmd.str().c_str(), "re" );
+    if( addr2line == nullptr ) {
+        out << "    backtrace: popen(addr2line) failed\n";
+        return false;
+    }
+    std::array<char, 1024> buf;
+    while( fgets( buf.data(), buf.size(), addr2line ) ) {
+        out.write( "    ", 4 );
+        const char *search_for = "/src/";
+        char *buf_end = buf.data() + strlen( buf.data() );
+        char *src = std::find_end( buf.data(), buf_end,
+                                   search_for, search_for + strlen( search_for ) );
+        if( src == buf_end ) {
+            src = buf.data();
+        } else {
+            out << "…";
+        }
+        out.write( src, strlen( src ) );
+    }
+    if( 0 != pclose( addr2line ) ) {
+        out << "    backtrace: addr2line failed\n";
+        return false;
+    }
+    return true;
+}
+
+void write_posix_execinfo_backtrace( std::ostream &out )
+{
     int count = backtrace( bt, bt_cnt );
     char **funcNames = backtrace_symbols( bt, count );
     for( int i = 0; i < count; ++i ) {
         write_demangled_frame( out, funcNames[i] );
     }
     out << "\n\n    Attempting to repeat stack trace using debug symbols…\n";
-    // Try to print the backtrace again, but this time using addr2line
-    // to extract debug info and thus get a more detailed / useful
-    // version.  If addr2line is not available this will just fail,
-    // which is fine.
-    //
-    // To make this fast, we need to call addr2line with as many
-    // addresses as possible in each commandline.  To that end, we track
-    // the binary of the frame and issue a command whenever that
-    // changes.
     std::vector<uintptr_t> addresses;
     std::map<std::string, uintptr_t> load_offsets;
     std::string last_binary_name;
 
-    auto call_addr2line = [&out, &load_offsets]( const std::string & binary,
-    const std::vector<uintptr_t> &addresses ) {
-        const auto load_offset_it = load_offsets.find( binary );
-        const uintptr_t load_offset = ( load_offset_it == load_offsets.end() ) ? 0 :
-                                      load_offset_it->second;
-
-        std::ostringstream cmd;
-        cmd.imbue( std::locale::classic() );
-        cmd << "addr2line -i -e " << binary << " -f -C" << std::hex;
-        for( uintptr_t address : addresses ) {
-            cmd << " 0x" << ( address - load_offset );
-        }
-        cmd << " 2>&1";
-        // NOLINTNEXTLINE(bugprone-command-processor): debug-only address symbolization
-        FILE *addr2line = popen( cmd.str().c_str(), "re" );
-        if( addr2line == nullptr ) {
-            out << "    backtrace: popen(addr2line) failed\n";
-            return false;
-        }
-        std::array<char, 1024> buf;
-        while( fgets( buf.data(), buf.size(), addr2line ) ) {
-            out.write( "    ", 4 );
-            // Strip leading directories for source file path
-            const char *search_for = "/src/";
-            char *buf_end = buf.data() + strlen( buf.data() );
-            char *src = std::find_end( buf.data(), buf_end,
-                                       search_for, search_for + strlen( search_for ) );
-            if( src == buf_end ) {
-                src = buf.data();
-            } else {
-                out << "…";
-            }
-            out.write( src, strlen( src ) );
-        }
-        if( 0 != pclose( addr2line ) ) {
-            // Most likely reason is that addr2line is not installed, so
-            // in this case we give up and don't try any more frames.
-            out << "    backtrace: addr2line failed\n";
-            return false;
-        }
-        return true;
-    };
-
     for( int i = 0; i < count; ++i ) {
-        // An example string from backtrace_symbols is
-        //   ./cataclysm-tiles(_Z21debug_write_backtraceRSo+0x3d) [0x55ddebfa313d]
-        // From that we need to extract the binary name, the symbol
-        // name, and the offset within the symbol.  We don't need to
-        // extract the address (the last thing) because that's already
-        // available in bt.
-
         char *funcName = funcNames[i];
         cata_assert( funcName ); // To appease static analysis
         char *const funcNameEnd = funcName + std::strlen( funcName );
@@ -1459,7 +1432,6 @@ void debug_write_backtrace( std::ostream &out )
             out << "    backtrace: Could not extract binary name from line\n";
             continue;
         }
-
         if( !debug_is_safe_string( funcName, binaryEnd ) ) {
             out << "    backtrace: Binary name not safe\n";
             continue;
@@ -1468,9 +1440,6 @@ void debug_write_backtrace( std::ostream &out )
         std::string binary_name( funcName, binaryEnd );
         binary_name = debug_resolve_binary( binary_name, out );
 
-        // For each binary we need to determine its offset relative to
-        // its natural load address in order to undo ASLR and pass the
-        // correct addresses to addr2line
         auto load_offset = load_offsets.find( binary_name );
         if( load_offset == load_offsets.end() ) {
             char *const symbolNameStart = binaryEnd + 1;
@@ -1492,14 +1461,10 @@ void debug_write_backtrace( std::ostream &out )
         }
 
         if( !last_binary_name.empty() && binary_name != last_binary_name ) {
-            // We have reached the end of the sequence of addresses
-            // within this binary, so call addr2line before proceeding
-            // to the next binary.
-            if( !call_addr2line( last_binary_name, addresses ) ) {
+            if( !call_backtrace_addr2line( out, load_offsets, last_binary_name, addresses ) ) {
                 addresses.clear();
                 break;
             }
-
             addresses.clear();
         }
 
@@ -1508,9 +1473,38 @@ void debug_write_backtrace( std::ostream &out )
     }
 
     if( !addresses.empty() ) {
-        call_addr2line( last_binary_name, addresses );
+        call_backtrace_addr2line( out, load_offsets, last_binary_name, addresses );
     }
     free( funcNames );  // NOLINT( bugprone-multi-level-implicit-pointer-conversion )
+}
+#endif
+} // namespace
+
+void debug_write_backtrace( std::ostream &out )
+{
+#if defined(_WIN32)
+    write_win32_backtrace( out );
+#else
+#   if defined(LIBBACKTRACE)
+    auto bt_full_print = [&out]( const uintptr_t pc, const char *const filename,
+    const int lineno, const char *const function ) -> int {
+        return bt_full_print_frame( out, pc, filename, lineno, function );
+    };
+    auto bt_error = [&out]( const char *err_msg, int errnum ) {
+        out << "\n    libbacktrace error " << errnum << ": " << err_msg;
+    };
+    static backtrace_state *bt_state = bt_create_state( nullptr, 0, bt_error );
+    if( bt_state ) {
+        bt_full( bt_state, 0, bt_full_print, bt_error );
+        out << std::endl;
+    } else {
+        out << "\n\n    Failed to initialize libbacktrace\n";
+    }
+#   elif defined(__CYGWIN__)
+    // BACKTRACE is not supported under CYGWIN!
+    ( void ) out;
+#   else
+    write_posix_execinfo_backtrace( out );
 #   endif
 #endif
 }

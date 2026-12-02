@@ -142,6 +142,87 @@ extern bool add_best_key_for_action_to_quick_shortcuts( action_id action,
 
 namespace turn_handler
 {
+namespace
+{
+
+void handle_world_end_after_death( const avatar &u )
+{
+    std::vector<std::string> characters = g->list_active_saves();
+    // remove current player from the active characters list, as they are dead
+    std::vector<std::string>::iterator curchar = std::find( characters.begin(),
+            characters.end(), u.get_save_id() );
+    if( curchar != characters.end() ) {
+        characters.erase( curchar );
+    }
+
+    if( characters.empty() ) {
+        bool queryDelete = false;
+        bool queryReset = false;
+
+        if( get_option<std::string>( "WORLD_END" ) == "query" ) {
+            bool decided = false;
+            std::string buffer = _( "Warning: NPC interactions and some other global flags "
+                                    "will not all reset when starting a new character in an "
+                                    "already-played world.  This can lead to some strange "
+                                    "behavior.\n\n"
+                                    "Are you sure you wish to keep this world?"
+                                  );
+
+            const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
+                { 0, "reset", _( "Reset world" ), true, 'r' },
+                { 1, "delete", _( "Delete world" ), true, 'd' },
+                { 2, "keep", _( "Keep world" ), true, 'k' },
+            };
+            ccb::sim::prompts::PromptMenuConfig cfg;
+            cfg.title = _( "World end" );
+            cfg.allow_cancel = false;
+
+            for( int attempt = 0; !decided && attempt < 16; ++attempt ) {
+                const int choice = ccb::sim::prompts::choose_gameplay_menu(
+                                       "turn_handler::cleanup_at_end", cfg, options );
+                switch( choice ) {
+                    case 0:
+                        queryReset = true;
+                        decided = true;
+                        break;
+                    case 1:
+                        queryDelete = true;
+                        decided = true;
+                        break;
+                    case 2:
+                        if( ccb::sim::prompts::confirm_gameplay_yn(
+                                "turn_handler::cleanup_at_end_keep", buffer ) ) {
+                            decided = true;
+                        }
+                        break;
+                    default:
+                        decided = true;
+                        break;
+                }
+            }
+        }
+
+        if( queryDelete || get_option<std::string>( "WORLD_END" ) == "delete" ) {
+            world_generator->delete_world( world_generator->active_world->world_name, true );
+
+        } else if( queryReset || get_option<std::string>( "WORLD_END" ) == "reset" ) {
+            world_generator->delete_world( world_generator->active_world->world_name, false );
+        }
+    } else if( get_option<std::string>( "WORLD_END" ) != "keep" ) {
+        std::string tmpmessage;
+        for( auto &character : characters ) {
+            tmpmessage += "\n  ";
+            tmpmessage += character;
+        }
+        const std::string retained_msg = string_format( _( "World retained.  Characters remaining:%s" ),
+                                         tmpmessage );
+        ccb::sim::prompts::notify_gameplay_popup(
+            "turn_handler::cleanup_at_end", retained_msg );
+    }
+}
+
+} // namespace
+
 bool cleanup_at_end()
 {
     // The game instance survives returning to the main menu.
@@ -195,78 +276,7 @@ bool cleanup_at_end()
         g->write_memorial_file( g->stats().value_of( event_statistic_last_words )
                                 .get<cata_variant_type::string>() );
         get_memorial().clear();
-        std::vector<std::string> characters = g->list_active_saves();
-        // remove current player from the active characters list, as they are dead
-        std::vector<std::string>::iterator curchar = std::find( characters.begin(),
-            characters.end(), u.get_save_id() );
-        if( curchar != characters.end() ) {
-            characters.erase( curchar );
-        }
-
-        if( characters.empty() ) {
-            bool queryDelete = false;
-            bool queryReset = false;
-
-            if( get_option<std::string>( "WORLD_END" ) == "query" ) {
-                bool decided = false;
-                std::string buffer = _( "Warning: NPC interactions and some other global flags "
-                                        "will not all reset when starting a new character in an "
-                                        "already-played world.  This can lead to some strange "
-                                        "behavior.\n\n"
-                                        "Are you sure you wish to keep this world?"
-                                      );
-
-                const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-                    { 0, "reset", _( "Reset world" ), true, 'r' },
-                    { 1, "delete", _( "Delete world" ), true, 'd' },
-                    { 2, "keep", _( "Keep world" ), true, 'k' },
-                };
-                ccb::sim::prompts::PromptMenuConfig cfg;
-                cfg.title = _( "World end" );
-                cfg.allow_cancel = false;
-
-                for( int attempt = 0; !decided && attempt < 16; ++attempt ) {
-                    const int choice = ccb::sim::prompts::choose_gameplay_menu(
-                                           "turn_handler::cleanup_at_end", cfg, options );
-                    switch( choice ) {
-                        case 0:
-                            queryReset = true;
-                            decided = true;
-                            break;
-                        case 1:
-                            queryDelete = true;
-                            decided = true;
-                            break;
-                        case 2:
-                            if( ccb::sim::prompts::confirm_gameplay_yn(
-                                    "turn_handler::cleanup_at_end_keep", buffer ) ) {
-                                decided = true;
-                            }
-                            break;
-                        default:
-                            decided = true;
-                            break;
-                    }
-                }
-            }
-
-            if( queryDelete || get_option<std::string>( "WORLD_END" ) == "delete" ) {
-                world_generator->delete_world( world_generator->active_world->world_name, true );
-
-            } else if( queryReset || get_option<std::string>( "WORLD_END" ) == "reset" ) {
-                world_generator->delete_world( world_generator->active_world->world_name, false );
-            }
-        } else if( get_option<std::string>( "WORLD_END" ) != "keep" ) {
-            std::string tmpmessage;
-            for( auto &character : characters ) {
-                tmpmessage += "\n  ";
-                tmpmessage += character;
-            }
-            const std::string retained_msg = string_format( _( "World retained.  Characters remaining:%s" ),
-                tmpmessage );
-            ccb::sim::prompts::notify_gameplay_popup(
-                "turn_handler::cleanup_at_end", retained_msg );
-        }
+        handle_world_end_after_death( u );
         if( g->sim_world().gamemode ) {
             g->sim_world().gamemode = std::make_unique<special_game>(); // null gamemode or something..
         }
@@ -417,6 +427,224 @@ void process_avatar_activity( avatar &u, const bool poll_interrupt = true )
     }
 }
 
+static void process_single_monster_turn( game &g_inst, avatar &u, map &m, monster &critter,
+        bool has_creature_do_turn, bool has_monster_do_turn, std::string &mon_slow_log )
+{
+    const std::chrono::steady_clock::time_point mon_t0 = std::chrono::steady_clock::now();
+    const tripoint_bub_ms critter_pos = critter.pos_bub( m );
+
+    // Critters in impassable tiles get pushed away, unless it's not impassable for them
+    if( !critter.is_dead() && ( m.impassable( critter_pos ) &&
+                                !ccb::domains::maps::get_impassable_field_at( m, critter_pos ).has_value() ) &&
+        !critter.can_move_to( critter_pos ) ) {
+        dbg( D_ERROR ) << "game:monmove: " << critter.name()
+                       << " can't move to its location!  (" << critter_pos.x()
+                       << ":" << critter_pos.y() << ":" << critter_pos.z() << "), "
+                       << m.tername( critter_pos );
+        add_msg_debug( debugmode::DF_MONSTER, "%s can't move to its location!  (%d,%d,%d), %s",
+                       critter.name(),
+                       critter_pos.x(), critter_pos.y(), critter_pos.z(), m.tername( critter_pos ) );
+        bool okay = false;
+        for( const tripoint_bub_ms &dest : m.points_in_radius( critter_pos, 3 ) ) {
+            if( critter.can_move_to( dest ) && g_inst.is_empty( dest ) ) {
+                critter.setpos( m, dest );
+                okay = true;
+                break;
+            }
+        }
+        if( !okay ) {
+            // die of "natural" cause (overpopulation is natural)
+            critter.die( &m, nullptr );
+        }
+    }
+
+    if( !critter.is_dead() ) {
+        if( has_creature_do_turn || has_monster_do_turn ) {
+            cata::lua_platform::native_callback_arguments payload = {
+                {
+                    "creature",
+                    static_cast<const Creature *>( &critter )
+                }
+            };
+            if( has_creature_do_turn ) {
+                cata::lua_platform::dispatch_native_hook(
+                    "on_creature_do_turn", payload );
+            }
+            if( has_monster_do_turn ) {
+                payload.front().name = "monster";
+                cata::lua_platform::dispatch_native_hook(
+                    "on_monster_do_turn", payload );
+            }
+        }
+        if( !critter.is_dead() ) {
+            critter.process_turn();
+        }
+    }
+
+    ccb::domains::maps::creature_in_field( m, critter );
+    if( calendar::once_every( 1_days ) ) {
+        if( critter.has_flag( mon_flag_MILKABLE ) ) {
+            critter.refill_udders();
+        }
+        critter.try_biosignature();
+        critter.try_reproduce();
+    }
+    while( critter.get_moves() > 0 && !critter.is_dead() &&
+           get_creature_tracker().is_present( &critter ) && !critter.has_effect( effect_ridden ) ) {
+        critter.made_footstep = false;
+        // Controlled critters don't make their own plans
+        if( !critter.has_effect( effect_controlled ) ) {
+            // Formulate a path to follow
+            critter.plan();
+        } else {
+            critter.set_moves( 0 );
+            break;
+        }
+        if( !critter.is_dead() && !get_creature_tracker().is_present( &critter ) ) {
+            break;
+        }
+        critter.move(); // Move one square, possibly hit u
+        if( !critter.is_dead() && !get_creature_tracker().is_present( &critter ) ) {
+            break;
+        }
+        critter.process_triggers();
+        ccb::domains::maps::creature_in_field( m, critter );
+    }
+
+    if( !critter.is_dead() && !critter.is_hallucination() &&
+        rl_dist( u.pos_abs(), critter.pos_abs() ) < u.enchantment_cache->modify_value(
+            enchant_vals::mod::MOTION_ALARM, 0 ) ) {
+        if( ccb::domains::character::has_active_bionic( u, bio_alarm ) ) {
+            ccb::domains::character::mod_power_level( u, -bio_alarm->power_trigger );
+            add_msg( m_warning, _( "Your motion alarm goes off!" ) );
+            g_inst.cancel_activity_or_ignore_query( distraction_type::motion_alarm,
+                                                    _( "Your motion alarm goes off!" ) );
+        } else {
+            add_msg( m_warning, _( "You suddenly feel alerted!" ) );
+            g_inst.cancel_activity_or_ignore_query( distraction_type::motion_alarm,
+                                                    _( "Your instincts warn you for danger!" ) );
+        }
+        if( u.has_effect( effect_sleep ) ) {
+            u.wake_up();
+        }
+    }
+
+    if( cata_mp::is_hosting() ) {
+        const int mon_ms = static_cast<int>(
+                               std::chrono::duration_cast<std::chrono::milliseconds>(
+                                   std::chrono::steady_clock::now() - mon_t0 ).count() );
+        if( mon_ms >= 10 ) {
+            mon_slow_log += " " + critter.type->id.str() + "=" + std::to_string( mon_ms ) + "ms";
+        }
+    }
+}
+
+static void process_single_npc_turn( game &g_inst, map &m, npc &guy, bool regional,
+                                     bool has_creature_do_turn, bool has_npc_do_turn )
+{
+    if( regional ) {
+        guy.update_ai_map_origin( m );
+    }
+    // Network input replaces AI, not physical character turns. The same
+    // owned-character path below advances effects/body without NPC actions.
+    const bool remote_controlled = cata_mp::prepare_remote_character_turn( guy );
+    if( remote_controlled ) {
+        cata_mp::mp_tick_proxy_activity( guy );
+    }
+    if( has_creature_do_turn || has_npc_do_turn ) {
+        cata::lua_platform::native_callback_arguments payload = {
+            {
+                "creature",
+                static_cast<const Creature *>( &guy )
+            }
+        };
+        if( has_creature_do_turn ) {
+            cata::lua_platform::dispatch_native_hook(
+                "on_creature_do_turn", payload );
+        }
+        if( has_npc_do_turn ) {
+            payload.front().name = "npc";
+            cata::lua_platform::dispatch_native_hook(
+                "on_npc_do_turn", payload );
+        }
+    }
+    const std::chrono::steady_clock::time_point npc_t0 = std::chrono::steady_clock::now();
+    // Ownership, not transport membership, decides who supplies actions.
+    // Keep physical phases in the existing NPC order; a local controller
+    // must not also have its move budget consumed by autonomous NPC AI.
+    const bool player_controlled = g_inst.player_controls().is_claimed( guy );
+    int turns = 0;
+    int real_count = 0;
+    const int count_limit = std::max( 10, guy.get_moves() / 64 );
+    if( guy.is_mounted() ) {
+        ccb::domains::character::check_mount_is_spooked( guy );
+    }
+    ccb::domains::maps::creature_in_field( m, guy );
+    if( player_controlled ) {
+        g_inst.player_controls().process_turn( guy );
+    } else if( !guy.has_effect( effect_npc_suspend ) ) {
+        guy.process_turn();
+    }
+    while( !player_controlled && !guy.is_dead() && ( !guy.in_sleep_state() ||
+            guy.mind().activity.id() == ACT_OPERATION ||
+            guy.mind().activity.id() == ACT_MIGRATION_CANCEL ) &&
+           guy.get_moves() > 0 && turns < 10 ) {
+        const int moves = guy.get_moves();
+        const bool has_destination = guy.has_destination_activity();
+        guy.move();
+        if( moves == guy.get_moves() ) {
+            // Count every time we exit npc::move() without spending any moves.
+            real_count++;
+            if( has_destination == guy.has_destination_activity() || real_count > count_limit ) {
+                turns++;
+            }
+        }
+        // Turn on debug mode when in infinite loop
+        // It has to be done before the last turn, otherwise
+        // there will be no meaningful debug output.
+        if( turns == 9 ) {
+            debugmsg( "NPC '%s' entered infinite loop, npc activity id: '%s'",
+                      guy.get_name(), guy.mind().activity.id().str() );
+        }
+    }
+
+    // If we spun too long trying to decide what to do (without spending moves),
+    // Invoke cognitive suspension to prevent an infinite loop.
+    if( turns == 10 ) {
+        add_msg( _( "%s faints!" ), guy.get_name() );
+        guy.reboot();
+    }
+
+    if( !guy.is_dead() ) {
+        if( player_controlled ) {
+            if( g_inst.player_controls().update_body( guy ) ) {
+                // Updates last_updated as well, so release/unload cannot
+                // replay this interval through NPC catch-up. AI schedules
+                // must not wake or redirect a player-controlled character.
+                update_character_environment( guy );
+                finish_character_turn( guy );
+            }
+        } else {
+            guy.npc_update_body();
+        }
+    }
+
+    if( remote_controlled ) {
+        cata_mp::finish_remote_character_turn( guy );
+    }
+
+    if( cata_mp::is_hosting() ) {
+        const int npc_ms = static_cast<int>(
+                               std::chrono::duration_cast<std::chrono::milliseconds>(
+                                   std::chrono::steady_clock::now() - npc_t0 ).count() );
+        if( npc_ms >= 10 ) {
+            cata_mp::mp_log( "[cdda-mp] monmove slow NPC: " + guy.get_name() +
+                             " activity=" + guy.mind().activity.id().str() +
+                             " " + std::to_string( npc_ms ) + "ms" );
+        }
+    }
+}
+
 static void monmove( game &g_inst, avatar &u )
 {
     CATA_PROFILE_SCOPE();
@@ -445,113 +673,8 @@ static void monmove( game &g_inst, avatar &u )
             context.emplace( m );
         }
         ++mon_count;
-        const std::chrono::steady_clock::time_point mon_t0 = std::chrono::steady_clock::now();
-        const tripoint_bub_ms critter_pos = critter.pos_bub( m );
-
-        // Critters in impassable tiles get pushed away, unless it's not impassable for them
-        if( !critter.is_dead() && ( m.impassable( critter_pos ) &&
-                                    !ccb::domains::maps::get_impassable_field_at( m,  critter_pos ).has_value() ) &&
-            !critter.can_move_to( critter_pos ) ) {
-            dbg( D_ERROR ) << "game:monmove: " << critter.name()
-                           << " can't move to its location!  (" << critter_pos.x()
-                           << ":" << critter_pos.y() << ":" << critter_pos.z() << "), "
-                           << m.tername( critter_pos );
-            add_msg_debug( debugmode::DF_MONSTER, "%s can't move to its location!  (%d,%d,%d), %s",
-                           critter.name(),
-                           critter_pos.x(), critter_pos.y(), critter_pos.z(), m.tername( critter_pos ) );
-            bool okay = false;
-            for( const tripoint_bub_ms &dest : m.points_in_radius( critter_pos, 3 ) ) {
-                if( critter.can_move_to( dest ) && g_inst.is_empty( dest ) ) {
-                    critter.setpos( m, dest );
-                    okay = true;
-                    break;
-                }
-            }
-            if( !okay ) {
-                // die of "natural" cause (overpopulation is natural)
-                critter.die( &m, nullptr );
-            }
-        }
-
-        if( !critter.is_dead() ) {
-            if( has_creature_do_turn || has_monster_do_turn ) {
-                cata::lua_platform::native_callback_arguments payload = {
-                    {
-                        "creature",
-                        static_cast<const Creature *>( &critter )
-                    }
-                };
-                if( has_creature_do_turn ) {
-                    cata::lua_platform::dispatch_native_hook(
-                        "on_creature_do_turn", payload );
-                }
-                if( has_monster_do_turn ) {
-                    payload.front().name = "monster";
-                    cata::lua_platform::dispatch_native_hook(
-                        "on_monster_do_turn", payload );
-                }
-            }
-            if( !critter.is_dead() ) {
-                critter.process_turn();
-            }
-        }
-
-        ccb::domains::maps::creature_in_field( m,  critter );
-        if( calendar::once_every( 1_days ) ) {
-            if( critter.has_flag( mon_flag_MILKABLE ) ) {
-                critter.refill_udders();
-            }
-            critter.try_biosignature();
-            critter.try_reproduce();
-        }
-        while( critter.get_moves() > 0 && !critter.is_dead() &&
-               get_creature_tracker().is_present( &critter ) && !critter.has_effect( effect_ridden ) ) {
-            critter.made_footstep = false;
-            // Controlled critters don't make their own plans
-            if( !critter.has_effect( effect_controlled ) ) {
-                // Formulate a path to follow
-                critter.plan();
-            } else {
-                critter.set_moves( 0 );
-                break;
-            }
-            if( !critter.is_dead() && !get_creature_tracker().is_present( &critter ) ) {
-                break;
-            }
-            critter.move(); // Move one square, possibly hit u
-            if( !critter.is_dead() && !get_creature_tracker().is_present( &critter ) ) {
-                break;
-            }
-            critter.process_triggers();
-            ccb::domains::maps::creature_in_field( m,  critter );
-        }
-
-        if( !critter.is_dead() && !critter.is_hallucination() &&
-            rl_dist( u.pos_abs(), critter.pos_abs() ) < u.enchantment_cache->modify_value(
-                enchant_vals::mod::MOTION_ALARM, 0 ) ) {
-            if( ccb::domains::character::has_active_bionic( u,  bio_alarm ) ) {
-                ccb::domains::character::mod_power_level( u,  -bio_alarm->power_trigger );
-                add_msg( m_warning, _( "Your motion alarm goes off!" ) );
-                g_inst.cancel_activity_or_ignore_query( distraction_type::motion_alarm,
-                                                        _( "Your motion alarm goes off!" ) );
-            } else {
-                add_msg( m_warning, _( "You suddenly feel alerted!" ) );
-                g_inst.cancel_activity_or_ignore_query( distraction_type::motion_alarm,
-                                                        _( "Your instincts warn you for danger!" ) );
-            }
-            if( u.has_effect( effect_sleep ) ) {
-                u.wake_up();
-            }
-        }
-
-        if( cata_mp::is_hosting() ) {
-            const int mon_ms = static_cast<int>(
-                                   std::chrono::duration_cast<std::chrono::milliseconds>(
-                                       std::chrono::steady_clock::now() - mon_t0 ).count() );
-            if( mon_ms >= 10 ) {
-                mon_slow_log += " " + critter.type->id.str() + "=" + std::to_string( mon_ms ) + "ms";
-            }
-        }
+        process_single_monster_turn( g_inst, u, m, critter, has_creature_do_turn,
+                                     has_monster_do_turn, mon_slow_log );
     }
 
     if( cata_mp::is_hosting() && !mon_slow_log.empty() ) {
@@ -578,106 +701,7 @@ static void monmove( game &g_inst, avatar &u )
         if( &m != &primary ) {
             context.emplace( m );
         }
-        if( regional ) {
-            guy.update_ai_map_origin( m );
-        }
-        // Network input replaces AI, not physical character turns. The same
-        // owned-character path below advances effects/body without NPC actions.
-        const bool remote_controlled = cata_mp::prepare_remote_character_turn( guy );
-        if( remote_controlled ) {
-            cata_mp::mp_tick_proxy_activity( guy );
-        }
-        if( has_creature_do_turn || has_npc_do_turn ) {
-            cata::lua_platform::native_callback_arguments payload = {
-                {
-                    "creature",
-                    static_cast<const Creature *>( &guy )
-                }
-            };
-            if( has_creature_do_turn ) {
-                cata::lua_platform::dispatch_native_hook(
-                    "on_creature_do_turn", payload );
-            }
-            if( has_npc_do_turn ) {
-                payload.front().name = "npc";
-                cata::lua_platform::dispatch_native_hook(
-                    "on_npc_do_turn", payload );
-            }
-        }
-        const std::chrono::steady_clock::time_point npc_t0 = std::chrono::steady_clock::now();
-        // Ownership, not transport membership, decides who supplies actions.
-        // Keep physical phases in the existing NPC order; a local controller
-        // must not also have its move budget consumed by autonomous NPC AI.
-        const bool player_controlled = g_inst.player_controls().is_claimed( guy );
-        int turns = 0;
-        int real_count = 0;
-        const int count_limit = std::max( 10, guy.get_moves() / 64 );
-        if( guy.is_mounted() ) {
-            ccb::domains::character::check_mount_is_spooked( guy );
-        }
-        ccb::domains::maps::creature_in_field( m,  guy );
-        if( player_controlled ) {
-            g_inst.player_controls().process_turn( guy );
-        } else if( !guy.has_effect( effect_npc_suspend ) ) {
-            guy.process_turn();
-        }
-        while( !player_controlled && !guy.is_dead() && ( !guy.in_sleep_state() ||
-                guy.mind().activity.id() == ACT_OPERATION || guy.mind().activity.id() == ACT_MIGRATION_CANCEL ) &&
-               guy.get_moves() > 0 && turns < 10 ) {
-            const int moves = guy.get_moves();
-            const bool has_destination = guy.has_destination_activity();
-            guy.move();
-            if( moves == guy.get_moves() ) {
-                // Count every time we exit npc::move() without spending any moves.
-                real_count++;
-                if( has_destination == guy.has_destination_activity() || real_count > count_limit ) {
-                    turns++;
-                }
-            }
-            // Turn on debug mode when in infinite loop
-            // It has to be done before the last turn, otherwise
-            // there will be no meaningful debug output.
-            if( turns == 9 ) {
-                debugmsg( "NPC '%s' entered infinite loop, npc activity id: '%s'",
-                          guy.get_name(), guy.mind().activity.id().str() );
-            }
-        }
-
-        // If we spun too long trying to decide what to do (without spending moves),
-        // Invoke cognitive suspension to prevent an infinite loop.
-        if( turns == 10 ) {
-            add_msg( _( "%s faints!" ), guy.get_name() );
-            guy.reboot();
-        }
-
-        if( !guy.is_dead() ) {
-            if( player_controlled ) {
-                if( g_inst.player_controls().update_body( guy ) ) {
-                    // Updates last_updated as well, so release/unload cannot
-                    // replay this interval through NPC catch-up. AI schedules
-                    // must not wake or redirect a player-controlled character.
-                    update_character_environment( guy );
-                    finish_character_turn( guy );
-                }
-            } else {
-                guy.npc_update_body();
-            }
-        }
-
-        if( remote_controlled ) {
-            cata_mp::finish_remote_character_turn( guy );
-        }
-
-        if( cata_mp::is_hosting() ) {
-            const int npc_ms = static_cast<int>(
-                                   std::chrono::duration_cast<std::chrono::milliseconds>(
-                                       std::chrono::steady_clock::now() - npc_t0 ).count() );
-            if( npc_ms >= 10 ) {
-                cata_mp::mp_log( "[cdda-mp] monmove slow NPC: " + guy.get_name() +
-                                 " activity=" + guy.mind().activity.id().str() +
-                                 " " + std::to_string( npc_ms ) + "ms" );
-            }
-        }
+        process_single_npc_turn( g_inst, m, guy, regional, has_creature_do_turn, has_npc_do_turn );
     }
     g_inst.cleanup_dead();
 }

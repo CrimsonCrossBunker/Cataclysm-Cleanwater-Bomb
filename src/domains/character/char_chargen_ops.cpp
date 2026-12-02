@@ -283,6 +283,119 @@ void ccb::domains::character::pick_name( Character &char_self, bool bUseDefault 
     }
 }
 
+namespace
+{
+
+void balance_random_chargen_points( Character &who, int max_trait_points, int &num_btraits )
+{
+    for( int loops = 0; loops <= 100000; loops++ ) {
+        point_pool_status p( who );
+        const bool is_valid = p.stat_points_left >= 0 && p.trait_points_left >= 0 &&
+                              p.skill_points_left >= 0;
+        if( is_valid && rng( -3, 20 ) <= p.skill_points_left ) {
+            break;
+        }
+        if( num_btraits < max_trait_points && one_in( 3 ) ) {
+            trait_id rn;
+            int tries = 0;
+            do {
+                rn = ccb::domains::character::random_bad_trait( who );
+                tries++;
+            } while( ( who.has_trait( rn ) || num_btraits - rn->points > max_trait_points ) &&
+                     tries < 5 );
+
+            if( tries < 5 && !ccb::domains::character::has_conflicting_trait( who, rn ) ) {
+                ccb::domains::character::toggle_trait_deps( who, rn );
+                num_btraits -= rn->points;
+            }
+        } else {
+            switch( rng( 1, 4 ) ) {
+                case 1:
+                    if( who.get_str_base() > 5 ) {
+                        who.set_str_base( who.get_str_base() - 1 );
+                    }
+                    break;
+                case 2:
+                    if( who.get_dex_base() > 5 ) {
+                        who.set_dex_base( who.get_dex_base() - 1 );
+                    }
+                    break;
+                case 3:
+                    if( who.get_int_base() > 5 ) {
+                        who.set_int_base( who.get_int_base() - 1 );
+                    }
+                    break;
+                case 4:
+                    if( who.get_per_base() > 5 ) {
+                        who.set_per_base( who.get_per_base() - 1 );
+                    }
+                    break;
+            }
+        }
+    }
+}
+
+void spend_random_chargen_points( Character &who, int max_trait_points, int &num_gtraits )
+{
+    for( int loops = 0;
+         point_pool_status( who ).has_unspent_points() && loops <= 100000;
+         loops++ ) {
+        point_pool_status p( who );
+        const bool allow_stats = p.stat_points_left > 0;
+        const bool allow_traits = p.trait_points_left > 0 && num_gtraits < max_trait_points;
+        switch( rng( 1, 9 ) ) {
+            case 1:
+            case 2:
+            case 3:
+            case 4:
+                if( allow_traits ) {
+                    const trait_id rn = ccb::domains::character::random_good_trait( who );
+                    const mutation_branch &mdata = rn.obj();
+                    if( !who.has_trait( rn ) && p.trait_points_left >= mdata.points &&
+                        num_gtraits + mdata.points <= max_trait_points &&
+                        !ccb::domains::character::has_conflicting_trait( who, rn ) ) {
+                        ccb::domains::character::toggle_trait_deps( who, rn );
+                        num_gtraits += mdata.points;
+                    }
+                    break;
+                }
+                [[fallthrough]];
+            case 5:
+                if( allow_stats ) {
+                    switch( rng( 1, 4 ) ) {
+                        case 1:
+                            who.set_str_base( who.get_str_base() + 1 );
+                            break;
+                        case 2:
+                            who.set_dex_base( who.get_dex_base() + 1 );
+                            break;
+                        case 3:
+                            who.set_int_base( who.get_int_base() + 1 );
+                            break;
+                        case 4:
+                            who.set_per_base( who.get_per_base() + 1 );
+                            break;
+                    }
+                    break;
+                }
+                [[fallthrough]];
+            case 6:
+            case 7:
+            case 8:
+            case 9: {
+                const skill_id aSkill = Skill::random_skill();
+                const int level = who.get_skill_level( aSkill );
+                if( level < p.skill_points_left && level < MAX_SKILL && loops > 10000 ) {
+                    who.set_skill_level( aSkill, ( level == 0 ? 2 : level + 1 ) );
+                }
+                break;
+            }
+        }
+    }
+}
+
+} // namespace
+
 void Character::randomize( const bool random_scenario, bool play_now )
 {
     const int max_trait_points = get_option<int>( "MAX_TRAIT_POINTS" );
@@ -352,7 +465,6 @@ void Character::randomize( const bool random_scenario, bool play_now )
 
     int num_gtraits = 0;
     int num_btraits = 0;
-    int tries = 0;
     ccb::domains::character::add_traits( *this );
     for( const trait_id &mut : get_mutations() ) {
         const mutation_branch &mut_info = mut.obj();
@@ -366,109 +478,8 @@ void Character::randomize( const bool random_scenario, bool play_now )
         }
     }
 
-    for( int loops = 0; loops <= 100000; loops++ ) {
-        point_pool_status p( *this );
-        const bool is_valid = p.stat_points_left >= 0 && p.trait_points_left >= 0 &&
-                              p.skill_points_left >= 0;
-        if( is_valid && rng( -3, 20 ) <= p.skill_points_left ) {
-            break;
-        }
-        trait_id rn;
-        if( num_btraits < max_trait_points && one_in( 3 ) ) {
-            tries = 0;
-            do {
-                rn = ccb::domains::character::random_bad_trait( *this );
-                tries++;
-            } while( ( has_trait( rn ) || num_btraits - rn->points > max_trait_points ) &&
-                     tries < 5 );
-
-            if( tries < 5 && !ccb::domains::character::has_conflicting_trait( *this, rn ) ) {
-                ccb::domains::character::toggle_trait_deps( *this, rn );
-                num_btraits -= rn->points;
-            }
-        } else {
-            switch( rng( 1, 4 ) ) {
-                case 1:
-                    if( get_str_base() > 5 ) {
-                        set_str_base( get_str_base() - 1 );
-                    }
-                    break;
-                case 2:
-                    if( get_dex_base() > 5 ) {
-                        set_dex_base( get_dex_base() - 1 );
-                    }
-                    break;
-                case 3:
-                    if( get_int_base() > 5 ) {
-                        set_int_base( get_int_base() - 1 );
-                    }
-                    break;
-                case 4:
-                    if( get_per_base() > 5 ) {
-                        set_per_base( get_per_base() - 1 );
-                    }
-                    break;
-            }
-        }
-    }
-
-    for( int loops = 0;
-         point_pool_status( *this ).has_unspent_points() && loops <= 100000;
-         loops++ ) {
-        point_pool_status p( *this );
-        const bool allow_stats = p.stat_points_left > 0;
-        const bool allow_traits = p.trait_points_left > 0 && num_gtraits < max_trait_points;
-        const int r = rng( 1, 9 );
-        trait_id rn;
-        switch( r ) {
-            case 1:
-            case 2:
-            case 3:
-            case 4:
-                if( allow_traits ) {
-                    rn = ccb::domains::character::random_good_trait( *this );
-                    const mutation_branch &mdata = rn.obj();
-                    if( !has_trait( rn ) && p.trait_points_left >= mdata.points &&
-                        num_gtraits + mdata.points <= max_trait_points &&
-                        !ccb::domains::character::has_conflicting_trait( *this, rn ) ) {
-                        ccb::domains::character::toggle_trait_deps( *this, rn );
-                        num_gtraits += mdata.points;
-                    }
-                    break;
-                }
-                [[fallthrough]];
-            case 5:
-                if( allow_stats ) {
-                    switch( rng( 1, 4 ) ) {
-                        case 1:
-                            set_str_base( get_str_base() + 1 );
-                            break;
-                        case 2:
-                            set_dex_base( get_dex_base() + 1 );
-                            break;
-                        case 3:
-                            set_int_base( get_int_base() + 1 );
-                            break;
-                        case 4:
-                            set_per_base( get_per_base() + 1 );
-                            break;
-                    }
-                    break;
-                }
-                [[fallthrough]];
-            case 6:
-            case 7:
-            case 8:
-            case 9:
-                const skill_id aSkill = Skill::random_skill();
-                const int level = get_skill_level( aSkill );
-
-                if( level < p.skill_points_left && level < MAX_SKILL && loops > 10000 ) {
-                    set_skill_level( aSkill, ( level == 0 ? 2 : level + 1 ) );
-                }
-                break;
-        }
-    }
+    balance_random_chargen_points( *this, max_trait_points, num_btraits );
+    spend_random_chargen_points( *this, max_trait_points, num_gtraits );
 
     ccb::domains::character::randomize_cosmetics( *this );
     ccb::domains::character::reset_cardio_acc( *this );

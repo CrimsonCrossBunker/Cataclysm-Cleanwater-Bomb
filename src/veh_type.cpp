@@ -276,6 +276,74 @@ void vpart_info::handle_inheritance( const vpart_info &copy_from,
     }
 }
 
+namespace
+{
+
+void load_vpart_type_slots( vpart_info &vpi, const JsonObject &jo, bool was_loaded )
+{
+    if( vpi.has_flag( "ENGINE" ) ) {
+        if( !vpi.engine_info ) {
+            vpi.engine_info.emplace();
+        }
+        vpi.engine_info->deserialize( jo );
+    }
+
+    if( vpi.has_flag( "WHEEL" ) ) {
+        if( !vpi.wheel_info ) {
+            vpi.wheel_info.emplace();
+        }
+        vpi.wheel_info->deserialize( jo );
+    }
+
+    if( vpi.has_flag( "ROTOR" ) ) {
+        if( !vpi.rotor_info ) {
+            vpi.rotor_info.emplace();
+        }
+        vpi.rotor_info->deserialize( jo );
+    }
+
+    if( vpi.has_flag( "PROPELLER" ) ) {
+        if( !vpi.propeller_info ) {
+            vpi.propeller_info.emplace();
+        }
+        vpi.propeller_info->deserialize( jo );
+    }
+
+    if( vpi.has_flag( "BALLOON" ) ) {
+        if( !vpi.balloon_info ) {
+            vpi.balloon_info.emplace();
+        }
+        vpi.balloon_info->deserialize( jo );
+    }
+
+    if( vpi.has_flag( "LADDER" ) ) {
+        if( !vpi.ladder_info ) {
+            vpi.ladder_info.emplace();
+        }
+        optional( jo, was_loaded, "length", vpi.ladder_info->length, 0 );
+    }
+
+    if( vpi.has_flag( "WORKBENCH" ) ) {
+        mandatory( jo, was_loaded, "workbench", vpi.workbench_info );
+    }
+
+    if( vpi.has_flag( "VEH_TOOLS" ) ) {
+        if( !vpi.toolkit_info ) {
+            vpi.toolkit_info.emplace();
+        }
+        vpi.toolkit_info->deserialize( jo );
+    }
+
+    if( vpi.has_flag( "TRANSFORM_TERRAIN" ) || vpi.has_flag( "CRASH_TERRAIN_AROUND" ) ) {
+        if( !vpi.transform_terrain_info ) {
+            vpi.transform_terrain_info.emplace();
+        }
+        mandatory( jo, was_loaded, "transform_terrain", vpi.transform_terrain_info );
+    }
+}
+
+} // namespace
+
 void vpart_info::load( const JsonObject &jo, const std::string_view src )
 {
     optional( jo, was_loaded, "name", name_ );
@@ -388,67 +456,7 @@ void vpart_info::load( const JsonObject &jo, const std::string_view src )
         damage_reduction = load_damage_map( dred );
     }
 
-    // TODO?: move this into an object?
-    if( has_flag( "ENGINE" ) ) {
-        if( !engine_info ) {
-            engine_info.emplace();
-        }
-        engine_info->deserialize( jo );
-    }
-
-    if( has_flag( "WHEEL" ) ) {
-        if( !wheel_info ) {
-            wheel_info.emplace();
-        }
-        wheel_info->deserialize( jo );
-    }
-
-    if( has_flag( "ROTOR" ) ) {
-        if( !rotor_info ) {
-            rotor_info.emplace();
-        }
-        rotor_info->deserialize( jo );
-    }
-
-    if( has_flag( "PROPELLER" ) ) {
-        if( !propeller_info ) {
-            propeller_info.emplace();
-        }
-        propeller_info->deserialize( jo );
-    }
-
-    if( has_flag( "BALLOON" ) ) {
-        if( !balloon_info ) {
-            balloon_info.emplace();
-        }
-        balloon_info->deserialize( jo );
-    }
-
-    if( has_flag( "LADDER" ) ) {
-        if( !ladder_info ) {
-            ladder_info.emplace();
-        }
-        optional( jo, was_loaded, "length", ladder_info->length, 0 );
-    }
-
-    if( has_flag( "WORKBENCH" ) ) {
-
-        mandatory( jo, was_loaded, "workbench", workbench_info );
-    }
-
-    if( has_flag( "VEH_TOOLS" ) ) {
-        if( !toolkit_info ) {
-            toolkit_info.emplace();
-        }
-        toolkit_info->deserialize( jo );
-    }
-
-    if( has_flag( "TRANSFORM_TERRAIN" ) || has_flag( "CRASH_TERRAIN_AROUND" ) ) {
-        if( !transform_terrain_info ) {
-            transform_terrain_info.emplace();
-        }
-        mandatory( jo, was_loaded, "transform_terrain", transform_terrain_info );
-    }
+    load_vpart_type_slots( *this, jo, was_loaded );
 }
 
 void vpslot_engine::deserialize( const JsonObject &jo )
@@ -872,6 +880,133 @@ void vehicles::parts::check()
     }
 }
 
+namespace
+{
+
+void check_vpart_cargo_and_dimensions( const vpart_info &vpi )
+{
+    if( vpi.durability <= 0 ) {
+        debugmsg( "vehicle part %s has zero or negative durability", vpi.id.str() );
+    }
+    if( vpi.dmg_mod < 0 ) {
+        debugmsg( "vehicle part %s has negative damage modifier", vpi.id.str() );
+    }
+    if( vpi.folded_volume && vpi.folded_volume.value() <= 0_ml ) {
+        debugmsg( "vehicle part %s has folding part with zero or negative folded volume", vpi.id.str() );
+    }
+    if( !vpi.default_ammo.is_valid() ) {
+        debugmsg( "vehicle part %s has undefined default ammo %s", vpi.id.str(), vpi.base_item.str() );
+    }
+    if( vpi.size != 0_ml ) {
+        if( vpi.size < 0_ml ) {
+            debugmsg( "vehicle part %s has negative size", vpi.id.str() );
+        }
+        if( !vpi.has_flag( "CARGO" ) ) {
+            debugmsg( "vehicle part %s is not CARGO and cannot define size", vpi.id.str() );
+        } else if( vpi.has_flag( "FLUIDTANK" ) ) {
+            debugmsg( "vehicle part %s is FLUIDTANK and cannot define size; it's defined on part's base item",
+                      vpi.id.str() );
+        }
+    }
+    if( vpi.has_flag( "CARGO" ) && vpi.has_flag( "FLUIDTANK" ) ) {
+        debugmsg( "vehicle part %s can't have both CARGO and FLUIDTANK flags at the same time",
+                  vpi.id.str() );
+    }
+    if( vpi.has_flag( VPFLAG_CARGO_PASSABLE_BY_STORED ) && !vpi.cargo_passable_size ) {
+        debugmsg( "vehicle part %s has CARGO_PASSABLE_BY_STORED flag but no cargo_passable_size",
+                  vpi.id.str() );
+    }
+    if( vpi.has_flag( VPFLAG_CARGO_PASSABLE_BY_STORED ) && vpi.cargo_passable_size &&
+        *vpi.cargo_passable_size > vpi.size ) {
+        debugmsg( "vehicle part %s has cargo_passable_size %s greater than size %s", vpi.id.str(),
+                  format_volume( *vpi.cargo_passable_size ), format_volume( vpi.size ) );
+    }
+    if( vpi.cargo_passable_size && *vpi.cargo_passable_size < 0_ml ) {
+        debugmsg( "vehicle part %s has negative cargo_passable_size", vpi.id.str() );
+    }
+    if( !item::type_is_defined( vpi.base_item ) ) {
+        debugmsg( "vehicle part %s uses undefined item %s", vpi.id.str(), vpi.base_item.str() );
+    }
+    if( vpi.has_flag( "TURRET" ) && !vpi.base_item->gun ) {
+        debugmsg( "vehicle part %s has the TURRET flag, but is not made from a gun item", vpi.id.str() );
+    }
+}
+
+void check_vpart_mechanics_and_power( const vpart_info &vpi )
+{
+    for( const emit_id &e : vpi.emissions ) {
+        if( !e.is_valid() ) {
+            debugmsg( "vehicle part %s has invalid emission %s was set", vpi.id.str(), e.str() );
+        }
+    }
+    for( const emit_id &e : vpi.exhaust ) {
+        if( !e.is_valid() ) {
+            debugmsg( "vehicle part %s has invalid exhaust %s was set", vpi.id.str(), e.str() );
+        }
+    }
+
+    if( vpi.has_flag( "WHEEL" ) && !vpi.base_item->wheel ) {
+        debugmsg( "vehicle part %s has the WHEEL flag, but base item %s is not a wheel.  "
+                  "THIS WILL CRASH!", vpi.id.str(), vpi.base_item.str() );
+    }
+    if( vpi.has_flag( "WHEEL" ) && !vpi.has_flag( "UNSTABLE_WHEEL" ) && !vpi.has_flag( "STABLE" ) ) {
+        debugmsg( "Wheel '%s' lacks either 'UNSTABLE_WHEEL' or 'STABLE' flag.", vpi.id.str() );
+    }
+    if( vpi.has_flag( "UNSTABLE_WHEEL" ) && vpi.has_flag( "STABLE" ) ) {
+        debugmsg( "Wheel '%s' cannot be both an 'UNSTABLE_WHEEL' and 'STABLE'.", vpi.id.str() );
+    }
+
+    for( const auto &[qual_id, qual_level] : vpi.qualities ) {
+        if( !qual_id.is_valid() ) {
+            debugmsg( "vehicle part %s has undefined tool quality %s", vpi.id.str(), qual_id.str() );
+        }
+    }
+    if( vpi.has_flag( VPFLAG_ENABLED_DRAINS_EPOWER ) && vpi.epower == 0_W ) {
+        debugmsg( "%s is set to drain epower, but has epower == 0", vpi.id.str() );
+    }
+    if( vpi.has_flag( VPFLAG_ENGINE ) ) {
+        if( vpi.power != 0_W && vpi.fuel_type == fuel_type_animal ) {
+            debugmsg( "engine part '%s' powered by '%s' can't define non-zero 'power'",
+                      vpi.id.str(), vpi.fuel_type.str() );
+        } else if( vpi.power == 0_W && vpi.fuel_type != fuel_type_animal ) {
+            debugmsg( "engine part '%s' powered by '%s' must define non zero 'power'",
+                      vpi.id.str(), vpi.fuel_type.str() );
+        }
+    }
+    // Parts with non-zero epower must have a flag that affects epower usage
+    static const std::vector<std::string> handled = {{
+            "ENABLED_DRAINS_EPOWER", "SECURITY", "ENGINE",
+            "ALTERNATOR", "SOLAR_PANEL", "POWER_TRANSFER",
+            "REACTOR", "WIND_TURBINE", "WATER_WHEEL"
+        }
+    };
+    if( vpi.epower != 0_W &&
+    std::none_of( handled.begin(), handled.end(), [&vpi]( const std::string & flag ) {
+    return vpi.has_flag( flag );
+    } ) ) {
+        const std::string warnings_are_good_docs = enumerate_as_string( handled );
+        debugmsg( "%s has non-zero epower, but lacks a flag that would make it affect epower (one of %s)",
+                  vpi.id.str(), warnings_are_good_docs );
+    }
+    if( vpi.base_item->pockets.size() > 4 ) {
+        debugmsg( "Error: vehicle parts assume only one pocket.  Multiple pockets unsupported" );
+    }
+    for( const auto &dt : vpi.damage_reduction ) {
+        if( !dt.first.is_valid() ) {
+            debugmsg( "Invalid damage_reduction type \"%s\" for vehicle part %s", dt.first.c_str(),
+                      vpi.id.c_str() );
+        }
+    }
+    if( !!vpi.transform_terrain_info && !( vpi.transform_terrain_info->post_terrain ||
+                                           vpi.transform_terrain_info->post_furniture ||
+                                           vpi.transform_terrain_info->post_field ) ) {
+        debugmsg( "transform_terrain_info must contain at least one of post_terrain, post_furniture and post_field for vehicle part %s",
+                  vpi.id.c_str() );
+    }
+}
+
+} // namespace
+
 void vpart_info::check() const
 {
     if( id.str().find( vehicles::variant_separator ) != std::string::npos ) {
@@ -948,123 +1083,9 @@ void vpart_info::check() const
             debugmsg( "vehicle part %s has unknown flag %s", id.str(), flag );
         }
     }
-    if( durability <= 0 ) {
-        debugmsg( "vehicle part %s has zero or negative durability", id.str() );
-    }
-    if( dmg_mod < 0 ) {
-        debugmsg( "vehicle part %s has negative damage modifier", id.str() );
-    }
-    if( folded_volume && folded_volume.value() <= 0_ml ) {
-        debugmsg( "vehicle part %s has folding part with zero or negative folded volume", id.str() );
-    }
-    if( !default_ammo.is_valid() ) {
-        debugmsg( "vehicle part %s has undefined default ammo %s", id.str(), base_item.str() );
-    }
-    if( size != 0_ml ) {
-        if( size < 0_ml ) {
-            debugmsg( "vehicle part %s has negative size", id.str() );
-        }
-        if( !has_flag( "CARGO" ) ) {
-            debugmsg( "vehicle part %s is not CARGO and cannot define size", id.str() );
-        } else if( has_flag( "FLUIDTANK" ) ) {
-            debugmsg( "vehicle part %s is FLUIDTANK and cannot define size; it's defined on part's base item",
-                      id.str() );
-        }
-    }
-    if( has_flag( "CARGO" ) && has_flag( "FLUIDTANK" ) ) {
-        debugmsg( "vehicle part %s can't have both CARGO and FLUIDTANK flags at the same time", id.str() );
-    }
-    if( has_flag( VPFLAG_CARGO_PASSABLE_BY_STORED ) && !cargo_passable_size ) {
-        debugmsg( "vehicle part %s has CARGO_PASSABLE_BY_STORED flag but no cargo_passable_size",
-                  id.str() );
-    }
-    if( has_flag( VPFLAG_CARGO_PASSABLE_BY_STORED ) && cargo_passable_size &&
-        *cargo_passable_size > size ) {
-        debugmsg( "vehicle part %s has cargo_passable_size %s greater than size %s", id.str(),
-                  format_volume( *cargo_passable_size ), format_volume( size ) );
-    }
-    if( cargo_passable_size && *cargo_passable_size < 0_ml ) {
-        debugmsg( "vehicle part %s has negative cargo_passable_size", id.str() );
-    }
-    if( !item::type_is_defined( base_item ) ) {
-        debugmsg( "vehicle part %s uses undefined item %s", id.str(), base_item.str() );
-    }
 
-    if( has_flag( "TURRET" ) && !base_item->gun ) {
-        debugmsg( "vehicle part %s has the TURRET flag, but is not made from a gun item", id.str() );
-    }
-
-    for( const emit_id &e : emissions ) {
-        if( !e.is_valid() ) {
-            debugmsg( "vehicle part %s has invalid emission %s was set", id.str(), e.str() );
-        }
-    }
-    for( const emit_id &e : exhaust ) {
-        if( !e.is_valid() ) {
-            debugmsg( "vehicle part %s has invalid exhaust %s was set", id.str(), e.str() );
-        }
-    }
-
-    if( has_flag( "WHEEL" ) && !base_item->wheel ) {
-        debugmsg( "vehicle part %s has the WHEEL flag, but base item %s is not a wheel.  "
-                  "THIS WILL CRASH!", id.str(), base_item.str() );
-    }
-
-    if( has_flag( "WHEEL" ) && !has_flag( "UNSTABLE_WHEEL" ) && !has_flag( "STABLE" ) ) {
-        debugmsg( "Wheel '%s' lacks either 'UNSTABLE_WHEEL' or 'STABLE' flag.", id.str() );
-    }
-
-    if( has_flag( "UNSTABLE_WHEEL" ) && has_flag( "STABLE" ) ) {
-        debugmsg( "Wheel '%s' cannot be both an 'UNSTABLE_WHEEL' and 'STABLE'.", id.str() );
-    }
-
-    for( const auto &[qual_id, qual_level] : qualities ) {
-        if( !qual_id.is_valid() ) {
-            debugmsg( "vehicle part %s has undefined tool quality %s", id.str(), qual_id.str() );
-        }
-    }
-    if( has_flag( VPFLAG_ENABLED_DRAINS_EPOWER ) && epower == 0_W ) {
-        debugmsg( "%s is set to drain epower, but has epower == 0", id.str() );
-    }
-    if( has_flag( VPFLAG_ENGINE ) ) {
-        if( power != 0_W && fuel_type == fuel_type_animal ) {
-            debugmsg( "engine part '%s' powered by '%s' can't define non-zero 'power'",
-                      id.str(), fuel_type.str() );
-        } else if( power == 0_W && fuel_type != fuel_type_animal ) {
-            debugmsg( "engine part '%s' powered by '%s' must define non zero 'power'",
-                      id.str(), fuel_type.str() );
-        }
-    }
-    // Parts with non-zero epower must have a flag that affects epower usage
-    static const std::vector<std::string> handled = {{
-            "ENABLED_DRAINS_EPOWER", "SECURITY", "ENGINE",
-            "ALTERNATOR", "SOLAR_PANEL", "POWER_TRANSFER",
-            "REACTOR", "WIND_TURBINE", "WATER_WHEEL"
-        }
-    };
-    if( epower != 0_W &&
-    std::none_of( handled.begin(), handled.end(), [this]( const std::string & flag ) {
-    return has_flag( flag );
-    } ) ) {
-        const std::string warnings_are_good_docs = enumerate_as_string( handled );
-        debugmsg( "%s has non-zero epower, but lacks a flag that would make it affect epower (one of %s)",
-                  id.str(), warnings_are_good_docs );
-    }
-    if( base_item->pockets.size() > 4 ) {
-        debugmsg( "Error: vehicle parts assume only one pocket.  Multiple pockets unsupported" );
-    }
-    for( const auto &dt : damage_reduction ) {
-        if( !dt.first.is_valid() ) {
-            debugmsg( "Invalid damage_reduction type \"%s\" for vehicle part %s", dt.first.c_str(),
-                      id.c_str() );
-        }
-    }
-    if( !!transform_terrain_info && !( transform_terrain_info->post_terrain ||
-                                       transform_terrain_info->post_furniture ||
-                                       transform_terrain_info->post_field ) ) {
-        debugmsg( "transform_terrain_info must contain at least one of post_terrain, post_furniture and post_field for vehicle part %s",
-                  id.c_str() );
-    }
+    check_vpart_cargo_and_dimensions( *this );
+    check_vpart_mechanics_and_power( *this );
 }
 
 void vehicles::parts::reset()
@@ -1514,54 +1535,14 @@ void vehicle_prototype::load( const JsonObject &jo, std::string_view )
     }
 }
 
-void vehicle_prototype::save_vehicle_as_prototype( const vehicle &veh,
-        JsonOut &json )
+namespace
 {
-    json.start_object();
-    // Add some notes to the exported file.
-    json.member( "//1",
-                 "Although this vehicle can be readily spawned in game without further tweaking," );
-    json.member( "//2",
-                 "this is auto-generated by program, so please check against it before proceeding." );
-    json.member( "//3",
-                 "Only simple top-level items can be exported by this function.  Do not rely on this for exporting comestibles, containers, etc." );
-    // Begin of the vehicle.
-    json.member( "id", "/TO_BE_REPLACED/" );
-    json.member( "type", "vehicle" );
-    json.member( "name", "/TO_BE_REPLACED/" );
-    std::map<tripoint_rel_ms, std::list<const vehicle_part *>> vp_map;
-    int mount_min_y = 123;
-    int mount_max_y = -123;
-    // Form a map of existing real parts
-    // get_all_parts() gets all non-fake parts
-    // The parts are already in installation order
-    for( const vpart_reference &vpr : veh.get_all_parts() ) {
-        const vehicle_part &p = vpr.part();
-        mount_max_y = mount_max_y < p.mount.y() ? p.mount.y() : mount_max_y;
-        mount_min_y = mount_min_y > p.mount.y() ? p.mount.y() : mount_min_y;
-        vp_map[p.mount_pos3()].push_back( &p );
-    }
-    int mount_min_x = vp_map.begin()->first.x();
-    int mount_max_x = vp_map.rbegin()->first.x();
 
-    // print the vehicle's blueprint.
-    json.member( "blueprint" );
-    json.start_array();
-    // let's start from the front of the vehicle, scanning by row.
-    for( int x = mount_max_x; x >= mount_min_x; x-- ) {
-        std::string row;
-        for( int y = mount_min_y; y <= mount_max_y; y++ ) {
-            if( veh.part_displayed_at( point_rel_ms( x, y ), false, true, true ) == -1 ) {
-                row += " ";
-                continue;
-            }
-            const vpart_display &c = ccb::domains::vehicles::interaction::get_display_of_tile( veh,  point_rel_ms( x, y ), false, false, true, true );
-            row += utf32_to_utf8( c.symbol );
-        }
-        json.write( row );
-    }
-    json.end_array();
-
+void write_vehicle_prototype_parts(
+    const vehicle &veh,
+    const std::map<tripoint_rel_ms, std::list<const vehicle_part *>> &vp_map,
+    JsonOut &json )
+{
     json.member( "parts" );
     json.start_array();
     // Used to flexibly print vehicle parts with possible non-default variants
@@ -1573,9 +1554,8 @@ void vehicle_prototype::save_vehicle_as_prototype( const vehicle &veh,
         }
         std::string name_with_variant = vpi.id.str() + "#" + vp.variant;
         json.write( name_with_variant );
-        return;
     };
-    for( auto &vp_pos : vp_map ) {
+    for( const auto &vp_pos : vp_map ) {
         json.start_object();
         json.member( "x", vp_pos.first.x() );
         json.member( "y", vp_pos.first.y() );
@@ -1586,14 +1566,14 @@ void vehicle_prototype::save_vehicle_as_prototype( const vehicle &veh,
         json.member( "parts" );
         json.start_array();
         for( const vehicle_part *vp : vp_pos.second ) {
-            if( vp->is_tank() && vp->ammo_remaining( ) ) {
+            if( vp->is_tank() && vp->ammo_remaining() ) {
                 json.start_object();
                 json.member( "part" );
                 print_vp_with_variant( *vp );
                 json.member( "fuel", vp->ammo_current().str() );
                 json.end_object();
                 continue;
-            } else if( vp->is_turret() && vp->ammo_remaining( ) ) {
+            } else if( vp->is_turret() && vp->ammo_remaining() ) {
                 json.start_object();
                 json.member( "part" );
                 print_vp_with_variant( *vp );
@@ -1601,7 +1581,7 @@ void vehicle_prototype::save_vehicle_as_prototype( const vehicle &veh,
                 json.member( "ammo_types", vp->ammo_current().str() );
                 json.member( "ammo_qty" );
                 json.start_array();
-                int ammo_qty = vp->ammo_remaining( );
+                int ammo_qty = vp->ammo_remaining();
                 json.write( ammo_qty );
                 json.write( ammo_qty );
                 json.end_array();
@@ -1626,7 +1606,10 @@ void vehicle_prototype::save_vehicle_as_prototype( const vehicle &veh,
         json.end_object();
     }
     json.end_array();
+}
 
+void write_vehicle_prototype_items_and_zones( const vehicle &veh, JsonOut &json )
+{
     // print top-level items ( contents are ignored )
     // For more complicated spawning of items, use itemgroup instead.
     json.member( "items" );
@@ -1668,9 +1651,182 @@ void vehicle_prototype::save_vehicle_as_prototype( const vehicle &veh,
         json.end_object();
     }
     json.end_array();
+}
 
+} // namespace
+
+void vehicle_prototype::save_vehicle_as_prototype( const vehicle &veh,
+        JsonOut &json )
+{
+    json.start_object();
+    // Add some notes to the exported file.
+    json.member( "//1",
+                 "Although this vehicle can be readily spawned in game without further tweaking," );
+    json.member( "//2",
+                 "this is auto-generated by program, so please check against it before proceeding." );
+    json.member( "//3",
+                 "Only simple top-level items can be exported by this function.  Do not rely on this for exporting comestibles, containers, etc." );
+    // Begin of the vehicle.
+    json.member( "id", "/TO_BE_REPLACED/" );
+    json.member( "type", "vehicle" );
+    json.member( "name", "/TO_BE_REPLACED/" );
+    std::map<tripoint_rel_ms, std::list<const vehicle_part *>> vp_map;
+    int mount_min_y = 123;
+    int mount_max_y = -123;
+    // Form a map of existing real parts
+    // get_all_parts() gets all non-fake parts
+    // The parts are already in installation order
+    for( const vpart_reference &vpr : veh.get_all_parts() ) {
+        const vehicle_part &p = vpr.part();
+        mount_max_y = mount_max_y < p.mount.y() ? p.mount.y() : mount_max_y;
+        mount_min_y = mount_min_y > p.mount.y() ? p.mount.y() : mount_min_y;
+        vp_map[p.mount_pos3()].push_back( &p );
+    }
+    int mount_min_x = vp_map.begin()->first.x();
+    int mount_max_x = vp_map.rbegin()->first.x();
+
+    // print the vehicle's blueprint.
+    json.member( "blueprint" );
+    json.start_array();
+    // let's start from the front of the vehicle, scanning by row.
+    for( int x = mount_max_x; x >= mount_min_x; x-- ) {
+        std::string row;
+        for( int y = mount_min_y; y <= mount_max_y; y++ ) {
+            if( veh.part_displayed_at( point_rel_ms( x, y ), false, true, true ) == -1 ) {
+                row += " ";
+                continue;
+            }
+            const vpart_display &c = ccb::domains::vehicles::interaction::get_display_of_tile( veh,
+                                     point_rel_ms( x, y ), false, false, true, true );
+            row += utf32_to_utf8( c.symbol );
+        }
+        json.write( row );
+    }
+    json.end_array();
+
+    write_vehicle_prototype_parts( veh, vp_map, json );
+    write_vehicle_prototype_items_and_zones( veh, json );
     json.end_object();
 }
+
+namespace
+{
+
+bool install_prototype_part_on_blueprint( map &here, vehicle_prototype &proto, vehicle &blueprint,
+        vehicle_prototype::part_def &pt )
+{
+    if( const vpart_migration *migration = vpart_migration::find_migration( pt.part ) ) {
+        debugmsg( "veh prototype '%s' needs fixing, part '%s' is migrated to '%s'",
+                  proto.name, pt.part.str(), migration->part_id_new.str() );
+        pt.part = migration->part_id_new;
+    }
+
+    if( !pt.part.is_valid() ) {
+        debugmsg( "unknown vehicle part %s in %s", pt.part.c_str(), proto.id.str() );
+        return false;
+    }
+
+    // Map each part id to its palette color group, so spawning can color it.
+    if( proto.color_palette.is_valid() && proto.color_match.count( pt.part.str() ) == 0 ) {
+        const int index = proto.color_palette->fuzzy_to_index( pt.part );
+        if( index != -1 ) {
+            proto.color_match[pt.part.str()] = index;
+        }
+    }
+
+    const int part_idx = ccb::domains::vehicles::topology::install_part( blueprint, here,
+                         tripoint_rel_ms( pt.pos, pt.mount_level ), pt.part );
+    if( part_idx < 0 ) {
+        debugmsg( "init_vehicles: '%s' part '%s'(%d) can't be installed to %d,%d",
+                  blueprint.name, pt.part.c_str(),
+                  blueprint.part_count(), pt.pos.x(), pt.pos.y() );
+    } else {
+        vehicle_part &vp = blueprint.part( part_idx );
+        const vpart_info &vpi = vp.info();
+
+        // try variant, if variant invalid default to first one
+        cata_assert( !vpi.variants.empty() );
+        const auto variant_it = vpi.variants.find( pt.variant );
+        if( variant_it == vpi.variants.end() ) {
+            vp.variant = vpi.variants.begin()->first;
+            if( !pt.variant.empty() ) { // only debugmsg if trying to select non-default variant
+                debugmsg( "veh prototype '%s' uses invalid variant '%s' for "
+                          "part '%s' defaulting to '%s'",
+                          proto.name, pt.variant, vp.info().id.str(), vp.variant );
+            }
+        } else {
+            vp.variant = pt.variant;
+        }
+
+        for( const itype_id &it : pt.tools ) {
+            blueprint.get_tools( vp ).emplace_back( it, calendar::turn );
+        }
+        if( pt.fuel ) {
+            vp.ammo_set( pt.fuel,
+                         pt.fuel->ammo ? vp.ammo_capacity( pt.fuel->ammo->type ) : vp.item_capacity( pt.fuel ) );
+        }
+    }
+    return true;
+}
+
+void validate_prototype_part_ammo_and_fuel( const vehicle_prototype &proto,
+        vehicle_prototype::part_def &pt )
+{
+    std::vector<itype_id> migrated;
+    for( auto it = pt.ammo_types.begin(); it != pt.ammo_types.end(); ) {
+        if( item_controller->migrate_id( *it ) != *it ) {
+            migrated.push_back( item_controller->migrate_id( *it ) );
+            it = pt.ammo_types.erase( it );
+        } else {
+            ++it;
+        }
+    }
+
+    for( const itype_id &migrant : migrated ) {
+        pt.ammo_types.insert( migrant );
+    }
+
+    const itype *base = item::find_type( pt.part->base_item );
+    if( !base->gun ) {
+        if( pt.with_ammo ) {
+            debugmsg( "init_vehicles: non-turret %s with ammo in %s", pt.part.c_str(),
+                      proto.id.str() );
+        }
+        if( !pt.ammo_types.empty() ) {
+            debugmsg( "init_vehicles: non-turret %s with ammo_types in %s",
+                      pt.part.c_str(), proto.id.str() );
+        }
+        if( pt.ammo_qty.first > 0 || pt.ammo_qty.second > 0 ) {
+            debugmsg( "init_vehicles: non-turret %s with ammo_qty in %s",
+                      pt.part.c_str(), proto.id.str() );
+        }
+    } else {
+        for( const auto &e : pt.ammo_types ) {
+            const itype *ammo = item::find_type( e );
+            if( !ammo->ammo || !base->gun->ammo.count( ammo->ammo->type ) ) {
+                debugmsg( "init_vehicles: turret %s has invalid ammo_type %s in %s",
+                          pt.part.c_str(), e.c_str(), proto.id.str() );
+            }
+        }
+        if( pt.ammo_types.empty() && !base->gun->ammo.empty() ) {
+            pt.ammo_types.insert( ammotype( *base->gun->ammo.begin() )->default_ammotype() );
+        }
+    }
+
+    if( ccb::domains::items::can_contain( item( &*base ), item( pt.fuel ) ).success() || base->magazine ) {
+        if( !item::type_is_defined( pt.fuel ) ) {
+            debugmsg( "init_vehicles: tank %s specified invalid fuel in %s",
+                      pt.part.c_str(), proto.id.str() );
+        }
+    } else {
+        if( !pt.fuel.is_null() ) {
+            debugmsg( "init_vehicles: non-fuel store part %s with fuel in %s",
+                      pt.part.c_str(), proto.id.str() );
+        }
+    }
+}
+
+} // namespace
 
 /**
  *Works through cached vehicle definitions and creates vehicle objects from them.
@@ -1692,111 +1848,10 @@ void vehicles::finalize_prototypes()
 
         blueprint.suspend_refresh();
         for( vehicle_prototype::part_def &pt : proto.parts ) {
-            if( const vpart_migration *migration = vpart_migration::find_migration( pt.part ) ) {
-                debugmsg( "veh prototype '%s' needs fixing, part '%s' is migrated to '%s'",
-                          proto.name, pt.part.str(), migration->part_id_new.str() );
-                pt.part = migration->part_id_new;
-            }
-
-            if( !pt.part.is_valid() ) {
-                debugmsg( "unknown vehicle part %s in %s", pt.part.c_str(), proto.id.str() );
+            if( !install_prototype_part_on_blueprint( here, proto, blueprint, pt ) ) {
                 continue;
             }
-
-            // Map each part id to its palette color group, so spawning can color it.
-            if( proto.color_palette.is_valid() && proto.color_match.count( pt.part.str() ) == 0 ) {
-                const int index = proto.color_palette->fuzzy_to_index( pt.part );
-                if( index != -1 ) {
-                    proto.color_match[pt.part.str()] = index;
-                }
-            }
-
-            const int part_idx = ccb::domains::vehicles::topology::install_part( blueprint,  here, tripoint_rel_ms( pt.pos, pt.mount_level ),
-                                 pt.part );
-            if( part_idx < 0 ) {
-                debugmsg( "init_vehicles: '%s' part '%s'(%d) can't be installed to %d,%d",
-                          blueprint.name, pt.part.c_str(),
-                          blueprint.part_count(), pt.pos.x(), pt.pos.y() );
-            } else {
-                vehicle_part &vp = blueprint.part( part_idx );
-                const vpart_info &vpi = vp.info();
-
-                // try variant, if variant invalid default to first one
-                cata_assert( !vpi.variants.empty() );
-                const auto variant_it = vpi.variants.find( pt.variant );
-                if( variant_it == vpi.variants.end() ) {
-                    vp.variant = vpi.variants.begin()->first;
-                    if( !pt.variant.empty() ) { // only debugmsg if trying to select non-default variant
-                        debugmsg( "veh prototype '%s' uses invalid variant '%s' for "
-                                  "part '%s' defaulting to '%s'",
-                                  proto.name, pt.variant, vp.info().id.str(), vp.variant );
-                    }
-                } else {
-                    vp.variant = pt.variant;
-                }
-
-                for( const itype_id &it : pt.tools ) {
-                    blueprint.get_tools( vp ).emplace_back( it, calendar::turn );
-                }
-                if( pt.fuel ) {
-                    vp.ammo_set( pt.fuel,
-                                 pt.fuel->ammo ? vp.ammo_capacity( pt.fuel->ammo->type ) : vp.item_capacity( pt.fuel ) );
-                }
-            }
-
-            std::vector<itype_id> migrated;
-            for( auto it = pt.ammo_types.begin(); it != pt.ammo_types.end(); ) {
-                if( item_controller->migrate_id( *it ) != *it ) {
-                    migrated.push_back( item_controller->migrate_id( *it ) );
-                    it = pt.ammo_types.erase( it );
-                } else {
-                    ++it;
-                }
-            }
-
-            for( const itype_id &migrant : migrated ) {
-                pt.ammo_types.insert( migrant );
-            }
-
-            const itype *base = item::find_type( pt.part->base_item );
-            if( !base->gun ) {
-                if( pt.with_ammo ) {
-                    debugmsg( "init_vehicles: non-turret %s with ammo in %s", pt.part.c_str(),
-                              proto.id.str() );
-                }
-                if( !pt.ammo_types.empty() ) {
-                    debugmsg( "init_vehicles: non-turret %s with ammo_types in %s",
-                              pt.part.c_str(), proto.id.str() );
-                }
-                if( pt.ammo_qty.first > 0 || pt.ammo_qty.second > 0 ) {
-                    debugmsg( "init_vehicles: non-turret %s with ammo_qty in %s",
-                              pt.part.c_str(), proto.id.str() );
-                }
-
-            } else {
-                for( const auto &e : pt.ammo_types ) {
-                    const itype *ammo = item::find_type( e );
-                    if( !ammo->ammo || !base->gun->ammo.count( ammo->ammo->type ) ) {
-                        debugmsg( "init_vehicles: turret %s has invalid ammo_type %s in %s",
-                                  pt.part.c_str(), e.c_str(), proto.id.str() );
-                    }
-                }
-                if( pt.ammo_types.empty() && !base->gun->ammo.empty() ) {
-                    pt.ammo_types.insert( ammotype( *base->gun->ammo.begin() )->default_ammotype() );
-                }
-            }
-
-            if( ccb::domains::items::can_contain( item( &*base ),  item( pt.fuel ) ).success() || base->magazine ) {
-                if( !item::type_is_defined( pt.fuel ) ) {
-                    debugmsg( "init_vehicles: tank %s specified invalid fuel in %s",
-                              pt.part.c_str(), proto.id.str() );
-                }
-            } else {
-                if( !pt.fuel.is_null() ) {
-                    debugmsg( "init_vehicles: non-fuel store part %s with fuel in %s",
-                              pt.part.c_str(), proto.id.str() );
-                }
-            }
+            validate_prototype_part_ammo_and_fuel( proto, pt );
 
             if( pt.part.obj().has_flag( VPFLAG_CARGO ) ) {
                 cargo_spots.insert( tripoint_rel_ms( pt.pos, pt.mount_level ) );

@@ -493,118 +493,73 @@ std::string handle_screen_text()
     return os.str();
 }
 
-std::string handle_snapshot( const JsonObject &params )
+void write_snapshot_player( JsonOut &js, const avatar &you )
 {
-    if( !is_world_ready() ) {
-        throw std::runtime_error( "snapshot requires an active in-world game session" );
-    }
-    const int radius = std::clamp( params.get_int( "radius", 8 ), 1, 30 );
-    const int msg_limit = std::clamp( params.get_int( "message_limit", 25 ), 0, 100 );
-
-    bool want_player = true;
-    bool want_monsters = true;
-    bool want_npcs = true;
-    bool want_messages = true;
-    bool want_mods = true;
-    if( params.has_array( "fields" ) ) {
-        want_player = false;
-        want_monsters = false;
-        want_npcs = false;
-        want_messages = false;
-        want_mods = false;
-        for( const std::string &f : params.get_string_array( "fields" ) ) {
-            if( f == "player" ) {
-                want_player = true;
-            } else if( f == "monsters" ) {
-                want_monsters = true;
-            } else if( f == "npcs" ) {
-                want_npcs = true;
-            } else if( f == "messages" ) {
-                want_messages = true;
-            } else if( f == "mods" ) {
-                want_mods = true;
-            }
-        }
-    }
-
-    const avatar &you = get_avatar();
-    map &here = get_map();
-
-    std::ostringstream os;
-    JsonOut js( os );
+    js.member( "player" );
     js.start_object();
-    js.member( "ok", true );
-    js.member( "turn", to_turn<int>( calendar::turn ) );
-    js.member( "world_name", world_generator->active_world->world_name );
-    js.member( "ui_stack_depth", ccb::sim::prompts::gameplay_ui_stack_depth() );
+    js.member( "name", you.identity().name );
+    write_point_obj( js, "pos_bub", you.pos_bub() );
+    write_point_obj( js, "pos_abs", you.pos_abs() );
+    js.member( "str", you.get_str() );
+    js.member( "dex", you.get_dex() );
+    js.member( "int", you.get_int() );
+    js.member( "per", you.get_per() );
+    js.member( "hp_percentage", you.hp_percentage() );
+    js.member( "hp_cur", you.get_hp() );
+    js.member( "hp_max", you.get_hp_max() );
+    js.member( "stamina", you.get_stamina() );
+    js.member( "stamina_max", you.get_stamina_max() );
+    js.member( "focus", you.get_focus() );
+    js.member( "moves", you.get_moves() );
+    js.member( "pain", you.get_pain() );
+    js.member( "hunger", you.get_hunger() );
+    js.member( "thirst", you.get_thirst() );
+    js.member( "sleepiness", you.get_sleepiness() );
+    js.member( "in_vehicle", you.body_state().in_vehicle );
+    js.member( "wielded", you.get_wielded_item() ? you.get_wielded_item()->typeId().str() : "" );
 
-    if( want_mods ) {
-        js.member( "mods", cata::lua_platform::loaded_mod_ids() );
+    js.member( "traits" );
+    js.start_array();
+    for( const trait_id &t : you.get_mutations() ) {
+        js.write( t.str() );
     }
+    js.end_array();
 
-    if( want_player ) {
-        js.member( "player" );
+    js.member( "effects" );
+    js.start_array();
+    for( const effect &eff : you.get_effects() ) {
         js.start_object();
-        js.member( "name", you.identity().name );
-        write_point_obj( js, "pos_bub", you.pos_bub() );
-        write_point_obj( js, "pos_abs", you.pos_abs() );
-        js.member( "str", you.get_str() );
-        js.member( "dex", you.get_dex() );
-        js.member( "int", you.get_int() );
-        js.member( "per", you.get_per() );
-        js.member( "hp_percentage", you.hp_percentage() );
-        js.member( "hp_cur", you.get_hp() );
-        js.member( "hp_max", you.get_hp_max() );
-        js.member( "stamina", you.get_stamina() );
-        js.member( "stamina_max", you.get_stamina_max() );
-        js.member( "focus", you.get_focus() );
-        js.member( "moves", you.get_moves() );
-        js.member( "pain", you.get_pain() );
-        js.member( "hunger", you.get_hunger() );
-        js.member( "thirst", you.get_thirst() );
-        js.member( "sleepiness", you.get_sleepiness() );
-        js.member( "in_vehicle", you.body_state().in_vehicle );
-        js.member( "wielded", you.get_wielded_item() ? you.get_wielded_item()->typeId().str() : "" );
-
-        js.member( "traits" );
-        js.start_array();
-        for( const trait_id &t : you.get_mutations() ) {
-            js.write( t.str() );
-        }
-        js.end_array();
-
-        js.member( "effects" );
-        js.start_array();
-        for( const effect &eff : you.get_effects() ) {
-            js.start_object();
-            js.member( "id", eff.get_id().str() );
-            js.member( "name", eff.disp_name() );
-            js.member( "intensity", eff.get_intensity() );
-            js.member( "duration_turns", to_turns<int>( eff.get_duration() ) );
-            js.end_object();
-        }
-        js.end_array();
-
-        js.member( "inventory" );
-        js.start_array();
-        int inv_count = 0;
-        for( const item_location &loc : const_cast<avatar &>( you ).all_items_loc() ) {
-            if( !loc ) {
-                continue;
-            }
-            if( inv_count++ >= 64 ) {
-                break;
-            }
-            js.start_object();
-            js.member( "id", loc->typeId().str() );
-            js.member( "name", loc->tname() );
-            js.member( "charges", loc->count_by_charges() ? loc->charges : 1 );
-            js.end_object();
-        }
-        js.end_array();
+        js.member( "id", eff.get_id().str() );
+        js.member( "name", eff.disp_name() );
+        js.member( "intensity", eff.get_intensity() );
+        js.member( "duration_turns", to_turns<int>( eff.get_duration() ) );
         js.end_object();
     }
+    js.end_array();
 
+    js.member( "inventory" );
+    js.start_array();
+    int inv_count = 0;
+    for( const item_location &loc : const_cast<avatar &>( you ).all_items_loc() ) {
+        if( !loc ) {
+            continue;
+        }
+        if( inv_count++ >= 64 ) {
+            break;
+        }
+        js.start_object();
+        js.member( "id", loc->typeId().str() );
+        js.member( "name", loc->tname() );
+        js.member( "charges", loc->count_by_charges() ? loc->charges : 1 );
+        js.end_object();
+    }
+    js.end_array();
+    js.end_object();
+}
+
+void write_snapshot_creatures( JsonOut &js, const avatar &you, map &here, int radius,
+                               bool want_monsters, bool want_npcs )
+{
     if( want_monsters ) {
         js.member( "monsters" );
         js.start_array();
@@ -655,6 +610,62 @@ std::string handle_snapshot( const JsonObject &params )
         }
         js.end_array();
     }
+}
+
+std::string handle_snapshot( const JsonObject &params )
+{
+    if( !is_world_ready() ) {
+        throw std::runtime_error( "snapshot requires an active in-world game session" );
+    }
+    const int radius = std::clamp( params.get_int( "radius", 8 ), 1, 30 );
+    const int msg_limit = std::clamp( params.get_int( "message_limit", 25 ), 0, 100 );
+
+    bool want_player = true;
+    bool want_monsters = true;
+    bool want_npcs = true;
+    bool want_messages = true;
+    bool want_mods = true;
+    if( params.has_array( "fields" ) ) {
+        want_player = false;
+        want_monsters = false;
+        want_npcs = false;
+        want_messages = false;
+        want_mods = false;
+        for( const std::string &f : params.get_string_array( "fields" ) ) {
+            if( f == "player" ) {
+                want_player = true;
+            } else if( f == "monsters" ) {
+                want_monsters = true;
+            } else if( f == "npcs" ) {
+                want_npcs = true;
+            } else if( f == "messages" ) {
+                want_messages = true;
+            } else if( f == "mods" ) {
+                want_mods = true;
+            }
+        }
+    }
+
+    const avatar &you = get_avatar();
+    map &here = get_map();
+
+    std::ostringstream os;
+    JsonOut js( os );
+    js.start_object();
+    js.member( "ok", true );
+    js.member( "turn", to_turn<int>( calendar::turn ) );
+    js.member( "world_name", world_generator->active_world->world_name );
+    js.member( "ui_stack_depth", ccb::sim::prompts::gameplay_ui_stack_depth() );
+
+    if( want_mods ) {
+        js.member( "mods", cata::lua_platform::loaded_mod_ids() );
+    }
+
+    if( want_player ) {
+        write_snapshot_player( js, you );
+    }
+
+    write_snapshot_creatures( js, you, here, radius, want_monsters, want_npcs );
 
     if( want_messages ) {
         js.member( "messages" );
@@ -710,6 +721,102 @@ std::string handle_reload_lua()
     return os.str();
 }
 
+void handle_debug_give_item( const JsonObject &params, avatar &you, map &here, JsonOut &js )
+{
+    const std::string item_id_str = params.get_string( "item_id", "" );
+    const itype_id iid( item_id_str );
+    if( item_id_str.empty() || !iid.is_valid() ) {
+        throw std::runtime_error( "Invalid item_id: " + item_id_str );
+    }
+    const int count = std::clamp( params.get_int( "count", 1 ), 1, 100 );
+    const int charges = params.get_int( "charges", -1 );
+    const bool in_container = params.get_bool( "in_container", true );
+    for( int i = 0; i < count; ++i ) {
+        item it( iid, calendar::turn );
+        if( charges >= 0 ) {
+            it.charges = charges;
+        }
+        if( it.made_of( phase_id::LIQUID ) ) {
+            if( in_container ) {
+                it = ccb::domains::items::in_its_container( it );
+            } else {
+                here.add_item_or_charges( you.pos_bub(), std::move( it ) );
+                continue;
+            }
+        }
+        you.i_add( std::move( it ), true, nullptr, nullptr, /*allow_drop=*/true,
+                   /*allow_wield=*/false );
+    }
+    js.member( "item_id", item_id_str );
+    js.member( "count", count );
+}
+
+void handle_debug_spawn_npc( const JsonObject &params, avatar &you, map &here, JsonOut &js )
+{
+    const std::string npc_id_str = params.get_string( "npc_id", "bandit" );
+    const npc_template_id tid( npc_id_str );
+    if( npc_id_str.empty() || !tid.is_valid() ) {
+        throw std::runtime_error( "Invalid npc_id: " + npc_id_str );
+    }
+    const int dx = params.get_int( "dx", 2 );
+    const int dy = params.get_int( "dy", 0 );
+    const int dz = params.get_int( "dz", 0 );
+    const int radius = std::clamp( params.get_int( "radius", 4 ), 0, 10 );
+    const tripoint_bub_ms target = you.pos_bub() + tripoint( dx, dy, dz );
+    tripoint_bub_ms spawn_point;
+    bool found = g->find_nearby_spawn_point( target, 0, radius, spawn_point, false, false, false );
+    if( !found ) {
+        found = g->find_nearby_spawn_point( you.pos_bub(), 1, std::max( radius, 6 ),
+                                            spawn_point, false, false, false );
+    }
+    if( !found ) {
+        throw std::runtime_error( "Failed to find valid NPC spawn position" );
+    }
+    std::unordered_set<int> existing_ids;
+    for( const npc &existing : g->all_npcs() ) {
+        if( existing.getID().is_valid() ) {
+            existing_ids.insert( existing.getID().get_value() );
+        }
+    }
+    for( const shared_ptr_fast<npc> &existing : overmap_buffer.get_npcs_near_player( 6 ) ) {
+        if( existing && existing->getID().is_valid() ) {
+            existing_ids.insert( existing->getID().get_value() );
+        }
+    }
+    std::string unique_id;
+    std::vector<trait_id> traits;
+    if( !g->spawn_npc( spawn_point, tid, unique_id, traits, std::nullopt ) ) {
+        throw std::runtime_error( "Failed to spawn NPC: " + npc_id_str );
+    }
+    npc *placed = get_creature_tracker().creature_at<npc>( spawn_point, true );
+    if( placed == nullptr ) {
+        for( npc &cand : g->all_npcs() ) {
+            if( cand.getID().is_valid() && !cand.is_dead() &&
+                existing_ids.count( cand.getID().get_value() ) == 0 ) {
+                placed = &cand;
+                break;
+            }
+        }
+    }
+    if( placed == nullptr ) {
+        for( const shared_ptr_fast<npc> &cand : overmap_buffer.get_npcs_near_player( 6 ) ) {
+            if( cand && cand->getID().is_valid() && !cand->is_dead() &&
+                existing_ids.count( cand->getID().get_value() ) == 0 ) {
+                placed = cand.get();
+                break;
+            }
+        }
+    }
+    if( placed == nullptr || !placed->getID().is_valid() ) {
+        throw std::runtime_error( "Spawned NPC unavailable in creature tracker" );
+    }
+    js.member( "npc_id", npc_id_str );
+    js.member( "actor_id", static_cast<std::int64_t>( placed->getID().get_value() ) );
+    js.member( "name", placed->identity().name );
+    write_point_obj( js, "pos_bub", placed->pos_bub( here ) );
+    write_point_obj( js, "pos_abs", placed->pos_abs() );
+}
+
 std::string handle_debug_action( const JsonObject &params )
 {
     if( !is_world_ready() ) {
@@ -729,32 +836,7 @@ std::string handle_debug_action( const JsonObject &params )
     js.member( "action", action );
 
     if( action == "give_item" ) {
-        const std::string item_id_str = params.get_string( "item_id", "" );
-        const itype_id iid( item_id_str );
-        if( item_id_str.empty() || !iid.is_valid() ) {
-            throw std::runtime_error( "Invalid item_id: " + item_id_str );
-        }
-        const int count = std::clamp( params.get_int( "count", 1 ), 1, 100 );
-        const int charges = params.get_int( "charges", -1 );
-        const bool in_container = params.get_bool( "in_container", true );
-        for( int i = 0; i < count; ++i ) {
-            item it( iid, calendar::turn );
-            if( charges >= 0 ) {
-                it.charges = charges;
-            }
-            if( it.made_of( phase_id::LIQUID ) ) {
-                if( in_container ) {
-                    it = ccb::domains::items::in_its_container( it );
-                } else {
-                    here.add_item_or_charges( you.pos_bub(), std::move( it ) );
-                    continue;
-                }
-            }
-            you.i_add( std::move( it ), true, nullptr, nullptr, /*allow_drop=*/true,
-                       /*allow_wield=*/false );
-        }
-        js.member( "item_id", item_id_str );
-        js.member( "count", count );
+        handle_debug_give_item( params, you, here, js );
     } else if( action == "spawn_monster" ) {
         const std::string mon_id_str = params.get_string( "monster_id", "" );
         const mtype_id mid( mon_id_str );
@@ -776,68 +858,7 @@ std::string handle_debug_action( const JsonObject &params )
         js.member( "monster_id", mon_id_str );
         write_point_obj( js, "pos_bub", placed->pos_bub( here ) );
     } else if( action == "spawn_npc" ) {
-        const std::string npc_id_str = params.get_string( "npc_id", "bandit" );
-        const npc_template_id tid( npc_id_str );
-        if( npc_id_str.empty() || !tid.is_valid() ) {
-            throw std::runtime_error( "Invalid npc_id: " + npc_id_str );
-        }
-        const int dx = params.get_int( "dx", 2 );
-        const int dy = params.get_int( "dy", 0 );
-        const int dz = params.get_int( "dz", 0 );
-        const int radius = std::clamp( params.get_int( "radius", 4 ), 0, 10 );
-        const tripoint_bub_ms target = you.pos_bub() + tripoint( dx, dy, dz );
-        tripoint_bub_ms spawn_point;
-        bool found = g->find_nearby_spawn_point( target, 0, radius, spawn_point, false, false, false );
-        if( !found ) {
-            found = g->find_nearby_spawn_point( you.pos_bub(), 1, std::max( radius, 6 ),
-                                                spawn_point, false, false, false );
-        }
-        if( !found ) {
-            throw std::runtime_error( "Failed to find valid NPC spawn position" );
-        }
-        std::unordered_set<int> existing_ids;
-        for( const npc &existing : g->all_npcs() ) {
-            if( existing.getID().is_valid() ) {
-                existing_ids.insert( existing.getID().get_value() );
-            }
-        }
-        for( const shared_ptr_fast<npc> &existing : overmap_buffer.get_npcs_near_player( 6 ) ) {
-            if( existing && existing->getID().is_valid() ) {
-                existing_ids.insert( existing->getID().get_value() );
-            }
-        }
-        std::string unique_id;
-        std::vector<trait_id> traits;
-        if( !g->spawn_npc( spawn_point, tid, unique_id, traits, std::nullopt ) ) {
-            throw std::runtime_error( "Failed to spawn NPC: " + npc_id_str );
-        }
-        npc *placed = get_creature_tracker().creature_at<npc>( spawn_point, true );
-        if( placed == nullptr ) {
-            for( npc &cand : g->all_npcs() ) {
-                if( cand.getID().is_valid() && !cand.is_dead() &&
-                    existing_ids.count( cand.getID().get_value() ) == 0 ) {
-                    placed = &cand;
-                    break;
-                }
-            }
-        }
-        if( placed == nullptr ) {
-            for( const shared_ptr_fast<npc> &cand : overmap_buffer.get_npcs_near_player( 6 ) ) {
-                if( cand && cand->getID().is_valid() && !cand->is_dead() &&
-                    existing_ids.count( cand->getID().get_value() ) == 0 ) {
-                    placed = cand.get();
-                    break;
-                }
-            }
-        }
-        if( placed == nullptr || !placed->getID().is_valid() ) {
-            throw std::runtime_error( "Spawned NPC unavailable in creature tracker" );
-        }
-        js.member( "npc_id", npc_id_str );
-        js.member( "actor_id", static_cast<std::int64_t>( placed->getID().get_value() ) );
-        js.member( "name", placed->identity().name );
-        write_point_obj( js, "pos_bub", placed->pos_bub( here ) );
-        write_point_obj( js, "pos_abs", placed->pos_abs() );
+        handle_debug_spawn_npc( params, you, here, js );
     } else if( action == "clear_monsters" ) {
         const int radius = std::clamp( params.get_int( "radius", 20 ), 1, 120 );
         const tripoint_bub_ms center = you.pos_bub();
@@ -1184,41 +1205,13 @@ std::optional<ccb::protocol::ChoiceAnswer> resolve_dev_bridge_choice(
     return ans;
 }
 
-std::string handle_play_command( const JsonObject &params )
+void populate_play_command_payload( const std::string &action, const JsonObject &params,
+                                    const ccb::protocol::world_coord &base_pos,
+                                    ccb::session::live_sim_session &session,
+                                    ccb::protocol::play_command_envelope &env,
+                                    ccb::session::dispatch_result &res,
+                                    bool &handled_directly )
 {
-    if( !is_world_ready() ) {
-        throw std::runtime_error( "play_command requires an active in-world game session" );
-    }
-    const std::string action = params.get_string( "action", "" );
-    if( action.empty() ) {
-        throw std::runtime_error( "play_command requires non-empty 'action'" );
-    }
-
-    ccb::session::live_sim_session &session = ccb::session::shared_live_sim_session();
-    session.sync();
-    const ccb::session::live_world_adapter &world = session.world();
-    const ccb::sim::player_control_modes &ctrl = session.controller();
-
-    ccb::protocol::play_command_envelope env;
-    env.sequence = ctrl.last_sequence() + 1;
-    env.authority = ccb::protocol::command_authority::dev_mcp;
-    if( params.has_member( "actor_id" ) ) {
-        if( !params.has_int( "actor_id" ) ) {
-            throw std::runtime_error( "play_command 'actor_id' must be an integer" );
-        }
-        env.actor = ccb::protocol::actor_handle{ params.get_int64( "actor_id" ) };
-    } else if( ctrl.attached_actor().is_valid() ) {
-        env.actor = ctrl.attached_actor();
-    } else {
-        env.actor = ctrl.primary_actor();
-    }
-
-    const ccb::protocol::world_coord base_pos =
-        world.actor_position( env.actor ).value_or( ctrl.effective_view_center( world ) );
-
-    ccb::session::dispatch_result res;
-    bool handled_directly = false;
-
     if( action == "move_rel" ) {
         env.payload = ccb::protocol::move_rel_cmd{
             params.get_int( "dx", 0 ),
@@ -1314,18 +1307,12 @@ std::string handle_play_command( const JsonObject &params )
     } else {
         throw std::runtime_error( "Unknown play_command action: " + action );
     }
+}
 
-    if( !handled_directly ) {
-        ccb::sim::WorldRuntime &runtime = g->runtime();
-        ccb::sim::CommandDispatcher &dispatcher = runtime.commands();
-        res = session.submit_play( env, runtime, dispatcher, resolve_dev_bridge_choice );
-    }
-    if( !res.status.ok() && res.prompt_id == 0 ) {
-        throw std::runtime_error( res.status.message.empty()
-                                  ? "play_command failed"
-                                  : res.status.message );
-    }
-
+std::string serialize_play_command_result( const std::string &action,
+        const ccb::protocol::play_command_envelope &env,
+        const ccb::session::dispatch_result &res )
+{
     std::ostringstream os;
     JsonOut js( os );
     js.start_object();
@@ -1368,6 +1355,56 @@ std::string handle_play_command( const JsonObject &params )
     }
     js.end_object();
     return os.str();
+}
+
+std::string handle_play_command( const JsonObject &params )
+{
+    if( !is_world_ready() ) {
+        throw std::runtime_error( "play_command requires an active in-world game session" );
+    }
+    const std::string action = params.get_string( "action", "" );
+    if( action.empty() ) {
+        throw std::runtime_error( "play_command requires non-empty 'action'" );
+    }
+
+    ccb::session::live_sim_session &session = ccb::session::shared_live_sim_session();
+    session.sync();
+    const ccb::session::live_world_adapter &world = session.world();
+    const ccb::sim::player_control_modes &ctrl = session.controller();
+
+    ccb::protocol::play_command_envelope env;
+    env.sequence = ctrl.last_sequence() + 1;
+    env.authority = ccb::protocol::command_authority::dev_mcp;
+    if( params.has_member( "actor_id" ) ) {
+        if( !params.has_int( "actor_id" ) ) {
+            throw std::runtime_error( "play_command 'actor_id' must be an integer" );
+        }
+        env.actor = ccb::protocol::actor_handle{ params.get_int64( "actor_id" ) };
+    } else if( ctrl.attached_actor().is_valid() ) {
+        env.actor = ctrl.attached_actor();
+    } else {
+        env.actor = ctrl.primary_actor();
+    }
+
+    const ccb::protocol::world_coord base_pos =
+        world.actor_position( env.actor ).value_or( ctrl.effective_view_center( world ) );
+
+    ccb::session::dispatch_result res;
+    bool handled_directly = false;
+    populate_play_command_payload( action, params, base_pos, session, env, res, handled_directly );
+
+    if( !handled_directly ) {
+        ccb::sim::WorldRuntime &runtime = g->runtime();
+        ccb::sim::CommandDispatcher &dispatcher = runtime.commands();
+        res = session.submit_play( env, runtime, dispatcher, resolve_dev_bridge_choice );
+    }
+    if( !res.status.ok() && res.prompt_id == 0 ) {
+        throw std::runtime_error( res.status.message.empty()
+                                  ? "play_command failed"
+                                  : res.status.message );
+    }
+
+    return serialize_play_command_result( action, env, res );
 }
 
 const char *prompt_kind_name( const ccb::sim::prompts::ScriptedPromptKind kind )

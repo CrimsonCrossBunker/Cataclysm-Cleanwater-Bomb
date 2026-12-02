@@ -736,6 +736,93 @@ bool overmap::highway_select_end_points( const std::vector<const overmap *> &nei
     return true;
 }
 
+namespace
+{
+
+template<typename FindPointFn, typename InboundsFn, typename PlacePathFn, typename PlaceSpecialFn>
+void place_four_way_highway_layout(
+    const region_settings_highway &highway_settings,
+    const std::array<tripoint_om_omt, HIGHWAY_MAX_CONNECTIONS> &end_points,
+    const int base_z, const int highway_max_deviance,
+    std::vector<Highway_path> &paths,
+    FindPointFn &&find_intersection_point,
+    InboundsFn &&check_inbounds,
+    PlacePathFn &&place_reserved_path,
+    PlaceSpecialFn &&place_supported_special )
+{
+    const int center_variance = 10;
+    tripoint_om_omt four_point( OMAPX / 2 + rng( -center_variance, center_variance ),
+                                OMAPY / 2 + rng( -center_variance, center_variance ), 0 );
+    const double corner_threshold = OMAPX / 3.0;
+    std::bitset<HIGHWAY_MAX_CONNECTIONS> corners_close; // starting at NE
+    for( int i = 0; i < HIGHWAY_MAX_CONNECTIONS; i++ ) {
+        corners_close[i] = rl_dist( end_points[i],
+                                    end_points[( i + 1 ) % HIGHWAY_MAX_CONNECTIONS] ) <
+                           corner_threshold * std::sqrt( 2.0 );
+    }
+    if( corners_close.count() == 1 ) {
+        for( int i = 0; i < HIGHWAY_MAX_CONNECTIONS; i++ ) {
+            if( corners_close[i] ) {
+                four_point = closest_corner_in_direction( end_points[i],
+                             end_points[( i + 1 ) % HIGHWAY_MAX_CONNECTIONS],
+                             om_direction::opposite( om_direction::all[i] ) ).first;
+            }
+        }
+    } else if( corners_close.count() == 2 ) {
+        const int THREE_WAY_COUNT = 2;
+        std::array<tripoint_om_omt, THREE_WAY_COUNT> three_way_intersections;
+        std::array<om_direction::type, THREE_WAY_COUNT> three_way_direction;
+        const overmap_special_id special = highway_settings.three_way_intersections.pick();
+        for( int i = 0; i < HIGHWAY_MAX_CONNECTIONS; i++ ) {
+            if( corners_close[i] ) {
+                const int dir1 = i;
+                const int dir2 = ( i + 1 ) % HIGHWAY_MAX_CONNECTIONS;
+                const tripoint_om_omt &end1 = end_points[dir1];
+                const tripoint_om_omt &end2 = end_points[dir2];
+                const int three_way_index = i / 2;
+
+                const om_direction::type opposite_dir = om_direction::opposite( om_direction::all[dir1] );
+                three_way_direction[three_way_index] = opposite_dir;
+                three_way_intersections[three_way_index] = find_intersection_point( special,
+                        closest_corner_in_direction( end1, end2, opposite_dir ).first, opposite_dir,
+                        highway_max_deviance );
+                paths.emplace_back( place_reserved_path( end1,
+                                    three_way_intersections[three_way_index], dir1,
+                                    ( dir1 + 2 ) % HIGHWAY_MAX_CONNECTIONS, RIVER_Z ) );
+                paths.emplace_back( place_reserved_path( end2,
+                                    three_way_intersections[three_way_index], dir2,
+                                    ( dir2 + 2 ) % HIGHWAY_MAX_CONNECTIONS, RIVER_Z ) );
+            }
+        }
+        paths.emplace_back( place_reserved_path( three_way_intersections[0],
+                            three_way_intersections[1],
+                            static_cast<int>( om_direction::turn_left( three_way_direction[0] ) ),
+                            static_cast<int>( om_direction::turn_left( three_way_direction[1] ) ), base_z ) );
+
+        for( int i = 0; i < THREE_WAY_COUNT; i++ ) {
+            highway_special_offset( three_way_intersections[i], three_way_direction[i] );
+            place_supported_special( special, three_way_intersections[i], three_way_direction[i] );
+        }
+        return;
+    }
+
+    overmap_special_id special = highway_settings.four_way_intersections.pick();
+    if( !check_inbounds( special, four_point, highway_max_deviance ) ) {
+        special = highway_settings.fallback_four_way_intersection;
+    }
+    const om_direction::type intersection_dir = om_direction::type::north;
+    four_point = find_intersection_point( special, four_point, intersection_dir,
+                                          highway_max_deviance );
+
+    for( int i = 0; i < HIGHWAY_MAX_CONNECTIONS; i++ ) {
+        paths.emplace_back( place_reserved_path( end_points[i], four_point, i, ( i + 2 ) % 4,
+                            base_z ) );
+    }
+    place_supported_special( special, four_point, om_direction::type::north );
+}
+
+} // namespace
+
 std::vector<Highway_path> overmap::place_highways(
     const std::vector<const overmap *> &neighbor_overmaps )
 {
@@ -757,15 +844,11 @@ std::vector<Highway_path> overmap::place_highways(
     }
 
     highway_grid.set_options();
-    // guaranteed intersection close to (but not at) avatar start location
     if( highway_grid.get_grid_origin().is_invalid() ) {
-        // Existing worlds retain the saved grid origin. New atlas worlds anchor
-        // the grid near their first generated overmap.
         highway_grid.set_grid_origin( north_america::active() ? pos() : point_abs_om::zero );
         highway_grid.generate_feature_point( highway_grid.get_grid_origin() );
     }
 
-    //resolve connection points, and generate new connection points
     std::array<tripoint_om_omt, HIGHWAY_MAX_CONNECTIONS> end_points;
     std::fill( end_points.begin(), end_points.end(), tripoint_om_omt::invalid );
     std::optional<std::bitset<HIGHWAY_MAX_CONNECTIONS>> is_highway_neighbors = is_highway_overmap();
@@ -783,14 +866,9 @@ std::vector<Highway_path> overmap::place_highways(
         }
     }
 
-    int neighbor_connection_count = neighbor_connections.count();
-    overmap_special_id special;
-    overmap_special_id fallback_special;
-
-    //determine existing intersections/curves
+    const int neighbor_connection_count = neighbor_connections.count();
     switch( neighbor_connection_count ) {
         case 2: {
-            //draw end-to-end
             if( neighbor_connections[0] && neighbor_connections[2] ) {
                 paths.emplace_back( place_highway_reserved_path( end_points[0], end_points[2], 0, 2, base_z ) );
             } else if( neighbor_connections[1] && neighbor_connections[3] ) {
@@ -800,7 +878,7 @@ std::vector<Highway_path> overmap::place_highways(
                     int next_edge = ( i + 1 ) % HIGHWAY_MAX_CONNECTIONS;
                     if( neighbor_connections[i] && neighbor_connections[next_edge] ) {
                         paths.emplace_back( place_highway_reserved_path( end_points[i], end_points[next_edge], i, next_edge,
-                                base_z ) );
+                                            base_z ) );
                     }
                 }
             }
@@ -814,106 +892,48 @@ std::vector<Highway_path> overmap::place_highways(
                     break;
                 }
             }
-
-            //draw 3-way intersection (favors towards closer pair of points if possible)
-            //this will be very rare, usually only for ocean-adjacent OMs
             tripoint_om_omt three_point( OMAPX / 2, OMAPY / 2, 0 );
-            //draw end-to-end from end points to 3-way intersection
             for( int i = 0; i < HIGHWAY_MAX_CONNECTIONS; i++ ) {
                 if( i != static_cast<int>( empty_direction ) ) {
                     paths.emplace_back( place_highway_reserved_path( end_points[i], three_point, i, ( i + 2 ) % 4,
-                        RIVER_Z ) );
+                                        RIVER_Z ) );
                 }
             }
-            fallback_special = highway_settings.fallback_three_way_intersection;
-            special = highway_settings.three_way_intersections.pick();
+            const overmap_special_id special = highway_settings.three_way_intersections.pick();
             highway_special_offset( three_point, empty_direction );
             place_highway_supported_special( special, three_point, empty_direction );
             break;
         }
         case 4: {
-            // first, check pairs of corners -- we can't draw a pair of bends to a center intersection if there's no room!
-            const int center_variance = 10;
-            tripoint_om_omt four_point( OMAPX / 2 + rng( -center_variance, center_variance ),
-                                        OMAPY / 2 + rng( -center_variance, center_variance ), 0 );
-            const double corner_threshold = OMAPX / 3.0;
-            std::bitset<HIGHWAY_MAX_CONNECTIONS> corners_close; //starting at NE
-            for( int i = 0; i < HIGHWAY_MAX_CONNECTIONS; i++ ) {
-                corners_close[i] = rl_dist( end_points[i],
-                                            end_points[( i + 1 ) % HIGHWAY_MAX_CONNECTIONS] ) < corner_threshold * std::sqrt( 2.0 );
-            }
-            if( corners_close.count() == 1 ) {
-                //for one pair of close corners, set the intersection to their shared point
-                for( int i = 0; i < HIGHWAY_MAX_CONNECTIONS; i++ ) {
-                    if( corners_close[i] ) {
-                        four_point = closest_corner_in_direction( end_points[i],
-                            end_points[( i + 1 ) % HIGHWAY_MAX_CONNECTIONS],
-                            om_direction::opposite( om_direction::all[i] ) ).first;
-                    }
-                }
-            } else if( corners_close.count() == 2 ) {
-                //if there are two pairs of close corners, draw two 3-way intersections at corners and connect them
-                const int THREE_WAY_COUNT = 2;
-                std::array<tripoint_om_omt, THREE_WAY_COUNT> three_way_intersections;
-                std::array<om_direction::type, THREE_WAY_COUNT> three_way_direction;
-                special = highway_settings.three_way_intersections.pick();
-                for( int i = 0; i < HIGHWAY_MAX_CONNECTIONS; i++ ) {
-                    if( corners_close[i] ) {
-                        const int dir1 = i;
-                        const int dir2 = ( i + 1 ) % HIGHWAY_MAX_CONNECTIONS;
-                        const tripoint_om_omt &end1 = end_points[dir1];
-                        const tripoint_om_omt &end2 = end_points[dir2];
-                        const int three_way_index = i / 2;
-
-                        om_direction::type opposite_dir = om_direction::opposite( om_direction::all[dir1] );
-                        three_way_direction[three_way_index] = opposite_dir;
-                        three_way_intersections[three_way_index] = find_highway_intersection_point( special,
-                            closest_corner_in_direction( end1, end2, opposite_dir ).first, opposite_dir, HIGHWAY_MAX_DEVIANCE );
-                        paths.emplace_back( place_highway_reserved_path( end1,
-                                three_way_intersections[three_way_index], dir1, ( dir1 + 2 ) % HIGHWAY_MAX_CONNECTIONS, RIVER_Z ) );
-                        paths.emplace_back( place_highway_reserved_path( end2,
-                                three_way_intersections[three_way_index], dir2, ( dir2 + 2 ) % HIGHWAY_MAX_CONNECTIONS, RIVER_Z ) );
-                    }
-                }
-                paths.emplace_back( place_highway_reserved_path( three_way_intersections[0],
-                        three_way_intersections[1],
-                        static_cast<int>( om_direction::turn_left( three_way_direction[0] ) ),
-                        static_cast<int>( om_direction::turn_left( three_way_direction[1] ) ), base_z ) );
-
-                for( int i = 0; i < THREE_WAY_COUNT; i++ ) {
-                    highway_special_offset( three_way_intersections[i], three_way_direction[i] );
-                    place_highway_supported_special( special, three_way_intersections[i], three_way_direction[i] );
-                }
-                break;
-            }
-
-            special = highway_settings.four_way_intersections.pick();
-            bool fallback = !check_intersection_inbounds( special, four_point, HIGHWAY_MAX_DEVIANCE );
-            if( fallback ) {
-                special = highway_settings.fallback_four_way_intersection;
-            }
-            om_direction::type intersection_dir = om_direction::type::north;
-            four_point = find_highway_intersection_point( special, four_point, intersection_dir,
-                HIGHWAY_MAX_DEVIANCE );
-
-            //draw end-to-end from end points to 4-way intersection
-            for( int i = 0; i < HIGHWAY_MAX_CONNECTIONS; i++ ) {
-                paths.emplace_back( place_highway_reserved_path( end_points[i], four_point, i, ( i + 2 ) % 4,
-                    base_z ) );
-            }
-            place_highway_supported_special( special, four_point, om_direction::type::north );
+            place_four_way_highway_layout(
+                highway_settings, end_points, base_z, HIGHWAY_MAX_DEVIANCE, paths,
+            [this]( const overmap_special_id & sp, const tripoint_om_omt & pt,
+            const om_direction::type & dir, const int border ) {
+                return find_highway_intersection_point( sp, pt, dir, border );
+            },
+            [this]( const overmap_special_id & sp, const tripoint_om_omt & pt, const int border ) {
+                return check_intersection_inbounds( sp, pt, border );
+            },
+            [this]( const tripoint_om_omt & p1, const tripoint_om_omt & p2, const int d1, const int d2,
+            const int z ) {
+                return place_highway_reserved_path( p1, p2, d1, d2, z );
+            },
+            [this]( const overmap_special_id & sp, const tripoint_om_omt & pt,
+            const om_direction::type & dir ) {
+                place_highway_supported_special( sp, pt, dir );
+            } );
             break;
         }
-        default: // 1
-            //this shouldn't happen often, but if it does, end the highway at overmap edges
-            //by drawing start point -> invalid point
-            tripoint_om_omt dummy_point = tripoint_om_omt::invalid;
+        default: { // 1
+            const tripoint_om_omt dummy_point = tripoint_om_omt::invalid;
             for( int i = 0; i < HIGHWAY_MAX_CONNECTIONS; i++ ) {
                 if( !end_points[i].is_invalid() ) {
                     paths.emplace_back( place_highway_reserved_path( end_points[i], dummy_point, i, ( i + 2 ) % 4,
-                        base_z ) );
+                                        base_z ) );
                 }
             }
+            break;
+        }
     }
 
     highway_connections = end_points;

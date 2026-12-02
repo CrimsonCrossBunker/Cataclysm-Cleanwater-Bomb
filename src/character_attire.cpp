@@ -144,13 +144,134 @@ static bool is_wearable_empty_stackable_container_stack( const item_location &lo
            loc->is_container() && ccb::domains::items::container_type_pockets_empty( *(loc) );
 }
 
-ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) const
+namespace
 {
 
+ret_val<void> check_wear_anatomy_and_medical( const Character &ch, const item &it )
+{
+    if( !it.has_flag( flag_OVERSIZE ) && !it.has_flag( flag_INTEGRATED ) &&
+        !it.has_flag( flag_SEMITANGIBLE ) && !it.has_flag( flag_MORPHIC ) &&
+        !it.has_flag( flag_UNRESTRICTED ) ) {
+        for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( ch ) ) {
+            const mutation_branch &branch = mut.obj();
+            if( branch.conflicts_with_item( it ) ) {
+                return ret_val<void>::make_failure( ch.capabilities().requires_prompts ?
+                                                    _( "Your %s mutation prevents you from wearing your %s." ) :
+                                                    _( "My %s mutation prevents me from wearing this %s." ),
+                                                    ch.mutation_name( mut ), it.type_name() );
+            }
+        }
+        if( ccb::domains::items::covers( it, body_part_head ) && !it.has_flag( flag_SEMITANGIBLE ) &&
+            ccb::domains::items::is_rigid( it ) &&
+            ( ch.has_trait( trait_HORNS_POINTED ) || ch.has_trait( trait_ANTENNAE ) ||
+              ch.has_trait( trait_ANTLERS ) ) ) {
+            return ret_val<void>::make_failure( _( "Cannot wear a helmet over %s." ),
+                                                ( ch.has_trait( trait_HORNS_POINTED ) ? _( "horns" ) :
+                                                  ( ch.has_trait( trait_ANTENNAE ) ? _( "antennae" ) : _( "antlers" ) ) ) );
+        }
+    }
+
+    if( it.has_flag( flag_SPLINT ) ) {
+        bool need_splint = false;
+        for( const bodypart_id &bp : ch.get_all_body_parts() ) {
+            if( !ccb::domains::items::covers( it, bp ) ) {
+                continue;
+            }
+            if( ch.is_limb_broken( bp ) && !ch.worn_with_flag( flag_SPLINT, bp ) &&
+                !bp->has_flag( json_flag_BIONIC_LIMB ) ) {
+                need_splint = true;
+                break;
+            }
+        }
+        if( !need_splint ) {
+            return ret_val<void>::make_failure( ch.capabilities().requires_prompts ?
+                                                _( "You don't have any broken limbs this could help." )
+                                                : _( "%s doesn't have any broken limbs this could help." ), ch.get_name() );
+        }
+    }
+
+    if( it.has_flag( flag_TOURNIQUET ) ) {
+        bool need_tourniquet = false;
+        for( const bodypart_id &bp : ch.get_all_body_parts() ) {
+            if( !ccb::domains::items::covers( it, bp ) ) {
+                continue;
+            }
+            effect e = ch.get_effect( effect_bleed, bp );
+            if( !e.is_null() && e.get_intensity() > e.get_max_intensity() / 4 &&
+                !ch.worn_with_flag( flag_TOURNIQUET, bp ) ) {
+                need_tourniquet = true;
+                break;
+            }
+        }
+        if( !need_tourniquet ) {
+            std::string msg;
+            if( ch.capabilities().requires_prompts ) {
+                msg = _( "You don't need a tourniquet to stop the bleeding." );
+            } else {
+                msg = string_format( _( "%s doesn't need a tourniquet to stop the bleeding." ), ch.get_name() );
+            }
+            return ret_val<void>::make_failure( msg );
+        }
+    }
+
+    return ret_val<void>::make_success();
+}
+
+ret_val<void> check_wear_equipment_conflicts( const Character &ch, const item &it )
+{
+    const auto &inv = ch.inventory_state();
+    {
+        ret_val<void> power_armor_conflicts = inv.worn.power_armor_conflicts( it );
+        if( !power_armor_conflicts.success() ) {
+            return power_armor_conflicts;
+        }
+    }
+
+    if( it.has_flag( flag_RESTRICT_HANDS ) && ( ch.worn_with_flag( flag_RESTRICT_HANDS ) ||
+            ccb::domains::items::is_two_handed( inv.weapon, ch ) ) ) {
+        return ret_val<void>::make_failure( ( ch.capabilities().requires_prompts ?
+                                              _( "You don't have a hand free to wear that." ) :
+                                              string_format( _( "%s doesn't have a hand free to wear that." ), ch.get_name() ) ) );
+    }
+
+    {
+        ret_val<void> conflict = inv.worn.only_one_conflicts( it );
+        if( !conflict.success() ) {
+            return conflict;
+        }
+    }
+
+    if( ccb::domains::items::is_rigid( it ) ) {
+        ret_val<void> conflict = inv.worn.check_rigid_conflicts( it );
+        if( !conflict.success() ) {
+            return conflict;
+        }
+    }
+
+    if( ch.amount_worn( it.typeId() ) >= ccb::domains::items::max_worn( it ) ) {
+        return ret_val<void>::make_failure( _( "Can't wear %1$i or more %2$s at once." ),
+                                            ccb::domains::items::max_worn( it ) + 1,
+                                            it.tname( ccb::domains::items::max_worn( it ) + 1 ) );
+    }
+
+    if( it.has_flag( flag_ROBOFAC_LENS_ACCESSORY ) &&
+        ( !ch.worn_with_flag( flag_ROBOFAC_LENS_HELMET ) ) ) {
+        return ret_val<void>::make_failure( ( ch.capabilities().requires_prompts ?
+                                              _( "You can't wear that without a LENS helmet." ) :
+                                              string_format( _( "%s can't wear that without a LENS helmet." ), ch.get_name() ) ) );
+    }
+
+    return ret_val<void>::make_success();
+}
+
+} // namespace
+
+ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) const
+{
     if( it.has_flag( json_flag_MUTATED_ANATOMY_ONLY ) ) {
         int wearable_parts = 0;
         for( const bodypart_id &bp : get_all_body_parts() ) {
-            if( ccb::domains::items::covers( it,  bp ) ) {
+            if( ccb::domains::items::covers( it, bp ) ) {
                 wearable_parts++;
             }
         }
@@ -196,123 +317,23 @@ ret_val<void> Character::can_wear( const item &it, bool with_equip_change ) cons
         return ret_val<void>::make_failure( _( "Can't wear that, it's filthy!" ) );
     }
 
-    if( !it.has_flag( flag_OVERSIZE ) && !it.has_flag( flag_INTEGRATED ) &&
-        !it.has_flag( flag_SEMITANGIBLE ) && !it.has_flag( flag_MORPHIC ) &&
-        !it.has_flag( flag_UNRESTRICTED ) ) {
-        for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *this ) ) {
-            const mutation_branch &branch = mut.obj();
-            if( branch.conflicts_with_item( it ) ) {
-                return ret_val<void>::make_failure( capabilities().requires_prompts ?
-                                                    _( "Your %s mutation prevents you from wearing your %s." ) :
-                                                    _( "My %s mutation prevents me from wearing this %s." ), mutation_name( mut ),
-                                                    it.type_name() );
-            }
-        }
-        if( ccb::domains::items::covers( it,  body_part_head ) && !it.has_flag( flag_SEMITANGIBLE ) &&
-            ccb::domains::items::is_rigid( it ) &&
-            ( has_trait( trait_HORNS_POINTED ) || has_trait( trait_ANTENNAE ) ||
-              has_trait( trait_ANTLERS ) ) ) {
-            return ret_val<void>::make_failure( _( "Cannot wear a helmet over %s." ),
-                                                ( has_trait( trait_HORNS_POINTED ) ? _( "horns" ) :
-                                                  ( has_trait( trait_ANTENNAE ) ? _( "antennae" ) : _( "antlers" ) ) ) );
-        }
-    }
-
-    if( it.has_flag( flag_SPLINT ) ) {
-        bool need_splint = false;
-        for( const bodypart_id &bp : get_all_body_parts() ) {
-            if( !ccb::domains::items::covers( it,  bp ) ) {
-                continue;
-            }
-            if( is_limb_broken( bp ) && !worn_with_flag( flag_SPLINT, bp ) &&
-                !bp->has_flag( json_flag_BIONIC_LIMB ) ) {
-                need_splint = true;
-                break;
-            }
-        }
-        if( !need_splint ) {
-            return ret_val<void>::make_failure( capabilities().requires_prompts ?
-                                                _( "You don't have any broken limbs this could help." )
-                                                : _( "%s doesn't have any broken limbs this could help." ), get_name() );
-        }
-    }
-
-    if( it.has_flag( flag_TOURNIQUET ) ) {
-        bool need_tourniquet = false;
-        for( const bodypart_id &bp : get_all_body_parts() ) {
-            if( !ccb::domains::items::covers( it,  bp ) ) {
-                continue;
-            }
-            effect e = get_effect( effect_bleed, bp );
-            if( !e.is_null() && e.get_intensity() > e.get_max_intensity() / 4 &&
-                !worn_with_flag( flag_TOURNIQUET, bp ) ) {
-                need_tourniquet = true;
-                break;
-            }
-        }
-        if( !need_tourniquet ) {
-            std::string msg;
-            if( capabilities().requires_prompts ) {
-                msg = _( "You don't need a tourniquet to stop the bleeding." );
-            } else {
-                msg = string_format( _( "%s doesn't need a tourniquet to stop the bleeding." ), get_name() );
-            }
-            return ret_val<void>::make_failure( msg );
-        }
+    const ret_val<void> anatomy_check = check_wear_anatomy_and_medical( *this, it );
+    if( !anatomy_check.success() ) {
+        return anatomy_check;
     }
 
     if( it.has_flag( flag_RESTRICT_HANDS ) && !ccb::domains::character::has_min_manipulators( *this ) ) {
-        return ret_val<void>::make_failure( ( capabilities().requires_prompts ? _( "You don't have enough arms to wear that." )
-                                              : string_format( _( "%s doesn't have enough arms to wear that." ), get_name() ) ) );
+        return ret_val<void>::make_failure( ( capabilities().requires_prompts ?
+                                              _( "You don't have enough arms to wear that." ) :
+                                              string_format( _( "%s doesn't have enough arms to wear that." ), get_name() ) ) );
     }
 
-    //Everything checked after here should be something that could be solved by changing equipment
+    // Everything checked after here should be something that could be solved by changing equipment
     if( with_equip_change ) {
         return ret_val<void>::make_success();
     }
 
-    {
-        ret_val<void> power_armor_conflicts = inventory_.worn.power_armor_conflicts( it );
-        if( !power_armor_conflicts.success() ) {
-            return power_armor_conflicts;
-        }
-    }
-
-    // Check if we don't have both hands available before wearing a briefcase, shield, etc. Also occurs if we're already wearing one.
-    if( it.has_flag( flag_RESTRICT_HANDS ) && ( worn_with_flag( flag_RESTRICT_HANDS ) ||
-            ccb::domains::items::is_two_handed( inventory_.weapon,  *this ) ) ) {
-        return ret_val<void>::make_failure( ( capabilities().requires_prompts ? _( "You don't have a hand free to wear that." )
-                                              : string_format( _( "%s doesn't have a hand free to wear that." ), get_name() ) ) );
-    }
-
-    {
-        ret_val<void> conflict = inventory_.worn.only_one_conflicts( it );
-        if( !conflict.success() ) {
-            return conflict;
-        }
-    }
-
-    // if the item is rigid make sure other rigid items aren't already equipped
-    if( ccb::domains::items::is_rigid( it ) ) {
-        ret_val<void> conflict = inventory_.worn.check_rigid_conflicts( it );
-        if( !conflict.success() ) {
-            return conflict;
-        }
-    }
-
-    if( amount_worn( it.typeId() ) >= ccb::domains::items::max_worn( it ) ) {
-        return ret_val<void>::make_failure( _( "Can't wear %1$i or more %2$s at once." ),
-                                            ccb::domains::items::max_worn( it ) + 1, it.tname( ccb::domains::items::max_worn( it ) + 1 ) );
-    }
-
-    if( it.has_flag( flag_ROBOFAC_LENS_ACCESSORY ) &&
-        ( !worn_with_flag( flag_ROBOFAC_LENS_HELMET ) ) ) {
-        return ret_val<void>::make_failure( ( capabilities().requires_prompts ?
-                                              _( "You can't wear that without a LENS helmet." )
-                                              : string_format( _( "%s can't wear that without a LENS helmet." ), get_name() ) ) );
-    }
-
-    return ret_val<void>::make_success();
+    return check_wear_equipment_conflicts( *this, it );
 }
 
 std::optional<std::list<item>::iterator>

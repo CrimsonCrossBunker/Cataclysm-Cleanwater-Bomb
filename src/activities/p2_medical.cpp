@@ -92,6 +92,110 @@ void firstaid_activity_actor::do_turn( player_activity &, Character & )
     }
 }
 
+namespace
+{
+
+struct npc_pre_heal_snapshot {
+    int pre_hp = 0;
+    int pre_pain = 0;
+    bool pre_bleed = false;
+    bool pre_bite = false;
+    bool pre_infected = false;
+};
+
+void consume_firstaid_tool( Character &who, map &here, item_location &it, item *used_tool,
+                            int charges_consumed )
+{
+    std::list<item> used;
+    if( used_tool->has_flag( flag_SINGLE_USE ) ) {
+        // A stackable single-use dressing spends one unit, not its stack.
+        if( used_tool->count_by_charges() && used_tool->charges > 1 ) {
+            used_tool->charges -= 1;
+        } else {
+            it.remove_item();
+        }
+    } else if( used_tool->is_medication() ) {
+        if( !it->count_by_charges() ||
+            it->use_charges( it->typeId(), charges_consumed, used, it.pos_bub( here ) ) ) {
+            it.remove_item();
+        }
+    } else if( used_tool->is_tool() && ccb::domains::items::needs_charges_to_use( *used_tool ) ) {
+        ccb::domains::items::activation_consume( *it, charges_consumed, it.pos_bub( here ), &who );
+    }
+    if( it ) {
+        it.on_contents_changed();
+    }
+    who.invalidate_weight_carried_cache();
+}
+
+void update_healed_npc_opinion( Character &who, Character &patient, npc &patient_npc,
+                                const bodypart_id &healed, const npc_pre_heal_snapshot &pre )
+{
+    const int hp_healed = patient.get_part_hp_cur( healed ) - pre.pre_hp;
+    const int pain_reduced = pre.pre_pain - patient.get_pain();
+    const bool post_bleed = patient.has_effect( effect_bleed, healed );
+    const bool post_bite = patient.has_effect( effect_bite, healed );
+    const bool post_infected = patient.has_effect( effect_infected, healed );
+
+    int trust_gain = 1;
+    int value_gain = 1;
+
+    // Direct HP recovery.
+    trust_gain += hp_healed / 10;
+    value_gain += hp_healed / 10;
+
+    // Pain relief.
+    trust_gain += pain_reduced / 20;
+    value_gain += pain_reduced / 20;
+
+    // Treating serious conditions.
+    if( pre.pre_bleed && !post_bleed ) {
+        trust_gain += 2;
+        value_gain += 1;
+    }
+    if( pre.pre_bite && !post_bite ) {
+        trust_gain += 1;
+        value_gain += 1;
+    }
+    if( pre.pre_infected && !post_infected ) {
+        trust_gain += 3;
+        value_gain += 2;
+    }
+
+    // Bonus when the patient was in critical condition.
+    const int max_hp = patient.get_part_hp_max( healed );
+    if( max_hp > 0 ) {
+        const float hp_ratio = static_cast<float>( pre.pre_hp ) / max_hp;
+        if( hp_ratio < 0.25f ) {
+            trust_gain += 2;
+            value_gain += 2;
+        } else if( hp_ratio < 0.5f ) {
+            trust_gain += 1;
+            value_gain += 1;
+        }
+    }
+
+    // Competence makes the help feel more reliable.
+    trust_gain += who.get_skill_level( skill_firstaid ) / 3;
+    if( who.has_proficiency( proficiency_prof_wound_care ) ) {
+        value_gain += 1;
+    }
+    if( who.has_proficiency( proficiency_prof_wound_care_expert ) ) {
+        value_gain += 1;
+    }
+
+    trust_gain = std::clamp( trust_gain, 0, 5 );
+    value_gain = std::clamp( value_gain, 0, 5 );
+
+    if( trust_gain > 0 || value_gain > 0 ) {
+        patient_npc.op_of_u.trust += trust_gain;
+        patient_npc.op_of_u.value += value_gain;
+        add_msg( m_good, _( "%s appreciates your medical help." ), patient.disp_name() );
+    }
+}
+
+} // namespace
+
 void firstaid_activity_actor::finish( player_activity &act, Character &who )
 {
     if( view_only ) {
@@ -118,7 +222,7 @@ void firstaid_activity_actor::finish( player_activity &act, Character &who )
         act.set_to_null();
         return;
     }
-    item *used_tool = ccb::domains::items::get_usable_item( *(it),  iuse_name_string );
+    item *used_tool = ccb::domains::items::get_usable_item( *it, iuse_name_string );
     if( used_tool == nullptr ) {
         debugmsg( "Lost tool used for healing" );
         act.set_to_null();
@@ -151,103 +255,26 @@ void firstaid_activity_actor::finish( player_activity &act, Character &who )
 
     // Capture pre-heal state so we can reward the player for helping NPCs.
     npc *patient_npc = who.capabilities().requires_prompts ? patient->as_npc() : nullptr;
-    const int pre_hp = patient_npc ? patient->get_part_hp_cur( healed ) : 0;
-    const int pre_pain = patient_npc ? patient->get_pain() : 0;
-    const bool pre_bleed = patient_npc ? patient->has_effect( effect_bleed, healed ) : false;
-    const bool pre_bite = patient_npc ? patient->has_effect( effect_bite, healed ) : false;
-    const bool pre_infected = patient_npc ? patient->has_effect( effect_infected, healed ) : false;
+    npc_pre_heal_snapshot pre;
+    if( patient_npc ) {
+        pre.pre_hp = patient->get_part_hp_cur( healed );
+        pre.pre_pain = patient->get_pain();
+        pre.pre_bleed = patient->has_effect( effect_bleed, healed );
+        pre.pre_bite = patient->has_effect( effect_bite, healed );
+        pre.pre_infected = patient->has_effect( effect_infected, healed );
+    }
 
-    int charges_consumed = actor->finish_healing( who, *patient,
-        *used_tool, healed );
+    int charges_consumed = actor->finish_healing( who, *patient, *used_tool, healed );
     if( !healer_lifetime || !patient_lifetime ) {
         return;
     }
-    std::list<item> used;
     if( tool_lifetime && it ) {
-        if( used_tool->has_flag( flag_SINGLE_USE ) ) {
-            // A stackable single-use dressing spends one unit, not its stack.
-            if( used_tool->count_by_charges() && used_tool->charges > 1 ) {
-                used_tool->charges -= 1;
-            } else {
-                it.remove_item();
-            }
-        } else if( used_tool->is_medication() ) {
-            if( !it->count_by_charges() ||
-                it->use_charges( it->typeId(), charges_consumed, used, it.pos_bub( here ) ) ) {
-                it.remove_item();
-            }
-        } else if( used_tool->is_tool() && ccb::domains::items::needs_charges_to_use( *(used_tool) ) ) {
-            ccb::domains::items::activation_consume( *(it),  charges_consumed, it.pos_bub( here ), &who );
-        }
-        if( it ) {
-            it.on_contents_changed();
-        }
-        who.invalidate_weight_carried_cache();
+        consume_firstaid_tool( who, here, it, used_tool, charges_consumed );
     }
 
     // Update NPC opinion when the player heals an NPC.
     if( patient_npc ) {
-        const int hp_healed = patient->get_part_hp_cur( healed ) - pre_hp;
-        const int pain_reduced = pre_pain - patient->get_pain();
-        const bool post_bleed = patient->has_effect( effect_bleed, healed );
-        const bool post_bite = patient->has_effect( effect_bite, healed );
-        const bool post_infected = patient->has_effect( effect_infected, healed );
-
-        int trust_gain = 1;
-        int value_gain = 1;
-
-        // Direct HP recovery.
-        trust_gain += hp_healed / 10;
-        value_gain += hp_healed / 10;
-
-        // Pain relief.
-        trust_gain += pain_reduced / 20;
-        value_gain += pain_reduced / 20;
-
-        // Treating serious conditions.
-        if( pre_bleed && !post_bleed ) {
-            trust_gain += 2;
-            value_gain += 1;
-        }
-        if( pre_bite && !post_bite ) {
-            trust_gain += 1;
-            value_gain += 1;
-        }
-        if( pre_infected && !post_infected ) {
-            trust_gain += 3;
-            value_gain += 2;
-        }
-
-        // Bonus when the patient was in critical condition.
-        const int max_hp = patient->get_part_hp_max( healed );
-        if( max_hp > 0 ) {
-            const float hp_ratio = static_cast<float>( pre_hp ) / max_hp;
-            if( hp_ratio < 0.25f ) {
-                trust_gain += 2;
-                value_gain += 2;
-            } else if( hp_ratio < 0.5f ) {
-                trust_gain += 1;
-                value_gain += 1;
-            }
-        }
-
-        // Competence makes the help feel more reliable.
-        trust_gain += who.get_skill_level( skill_firstaid ) / 3;
-        if( who.has_proficiency( proficiency_prof_wound_care ) ) {
-            value_gain += 1;
-        }
-        if( who.has_proficiency( proficiency_prof_wound_care_expert ) ) {
-            value_gain += 1;
-        }
-
-        trust_gain = std::clamp( trust_gain, 0, 5 );
-        value_gain = std::clamp( value_gain, 0, 5 );
-
-        if( trust_gain > 0 || value_gain > 0 ) {
-            patient_npc->op_of_u.trust += trust_gain;
-            patient_npc->op_of_u.value += value_gain;
-            add_msg( m_good, _( "%s appreciates your medical help." ), patient->disp_name() );
-        }
+        update_healed_npc_opinion( who, *patient, *patient_npc, healed, pre );
     }
 
     // A native healing callback may have installed a replacement activity.
@@ -260,7 +287,8 @@ void firstaid_activity_actor::finish( player_activity &act, Character &who )
     if( !owned && who.capabilities().requires_prompts && patient->capabilities().requires_prompts ) {
         uistate.open_menu = []() {
             item_location consume_loc;
-            ccb::sim::prompts::inv_consume_into( uistate.consume_uistate.consume_menu_comestype, nullptr, consume_loc );
+            ccb::sim::prompts::inv_consume_into( uistate.consume_uistate.consume_menu_comestype, nullptr,
+                                                 consume_loc );
             avatar_action::eat_or_use( get_avatar(), consume_loc );
         };
     }

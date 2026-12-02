@@ -444,53 +444,113 @@ int ccb::domains::character::run_cost( const Character &char_self,  int base_cos
     return static_cast < int >( movecost );
 }
 
-std::vector < run_cost_effect > ccb::domains::character::run_cost_effects( const Character &char_self,  float &movecost,
-        const std::optional<tripoint_bub_ms> &destination )
+namespace
 {
-    std::vector < run_cost_effect > effects;
 
-    auto run_cost_effect_add = [&movecost, &effects]( float mod, const std::string & desc ) {
-        if( mod != 0 ) {
-            run_cost_effect effect { desc, 1.0, mod };
-            effects.push_back( effect );
-            movecost += mod;
+void add_run_cost_effect( float &movecost, std::vector<run_cost_effect> &effects, float mod,
+                          const std::string &desc )
+{
+    if( mod != 0 ) {
+        effects.push_back( run_cost_effect{ desc, 1.0, mod } );
+        movecost += mod;
+    }
+}
+
+void mul_run_cost_effect( float &movecost, std::vector<run_cost_effect> &effects, float mod,
+                          const std::string &desc )
+{
+    if( mod != 1.0 ) {
+        effects.push_back( run_cost_effect{ desc, mod, 0.0 } );
+        movecost *= mod;
+    }
+}
+
+void apply_skate_run_cost( const Character &char_self, const flag_id &flag, bool on_road,
+                           float run_mod, float walk_mod, float offroad_mod,
+                           const std::string &label, float &movecost,
+                           std::vector<run_cost_effect> &effects )
+{
+    if( !char_self.worn_with_flag( flag ) ) {
+        return;
+    }
+    if( on_road ) {
+        if( char_self.is_running() ) {
+            mul_run_cost_effect( movecost, effects, run_mod, label );
+        } else if( ccb::domains::character::is_walking( char_self ) ) {
+            mul_run_cost_effect( movecost, effects, walk_mod, label );
         }
-    };
+    } else {
+        mul_run_cost_effect( movecost, effects, offroad_mod, label );
+    }
+}
 
-    auto run_cost_effect_mul = [&movecost, &effects]( float mod, const std::string & desc ) {
-        if( mod != 1.0 ) {
-            run_cost_effect effect { desc, mod, 0.0 };
-            effects.push_back( effect );
-            movecost *= mod;
+void apply_footwear_run_cost_effects( const Character &char_self, map &here, bool on_road,
+                                      float &movecost, std::vector<run_cost_effect> &effects )
+{
+    if( char_self.worn_with_flag( flag_FIN ) ) {
+        mul_run_cost_effect( movecost, effects, 1.5f, _( "Swim Fins" ) );
+    }
+
+    apply_skate_run_cost( char_self, flag_ROLLER_INLINE, on_road, 0.5f, 0.85f, 1.5f,
+                          _( "Inline Skates" ), movecost, effects );
+    apply_skate_run_cost( char_self, flag_ROLLER_QUAD, on_road, 0.7f, 0.85f, 1.3f,
+                          _( "Roller Skates" ), movecost, effects );
+    apply_skate_run_cost( char_self, flag_ROLLER_ONE, on_road, 0.85f, 0.9f, 1.1f,
+                          _( "Heelys" ), movecost, effects );
+
+    // Additional move cost for moving barefoot only if we're not swimming
+    if( !here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, char_self.pos_bub() ) ) {
+        const bool mutfeet = char_self.has_flag( json_flag_TOUGH_FEET ) ||
+                             char_self.worn_with_flag( flag_TOUGH_FEET );
+        const bool no_left_shoe = !ccb::domains::character::is_wearing_shoes( char_self, side::LEFT ) &&
+                                  !mutfeet;
+        const bool no_right_shoe = !ccb::domains::character::is_wearing_shoes( char_self, side::RIGHT ) &&
+                                   !mutfeet;
+        if( no_left_shoe && no_right_shoe ) {
+            add_run_cost_effect( movecost, effects, 16, _( "No Shoes" ) );
+        } else if( no_left_shoe ) {
+            add_run_cost_effect( movecost, effects, 8, _( "No Left Shoe" ) );
+        } else if( no_right_shoe ) {
+            add_run_cost_effect( movecost, effects, 8, _( "No Right Shoe" ) );
         }
-    };
+    }
 
+    if( ( char_self.has_trait( trait_ROOTS3 ) || char_self.has_trait( trait_CHLOROMORPH ) ) &&
+        here.has_flag( ter_furn_flag::TFLAG_DIGGABLE, char_self.pos_bub() ) &&
+        ccb::domains::character::is_barefoot( char_self ) ) {
+        add_run_cost_effect( movecost, effects, 10, _( "Roots" ) );
+    }
+}
+
+} // namespace
+
+std::vector<run_cost_effect> ccb::domains::character::run_cost_effects( const Character &char_self,
+        float &movecost, const std::optional<tripoint_bub_ms> &destination )
+{
+    std::vector<run_cost_effect> effects;
     const bool flatground = movecost < 105;
     map &here = get_map();
     // The "FLAT" tag includes soft surfaces, so not a good fit.
     const bool on_road = flatground && here.has_flag( ter_furn_flag::TFLAG_ROAD, char_self.pos_bub() );
     const bool on_fungus = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, char_self.pos_bub() );
-    const bool water_walking = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_SWIMMABLE, char_self.pos_bub() ) &&
-                               char_self.has_flag( json_flag_WATERWALKING );
-
+    const bool water_walking = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_SWIMMABLE,
+                               char_self.pos_bub() ) && char_self.has_flag( json_flag_WATERWALKING );
 
     if( char_self.is_mounted() ) {
-        // Ignore mech movemodes
-        // TODO: Figure what to do with mech movemodes
         if( char_self.get_steed_type() != steed_type::MECH ) {
-            run_cost_effect_mul( 1.0 / ccb::domains::character::get_modifier( char_self,  character_modifier_move_mode_move_cost_mod ),
-                                 //TODO get these strings from elsewhere
+            mul_run_cost_effect( movecost, effects,
+                                 1.0 / ccb::domains::character::get_modifier( char_self,
+                                         character_modifier_move_mode_move_cost_mod ),
                                  char_self.is_running() ? _( "Running" ) :
                                  char_self.is_crouching() ? _( "Crouching" ) :
-                                 char_self.is_prone() ? _( "Prone" ) : _( "Walking" )
-                               );
+                                 char_self.is_prone() ? _( "Prone" ) : _( "Walking" ) );
             const riding_config &config = get_riding_config();
             const double riding_multiplier = std::max(
                                                  config.minimum_move_cost_multiplier,
                                                  ( 1.0 + config.mounted_move_cost_penalty -
                                                    char_self.get_skill_level( skill_swimming ) * config.move_cost_skill_reduction ) *
                                                  char_self.body_state().mounted_creature->pet_equipment_mounted_move_cost_multiplier() );
-            run_cost_effect_mul( riding_multiplier, _( "Mounted movement" ) );
+            mul_run_cost_effect( movecost, effects, riding_multiplier, _( "Mounted movement" ) );
         }
         return effects;
     }
@@ -500,146 +560,72 @@ std::vector < run_cost_effect > ccb::domains::character::run_cost_effects( const
     }
 
     if( movecost > 105 ) {
-        float obstacle_mult = char_self.enchantment_cache->modify_value( enchant_vals::mod::MOVECOST_OBSTACLE_MOD,
-            1 );
-        run_cost_effect_mul( obstacle_mult, _( "Obstacle Muts." ) );
-
+        const float obstacle_mult = char_self.enchantment_cache->modify_value(
+                                        enchant_vals::mod::MOVECOST_OBSTACLE_MOD, 1 );
+        mul_run_cost_effect( movecost, effects, obstacle_mult, _( "Obstacle Muts." ) );
         if( char_self.has_proficiency( proficiency_prof_parkour ) && !char_self.is_prone() ) {
-            run_cost_effect_mul( 0.5, _( "Parkour" ) );
+            mul_run_cost_effect( movecost, effects, 0.5, _( "Parkour" ) );
         }
-
-
         if( movecost < 100 ) {
-            run_cost_effect effect { _( "Bonuses Capped" ) };
-            effects.push_back( effect );
+            effects.push_back( run_cost_effect{ _( "Bonuses Capped" ) } );
             movecost = 100;
         }
     }
-    if( char_self.has_trait( trait_M_IMMUNE ) && on_fungus ) {
-        if( movecost > 75 ) {
-            // Mycal characters are faster on their home territory, even through things like shrubs
-            run_cost_effect_add( 75 - movecost, _( "Mycus on Fungus" ) );
-        }
+    if( char_self.has_trait( trait_M_IMMUNE ) && on_fungus && movecost > 75 ) {
+        add_run_cost_effect( movecost, effects, 75 - movecost, _( "Mycus on Fungus" ) );
     }
 
     if( char_self.is_prone() ) {
-        run_cost_effect_mul( ccb::domains::character::get_modifier( char_self,  character_modifier_crawl_speed_movecost_mod ),
-                             _( "Crawling" ) );
+        mul_run_cost_effect( movecost, effects, ccb::domains::character::get_modifier( char_self,
+                             character_modifier_crawl_speed_movecost_mod ), _( "Crawling" ) );
     } else {
-        run_cost_effect_mul( ccb::domains::character::get_modifier( char_self,  character_modifier_limb_run_cost_mod ),
-                             _( "Encum./Wounds" ) );
+        mul_run_cost_effect( movecost, effects, ccb::domains::character::get_modifier( char_self,
+                             character_modifier_limb_run_cost_mod ), _( "Encum./Wounds" ) );
     }
 
     if( flatground ) {
-        float flatground_mult = char_self.enchantment_cache->modify_value( enchant_vals::mod::MOVECOST_FLATGROUND_MOD,
-            1 );
-        run_cost_effect_mul( flatground_mult, _( "Flat Ground Mut." ) );
+        const float flatground_mult = char_self.enchantment_cache->modify_value(
+                                          enchant_vals::mod::MOVECOST_FLATGROUND_MOD, 1 );
+        mul_run_cost_effect( movecost, effects, flatground_mult, _( "Flat Ground Mut." ) );
     }
 
-    if( char_self.worn_with_flag( flag_FIN ) ) {
-        run_cost_effect_mul( 1.5f, _( "Swim Fins" ) );
-    }
-
-    if( char_self.worn_with_flag( flag_ROLLER_INLINE ) ) {
-        if( on_road ) {
-            if( char_self.is_running() ) {
-                run_cost_effect_mul( 0.5f, _( "Inline Skates" ) );
-            } else if( ccb::domains::character::is_walking( char_self ) ) {
-                run_cost_effect_mul( 0.85f, _( "Inline Skates" ) );
-            }
-        } else {
-            run_cost_effect_mul( 1.5f, _( "Inline Skates" ) );
-        }
-    }
-
-    // Quad skates might be more stable than inlines,
-    // but that also translates into a slower speed when on good surfaces.
-    if( char_self.worn_with_flag( flag_ROLLER_QUAD ) ) {
-        if( on_road ) {
-            if( char_self.is_running() ) {
-                run_cost_effect_mul( 0.7f, _( "Roller Skates" ) );
-            } else if( ccb::domains::character::is_walking( char_self ) ) {
-                run_cost_effect_mul( 0.85f, _( "Roller Skates" ) );
-            }
-        } else {
-            run_cost_effect_mul( 1.3f, _( "Roller Skates" ) );
-        }
-    }
-
-    // Skates with only one wheel (roller shoes) are fairly less stable
-    // and fairly slower as well
-    if( char_self.worn_with_flag( flag_ROLLER_ONE ) ) {
-        if( on_road ) {
-            if( char_self.is_running() ) {
-                run_cost_effect_mul( 0.85f, _( "Heelys" ) );
-            } else if( ccb::domains::character::is_walking( char_self ) ) {
-                run_cost_effect_mul( 0.9f, _( "Heelys" ) );
-            }
-        } else {
-            run_cost_effect_mul( 1.1f, _( "Heelys" ) );
-        }
-    }
-
-    // Additional move cost for moving barefoot only if we're not swimming
-    if( !here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, char_self.pos_bub() ) ) {
-        // ROOTS3 does slow you down as your roots are probing around for nutrients,
-        // whether you want them to or not.  ROOTS1 is just too squiggly without shoes
-        // to give you some stability.  Plants are a bit of a slow-mover.  Deal.
-        const bool mutfeet = char_self.has_flag( json_flag_TOUGH_FEET ) || char_self.worn_with_flag( flag_TOUGH_FEET );
-        bool no_left_shoe = false;
-        bool no_right_shoe = false;
-        if( !ccb::domains::character::is_wearing_shoes( char_self,  side::LEFT ) && !mutfeet ) {
-            no_left_shoe = true;
-        }
-        if( !ccb::domains::character::is_wearing_shoes( char_self,  side::RIGHT ) && !mutfeet ) {
-            no_right_shoe = true;
-        }
-        if( no_left_shoe && no_right_shoe ) {
-            run_cost_effect_add( 16, _( "No Shoes" ) );
-        } else if( no_left_shoe ) {
-            run_cost_effect_add( 8, _( "No Left Shoe" ) );
-        } else if( no_right_shoe ) {
-            run_cost_effect_add( 8, _( "No Right Shoe" ) );
-        }
-    }
-
-    if( ( char_self.has_trait( trait_ROOTS3 ) || char_self.has_trait( trait_CHLOROMORPH ) ) &&
-        here.has_flag( ter_furn_flag::TFLAG_DIGGABLE, char_self.pos_bub() ) && ccb::domains::character::is_barefoot( char_self ) ) {
-        run_cost_effect_add( 10, _( "Roots" ) );
-    }
+    apply_footwear_run_cost_effects( char_self, here, on_road, movecost, effects );
 
     if( !char_self.has_flag( json_flag_LEVITATION ) && !char_self.has_flag( json_flag_SNOWWALKING ) &&
-        !( char_self.is_mounted() && char_self.body_state().mounted_creature && char_self.body_state().mounted_creature->flies() ) ) {
+        !( char_self.is_mounted() && char_self.body_state().mounted_creature &&
+           char_self.body_state().mounted_creature->flies() ) ) {
         const int penalty = snow_move_penalty(
                                 get_weather().get_snow_cover( here, destination.value_or( char_self.pos_bub() ) ) );
         if( penalty > 0 ) {
-            run_cost_effect_add( penalty, _( "Snow" ) );
+            add_run_cost_effect( movecost, effects, penalty, _( "Snow" ) );
         }
     }
 
-    run_cost_effect_add( char_self.enchantment_cache->get_value_add( enchant_vals::mod::MOVE_COST ),
+    add_run_cost_effect( movecost, effects,
+                         char_self.enchantment_cache->get_value_add( enchant_vals::mod::MOVE_COST ),
                          _( "Enchantments" ) );
-    run_cost_effect_mul( std::max( 0.01,
-                                   1.0 + char_self.enchantment_cache->get_value_multiply( enchant_vals::mod::MOVE_COST ) ),
+    mul_run_cost_effect( movecost, effects, std::max( 0.01,
+                         1.0 + char_self.enchantment_cache->get_value_multiply( enchant_vals::mod::MOVE_COST ) ),
                          _( "Enchantments" ) );
-
-    run_cost_effect_mul( 1.0 / ccb::domains::character::get_modifier( char_self,  character_modifier_stamina_move_cost_mod ),
+    mul_run_cost_effect( movecost, effects,
+                         1.0 / ccb::domains::character::get_modifier( char_self, character_modifier_stamina_move_cost_mod ),
                          _( "Stamina" ) );
-    run_cost_effect_mul( 1.0 / ccb::domains::character::get_modifier( char_self,  character_modifier_move_mode_move_cost_mod ),
-                         //TODO get these strings from elsewhere
+    mul_run_cost_effect( movecost, effects,
+                         1.0 / ccb::domains::character::get_modifier( char_self,
+                                 character_modifier_move_mode_move_cost_mod ),
                          char_self.is_running() ? _( "Running" ) :
                          char_self.is_crouching() ? _( "Crouching" ) :
-                         char_self.is_prone() ? _( "Prone" ) : _( "Walking" )
-                       );
+                         char_self.is_prone() ? _( "Prone" ) : _( "Walking" ) );
 
     if( !char_self.is_mounted() && !char_self.is_prone() && char_self.has_effect( effect_downed ) ) {
-        run_cost_effect_mul( ccb::domains::character::get_modifier( char_self,  character_modifier_crawl_speed_movecost_mod ) * 2.5,
+        mul_run_cost_effect( movecost, effects,
+                             ccb::domains::character::get_modifier( char_self,
+                                     character_modifier_crawl_speed_movecost_mod ) * 2.5,
                              _( "Downed" ) );
     }
 
     // minimum possible movecost is 1, no infinispeed
     movecost = std::max( 1.0f, movecost );
-
     return effects;
 }
 

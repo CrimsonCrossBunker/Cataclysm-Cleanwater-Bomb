@@ -765,6 +765,35 @@ item relic_procgen_data::create_item( const relic_procgen_data::generation_rules
     return it;
 }
 
+namespace
+{
+
+void apply_generated_passive_effect( const relic_procgen_data &data,
+                                     const relic_procgen_data::generation_rules &rules,
+                                     enchant_cache &ench, enchantment::has ench_has,
+                                     bool is_armor, int &negative_attribute_power,
+                                     int &num_attributes, relic &ret )
+{
+    const int power = data.power_level( ench );
+    if( power < 0 ) {
+        if( rules.max_negative_power > negative_attribute_power ) {
+            return;
+        }
+        negative_attribute_power += power;
+    }
+    if( ench_has ) {
+        ench.set_has( ench_has );
+    } else if( is_armor ) {
+        ench.set_has( enchantment::has::WORN );
+    } else {
+        ench.set_has( enchantment::has::HELD );
+    }
+    num_attributes++;
+    ret.add_passive_effect( ench );
+}
+
+} // namespace
+
 relic relic_procgen_data::generate( const relic_procgen_data::generation_rules &rules,
                                     const itype_id &it_id ) const
 {
@@ -796,28 +825,14 @@ relic relic_procgen_data::generate( const relic_procgen_data::generation_rules &
             case relic_procgen_data::type::passive_enchantment_add: {
                 const relic_procgen_data::enchantment_value_passive<float> *add = passive_add_procgen_values.pick();
                 if( add != nullptr ) {
-                    enchant_cache ench;
                     float value = rng_float( add->min_value, add->max_value );
                     if( value == 0 ) {
                         break;
                     }
+                    enchant_cache ench;
                     ench.add_value_add( add->type, value );
-                    int negative_ench_attribute = power_level( ench );
-                    if( negative_ench_attribute < 0 ) {
-                        if( rules.max_negative_power > negative_attribute_power ) {
-                            break;
-                        }
-                        negative_attribute_power += negative_ench_attribute;
-                    }
-                    if( add->ench_has ) {
-                        ench.set_has( add->ench_has );
-                    } else if( is_armor ) {
-                        ench.set_has( enchantment::has::WORN );
-                    } else {
-                        ench.set_has( enchantment::has::HELD );
-                    }
-                    num_attributes++;
-                    ret.add_passive_effect( ench );
+                    apply_generated_passive_effect( *this, rules, ench, add->ench_has, is_armor,
+                                                    negative_attribute_power, num_attributes, ret );
                 }
                 break;
             }
@@ -828,22 +843,8 @@ relic relic_procgen_data::generate( const relic_procgen_data::generation_rules &
                     enchant_cache ench;
                     float value = rng_float( mult->min_value, mult->max_value );
                     ench.add_value_mult( mult->type, value );
-                    int negative_ench_attribute = power_level( ench );
-                    if( negative_ench_attribute < 0 ) {
-                        if( rules.max_negative_power > negative_attribute_power ) {
-                            break;
-                        }
-                        negative_attribute_power += negative_ench_attribute;
-                    }
-                    if( mult->ench_has ) {
-                        ench.set_has( mult->ench_has );
-                    } else if( is_armor ) {
-                        ench.set_has( enchantment::has::WORN );
-                    } else {
-                        ench.set_has( enchantment::has::HELD );
-                    }
-                    num_attributes++;
-                    ret.add_passive_effect( ench );
+                    apply_generated_passive_effect( *this, rules, ench, mult->ench_has, is_armor,
+                                                    negative_attribute_power, num_attributes, ret );
                 }
                 break;
             }
@@ -855,22 +856,8 @@ relic relic_procgen_data::generate( const relic_procgen_data::generation_rules &
                     active_sp.level = rng( active->min_level, active->max_level );
                     enchant_cache ench;
                     ench.add_hit_me( active_sp );
-                    int power = power_level( ench );
-                    if( power < 0 ) {
-                        if( rules.max_negative_power > negative_attribute_power ) {
-                            break;
-                        }
-                        negative_attribute_power += power;
-                    }
-                    if( active->ench_has ) {
-                        ench.set_has( active->ench_has );
-                    } else if( is_armor ) {
-                        ench.set_has( enchantment::has::WORN );
-                    } else {
-                        ench.set_has( enchantment::has::HELD );
-                    }
-                    num_attributes++;
-                    ret.add_passive_effect( ench );
+                    apply_generated_passive_effect( *this, rules, ench, active->ench_has, is_armor,
+                                                    negative_attribute_power, num_attributes, ret );
                 }
                 break;
             }
@@ -882,22 +869,8 @@ relic relic_procgen_data::generate( const relic_procgen_data::generation_rules &
                     active_sp.level = rng( active->min_level, active->max_level );
                     enchant_cache ench;
                     ench.add_hit_you( active_sp );
-                    int power = power_level( ench );
-                    if( power < 0 ) {
-                        if( rules.max_negative_power > negative_attribute_power ) {
-                            break;
-                        }
-                        negative_attribute_power += power;
-                    }
-                    if( active->ench_has ) {
-                        ench.set_has( active->ench_has );
-                    } else if( is_armor ) {
-                        ench.set_has( enchantment::has::WORN );
-                    } else {
-                        ench.set_has( enchantment::has::HELD );
-                    }
-                    num_attributes++;
-                    ret.add_passive_effect( ench );
+                    apply_generated_passive_effect( *this, rules, ench, active->ench_has, is_armor,
+                                                    negative_attribute_power, num_attributes, ret );
                 }
                 break;
             }

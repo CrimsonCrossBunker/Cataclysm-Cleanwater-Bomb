@@ -139,6 +139,191 @@ timed_event::timed_event( timed_event_type e_t, const time_point &w, const tripo
 }
 
 
+namespace
+{
+
+void actualize_robot_attack( const timed_event &ev, avatar &player_character )
+{
+    const tripoint_abs_sm u_pos = player_character.pos_abs_sm();
+    if( rl_dist( u_pos, ev.map_point ) > 4 ) {
+        return;
+    }
+    int mod_load_type = 0;
+    for( const mod_id &mod : world_generator->active_world->active_mod_order ) {
+        if( mod == MOD_INFORMATION_aftershock_exoplanet && mod_load_type == 0 ) {
+            mod_load_type = 1;
+        }
+        if( mod == MOD_INFORMATION_catalegacy_future ) {
+            mod_load_type = 2;
+        }
+    }
+    if( mod_load_type > 0 ) {
+        const mtype_id &robot_type = one_in( 2 ) ? ( mod_load_type == 1 ? mon_afs_copbot : mon_fcl_copbot )
+                                     : ( mod_load_type == 1 ? mon_afs_riotbot : mon_fcl_riotbot );
+
+        get_event_bus().send<event_type::becomes_wanted>( player_character.getID() );
+        point rob( u_pos.x() > ev.map_point.x() ? 0 - SEEX * 2 : SEEX * 4,
+                   u_pos.y() > ev.map_point.y() ? 0 - SEEY * 2 : SEEY * 4 );
+        tripoint_bub_ms rob_final( tripoint( rob, u_pos.z() ) );
+
+        g->place_critter_at( robot_type, rob_final );
+    }
+}
+
+void actualize_spawn_wyrms( avatar &player_character, map &here, const tripoint_bub_ms &pos )
+{
+    if( here.get_abs_sub().z() >= 0 ) {
+        return;
+    }
+    get_memorial().add(
+        pgettext( "memorial_male", "Drew the attention of more dark wyrms!" ),
+        pgettext( "memorial_female", "Drew the attention of more dark wyrms!" ) );
+
+    // 50% chance to spawn a dark wyrm near every orifice on the level.
+    for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
+        if( here.ter( p ) == ter_id( "t_orifice" ) ) {
+            g->place_critter_around( mon_dark_wyrm, p, 1 );
+        }
+    }
+
+    // You could drop the flag, you know.
+    if( player_character.has_amount( itype_petrified_eye, 1 ) ) {
+        sounds::sound( pos, MAX_VIEW_DISTANCE, sounds::sound_t::alert,
+                       _( "a tortured scream!" ),
+                       false,
+                       "shout",
+                       "scream_tortured" );
+        if( !player_character.is_deaf() ) {
+            add_msg( _( "The eye you're carrying lets out a tortured scream!" ) );
+            player_character.add_morale( morale_scream, -15, 0, 30_minutes, 30_seconds );
+        }
+    }
+}
+
+void actualize_amigara( map &here, const tripoint_bub_ms &pos )
+{
+    get_event_bus().send<event_type::angers_amigara_horrors>();
+    int num_horrors = rng( 3, 5 );
+    std::optional<tripoint_bub_ms> fault_point;
+    bool horizontal = false;
+    for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
+        if( here.ter( p ) == ter_t_fault ) {
+            fault_point = p;
+            horizontal = here.ter( p + tripoint::east ) == ter_t_fault ||
+                         here.ter( p + tripoint::west ) == ter_t_fault;
+            break;
+        }
+    }
+    for( int i = 0; fault_point && i < num_horrors; i++ ) {
+        for( int tries = 0; tries < 10; ++tries ) {
+            tripoint_bub_ms monp = pos;
+            if( horizontal ) {
+                monp.x() = rng( fault_point->x(), fault_point->x() + 2 * SEEX - 8 );
+                for( int n = -1; n <= 1; n++ ) {
+                    if( here.ter( point_bub_ms( monp.x(), fault_point->y() + n ) ) == ter_t_rock_floor ) {
+                        monp.y() = fault_point->y() + n;
+                    }
+                }
+            } else {
+                // Vertical fault
+                monp.y() = rng( fault_point->y(), fault_point->y() + 2 * SEEY - 8 );
+                for( int n = -1; n <= 1; n++ ) {
+                    if( here.ter( point_bub_ms( fault_point->x() + n, monp.y() ) ) == ter_t_rock_floor ) {
+                        monp.x() = fault_point->x() + n;
+                    }
+                }
+            }
+            if( g->place_critter_at( mon_amigara_horror, monp ) ) {
+                break;
+            }
+        }
+    }
+}
+
+void actualize_temple_flood( avatar &player_character, map &here, const tripoint_bub_ms &pos )
+{
+    bool flooded = false;
+
+    cata::mdarray<ter_id, point_bub_ms> flood_buf;
+    for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
+        flood_buf[p.x()][p.y()] = here.ter( p );
+    }
+    for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
+        if( here.ter( p ) == ter_t_water_sh ) {
+            bool deepen = false;
+            for( const tripoint_bub_ms &w : points_in_radius( p, 1 ) ) {
+                if( here.ter( w ) == ter_t_water_dp ) {
+                    deepen = true;
+                    break;
+                }
+            }
+            if( deepen ) {
+                flood_buf[p.x()][p.y()] = ter_t_water_dp;
+                flooded = true;
+            }
+        } else if( here.ter( p ) == ter_t_rock_floor ) {
+            bool flood = false;
+            for( const tripoint_bub_ms &w : points_in_radius( p, 1 ) ) {
+                const ter_id &t = here.ter( w );
+                if( t == ter_t_water_dp || t == ter_t_water_sh ) {
+                    flood = true;
+                    break;
+                }
+            }
+            if( flood ) {
+                flood_buf[p.x()][p.y()] = ter_t_water_sh;
+                flooded = true;
+            }
+        }
+    }
+    if( !flooded ) {
+        // We finished flooding the entire chamber!
+        return;
+    }
+    // Check if we should print a message
+    if( flood_buf[pos.x()][pos.y()] != here.ter( pos ) ) {
+        if( flood_buf[pos.x()][pos.y()] == ter_t_water_sh ) {
+            add_msg( m_warning, _( "Water quickly floods up to your knees." ) );
+            get_memorial().add(
+                pgettext( "memorial_male", "Water level reached knees." ),
+                pgettext( "memorial_female", "Water level reached knees." ) );
+        } else {
+            // Must be deep water!
+            add_msg( m_warning, _( "Water fills nearly to the ceiling!" ) );
+            get_memorial().add(
+                pgettext( "memorial_male", "Water level reached the ceiling." ),
+                pgettext( "memorial_female", "Water level reached the ceiling." ) );
+            avatar_action::swim( here, player_character, pos );
+        }
+    }
+    // flood_buf is filled with correct tiles; now copy them back to here
+    for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
+        here.ter_set( p, flood_buf[p.x()][p.y()] );
+    }
+    get_timed_events().add( timed_event_type::TEMPLE_FLOOD,
+                            calendar::turn + rng( 2_turns, 3_turns ) );
+}
+
+void actualize_dsa_alrp_summon( const timed_event &ev, avatar &player_character, map &here )
+{
+    const tripoint_abs_sm u_pos = player_character.pos_abs_sm();
+    if( rl_dist( u_pos, ev.map_point ) <= 4 ) {
+        const tripoint_bub_ms spot = here.get_bub( project_to<coords::ms>( ev.map_point ) );
+        monster dispatcher( mon_dsa_alien_dispatch );
+        fake_spell summoning( spell_dks_summon_alrp, true, 12 );
+        summoning.get_spell( player_character ).cast_all_effects( dispatcher, spot );
+    } else {
+        const tripoint_abs_omt omt_point = project_to<coords::omt>( ev.map_point );
+        tinymap mx_map;
+        mx_map.load( omt_point, false );
+        MapExtras::apply_function( map_extra_mx_dsa_alrp, mx_map, omt_point );
+        g->load_npcs();
+        here.invalidate_map_cache( ev.map_point.z() );
+    }
+}
+
+} // namespace
+
 void timed_event::actualize()
 {
     avatar &player_character = get_avatar();
@@ -150,103 +335,17 @@ void timed_event::actualize()
             debugmsg( "Currently disabled while NPC and monster factions are being rewritten." );
             break;
 
-        case timed_event_type::ROBOT_ATTACK: {
-            const tripoint_abs_sm u_pos = player_character.pos_abs_sm();
-            if( rl_dist( u_pos, map_point ) <= 4 ) {
-                int mod_load_type = 0;
-                for( const mod_id &mod : world_generator->active_world->active_mod_order ) {
-                    if( mod == MOD_INFORMATION_aftershock_exoplanet && mod_load_type == 0 ) {
-                        mod_load_type = 1;
-                    }
-                    if( mod == MOD_INFORMATION_catalegacy_future ) {
-                        mod_load_type = 2;
-                    }
-                }
-                if( mod_load_type > 0 ) {
-                    const mtype_id &robot_type = one_in( 2 ) ? ( mod_load_type == 1 ? mon_afs_copbot : mon_fcl_copbot )
-                                                 : ( mod_load_type == 1 ? mon_afs_riotbot : mon_fcl_riotbot );
+        case timed_event_type::ROBOT_ATTACK:
+            actualize_robot_attack( *this, player_character );
+            break;
 
-                    get_event_bus().send<event_type::becomes_wanted>( player_character.getID() );
-                    point rob( u_pos.x() > map_point.x() ? 0 - SEEX * 2 : SEEX * 4,
-                               u_pos.y() > map_point.y() ? 0 - SEEY * 2 : SEEY * 4 );
-                    tripoint_bub_ms rob_final( tripoint( rob, u_pos.z() ) );
+        case timed_event_type::SPAWN_WYRMS:
+            actualize_spawn_wyrms( player_character, here, pos );
+            break;
 
-                    g->place_critter_at( robot_type, rob_final );
-                }
-            }
-        }
-        break;
-
-        case timed_event_type::SPAWN_WYRMS: {
-            if( here.get_abs_sub().z() >= 0 ) {
-                return;
-            }
-            get_memorial().add(
-                pgettext( "memorial_male", "Drew the attention of more dark wyrms!" ),
-                pgettext( "memorial_female", "Drew the attention of more dark wyrms!" ) );
-
-            // 50% chance to spawn a dark wyrm near every orifice on the level.
-            for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
-                if( here.ter( p ) == ter_id( "t_orifice" ) ) {
-                    g->place_critter_around( mon_dark_wyrm, p, 1 );
-                }
-            }
-
-            // You could drop the flag, you know.
-            if( player_character.has_amount( itype_petrified_eye, 1 ) ) {
-                sounds::sound( pos, MAX_VIEW_DISTANCE, sounds::sound_t::alert,
-                               _( "a tortured scream!" ),
-                               false,
-                               "shout",
-                               "scream_tortured" );
-                if( !player_character.is_deaf() ) {
-                    add_msg( _( "The eye you're carrying lets out a tortured scream!" ) );
-                    player_character.add_morale( morale_scream, -15, 0, 30_minutes, 30_seconds );
-                }
-            }
-
-        }
-        break;
-
-        case timed_event_type::AMIGARA: {
-            get_event_bus().send<event_type::angers_amigara_horrors>();
-            int num_horrors = rng( 3, 5 );
-            std::optional<tripoint_bub_ms> fault_point;
-            bool horizontal = false;
-            for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
-                if( here.ter( p ) == ter_t_fault ) {
-                    fault_point = p;
-                    horizontal = here.ter( p + tripoint::east ) == ter_t_fault ||
-                                 here.ter( p + tripoint::west ) == ter_t_fault;
-                    break;
-                }
-            }
-            for( int i = 0; fault_point && i < num_horrors; i++ ) {
-                for( int tries = 0; tries < 10; ++tries ) {
-                    tripoint_bub_ms monp = pos;
-                    if( horizontal ) {
-                        monp.x() = rng( fault_point->x(), fault_point->x() + 2 * SEEX - 8 );
-                        for( int n = -1; n <= 1; n++ ) {
-                            if( here.ter( point_bub_ms( monp.x(), fault_point->y() + n ) ) == ter_t_rock_floor ) {
-                                monp.y() = fault_point->y() + n;
-                            }
-                        }
-                    } else {
-                        // Vertical fault
-                        monp.y() = rng( fault_point->y(), fault_point->y() + 2 * SEEY - 8 );
-                        for( int n = -1; n <= 1; n++ ) {
-                            if( here.ter( point_bub_ms( fault_point->x() + n, monp.y() ) ) == ter_t_rock_floor ) {
-                                monp.x() = fault_point->x() + n;
-                            }
-                        }
-                    }
-                    if( g->place_critter_at( mon_amigara_horror, monp ) ) {
-                        break;
-                    }
-                }
-            }
-        }
-        break;
+        case timed_event_type::AMIGARA:
+            actualize_amigara( here, pos );
+            break;
 
         case timed_event_type::ROOTS_DIE:
             get_event_bus().send<event_type::destroys_triffid_grove>();
@@ -274,70 +373,9 @@ void timed_event::actualize()
         }
         break;
 
-        case timed_event_type::TEMPLE_FLOOD: {
-            bool flooded = false;
-
-            cata::mdarray<ter_id, point_bub_ms> flood_buf;
-            for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
-                flood_buf[p.x()][p.y()] = here.ter( p );
-            }
-            for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
-                if( here.ter( p ) == ter_t_water_sh ) {
-                    bool deepen = false;
-                    for( const tripoint_bub_ms &w : points_in_radius( p, 1 ) ) {
-                        if( here.ter( w ) == ter_t_water_dp ) {
-                            deepen = true;
-                            break;
-                        }
-                    }
-                    if( deepen ) {
-                        flood_buf[p.x()][p.y()] = ter_t_water_dp;
-                        flooded = true;
-                    }
-                } else if( here.ter( p ) == ter_t_rock_floor ) {
-                    bool flood = false;
-                    for( const tripoint_bub_ms &w : points_in_radius( p, 1 ) ) {
-                        const ter_id &t = here.ter( w );
-                        if( t == ter_t_water_dp || t == ter_t_water_sh ) {
-                            flood = true;
-                            break;
-                        }
-                    }
-                    if( flood ) {
-                        flood_buf[p.x()][p.y()] = ter_t_water_sh;
-                        flooded = true;
-                    }
-                }
-            }
-            if( !flooded ) {
-                // We finished flooding the entire chamber!
-                return;
-            }
-            // Check if we should print a message
-            if( flood_buf[pos.x()][pos.y()] != here.ter(
-                    pos ) ) {
-                if( flood_buf[pos.x()][pos.y()] == ter_t_water_sh ) {
-                    add_msg( m_warning, _( "Water quickly floods up to your knees." ) );
-                    get_memorial().add(
-                        pgettext( "memorial_male", "Water level reached knees." ),
-                        pgettext( "memorial_female", "Water level reached knees." ) );
-                } else {
-                    // Must be deep water!
-                    add_msg( m_warning, _( "Water fills nearly to the ceiling!" ) );
-                    get_memorial().add(
-                        pgettext( "memorial_male", "Water level reached the ceiling." ),
-                        pgettext( "memorial_female", "Water level reached the ceiling." ) );
-                    avatar_action::swim( here, player_character, pos );
-                }
-            }
-            // flood_buf is filled with correct tiles; now copy them back to here
-            for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
-                here.ter_set( p, flood_buf[p.x()][p.y()] );
-            }
-            get_timed_events().add( timed_event_type::TEMPLE_FLOOD,
-                                    calendar::turn + rng( 2_turns, 3_turns ) );
-        }
-        break;
+        case timed_event_type::TEMPLE_FLOOD:
+            actualize_temple_flood( player_character, here, pos );
+            break;
 
         case timed_event_type::TEMPLE_SPAWN: {
             static const std::array<mtype_id, 4> temple_monsters = { {
@@ -355,23 +393,9 @@ void timed_event::actualize()
         }
         break;
 
-        case timed_event_type::DSA_ALRP_SUMMON: {
-            const tripoint_abs_sm u_pos = player_character.pos_abs_sm();
-            if( rl_dist( u_pos, map_point ) <= 4 ) {
-                const tripoint_bub_ms spot = here.get_bub( project_to<coords::ms>( map_point ) );
-                monster dispatcher( mon_dsa_alien_dispatch );
-                fake_spell summoning( spell_dks_summon_alrp, true, 12 );
-                summoning.get_spell( player_character ).cast_all_effects( dispatcher, spot );
-            } else {
-                const tripoint_abs_omt omt_point = project_to<coords::omt>( map_point );
-                tinymap mx_map;
-                mx_map.load( omt_point, false );
-                MapExtras::apply_function( map_extra_mx_dsa_alrp, mx_map, omt_point );
-                g->load_npcs();
-                here.invalidate_map_cache( map_point.z() );
-            }
-        }
-        break;
+        case timed_event_type::DSA_ALRP_SUMMON:
+            actualize_dsa_alrp_summon( *this, player_character, here );
+            break;
 
         case timed_event_type::TRANSFORM_RADIUS: {
             map tm;

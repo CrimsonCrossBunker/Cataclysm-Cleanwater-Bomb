@@ -419,6 +419,107 @@ struct owned_dialogue_session {
         return actor && resume( who, here, std::nullopt, {} );
     }
 
+    bool choose_seminar( Character &who, map &here, const JsonObject &request,
+                         dialogue_seminar_request &seminar,
+                         const character_action_guard &actor ) {
+        if( !request.has_object( "npc_seminar" ) || !current_prompt.seminar ) {
+            return true;
+        }
+        const JsonObject choice = request.get_object( "npc_seminar" );
+        choice.allow_omitted_members();
+        if( !choice.has_member( "id" ) || choice.get_int64( "id" ) != current_prompt.seminar->id ||
+            !choice.has_array( "participants" ) ||
+            choice.get_array( "participants" ).size() > current_prompt.seminar->candidates.size() ) {
+            return true;
+        }
+        std::vector<character_id> chosen;
+        if( !choice.read( "participants", chosen, true ) ) {
+            return true;
+        }
+        if( chosen.empty() ) {
+            return finish_modal( who, here );
+        }
+
+        const auto &candidates = current_prompt.seminar->candidates;
+        const bool was_offered = std::all_of( chosen.begin(), chosen.end(), [&]( character_id id ) {
+            return std::any_of( candidates.begin(), candidates.end(), [id]( const auto & candidate ) {
+                return candidate.first == id;
+            } );
+        } );
+        dialogue_seminar_request enrollment = std::move( seminar );
+        modal.emplace<std::monostate>();
+        const bool accepted = was_offered && enrollment.enroll( session, chosen );
+        if( !actor || !participants_alive() ) {
+            cancel();
+            return false;
+        }
+        if( accepted || last_modal_id == std::numeric_limits<int64_t>::max() ) {
+            return finish_modal( who, here );
+        }
+        current_prompt.seminar = npc_seminar_prompt{
+            ++last_modal_id, _( "Those participants are no longer available." ), enrollment.candidates()
+        };
+        modal.emplace<dialogue_seminar_request>( std::move( enrollment ) );
+        return true;
+    }
+
+    bool choose_dialogue_response( Character &who, map &here, const JsonObject &request,
+                                   uint64_t revision, const character_action_guard &actor ) {
+        std::optional<talk_topic> selected;
+        std::string chosen_text;
+        if( request.has_string( "special_action" ) ) {
+            selected = session.select_special_talk(
+                           request.get_string( "special_action" ), revision,
+                           is_computer, is_not_conversation, !remote_name.empty() );
+            if( !selected ) {
+                return true;
+            }
+        } else if( request.has_int( "response_index" ) ) {
+            const int raw_index = request.get_int( "response_index", -1 );
+            if( raw_index < 0 ) {
+                return true;
+            }
+            const std::size_t index = static_cast<std::size_t>( raw_index );
+            if( index >= current_prompt.options.size() ||
+                !current_prompt.options[index].selectable ) {
+                return true;
+            }
+            chosen_text = current_prompt.options[index].text;
+            selected = session.select_response( index, revision, false );
+            if( !selected ) {
+                if( !actor || !participants_alive() || session.done ) {
+                    if( actor ) {
+                        finish( who );
+                    } else {
+                        cancel();
+                    }
+                    return false;
+                }
+                if( !session.responses_pending() ) {
+                    if( session.topic_stack.empty() ) {
+                        finish( who );
+                        return false;
+                    }
+                    session.gen_responses( session.topic_stack.back() );
+                    if( session.responses.empty() ) {
+                        finish( who );
+                        return false;
+                    }
+                    snapshot_prompt( {}, false );
+                }
+                return true;
+            }
+        } else {
+            return true;
+        }
+        if( !actor ) {
+            cancel();
+            return false;
+        }
+        return open_pending_prompt( who, here, selected, chosen_text ) ||
+               ( actor && resume( who, here, std::move( selected ), chosen_text ) );
+    }
+
     bool choose( Character &who, map &here, const JsonObject &request,
                  inventory_activity_host_state &state ) {
         if( request.has_member( "debug" ) || request.has_member( "debug_topic" ) ||
@@ -474,52 +575,9 @@ struct owned_dialogue_session {
             choice.allow_omitted_members();
             return choose_item_offer( who, here, choice, *offer, state );
         }
-
         if( auto *seminar = std::get_if<dialogue_seminar_request>( &modal ) ) {
-            if( !request.has_object( "npc_seminar" ) || !current_prompt.seminar ) {
-                return true;
-            }
-            const JsonObject choice = request.get_object( "npc_seminar" );
-            choice.allow_omitted_members();
-            if( !choice.has_member( "id" ) || choice.get_int64( "id" ) != current_prompt.seminar->id ||
-                !choice.has_array( "participants" ) ||
-                choice.get_array( "participants" ).size() > current_prompt.seminar->candidates.size() ) {
-                return true;
-            }
-            std::vector<character_id> chosen;
-            if( !choice.read( "participants", chosen, true ) ) {
-                return true;
-            }
-            if( chosen.empty() ) {
-                return finish_modal( who, here );
-            }
-
-            const auto &candidates = current_prompt.seminar->candidates;
-            const bool was_offered = std::all_of( chosen.begin(), chosen.end(), [&]( character_id id ) {
-                return std::any_of( candidates.begin(), candidates.end(), [id]( const auto & candidate ) {
-                    return candidate.first == id;
-                } );
-            } );
-            dialogue_seminar_request enrollment = std::move( *seminar );
-            modal.emplace<std::monostate>();
-            const bool accepted = was_offered && enrollment.enroll( session, chosen );
-            if( !actor || !participants_alive() ) {
-                cancel();
-                return false;
-            }
-            if( accepted ) {
-                return finish_modal( who, here );
-            }
-            if( last_modal_id == std::numeric_limits<int64_t>::max() ) {
-                return finish_modal( who, here );
-            }
-            current_prompt.seminar = npc_seminar_prompt{
-                ++last_modal_id, _( "Those participants are no longer available." ), enrollment.candidates()
-            };
-            modal.emplace<dialogue_seminar_request>( std::move( enrollment ) );
-            return true;
+            return choose_seminar( who, here, request, *seminar, actor );
         }
-
         if( auto *trade = std::get_if<npc_trade_session>( &modal ) ) {
             npc_trade_choice choice;
             if( !request.has_object( "npc_trade" ) || !request.read( "npc_trade", choice, true ) ) {
@@ -533,61 +591,7 @@ struct owned_dialogue_session {
             refresh_vehicles_at_changed_tiles( here, state );
             return actor && finish_modal( who, here );
         }
-
-        std::optional<talk_topic> selected;
-        std::string chosen_text;
-        if( request.has_string( "special_action" ) ) {
-            selected = session.select_special_talk(
-                           request.get_string( "special_action" ), revision,
-                           is_computer, is_not_conversation, !remote_name.empty() );
-            if( !selected ) {
-                return true;
-            }
-        } else if( request.has_int( "response_index" ) ) {
-            const int raw_index = request.get_int( "response_index", -1 );
-            if( raw_index < 0 ) {
-                return true;
-            }
-            const std::size_t index = static_cast<std::size_t>( raw_index );
-            if( index >= current_prompt.options.size() ||
-                !current_prompt.options[index].selectable ) {
-                return true;
-            }
-            chosen_text = current_prompt.options[index].text;
-            selected = session.select_response( index, revision, false );
-            if( !selected ) {
-                if( !actor || !participants_alive() || session.done ) {
-                    if( actor ) {
-                        finish( who );
-                    } else {
-                        cancel();
-                    }
-                    return false;
-                }
-                if( !session.responses_pending() ) {
-                    if( session.topic_stack.empty() ) {
-                        finish( who );
-                        return false;
-                    }
-                    session.gen_responses( session.topic_stack.back() );
-                    if( session.responses.empty() ) {
-                        finish( who );
-                        return false;
-                    }
-                    snapshot_prompt( {}, false );
-                }
-                return true;
-            }
-        } else {
-            return true;
-        }
-
-        if( !actor ) {
-            cancel();
-            return false;
-        }
-        return open_pending_prompt( who, here, selected, chosen_text ) ||
-               ( actor && resume( who, here, std::move( selected ), chosen_text ) );
+        return choose_dialogue_response( who, here, request, revision, actor );
     }
 };
 } // namespace cata_mp

@@ -31,77 +31,65 @@ static bool can_craft_recipe( const recipe *r, const temp_crafting_inventory &cr
     return can_craft_recipe_cache.at( r );
 }
 
-void ccb::domains::items::final_info( const item &item_self,  std::vector<iteminfo> &info, const iteminfo_query *parts, int batch,
-                       bool /* debug */ )
+namespace
 {
-    if( item_self.is_null() ) {
+
+void append_milling_info( const item &item_self, std::vector<iteminfo> &info,
+                          const iteminfo_query *parts )
+{
+    if( !item_self.type->milling_data || item_self.type->milling_data->into_.is_null() ||
+        !parts->test( iteminfo_parts::DESCRIPTION_MILLEABLE ) ) {
         return;
     }
 
-    avatar &player_character = get_avatar();
+    const islot_milling &mdata = *item_self.type->milling_data;
+    const recipe rec = *mdata.recipe_;
 
-    if( item_self.has_flag( flag_LEAK_DAM ) && item_self.has_flag( flag_RADIOACTIVE ) && item_self.damage() > 0
-        && parts->test( iteminfo_parts::DESCRIPTION_RADIOACTIVITY_DAMAGED ) ) {
-        info.emplace_back( "DESCRIPTION",
-                           _( "* The casing of this item has <neutral>cracked</neutral>, "
-                              "revealing an <info>ominous green glow</info>." ) );
+    if( rec.is_null() ) {
+        debugmsg( _( "Failed to find milling recipe for %s." ),
+                  item_self.tname( 1, false ) );
+        return;
     }
 
-    if( item_self.has_flag( flag_LEAK_ALWAYS ) && item_self.has_flag( flag_RADIOACTIVE ) &&
-        parts->test( iteminfo_parts::DESCRIPTION_RADIOACTIVITY_ALWAYS ) ) {
-        info.emplace_back( "DESCRIPTION",
-                           _( "* This object is <neutral>surrounded</neutral> by a "
-                              "<info>sickly green glow</info>." ) );
-    }
+    const int product_size = rec.makes_amount();
+    const requirement_data::alter_item_comp_vector &components =
+        rec.simple_requirements().get_components();
+    int lot_size = 0;
 
-    if( item_self.type->milling_data && !item_self.type->milling_data->into_.is_null() ) {
-        if( parts->test( iteminfo_parts::DESCRIPTION_MILLEABLE ) ) {
-
-            const islot_milling &mdata = *item_self.type->milling_data;
-            const recipe rec = *mdata.recipe_;
-
-            if( rec.is_null() ) {
-                debugmsg( _( "Failed to find milling recipe for %s." ),
-                          item_self.tname( 1, false ) );
-            } else {
-                const int product_size = rec.makes_amount();
-                const requirement_data::alter_item_comp_vector &components =
-                    rec.simple_requirements().get_components();
-                int lot_size = 0;
-
-                // Making the assumption that milling only uses a single type of input product. Support for mixed products would require additional logic.
-                // We also make the assumption that this is the only relevant input, so if lubricants etc. was to be added more logic would be needed.
-                for( const std::vector<item_comp> &component : components ) {
-                    for( const item_comp &comp : component ) {
-                        if( comp.type == item_self.typeId() ) {
-                            lot_size = comp.count;
-                            break;
-                        }
-                    }
-
-                    if( lot_size > 0 ) {
-                        break;
-                    }
-                }
-
-                if( lot_size == 0 ) {
-                    debugmsg( _( "Failed to find milling recipe for %s. It can't be milled." ),
-                              item_self.display_name().c_str() );
-                } else {
-                    std::string rate_info = string_format(
-                                                _( "* <neutral>%d %s</neutral> can be turned into <neutral>%d %s</neutral>." ),
-                                                lot_size,
-                                                item_self.type->nname( lot_size ), product_size,
-                                                mdata.into_->nname( product_size ) );
-
-                    info.emplace_back( "DESCRIPTION",
-                                       string_format( _( "* This item can be <info>milled</info>." ) ) );
-                    info.emplace_back( "DESCRIPTION", rate_info );
-                }
+    // Making the assumption that milling only uses a single type of input product. Support for mixed products would require additional logic.
+    // We also make the assumption that this is the only relevant input, so if lubricants etc. was to be added more logic would be needed.
+    for( const std::vector<item_comp> &component : components ) {
+        for( const item_comp &comp : component ) {
+            if( comp.type == item_self.typeId() ) {
+                lot_size = comp.count;
+                break;
             }
+        }
+
+        if( lot_size > 0 ) {
+            break;
         }
     }
 
+    if( lot_size == 0 ) {
+        debugmsg( _( "Failed to find milling recipe for %s. It can't be milled." ),
+                  item_self.display_name().c_str() );
+    } else {
+        std::string rate_info = string_format(
+                                    _( "* <neutral>%d %s</neutral> can be turned into <neutral>%d %s</neutral>." ),
+                                    lot_size,
+                                    item_self.type->nname( lot_size ), product_size,
+                                    mdata.into_->nname( product_size ) );
+
+        info.emplace_back( "DESCRIPTION",
+                           string_format( _( "* This item can be <info>milled</info>." ) ) );
+        info.emplace_back( "DESCRIPTION", rate_info );
+    }
+}
+
+void append_brew_and_compost_info( const item &item_self, std::vector<iteminfo> &info,
+                                   const iteminfo_query *parts )
+{
     if( item_self.is_brewable() ) {
         const item &brewed = item_self;
         if( parts->test( iteminfo_parts::DESCRIPTION_BREWABLE_DURATION ) ) {
@@ -163,21 +151,17 @@ void ccb::domains::items::final_info( const item &item_self,  std::vector<itemin
             }
         }
     }
+}
 
-    if( parts->test( iteminfo_parts::DESCRIPTION_FAULTS ) ) {
-        for( const fault_id &e : item_self.faults ) {
-            //~ %1$s is the name of a fault and %2$s is the description of the fault
-            info.emplace_back( "DESCRIPTION", string_format( _( "* <%3$s>%1$s</%3$s>.  %2$s" ),
-                    e.obj().name(), ccb::domains::items::get_fault_description( item_self,  e ), e.obj().color() ) );
-        }
-    }
-
+void append_armor_container_info( const item &item_self, std::vector<iteminfo> &info,
+                                  const iteminfo_query *parts, const avatar &player_character )
+{
     // Does the item fit into any armor?
     std::vector<std::reference_wrapper<const item>> armor_containers;
     auto /*std::vector<item>::const_iterator*/ [begin, end] =
         item_controller->get_armor_containers( item_self.volume() );
     for( std::vector<item>::const_iterator iter = begin; iter != end; ++iter ) {
-        if( ccb::domains::items::can_contain_directly( *(iter),  item_self ).success() ) {
+        if( ccb::domains::items::can_contain_directly( *iter, item_self ).success() ) {
             armor_containers.emplace_back( *iter );
         }
     }
@@ -208,7 +192,11 @@ void ccb::domains::items::final_info( const item &item_self,  std::vector<itemin
                                               enumerate_lcsorted_with_limit( armor_containers_str, 30 ) ) );
         }
     }
+}
 
+void append_transform_and_notes_info( const item &item_self, std::vector<iteminfo> &info,
+                                      const iteminfo_query *parts )
+{
     if( parts->test( iteminfo_parts::DESCRIPTION_ACTIVATABLE_TRANSFORMATION ) ) {
         insert_separation_line( info );
         for( const auto &u : item_self.type->use_methods ) {
@@ -255,23 +243,11 @@ void ccb::domains::items::final_info( const item &item_self,  std::vector<itemin
         }
         info.emplace_back( "DESCRIPTION", ntext );
     }
+}
 
-    // Price and barter value
-    const int price_preapoc = ccb::domains::items::price( item_self,  false ) * batch;
-    const int price_postapoc = ccb::domains::items::price( item_self,  true ) * batch;
-    if( parts->test( iteminfo_parts::BASE_PRICE ) ) {
-        insert_separation_line( info );
-        info.emplace_back( "BASE", _( "Price: " ), _( "$<num>" ),
-                           iteminfo::is_decimal | iteminfo::no_newline,
-                           static_cast<double>( price_preapoc ) / 100 );
-    }
-    if( parts->test( iteminfo_parts::BASE_BARTER ) ) {
-        const std::string space = "  ";
-        info.emplace_back( "BASE", space + _( "Barter value: " ), _( "$<num>" ),
-                           iteminfo::is_decimal,
-                           static_cast<double>( price_postapoc ) / 100 );
-    }
-
+void append_recipes_and_vparts_info( const item &item_self, std::vector<iteminfo> &info,
+                                     const iteminfo_query *parts, avatar &player_character )
+{
     // Recipes using this item as an ingredient
     if( parts->test( iteminfo_parts::DESCRIPTION_APPLICABLE_RECIPES ) ) {
         // with the inventory display allowing you to select items, showing the things you could make with contained items could be confusing.
@@ -319,12 +295,12 @@ void ccb::domains::items::final_info( const item &item_self,  std::vector<itemin
         }
 
         const auto print_parts = [&info, &player_character](
-                                     const std::vector<vpart_info> &vparts,
+                                     const std::vector<vpart_info> &vparts_list,
                                      std::string_view install_where,
                                      const std::function<bool( const vpart_info & )> &predicate
         ) {
             std::vector<std::string> result_parts;
-            for( const vpart_info &vp : vparts ) {
+            for( const vpart_info &vp : vparts_list ) {
                 const bool is_duplicate = std::any_of( result_parts.begin(), result_parts.end(),
                 [name = vp.name()]( const std::string & r ) {
                     return r == name;
@@ -363,5 +339,63 @@ void ccb::domains::items::final_info( const item &item_self,  std::vector<itemin
             return vp.has_flag( vpart_bitflags::VPFLAG_APPLIANCE );
         } );
     }
+}
+
+} // namespace
+
+void ccb::domains::items::final_info( const item &item_self, std::vector<iteminfo> &info,
+                                      const iteminfo_query *parts, int batch, bool /* debug */ )
+{
+    if( item_self.is_null() ) {
+        return;
+    }
+
+    avatar &player_character = get_avatar();
+
+    if( item_self.has_flag( flag_LEAK_DAM ) && item_self.has_flag( flag_RADIOACTIVE ) && item_self.damage() > 0
+        && parts->test( iteminfo_parts::DESCRIPTION_RADIOACTIVITY_DAMAGED ) ) {
+        info.emplace_back( "DESCRIPTION",
+                           _( "* The casing of this item has <neutral>cracked</neutral>, "
+                              "revealing an <info>ominous green glow</info>." ) );
+    }
+
+    if( item_self.has_flag( flag_LEAK_ALWAYS ) && item_self.has_flag( flag_RADIOACTIVE ) &&
+        parts->test( iteminfo_parts::DESCRIPTION_RADIOACTIVITY_ALWAYS ) ) {
+        info.emplace_back( "DESCRIPTION",
+                           _( "* This object is <neutral>surrounded</neutral> by a "
+                              "<info>sickly green glow</info>." ) );
+    }
+
+    append_milling_info( item_self, info, parts );
+    append_brew_and_compost_info( item_self, info, parts );
+
+    if( parts->test( iteminfo_parts::DESCRIPTION_FAULTS ) ) {
+        for( const fault_id &e : item_self.faults ) {
+            //~ %1$s is the name of a fault and %2$s is the description of the fault
+            info.emplace_back( "DESCRIPTION", string_format( _( "* <%3$s>%1$s</%3$s>.  %2$s" ),
+                               e.obj().name(), ccb::domains::items::get_fault_description( item_self, e ), e.obj().color() ) );
+        }
+    }
+
+    append_armor_container_info( item_self, info, parts, player_character );
+    append_transform_and_notes_info( item_self, info, parts );
+
+    // Price and barter value
+    const int price_preapoc = ccb::domains::items::price( item_self, false ) * batch;
+    const int price_postapoc = ccb::domains::items::price( item_self, true ) * batch;
+    if( parts->test( iteminfo_parts::BASE_PRICE ) ) {
+        insert_separation_line( info );
+        info.emplace_back( "BASE", _( "Price: " ), _( "$<num>" ),
+                           iteminfo::is_decimal | iteminfo::no_newline,
+                           static_cast<double>( price_preapoc ) / 100 );
+    }
+    if( parts->test( iteminfo_parts::BASE_BARTER ) ) {
+        const std::string space = "  ";
+        info.emplace_back( "BASE", space + _( "Barter value: " ), _( "$<num>" ),
+                           iteminfo::is_decimal,
+                           static_cast<double>( price_postapoc ) / 100 );
+    }
+
+    append_recipes_and_vparts_info( item_self, info, parts, player_character );
 }
 

@@ -363,37 +363,29 @@ void overmap::place_specials_pass(
     }
 }
 
-// Split map into sections, iterate through sections iterate through specials,
-// check if special is valid pick & place special.
-// When a sector is populated it's removed from the list,
-// and when a special reaches max instances it is also removed.
-void overmap::place_specials( overmap_special_batch &enabled_specials )
+namespace
 {
-    // Calculate if this overmap has any lake terrain--if it doesn't, we should just
-    // completely skip placing any lake specials here since they'll never place and if
-    // they're mandatory they just end up causing us to spiral out into adjacent overmaps
-    // which probably don't have lakes either.
+
+void filter_and_draw_specials_batch( const overmap &om, overmap_special_batch &enabled_specials )
+{
     bool overmap_has_lake = false;
     bool overmap_has_ocean = false;
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT && !overmap_has_lake; z++ ) {
         for( int x = 0; x < OMAPX && !overmap_has_lake; x++ ) {
             for( int y = 0; y < OMAPY && !overmap_has_lake; y++ ) {
-                overmap_has_lake = ter_unsafe( { x, y, z } )->is_lake();
+                overmap_has_lake = om.ter_unsafe( { x, y, z } )->is_lake();
             }
         }
     }
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT && !overmap_has_ocean; z++ ) {
         for( int x = 0; x < OMAPX && !overmap_has_ocean; x++ ) {
             for( int y = 0; y < OMAPY && !overmap_has_ocean; y++ ) {
-                overmap_has_ocean = ter_unsafe( { x, y, z } )->is_ocean();
+                overmap_has_ocean = om.ter_unsafe( { x, y, z } )->is_ocean();
             }
         }
     }
 
     for( auto iter = enabled_specials.begin(); iter != enabled_specials.end(); ) {
-        // If this special has the LAKE flag and the overmap doesn't have any
-        // lake terrain, then remove this special from the candidates for this
-        // overmap.
         if( iter->special_details->has_flag( "LAKE" ) && !overmap_has_lake ) {
             iter = enabled_specials.erase( iter );
             continue;
@@ -405,7 +397,7 @@ void overmap::place_specials( overmap_special_batch &enabled_specials )
 
         if( allows_atlas_military_base( *iter->special_details ) ) {
             const int maximum = iter->special_details->get_constraints().occurrences.max;
-            const bool eligible = north_america::military_base_region( pos(), g->get_seed() );
+            const bool eligible = north_america::military_base_region( om.pos(), g->get_seed() );
             iter->instances_placed = eligible ? std::max( 0, maximum - 1 ) : maximum;
             ++iter;
             continue;
@@ -420,13 +412,10 @@ void overmap::place_specials( overmap_special_batch &enabled_specials )
             const int occ_min = constraints.occurrences.min;
             const int occ_max = constraints.occurrences.max;
 
-            // Specials with no success cards or empty deck never spawn via this path.
             if( occ_min <= 0 || occ_max <= 0 ) {
                 iter = enabled_specials.erase( iter );
                 continue;
             }
-
-            // GLOBALLY_UNIQUE already placed -- done forever.
             if( globally_unique && overmap_buffer.contains_unique_special( id ) ) {
                 iter = enabled_specials.erase( iter );
                 continue;
@@ -435,9 +424,7 @@ void overmap::place_specials( overmap_special_batch &enabled_specials )
             unique_special_deck_state &deck =
                 overmap_buffer.get_deck_state( id, occ_min, occ_max );
 
-            // Draw only when nothing is pending -- prevents unbounded backlog.
             if( deck.to_place <= 0 ) {
-                // successes_remain > 0 guard: x_in_y(0, N) can return true when rng_float is 0.0.
                 if( deck.successes_remain > 0 && x_in_y( deck.successes_remain, deck.cards_remain ) ) {
                     deck.successes_remain--;
                     deck.cards_remain--;
@@ -445,8 +432,6 @@ void overmap::place_specials( overmap_special_batch &enabled_specials )
                 } else {
                     deck.cards_remain--;
                 }
-
-                // Deck exhausted -- reshuffle (start a new cycle).
                 if( deck.cards_remain <= 0 ) {
                     deck.successes_remain = occ_min;
                     deck.cards_remain = occ_max;
@@ -454,19 +439,99 @@ void overmap::place_specials( overmap_special_batch &enabled_specials )
             }
 
             if( deck.to_place > 0 ) {
-                // Allow exactly one placement attempt on this overmap.
                 iter->instances_placed = constraints.occurrences.max - 1;
             } else {
-                // Sentinel: max marks "deck said no for this overmap" while keeping
-                // the entry alive for chain-spawned descendants to draw fresh.
                 iter->instances_placed = constraints.occurrences.max;
             }
         }
         ++iter;
     }
-    // Bail out early if we have nothing to place.  Deck-draw losers stay in
-    // the batch (instances_placed == max) for chain-spawned descendants, so
-    // check for actual candidates rather than batch emptiness.
+}
+
+void overflow_mandatory_specials_to_neighbor( const overmap &om,
+        overmap_special_batch &custom_overmap_specials )
+{
+    const bool any_below_minimum =
+        std::any_of( custom_overmap_specials.begin(), custom_overmap_specials.end(),
+    []( const overmap_special_placement & placement ) {
+        return placement.instances_placed <
+               placement.special_details->get_constraints().occurrences.min;
+    } );
+
+    if( !any_below_minimum ) {
+        return;
+    }
+
+    int previous_distance = 0;
+    std::vector<point_abs_om> nearest_candidates;
+    for( const point_abs_om &candidate_addr : closest_points_first(
+             custom_overmap_specials.get_origin(), 2 ) ) {
+        if( !overmap_buffer.has( candidate_addr ) ) {
+            const int current_distance = square_dist( om.pos(), candidate_addr );
+            if( nearest_candidates.empty() || current_distance == previous_distance ) {
+                nearest_candidates.push_back( candidate_addr );
+                previous_distance = current_distance;
+            } else {
+                break;
+            }
+        }
+    }
+    if( !nearest_candidates.empty() ) {
+        const point_abs_om new_om_addr = random_entry( nearest_candidates );
+        overmap_buffer.create_custom_overmap( new_om_addr, custom_overmap_specials );
+    } else {
+        std::string msg =
+            "The following specials could not be placed, some missions may fail to initialize: ";
+        int n = 0;
+        for( auto iter = custom_overmap_specials.begin(); iter != custom_overmap_specials.end(); ) {
+            if( iter->instances_placed < iter->special_details->get_constraints().occurrences.min ) {
+                msg.append( iter->special_details->id.c_str() ).append( ", " );
+                n++;
+            }
+            ++iter;
+        }
+        if( n > 0 ) {
+            msg = msg.substr( 0, msg.length() - 2 );
+        } else {
+            msg = msg.append( "<unknown>" );
+        }
+        add_msg( _( msg ) );
+    }
+}
+
+void reconcile_placed_specials_batch( overmap_special_batch &enabled_specials,
+                                      overmap_special_batch &custom_overmap_specials )
+{
+    std::map<overmap_special_id, int> processed_specials;
+    for( overmap_special_placement &elem : custom_overmap_specials ) {
+        processed_specials[elem.special_details->id] = elem.instances_placed;
+    }
+
+    for( auto it = enabled_specials.begin(); it != enabled_specials.end(); ) {
+        auto iter = processed_specials.find( it->special_details->id );
+        if( iter != processed_specials.end() ) {
+            it->instances_placed += ( iter->second - it->instances_placed );
+            if( it->instances_placed >= it->special_details->get_constraints().occurrences.max ) {
+                it = enabled_specials.erase( it );
+            } else {
+                ++it;
+            }
+        } else {
+            it = enabled_specials.erase( it );
+        }
+    }
+}
+
+} // namespace
+
+// Split map into sections, iterate through sections iterate through specials,
+// check if special is valid pick & place special.
+// When a sector is populated it's removed from the list,
+// and when a special reaches max instances it is also removed.
+void overmap::place_specials( overmap_special_batch &enabled_specials )
+{
+    filter_and_draw_specials_batch( *this, enabled_specials );
+
     const bool any_candidates = std::any_of( enabled_specials.begin(), enabled_specials.end(),
     []( const overmap_special_placement & p ) {
         return p.instances_placed < p.special_details->get_constraints().occurrences.max;
@@ -476,112 +541,14 @@ void overmap::place_specials( overmap_special_batch &enabled_specials )
     }
     om_special_sectors sectors = get_sectors( OMSPEC_FREQ );
 
-    // First, place the mandatory specials to ensure that all minimum instance
-    // counts are met.
     place_specials_pass( enabled_specials, sectors, false, false );
     if( north_america::active() ) {
-        // Geographic constraints can make a site unsuitable throughout the
-        // surrounding area. Each atlas overmap places its own sites on demand.
         place_specials_pass( enabled_specials, sectors, true, false );
         return;
     }
 
-    // Snapshot remaining specials, which will be the optional specials and
-    // any unplaced mandatory specials. By passing a copy into the creation of
-    // the adjacent overmaps, we ensure that when we unwind the overmap creation
-    // back to filling in our non-mandatory specials for this overmap, we won't
-    // count the placement of the specials in those maps when looking for optional
-    // specials to place here.
     overmap_special_batch custom_overmap_specials = enabled_specials;
-
-    // Check for any unplaced mandatory specials, and if there are any, attempt to
-    // place them on adjacent uncreated overmaps.
-    bool any_below_minimum =
-        std::any_of( custom_overmap_specials.begin(), custom_overmap_specials.end(),
-    []( const overmap_special_placement & placement ) {
-        return placement.instances_placed <
-               placement.special_details->get_constraints().occurrences.min;
-    } );
-
-    if( any_below_minimum ) {
-        // Randomly select from among the nearest uninitialized overmap positions.
-        int previous_distance = 0;
-        std::vector<point_abs_om> nearest_candidates;
-        // Since this starts at enabled_specials::origin, it will only place new overmaps
-        // in the 5x5 area surrounding the initial overmap, bounding the amount of work we will do.
-        for( const point_abs_om &candidate_addr : closest_points_first(
-                 custom_overmap_specials.get_origin(), 2 ) ) {
-            if( !overmap_buffer.has( candidate_addr ) ) {
-                int current_distance = square_dist( pos(), candidate_addr );
-                if( nearest_candidates.empty() || current_distance == previous_distance ) {
-                    nearest_candidates.push_back( candidate_addr );
-                    previous_distance = current_distance;
-                } else {
-                    break;
-                }
-            }
-        }
-        if( !nearest_candidates.empty() ) {
-            point_abs_om new_om_addr = random_entry( nearest_candidates );
-            overmap_buffer.create_custom_overmap( new_om_addr, custom_overmap_specials );
-        } else {
-            std::string msg =
-                "The following specials could not be placed, some missions may fail to initialize: ";
-            int n = 0;
-            for( auto iter = custom_overmap_specials.begin(); iter != custom_overmap_specials.end(); ) {
-                if( iter->instances_placed < iter->special_details->get_constraints().occurrences.min ) {
-                    msg.append( iter->special_details->id.c_str() ).append( ", " );
-                    n++;
-                }
-                ++iter;
-            }
-            if( n > 0 ) {
-                msg = msg.substr( 0, msg.length() - 2 );
-            } else {
-                msg = msg.append( "<unknown>" );
-            }
-            add_msg( _( msg ) );
-        }
-    }
-    // Then fill in non-mandatory specials.
+    overflow_mandatory_specials_to_neighbor( *this, custom_overmap_specials );
     place_specials_pass( enabled_specials, sectors, true, false );
-
-    // Clean up...
-    // Because we passed a copy of the specials for placement in adjacent overmaps rather than
-    // the original, but our caller is concerned with whether or not they were placed at all,
-    // regardless of whether we placed them or our callee did, we need to reconcile the placement
-    // that we did of the optional specials with the placement our callee did of optional
-    // and mandatory.
-
-    // Make a lookup of our callee's specials after processing.
-    // Because specials are removed from the list once they meet their maximum
-    // occurrences, this will only contain those which have not yet met their
-    // maximum.
-    std::map<overmap_special_id, int> processed_specials;
-    for( overmap_special_placement &elem : custom_overmap_specials ) {
-        processed_specials[elem.special_details->id] = elem.instances_placed;
-    }
-
-    // Loop through the specials we started with.
-    for( auto it = enabled_specials.begin(); it != enabled_specials.end(); ) {
-        // Determine if this special is still in our callee's list of specials...
-        std::map<overmap_special_id, int>::iterator iter = processed_specials.find(
-                it->special_details->id );
-        if( iter != processed_specials.end() ) {
-            // ... and if so, increment the placement count to reflect the callee's.
-            it->instances_placed += ( iter->second - it->instances_placed );
-
-            // If, after incrementing the placement count, we're at our max, remove
-            // this special from our list.
-            if( it->instances_placed >= it->special_details->get_constraints().occurrences.max ) {
-                it = enabled_specials.erase( it );
-            } else {
-                ++it;
-            }
-        } else {
-            // This special is no longer in our callee's list, which means it was completely
-            // placed, and we can remove it from our list.
-            it = enabled_specials.erase( it );
-        }
-    }
+    reconcile_placed_specials_batch( enabled_specials, custom_overmap_specials );
 }

@@ -250,190 +250,191 @@ static Unit can_contain_filter( std::string_view hint, std::string_view txt, Uni
     return uni;
 }
 
-std::vector<const recipe *> recipe_subset::search(
-    std::string_view txt, const search_type key,
-    const Character *crafter,
-    const std::function<void( size_t, size_t )> &progress_callback ) const
+namespace
 {
-    auto predicate = [&]( const recipe * r ) {
-        if( !*r || r->obsolete ) {
-            return false;
+
+bool recipe_matches_book_search( const recipe *r, std::string_view txt, const Character *crafter )
+{
+    if( crafter == nullptr ) {
+        debugmsg( "search_type::book requires a crafter to be provided, since it checks crafting group and crafters inventory" );
+        return false;
+    }
+    const Character &crafter_ref = *crafter;
+    const temp_crafting_inventory &crafting_inventory = crafter_ref.crafting_inventory();
+
+    bool found = false;
+    crafting_inventory.visit_items(
+    [&]( item * node, item * ) {
+        for( const auto &recipe : ccb::domains::items::get_available_recipes( *node, crafter_ref ) ) {
+            if( recipe.first == r && ( lcmatch( node->display_name(), txt ) ||
+                                       lcmatch( item::nname( node->typeId() ), txt ) ) ) {
+                found = true;
+                return VisitResponse::ABORT;
+            }
         }
-        switch( key ) {
-            case search_type::name:
-                return lcmatch( r->result_name(), txt );
+        return VisitResponse::NEXT;
+    } );
 
-            case search_type::exclude_name:
-                return !lcmatch( r->result_name(), txt );
+    if( found ) {
+        return true;
+    }
 
-            case search_type::skill: {
-                if( r->skill_used && lcmatch( r->skill_used->name(), txt ) ) {
-                    return true;
-                }
-                const auto &skills = r->required_skills;
-                return std::any_of( skills.begin(), skills.end(), [&]( const std::pair<skill_id, int> &e ) {
-                    return lcmatch( e.first->name(), txt );
-                } );
-            }
-
-            case search_type::primary_skill:
-                return lcmatch( r->skill_used->name(), txt );
-
-            case search_type::component:
-                return search_reqs( r->simple_requirements().get_components(), txt );
-
-            case search_type::tool:
-                return search_reqs( r->simple_requirements().get_tools(), txt );
-
-            case search_type::quality:
-                return search_reqs( r->simple_requirements().get_qualities(), txt );
-
-            case search_type::quality_result: {
-                return item::find_type( r->result() )->has_any_quality( txt );
-            }
-
-            case search_type::length:
-            case search_type::volume:
-            case search_type::mass:
-                return ccb::domains::items::can_contain( item( r->result() ),  filtered_fake_item ).success();
-
-            case search_type::covers: {
-                const item result_item( r->result() );
-                return std::any_of( filtered_bodyparts.begin(), filtered_bodyparts.end(),
-                [&result_item]( const bodypart_id & bp ) {
-                    return ccb::domains::items::covers( result_item,  bp );
-                } )
-                || std::any_of( filtered_sub_bodyparts.begin(), filtered_sub_bodyparts.end(),
-                [&result_item]( const sub_bodypart_id & sbp ) {
-                    return ccb::domains::items::covers( result_item,  sbp );
-                } );
-            }
-
-            case search_type::layer: {
-                const std::vector<layer_level> layers = ccb::domains::items::get_layer( item( r->result() ) );
-                return std::any_of( layers.begin(), layers.end(), []( layer_level l ) {
-                    return filtered_layers.count( l );
-                } );
-            }
-
-            case search_type::description_result: {
-                if( r->is_practice() ) {
-                    return lcmatch( r->description.translated(), txt );
-                } else {
-                    // Info is always rendered for avatar anyway, no need to cache per Character then.
-                    return lcmatch( remove_color_tags( cached_item_info( r->result() ) ), txt );
-                }
-            }
-
-            case search_type::proficiency:
-                return lcmatch( r->recipe_proficiencies_string(), txt );
-
-            case search_type::book: {
-                if( crafter == nullptr ) {
-                    debugmsg( "search_type::book requires a crafter to be provided, since it checks crafting group and crafters inventory" );
-                    return false;
-                }
-                const Character &crafter_ref = *crafter;
-                const temp_crafting_inventory &crafting_inventory = crafter_ref.crafting_inventory();
-
-                bool found = false;
-                crafting_inventory.visit_items(
-                [&]( item * node, item * ) {
-                    for( const auto &recipe : ccb::domains::items::get_available_recipes( *(node),  crafter_ref ) ) {
-                        if( recipe.first == r && ( lcmatch( node->display_name(), txt ) ||
-                                                   lcmatch( item::nname( node->typeId() ), txt ) ) ) {
-                            found = true;
-                            return VisitResponse::ABORT;
-                        }
-                    }
-                    return VisitResponse::NEXT;
-                }
-                );
-
-                if( found ) {
-                    return true;
-                }
-
-                std::vector<const Character *> knowing_helpers;
-                for( const Character *helper : ccb::domains::character::get_crafting_group( crafter_ref ) ) {
-                    if( crafter_ref.getID() != helper->getID() && helper->knows_recipe( r ) ) {
-                        knowing_helpers.push_back( helper );
-                    }
-                }
-
-                return std::any_of( knowing_helpers.begin(), knowing_helpers.end(),
-                [&txt]( const Character * helper ) {
-                    return lcmatch( helper->capabilities().requires_prompts ? _( "You" ) : helper->get_name(), txt );
-                } );
-            }
-
-            case search_type::difficulty: {
-                std::string range_start;
-                std::string range_end;
-                bool use_range = false;
-                for( const char &chr : txt ) {
-                    if( std::isdigit( chr ) ) {
-                        if( use_range ) {
-                            range_end += chr;
-                        } else {
-                            range_start += chr;
-                        }
-                    } else if( chr == '~' ) {
-                        use_range = true;
-                    } else {
-                        // unexpected character
-                        return true;
-                    }
-                }
-
-                int start = 0;
-                int end = INT_MAX;
-
-                if( use_range ) {
-                    if( !range_start.empty() ) {
-                        start = std::stoi( range_start );
-                    }
-
-                    if( !range_end.empty() ) {
-                        end = std::stoi( range_end );
-                    }
-
-                    if( range_start.empty() && range_end.empty() ) {
-                        return true;
-                    }
-                } else {
-                    if( !range_start.empty() ) {
-                        start = std::stoi( range_start );
-                    }
-
-                    if( range_start.empty() && range_end.empty() ) {
-                        return true;
-                    }
-                }
-
-                if( use_range && start > end ) {
-                    std::swap( start, end );
-                }
-
-                if( use_range ) {
-                    // check if number is between two numbers inclusive
-                    return r->difficulty == clamp( r->difficulty, start, end );
-                } else {
-                    return r->difficulty == start;
-                }
-            }
-
-            case search_type::activity_level:
-                return lcmatch( display::activity_level_str( r->exertion_level() ), txt );
-
-            default:
-                return false;
+    std::vector<const Character *> knowing_helpers;
+    for( const Character *helper : ccb::domains::character::get_crafting_group( crafter_ref ) ) {
+        if( crafter_ref.getID() != helper->getID() && helper->knows_recipe( r ) ) {
+            knowing_helpers.push_back( helper );
         }
-    };
+    }
 
-    // prepare search
+    return std::any_of( knowing_helpers.begin(), knowing_helpers.end(),
+    [&txt]( const Character * helper ) {
+        return lcmatch( helper->capabilities().requires_prompts ? _( "You" ) : helper->get_name(), txt );
+    } );
+}
+
+bool recipe_matches_difficulty_search( const recipe *r, std::string_view txt )
+{
+    std::string range_start;
+    std::string range_end;
+    bool use_range = false;
+    for( const char &chr : txt ) {
+        if( std::isdigit( chr ) ) {
+            if( use_range ) {
+                range_end += chr;
+            } else {
+                range_start += chr;
+            }
+        } else if( chr == '~' ) {
+            use_range = true;
+        } else {
+            // unexpected character
+            return true;
+        }
+    }
+
+    int start = 0;
+    int end = INT_MAX;
+
+    if( use_range ) {
+        if( !range_start.empty() ) {
+            start = std::stoi( range_start );
+        }
+        if( !range_end.empty() ) {
+            end = std::stoi( range_end );
+        }
+        if( range_start.empty() && range_end.empty() ) {
+            return true;
+        }
+    } else {
+        if( !range_start.empty() ) {
+            start = std::stoi( range_start );
+        }
+        if( range_start.empty() && range_end.empty() ) {
+            return true;
+        }
+    }
+
+    if( use_range && start > end ) {
+        std::swap( start, end );
+    }
+
+    if( use_range ) {
+        // check if number is between two numbers inclusive
+        return r->difficulty == clamp( r->difficulty, start, end );
+    }
+    return r->difficulty == start;
+}
+
+bool recipe_matches_search( const recipe *r, std::string_view txt,
+                            const recipe_subset::search_type key, const Character *crafter )
+{
+    if( !*r || r->obsolete ) {
+        return false;
+    }
     switch( key ) {
-        case search_type::length: {
+        case recipe_subset::search_type::name:
+            return lcmatch( r->result_name(), txt );
+
+        case recipe_subset::search_type::exclude_name:
+            return !lcmatch( r->result_name(), txt );
+
+        case recipe_subset::search_type::skill: {
+            if( r->skill_used && lcmatch( r->skill_used->name(), txt ) ) {
+                return true;
+            }
+            const auto &skills = r->required_skills;
+            return std::any_of( skills.begin(), skills.end(), [&]( const std::pair<skill_id, int> &e ) {
+                return lcmatch( e.first->name(), txt );
+            } );
+        }
+
+        case recipe_subset::search_type::primary_skill:
+            return lcmatch( r->skill_used->name(), txt );
+
+        case recipe_subset::search_type::component:
+            return search_reqs( r->simple_requirements().get_components(), txt );
+
+        case recipe_subset::search_type::tool:
+            return search_reqs( r->simple_requirements().get_tools(), txt );
+
+        case recipe_subset::search_type::quality:
+            return search_reqs( r->simple_requirements().get_qualities(), txt );
+
+        case recipe_subset::search_type::quality_result:
+            return item::find_type( r->result() )->has_any_quality( txt );
+
+        case recipe_subset::search_type::length:
+        case recipe_subset::search_type::volume:
+        case recipe_subset::search_type::mass:
+            return ccb::domains::items::can_contain( item( r->result() ), filtered_fake_item ).success();
+
+        case recipe_subset::search_type::covers: {
+            const item result_item( r->result() );
+            return std::any_of( filtered_bodyparts.begin(), filtered_bodyparts.end(),
+            [&result_item]( const bodypart_id & bp ) {
+                return ccb::domains::items::covers( result_item, bp );
+            } )
+            || std::any_of( filtered_sub_bodyparts.begin(), filtered_sub_bodyparts.end(),
+            [&result_item]( const sub_bodypart_id & sbp ) {
+                return ccb::domains::items::covers( result_item, sbp );
+            } );
+        }
+
+        case recipe_subset::search_type::layer: {
+            const std::vector<layer_level> layers = ccb::domains::items::get_layer( item( r->result() ) );
+            return std::any_of( layers.begin(), layers.end(), []( layer_level l ) {
+                return filtered_layers.count( l );
+            } );
+        }
+
+        case recipe_subset::search_type::description_result:
+            if( r->is_practice() ) {
+                return lcmatch( r->description.translated(), txt );
+            }
+            // Info is always rendered for avatar anyway, no need to cache per Character then.
+            return lcmatch( remove_color_tags( cached_item_info( r->result() ) ), txt );
+
+        case recipe_subset::search_type::proficiency:
+            return lcmatch( r->recipe_proficiencies_string(), txt );
+
+        case recipe_subset::search_type::book:
+            return recipe_matches_book_search( r, txt, crafter );
+
+        case recipe_subset::search_type::difficulty:
+            return recipe_matches_difficulty_search( r, txt );
+
+        case recipe_subset::search_type::activity_level:
+            return lcmatch( display::activity_level_str( r->exertion_level() ), txt );
+
+        default:
+            return false;
+    }
+}
+
+void prepare_recipe_search_filters( std::string_view txt, const recipe_subset::search_type key )
+{
+    switch( key ) {
+        case recipe_subset::search_type::length: {
             units::length len = can_contain_filter(
                                     "Failed to convert '%s' to length.\nValid examples:\n122 cm\n1101mm\n2   meter",
                                     txt, units::length::max(), units::length_units );
@@ -444,7 +445,7 @@ std::vector<const recipe *> recipe_subset::search(
             filtered_fake_item.set_flag( flag_HARD );
             break;
         }
-        case search_type::volume: {
+        case recipe_subset::search_type::volume: {
             units::volume vol = can_contain_filter(
                                     "Failed to convert '%s' to volume.\nValid examples:\n750 ml\n4L",
                                     txt, units::volume::max(), units::volume_units );
@@ -453,7 +454,7 @@ std::vector<const recipe *> recipe_subset::search(
             filtered_fake_item = item( &filtered_fake_itype );
             break;
         }
-        case search_type::mass: {
+        case recipe_subset::search_type::mass: {
             units::mass mas = can_contain_filter(
                                   "Failed to convert '%s' to mass.\nValid examples:\n12 mg\n400g\n25  kg",
                                   txt, units::mass::max(), units::mass_units );
@@ -462,7 +463,7 @@ std::vector<const recipe *> recipe_subset::search(
             filtered_fake_item = item( &filtered_fake_itype );
             break;
         }
-        case search_type::covers: {
+        case recipe_subset::search_type::covers: {
             filtered_bodyparts.clear();
             filtered_sub_bodyparts.clear();
             for( const body_part &bp : all_body_parts ) {
@@ -480,7 +481,7 @@ std::vector<const recipe *> recipe_subset::search(
             }
             break;
         }
-        case search_type::layer: {
+        case recipe_subset::search_type::layer: {
             filtered_layers.clear();
             for( layer_level layer = layer_level( 0 ); layer != layer_level::NUM_LAYER_LEVELS; ++layer ) {
                 if( lcmatch( ccb::domains::items::layer_to_string( layer ), txt ) ) {
@@ -492,6 +493,16 @@ std::vector<const recipe *> recipe_subset::search(
         default:
             break;
     }
+}
+
+} // namespace
+
+std::vector<const recipe *> recipe_subset::search(
+    std::string_view txt, const search_type key,
+    const Character *crafter,
+    const std::function<void( size_t, size_t )> &progress_callback ) const
+{
+    prepare_recipe_search_filters( txt, key );
 
     // search
     std::vector<const recipe *> res;
@@ -507,7 +518,7 @@ std::vector<const recipe *> recipe_subset::search(
         if( progress_callback ) {
             progress_callback( i, recipes.size() );
         }
-        if( predicate( r ) ) {
+        if( recipe_matches_search( r, txt, key, crafter ) ) {
             res.push_back( r );
         }
         ++i;

@@ -545,6 +545,196 @@ Item_modifier::Item_modifier()
 {
 }
 
+namespace
+{
+
+int resolve_modifier_charges( const Item_modifier &mod, item &new_item,
+                              const std::optional<item> &cont )
+{
+    int max_capacity = -1;
+    if( mod.charges.first != -1 && mod.charges.second == -1 && ( new_item.is_magazine() ||
+            ccb::domains::items::uses_magazine( new_item ) ) ) {
+        int max_ammo = 0;
+        if( new_item.is_magazine() ) {
+            if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of( new_item.ammo_default() ) ) {
+                max_ammo = ccb::domains::items::ammo_capacity( new_item, *at );
+            }
+        } else if( !ccb::domains::items::magazine_default( new_item ).is_null() ) {
+            // Default magazine may be a non-magazine itype, so guard the slot.
+            const itype *mag = item_controller->find_template( ccb::domains::items::magazine_default( new_item ) );
+            if( mag != nullptr && mag->magazine ) {
+                max_ammo = mag->magazine->capacity;
+            }
+        }
+        if( max_ammo > 0 ) {
+            max_capacity = max_ammo;
+        }
+    }
+
+    if( max_capacity == -1 && cont.has_value() && !cont->is_null() &&
+        ( new_item.made_of( phase_id::LIQUID ) ||
+          ( !new_item.is_tool() && !new_item.is_gun() && !new_item.is_magazine() ) ) ) {
+        if( new_item.type->weight == 0_gram ) {
+            max_capacity = ccb::domains::items::charges_per_volume( new_item,
+                           ccb::domains::items::get_volume_capacity( *( cont ) ) );
+        } else {
+            max_capacity = std::min( ccb::domains::items::charges_per_volume( new_item,
+                                     ccb::domains::items::get_volume_capacity( *( cont ) ) ),
+                                     ccb::domains::items::charges_per_weight( new_item,
+                                             ccb::domains::items::get_total_weight_capacity( *( cont ) ) ) );
+        }
+    }
+
+    const bool charges_not_set = mod.charges.first == -1 && mod.charges.second == -1;
+    int ch = -1;
+    if( !charges_not_set ) {
+        int charges_min = mod.charges.first == -1 ? 0 : mod.charges.first;
+        int charges_max = mod.charges.second == -1 ? max_capacity : mod.charges.second;
+
+        if( charges_min == -1 && charges_max != -1 ) {
+            charges_min = 0;
+        }
+        if( max_capacity != -1 && ( charges_max > max_capacity || ( charges_min != 1 &&
+                                    charges_max == -1 ) ) ) {
+            charges_max = max_capacity;
+        }
+        if( charges_min > charges_max ) {
+            charges_min = charges_max;
+        }
+        ch = charges_min == charges_max ? charges_min : rng( charges_min, charges_max );
+    } else if( cont.has_value() && !cont->is_null() && new_item.made_of( phase_id::LIQUID ) ) {
+        new_item.charges = std::max( 1, max_capacity );
+    }
+    return ch;
+}
+
+void apply_modifier_charges( const Item_modifier &mod, item &new_item, int ch,
+                             const std::string &context )
+{
+    if( ch != -1 ) {
+        if( new_item.count_by_charges() || new_item.made_of( phase_id::LIQUID ) ) {
+            new_item.charges = std::max( 1, ch );
+        } else if( new_item.is_tool() ) {
+            if( !ccb::domains::items::magazine_current( new_item ) &&
+                !ccb::domains::items::magazine_default( new_item ).is_null() ) {
+                item mag( ccb::domains::items::magazine_default( new_item ) );
+                if( !mag.ammo_default().is_null() ) {
+                    mag.ammo_set( mag.ammo_default(), ch );
+                }
+                new_item.put_in( mag, pocket_type::MAGAZINE_WELL );
+            } else if( new_item.is_magazine() ) {
+                new_item.ammo_set( new_item.ammo_default(), ch );
+            } else if( ccb::domains::items::magazine_current( new_item ) ) {
+                new_item.ammo_set( ccb::domains::items::magazine_current( new_item )->ammo_default(), ch );
+            } else {
+                debugmsg( "in %s: tried to set ammo for %s which does not have ammo or a magazine",
+                          context, new_item.typeId().str() );
+            }
+        } else if( new_item.type->can_have_charges() ) {
+            new_item.charges = ch;
+        }
+    }
+
+    if( ch > 0 && ( new_item.is_gun() || new_item.is_magazine() ) ) {
+        itype_id ammo_id;
+        if( mod.ammo ) {
+            ammo_id = mod.ammo->create_single( ccb::domains::items::birthday( new_item ) ).typeId();
+        } else if( new_item.ammo_default() ) {
+            ammo_id = new_item.ammo_default();
+        } else if( ccb::domains::items::magazine_default( new_item ) &&
+                   ccb::domains::items::magazine_default( new_item )->magazine->default_ammo ) {
+            ammo_id = ccb::domains::items::magazine_default( new_item )->magazine->default_ammo;
+        }
+        if( ammo_id && !ammo_id.is_empty() ) {
+            new_item.ammo_set( ammo_id, ch );
+        } else {
+            debugmsg( "tried to set ammo for %s which does not have ammo or a magazine",
+                      new_item.typeId().c_str() );
+        }
+        if( ccb::domains::items::magazine_integral( new_item ) ) {
+            if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of( new_item.ammo_default() ) ) {
+                new_item.charges = std::min( new_item.charges, ccb::domains::items::ammo_capacity( new_item, *at ) );
+            }
+        } else {
+            new_item.charges = 0;
+        }
+    }
+}
+
+void apply_modifier_magazine_and_ammo( const Item_modifier &mod, item &new_item, int ch,
+                                       bool is_multi_well )
+{
+    if( !new_item.is_magazine() &&
+        !ccb::domains::items::has_pocket_type( new_item, pocket_type::MAGAZINE_WELL ) ) {
+        return;
+    }
+    bool spawn_ammo = rng( 0, 99 ) < mod.with_ammo && ch == -1;
+    bool spawn_mag = rng( 0, 99 ) < mod.with_magazine &&
+                     !ccb::domains::items::magazine_integral( new_item );
+    if( !is_multi_well ) {
+        spawn_ammo = spawn_ammo && new_item.ammo_remaining() == 0;
+        spawn_mag = spawn_mag && !ccb::domains::items::magazine_current( new_item );
+    }
+
+    if( is_multi_well ) {
+        // TODO(multimag): per-well ammo-chance / magazine-chance JSON keys.
+        ccb::domains::items::dress_magazine_wells( new_item, spawn_mag, spawn_ammo );
+    } else if( spawn_mag ) {
+        item mag( ccb::domains::items::magazine_default( new_item ),
+                  ccb::domains::items::birthday( new_item ) );
+        if( spawn_ammo && !mag.ammo_default().is_null() ) {
+            mag.ammo_set( mag.ammo_default() );
+        }
+        new_item.put_in( mag, pocket_type::MAGAZINE_WELL );
+    } else if( spawn_ammo && !new_item.ammo_default().is_null() ) {
+        if( mod.ammo ) {
+            const item am = mod.ammo->create_single( ccb::domains::items::birthday( new_item ) );
+            new_item.ammo_set( am.typeId() );
+        } else {
+            new_item.ammo_set( new_item.ammo_default() );
+        }
+    }
+}
+
+void apply_modifier_contents( const Item_modifier &mod, item &new_item, const std::string &context )
+{
+    Item_spawn_data::ItemList contentitems;
+    mod.contents->create( contentitems, ccb::domains::items::birthday( new_item ) );
+    for( item &it : contentitems ) {
+        // custom code for directly attaching pockets to MOLLE vests
+        const use_function *action = new_item.get_use( "attach_molle" );
+        if( action && ccb::domains::items::can_attach_as_pocket( it ) ) {
+            if( const std::optional<int> capacity = action->get_actor_ptr()->molle_pocket_capacity() ) {
+                const int vacancies = *capacity - new_item.get_contents().get_additional_space_used();
+                if( ccb::domains::items::get_pocket_size( it ) <= vacancies ) {
+                    it.set_damage( rng( mod.damage.first, mod.damage.second ) );
+                    ccb::domains::items::rand_degradation( it );
+                    new_item.get_contents().add_pocket( it );
+                }
+            }
+        } else {
+            const pocket_type pk_type = guess_pocket_for( new_item, it );
+            new_item.put_in( it, pk_type );
+        }
+    }
+    if( mod.sealed && new_item.is_comestible() ) {
+        bool any_sealed = false;
+        for( const item_pocket *pocket : new_item.get_contents().get_container_pockets() ) {
+            if( pocket->sealable() ) {
+                any_sealed = true;
+                break;
+            }
+        }
+        if( !any_sealed ) {
+            debugmsg( "in %s: item %s tries to spawn sealed, but has no sealed_data to actually be sealed.",
+                      context, new_item.typeId().c_str() );
+        }
+        ccb::domains::items::seal( new_item );
+    }
+}
+
+} // namespace
+
 void Item_modifier::modify( item &new_item, const std::string &context ) const
 {
     if( new_item.is_null() ) {
@@ -556,28 +746,26 @@ void Item_modifier::modify( item &new_item, const std::string &context ) const
     // Apply damage to any already-attached MOLLE pockets
     for( item *pocket : new_item.get_contents().get_added_pockets_mutable() ) {
         pocket->set_damage( rng( damage.first, damage.second ) );
-        ccb::domains::items::rand_degradation( *(pocket) );
+        ccb::domains::items::rand_degradation( *( pocket ) );
     }
     // no need for dirt if it's a bow
     if( new_item.is_gun() && !new_item.has_flag( flag_PRIMITIVE_RANGED_WEAPON ) &&
         !new_item.has_flag( flag_NON_FOULING ) ) {
         int random_dirt = rng( dirt.first, dirt.second );
-        // if gun RNG is dirty, must add dirt fault to allow cleaning
         if( random_dirt > 0 ) {
             new_item.set_var( "dirt", random_dirt );
-            ccb::domains::items::set_fault( new_item,  fault_gun_dirt, false, nullptr, true );
-            // chance to be unlubed, but only if it's not a laser or something
+            ccb::domains::items::set_fault( new_item, fault_gun_dirt, false, nullptr, true );
         } else if( one_in( 10 ) && !new_item.has_flag( flag_NEEDS_NO_LUBE ) ) {
             new_item.faults.emplace( fault_gun_unlubricated );
         }
     }
 
-    ccb::domains::items::set_itype_variant( new_item,  variant );
+    ccb::domains::items::set_itype_variant( new_item, variant );
 
     if( !faults.empty() ) {
         for( const std::pair<fault_id, int> &f : faults ) {
             if( x_in_y( f.second, 100 ) ) {
-                ccb::domains::items::set_fault( new_item,  f.first, false, nullptr, true );
+                ccb::domains::items::set_fault( new_item, f.first, false, nullptr, true );
             }
         }
     }
@@ -597,166 +785,27 @@ void Item_modifier::modify( item &new_item, const std::string &context ) const
                    !new_item.type->default_container->is_null() ) {
             cont = item( *new_item.type->default_container, ccb::domains::items::birthday( new_item ) );
             if( new_item.type->default_container_variant.has_value() ) {
-                ccb::domains::items::set_itype_variant( *(cont),  *new_item.type->default_container_variant );
+                ccb::domains::items::set_itype_variant( *( cont ), *new_item.type->default_container_variant );
             }
         }
 
-        int max_capacity = -1;
-
-        if( charges.first != -1 && charges.second == -1 && ( new_item.is_magazine() ||
-                ccb::domains::items::uses_magazine( new_item ) ) ) {
-            int max_ammo = 0;
-
-            if( new_item.is_magazine() ) {
-                // Get the ammo capacity of the new item itself
-                if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of( new_item.ammo_default() ) ) {
-                    max_ammo = ccb::domains::items::ammo_capacity( new_item,  *at );
-                }
-            } else if( !ccb::domains::items::magazine_default( new_item ).is_null() ) {
-                // Default magazine may be a non-magazine itype, so guard the slot.
-                const itype *mag = item_controller->find_template( ccb::domains::items::magazine_default( new_item ) );
-                if( mag != nullptr && mag->magazine ) {
-                    max_ammo = mag->magazine->capacity;
-                }
-            }
-            // Don't change the ammo capacity from 0 if the item isn't a magazine
-            // and doesn't have a default magazine with a capacity
-
-            if( max_ammo > 0 ) {
-                max_capacity = max_ammo;
-            }
-        }
-
-        if( max_capacity == -1 && cont.has_value() && !cont->is_null() &&
-            ( new_item.made_of( phase_id::LIQUID ) ||
-              ( !new_item.is_tool() && !new_item.is_gun() && !new_item.is_magazine() ) ) ) {
-            if( new_item.type->weight == 0_gram ) {
-                max_capacity = ccb::domains::items::charges_per_volume( new_item,  ccb::domains::items::get_volume_capacity( *(cont) ) );
-            } else {
-                max_capacity = std::min( ccb::domains::items::charges_per_volume( new_item,  ccb::domains::items::get_volume_capacity( *(cont) ) ),
-                                         ccb::domains::items::charges_per_weight( new_item,  ccb::domains::items::get_total_weight_capacity( *(cont) ) ) );
-            }
-        }
-
-        const bool charges_not_set = charges.first == -1 && charges.second == -1;
-        int ch = -1;
-        if( !charges_not_set ) {
-            int charges_min = charges.first == -1 ? 0 : charges.first;
-            int charges_max = charges.second == -1 ? max_capacity : charges.second;
-
-            if( charges_min == -1 && charges_max != -1 ) {
-                charges_min = 0;
-            }
-
-            if( max_capacity != -1 && ( charges_max > max_capacity || ( charges_min != 1 &&
-                                        charges_max == -1 ) ) ) {
-                charges_max = max_capacity;
-            }
-
-            if( charges_min > charges_max ) {
-                charges_min = charges_max;
-            }
-
-            ch = charges_min == charges_max ? charges_min : rng( charges_min,
-                    charges_max );
-        } else if( cont.has_value() && !cont->is_null() && new_item.made_of( phase_id::LIQUID ) ) {
-            new_item.charges = std::max( 1, max_capacity );
-        }
-
+        int ch = resolve_modifier_charges( *this, new_item, cont );
         const std::vector<itype_id> well_defaults = ccb::domains::items::magazines_default( new_item );
         const bool is_multi_well = well_defaults.size() > 1;
-
         if( ch != -1 && is_multi_well ) {
-            // TODO(multimag): per-well charges JSON keys (e.g. well_charges: [N, M]).
             debugmsg( "in %s: 'charges' is ambiguous on multi-well item '%s'; "
                       "use per-well JSON when available",
                       context, new_item.typeId().str() );
             ch = -1;
         }
 
-        if( ch != -1 ) {
-            if( new_item.count_by_charges() || new_item.made_of( phase_id::LIQUID ) ) {
-                // food, ammo
-                // count_by_charges requires that charges is at least 1. It makes no sense to
-                // spawn a "water (0)" item.
-                new_item.charges = std::max( 1, ch );
-            } else if( new_item.is_tool() ) {
-                if( !ccb::domains::items::magazine_current( new_item ) && !ccb::domains::items::magazine_default( new_item ).is_null() ) {
-                    item mag( ccb::domains::items::magazine_default( new_item ) );
-                    if( !mag.ammo_default().is_null() ) {
-                        mag.ammo_set( mag.ammo_default(), ch );
-                    }
-                    new_item.put_in( mag, pocket_type::MAGAZINE_WELL );
-                } else if( new_item.is_magazine() ) {
-                    new_item.ammo_set( new_item.ammo_default(), ch );
-                } else if( ccb::domains::items::magazine_current( new_item ) ) {
-                    new_item.ammo_set( ccb::domains::items::magazine_current( new_item )->ammo_default(), ch );
-                } else {
-                    debugmsg( "in %s: tried to set ammo for %s which does not have ammo or a magazine",
-                              context, new_item.typeId().str() );
-                }
-            } else if( new_item.type->can_have_charges() ) {
-                new_item.charges = ch;
-            }
-        }
-
-        if( ch > 0 && ( new_item.is_gun() || new_item.is_magazine() ) ) {
-            itype_id ammo_id;
-            if( ammo ) {
-                ammo_id = ammo->create_single( ccb::domains::items::birthday( new_item ) ).typeId();
-            } else if( new_item.ammo_default() ) {
-                ammo_id = new_item.ammo_default();
-            } else if( ccb::domains::items::magazine_default( new_item ) && ccb::domains::items::magazine_default( new_item )->magazine->default_ammo ) {
-                ammo_id = ccb::domains::items::magazine_default( new_item )->magazine->default_ammo;
-            }
-            if( ammo_id && !ammo_id.is_empty() ) {
-                new_item.ammo_set( ammo_id, ch );
-            } else {
-                debugmsg( "tried to set ammo for %s which does not have ammo or a magazine",
-                          new_item.typeId().c_str() );
-            }
-            // Make sure the item is in valid state
-            if( ccb::domains::items::magazine_integral( new_item ) ) {
-                if( const std::optional<ammotype> at = ccb::domains::items::ammotype_of( new_item.ammo_default() ) ) {
-                    new_item.charges = std::min( new_item.charges, ccb::domains::items::ammo_capacity( new_item,  *at ) );
-                }
-            } else {
-                new_item.charges = 0;
-            }
-        }
-
-        if( new_item.is_magazine() ||
-            ccb::domains::items::has_pocket_type( new_item,  pocket_type::MAGAZINE_WELL ) ) {
-            bool spawn_ammo = rng( 0, 99 ) < with_ammo && ch == -1;
-            bool spawn_mag = rng( 0, 99 ) < with_magazine && !ccb::domains::items::magazine_integral( new_item );
-            if( !is_multi_well ) {
-                spawn_ammo = spawn_ammo && new_item.ammo_remaining() == 0;
-                spawn_mag = spawn_mag && !ccb::domains::items::magazine_current( new_item );
-            }
-
-            if( is_multi_well ) {
-                // TODO(multimag): per-well ammo-chance / magazine-chance JSON keys.
-                ccb::domains::items::dress_magazine_wells( new_item,  spawn_mag, spawn_ammo );
-            } else if( spawn_mag ) {
-                item mag( ccb::domains::items::magazine_default( new_item ), ccb::domains::items::birthday( new_item ) );
-                if( spawn_ammo && !mag.ammo_default().is_null() ) {
-                    mag.ammo_set( mag.ammo_default() );
-                }
-                new_item.put_in( mag, pocket_type::MAGAZINE_WELL );
-            } else if( spawn_ammo && !new_item.ammo_default().is_null() ) {
-                if( ammo ) {
-                    const item am = ammo->create_single( ccb::domains::items::birthday( new_item ) );
-                    new_item.ammo_set( am.typeId() );
-                } else {
-                    new_item.ammo_set( new_item.ammo_default() );
-                }
-            }
-        }
+        apply_modifier_charges( *this, new_item, ch, context );
+        apply_modifier_magazine_and_ammo( *this, new_item, ch, is_multi_well );
 
         if( cont.has_value() && !cont->is_null() ) {
             const pocket_type pk_type = guess_pocket_for( *cont, new_item );
             cont->put_in( new_item, pk_type );
-            ccb::domains::items::add_automatic_whitelist( *(cont) );
+            ccb::domains::items::add_automatic_whitelist( *( cont ) );
             new_item = std::move( *cont );
             if( sealed ) {
                 ccb::domains::items::seal( new_item );
@@ -765,47 +814,7 @@ void Item_modifier::modify( item &new_item, const std::string &context ) const
     }
 
     if( contents != nullptr ) {
-        Item_spawn_data::ItemList contentitems;
-        contents->create( contentitems, ccb::domains::items::birthday( new_item ) );
-        for( item &it : contentitems ) {
-            // custom code for directly attaching pockets to MOLLE vests
-            const use_function *action = new_item.get_use( "attach_molle" );
-            if( action && ccb::domains::items::can_attach_as_pocket( it ) ) {
-                if( const std::optional<int> capacity = action->get_actor_ptr()->molle_pocket_capacity() ) {
-                    const int vacancies = *capacity - new_item.get_contents().get_additional_space_used();
-                    // intentionally might lose items here if they don't fit this is because it's
-                    // impossible to know in a spawn group how much stuff could end up in it
-                    // if you roll 3, 3 size items in a 3 slot vest you shouldn't get an error
-                    // but you should get a vest with at least the first one
-                    if( ccb::domains::items::get_pocket_size( it ) <= vacancies ) {
-                        it.set_damage( rng( damage.first, damage.second ) );
-                        ccb::domains::items::rand_degradation( it );
-                        new_item.get_contents().add_pocket( it );
-                    }
-                }
-            } else {
-                const pocket_type pk_type = guess_pocket_for( new_item, it );
-                new_item.put_in( it, pk_type );
-            }
-        }
-        // sealed is true by default, but it gives nothing to seal ammunition or glue (at least yet)
-        if( sealed && new_item.is_comestible() ) {
-            // I don't like we validate sealing at itemgroup spawn
-            // but i do not see where to fit it elsewhere
-
-            bool any_sealed = false;
-            for( const item_pocket *pocket : new_item.get_contents().get_container_pockets() ) {
-                if( pocket->sealable() ) {
-                    any_sealed = true;
-                    break;
-                }
-            }
-            if( !any_sealed ) {
-                debugmsg( "in %s: item %s tries to spawn sealed, but has no sealed_data to actually be sealed.",
-                          context, new_item.typeId().c_str() );
-            }
-            ccb::domains::items::seal( new_item );
-        }
+        apply_modifier_contents( *this, new_item, context );
     }
 
     for( const flag_id &flag : custom_flags ) {

@@ -1629,6 +1629,160 @@ vehicle::prepare_multimag_pockets( vehicle &veh, map &here, item &tool )
     return prepare_multimag_pockets( veh, here, tool, gun_mode_DEFAULT, itype_id::NULL_ID() );
 }
 
+namespace
+{
+
+void prepare_multimag_battery_pocket( vehicle &veh, map &here, item &tool,
+                                      const pocket_consumption_entry &pce,
+                                      item_pocket *pkt, const pocket_data *pdat,
+                                      int &battery_claimed,
+                                      std::map<std::string, multimag_pocket_state> &out )
+{
+    using state_t = multimag_pocket_state;
+    const int batt_total = static_cast<int>(
+                               std::min<int64_t>( ccb::domains::vehicles::power_grid::battery_left( veh,  here ), INT_MAX ) );
+    const int batt_avail = std::max( 0, batt_total - battery_claimed );
+    if( pdat->type == pocket_type::MAGAZINE_WELL ) {
+        itype_id mag_type = pdat->default_magazine;
+        if( mag_type.is_null() && !pdat->item_id_restriction.empty() ) {
+            mag_type = *pdat->item_id_restriction.begin();
+        }
+        if( mag_type.is_null() ) {
+            return;
+        }
+        item mag( mag_type );
+        ccb::domains::items::clear_items( mag );
+        const int cap = ccb::domains::items::ammo_capacity( mag,  ammo_battery );
+        const int set_qty = std::min( batt_avail, cap );
+        mag.ammo_set( itype_battery, set_qty );
+        if( pkt->insert_item( mag ).success() ) {
+            battery_claimed += set_qty;
+            state_t st;
+            st.kind = state_t::source_kind::BATTERY;
+            st.initial_qty = ccb::domains::items::ammo_remaining_in_pocket( tool,  pce.pocket );
+            out.emplace( pce.pocket, st );
+        }
+    } else if( pdat->type == pocket_type::MAGAZINE ) {
+        // Direct MAGAZINE battery pocket: insert raw battery items
+        // capped by the pocket's own capacity (no synthesized mag).
+        const int set_qty = std::min( batt_avail,
+                                      pkt->remaining_ammo_capacity( ammo_battery ) );
+        if( set_qty > 0 ) {
+            item ammo_it( itype_battery, calendar::turn, set_qty );
+            if( pkt->insert_item( ammo_it ).success() ) {
+                battery_claimed += set_qty;
+                state_t st;
+                st.kind = state_t::source_kind::BATTERY;
+                st.initial_qty = ccb::domains::items::ammo_remaining_in_pocket( tool,  pce.pocket );
+                out.emplace( pce.pocket, st );
+            }
+        }
+    }
+}
+
+void prepare_multimag_tank_pocket( vehicle &veh, item &tool,
+                                   const pocket_consumption_entry &pce,
+                                   item_pocket *pkt, const pocket_data *pdat,
+                                   const itype_id &preferred_primary,
+                                   std::map<int, int> &tank_claimed_by_vpart,
+                                   std::map<std::string, multimag_pocket_state> &out )
+{
+    using state_t = multimag_pocket_state;
+    // Resolve which ammo_restriction map to feed from a vehicle tank.
+    // - Direct MAGAZINE: pocket's own ammo_restriction.
+    // - MAGAZINE_WELL: synthesize a magazine of the well's accepted itype
+    //   and use that magazine's MAGAZINE pocket ammo_restriction.
+    const std::map<ammotype, int> *target_restriction = nullptr;
+    itype_id synth_mag_type = itype_id::NULL_ID();
+    if( pdat->type == pocket_type::MAGAZINE && !pdat->ammo_restriction.empty() ) {
+        target_restriction = &pdat->ammo_restriction;
+    } else if( pdat->type == pocket_type::MAGAZINE_WELL && !pdat->item_id_restriction.empty() ) {
+        synth_mag_type = pdat->default_magazine.is_null() ?
+                         *pdat->item_id_restriction.begin() : pdat->default_magazine;
+        if( !synth_mag_type->magazine ) {
+            return;
+        }
+        for( const pocket_data &mp : synth_mag_type->pockets ) {
+            if( mp.type == pocket_type::MAGAZINE && !mp.ammo_restriction.empty() ) {
+                target_restriction = &mp.ammo_restriction;
+                break;
+            }
+        }
+        if( target_restriction == nullptr ) {
+            return;
+        }
+    } else {
+        return;
+    }
+
+    bool placed = false;
+    // Two-pass tank picker: first pass honors `preferred_primary` if set
+    // (ammo_select preference for multi-tank turrets). Second pass falls
+    // back to first-match. Skips entirely if preference is not set.
+    for( int pass = 0; pass < 2 && !placed; pass++ ) {
+        const bool prefer_only = pass == 0 && !preferred_primary.is_null();
+        if( pass == 0 && preferred_primary.is_null() ) {
+            continue;
+        }
+        for( const std::pair<const ammotype, int> &ar : *target_restriction ) {
+            // Scan tanks; record the exact vpart and ammo itype so
+            // drain_back_multimag bills the same store with no re-search.
+            for( const vpart_reference &tvp :
+                 veh.get_avail_parts( vpart_bitflags::VPFLAG_FLUIDTANK ) ) {
+                const itype_id &tank_ammo = tvp.part().ammo_current();
+                if( tank_ammo.is_null() || !tank_ammo->ammo ) {
+                    continue;
+                }
+                if( tank_ammo->ammo->type != ar.first ) {
+                    continue;
+                }
+                if( prefer_only && tank_ammo != preferred_primary ) {
+                    continue;
+                }
+                const int vp_idx = static_cast<int>( tvp.part_index() );
+                // Per-part ammo so two same-fuel tanks each have their own
+                // budget; whole-vehicle fuel_left would let two pockets
+                // double-claim the same global total.
+                const int total = tvp.part().ammo_remaining();
+                const int avail = std::max( 0, total - tank_claimed_by_vpart[vp_idx] );
+                // Skip tanks that cannot fully cover one shot's requirement.
+                // Otherwise a low tank would bind the pocket and starve a
+                // sibling tank that could feed the gun. Use effective_qty
+                // so gunmod ammo_to_fire / energy_drain modifiers count.
+                if( avail < ccb::domains::items::effective_qty( tool,  pce ) ) {
+                    continue;
+                }
+                const int set_qty = std::min( avail, ar.second );
+                bool inserted = false;
+                if( synth_mag_type.is_null() ) {
+                    item ammo_it( tank_ammo, calendar::turn, set_qty );
+                    inserted = pkt->insert_item( ammo_it ).success();
+                } else {
+                    item mag( synth_mag_type );
+                    ccb::domains::items::clear_items( mag );
+                    mag.ammo_set( tank_ammo, set_qty );
+                    inserted = pkt->insert_item( mag ).success();
+                }
+                if( inserted ) {
+                    tank_claimed_by_vpart[vp_idx] += set_qty;
+                    state_t st;
+                    st.kind = state_t::source_kind::TANK;
+                    st.vpart_index = vp_idx;
+                    st.initial_qty = ccb::domains::items::ammo_remaining_in_pocket( tool,  pce.pocket );
+                    out.emplace( pce.pocket, st );
+                    placed = true;
+                    break;
+                }
+            }
+            if( placed ) {
+                break;
+            }
+        }
+    }
+}
+
+} // namespace
+
 std::map<std::string, multimag_pocket_state>
 vehicle::prepare_multimag_pockets( vehicle &veh, map &here, item &tool,
                                    const gun_mode_id &mode, const itype_id &preferred_primary )
@@ -1669,138 +1823,12 @@ vehicle::prepare_multimag_pockets( vehicle &veh, map &here, item &tool,
         }
 
         if( ccb::domains::items::pocket_accepts_battery( tool,  pkt ) ) {
-            const int batt_total = static_cast<int>(
-                                       std::min<int64_t>( ccb::domains::vehicles::power_grid::battery_left( veh,  here ), INT_MAX ) );
-            const int batt_avail = std::max( 0, batt_total - battery_claimed );
-            if( pdat->type == pocket_type::MAGAZINE_WELL ) {
-                itype_id mag_type = pdat->default_magazine;
-                if( mag_type.is_null() && !pdat->item_id_restriction.empty() ) {
-                    mag_type = *pdat->item_id_restriction.begin();
-                }
-                if( mag_type.is_null() ) {
-                    continue;
-                }
-                item mag( mag_type );
-                ccb::domains::items::clear_items( mag );
-                const int cap = ccb::domains::items::ammo_capacity( mag,  ammo_battery );
-                const int set_qty = std::min( batt_avail, cap );
-                mag.ammo_set( itype_battery, set_qty );
-                if( pkt->insert_item( mag ).success() ) {
-                    battery_claimed += set_qty;
-                    state_t st;
-                    st.kind = state_t::source_kind::BATTERY;
-                    st.initial_qty = ccb::domains::items::ammo_remaining_in_pocket( tool,  pce.pocket );
-                    out.emplace( pce.pocket, st );
-                }
-            } else if( pdat->type == pocket_type::MAGAZINE ) {
-                // Direct MAGAZINE battery pocket: insert raw battery items
-                // capped by the pocket's own capacity (no synthesized mag).
-                const int set_qty = std::min( batt_avail,
-                                              pkt->remaining_ammo_capacity( ammo_battery ) );
-                if( set_qty > 0 ) {
-                    item ammo_it( itype_battery, calendar::turn, set_qty );
-                    if( pkt->insert_item( ammo_it ).success() ) {
-                        battery_claimed += set_qty;
-                        state_t st;
-                        st.kind = state_t::source_kind::BATTERY;
-                        st.initial_qty = ccb::domains::items::ammo_remaining_in_pocket( tool,  pce.pocket );
-                        out.emplace( pce.pocket, st );
-                    }
-                }
-            }
+            prepare_multimag_battery_pocket( veh, here, tool, pce, pkt, pdat,
+                                             battery_claimed, out );
             continue;
         }
-        // Resolve which ammo_restriction map to feed from a vehicle tank.
-        // - Direct MAGAZINE: pocket's own ammo_restriction.
-        // - MAGAZINE_WELL: synthesize a magazine of the well's accepted itype
-        //   and use that magazine's MAGAZINE pocket ammo_restriction.
-        const std::map<ammotype, int> *target_restriction = nullptr;
-        itype_id synth_mag_type = itype_id::NULL_ID();
-        if( pdat->type == pocket_type::MAGAZINE && !pdat->ammo_restriction.empty() ) {
-            target_restriction = &pdat->ammo_restriction;
-        } else if( pdat->type == pocket_type::MAGAZINE_WELL && !pdat->item_id_restriction.empty() ) {
-            synth_mag_type = pdat->default_magazine.is_null() ?
-                             *pdat->item_id_restriction.begin() : pdat->default_magazine;
-            if( !synth_mag_type->magazine ) {
-                continue;
-            }
-            for( const pocket_data &mp : synth_mag_type->pockets ) {
-                if( mp.type == pocket_type::MAGAZINE && !mp.ammo_restriction.empty() ) {
-                    target_restriction = &mp.ammo_restriction;
-                    break;
-                }
-            }
-            if( target_restriction == nullptr ) {
-                continue;
-            }
-        } else {
-            continue;
-        }
-
-        bool placed = false;
-        // Two-pass tank picker: first pass honors `preferred_primary` if set
-        // (ammo_select preference for multi-tank turrets). Second pass falls
-        // back to first-match. Skips entirely if preference is not set.
-        for( int pass = 0; pass < 2 && !placed; pass++ ) {
-            const bool prefer_only = pass == 0 && !preferred_primary.is_null();
-            if( pass == 0 && preferred_primary.is_null() ) {
-                continue;
-            }
-            for( const std::pair<const ammotype, int> &ar : *target_restriction ) {
-                // Scan tanks; record the exact vpart and ammo itype so
-                // drain_back_multimag bills the same store with no re-search.
-                for( const vpart_reference &tvp :
-                     veh.get_avail_parts( vpart_bitflags::VPFLAG_FLUIDTANK ) ) {
-                    const itype_id &tank_ammo = tvp.part().ammo_current();
-                    if( tank_ammo.is_null() || !tank_ammo->ammo ) {
-                        continue;
-                    }
-                    if( tank_ammo->ammo->type != ar.first ) {
-                        continue;
-                    }
-                    if( prefer_only && tank_ammo != preferred_primary ) {
-                        continue;
-                    }
-                    const int vp_idx = static_cast<int>( tvp.part_index() );
-                    // Per-part ammo so two same-fuel tanks each have their own
-                    // budget; whole-vehicle fuel_left would let two pockets
-                    // double-claim the same global total.
-                    const int total = tvp.part().ammo_remaining();
-                    const int avail = std::max( 0, total - tank_claimed_by_vpart[vp_idx] );
-                    // Skip tanks that cannot fully cover one shot's requirement.
-                    // Otherwise a low tank would bind the pocket and starve a
-                    // sibling tank that could feed the gun. Use effective_qty
-                    // so gunmod ammo_to_fire / energy_drain modifiers count.
-                    if( avail < ccb::domains::items::effective_qty( tool,  pce ) ) {
-                        continue;
-                    }
-                    const int set_qty = std::min( avail, ar.second );
-                    bool inserted = false;
-                    if( synth_mag_type.is_null() ) {
-                        item ammo_it( tank_ammo, calendar::turn, set_qty );
-                        inserted = pkt->insert_item( ammo_it ).success();
-                    } else {
-                        item mag( synth_mag_type );
-                        ccb::domains::items::clear_items( mag );
-                        mag.ammo_set( tank_ammo, set_qty );
-                        inserted = pkt->insert_item( mag ).success();
-                    }
-                    if( inserted ) {
-                        tank_claimed_by_vpart[vp_idx] += set_qty;
-                        state_t st;
-                        st.kind = state_t::source_kind::TANK;
-                        st.vpart_index = vp_idx;
-                        st.initial_qty = ccb::domains::items::ammo_remaining_in_pocket( tool,  pce.pocket );
-                        out.emplace( pce.pocket, st );
-                        placed = true;
-                        break;
-                    }
-                }
-                if( placed ) {
-                    break;
-                }
-            }
-        }
+        prepare_multimag_tank_pocket( veh, tool, pce, pkt, pdat, preferred_primary,
+                                      tank_claimed_by_vpart, out );
     }
     return out;
 }
@@ -2000,57 +2028,15 @@ bool invoke_vehicle_tool( Character &who, vehicle &veh, map &terrain,
     return true;
 }
 
-void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self,  veh_menu &menu, map *here, const tripoint_bub_ms &p,
-                                   bool with_pickup )
+namespace
 {
-    const optional_vpart_position ovp = here->veh_at( p );
-    if( !ovp ) {
-        debugmsg( "vehicle::build_interact_menu couldn't find vehicle at %s", p.to_string() );
-        return;
-    }
-    const vpart_position vp = *ovp;
-    const tripoint_bub_ms vppos = vp.pos_bub( *here );
 
-    std::vector<vehicle_part *> vp_parts = veh_self.get_parts_at( here, vppos, "", part_status_flag::working );
-
-    // @returns true if pos contains available part with a flag
-    const auto has_part_here = [vp_parts]( const std::string & flag ) {
-        return std::any_of( vp_parts.begin(), vp_parts.end(), [flag]( const vehicle_part * vp_part ) {
-            return vp_part->info().has_flag( flag );
-        } );
-    };
-
-    const bool remote = g->remoteveh() == (&veh_self);
-    const bool has_electronic_controls = remote
-                                         ? veh_self.has_parts( {"CTRL_ELECTRONIC", "REMOTE_CONTROL"} ).any()
-                                         : has_part_here( "CTRL_ELECTRONIC" );
-    const bool controls_here = has_part_here( "CONTROLS" );
-    Character &player_character = get_player_character();
-    const bool player_is_driving = veh_self.player_in_control( *here, player_character );
-    const bool player_inside = here->veh_at( player_character.pos_abs() ) ?
-                               &here->veh_at( player_character.pos_abs() )->vehicle() == (&veh_self) :
-                               false;
-    const auto control_action = [&veh_self, here, vppos, &player_character,
-    remote_source = menu.remote_controller]( const std::string & action ) {
-        Character &who = player_character;
-        const auto selection = action == "autopilot" ?
-                               query_vehicle_autopilot( who, *here, veh_self, here->get_abs( vppos ), remote_source ) :
-                               action == "engines" ? query_vehicle_engines( who, *here, veh_self, here->get_abs( vppos ),
-                                   remote_source ) :
-                               query_vehicle_control( who, *here, veh_self, here->get_abs( vppos ), action, remote_source );
-        if( selection && !cata_mp::client_vehicle_control( *selection ) ) {
-            execute_vehicle_control( who, *here, *selection, remote_source );
-        }
-    };
-    bool power_linked = false;
-    bool item_linked = false;
-    bool tow_linked = false;
-    for( vehicle_part *vp_part : vp_parts ) {
-        power_linked = power_linked || vp_part->info().has_flag( VPFLAG_POWER_TRANSFER );
-        item_linked = item_linked || vp_part->has_flag( vp_flag::linked_flag );
-        tow_linked = tow_linked || vp_part->info().has_flag( "TOW_CABLE" );
-    }
-
+template<typename ControlActionFn>
+void add_vehicle_security_and_activation_menu( vehicle &veh_self, veh_menu &menu, map *here,
+        const vpart_position &vp, const std::vector<vehicle_part *> &vp_parts,
+        Character &player_character, bool controls_here, bool player_inside,
+        const ControlActionFn &control_action )
+{
     if( !veh_self.is_appliance() ) {
         menu.add( _( "Examine vehicle" ) )
             .skip_theft_check()
@@ -2078,8 +2064,8 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
     }
 
     bool has_immobilizer = false;
-    for( const vehicle_part *vp : vp_parts ) {
-        if( vp->has_fault_flag( "IMMOBILIZER" ) ) {
+    for( const vehicle_part *part_ptr : vp_parts ) {
+        if( part_ptr->has_fault_flag( "IMMOBILIZER" ) ) {
             has_immobilizer = true;
         }
     }
@@ -2121,16 +2107,21 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
             .hotkey( "TOGGLE_ALARM" )
             .on_submit( [control_action] { control_action( "smash_alarm" ); } );
     }
-    for( const vpart_reference &vp : veh_self.get_avail_parts( "EOC_ACTIVATION" ) ) {
-        vehicle_part &part = vp.part();
-        menu.add( string_format( _( "Activate  %s" ), vp.part().name() ) )
+    for( const vpart_reference &eoc_vp : veh_self.get_avail_parts( "EOC_ACTIVATION" ) ) {
+        vehicle_part &part = eoc_vp.part();
+        menu.add( string_format( _( "Activate  %s" ), eoc_vp.part().name() ) )
         .on_submit( [&veh_self, &part, &player_character] {
             cata::lua_platform::invoke_vehicle_part_activation_handler(
             part.info().id.str(), veh_self, part, player_character );
         } );
     }
+}
 
-
+template<typename ControlActionFn>
+void add_vehicle_driving_and_electronics_menu( vehicle &veh_self, veh_menu &menu, map *here,
+        const vpart_position &vp, bool remote, bool controls_here, bool player_is_driving,
+        bool has_electronic_controls, const ControlActionFn &control_action )
+{
     if( remote ) {
         menu.add( _( "Stop controlling" ) )
             .hotkey( "RELEASE_CONTROLS" )
@@ -2209,21 +2200,28 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
         menu.add( _( "Smart controller settings" ) )
             .hotkey( "CONTROL_SMART_ENGINE" )
         .on_submit( [&veh_self] {
-            if( !veh_self.smart_controller_cfg )
-        {
-            veh_self.smart_controller_cfg = smart_controller_config();
+            if( !veh_self.smart_controller_cfg ) {
+                veh_self.smart_controller_cfg = smart_controller_config();
             }
 
             ccb::sim::prompts::run_smart_controller_ui(
                 veh_self.has_enabled_smart_controller,
                 veh_self.smart_controller_cfg->battery_lo,
                 veh_self.smart_controller_cfg->battery_hi );
-            for( const vpart_reference &vp : veh_self.get_avail_parts( "SMART_ENGINE_CONTROLLER" ) ) {
-                vp.part().enabled = veh_self.has_enabled_smart_controller;
+            for( const vpart_reference &ctrl_vp : veh_self.get_avail_parts( "SMART_ENGINE_CONTROLLER" ) ) {
+                ctrl_vp.part().enabled = veh_self.has_enabled_smart_controller;
             }
         } );
     }
+}
 
+template<typename ControlActionFn>
+void add_vehicle_turret_and_cable_menu( vehicle &veh_self, veh_menu &menu, map *here,
+                                        const vpart_position &vp, const tripoint_bub_ms &vppos,
+                                        Character &player_character, bool controls_here,
+                                        bool power_linked, bool item_linked, bool tow_linked,
+                                        const ControlActionFn &control_action )
+{
     const turret_data turret = ccb::domains::vehicles::interaction::turret_query( veh_self,  vp.pos_abs( ) );
 
     if( turret.can_unload() ) {
@@ -2243,8 +2241,7 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
         .on_submit( [&veh_self, vppos, here, &player_character] {
             item_location loc = ccb::domains::vehicles::interaction::turret_query( veh_self,  here, vppos ).base();
             item::reload_option opt = player_character.select_ammo( loc, true );
-            if( opt )
-            {
+            if( opt ) {
                 reload_activity_actor reload_act( std::move( opt ) );
                 player_character.assign_activity( reload_act );
             }
@@ -2322,8 +2319,13 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
             ccb::domains::character::pause( player_character );
         } );
     }
+}
 
-    for( const auto&[tool_item, hk] : vp.get_tools( *here ) ) {
+void add_vehicle_tools_and_cargo_menu( vehicle &veh_self, veh_menu &menu, map *here,
+                                       const vpart_position &vp, const tripoint_bub_ms &vppos,
+                                       bool with_pickup )
+{
+    for( const auto &[tool_item, hk] : vp.get_tools( *here ) ) {
         const itype_id &tool_type = tool_item.typeId();
         if( !tool_type->has_use() ) {
             continue; // passive tool
@@ -2335,7 +2337,7 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
             immediate_vehicle_tool_method( tool_type->use_methods.begin()->first ) ) {
             continue; // Stable owner-aware entries are added below.
         }
-        const auto &[tool_ammo, ammo_amount ] = ccb::domains::vehicles::interaction::tool_ammo_available( veh_self,  *here, tool_type );
+        const auto &[tool_ammo, ammo_amount] = ccb::domains::vehicles::interaction::tool_ammo_available( veh_self,  *here, tool_type );
         bool enabled;
         if( !tool_type->firing_requirements.empty() ) {
             item tmp( tool_type, calendar::turn );
@@ -2378,7 +2380,14 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
     }
 
     add_vehicle_water_menu( menu, *here, veh_self, here->get_abs( vppos ) );
+}
 
+template<typename ControlActionFn>
+void add_vehicle_parts_and_doors_menu( vehicle &veh_self, veh_menu &menu, map *here,
+                                       const vpart_position &vp, const tripoint_bub_ms &vppos,
+                                       const tripoint_bub_ms &p, Character &player_character,
+                                       bool remote, const ControlActionFn &control_action )
+{
     const std::optional<vpart_reference> vp_monster_capture =
         vp.avail_part_with_feature( "CAPTURE_MONSTER_VEH" );
     if( vp_monster_capture ) {
@@ -2424,8 +2433,8 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
             .hotkey( "USE_WORKBENCH" )
             .skip_locked_check()
         .on_submit( [&veh_self, wb_idx, vppos, &player_character] {
-            const vpart_reference vp_workbench( veh_self, wb_idx );
-            iexamine::workbench_internal( player_character, vppos, vp_workbench );
+            const vpart_reference wb_ref( veh_self, wb_idx );
+            iexamine::workbench_internal( player_character, vppos, wb_ref );
         } );
     }
 
@@ -2465,6 +2474,70 @@ void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self
             } );
         }
     }
+}
+
+} // namespace
+
+void ccb::domains::vehicles::interaction::build_interact_menu( vehicle &veh_self,  veh_menu &menu, map *here, const tripoint_bub_ms &p,
+                                   bool with_pickup )
+{
+    const optional_vpart_position ovp = here->veh_at( p );
+    if( !ovp ) {
+        debugmsg( "vehicle::build_interact_menu couldn't find vehicle at %s", p.to_string() );
+        return;
+    }
+    const vpart_position vp = *ovp;
+    const tripoint_bub_ms vppos = vp.pos_bub( *here );
+
+    std::vector<vehicle_part *> vp_parts = veh_self.get_parts_at( here, vppos, "", part_status_flag::working );
+
+    // @returns true if pos contains available part with a flag
+    const auto has_part_here = [vp_parts]( const std::string & flag ) {
+        return std::any_of( vp_parts.begin(), vp_parts.end(), [flag]( const vehicle_part * vp_part ) {
+            return vp_part->info().has_flag( flag );
+        } );
+    };
+
+    const bool remote = g->remoteveh() == (&veh_self);
+    const bool has_electronic_controls = remote
+                                         ? veh_self.has_parts( {"CTRL_ELECTRONIC", "REMOTE_CONTROL"} ).any()
+                                         : has_part_here( "CTRL_ELECTRONIC" );
+    const bool controls_here = has_part_here( "CONTROLS" );
+    Character &player_character = get_player_character();
+    const bool player_is_driving = veh_self.player_in_control( *here, player_character );
+    const bool player_inside = here->veh_at( player_character.pos_abs() ) ?
+                               &here->veh_at( player_character.pos_abs() )->vehicle() == (&veh_self) :
+                               false;
+    const auto control_action = [&veh_self, here, vppos, &player_character,
+    remote_source = menu.remote_controller]( const std::string & action ) {
+        Character &who = player_character;
+        const auto selection = action == "autopilot" ?
+                               query_vehicle_autopilot( who, *here, veh_self, here->get_abs( vppos ), remote_source ) :
+                               action == "engines" ? query_vehicle_engines( who, *here, veh_self, here->get_abs( vppos ),
+                                   remote_source ) :
+                               query_vehicle_control( who, *here, veh_self, here->get_abs( vppos ), action, remote_source );
+        if( selection && !cata_mp::client_vehicle_control( *selection ) ) {
+            execute_vehicle_control( who, *here, *selection, remote_source );
+        }
+    };
+    bool power_linked = false;
+    bool item_linked = false;
+    bool tow_linked = false;
+    for( vehicle_part *vp_part : vp_parts ) {
+        power_linked = power_linked || vp_part->info().has_flag( VPFLAG_POWER_TRANSFER );
+        item_linked = item_linked || vp_part->has_flag( vp_flag::linked_flag );
+        tow_linked = tow_linked || vp_part->info().has_flag( "TOW_CABLE" );
+    }
+
+    add_vehicle_security_and_activation_menu( veh_self, menu, here, vp, vp_parts,
+            player_character, controls_here, player_inside, control_action );
+    add_vehicle_driving_and_electronics_menu( veh_self, menu, here, vp, remote,
+            controls_here, player_is_driving, has_electronic_controls, control_action );
+    add_vehicle_turret_and_cable_menu( veh_self, menu, here, vp, vppos, player_character,
+                                       controls_here, power_linked, item_linked, tow_linked, control_action );
+    add_vehicle_tools_and_cargo_menu( veh_self, menu, here, vp, vppos, with_pickup );
+    add_vehicle_parts_and_doors_menu( veh_self, menu, here, vp, vppos, p, player_character,
+                                      remote, control_action );
 }
 
 void ccb::domains::vehicles::interaction::interact_with( vehicle &veh_self,  map *here, const tripoint_bub_ms &p, bool with_pickup )

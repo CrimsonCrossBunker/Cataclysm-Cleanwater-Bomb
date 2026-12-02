@@ -129,6 +129,158 @@ namespace
 constexpr double fertilizer_base_reduction = 0.20;
 constexpr double fertilizer_survival_bonus = 0.05;
 constexpr double fertilizer_max_reduction = 0.50;
+
+void fertilize_terrain_growth_tile( map &here, Character &who, const ter_t &terrain,
+                                    const tripoint_bub_ms &plant_position, const itype_id &fertilizer,
+                                    const tool_activity_target &expected,
+                                    const character_action_guard &lifetime,
+                                    const safe_reference<map> &context )
+{
+    const float crop_growth_speed = ::get_option<float>( "CROP_GROWTH_SPEED" );
+    const double survival_level = who.get_skill_level( skill_survival );
+    const double fertilizer_quality = fertilizer->fertilizer_quality;
+    const double reduction_pct = std::min(
+                                     ( fertilizer_base_reduction + fertilizer_survival_bonus * survival_level ) *
+                                     fertilizer_quality,
+                                     fertilizer_max_reduction );
+    const time_duration effective_reduction = terrain.terrain_growth->growth_time * reduction_pct;
+    const time_duration real_reduction = terrain.terrain_growth->growth_multiplier > 0.0f &&
+                                         crop_growth_speed > 0.0f ?
+                                         effective_reduction /
+                                         ( terrain.terrain_growth->growth_multiplier * crop_growth_speed ) :
+                                         0_seconds;
+
+    std::list<item> planted = fertilizer->count_by_charges()
+                              ? who.use_charges( fertilizer, 1, craft_reservation::usable_by_automation )
+                              : who.use_amount( fertilizer, 1, craft_reservation::usable_by_automation );
+    if( planted.empty() || !lifetime || !context || !expected.matches( here ) ) {
+        return;
+    }
+
+    terrain_growth_state growth_state;
+    growth_state.fertilized_at = calendar::turn - real_reduction;
+    ccb::domains::maps::set_terrain_growth( here, plant_position, growth_state );
+    //~ %1$s: plant name, %2$s: fertilizer name
+    who.add_msg_if_player( m_info, _( "You fertilize the %1s with the %2s." ), terrain.name(),
+                           planted.front().tname() );
+}
+
+void notify_fertilized_plant( map &here, Character &who, const tool_activity_target &expected,
+                              const item_source &original_seed, const itype_id &fertilizer,
+                              const time_duration &reduction,
+                              const character_action_guard &lifetime,
+                              const safe_reference<map> &context )
+{
+    ccb::domains::maps::grow_plant( here, here.get_bub( expected.position ), &who );
+    if( !lifetime || !context ) {
+        return;
+    }
+    const item *fertilized_seed = resolve_planted_seed( here, original_seed );
+    if( !fertilized_seed ) {
+        return;
+    }
+    const tripoint_bub_ms fertilized_position = here.get_bub( expected.position );
+    const furn_str_id furniture = here.furn( fertilized_position ).id();
+    const itype_id seed_id = fertilized_seed->typeId();
+    const int stage_idx = iexamine::get_plant_current_stage_idx_from_effective( here,
+                          fertilized_position );
+    const std::string stage = stage_idx >= 0 ?
+                              fertilized_seed->type->seed->get_growth_stages()[stage_idx].first.str() : "";
+    get_event_bus().send<event_type::character_fertilizes_plant>(
+        who.getID(), expected.position.raw(), seed_id, furniture,
+        fertilizer, to_turns<int>( reduction ) );
+    if( !lifetime || !context ) {
+        return;
+    }
+    item *current = resolve_planted_seed( here, original_seed );
+    const tripoint_bub_ms current_position = here.get_bub( expected.position );
+    if( current && current->typeId() == seed_id && here.furn( current_position ).id() == furniture ) {
+        iexamine::run_plant_lifecycle_event(
+            "fertilize", who, here, current_position, *current, stage, stage,
+        { { "fertilizer_id", fertilizer.str() } }, {
+            { "reduction_turns", static_cast<double>( to_turns<int>( reduction ) ) },
+            { "actor_is_npc", !who.capabilities().requires_prompts ? 1.0 : 0.0 }
+        } );
+    }
+}
+
+void fertilize_seeded_plant_tile( map &here, Character &who, const tripoint_bub_ms &plant_position,
+                                  const itype_id &fertilizer, const tool_activity_target &expected,
+                                  const std::optional<item_source> &original_seed,
+                                  const character_action_guard &lifetime,
+                                  const safe_reference<map> &context )
+{
+    map_stack items = here.i_at( plant_position );
+    const map_stack::iterator seed = std::find_if( items.begin(), items.end(), []( const item & it ) {
+        return it.is_seed();
+    } );
+    if( seed == items.end() ) {
+        return;
+    }
+
+    const float growth_multiplier = here.furn( plant_position )->plant->growth_multiplier;
+    const int mature_stage_idx = iexamine::get_plant_mature_stage_idx( *seed->type->seed );
+    if( mature_stage_idx < 0 ) {
+        who.add_msg_if_player( m_info, _( "The %s is too mature to benefit from fertilizer." ),
+                               ccb::domains::items::get_plant_name( *( seed ) ) );
+        return;
+    }
+    const time_duration mature_threshold = iexamine::get_plant_stage_threshold( *seed->type->seed,
+                                           mature_stage_idx );
+    const float crop_growth_speed = ::get_option<float>( "CROP_GROWTH_SPEED" );
+    const time_duration current_effective = iexamine::get_plant_effective_growth_time( *seed,
+                                            growth_multiplier );
+    const time_duration distance_to_mature = mature_threshold - current_effective;
+    if( distance_to_mature <= 0_seconds ) {
+        who.add_msg_if_player( m_info, _( "The %s is too mature to benefit from fertilizer." ),
+                               ccb::domains::items::get_plant_name( *( seed ) ) );
+        return;
+    }
+
+    const bool available = fertilizer->count_by_charges()
+                           ? who.has_charges( fertilizer, 1, craft_reservation::usable_by_automation )
+                           : who.has_amount( fertilizer, 1, false, craft_reservation::usable_by_automation );
+    if( !available ) {
+        who.add_msg_if_player( m_info, _( "You no longer have any available %s." ),
+                               fertilizer->nname( 1 ) );
+        return;
+    }
+
+    std::list<item> planted = fertilizer->count_by_charges()
+                              ? who.use_charges( fertilizer, 1, craft_reservation::usable_by_automation )
+                              : who.use_amount( fertilizer, 1, craft_reservation::usable_by_automation );
+    if( planted.empty() ) {
+        debugmsg( "Failed to consume fertilizer %s", fertilizer.c_str() );
+        return;
+    }
+    if( !lifetime || !context || !expected.matches( here ) || !original_seed ) {
+        return;
+    }
+    item *spent_seed = resolve_planted_seed( here, *original_seed );
+    if( !spent_seed ) {
+        return;
+    }
+
+    const double survival_level = who.get_skill_level( skill_survival );
+    const double fertilizer_quality = fertilizer->fertilizer_quality;
+    const double reduction_pct = std::min(
+                                     ( fertilizer_base_reduction + fertilizer_survival_bonus * survival_level ) *
+                                     fertilizer_quality,
+                                     fertilizer_max_reduction );
+    const time_duration reduction = distance_to_mature * reduction_pct;
+    const time_duration new_effective = current_effective + reduction;
+
+    iexamine::set_plant_fertilized( *spent_seed, true );
+    iexamine::set_plant_effective_growth_time( *spent_seed, new_effective, growth_multiplier,
+            crop_growth_speed );
+
+    const std::string plant_name = ccb::domains::items::get_plant_name( *( spent_seed ) );
+    //~ %1$s: plant name, %2$s: fertilizer name
+    who.add_msg_if_player( m_info, _( "You fertilize the %1$s with the %2$s." ),
+                           plant_name, planted.front().tname() );
+    notify_fertilized_plant( here, who, expected, *original_seed, fertilizer, reduction,
+                             lifetime, context );
+}
 } // namespace
 
 void fertilize_plant_activity_actor::finish( player_activity &act, Character &who )
@@ -157,157 +309,12 @@ void fertilize_plant_activity_actor::finish( player_activity &act, Character &wh
     act.set_to_null();
     const ter_t &terrain = here.ter( plant_position ).obj();
     if( terrain.terrain_growth ) {
-        const float crop_growth_speed = ::get_option<float>( "CROP_GROWTH_SPEED" );
-        const double survival_level = who.get_skill_level( skill_survival );
-        const double fertilizer_quality = fertilizer->fertilizer_quality;
-        const double reduction_pct = std::min(
-                                         ( fertilizer_base_reduction + fertilizer_survival_bonus * survival_level ) *
-                                         fertilizer_quality,
-                                         fertilizer_max_reduction );
-        const time_duration effective_reduction = terrain.terrain_growth->growth_time * reduction_pct;
-        const time_duration real_reduction = terrain.terrain_growth->growth_multiplier > 0.0f &&
-                                             crop_growth_speed > 0.0f ?
-                                             effective_reduction /
-                                             ( terrain.terrain_growth->growth_multiplier * crop_growth_speed ) :
-                                             0_seconds;
-
-        std::list<item> planted;
-        if( fertilizer->count_by_charges() ) {
-            planted = who.use_charges( fertilizer, 1, craft_reservation::usable_by_automation );
-        } else {
-            planted = who.use_amount( fertilizer, 1, craft_reservation::usable_by_automation );
-        }
-        if( planted.empty() || !lifetime || !context || !expected.matches( here ) ) {
-            return;
-        }
-
-        terrain_growth_state growth_state;
-        growth_state.fertilized_at = calendar::turn - real_reduction;
-        ccb::domains::maps::set_terrain_growth( here,  plant_position, growth_state );
-        //~ %1$s: plant name, %2$s: fertilizer name
-        who.add_msg_if_player( m_info, _( "You fertilize the %1s with the %2s." ), terrain.name(),
-                               planted.front().tname() );
+        fertilize_terrain_growth_tile( here, who, terrain, plant_position, fertilizer,
+                                       expected, lifetime, context );
         return;
     }
-
-    // Can't use item_stack::only_item() since there might be fertilizer
-    map_stack items = here.i_at( plant_position );
-    const map_stack::iterator seed = std::find_if( items.begin(), items.end(), []( const item & it ) {
-        return it.is_seed();
-    } );
-    if( seed == items.end() ) {
-        return;
-    }
-
-    const float growth_multiplier = here.furn( plant_position )->plant->growth_multiplier;
-
-    // Time required to reach the mature stage in effective growth units.
-    const int mature_stage_idx = iexamine::get_plant_mature_stage_idx( *seed->type->seed );
-    if( mature_stage_idx < 0 ) {
-        who.add_msg_if_player( m_info, _( "The %s is too mature to benefit from fertilizer." ),
-                               ccb::domains::items::get_plant_name( *(seed) ) );
-        return;
-    }
-    const time_duration mature_threshold = iexamine::get_plant_stage_threshold( *seed->type->seed,
-        mature_stage_idx );
-
-    const float crop_growth_speed = ::get_option<float>( "CROP_GROWTH_SPEED" );
-
-    // Current effective growth time in base growth units (new saves) or estimated
-    // from age (old saves).
-    const time_duration current_effective = iexamine::get_plant_effective_growth_time( *seed,
-        growth_multiplier );
-
-    const time_duration distance_to_mature = mature_threshold - current_effective;
-    if( distance_to_mature <= 0_seconds ) {
-        who.add_msg_if_player( m_info, _( "The %s is too mature to benefit from fertilizer." ),
-                               ccb::domains::items::get_plant_name( *(seed) ) );
-        return;
-    }
-
-    // A reservation may have claimed the fertilizer after the action began.
-    const bool available = fertilizer->count_by_charges()
-                           ? who.has_charges( fertilizer, 1, craft_reservation::usable_by_automation )
-                           : who.has_amount( fertilizer, 1, false, craft_reservation::usable_by_automation );
-    if( !available ) {
-        who.add_msg_if_player( m_info, _( "You no longer have any available %s." ),
-                               fertilizer->nname( 1 ) );
-        return;
-    }
-
-    // Now that we know the plant can actually benefit, consume the fertilizer.
-    std::list<item> planted;
-    if( fertilizer->count_by_charges() ) {
-        planted = who.use_charges( fertilizer, 1, craft_reservation::usable_by_automation );
-    } else {
-        planted = who.use_amount( fertilizer, 1, craft_reservation::usable_by_automation );
-    }
-    if( planted.empty() ) {
-        debugmsg( "Failed to consume fertilizer %s", fertilizer.c_str() );
-        return;
-    }
-
-    if( !lifetime || !context || !expected.matches( here ) || !original_seed ) {
-        return;
-    }
-    item *spent_seed = resolve_planted_seed( here, *original_seed );
-    if( !spent_seed ) {
-        return;
-    }
-
-    // Shorten the distance to mature: base reduction + survival bonus, multiplied by
-    // the fertilizer's quality, capped at a maximum.
-    const double survival_level = who.get_skill_level( skill_survival );
-    const double fertilizer_quality = fertilizer->fertilizer_quality;
-    const double reduction_pct = std::min(
-                                     ( fertilizer_base_reduction + fertilizer_survival_bonus * survival_level ) *
-                                     fertilizer_quality,
-                                     fertilizer_max_reduction );
-
-    const time_duration reduction = distance_to_mature * reduction_pct;
-    const time_duration new_effective = current_effective + reduction;
-
-    // Advance effective growth time, mark the plant as fertilized, and keep birthday in sync.
-    iexamine::set_plant_fertilized( *spent_seed, true );
-    iexamine::set_plant_effective_growth_time( *spent_seed, new_effective, growth_multiplier,
-            crop_growth_speed );
-
-    const std::string plant_name = ccb::domains::items::get_plant_name( *(spent_seed) );
-    //~ %1$s: plant name, %2$s: fertilizer name
-    who.add_msg_if_player( m_info, _( "You fertilize the %1$s with the %2$s." ),
-                           plant_name, planted.front().tname() );
-    // Growth can run scripts, so reacquire the original plant before notifying.
-    ccb::domains::maps::grow_plant( here,  here.get_bub( expected.position ), &who );
-    if( !lifetime || !context ) {
-        return;
-    }
-    const item *fertilized_seed = resolve_planted_seed( here, *original_seed );
-    if( !fertilized_seed ) {
-        return;
-    }
-    const tripoint_bub_ms fertilized_position = here.get_bub( expected.position );
-    const furn_str_id furniture = here.furn( fertilized_position ).id();
-    const itype_id seed_id = fertilized_seed->typeId();
-    const int stage_idx = iexamine::get_plant_current_stage_idx_from_effective( here,
-        fertilized_position );
-    const std::string stage = stage_idx >= 0 ?
-                              fertilized_seed->type->seed->get_growth_stages()[stage_idx].first.str() : "";
-    get_event_bus().send<event_type::character_fertilizes_plant>(
-        who.getID(), expected.position.raw(), seed_id, furniture,
-        fertilizer, to_turns<int>( reduction ) );
-    if( !lifetime || !context ) {
-        return;
-    }
-    item *current = resolve_planted_seed( here, *original_seed );
-    const tripoint_bub_ms current_position = here.get_bub( expected.position );
-    if( current && current->typeId() == seed_id && here.furn( current_position ).id() == furniture ) {
-        iexamine::run_plant_lifecycle_event(
-            "fertilize", who, here, current_position, *current, stage, stage,
-        { { "fertilizer_id", fertilizer.str() } }, {
-            { "reduction_turns", static_cast<double>( to_turns<int>( reduction ) ) },
-            { "actor_is_npc", !who.capabilities().requires_prompts ? 1.0 : 0.0 }
-        } );
-    }
+    fertilize_seeded_plant_tile( here, who, plant_position, fertilizer, expected,
+                                 original_seed, lifetime, context );
 }
 
 void fertilize_plant_activity_actor::serialize( JsonOut &jsout ) const

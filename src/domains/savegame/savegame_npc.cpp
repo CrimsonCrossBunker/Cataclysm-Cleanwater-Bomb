@@ -157,47 +157,110 @@ void npc::deserialize( const JsonObject &data )
     load( data );
 }
 
-void npc::load( const JsonObject &data )
+namespace
 {
-    Character::load( data );
 
-    // TEMPORARY Remove if branch after 0.G (keep else branch)
+void load_npc_positions( npc &who, const JsonObject &data )
+{
     if( !data.has_member( "location" ) ) {
         point_abs_sm submap_coords;
         data.read( "submap_coords", submap_coords );
         const tripoint_bub_ms pos = ccb::internal::savegame_split::read_legacy_creature_pos( data );
-        set_pos_abs_only( tripoint_abs_ms( project_to<coords::ms>( submap_coords ),
-                                           0 ) + tripoint( pos.x() % SEEX, pos.y() % SEEY, pos.z() ) );
+        who.set_pos_abs_only( tripoint_abs_ms( project_to<coords::ms>( submap_coords ),
+                                               0 ) + tripoint( pos.x() % SEEX, pos.y() % SEEY, pos.z() ) );
         std::optional<tripoint_bub_ms> opt;
         if( data.read( "last_player_seen_pos", opt ) && opt ) {
-            last_player_seen_pos = pos_abs() + ( *opt - pos );
+            who.last_player_seen_pos = who.pos_abs() + ( *opt - pos );
         }
         if( data.read( "pulp_location", opt ) && opt ) {
-            pulp_location = pos_abs() + ( *opt - pos );
+            who.pulp_location = who.pos_abs() + ( *opt - pos );
         }
         tripoint_abs_ms tmp;
         if( data.read( "guardx", tmp.x() ) && data.read( "guardy", tmp.y() ) &&
             data.read( "guardz", tmp.z() ) &&
             tmp != tripoint_abs_ms::min ) {
-            guard_pos = tmp;
+            who.guard_pos = tmp;
         }
         if( data.read( "chair_pos", tmp ) && tmp != tripoint_abs_ms::min ) {
-            chair_pos = tmp;
+            who.chair_pos = tmp;
         }
         if( data.read( "wander_pos", tmp ) && tmp != tripoint_abs_ms::min ) {
-            wander_pos = tmp;
+            who.wander_pos = tmp;
         }
     } else {
-        data.read( "last_player_seen_pos", last_player_seen_pos );
-        data.read( "guard_pos", guard_pos );
-        data.read( "pulp_location", pulp_location );
-        data.read( "chair_pos", chair_pos );
-        data.read( "wander_pos", wander_pos );
+        data.read( "last_player_seen_pos", who.last_player_seen_pos );
+        data.read( "guard_pos", who.guard_pos );
+        data.read( "pulp_location", who.pulp_location );
+        data.read( "chair_pos", who.chair_pos );
+        data.read( "wander_pos", who.wander_pos );
+    }
+}
+
+void load_npc_mission_and_attitude( npc &who, const JsonObject &data,
+                                    character_id &follower_leader, npc_attitude &attitude,
+                                    npc_attitude &previous_attitude )
+{
+    int misstmp = 0;
+    if( data.read( "mission", misstmp ) ) {
+        who.mission = static_cast<npc_mission>( misstmp );
+        static const std::set<npc_mission> legacy_missions = { NPC_MISSION_LEGACY_1 };
+        if( legacy_missions.count( who.mission ) > 0 ) {
+            who.mission = NPC_MISSION_NULL;
+        }
+    }
+    if( data.read( "previous_mission", misstmp ) ) {
+        who.previous_mission = static_cast<npc_mission>( misstmp );
+        static const std::set<npc_mission> legacy_missions = { NPC_MISSION_LEGACY_1 };
+        if( legacy_missions.count( who.mission ) > 0 ) {
+            who.previous_mission = NPC_MISSION_NULL;
+        }
     }
 
-    int misstmp = 0;
-    int atttmp = 0;
     faction_id facID;
+    if( data.read( "my_fac", facID ) ) {
+        if( facID.is_valid() ) {
+            who.identity().fac_id = facID;
+        } else {
+            who.identity().fac_id = faction_id::NULL_ID();
+        }
+    }
+    int temp_fac_api_ver = 0;
+    if( data.read( "faction_api_ver", temp_fac_api_ver ) ) {
+        who.identity().faction_api_version = temp_fac_api_ver;
+    } else {
+        who.identity().faction_api_version = 0;
+    }
+
+    follower_leader = character_id();
+    data.read( "follower_leader", follower_leader );
+    int atttmp = 0;
+    if( data.read( "attitude", atttmp ) ) {
+        attitude = static_cast<npc_attitude>( atttmp );
+        static const std::set<npc_attitude> legacy_attitudes = {{
+                NPCATT_LEGACY_1, NPCATT_LEGACY_2, NPCATT_LEGACY_3,
+                NPCATT_LEGACY_4, NPCATT_LEGACY_5, NPCATT_LEGACY_6
+            }
+        };
+        if( legacy_attitudes.count( attitude ) > 0 ) {
+            attitude = NPCATT_NULL;
+        }
+    }
+    if( data.read( "previous_attitude", atttmp ) ) {
+        previous_attitude = static_cast<npc_attitude>( atttmp );
+        static const std::set<npc_attitude> legacy_attitudes = {{
+                NPCATT_LEGACY_1, NPCATT_LEGACY_2, NPCATT_LEGACY_3,
+                NPCATT_LEGACY_4, NPCATT_LEGACY_5, NPCATT_LEGACY_6
+            }
+        };
+        if( legacy_attitudes.count( attitude ) > 0 ) {
+            previous_attitude = NPCATT_NULL;
+        }
+    }
+}
+
+void load_npc_companion_mission( npc &who, const JsonObject &data,
+                                 npc_companion_mission &comp_mission )
+{
     std::string comp_miss_role;
     tripoint_abs_omt comp_miss_pt;
     std::string companion_mission_role;
@@ -205,8 +268,65 @@ void npc::load( const JsonObject &data )
     time_point companion_mission_t_r = calendar::turn_zero;
     float companion_mission_e = 1.0f;
     time_duration companion_mission_t_t;
-    std::string act_id;
 
+    data.read( "comp_mission_id", comp_mission.miss_id );
+
+    if( data.read( "comp_mission_pt", comp_miss_pt ) ) {
+        comp_mission.position = comp_miss_pt;
+    }
+
+    if( data.read( "comp_mission_role", comp_miss_role ) ) {
+        comp_mission.role_id = comp_miss_role;
+    }
+
+    if( data.read( "companion_mission_role_id", companion_mission_role ) ) {
+        who.companion_mission_role_id = companion_mission_role;
+    }
+
+    std::vector<tripoint_abs_omt> companion_mission_pts;
+    data.read( "companion_mission_points", companion_mission_pts );
+    for( auto pt : companion_mission_pts ) {
+        who.companion_mission_points.push_back( pt );
+    }
+
+    if( !data.read( "companion_mission_time", companion_mission_t ) ) {
+        who.companion_mission_time = calendar::before_time_starts;
+    } else {
+        who.companion_mission_time = companion_mission_t;
+    }
+
+    if( !data.read( "companion_mission_time_ret", companion_mission_t_r ) ) {
+        who.companion_mission_time_ret = calendar::before_time_starts;
+    } else {
+        who.companion_mission_time_ret = companion_mission_t_r;
+    }
+
+    if( data.read( "companion_mission_exertion", companion_mission_e ) ) {
+        who.companion_mission_exertion = companion_mission_e;
+    }
+
+    if( data.read( "comp_mission_travel_time", companion_mission_t_t ) ) {
+        who.companion_mission_travel_time = companion_mission_t_t;
+    }
+
+    who.companion_mission_inv.clear();
+    if( data.has_member( "companion_mission_inv" ) ) {
+        who.companion_mission_inv.json_load_items( data.get_member( "companion_mission_inv" ) );
+    }
+
+    if( !data.read( "restock", who.restock ) ) {
+        who.restock = calendar::before_time_starts;
+    }
+}
+
+} // namespace
+
+void npc::load( const JsonObject &data )
+{
+    Character::load( data );
+    load_npc_positions( *this, data );
+
+    std::string act_id;
     data.read( "marked_for_death", marked_for_death );
     data.read( "dead", dead );
     data.read( "patience", patience );
@@ -235,109 +355,8 @@ void npc::load( const JsonObject &data )
     data.read( "assigned_camp", assigned_camp );
     data.read( "job", job );
 
-    // remove migration in 0.K
-    if( data.read( "mission", misstmp ) ) {
-        mission = static_cast<npc_mission>( misstmp );
-        static const std::set<npc_mission> legacy_missions = { NPC_MISSION_LEGACY_1 };
-        if( legacy_missions.count( mission ) > 0 ) {
-            mission = NPC_MISSION_NULL;
-        }
-    }
-    if( data.read( "previous_mission", misstmp ) ) {
-        previous_mission = static_cast<npc_mission>( misstmp );
-        static const std::set<npc_mission> legacy_missions = { NPC_MISSION_LEGACY_1 };
-        if( legacy_missions.count( mission ) > 0 ) {
-            previous_mission = NPC_MISSION_NULL;
-        }
-    }
-
-    if( data.read( "my_fac", facID ) ) {
-        if( facID.is_valid() ) {
-            identity_.fac_id = facID;
-        } else {
-            identity_.fac_id = faction_id::NULL_ID();
-        }
-    }
-    int temp_fac_api_ver = 0;
-    if( data.read( "faction_api_ver", temp_fac_api_ver ) ) {
-        identity_.faction_api_version = temp_fac_api_ver;
-    } else {
-        identity_.faction_api_version = 0;
-    }
-
-    follower_leader_ = character_id();
-    data.read( "follower_leader", follower_leader_ );
-    if( data.read( "attitude", atttmp ) ) {
-        attitude = static_cast<npc_attitude>( atttmp );
-        static const std::set<npc_attitude> legacy_attitudes = {{
-                NPCATT_LEGACY_1, NPCATT_LEGACY_2, NPCATT_LEGACY_3,
-                NPCATT_LEGACY_4, NPCATT_LEGACY_5, NPCATT_LEGACY_6
-            }
-        };
-        if( legacy_attitudes.count( attitude ) > 0 ) {
-            attitude = NPCATT_NULL;
-        }
-    }
-    if( data.read( "previous_attitude", atttmp ) ) {
-        previous_attitude = static_cast<npc_attitude>( atttmp );
-        static const std::set<npc_attitude> legacy_attitudes = {{
-                NPCATT_LEGACY_1, NPCATT_LEGACY_2, NPCATT_LEGACY_3,
-                NPCATT_LEGACY_4, NPCATT_LEGACY_5, NPCATT_LEGACY_6
-            }
-        };
-        if( legacy_attitudes.count( attitude ) > 0 ) {
-            previous_attitude = NPCATT_NULL;
-        }
-    }
-
-    data.read( "comp_mission_id", comp_mission.miss_id );
-
-    if( data.read( "comp_mission_pt", comp_miss_pt ) ) {
-        comp_mission.position = comp_miss_pt;
-    }
-
-    if( data.read( "comp_mission_role", comp_miss_role ) ) {
-        comp_mission.role_id = comp_miss_role;
-    }
-
-    if( data.read( "companion_mission_role_id", companion_mission_role ) ) {
-        companion_mission_role_id = companion_mission_role;
-    }
-
-    std::vector<tripoint_abs_omt> companion_mission_pts;
-    data.read( "companion_mission_points", companion_mission_pts );
-    for( auto pt : companion_mission_pts ) {
-        companion_mission_points.push_back( pt );
-    }
-
-    if( !data.read( "companion_mission_time", companion_mission_t ) ) {
-        companion_mission_time = calendar::before_time_starts;
-    } else {
-        companion_mission_time = companion_mission_t;
-    }
-
-    if( !data.read( "companion_mission_time_ret", companion_mission_t_r ) ) {
-        companion_mission_time_ret = calendar::before_time_starts;
-    } else {
-        companion_mission_time_ret = companion_mission_t_r;
-    }
-
-    if( data.read( "companion_mission_exertion", companion_mission_e ) ) {
-        companion_mission_exertion = companion_mission_e;
-    }
-
-    if( data.read( "comp_mission_travel_time", companion_mission_t_t ) ) {
-        companion_mission_travel_time = companion_mission_t_t;
-    }
-
-    companion_mission_inv.clear();
-    if( data.has_member( "companion_mission_inv" ) ) {
-        companion_mission_inv.json_load_items( data.get_member( "companion_mission_inv" ) );
-    }
-
-    if( !data.read( "restock", restock ) ) {
-        restock = calendar::before_time_starts;
-    }
+    load_npc_mission_and_attitude( *this, data, follower_leader_, attitude, previous_attitude );
+    load_npc_companion_mission( *this, data, comp_mission );
 
     data.read( "op_of_u", op_of_u );
     legacy_opinion_owner = character_id();
@@ -363,7 +382,6 @@ void npc::load( const JsonObject &data )
 
     complaints.clear();
     for( const JsonMember member : data.get_object( "complaints" ) ) {
-        // TODO: time_point does not have a default constructor, need to read in the map manually
         time_point p = calendar::turn_zero;
         member.read( p );
         complaints.emplace( member.name(), p );
@@ -375,9 +393,6 @@ void npc::load( const JsonObject &data )
         platform_identity_generation_ = loaded_platform_identity_generation;
         reserve_platform_npc_identity_generation( platform_identity_generation_ );
     }
-    // Personality reconciliation uses live mutation changes, which can emit
-    // fields or cast passive spells. Defer it to on_load(), after placement
-    // in the fully loaded reality bubble; overmap deserialization is too early.
     data.read( "may_activity_occupancy_after_end_items_loc",
                inventory_.may_activity_occupancy_after_end_items_loc );
 }

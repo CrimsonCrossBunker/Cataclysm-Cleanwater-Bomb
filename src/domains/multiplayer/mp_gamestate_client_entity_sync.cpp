@@ -287,6 +287,236 @@ void leave_client_replica( const std::string &reason )
     mp_session().client_turn.exit_reason = reason;
 }
 
+namespace
+{
+
+struct monster_sync_stats {
+    int n_recv = 0;
+    int n_spawned = 0;
+    int n_culled = 0;
+    std::string culled_log;
+};
+
+void remove_monster_mirror( monster_mirrors &mirrors, std::unordered_set<monster *> &in_region,
+                            monster_sync_stats &stats, uint32_t id )
+{
+    mp_session().replication.client.ever_seen_nids.erase( id );
+    if( monster *removed = mirrors.unbind( id ) ) {
+        stats.culled_log += removed->type->id.str() + "(nid=" + std::to_string( id ) + ") ";
+        ++stats.n_culled;
+        in_region.erase( removed );
+        g->remove_zombie( *removed );
+    }
+}
+
+monster *adopt_or_spawn_monster_mirror( JsonObject &mo, uint32_t nid, int server_hp,
+                                        const tripoint_abs_ms &target,
+                                        const std::vector<shared_ptr_fast<monster>> &mons,
+                                        map &m, monster_mirrors &mirrors,
+                                        const std::unordered_set<monster *> &matched,
+                                        monster_sync_stats &stats )
+{
+    // --- Primary lookup: stable network ID ---
+    monster *best = mirrors.find( nid );
+
+    // --- Fallback: proximity + type for monsters not yet assigned an ID ---
+    // Covers a new admission: native monsters do not carry another host's IDs.
+    if( best == nullptr ) {
+        std::string id_str;
+        mo.read( "id", id_str );
+        if( !id_str.empty() ) {
+            const mtype_id mid( id_str );
+            int best_dist = 15;
+            for( const auto &ptr : mons ) {
+                monster *mon = ptr.get();
+                if( !mon || mon->type->id != mid || matched.count( mon ) ) {
+                    continue;
+                }
+                const uint32_t existing = mirrors.known_id( *mon );
+                if( existing != 0 && existing != nid ) {
+                    continue; // Already tracked under a different server ID
+                }
+                const tripoint_abs_ms mp = mon->pos_abs();
+                const int dist = std::abs( mp.x() - target.x() ) + std::abs( mp.y() - target.y() );
+                if( dist < best_dist ) {
+                    best_dist = dist;
+                    best = mon;
+                }
+            }
+            // Assign the server's ID so future lookups are O(1).
+            if( best != nullptr && !mirrors.bind( nid, *best ) ) {
+                return nullptr;
+            }
+        }
+    }
+
+    // --- Spawn: server has a monster the client doesn't know about ---
+    if( best == nullptr && m.inbounds( target ) && server_hp > 0 ) {
+        std::string id_str;
+        mo.read( "id", id_str );
+        if( !id_str.empty() ) {
+            const mtype_id mid( id_str );
+            const tripoint_bub_ms bub = m.get_bub( target );
+            auto new_mon = make_shared_fast<monster>( mid, bub );
+            new_mon->set_hp( server_hp );
+            best = g->place_critter_at( new_mon, bub );
+            if( best != nullptr && !mirrors.bind( nid, *best ) ) {
+                g->remove_zombie( *best );
+                best = nullptr;
+            }
+            if( best != nullptr ) {
+                ++stats.n_spawned;
+                const bool silently_dropped = nid != 0 &&
+                                              mp_session().replication.client.ever_seen_nids.count( nid );
+                mp_log( "[cdda-mp] MON-SPAWN: " + id_str + " nid=" +
+                        std::to_string( nid ) + " @ " + std::to_string( target.x() ) +
+                        "," + std::to_string( target.y() ) + " hp=" +
+                        std::to_string( server_hp ) );
+                if( silently_dropped ) {
+                    mp_log( "[cdda-mp] MON-RESPAWN-DROPPED: nid=" + std::to_string( nid ) +
+                            " (" + id_str + ") re-spawned but host never removed it — "
+                            "client silently lost & re-added it (resurrection flicker)" );
+                }
+            }
+        }
+    }
+    return best;
+}
+
+void sync_host_monster_entries( JsonObject &jo, creature_tracker &ct,
+                                const std::vector<shared_ptr_fast<monster>> &mons,
+                                map &m, monster_mirrors &mirrors,
+                                std::unordered_set<monster *> &in_region,
+                                std::unordered_set<monster *> &matched,
+                                monster_sync_stats &stats )
+{
+    std::unordered_set<uint32_t> received_ids;
+    for( const JsonValue &entry : jo.get_array( "monsters" ) ) {
+        JsonObject mo = entry.get_object();
+        mo.allow_omitted_members();
+        ++stats.n_recv;
+
+        const int wire_id = mo.get_int( "nid", 0 );
+        if( wire_id <= 0 || !received_ids.insert( static_cast<uint32_t>( wire_id ) ).second ) {
+            continue;
+        }
+        const uint32_t nid = static_cast<uint32_t>( wire_id );
+        const int server_hp = mo.get_int( "hp", -1 );
+        if( server_hp == 0 ) {
+            remove_monster_mirror( mirrors, in_region, stats, nid );
+            continue;
+        }
+        const tripoint_abs_ms target{ mo.get_int( "x" ), mo.get_int( "y" ), mo.get_int( "z" ) };
+
+        monster *best = adopt_or_spawn_monster_mirror(
+                            mo, nid, server_hp, target, mons, m, mirrors, matched, stats );
+        if( best == nullptr ) {
+            continue;
+        }
+
+        matched.insert( best );
+        mp_session().replication.client.ever_seen_nids.insert( nid );
+
+        if( best->pos_abs() != target && m.inbounds( target ) ) {
+            const shared_ptr_fast<monster> occupant = ct.find( target );
+            if( !occupant || occupant.get() == best ) {
+                best->setpos( target, false );
+            }
+        }
+        if( server_hp > 0 ) {
+            best->set_hp( server_hp );
+        }
+        mo.read( "nickname", best->nickname );
+        if( mo.has_int( "facing" ) ) {
+            best->facing = mo.get_int( "facing" ) == 0 ? FacingDirection::LEFT : FacingDirection::RIGHT;
+        }
+    }
+}
+
+void cull_local_in_region_monsters( const std::unordered_set<monster *> &in_region,
+                                    monster_mirrors &mirrors,
+                                    const std::unordered_set<monster *> &matched,
+                                    monster_sync_stats &stats )
+{
+    std::vector<monster *> local_cull;
+    std::vector<monster *> ordered_in_region( in_region.begin(), in_region.end() );
+    std::sort( ordered_in_region.begin(), ordered_in_region.end(),
+    []( const monster * lhs, const monster * rhs ) {
+        return lhs->pos_abs() < rhs->pos_abs();
+    } );
+    for( monster *mon : ordered_in_region ) {
+        if( mon && mirrors.known_id( *mon ) == 0 && !matched.count( mon ) && !mon->is_dead() ) {
+            local_cull.push_back( mon );
+        }
+    }
+    for( monster *mon : local_cull ) {
+        stats.culled_log += mon->type->id.str() + "(local) ";
+        ++stats.n_culled;
+        g->remove_zombie( *mon );
+    }
+}
+
+void cull_out_of_region_phantom_monsters( const std::vector<shared_ptr_fast<monster>> &mons,
+        monster_mirrors &mirrors,
+        const std::unordered_set<monster *> &matched,
+        const std::unordered_set<monster *> &in_region,
+        const tripoint_abs_ms &region_center,
+        monster_sync_stats &stats )
+{
+    constexpr int PHANTOM_CULL_SYNCS = 3;
+    std::unordered_map<std::string, int> seen_now;
+    std::vector<monster *> phantom_cull;
+    int n_phantom = 0;
+    std::string phantom_log;
+    const tripoint_abs_ms av = get_avatar().pos_abs();
+    for( const auto &ptr : mons ) {
+        monster *mon = ptr.get();
+        if( !mon || mirrors.known_id( *mon ) != 0 || matched.count( mon ) || mon->is_dead() ) {
+            continue;
+        }
+        if( in_region.count( mon ) ) {
+            continue; // inside cull region — already handled above
+        }
+        ++n_phantom;
+        const tripoint_abs_ms mp = mon->pos_abs();
+        const std::string key = mon->type->id.str() + "@" +
+                                std::to_string( mp.x() ) + "," +
+                                std::to_string( mp.y() ) + "," +
+                                std::to_string( mp.z() );
+        const auto prev = mp_session().replication.client.phantom_strikes.find( key );
+        const int strikes = ( prev != mp_session().replication.client.phantom_strikes.end() ? prev->second :
+                              0 ) + 1;
+        seen_now[key] = strikes;
+        phantom_log += mon->type->id.str() + "@dAvatar" +
+                       std::to_string( std::max( std::abs( mp.x() - av.x() ),
+                           std::abs( mp.y() - av.y() ) ) ) +
+                       "(s" + std::to_string( strikes ) + ") ";
+        if( strikes >= PHANTOM_CULL_SYNCS ) {
+            phantom_cull.push_back( mon );
+        }
+    }
+    mp_session().replication.client.phantom_strikes.swap( seen_now ); // drop keys not seen this sync
+    for( monster *mon : phantom_cull ) {
+        stats.culled_log += mon->type->id.str() + "(phantom) ";
+        ++stats.n_culled;
+        g->remove_zombie( *mon ); // clean despawn, no corpse
+    }
+    if( n_phantom != mp_session().presentation.last_phantom || !phantom_cull.empty() ) {
+        mp_session().presentation.last_phantom = n_phantom;
+        if( n_phantom > 0 ) {
+            mp_log( "[cdda-mp] MON-PHANTOM: " + std::to_string( n_phantom ) +
+                    " client-local monster(s) outside cull region (host has no copy)"
+                    " culled=" + std::to_string( phantom_cull.size() ) +
+                    " region_center=" + std::to_string( region_center.x() ) + "," +
+                    std::to_string( region_center.y() ) +
+                    " avatar=" + std::to_string( av.x() ) + "," +
+                    std::to_string( av.y() ) + " [" + phantom_log + "]" );
+        }
+    }
+}
+
+} // namespace
+
 void apply_monster_sync( JsonObject &jo )
 {
     if( !jo.has_array( "monsters" ) ) {
@@ -297,13 +527,6 @@ void apply_monster_sync( JsonObject &jo )
     const std::vector<shared_ptr_fast<monster>> &mons = ct.get_monsters_list();
     map &m = get_map();
 
-    // DIAGNOSTIC (resurrection #2): track every net_id we've ever held a live copy
-    // of, erased only when the host EXPLICITLY removes it (removed_monsters below).
-    // If we then spawn an nid still in this set, the client lost it WITHOUT a host
-    // removal — a silent drop (suspected client update_map/teleport unload), the
-    // resurrection flicker. Distinct from legit re-entry (host removed it first, so
-    // the nid was erased and a re-spawn is expected, not flagged).
-
     monster_mirrors &mirrors = mp_session().replication.client.monsters;
     mirrors.begin_sync( ct );
 
@@ -312,7 +535,7 @@ void apply_monster_sync( JsonObject &jo )
         peek.emplace();
         jo.read( "peek", *peek, true );
     }
-    constexpr int SYNC_RADIUS = 84;   // match build_monster_list's broadcast radius
+    constexpr int SYNC_RADIUS = 84; // match build_monster_list's broadcast radius
     const tripoint_abs_ms region_center = mp_session().host_observation.mp_remote_pos;
 
     // Collect all client monsters inside the sync region for cleanup pass.
@@ -331,248 +554,29 @@ void apply_monster_sync( JsonObject &jo )
     }
 
     std::unordered_set<monster *> matched;
-    std::unordered_set<uint32_t> received_ids;
-    int n_recv = 0;
-    int n_spawned = 0;
-    int n_culled = 0;
-    std::string culled_log;
-    const auto remove_mirror = [&]( uint32_t id ) {
-        mp_session().replication.client.ever_seen_nids.erase( id );
-        if( monster *removed = mirrors.unbind( id ) ) {
-            culled_log += removed->type->id.str() + "(nid=" + std::to_string( id ) + ") ";
-            ++n_culled;
-            in_region.erase( removed );
-            g->remove_zombie( *removed );
-        }
-    };
-
-    for( const JsonValue &entry : jo.get_array( "monsters" ) ) {
-        JsonObject mo = entry.get_object();
-        mo.allow_omitted_members();
-        ++n_recv;
-
-        const int wire_id = mo.get_int( "nid", 0 );
-        if( wire_id <= 0 || !received_ids.insert( static_cast<uint32_t>( wire_id ) ).second ) {
-            continue;
-        }
-        const uint32_t nid = static_cast<uint32_t>( wire_id );
-        const int server_hp = mo.get_int( "hp", -1 );
-        if( server_hp == 0 ) {
-            remove_mirror( nid );
-            continue;
-        }
-        const tripoint_abs_ms target{
-            mo.get_int( "x" ), mo.get_int( "y" ), mo.get_int( "z" )
-        };
-
-        // --- Primary lookup: stable network ID ---
-        monster *best = mirrors.find( nid );
-
-        // --- Fallback: proximity + type for monsters not yet assigned an ID ---
-        // Covers a new admission: native monsters do not carry another host's IDs.
-        if( best == nullptr ) {
-            std::string id_str;
-            mo.read( "id", id_str );
-            if( !id_str.empty() ) {
-                const mtype_id mid( id_str );
-                int best_dist = 15;
-                for( const auto &ptr : mons ) {
-                    monster *mon = ptr.get();
-                    if( !mon || mon->type->id != mid || matched.count( mon ) ) {
-                        continue;
-                    }
-                    const uint32_t existing = mirrors.known_id( *mon );
-                    if( existing != 0 && existing != nid ) {
-                        continue;  // Already tracked under a different server ID
-                    }
-                    const tripoint_abs_ms mp = mon->pos_abs();
-                    const int dist = std::abs( mp.x() - target.x() ) +
-                                     std::abs( mp.y() - target.y() );
-                    if( dist < best_dist ) {
-                        best_dist = dist;
-                        best = mon;
-                    }
-                }
-                // Assign the server's ID so future lookups are O(1).
-                if( best != nullptr && !mirrors.bind( nid, *best ) ) {
-                    continue;
-                }
-            }
-        }
-
-        // --- Spawn: server has a monster the client doesn't know about ---
-        if( best == nullptr && m.inbounds( target ) && server_hp > 0 ) {
-            std::string id_str;
-            mo.read( "id", id_str );
-            if( !id_str.empty() ) {
-                const mtype_id mid( id_str );
-                const tripoint_bub_ms bub = m.get_bub( target );
-                auto new_mon = make_shared_fast<monster>( mid, bub );
-                new_mon->set_hp( server_hp );
-                best = g->place_critter_at( new_mon, bub );
-                if( best != nullptr && !mirrors.bind( nid, *best ) ) {
-                    g->remove_zombie( *best );
-                    best = nullptr;
-                }
-                if( best != nullptr ) {
-                    ++n_spawned;
-                    const bool silently_dropped = nid != 0 &&
-                                                  mp_session().replication.client.ever_seen_nids.count( nid );
-                    mp_log( "[cdda-mp] MON-SPAWN: " + id_str + " nid=" +
-                            std::to_string( nid ) + " @ " + std::to_string( target.x() ) +
-                            "," + std::to_string( target.y() ) + " hp=" +
-                            std::to_string( server_hp ) );
-                    if( silently_dropped ) {
-                        mp_log( "[cdda-mp] MON-RESPAWN-DROPPED: nid=" + std::to_string( nid ) +
-                                " (" + id_str + ") re-spawned but host never removed it — "
-                                "client silently lost & re-added it (resurrection flicker)" );
-                    }
-                }
-            }
-        }
-
-        if( best == nullptr ) {
-            continue;
-        }
-
-        matched.insert( best );
-        mp_session().replication.client.ever_seen_nids.insert( nid );
-
-        // Correct position if the server disagrees.
-        if( best->pos_abs() != target && m.inbounds( target ) ) {
-            const shared_ptr_fast<monster> occupant = ct.find( target );
-            if( !occupant || occupant.get() == best ) {
-                best->setpos( target, false );
-            }
-        }
-
-        if( server_hp > 0 ) {
-            best->set_hp( server_hp );
-        }
-
-        // Sync facing direction for correct sprite flip.
-        mo.read( "nickname", best->nickname );
-        if( mo.has_int( "facing" ) ) {
-            best->facing = mo.get_int( "facing" ) == 0
-                           ? FacingDirection::LEFT : FacingDirection::RIGHT;
-        }
-    }
-
-    // Cull purely client-local monsters: any monster inside the host's broadcast
-    // region with NO network id that the host didn't report this turn comes from
-    // the client's own divergent local mapgen (a client-local map feature the
-    // host's world doesn't have — e.g. a refugee center with turkeys/NPCs).  Host
-    // monsters always receive a net id on match/spawn, so no current binding reliably
-    // means "never corresponded to a host monster," and the host's authoritative
-    // list covers this whole region — so the absence is real.  This is NOT the
-    // old cull-by-absence (which killed *synced* monsters, net_id!=0, on a missed
-    // broadcast — the woodpecker bug); those are untouched here.  remove_zombie
-    // despawns cleanly (no corpse, which would itself be a desync).
-    {
-        std::vector<monster *> local_cull;
-        std::vector<monster *> ordered_in_region( in_region.begin(), in_region.end() );
-        std::sort( ordered_in_region.begin(), ordered_in_region.end(),
-        []( const monster * lhs, const monster * rhs ) {
-            return lhs->pos_abs() < rhs->pos_abs();
-        } );
-        for( monster *mon : ordered_in_region ) {
-            if( mon && mirrors.known_id( *mon ) == 0 && !matched.count( mon ) && !mon->is_dead() ) {
-                local_cull.push_back( mon );
-            }
-        }
-        for( monster *mon : local_cull ) {
-            culled_log += mon->type->id.str() + "(local) ";
-            ++n_culled;
-            g->remove_zombie( *mon );
-        }
-    }
-
-    // Client-local monsters (unbound, unmatched, alive) OUTSIDE the host's
-    // broadcast/cull region (>84 of region_center). These were never broadcast by
-    // the host — a host monster gets a net_id the first time it enters sync range
-    // (build_monster_list), so net_id==0 here means the host has NO synced copy.
-    // They're local-mapgen phantoms: the "killed a zed, it rose again" report is
-    // the host-synced twin dying authoritatively while this local copy lingers,
-    // since the in-region cull above can't reach them (region_center = the lagging
-    // proxy g_mp_remote_pos, which drifts off this client's avatar).
-    // CULL them — but only after they persist unclaimed for PHANTOM_CULL_SYNCS
-    // consecutive syncs. A *real* host monster at the leading edge of client
-    // movement is briefly net_id==0 (client mapgen spawned it before the host's
-    // broadcast reached it), but the proximity-adoption pass assigns it a net_id
-    // within a sync or two — which removes it from this set and resets its strike
-    // count. A phantom is never adopted, so only phantoms reach the threshold.
-    // Phantoms are inert on the client (no local monmove) → stable position key.
-    {
-        constexpr int PHANTOM_CULL_SYNCS = 3;
-        std::unordered_map<std::string, int> seen_now;
-        std::vector<monster *> phantom_cull;
-        int n_phantom = 0;
-        std::string phantom_log;
-        const tripoint_abs_ms av = get_avatar().pos_abs();
-        for( const auto &ptr : mons ) {
-            monster *mon = ptr.get();
-            if( !mon || mirrors.known_id( *mon ) != 0 || matched.count( mon ) || mon->is_dead() ) {
-                continue;
-            }
-            if( in_region.count( mon ) ) {
-                continue;  // inside cull region — already handled above
-            }
-            ++n_phantom;
-            const tripoint_abs_ms mp = mon->pos_abs();
-            const std::string key = mon->type->id.str() + "@" +
-                                    std::to_string( mp.x() ) + "," +
-                                    std::to_string( mp.y() ) + "," +
-                                    std::to_string( mp.z() );
-            const auto prev = mp_session().replication.client.phantom_strikes.find( key );
-            const int strikes = ( prev != mp_session().replication.client.phantom_strikes.end() ? prev->second :
-                                  0 ) + 1;
-            seen_now[key] = strikes;
-            phantom_log += mon->type->id.str() + "@dAvatar" +
-                           std::to_string( std::max( std::abs( mp.x() - av.x() ),
-                               std::abs( mp.y() - av.y() ) ) ) +
-                           "(s" + std::to_string( strikes ) + ") ";
-            if( strikes >= PHANTOM_CULL_SYNCS ) {
-                phantom_cull.push_back( mon );
-            }
-        }
-        mp_session().replication.client.phantom_strikes.swap( seen_now );   // drop keys not seen this sync
-        for( monster *mon : phantom_cull ) {
-            culled_log += mon->type->id.str() + "(phantom) ";
-            ++n_culled;
-            g->remove_zombie( *mon );          // clean despawn, no corpse
-        }
-        if( n_phantom != mp_session().presentation.last_phantom || !phantom_cull.empty() ) {
-            mp_session().presentation.last_phantom = n_phantom;
-            if( n_phantom > 0 ) {
-                mp_log( "[cdda-mp] MON-PHANTOM: " + std::to_string( n_phantom ) +
-                        " client-local monster(s) outside cull region (host has no copy)"
-                        " culled=" + std::to_string( phantom_cull.size() ) +
-                        " region_center=" + std::to_string( region_center.x() ) + "," +
-                        std::to_string( region_center.y() ) +
-                        " avatar=" + std::to_string( av.x() ) + "," +
-                        std::to_string( av.y() ) + " [" + phantom_log + "]" );
-            }
-        }
-    }
+    monster_sync_stats stats;
+    sync_host_monster_entries( jo, ct, mons, m, mirrors, in_region, matched, stats );
+    cull_local_in_region_monsters( in_region, mirrors, matched, stats );
+    cull_out_of_region_phantom_monsters( mons, mirrors, matched, in_region, region_center, stats );
 
     // A monster omitted from a delta keeps its existing mirror.
     if( jo.has_array( "removed_monsters" ) ) {
         for( const JsonValue &rv : jo.get_array( "removed_monsters" ) ) {
             const int id = rv.get_int();
             if( id > 0 ) {
-                remove_mirror( static_cast<uint32_t>( id ) );
+                remove_monster_mirror( mirrors, in_region, stats, static_cast<uint32_t>( id ) );
             }
         }
     }
 
     // Summary only when something changed (spawn/remove) — avoids per-turn spam.
-    if( n_spawned > 0 || n_culled > 0 ) {
-        mp_log( "[cdda-mp] MON-SYNC: host_sent=" + std::to_string( n_recv ) +
+    if( stats.n_spawned > 0 || stats.n_culled > 0 ) {
+        mp_log( "[cdda-mp] MON-SYNC: host_sent=" + std::to_string( stats.n_recv ) +
                 " in_region=" + std::to_string( in_region.size() ) +
                 " matched=" + std::to_string( matched.size() ) +
-                " spawned=" + std::to_string( n_spawned ) +
-                " removed=" + std::to_string( n_culled ) +
-                ( culled_log.empty() ? "" : " [removed: " + culled_log + "]" ) );
+                " spawned=" + std::to_string( stats.n_spawned ) +
+                " removed=" + std::to_string( stats.n_culled ) +
+                ( stats.culled_log.empty() ? "" : " [removed: " + stats.culled_log + "]" ) );
     }
 
     // Corpses and death effects are simulated by the host.

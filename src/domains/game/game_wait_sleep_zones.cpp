@@ -339,6 +339,178 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( map &mp, const int z_a
     return find_or_make_stairs( sim_world().u, mp, z_after, rope_ladder, peeking, pos, nullptr );
 }
 
+namespace
+{
+
+bool confirm_stairs_blocker( Character &who, const tripoint_bub_ms &stairs_pos, bool peeking,
+                             bool local_input, const vertical_move_choices *choices )
+{
+    creature_tracker &creatures = get_creature_tracker();
+    Creature *blocking_creature = creatures.creature_at( stairs_pos );
+    if( !blocking_creature ) {
+        return true;
+    }
+    npc *guy = blocking_creature->as_npc();
+    monster *mon = blocking_creature->as_monster();
+    if( blocking_creature != &who && blocking_creature->capabilities().controllable_by_player ) {
+        who.add_msg_if_player( _( "Another player is blocking the stairs." ) );
+        return false;
+    }
+    bool would_move = ( guy && !guy->is_enemy() ) || ( mon && mon->friendly == -1 );
+    std::string cr_name = blocking_creature->get_name();
+    std::string msg;
+    if( guy ) {
+        //~ %s is the name of hostile NPC
+        msg = string_format( _( "%s is in the way!" ), cr_name );
+    } else {
+        //~ %s is some monster
+        msg = string_format( _( "There's a %s in the way!" ), cr_name );
+    }
+
+    if( ( peeking && !would_move )
+        || ( !would_move && !( choices ? choices->allow_blocker : local_input &&
+                               ccb::sim::prompts::confirm_movement_yn(
+                                   "game::stairs_push_past",
+                                   string_format(
+                                       //~ %s is a warning about monster/hostile NPC in the way, e.g. "There's a zombie in the way!"
+                                       _( "%s  Attempt to push past?  You may have to fight your way back up." ),
+                                       msg ) ) ) ) ) {
+        who.add_msg_if_player( msg );
+        return false;
+    }
+    return true;
+}
+
+std::optional<tripoint_bub_ms> resolve_ascend_without_stairs( game &gm, Character &who,
+        const map &mp, const tripoint_bub_ms &stairs_pos, bool local_input,
+        const vertical_move_choices *choices )
+{
+    if( mp.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, stairs_pos ) ) {
+        return stairs_pos;
+    }
+    if( ccb::domains::maps::has_floor_or_support( mp, stairs_pos ) ) {
+        if( !( choices ? choices->allow_one_way : local_input &&
+               ccb::sim::prompts::confirm_movement_yn(
+                   "game::stairs_one_way_up",
+                   _( "You may be unable to return back down these stairs.  Continue up?" ) ) ) ) {
+            return std::nullopt;
+        }
+        return stairs_pos;
+    }
+
+    // query for target, same as climbing
+    std::vector<tripoint_bub_ms> pts;
+    for( const tripoint_bub_ms &pt : mp.points_in_radius( stairs_pos, 1 ) ) {
+        if( mp.passable_through( pt ) ) {
+            pts.push_back( pt );
+        }
+    }
+
+    if( pts.empty() ) {
+        who.add_msg_if_player( m_info,
+                               _( "You can't climb here - there is no terrain above you that would support your weight." ) );
+        return std::nullopt;
+    }
+
+    const std::optional<tripoint_bub_ms> pnt = choices ?
+            ( choices->landing && mp.inbounds( *choices->landing ) ?
+              std::make_optional( mp.get_bub( *choices->landing ) ) : std::nullopt ) :
+            local_input ? gm.point_selection_menu( pts ) : std::nullopt;
+    if( !pnt || std::find( pts.begin(), pts.end(), *pnt ) == pts.end() ) {
+        return std::nullopt;
+    }
+    return pnt;
+}
+
+bool resolve_sheer_drop_descent( Character &who, const character_action_guard &lifetime,
+                                 bool &rope_ladder, bool local_input,
+                                 const vertical_move_choices *choices )
+{
+    if( who.has_flag( json_flag_WEB_RAPPEL ) ) {
+        if( choices ? choices->drop_aid == "web" : local_input &&
+            ccb::sim::prompts::confirm_gameplay_yn(
+                "game::stairs_web_descend",
+                _( "There is a sheer drop halfway down.  Web-descend?" ) ) ) {
+            rope_ladder = true;
+            if( rng( 4, 8 ) < who.get_skill_level( skill_dodge ) ) {
+                who.add_msg_if_player(
+                    _( "You attach a web and dive down headfirst, flipping upright and landing on your feet." ) );
+            } else {
+                who.add_msg_if_player(
+                    _( "You securely web up and work your way down, lowering yourself safely." ) );
+            }
+            return true;
+        }
+        return false;
+    }
+    if( who.has_trait( trait_VINES2 ) || who.has_trait( trait_VINES3 ) ) {
+        if( choices ? choices->drop_aid == "vines" : local_input &&
+            ccb::sim::prompts::confirm_gameplay_yn(
+                "game::stairs_vines_descend",
+                _( "There is a sheer drop halfway down.  Use your vines to descend?" ) ) ) {
+            if( who.has_trait( trait_VINES2 ) ) {
+                if( choices ? choices->detach_vine : local_input &&
+                    ccb::sim::prompts::confirm_gameplay_yn(
+                        "game::stairs_detach_vine",
+                        _( "Detach a vine?  It'll hurt, but you'll be able to climb back up…" ) ) ) {
+                    rope_ladder = true;
+                    who.add_msg_if_player( m_bad,
+                                           _( "You descend on your vines, though leaving a part of you behind stings." ) );
+                    who.mod_pain( 5 );
+                    who.apply_damage( nullptr, bodypart_id( "torso" ), 5 );
+                    if( !lifetime ) {
+                        return false;
+                    }
+                    who.mod_stored_kcal( -87 );
+                    who.mod_thirst( 10 );
+                } else {
+                    who.add_msg_if_player( _( "You gingerly descend using your vines." ) );
+                }
+            } else {
+                who.add_msg_if_player(
+                    _( "You effortlessly lower yourself and leave a vine rooted for future use." ) );
+                rope_ladder = true;
+                who.mod_stored_kcal( -87 );
+                who.mod_thirst( 10 );
+            }
+            return true;
+        }
+        return false;
+    }
+    if( who.has_amount( itype_grapnel, 1 ) ) {
+        if( choices ? choices->drop_aid == "grapnel" : local_input &&
+            ccb::sim::prompts::confirm_gameplay_yn(
+                "game::stairs_grapnel_descend",
+                _( "There is a sheer drop halfway down.  Climb your grappling hook down?" ) ) ) {
+            rope_ladder = true;
+            for( item &used_item : who.use_amount( itype_grapnel, 1 ) ) {
+                ccb::domains::items::spill_contents( used_item, who );
+            }
+            return true;
+        }
+        return false;
+    }
+    if( who.has_amount( itype_rope_30, 1 ) ) {
+        if( choices ? choices->drop_aid == "rope" : local_input &&
+            ccb::sim::prompts::confirm_gameplay_yn(
+                "game::stairs_rope_descend",
+                _( "There is a sheer drop halfway down.  Climb your rope down?" ) ) ) {
+            rope_ladder = true;
+            for( item &used_item : who.use_amount( itype_rope_30, 1 ) ) {
+                ccb::domains::items::spill_contents( used_item, who );
+            }
+            return true;
+        }
+        return false;
+    }
+    return choices ? choices->drop_aid == "jump" : local_input &&
+           ccb::sim::prompts::confirm_gameplay_yn(
+               "game::stairs_jump",
+               _( "There is a sheer drop halfway down.  Jump?" ) );
+}
+
+} // namespace
+
 std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &mp,
         const int z_after, bool &rope_ladder, bool peeking, const tripoint_bub_ms &pos,
         const vertical_move_choices *choices )
@@ -355,46 +527,12 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
     // Try to find the stairs.
     std::optional<tripoint_bub_ms> stairs = find_stairs( mp, z_after, pos );
 
-    creature_tracker &creatures = get_creature_tracker();
     if( stairs.has_value() ) {
         if( choices && choices->landing && mp.get_abs( *stairs ) != *choices->landing ) {
             return std::nullopt;
         }
-        if( !is_actor ) {
-            if( !lifetime || who.pos_abs() != origin ) {
-                return std::nullopt;
-            }
-            return stairs;
-        }
-        if( Creature *blocking_creature = creatures.creature_at( stairs.value() ) ) {
-            npc *guy = blocking_creature->as_npc();
-            monster *mon = blocking_creature->as_monster();
-            if( blocking_creature != &who && blocking_creature->capabilities().controllable_by_player ) {
-                who.add_msg_if_player( _( "Another player is blocking the stairs." ) );
-                return std::nullopt;
-            }
-            bool would_move = ( guy && !guy->is_enemy() ) || ( mon && mon->friendly == -1 );
-            std::string cr_name = blocking_creature->get_name();
-            std::string msg;
-            if( guy ) {
-                //~ %s is the name of hostile NPC
-                msg = string_format( _( "%s is in the way!" ), cr_name );
-            } else {
-                //~ %s is some monster
-                msg = string_format( _( "There's a %s in the way!" ), cr_name );
-            }
-
-            if( ( peeking && !would_move )
-                || ( !would_move && !( choices ? choices->allow_blocker : local_input &&
-                                       ccb::sim::prompts::confirm_movement_yn(
-                                           "game::stairs_push_past",
-                                           string_format(
-                                               //~ %s is a warning about monster/hostile NPC in the way, e.g. "There's a zombie in the way!"
-                                               _( "%s  Attempt to push past?  You may have to fight your way back up." ),
-                                               msg ) ) ) ) ) {
-                who.add_msg_if_player( msg );
-                return std::nullopt;
-            }
+        if( is_actor && !confirm_stairs_blocker( who, *stairs, peeking, local_input, choices ) ) {
+            return std::nullopt;
         }
         if( !lifetime || who.pos_abs() != origin ) {
             return std::nullopt;
@@ -435,7 +573,7 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
         return stairs;
     }
 
-    if( who.has_effect( effect_gliding ) && ccb::domains::maps::is_open_air( mp,  who.pos_bub( mp ) ) ) {
+    if( who.has_effect( effect_gliding ) && ccb::domains::maps::is_open_air( mp, who.pos_bub( mp ) ) ) {
         if( !lifetime || who.pos_abs() != origin ) {
             return std::nullopt;
         }
@@ -443,44 +581,10 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
     }
 
     if( movez > 0 ) {
-        if( !mp.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, *stairs ) ) {
-            if( ccb::domains::maps::has_floor_or_support( mp,  *stairs ) ) {
-                if( !( choices ? choices->allow_one_way : local_input &&
-                       ccb::sim::prompts::confirm_movement_yn(
-                           "game::stairs_one_way_up",
-                           _( "You may be unable to return back down these stairs.  Continue up?" ) ) ) ) {
-                    return std::nullopt;
-                }
-            } else {
-                // query for target, same as climbing
-                std::vector<tripoint_bub_ms> pts;
-
-                for( const tripoint_bub_ms &pt : mp.points_in_radius( *stairs, 1 ) ) {
-                    if( mp.passable_through( pt ) ) {
-                        pts.push_back( pt );
-                    }
-                }
-
-                if( pts.empty() ) {
-                    who.add_msg_if_player( m_info,
-                                           _( "You can't climb here - there is no terrain above you that would support your weight." ) );
-                    return std::nullopt;
-                } else {
-                    const std::optional<tripoint_bub_ms> pnt = choices ?
-                        ( choices->landing && mp.inbounds( *choices->landing ) ?
-                          std::make_optional( mp.get_bub( *choices->landing ) ) : std::nullopt ) :
-                        local_input ? point_selection_menu( pts ) : std::nullopt;
-                    if( !pnt || std::find( pts.begin(), pts.end(), *pnt ) == pts.end() ) {
-                        return std::nullopt;
-                    }
-                    stairs = pnt;
-                }
-            }
-
-        }
+        stairs = resolve_ascend_without_stairs( *this, who, mp, *stairs, local_input, choices );
         // Manhole covers need this to work
         // Maybe require manhole cover here and fail otherwise?
-        if( !lifetime || who.pos_abs() != origin ) {
+        if( !stairs || !lifetime || who.pos_abs() != origin ) {
             return std::nullopt;
         }
         return stairs;
@@ -491,83 +595,7 @@ std::optional<tripoint_bub_ms> game::find_or_make_stairs( Character &who, map &m
         return std::nullopt;
     }
 
-    if( who.has_flag( json_flag_WEB_RAPPEL ) ) {
-        if( choices ? choices->drop_aid == "web" : local_input &&
-            ccb::sim::prompts::confirm_gameplay_yn(
-                "game::stairs_web_descend",
-                _( "There is a sheer drop halfway down.  Web-descend?" ) ) ) {
-            rope_ladder = true;
-            if( rng( 4, 8 ) < who.get_skill_level( skill_dodge ) ) {
-                who.add_msg_if_player(
-                    _( "You attach a web and dive down headfirst, flipping upright and landing on your feet." ) );
-            } else {
-                who.add_msg_if_player(
-                    _( "You securely web up and work your way down, lowering yourself safely." ) );
-            }
-        } else {
-            return std::nullopt;
-        }
-    } else if( who.has_trait( trait_VINES2 ) || who.has_trait( trait_VINES3 ) ) {
-        if( choices ? choices->drop_aid == "vines" : local_input &&
-            ccb::sim::prompts::confirm_gameplay_yn(
-                "game::stairs_vines_descend",
-                _( "There is a sheer drop halfway down.  Use your vines to descend?" ) ) ) {
-            if( who.has_trait( trait_VINES2 ) ) {
-                if( choices ? choices->detach_vine : local_input &&
-                    ccb::sim::prompts::confirm_gameplay_yn(
-                        "game::stairs_detach_vine",
-                        _( "Detach a vine?  It'll hurt, but you'll be able to climb back up…" ) ) ) {
-                    rope_ladder = true;
-                    who.add_msg_if_player( m_bad,
-                                           _( "You descend on your vines, though leaving a part of you behind stings." ) );
-                    who.mod_pain( 5 );
-                    who.apply_damage( nullptr, bodypart_id( "torso" ), 5 );
-                    if( !lifetime ) {
-                        return std::nullopt;
-                    }
-                    who.mod_stored_kcal( -87 );
-                    who.mod_thirst( 10 );
-                } else {
-                    who.add_msg_if_player( _( "You gingerly descend using your vines." ) );
-                }
-            } else {
-                who.add_msg_if_player(
-                    _( "You effortlessly lower yourself and leave a vine rooted for future use." ) );
-                rope_ladder = true;
-                who.mod_stored_kcal( -87 );
-                who.mod_thirst( 10 );
-            }
-        } else {
-            return std::nullopt;
-        }
-    } else if( who.has_amount( itype_grapnel, 1 ) ) {
-        if( choices ? choices->drop_aid == "grapnel" : local_input &&
-            ccb::sim::prompts::confirm_gameplay_yn(
-                "game::stairs_grapnel_descend",
-                _( "There is a sheer drop halfway down.  Climb your grappling hook down?" ) ) ) {
-            rope_ladder = true;
-            for( item &used_item : who.use_amount( itype_grapnel, 1 ) ) {
-                ccb::domains::items::spill_contents( used_item,  who );
-            }
-        } else {
-            return std::nullopt;
-        }
-    } else if( who.has_amount( itype_rope_30, 1 ) ) {
-        if( choices ? choices->drop_aid == "rope" : local_input &&
-            ccb::sim::prompts::confirm_gameplay_yn(
-                "game::stairs_rope_descend",
-                _( "There is a sheer drop halfway down.  Climb your rope down?" ) ) ) {
-            rope_ladder = true;
-            for( item &used_item : who.use_amount( itype_rope_30, 1 ) ) {
-                ccb::domains::items::spill_contents( used_item,  who );
-            }
-        } else {
-            return std::nullopt;
-        }
-    } else if( !( choices ? choices->drop_aid == "jump" : local_input &&
-                  ccb::sim::prompts::confirm_gameplay_yn(
-                      "game::stairs_jump",
-                      _( "There is a sheer drop halfway down.  Jump?" ) ) ) ) {
+    if( !resolve_sheer_drop_descent( who, lifetime, rope_ladder, local_input, choices ) ) {
         return std::nullopt;
     }
 

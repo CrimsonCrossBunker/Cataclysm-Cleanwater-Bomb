@@ -166,6 +166,109 @@ static void split_span( cata::list<span<T>> &spans,
     current_transparency = new_transparency;
 }
 
+namespace
+{
+
+template<typename T,
+         T( *calc )( const T &, const T &, const int & ),
+         bool( *is_transparent )( const T &, const T & ),
+         T( *accumulate )( const T &, const T &, const int & )>
+void process_zlight_tile(
+    const array_of_grids_of<T> &output_caches,
+    const array_of_grids_of<const T> &input_arrays,
+    const array_of_grids_of<const bool> &floor_caches,
+    const tripoint_bub_ms &offset, const int offset_distance,
+    const T numerator, const bool use_trig_distance,
+    const tripoint_bub_ms &current, const tripoint_rel_ms &delta,
+    const int z_index, const int distance,
+    cata::list<span<T>> &spans, typename cata::list<span<T>>::iterator &this_span,
+    bool &started_block, bool &started_span,
+    T &current_transparency, T &last_intensity, slope &new_start_minor,
+    const slope &trailing_edge_major, const slope &leading_edge_major,
+    const slope &trailing_edge_minor, const slope &leading_edge_minor )
+{
+    T new_transparency = ( *input_arrays[z_index] )[current.x()][current.y()];
+
+    // If we're looking at a tile with floor or roof from the floor/roof side,
+    // that tile is actually invisible to us.
+    // TODO: Revisit this logic and differentiate between "can see bottom of tile"
+    // and "can see majority of tile".
+    bool floor_block = false;
+    if( current.z() < offset.z() ) {
+        if( ( *floor_caches[z_index + 1] )[current.x()][current.y()] ) {
+            floor_block = true;
+            new_transparency = LIGHT_TRANSPARENCY_SOLID;
+        }
+    } else if( current.z() > offset.z() ) {
+        if( ( *floor_caches[z_index] )[current.x()][current.y()] ) {
+            floor_block = true;
+            new_transparency = LIGHT_TRANSPARENCY_SOLID;
+        }
+    }
+
+    if( !started_block ) {
+        started_block = true;
+        current_transparency = new_transparency;
+    }
+
+    const int dist = static_cast<int>( use_trig_distance ?
+                                       trig_dist( tripoint_rel_ms::zero, delta ) :
+                                       square_dist( tripoint_rel_ms::zero, delta ) ) + offset_distance;
+    last_intensity = calc( numerator, this_span->cumulative_value, dist );
+
+    if( !floor_block ) {
+        ( *output_caches[z_index] )[current.x()][current.y()] =
+            std::max( ( *output_caches[z_index] )[current.x()][current.y()], last_intensity );
+    }
+
+    if( !started_span ) {
+        // Need to reset minor slope, because we're starting a new line
+        new_start_minor = leading_edge_minor;
+        started_span = true;
+    }
+
+    if( new_transparency == current_transparency ) {
+        // All in order, no need to split the span.
+        new_start_minor = leading_edge_minor;
+        return;
+    }
+
+    // Handle splitting the span into up to 4 separate spans
+    split_span<T, is_transparent, accumulate>( spans, this_span, current_transparency,
+            new_transparency, last_intensity,
+            distance, new_start_minor,
+            trailing_edge_major, leading_edge_major,
+            trailing_edge_minor, leading_edge_minor );
+}
+
+template<typename T,
+         bool( *is_transparent )( const T &, const T & ),
+         T( *accumulate )( const T &, const T &, const int & )>
+void advance_zlight_span(
+    cata::list<span<T>> &spans, typename cata::list<span<T>>::iterator &this_span,
+    bool started_block, const T &current_transparency, const T &last_intensity, int distance )
+{
+    if( // If we didn't scan at least 1 z-level, don't iterate further
+        // Otherwise we may "phase" through tiles without checking them or waste time
+        // checking spans that are out of bounds.
+        !started_block ||
+        // If we reach the end of the span with terrain being opaque, we don't iterate
+        // further.
+        // This means that any encountered transparent tiles from the current span have been
+        // split off into new spans
+        !is_transparent( current_transparency, last_intensity )
+    ) {
+        this_span = spans.erase( this_span );
+    } else {
+        // Cumulative average of the values encountered.
+        this_span->cumulative_value = accumulate( this_span->cumulative_value,
+                                      current_transparency, distance );
+        ++this_span;
+    }
+}
+
+} // namespace
+
 template<int xx_transform, int xy_transform, int yx_transform, int yy_transform, int z_transform, typename T,
          T( *calc )( const T &, const T &, const int & ),
          bool( *is_transparent )( const T &, const T & ),
@@ -283,58 +386,12 @@ static void cast_horizontal_zlight_segment(
                         break;
                     }
 
-                    T new_transparency = ( *input_arrays[z_index] )[current.x()][current.y()];
-
-                    // If we're looking at a tile with floor or roof from the floor/roof side,
-                    // that tile is actually invisible to us.
-                    // TODO: Revisit this logic and differentiate between "can see bottom of tile"
-                    // and "can see majority of tile".
-                    bool floor_block = false;
-                    if( current.z() < offset.z() ) {
-                        if( ( *floor_caches[z_index + 1] )[current.x()][current.y()] ) {
-                            floor_block = true;
-                            new_transparency = LIGHT_TRANSPARENCY_SOLID;
-                        }
-                    } else if( current.z() > offset.z() ) {
-                        if( ( *floor_caches[z_index] )[current.x()][current.y()] ) {
-                            floor_block = true;
-                            new_transparency = LIGHT_TRANSPARENCY_SOLID;
-                        }
-                    }
-
-                    if( !started_block ) {
-                        started_block = true;
-                        current_transparency = new_transparency;
-                    }
-
-                    const int dist = static_cast<int>( use_trig_distance ?
-                                                       trig_dist( tripoint_rel_ms::zero, delta ) :
-                                                       square_dist( tripoint_rel_ms::zero, delta ) ) + offset_distance;
-                    last_intensity = calc( numerator, this_span->cumulative_value, dist );
-
-                    if( !floor_block ) {
-                        ( *output_caches[z_index] )[current.x()][current.y()] =
-                            std::max( ( *output_caches[z_index] )[current.x()][current.y()], last_intensity );
-                    }
-
-                    if( !started_span ) {
-                        // Need to reset minor slope, because we're starting a new line
-                        new_start_minor = leading_edge_minor;
-                        started_span = true;
-                    }
-
-                    if( new_transparency == current_transparency ) {
-                        // All in order, no need to split the span.
-                        new_start_minor = leading_edge_minor;
-                        continue;
-                    }
-
-                    // Handle splitting the span into up to 4 separate spans
-                    split_span<T, is_transparent, accumulate>( spans, this_span, current_transparency,
-                            new_transparency, last_intensity,
-                            distance, new_start_minor,
-                            trailing_edge_major, leading_edge_major,
-                            trailing_edge_minor, leading_edge_minor );
+                    process_zlight_tile<T, calc, is_transparent, accumulate>(
+                        output_caches, input_arrays, floor_caches, offset, offset_distance,
+                        numerator, use_trig_distance, current, delta, z_index, distance,
+                        spans, this_span, started_block, started_span, current_transparency,
+                        last_intensity, new_start_minor, trailing_edge_major, leading_edge_major,
+                        trailing_edge_minor, leading_edge_minor );
                 }
 
                 // If we end the row with an opaque tile, set the span to start at the next row
@@ -344,23 +401,8 @@ static void cast_horizontal_zlight_segment(
                 }
             }
 
-            if( // If we didn't scan at least 1 z-level, don't iterate further
-                // Otherwise we may "phase" through tiles without checking them or waste time
-                // checking spans that are out of bounds.
-                !started_block ||
-                // If we reach the end of the span with terrain being opaque, we don't iterate
-                // further.
-                // This means that any encountered transparent tiles from the current span have been
-                // split off into new spans
-                !is_transparent( current_transparency, last_intensity )
-            ) {
-                this_span = spans.erase( this_span );
-            } else {
-                // Cumulative average of the values encountered.
-                this_span->cumulative_value = accumulate( this_span->cumulative_value,
-                    current_transparency, distance );
-                ++this_span;
-            }
+            advance_zlight_span<T, is_transparent, accumulate>(
+                spans, this_span, started_block, current_transparency, last_intensity, distance );
         }
     }
 }
@@ -458,57 +500,12 @@ static void cast_vertical_zlight_segment(
                     }
 
                     const int z_index = current.z() + OVERMAP_DEPTH;
-
-                    T new_transparency = ( *input_arrays[z_index] )[current.x()][current.y()];
-
-                    // If we're looking at a tile with floor or roof from the floor/roof side,
-                    // that tile is actually invisible to us.
-                    bool floor_block = false;
-                    if( current.z() < offset.z() ) {
-                        if( ( *floor_caches[z_index + 1] )[current.x()][current.y()] ) {
-                            floor_block = true;
-                            new_transparency = LIGHT_TRANSPARENCY_SOLID;
-                        }
-                    } else if( current.z() > offset.z() ) {
-                        if( ( *floor_caches[z_index] )[current.x()][current.y()] ) {
-                            floor_block = true;
-                            new_transparency = LIGHT_TRANSPARENCY_SOLID;
-                        }
-                    }
-
-                    if( !started_block ) {
-                        started_block = true;
-                        current_transparency = new_transparency;
-                    }
-
-                    const int dist = static_cast<int>( use_trig_distance ?
-                                                       trig_dist( tripoint_rel_ms::zero, delta ) :
-                                                       square_dist( tripoint_rel_ms::zero, delta ) ) + offset_distance;
-                    last_intensity = calc( numerator, this_span->cumulative_value, dist );
-
-                    if( !floor_block ) {
-                        ( *output_caches[z_index] )[current.x()][current.y()] =
-                            std::max( ( *output_caches[z_index] )[current.x()][current.y()], last_intensity );
-                    }
-
-                    if( !started_span ) {
-                        // Need to reset minor slope, because we're starting a new line
-                        new_start_minor = leading_edge_minor;
-                        started_span = true;
-                    }
-
-                    if( new_transparency == current_transparency ) {
-                        // All in order, no need to split the span.
-                        new_start_minor = leading_edge_minor;
-                        continue;
-                    }
-
-                    // Handle splitting the span into up to 4 separate spans
-                    split_span<T, is_transparent, accumulate>( spans, this_span, current_transparency,
-                            new_transparency, last_intensity,
-                            distance, new_start_minor,
-                            trailing_edge_major, leading_edge_major,
-                            trailing_edge_minor, leading_edge_minor );
+                    process_zlight_tile<T, calc, is_transparent, accumulate>(
+                        output_caches, input_arrays, floor_caches, offset, offset_distance,
+                        numerator, use_trig_distance, current, delta, z_index, distance,
+                        spans, this_span, started_block, started_span, current_transparency,
+                        last_intensity, new_start_minor, trailing_edge_major, leading_edge_major,
+                        trailing_edge_minor, leading_edge_minor );
                 }
 
                 // If we end the row with an opaque tile, set the span to start at the next row
@@ -518,23 +515,8 @@ static void cast_vertical_zlight_segment(
                 }
             }
 
-            if( // If we didn't scan at least 1 z-level, don't iterate further
-                // Otherwise we may "phase" through tiles without checking them or waste time
-                // checking spans that are out of bounds.
-                !started_block ||
-                // If we reach the end of the span with terrain being opaque, we don't iterate
-                // further.
-                // This means that any encountered transparent tiles from the current span have been
-                // split off into new spans
-                !is_transparent( current_transparency, last_intensity )
-            ) {
-                this_span = spans.erase( this_span );
-            } else {
-                // Cumulative average of the values encountered.
-                this_span->cumulative_value = accumulate( this_span->cumulative_value,
-                    current_transparency, distance );
-                ++this_span;
-            }
+            advance_zlight_span<T, is_transparent, accumulate>(
+                spans, this_span, started_block, current_transparency, last_intensity, distance );
         }
     }
 }

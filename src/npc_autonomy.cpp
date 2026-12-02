@@ -577,10 +577,140 @@ bool npc::autonomous_equipment_step()
     return autonomous_plan_equipment( best, replace );
 }
 
+namespace
+{
+
+int autonomous_weapon_usable_range( const npc &guy, const item &weapon )
+{
+    if( weapon.is_gun() && ccb::domains::items::ammo_sufficient( weapon, &guy ) &&
+        guy.rules.has_flag( ally_rule::use_guns ) &&
+        ( !guy.rules.has_flag( ally_rule::use_silent ) || ccb::domains::items::is_silent( weapon ) ) ) {
+        return std::max( 1, std::min( ccb::domains::items::gun_range( weapon, &guy ),
+                                      guy.confident_shoot_range( weapon,
+                                              ccb::domains::character::most_accurate_aiming_method_limit( guy, weapon ) ) ) );
+    }
+    return std::max( 1, ccb::domains::items::reach_range( weapon, guy ).first );
+}
+
+bool score_autonomous_weapon_candidate( npc &guy, const map &here, const tripoint_bub_ms &p,
+                                        item &candidate, const item_location &held,
+                                        const Creature *target, double current,
+                                        double current_combat, int &scored_weapons,
+                                        int max_scored_weapons, item_location &best,
+                                        double &best_score )
+{
+    if( ( !candidate.is_gun() && !candidate.is_melee() ) || candidate.active ||
+        ccb::domains::items::is_dangerous( candidate ) || candidate.is_favorite ||
+        craft_reservation::contains_reserved( candidate ) ||
+        craft_reservation::contains_live_craft( candidate ) ||
+        guy.autonomous_target_reserved( candidate ) || !guy.would_take_that( candidate, p ) ||
+        !guy.can_wield( candidate ).success() ) {
+        return true;
+    }
+    item_location location( map_cursor( p ), &candidate );
+    if( calendar::turn < guy.autonomy.failed_weapon_until && location == guy.autonomy.failed_weapon ) {
+        return true;
+    }
+    if( ++scored_weapons > max_scored_weapons ) {
+        return false;
+    }
+    item prepared;
+    int reload_cost = 0;
+    const bool ready_gun = candidate.is_gun() &&
+                           guy.autonomous_gun_readiness( location, prepared, reload_cost, target != nullptr );
+    const item &evaluated = ready_gun ? prepared : candidate;
+    const double value = ccb::domains::character::evaluate_weapon( guy, evaluated );
+    const int approach = std::max( 0, rl_dist( guy.pos_bub(), p ) - 1 );
+    const int cost = location.obtain_cost( guy ) + approach * 200 + reload_cost +
+                     ( held ? ccb::domains::character::item_handling_cost( guy, *held ) : 0 );
+    if( target && !guy.autonomous_action_window( cost, approach ) ) {
+        return true;
+    }
+    double score = value - current - rl_dist( guy.pos_bub(), p ) * 2.0;
+    if( target ) {
+        const int range = autonomous_weapon_usable_range( guy, evaluated );
+        // Do not value shooting through a wall as an immediate ranged opportunity.
+        if( range > 1 && candidate.is_gun() &&
+            !here.sees( p, target->pos_bub(), -1 ) ) {
+            return true;
+        }
+        const double opportunity = npc_autonomy::combat_weapon_value( value,
+                                   rl_dist( p, target->pos_bub() ), range, cost );
+        if( opportunity <= current_combat * 1.15 || opportunity <= 0.0 ) {
+            return true;
+        }
+        score = opportunity - current_combat;
+    } else if( !npc_autonomy::worthwhile_upgrade( current, value ) ) {
+        return true;
+    }
+    if( calendar::turn < guy.autonomy.weapon_goal_until && location == guy.autonomy.weapon_goal ) {
+        score *= 1.05;
+    }
+    if( score > best_score ) {
+        best = location;
+        best_score = score;
+    }
+    return true;
+}
+
+template<typename StepBlockedFn>
+bool execute_autonomous_weapon_pickup( npc &guy, const map &here, item_location &best,
+                                       const item_location &held, const Creature *target,
+                                       bool may_move, const StepBlockedFn &step_blocked )
+{
+    const auto failed = [&]() {
+        guy.autonomy.failed_weapon = best;
+        guy.autonomy.failed_weapon_until = calendar::turn + 3_seconds;
+        guy.autonomy.weapon_goal = {};
+        return false;
+    };
+    const tripoint_bub_ms destination = best.pos_bub( here );
+    if( rl_dist( guy.pos_bub(), destination ) > 1 ) {
+        const auto previous_path = guy.path;
+        if( !may_move || !guy.update_path( destination, true ) || guy.path.empty() ||
+            guy.path.size() > 6 ||
+            std::any_of( guy.path.begin(), guy.path.end(), step_blocked ) ) {
+            guy.path = previous_path;
+            return failed();
+        }
+        item prepared;
+        int reload_cost = 0;
+        guy.autonomous_gun_readiness( best, prepared, reload_cost, target != nullptr );
+        if( target && !guy.autonomous_action_window( best.obtain_cost( guy ) + reload_cost +
+                static_cast<int>( guy.path.size() ) * 200 +
+                ( held ? ccb::domains::character::item_handling_cost( guy, *held ) : 0 ),
+                static_cast<int>( guy.path.size() ) ) ) {
+            guy.path = previous_path;
+            return failed();
+        }
+        guy.autonomy.weapon_goal = best;
+        guy.autonomy.weapon_goal_until = calendar::turn + 3_seconds;
+        guy.autonomy.reason = _( "正在靠近能应对当前敌人的武器。" );
+        guy.autonomous_announce( "weapon", _( "我去拿那把武器，掩护我一下。" ) );
+        guy.move_to_next();
+        return true;
+    }
+    // Use the native ground-to-hand transfer: no backpack slot or copied loot stack is needed.
+    guy.autonomous_announce( "weapon", _( "我去拿那把武器，掩护我一下。" ) );
+    if( !guy.wield( best ) ) {
+        return failed();
+    }
+    guy.autonomy.weapon_goal = {};
+    guy.autonomy.reason = _( "正在装备附近更适合当前战斗的武器。" );
+    guy.has_new_items = true;
+    guy.fetching_item = false;
+    guy.wanted_item = {};
+    guy.refresh_autonomous_inventory( true );
+    return true;
+}
+
+} // namespace
+
 bool npc::autonomous_weapon_step()
 {
     const Character *leader = follower_leader();
-    if( !leader || !is_player_ally() || attitude != NPCATT_FOLLOW || body_state_.in_vehicle || leader->body_state().in_vehicle ||
+    if( !leader || !is_player_ally() || attitude != NPCATT_FOLLOW || body_state_.in_vehicle ||
+        leader->body_state().in_vehicle ||
         mind_.activity || in_sleep_state() || !rules.has_flag( ally_rule::allow_pick_up ) ||
         !sees( get_map(), *leader ) || rl_dist( pos_bub(), leader->pos_bub() ) > 4 ) {
         return false;
@@ -607,7 +737,8 @@ bool npc::autonomous_weapon_step()
     }
     // Rule changes must not reuse an evaluation made with different weapon permissions.
     mind_.cached_info.erase( "weapon_value" );
-    const double current = ccb::domains::character::evaluate_weapon( *this,  held ? *held : null_item_reference() );
+    const double current = ccb::domains::character::evaluate_weapon( *this,
+                           held ? *held : null_item_reference() );
     const Creature *target = current_target();
     if( !target ) {
         for( const auto &weak : ai_cache.hostile_guys ) {
@@ -620,19 +751,9 @@ bool npc::autonomous_weapon_step()
             }
         }
     }
-    const auto usable_range = [this]( const item & weapon ) {
-        if( weapon.is_gun() && ccb::domains::items::ammo_sufficient( weapon,  this ) &&
-            rules.has_flag( ally_rule::use_guns ) &&
-            ( !rules.has_flag( ally_rule::use_silent ) || ccb::domains::items::is_silent( weapon ) ) ) {
-            return std::max( 1, std::min( ccb::domains::items::gun_range( weapon,  this ),
-                                          confident_shoot_range( weapon,
-                                                  ccb::domains::character::most_accurate_aiming_method_limit( *this,  weapon ) ) ) );
-        }
-        return std::max( 1, ccb::domains::items::reach_range( weapon,  *this ).first );
-    };
     const int target_distance = target ? rl_dist( pos_bub(), target->pos_bub() ) : 0;
     const double current_combat = npc_autonomy::combat_weapon_value( current, target_distance,
-                                  held ? usable_range( *held ) : 1, 0 );
+                                  held ? autonomous_weapon_usable_range( *this, *held ) : 1, 0 );
     item_location best;
     double best_score = 0;
     constexpr int max_items_per_tile = 64;
@@ -640,8 +761,8 @@ bool npc::autonomous_weapon_step()
     int scored_weapons = 0;
     static const zone_type_id no_pickup( "NO_NPC_PICKUP" );
     for( const tripoint_bub_ms &p : closest_points_first( pos_bub(), radius ) ) {
-        if( rl_dist( p, leader->pos_bub() ) > 4 || !ccb::domains::maps::accessible_items( here,  p ) ||
-            !ccb::domains::maps::sees_some_items( here,  p, *this ) || !sees( here, p ) ||
+        if( rl_dist( p, leader->pos_bub() ) > 4 || !ccb::domains::maps::accessible_items( here, p ) ||
+            !ccb::domains::maps::sees_some_items( here, p, *this ) || !sees( here, p ) ||
             sees_dangerous_field( p ) || is_no_go_position( here.get_abs( p ) ) ||
             g->check_zone( no_pickup, p ) ||
             ( p != pos_bub() && !here.clear_path( pos_bub(), p, radius, 1, 100 ) ) ) {
@@ -652,56 +773,10 @@ bool npc::autonomous_weapon_step()
             if( ++inspected > max_items_per_tile ) {
                 break;
             }
-            if( ( !candidate.is_gun() && !candidate.is_melee() ) || candidate.active ||
-                ccb::domains::items::is_dangerous( candidate ) || candidate.is_favorite ||
-                craft_reservation::contains_reserved( candidate ) ||
-                craft_reservation::contains_live_craft( candidate ) ||
-                autonomous_target_reserved( candidate ) || !would_take_that( candidate, p ) ||
-                !can_wield( candidate ).success() ) {
-                continue;
-            }
-            item_location location( map_cursor( p ), &candidate );
-            if( calendar::turn < autonomy.failed_weapon_until && location == autonomy.failed_weapon ) {
-                continue;
-            }
-            if( ++scored_weapons > max_scored_weapons ) {
+            if( !score_autonomous_weapon_candidate( *this, here, p, candidate, held, target, current,
+                                                    current_combat, scored_weapons,
+                                                    max_scored_weapons, best, best_score ) ) {
                 break;
-            }
-            item prepared;
-            int reload_cost = 0;
-            const bool ready_gun = candidate.is_gun() &&
-                                   autonomous_gun_readiness( location, prepared, reload_cost, target != nullptr );
-            const item &evaluated = ready_gun ? prepared : candidate;
-            const double value = ccb::domains::character::evaluate_weapon( *this,  evaluated );
-            const int approach = std::max( 0, rl_dist( pos_bub(), p ) - 1 );
-            const int cost = location.obtain_cost( *this ) + approach * 200 + reload_cost +
-                             ( held ? ccb::domains::character::item_handling_cost( *this,  *held ) : 0 );
-            if( target && !autonomous_action_window( cost, approach ) ) {
-                continue;
-            }
-            double score = value - current - rl_dist( pos_bub(), p ) * 2.0;
-            if( target ) {
-                const int range = usable_range( evaluated );
-                // Do not value shooting through a wall as an immediate ranged opportunity.
-                if( range > 1 && candidate.is_gun() &&
-                    !here.sees( p, target->pos_bub(), -1 ) ) {
-                    continue;
-                }
-                const double opportunity = npc_autonomy::combat_weapon_value( value,
-                                           rl_dist( p, target->pos_bub() ), range, cost );
-                if( opportunity <= current_combat * 1.15 || opportunity <= 0.0 ) {
-                    continue;
-                }
-                score = opportunity - current_combat;
-            } else if( !npc_autonomy::worthwhile_upgrade( current, value ) ) {
-                continue;
-            }
-            if( calendar::turn < autonomy.weapon_goal_until && location == autonomy.weapon_goal ) {
-                score *= 1.05;
-            }
-            if( score > best_score ) {
-                best = location;
-                best_score = score;
             }
         }
         // A single cluttered tile cannot prevent consideration of other nearby tiles.
@@ -713,50 +788,10 @@ bool npc::autonomous_weapon_step()
         autonomy.weapon_goal = {};
         return false;
     }
-    const auto failed = [&]() {
-        autonomy.failed_weapon = best;
-        autonomy.failed_weapon_until = calendar::turn + 3_seconds;
-        autonomy.weapon_goal = {};
-        return false;
-    };
-    const tripoint_bub_ms destination = best.pos_bub( here );
-    if( rl_dist( pos_bub(), destination ) > 1 ) {
-        const auto previous_path = path;
-        if( !may_move || !update_path( destination, true ) || path.empty() || path.size() > 6 ||
-        std::any_of( path.begin(), path.end(), [this]( const tripoint_bub_ms & p ) {
-        return sees_dangerous_field( p ) || is_no_go_position( get_map().get_abs( p ) );
-        } ) ) {
-            path = previous_path;
-            return failed();
-        }
-        item prepared;
-        int reload_cost = 0;
-        autonomous_gun_readiness( best, prepared, reload_cost, target != nullptr );
-        if( target && !autonomous_action_window( best.obtain_cost( *this ) + reload_cost +
-                static_cast<int>( path.size() ) * 200 +
-                ( held ? ccb::domains::character::item_handling_cost( *this,  *held ) : 0 ), static_cast<int>( path.size() ) ) ) {
-            path = previous_path;
-            return failed();
-        }
-        autonomy.weapon_goal = best;
-        autonomy.weapon_goal_until = calendar::turn + 3_seconds;
-        autonomy.reason = _( "正在靠近能应对当前敌人的武器。" );
-        autonomous_announce( "weapon", _( "我去拿那把武器，掩护我一下。" ) );
-        move_to_next();
-        return true;
-    }
-    // Use the native ground-to-hand transfer: no backpack slot or copied loot stack is needed.
-    autonomous_announce( "weapon", _( "我去拿那把武器，掩护我一下。" ) );
-    if( !wield( best ) ) {
-        return failed();
-    }
-    autonomy.weapon_goal = {};
-    autonomy.reason = _( "正在装备附近更适合当前战斗的武器。" );
-    has_new_items = true;
-    fetching_item = false;
-    wanted_item = {};
-    refresh_autonomous_inventory( true );
-    return true;
+    return execute_autonomous_weapon_pickup( *this, here, best, held, target, may_move,
+    [this, &here]( const tripoint_bub_ms & p ) {
+        return sees_dangerous_field( p ) || is_no_go_position( here.get_abs( p ) );
+    } );
 }
 
 int npc::autonomous_care_priority( const Character &patient )

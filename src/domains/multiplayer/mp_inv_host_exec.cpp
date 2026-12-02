@@ -99,22 +99,37 @@ namespace cata_mp
 {
 using namespace ccb::internal::mp_split;
 
-std::string execute_inventory_activity_request( Character &who, map &here,
-        const JsonObject &request,
-        inventory_activity_host_state &state, pickup_host_state &inventory, bool authorized )
+namespace
 {
-    const int64_t sequence = request.get_int64( "request" );
-    const std::string operation = request.get_string( "operation" );
-    state.refresh_observers = false;
-    state.changed_tiles.clear();
-    state.refresh_vehicle_snapshots.clear();
-    bool zone_editor_requested = false;
-    std::optional<vertical_move_prompt> vertical_prompt;
-    bool zone_action_menu = false;
-    const character_action_guard lifetime( who );
-    if( !lifetime ) {
-        return {};
-    }
+
+bool is_observer_refresh_activity( const activity_id &id )
+{
+    return id == ACT_START_ENGINES ||
+           id == ACT_START_FIRE ||
+           id == ACT_CHOP_TREE ||
+           id == ACT_CHOP_LOGS ||
+           id == ACT_CHOP_PLANKS ||
+           id == ACT_CHURN ||
+           id == ACT_LONGSALVAGE ||
+           id == ACT_VEHICLE_FOLD ||
+           id == ACT_VEHICLE_UNFOLD ||
+           id == ACT_HOTWIRE_CAR ||
+           id == ACT_REMOTE_VEHICLE ||
+           id == ACT_FILL_LIQUID ||
+           id == ACT_SPELLCASTING ||
+           id == ACT_MOVE_LOOT ||
+           id == ACT_FURNITURE_MOVE ||
+           id == ACT_MOVE_ITEMS ||
+           id == ACT_WEAR ||
+           id == ACT_GLIDE ||
+           id == ACT_TRAIN ||
+           id == ACT_WAIT_NPC ||
+           id == ACT_SOCIALIZE;
+}
+
+void collect_activity_replication_hints( Character &who, map &here,
+        inventory_activity_host_state &state )
+{
     if( state.dialogue_session ) {
         state.tracks_dialogue = state.tracks_body = state.tracks_needs = true;
         if( !dialogue_session_participants_alive( *state.dialogue_session ) ) {
@@ -138,27 +153,7 @@ std::string execute_inventory_activity_request( Character &who, map &here,
     if( authoritative ) {
         state.tracks_item_use = state.tracks_body = state.tracks_needs = true;
         state.refresh_observers = state.refresh_observers ||
-                                  who.mind().activity.id() == ACT_START_ENGINES ||
-                                  who.mind().activity.id() == ACT_START_FIRE ||
-                                  who.mind().activity.id() == ACT_CHOP_TREE ||
-                                  who.mind().activity.id() == ACT_CHOP_LOGS ||
-                                  who.mind().activity.id() == ACT_CHOP_PLANKS ||
-                                  who.mind().activity.id() == ACT_CHURN ||
-                                  who.mind().activity.id() == ACT_LONGSALVAGE ||
-                                  who.mind().activity.id() == ACT_VEHICLE_FOLD ||
-                                  who.mind().activity.id() == ACT_VEHICLE_UNFOLD ||
-                                  who.mind().activity.id() == ACT_HOTWIRE_CAR ||
-                                  who.mind().activity.id() == ACT_REMOTE_VEHICLE ||
-                                  who.mind().activity.id() == ACT_FILL_LIQUID ||
-                                  who.mind().activity.id() == ACT_SPELLCASTING ||
-                                  who.mind().activity.id() == ACT_MOVE_LOOT ||
-                                  who.mind().activity.id() == ACT_FURNITURE_MOVE ||
-                                  who.mind().activity.id() == ACT_MOVE_ITEMS ||
-                                  who.mind().activity.id() == ACT_WEAR ||
-                                  who.mind().activity.id() == ACT_GLIDE ||
-                                  who.mind().activity.id() == ACT_TRAIN ||
-                                  who.mind().activity.id() == ACT_WAIT_NPC ||
-                                  who.mind().activity.id() == ACT_SOCIALIZE;
+                                  is_observer_refresh_activity( who.mind().activity.id() );
         if( who.mind().activity.id() == ACT_START_FIRE || who.mind().activity.id() == ACT_FILL_LIQUID ) {
             for( const tripoint_bub_ms &p : here.points_in_radius( who.pos_bub( here ), 1 ) ) {
                 state.changed_tiles.push_back( here.get_abs( p ) );
@@ -179,73 +174,76 @@ std::string execute_inventory_activity_request( Character &who, map &here,
                                               state.refresh_vehicle_snapshots );
         refresh_vehicles_at_changed_tiles( here, state );
     }
-    if( authorized && sequence > state.last_request && sequence < std::numeric_limits<int64_t>::max() &&
-        ( operation == "cancel" || pickup_inventory_revision_matches( request, inventory ) ) ) {
-        state.last_request = sequence;
-        state.peek.reset();
-        state.spellbook_ready = false;
-        if( operation == "start" && !state.dialogue_session ) {
-            execute_inventory_activity_start( who, here, request, state, zone_editor_requested,
-                                              zone_action_menu, vertical_prompt, lifetime, sequence );
-            if( !lifetime ) {
-                return {};
+}
+
+bool dispatch_inventory_activity_operation( Character &who, map &here, const JsonObject &request,
+        const std::string &operation, int64_t sequence, inventory_activity_host_state &state,
+        const character_action_guard &lifetime, bool &zone_editor_requested,
+        bool &zone_action_menu, std::optional<vertical_move_prompt> &vertical_prompt )
+{
+    state.last_request = sequence;
+    state.peek.reset();
+    state.spellbook_ready = false;
+    if( operation == "start" && !state.dialogue_session ) {
+        execute_inventory_activity_start( who, here, request, state, zone_editor_requested,
+                                          zone_action_menu, vertical_prompt, lifetime, sequence );
+        return static_cast<bool>( lifetime );
+    }
+    if( state.dialogue_session &&
+        request.get_string( "activity" ) == dialogue_session_activity_id( *state.dialogue_session ) ) {
+        const auto conversation = state.dialogue_session;
+        if( operation == "cancel" ) {
+            dialogue_session_cancel( *conversation );
+            if( lifetime && state.dialogue_session == conversation ) {
+                state.dialogue_session.reset();
             }
-        } else if( state.dialogue_session &&
-                   request.get_string( "activity" ) == dialogue_session_activity_id( *state.dialogue_session ) ) {
-            const auto conversation = state.dialogue_session;
-            if( operation == "cancel" ) {
-                dialogue_session_cancel( *conversation );
-                if( lifetime && state.dialogue_session == conversation ) {
-                    state.dialogue_session.reset();
-                }
-            } else if( operation == "choose" && who.get_moves() > 0 ) {
-                state.refresh_observers = true;
-                if( !dialogue_session_choose( *conversation, who, here, request, state ) && lifetime &&
-                    state.dialogue_session == conversation ) {
-                    state.dialogue_session.reset();
-                }
-            }
-        } else if( owns_inventory_activity( who ) && request.get_string( "activity" ) ==
-                   std::to_string( who.mind().activity.identity_generation() ) ) {
-            // Cancellation covers every actor; reload accessibility is checked only later.
-            // NOLINTNEXTLINE(bugprone-branch-clone)
-            if( operation == "cancel" ) {
-                // This must work with exhausted AP, and a replay cannot cancel
-                // a replacement activity with a different identity.
-                who.cancel_activity();
-                state.needs_placement = false;
-            } else {
-                ccb::sim::WorldMutationLog action_log;
-                activity_host_op_context op_ctx{
-                    lifetime,
-                    state.needs_placement,
-                    state.refresh_observers,
-                    state.changed_tiles,
-                    state.refresh_vehicle_snapshots,
-                    &action_log
-                };
-                if( who.mind().activity.actor ) {
-                    who.mind().activity.actor->handle_host_operation( who, here, operation, request, op_ctx );
-                } else if( who.mind().activity.execution() == activity_execution::authoritative &&
-                           operation == "step" && who.get_moves() > 0 ) {
-                    who.mind().activity.do_turn( who );
-                }
-                for( const ccb::protocol::world_coord &coord : action_log.dirty_tiles() ) {
-                    state.changed_tiles.emplace_back( coord.x, coord.y, coord.z );
-                }
-                publish_mutation_log( action_log );
+        } else if( operation == "choose" && who.get_moves() > 0 ) {
+            state.refresh_observers = true;
+            if( !dialogue_session_choose( *conversation, who, here, request, state ) && lifetime &&
+                state.dialogue_session == conversation ) {
+                state.dialogue_session.reset();
             }
         }
+        return true;
     }
-    if( !lifetime ) {
-        return {};
+    if( owns_inventory_activity( who ) && request.get_string( "activity" ) ==
+        std::to_string( who.mind().activity.identity_generation() ) ) {
+        // Cancellation covers every actor; reload accessibility is checked only later.
+        // NOLINTNEXTLINE(bugprone-branch-clone)
+        if( operation == "cancel" ) {
+            who.cancel_activity();
+            state.needs_placement = false;
+        } else {
+            ccb::sim::WorldMutationLog action_log;
+            activity_host_op_context op_ctx{
+                lifetime,
+                state.needs_placement,
+                state.refresh_observers,
+                state.changed_tiles,
+                state.refresh_vehicle_snapshots,
+                &action_log
+            };
+            if( who.mind().activity.actor ) {
+                who.mind().activity.actor->handle_host_operation( who, here, operation, request, op_ctx );
+            } else if( who.mind().activity.execution() == activity_execution::authoritative &&
+                       operation == "step" && who.get_moves() > 0 ) {
+                who.mind().activity.do_turn( who );
+            }
+            for( const ccb::protocol::world_coord &coord : action_log.dirty_tiles() ) {
+                state.changed_tiles.emplace_back( coord.x, coord.y, coord.z );
+            }
+            publish_mutation_log( action_log );
+        }
     }
-    if( !who.mind().activity || !who.mind().activity.actor || !who.mind().activity.actor->uses_host_placement() ) {
-        state.needs_placement = false;
-    }
-    if( who.mind().activity && who.mind().activity.execution() == activity_execution::authoritative ) {
-        state.tracks_item_use = state.tracks_body = state.tracks_needs = true;
-    }
+    return true;
+}
+
+std::string serialize_inventory_activity_result( Character &who, map &here,
+        const std::string &operation, int64_t sequence, bool authorized,
+        inventory_activity_host_state &state, pickup_host_state &inventory,
+        bool zone_editor_requested, bool zone_action_menu,
+        const std::optional<vertical_move_prompt> &vertical_prompt )
+{
     const std::string combat = make_combat_result( who, inventory );
     std::ostringstream stream;
     JsonOut out( stream );
@@ -305,7 +303,7 @@ std::string execute_inventory_activity_request( Character &who, map &here,
     out.member( "needs_placement", state.needs_placement );
     if( state.tracks_needs ) {
         out.member( "needs" );
-        ccb::domains::character::store_needs_state( who,  out );
+        ccb::domains::character::store_needs_state( who, out );
     }
     if( state.tracks_body ) {
         out.member( "body" );
@@ -315,7 +313,7 @@ std::string execute_inventory_activity_request( Character &who, map &here,
                                        who.mind().activity.actor->suppresses_practice_sync();
         const bool learned = state.tracks_dialogue || state.tracks_item_use || state.tracks_walking ||
                              ( state.tracks_crafting && !suppress_practice );
-        ccb::domains::character::store_practice_state( who,  out, learned );
+        ccb::domains::character::store_practice_state( who, out, learned );
         out.member( "missions" );
         write_mission_view( out, who );
     }
@@ -335,6 +333,49 @@ std::string execute_inventory_activity_request( Character &who, map &here,
     out.set_need_separator();
     out.end_object();
     return stream.str();
+}
+
+} // namespace
+
+std::string execute_inventory_activity_request( Character &who, map &here,
+        const JsonObject &request,
+        inventory_activity_host_state &state, pickup_host_state &inventory, bool authorized )
+{
+    const int64_t sequence = request.get_int64( "request" );
+    const std::string operation = request.get_string( "operation" );
+    state.refresh_observers = false;
+    state.changed_tiles.clear();
+    state.refresh_vehicle_snapshots.clear();
+    bool zone_editor_requested = false;
+    std::optional<vertical_move_prompt> vertical_prompt;
+    bool zone_action_menu = false;
+    const character_action_guard lifetime( who );
+    if( !lifetime ) {
+        return {};
+    }
+
+    collect_activity_replication_hints( who, here, state );
+
+    if( authorized && sequence > state.last_request && sequence < std::numeric_limits<int64_t>::max() &&
+        ( operation == "cancel" || pickup_inventory_revision_matches( request, inventory ) ) ) {
+        if( !dispatch_inventory_activity_operation( who, here, request, operation, sequence, state,
+                lifetime, zone_editor_requested, zone_action_menu, vertical_prompt ) ) {
+            return {};
+        }
+    }
+    if( !lifetime ) {
+        return {};
+    }
+    if( !who.mind().activity || !who.mind().activity.actor ||
+        !who.mind().activity.actor->uses_host_placement() ) {
+        state.needs_placement = false;
+    }
+    if( who.mind().activity && who.mind().activity.execution() == activity_execution::authoritative ) {
+        state.tracks_item_use = state.tracks_body = state.tracks_needs = true;
+    }
+
+    return serialize_inventory_activity_result( who, here, operation, sequence, authorized, state,
+            inventory, zone_editor_requested, zone_action_menu, vertical_prompt );
 }
 } // namespace cata_mp
 

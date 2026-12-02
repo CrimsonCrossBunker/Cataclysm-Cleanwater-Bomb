@@ -206,15 +206,13 @@ std::string memorial_logger::dump() const
     return output;
 }
 
-void memorial_logger::write_text_memorial( std::ostream &file,
-        const std::string &epitaph ) const
+namespace
 {
-    avatar &u = get_avatar();
-    static const char *eol = cata_files::eol();
 
-    //Size of indents in the memorial file
-    const std::string indent = "  ";
-
+void write_memorial_header_and_stats( std::ostream &file, const avatar &u,
+                                      const std::string &epitaph, const std::string &indent,
+                                      const char *eol )
+{
     const std::string pronoun = u.identity().male ? _( "He" ) : _( "She" );
 
     //Avoid saying "a male unemployed" or similar
@@ -226,7 +224,8 @@ void memorial_logger::write_text_memorial( std::ostream &file,
             profession_name = _( "an unemployed female" );
         }
     } else {
-        profession_name = string_format( _( "a %s" ), u.identity().prof->gender_appropriate_name( u.identity().male ) );
+        profession_name = string_format( _( "a %s" ),
+                                         u.identity().prof->gender_appropriate_name( u.identity().male ) );
     }
 
     const std::string locdesc =
@@ -258,9 +257,8 @@ void memorial_logger::write_text_memorial( std::ostream &file,
     file << eol;
 
     //HP
-
     const auto limb_hp =
-    [&file, &indent, &u]( std::string_view desc, const bodypart_id & bp ) {
+    [&file, &indent, &u, eol]( std::string_view desc, const bodypart_id & bp ) {
         file << indent <<
              string_format( desc, u.get_part_hp_cur( bp ), u.get_part_hp_max( bp ) ) << eol;
     };
@@ -286,7 +284,11 @@ void memorial_logger::write_text_memorial( std::ostream &file,
          << indent << string_format( _( "Int %d" ), u.get_int_base() )
          << indent << string_format( _( "Per %d" ), u.get_per_base() ) << eol;
     file << eol;
+}
 
+void write_memorial_messages_and_kills( std::ostream &file, const std::string &indent,
+                                        const char *eol )
+{
     //Last 20 messages
     file << _( "Final Messages:" ) << eol;
     std::vector<std::pair<std::string, std::string> > recent_messages =
@@ -326,7 +328,11 @@ void memorial_logger::write_text_memorial( std::ostream &file,
         file << string_format( _( "Total kills: %d" ), total_kills ) << eol;
     }
     file << eol;
+}
 
+void write_memorial_character_details( std::ostream &file, avatar &u, const std::string &indent,
+                                       const char *eol )
+{
     //Skills
     file << _( "Skills:" ) << eol;
     for( const std::pair<const skill_id, SkillLevel> &pair : ccb::domains::character::get_all_skills( u ) ) {
@@ -399,6 +405,22 @@ void memorial_logger::write_text_memorial( std::ostream &file,
         file << eol;
     }
     file << eol;
+}
+
+} // namespace
+
+void memorial_logger::write_text_memorial( std::ostream &file,
+        const std::string &epitaph ) const
+{
+    avatar &u = get_avatar();
+    static const char *eol = cata_files::eol();
+
+    //Size of indents in the memorial file
+    const std::string indent = "  ";
+
+    write_memorial_header_and_stats( file, u, epitaph, indent, eol );
+    write_memorial_messages_and_kills( file, indent, eol );
+    write_memorial_character_details( file, u, indent, eol );
 
     //Lifetime stats
     file << _( "Lifetime Stats and Scores" ) << eol;
@@ -435,30 +457,31 @@ void memorial_logger::write_json_memorial( std::ostream &memorial_file ) const
     clear_past_games();
 }
 
-void memorial_logger::notify( const cata::event &e )
+namespace
 {
-    Character &player_character = get_player_character();
-    character_id avatar_id = player_character.getID();
-    std::string &avatar_name = player_character.identity().name;
+
+bool notify_item_and_mutation_event( memorial_logger &logger, const cata::event &e,
+                                     character_id avatar_id )
+{
     switch( e.type() ) {
         case event_type::activates_artifact: {
             character_id ch = e.get<character_id>( "character" );
             if( ch == avatar_id ) {
                 std::string item_name = e.get<cata_variant_type::string>( "item_name" );
                 //~ %s is artifact name
-                add( pgettext( "memorial_male", "Activated the %s." ),
-                     pgettext( "memorial_female", "Activated the %s." ),
-                     item_name );
+                logger.add( pgettext( "memorial_male", "Activated the %s." ),
+                            pgettext( "memorial_female", "Activated the %s." ),
+                            item_name );
             }
-            break;
+            return true;
         }
         case event_type::activates_mininuke: {
             character_id ch = e.get<character_id>( "character" );
             if( ch == avatar_id ) {
-                add( pgettext( "memorial_male", "Activated a mininuke." ),
-                     pgettext( "memorial_female", "Activated a mininuke." ) );
+                logger.add( pgettext( "memorial_male", "Activated a mininuke." ),
+                            pgettext( "memorial_female", "Activated a mininuke." ) );
             }
-            break;
+            return true;
         }
         case event_type::administers_mutagen: {
             character_id ch = e.get<character_id>( "character" );
@@ -466,75 +489,261 @@ void memorial_logger::notify( const cata::event &e )
                 mutagen_technique technique = e.get<mutagen_technique>( "technique" );
                 switch( technique ) {
                     case mutagen_technique::consumed_mutagen:
-                        add( pgettext( "memorial_male", "Consumed mutagen." ),
-                             pgettext( "memorial_female", "Consumed mutagen." ) );
+                        logger.add( pgettext( "memorial_male", "Consumed mutagen." ),
+                                    pgettext( "memorial_female", "Consumed mutagen." ) );
                         break;
                     case mutagen_technique::injected_mutagen:
-                        add( pgettext( "memorial_male", "Injected mutagen." ),
-                             pgettext( "memorial_female", "Injected mutagen." ) );
+                        logger.add( pgettext( "memorial_male", "Injected mutagen." ),
+                                    pgettext( "memorial_female", "Injected mutagen." ) );
                         break;
                     case mutagen_technique::consumed_purifier:
-                        add( pgettext( "memorial_male", "Consumed purifier." ),
-                             pgettext( "memorial_female", "Consumed purifier." ) );
+                        logger.add( pgettext( "memorial_male", "Consumed purifier." ),
+                                    pgettext( "memorial_female", "Consumed purifier." ) );
                         break;
                     case mutagen_technique::injected_purifier:
-                        add( pgettext( "memorial_male", "Injected purifier." ),
-                             pgettext( "memorial_female", "Injected purifier." ) );
+                        logger.add( pgettext( "memorial_male", "Injected purifier." ),
+                                    pgettext( "memorial_female", "Injected purifier." ) );
                         break;
                     case mutagen_technique::injected_smart_purifier:
-                        add( pgettext( "memorial_male", "Injected smart purifier." ),
-                             pgettext( "memorial_female", "Injected smart purifier." ) );
+                        logger.add( pgettext( "memorial_male", "Injected smart purifier." ),
+                                    pgettext( "memorial_female", "Injected smart purifier." ) );
                         break;
                     case mutagen_technique::num_mutagen_techniques:
                         break;
                 }
             }
-            break;
+            return true;
         }
-        case event_type::angers_amigara_horrors: {
-            add( pgettext( "memorial_male", "Angered a group of amigara horrors!" ),
-                 pgettext( "memorial_female", "Angered a group of amigara horrors!" ) );
-            break;
-        }
-        case event_type::avatar_dies: {
-            add( pgettext( "memorial_male", "Died" ), pgettext( "memorial_female", "Died" ) );
-            break;
-        }
-        case event_type::awakes_dark_wyrms: {
-            add( pgettext( "memorial_male", "Awoke a group of dark wyrms!" ),
-                 pgettext( "memorial_female", "Awoke a group of dark wyrms!" ) );
-            break;
-        }
-        case event_type::becomes_wanted: {
+        case event_type::consumes_marloss_item: {
             character_id ch = e.get<character_id>( "character" );
             if( ch == avatar_id ) {
-                add( pgettext( "memorial_male", "Became wanted by the police!" ),
-                     pgettext( "memorial_female", "Became wanted by the police!" ) );
+                const itype *it = item_controller->find_template(
+                                      e.get<cata_variant_type::itype_id>( "itype" ) );
+                std::string itname = it->nname( 1 );
+                logger.add( pgettext( "memorial_male", "Consumed a %s." ),
+                            pgettext( "memorial_female", "Consumed a %s." ), itname );
             }
-            break;
+            return true;
         }
+        case event_type::crosses_marloss_threshold: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                logger.add( pgettext( "memorial_male", "Opened the Marloss Gateway." ),
+                            pgettext( "memorial_female", "Opened the Marloss Gateway." ) );
+            }
+            return true;
+        }
+        case event_type::crosses_mutation_threshold: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                mutation_category_id category_id =
+                    e.get<cata_variant_type::mutation_category_id>( "category" );
+                const mutation_category_trait &category =
+                    mutation_category_trait::get_category( category_id );
+                logger.add( category.memorial_message_male(),
+                            category.memorial_message_female() );
+            }
+            return true;
+        }
+        case event_type::crosses_mycus_threshold: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                logger.add( pgettext( "memorial_male", "Became one with the Mycus." ),
+                            pgettext( "memorial_female", "Became one with the Mycus." ) );
+            }
+            return true;
+        }
+        case event_type::evolves_mutation: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                trait_id from = e.get<trait_id>( "from_trait" );
+                trait_id to = e.get<trait_id>( "to_trait" );
+                logger.add( pgettext( "memorial_male", "'%s' mutation turned into '%s'" ),
+                            pgettext( "memorial_female", "'%s' mutation turned into '%s'" ),
+                            get_avatar().mutation_name( from ), get_avatar().mutation_name( to ) );
+            }
+            return true;
+        }
+        case event_type::gains_mutation: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                trait_id trait = e.get<trait_id>( "trait" );
+                logger.add( pgettext( "memorial_male", "Gained the mutation '%s'." ),
+                            pgettext( "memorial_female", "Gained the mutation '%s'." ),
+                            get_avatar().mutation_name( trait ) );
+            }
+            return true;
+        }
+        case event_type::loses_mutation: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                trait_id trait = e.get<trait_id>( "trait" );
+                logger.add( pgettext( "memorial_male", "Lost the mutation '%s'." ),
+                            pgettext( "memorial_female", "Lost the mutation '%s'." ),
+                            get_avatar().mutation_name( trait ) );
+            }
+            return true;
+        }
+        default:
+            return false;
+    }
+}
+
+bool notify_avatar_health_event( memorial_logger &logger, const cata::event &e,
+                                 character_id avatar_id )
+{
+    switch( e.type() ) {
         case event_type::broken_bone: {
             character_id ch = e.get<character_id>( "character" );
             if( ch == avatar_id ) {
                 bodypart_id part = e.get<bodypart_id>( "part" );
                 //~ %s is bodypart
-                add( pgettext( "memorial_male", "Broke his %s." ),
-                     pgettext( "memorial_female", "Broke her %s." ),
-                     body_part_name( part ) );
+                logger.add( pgettext( "memorial_male", "Broke his %s." ),
+                            pgettext( "memorial_female", "Broke her %s." ),
+                            body_part_name( part ) );
             }
-            break;
+            return true;
         }
         case event_type::broken_bone_mends: {
             character_id ch = e.get<character_id>( "character" );
             if( ch == avatar_id ) {
                 bodypart_id part = e.get<bodypart_id>( "part" );
                 //~ %s is bodypart
-                add( pgettext( "memorial_male", "Broken %s began to mend." ),
-                     pgettext( "memorial_female", "Broken %s began to mend." ),
-                     body_part_name( part ) );
+                logger.add( pgettext( "memorial_male", "Broken %s began to mend." ),
+                            pgettext( "memorial_female", "Broken %s began to mend." ),
+                            body_part_name( part ) );
             }
-            break;
+            return true;
         }
+        case event_type::dermatik_eggs_hatch: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                logger.add( pgettext( "memorial_male", "Dermatik eggs hatched." ),
+                            pgettext( "memorial_female", "Dermatik eggs hatched." ) );
+            }
+            return true;
+        }
+        case event_type::dermatik_eggs_injected: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                logger.add( pgettext( "memorial_male", "Injected with dermatik eggs." ),
+                            pgettext( "memorial_female", "Injected with dermatik eggs." ) );
+            }
+            return true;
+        }
+        case event_type::falls_asleep_from_exhaustion: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                logger.add( pgettext( "memorial_male", "Succumbed to lack of sleep." ),
+                            pgettext( "memorial_female", "Succumbed to lack of sleep." ) );
+            }
+            return true;
+        }
+        case event_type::throws_up: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                logger.add( pgettext( "memorial_male", "Threw up." ),
+                            pgettext( "memorial_female", "Threw up." ) );
+            }
+            return true;
+        }
+        default:
+            return false;
+    }
+}
+
+bool notify_avatar_death_cause_event( memorial_logger &logger, const cata::event &e,
+                                      character_id avatar_id )
+{
+    switch( e.type() ) {
+        case event_type::dies_from_asthma_attack: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                logger.add( pgettext( "memorial_male", "Succumbed to an asthma attack." ),
+                            pgettext( "memorial_female", "Succumbed to an asthma attack." ) );
+            }
+            return true;
+        }
+        case event_type::dies_from_drug_overdose: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                efftype_id effect = e.get<efftype_id>( "effect" );
+                if( effect == effect_datura ) {
+                    logger.add( pgettext( "memorial_male", "Died of datura overdose." ),
+                                pgettext( "memorial_female", "Died of datura overdose." ) );
+                } else if( effect == effect_jetinjector ) {
+                    logger.add( pgettext( "memorial_male", "Died of a healing stimulant overdose." ),
+                                pgettext( "memorial_female", "Died of a healing stimulant overdose." ) );
+                } else if( effect == effect_adrenaline ) {
+                    logger.add( pgettext( "memorial_male", "Died of adrenaline overdose." ),
+                                pgettext( "memorial_female", "Died of adrenaline overdose." ) );
+                } else if( effect == effect_drunk ) {
+                    logger.add( pgettext( "memorial_male", "Died of an alcohol overdose." ),
+                                pgettext( "memorial_female", "Died of an alcohol overdose." ) );
+                } else {
+                    logger.add( pgettext( "memorial_male", "Died of a drug overdose." ),
+                                pgettext( "memorial_female", "Died of a drug overdose." ) );
+                }
+            }
+            return true;
+        }
+        case event_type::dies_from_bleeding: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                logger.add( pgettext( "memorial_male", "Bled to death." ),
+                            pgettext( "memorial_female", "Bled to death." ) );
+            }
+            return true;
+        }
+        case event_type::dies_from_hypovolemia: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                logger.add( pgettext( "memorial_male", "Died of hypovolemic shock." ),
+                            pgettext( "memorial_female", "Died of hypovolemic shock." ) );
+            }
+            return true;
+        }
+        case event_type::dies_from_redcells_loss: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                logger.add( pgettext( "memorial_male", "Died from loss of red blood cells." ),
+                            pgettext( "memorial_female", "Died from loss of red blood cells." ) );
+            }
+            return true;
+        }
+        case event_type::dies_of_infection: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                logger.add( pgettext( "memorial_male", "Succumbed to the infection." ),
+                            pgettext( "memorial_female", "Succumbed to the infection." ) );
+            }
+            return true;
+        }
+        case event_type::dies_of_starvation: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                logger.add( pgettext( "memorial_male", "Died of starvation." ),
+                            pgettext( "memorial_female", "Died of starvation." ) );
+            }
+            return true;
+        }
+        case event_type::dies_of_thirst: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                logger.add( pgettext( "memorial_male", "Died of thirst." ),
+                            pgettext( "memorial_female", "Died of thirst." ) );
+            }
+            return true;
+        }
+        default:
+            return false;
+    }
+}
+
+bool notify_combat_and_effect_event( memorial_logger &logger, const cata::event &e,
+                                     const Character &player_character, character_id avatar_id )
+{
+    switch( e.type() ) {
         case event_type::buries_corpse: {
             character_id ch = e.get<character_id>( "character" );
             if( ch == avatar_id ) {
@@ -542,23 +751,18 @@ void memorial_logger::notify( const cata::event &e )
                 std::string corpse_name = e.get<cata_variant_type::string>( "corpse_name" );
                 if( corpse_name.empty() ) {
                     if( corpse_type.has_flag( mon_flag_HUMAN ) ) {
-                        add( pgettext( "memorial_male",
-                                       "You buried an unknown victim of the Cataclysm." ),
-                             pgettext( "memorial_female",
-                                       "You buried an unknown victim of The Cataclysm." ) );
+                        logger.add( pgettext( "memorial_male",
+                                              "You buried an unknown victim of the Cataclysm." ),
+                                    pgettext( "memorial_female",
+                                              "You buried an unknown victim of The Cataclysm." ) );
                     }
                 } else {
-                    add( pgettext( "memorial_male", "You buried %s." ),
-                         pgettext( "memorial_female", "You buried %s." ),
-                         corpse_name );
+                    logger.add( pgettext( "memorial_male", "You buried %s." ),
+                                pgettext( "memorial_female", "You buried %s." ),
+                                corpse_name );
                 }
             }
-            break;
-        }
-        case event_type::causes_resonance_cascade: {
-            add( pgettext( "memorial_male", "Caused a resonance cascade." ),
-                 pgettext( "memorial_female", "Caused a resonance cascade." ) );
-            break;
+            return true;
         }
         case event_type::character_gains_effect: {
             character_id ch = e.get<character_id>( "character" );
@@ -569,13 +773,11 @@ void memorial_logger::notify( const cata::event &e )
                 const std::string female_message = type.get_apply_memorial_log(
                                                        effect_type::memorial_gender::female );
                 if( !male_message.empty() || !female_message.empty() ) {
-                    add( male_message, female_message );
+                    logger.add( male_message, female_message );
                 }
             }
-            break;
+            return true;
         }
-        case event_type::character_effect_intensity_changed:
-            break;
         case event_type::character_kills_character: {
             character_id ch = e.get<character_id>( "killer" );
             if( ch == avatar_id ) {
@@ -583,49 +785,49 @@ void memorial_logger::notify( const cata::event &e )
                 bool cannibal = player_character.has_trait( trait_CANNIBAL );
                 bool psycho = player_character.has_trait( trait_PSYCHOPATH );
                 if( player_character.has_trait( trait_SAPIOVORE ) ) {
-                    add( pgettext( "memorial_male",
-                                   "Caught and killed an ape.  Prey doesn't have a name." ),
-                         pgettext( "memorial_female",
-                                   "Caught and killed an ape.  Prey doesn't have a name." ) );
+                    logger.add( pgettext( "memorial_male",
+                                          "Caught and killed an ape.  Prey doesn't have a name." ),
+                                pgettext( "memorial_female",
+                                          "Caught and killed an ape.  Prey doesn't have a name." ) );
                 } else if( psycho && cannibal ) {
-                    add( pgettext( "memorial_male",
-                                   "Killed a delicious-looking innocent, %s, in cold blood." ),
-                         pgettext( "memorial_female",
-                                   "Killed a delicious-looking innocent, %s, in cold blood." ),
-                         name );
+                    logger.add( pgettext( "memorial_male",
+                                          "Killed a delicious-looking innocent, %s, in cold blood." ),
+                                pgettext( "memorial_female",
+                                          "Killed a delicious-looking innocent, %s, in cold blood." ),
+                                name );
                 } else if( psycho ) {
-                    add( pgettext( "memorial_male",
-                                   "Killed an innocent, %s, in cold blood.  They were weak." ),
-                         pgettext( "memorial_female",
-                                   "Killed an innocent, %s, in cold blood.  They were weak." ),
-                         name );
+                    logger.add( pgettext( "memorial_male",
+                                          "Killed an innocent, %s, in cold blood.  They were weak." ),
+                                pgettext( "memorial_female",
+                                          "Killed an innocent, %s, in cold blood.  They were weak." ),
+                                name );
                 } else if( cannibal ) {
-                    add( pgettext( "memorial_male", "Killed an innocent, %s." ),
-                         pgettext( "memorial_female", "Killed an innocent, %s." ),
-                         name );
+                    logger.add( pgettext( "memorial_male", "Killed an innocent, %s." ),
+                                pgettext( "memorial_female", "Killed an innocent, %s." ),
+                                name );
                 } else {
-                    add( pgettext( "memorial_male",
-                                   "Killed an innocent person, %s, in cold blood and "
-                                   "felt terrible afterwards." ),
-                         pgettext( "memorial_female",
-                                   "Killed an innocent person, %s, in cold blood and "
-                                   "felt terrible afterwards." ),
-                         name );
+                    logger.add( pgettext( "memorial_male",
+                                          "Killed an innocent person, %s, in cold blood and "
+                                          "felt terrible afterwards." ),
+                                pgettext( "memorial_female",
+                                          "Killed an innocent person, %s, in cold blood and "
+                                          "felt terrible afterwards." ),
+                                name );
                 }
             }
-            break;
+            return true;
         }
         case event_type::character_kills_monster: {
             character_id ch = e.get<character_id>( "killer" );
             if( ch == avatar_id ) {
                 mtype_id victim_type = e.get<mtype_id>( "victim_type" );
                 if( victim_type->get_total_difficulty() >= 30 ) {
-                    add( pgettext( "memorial_male", "Killed a %s." ),
-                         pgettext( "memorial_female", "Killed a %s." ),
-                         victim_type->nname() );
+                    logger.add( pgettext( "memorial_male", "Killed a %s." ),
+                                pgettext( "memorial_female", "Killed a %s." ),
+                                victim_type->nname() );
                 }
             }
-            break;
+            return true;
         }
         case event_type::character_loses_effect: {
             character_id ch = e.get<character_id>( "character" );
@@ -636,265 +838,192 @@ void memorial_logger::notify( const cata::event &e )
                 const std::string female_message = type.get_remove_memorial_log(
                                                        effect_type::memorial_gender::female );
                 if( !male_message.empty() || !female_message.empty() ) {
-                    add( male_message, female_message );
+                    logger.add( male_message, female_message );
                 }
             }
-            break;
+            return true;
         }
         case event_type::character_triggers_trap: {
             character_id ch = e.get<character_id>( "character" );
             if( ch == avatar_id ) {
                 trap_str_id trap = e.get<trap_str_id>( "trap" );
                 if( trap->has_memorial_msg() ) {
-                    add( trap->memorial_msg( true ), trap->memorial_msg( false ) );
+                    logger.add( trap->memorial_msg( true ), trap->memorial_msg( false ) );
                 }
             }
-            break;
+            return true;
         }
-        case event_type::consumes_marloss_item: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                const itype *it = item_controller->find_template(
-                                      e.get<cata_variant_type::itype_id>( "itype" ) );
-                std::string itname = it->nname( 1 );
-                add( pgettext( "memorial_male", "Consumed a %s." ),
-                     pgettext( "memorial_female", "Consumed a %s." ), itname );
-            }
-            break;
-        }
-        case event_type::crosses_marloss_threshold: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                add( pgettext( "memorial_male", "Opened the Marloss Gateway." ),
-                     pgettext( "memorial_female", "Opened the Marloss Gateway." ) );
-            }
-            break;
-        }
-        case event_type::crosses_mutation_threshold: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                mutation_category_id category_id =
-                    e.get<cata_variant_type::mutation_category_id>( "category" );
-                const mutation_category_trait &category =
-                    mutation_category_trait::get_category( category_id );
-                add( category.memorial_message_male(),
-                     category.memorial_message_female() );
-            }
-            break;
-        }
-        case event_type::crosses_mycus_threshold: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                add( pgettext( "memorial_male", "Became one with the Mycus." ),
-                     pgettext( "memorial_female", "Became one with the Mycus." ) );
-            }
-            break;
-        }
-        case event_type::dermatik_eggs_hatch: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                add( pgettext( "memorial_male", "Dermatik eggs hatched." ),
-                     pgettext( "memorial_female", "Dermatik eggs hatched." ) );
-            }
-            break;
-        }
-        case event_type::dermatik_eggs_injected: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                add( pgettext( "memorial_male", "Injected with dermatik eggs." ),
-                     pgettext( "memorial_female", "Injected with dermatik eggs." ) );
-            }
-            break;
-        }
-        case event_type::destroys_triffid_grove: {
-            add( pgettext( "memorial_male", "Destroyed a triffid grove." ),
-                 pgettext( "memorial_female", "Destroyed a triffid grove." ) );
-            break;
-        }
-        case event_type::dies_from_asthma_attack: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                add( pgettext( "memorial_male", "Succumbed to an asthma attack." ),
-                     pgettext( "memorial_female", "Succumbed to an asthma attack." ) );
-            }
-            break;
-        }
-        case event_type::dies_from_drug_overdose: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                efftype_id effect = e.get<efftype_id>( "effect" );
-                if( effect == effect_datura ) {
-                    add( pgettext( "memorial_male", "Died of datura overdose." ),
-                         pgettext( "memorial_female", "Died of datura overdose." ) );
-                } else if( effect == effect_jetinjector ) {
-                    add( pgettext( "memorial_male", "Died of a healing stimulant overdose." ),
-                         pgettext( "memorial_female", "Died of a healing stimulant overdose." ) );
-                } else if( effect == effect_adrenaline ) {
-                    add( pgettext( "memorial_male", "Died of adrenaline overdose." ),
-                         pgettext( "memorial_female", "Died of adrenaline overdose." ) );
-                } else if( effect == effect_drunk ) {
-                    add( pgettext( "memorial_male", "Died of an alcohol overdose." ),
-                         pgettext( "memorial_female", "Died of an alcohol overdose." ) );
-                } else {
-                    add( pgettext( "memorial_male", "Died of a drug overdose." ),
-                         pgettext( "memorial_female", "Died of a drug overdose." ) );
-                }
-            }
-            break;
-        }
-        case event_type::dies_from_bleeding: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                add( pgettext( "memorial_male", "Bled to death." ),
-                     pgettext( "memorial_female", "Bled to death." ) );
-            }
-            break;
-        }
-        case event_type::dies_from_hypovolemia: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                add( pgettext( "memorial_male", "Died of hypovolemic shock." ),
-                     pgettext( "memorial_female", "Died of hypovolemic shock." ) );
-            }
-            break;
-        }
-        case event_type::dies_from_redcells_loss: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                add( pgettext( "memorial_male", "Died from loss of red blood cells." ),
-                     pgettext( "memorial_female", "Died from loss of red blood cells." ) );
-            }
-            break;
-        }
-        case event_type::dies_of_infection: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                add( pgettext( "memorial_male", "Succumbed to the infection." ),
-                     pgettext( "memorial_female", "Succumbed to the infection." ) );
-            }
-            break;
-        }
-        case event_type::dies_of_starvation: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                add( pgettext( "memorial_male", "Died of starvation." ),
-                     pgettext( "memorial_female", "Died of starvation." ) );
-            }
-            break;
-        }
-        case event_type::dies_of_thirst: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                add( pgettext( "memorial_male", "Died of thirst." ),
-                     pgettext( "memorial_female", "Died of thirst." ) );
-            }
-            break;
-        }
-        case event_type::digs_into_lava: {
-            add( pgettext( "memorial_male", "Dug a shaft into lava." ),
-                 pgettext( "memorial_female", "Dug a shaft into lava." ) );
-            break;
-        }
-        case event_type::dimension_travel: {
-            add( pgettext( "memorial_male", "Traveled from '%s' to '%s'." ),
-                 pgettext( "memorial_female", "Traveled from '%s' to '%s'." ),
-                 e.get<dimension_id>( "from_dimension" ).c_str(), e.get<dimension_id>( "to_dimension" ).c_str() );
-            break;
-        }
-        case event_type::disarms_nuke: {
-            add( pgettext( "memorial_male", "Disarmed a nuclear missile." ),
-                 pgettext( "memorial_female", "Disarmed a nuclear missile." ) );
-            break;
-        }
-        case event_type::eats_sewage: {
-            add( pgettext( "memorial_male", "Ate a sewage sample." ),
-                 pgettext( "memorial_female", "Ate a sewage sample." ) );
-            break;
-        }
-        case event_type::evolves_mutation: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                trait_id from = e.get<trait_id>( "from_trait" );
-                trait_id to = e.get<trait_id>( "to_trait" );
-                add( pgettext( "memorial_male", "'%s' mutation turned into '%s'" ),
-                     pgettext( "memorial_female", "'%s' mutation turned into '%s'" ),
-                     get_avatar().mutation_name( from ), get_avatar().mutation_name( to ) );
-            }
-            break;
-        }
+        default:
+            return false;
+    }
+}
+
+bool notify_teleport_and_grave_event( memorial_logger &logger, const cata::event &e,
+                                      character_id avatar_id )
+{
+    switch( e.type() ) {
         case event_type::exhumes_grave: {
             character_id ch = e.get<character_id>( "character" );
             if( ch == avatar_id ) {
-                add( pgettext( "memorial_male", "Exhumed a grave." ),
-                     pgettext( "memorial_female", "Exhumed a grave." ) );
+                logger.add( pgettext( "memorial_male", "Exhumed a grave." ),
+                            pgettext( "memorial_female", "Exhumed a grave." ) );
             }
-            break;
+            return true;
         }
+        case event_type::telefrags_creature: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                std::string victim_name = e.get<cata_variant_type::string>( "victim_name" );
+                logger.add( pgettext( "memorial_male", "Telefragged a %s." ),
+                            pgettext( "memorial_female", "Telefragged a %s." ),
+                            victim_name );
+            }
+            return true;
+        }
+        case event_type::teleglow_teleports: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                logger.add( pgettext( "memorial_male", "Spontaneous teleport." ),
+                            pgettext( "memorial_female", "Spontaneous teleport." ) );
+            }
+            return true;
+        }
+        case event_type::teleports_into_wall: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                std::string obstacle_name = e.get<cata_variant_type::string>( "obstacle_name" );
+                logger.add( pgettext( "memorial_male", "Teleported into a %s." ),
+                            pgettext( "memorial_female", "Teleported into a %s." ),
+                            obstacle_name );
+            }
+            return true;
+        }
+        default:
+            return false;
+    }
+}
+
+bool notify_bionic_and_spell_event( memorial_logger &logger, const cata::event &e,
+                                    character_id avatar_id )
+{
+    switch( e.type() ) {
         case event_type::fails_to_install_cbm: {
             character_id ch = e.get<character_id>( "character" );
             if( ch == avatar_id ) {
                 std::string cbm_name = e.get<bionic_id>( "bionic" )->name.translated();
-                add( pgettext( "memorial_male", "Failed install of bionic: %s." ),
-                     pgettext( "memorial_female", "Failed install of bionic: %s." ),
-                     cbm_name );
+                logger.add( pgettext( "memorial_male", "Failed install of bionic: %s." ),
+                            pgettext( "memorial_female", "Failed install of bionic: %s." ),
+                            cbm_name );
             }
-            break;
+            return true;
         }
         case event_type::fails_to_remove_cbm: {
             character_id ch = e.get<character_id>( "character" );
             if( ch == avatar_id ) {
                 std::string cbm_name = e.get<bionic_id>( "bionic" )->name.translated();
-                add( pgettext( "memorial_male", "Failed to remove bionic: %s." ),
-                     pgettext( "memorial_female", "Failed to remove bionic: %s." ),
-                     cbm_name );
+                logger.add( pgettext( "memorial_male", "Failed to remove bionic: %s." ),
+                            pgettext( "memorial_female", "Failed to remove bionic: %s." ),
+                            cbm_name );
             }
-            break;
+            return true;
         }
-        case event_type::falls_asleep_from_exhaustion: {
+        case event_type::installs_cbm: {
             character_id ch = e.get<character_id>( "character" );
             if( ch == avatar_id ) {
-                add( pgettext( "memorial_male", "Succumbed to lack of sleep." ),
-                     pgettext( "memorial_female", "Succumbed to lack of sleep." ) );
+                std::string cbm_name = e.get<bionic_id>( "bionic" )->name.translated();
+                logger.add( pgettext( "memorial_male", "Installed bionic: %s." ),
+                            pgettext( "memorial_female", "Installed bionic: %s." ),
+                            cbm_name );
             }
-            break;
+            return true;
         }
-        case event_type::fuel_tank_explodes: {
-            std::string name = e.get<cata_variant_type::string>( "vehicle_name" );
-            add( pgettext( "memorial_male", "The fuel tank of the %s exploded!" ),
-                 pgettext( "memorial_female", "The fuel tank of the %s exploded!" ),
-                 name );
-            break;
+        case event_type::installs_faulty_cbm: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                std::string cbm_name = e.get<bionic_id>( "bionic" )->name.translated();
+                logger.add( pgettext( "memorial_male", "Installed bad bionic: %s." ),
+                            pgettext( "memorial_female", "Installed bad bionic: %s." ),
+                            cbm_name );
+            }
+            return true;
+        }
+        case event_type::removes_cbm: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                std::string cbm_name = e.get<bionic_id>( "bionic" )->name.translated();
+                logger.add( pgettext( "memorial_male", "Removed bionic: %s." ),
+                            pgettext( "memorial_female", "Removed bionic: %s." ),
+                            cbm_name );
+            }
+            return true;
+        }
+        case event_type::character_forgets_spell: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                std::string spell_name = e.get<spell_id>( "spell" )->name.translated();
+                logger.add( pgettext( "memorial_male", "Forgot the spell %s." ),
+                            pgettext( "memorial_female", "Forgot the spell %s." ),
+                            spell_name );
+            }
+            return true;
+        }
+        case event_type::character_learns_spell: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                std::string spell_name = e.get<spell_id>( "spell" )->name.translated();
+                logger.add( pgettext( "memorial_male", "Learned the spell %s." ),
+                            pgettext( "memorial_female", "Learned the spell %s." ),
+                            spell_name );
+            }
+            return true;
+        }
+        case event_type::player_levels_spell: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                std::string spell_name = e.get<spell_id>( "spell" )->name.translated();
+                logger.add( pgettext( "memorial_male", "Gained a spell level on %s." ),
+                            pgettext( "memorial_female", "Gained a spell level on %s." ),
+                            spell_name );
+            }
+            return true;
+        }
+        default:
+            return false;
+    }
+}
+
+bool notify_progression_and_status_event( memorial_logger &logger, const cata::event &e,
+        character_id avatar_id )
+{
+    switch( e.type() ) {
+        case event_type::becomes_wanted: {
+            character_id ch = e.get<character_id>( "character" );
+            if( ch == avatar_id ) {
+                logger.add( pgettext( "memorial_male", "Became wanted by the police!" ),
+                            pgettext( "memorial_female", "Became wanted by the police!" ) );
+            }
+            return true;
         }
         case event_type::gains_addiction: {
             character_id ch = e.get<character_id>( "character" );
             if( ch == avatar_id ) {
                 addiction_id type = e.get<addiction_id>( "add_type" );
                 //~ %s is addiction name
-                add( pgettext( "memorial_male", "Became addicted to %s." ),
-                     pgettext( "memorial_female", "Became addicted to %s." ),
-                     type->get_type_name().translated() );
+                logger.add( pgettext( "memorial_male", "Became addicted to %s." ),
+                            pgettext( "memorial_female", "Became addicted to %s." ),
+                            type->get_type_name().translated() );
             }
-            break;
-        }
-        case event_type::gains_mutation: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                trait_id trait = e.get<trait_id>( "trait" );
-                add( pgettext( "memorial_male", "Gained the mutation '%s'." ),
-                     pgettext( "memorial_female", "Gained the mutation '%s'." ),
-                     get_avatar().mutation_name( trait ) );
-            }
-            break;
+            return true;
         }
         case event_type::gains_proficiency: {
             character_id ch = e.get<character_id>( "character" );
             if( ch == avatar_id ) {
                 proficiency_id proficiency = e.get<proficiency_id>( "proficiency" );
-                add( pgettext( "memorial_male", "Gained the proficiency '%s'." ),
-                     pgettext( "memorial_female", "Gained the proficiency '%s'." ),
-                     proficiency->name() );
+                logger.add( pgettext( "memorial_male", "Gained the proficiency '%s'." ),
+                            pgettext( "memorial_female", "Gained the proficiency '%s'." ),
+                            proficiency->name() );
             }
-            break;
+            return true;
         }
         case event_type::gains_skill_level: {
             character_id ch = e.get<character_id>( "character" );
@@ -902,289 +1031,210 @@ void memorial_logger::notify( const cata::event &e )
                 int new_level = e.get<int>( "new_level" );
                 if( new_level % 4 == 0 ) {
                     skill_id skill = e.get<skill_id>( "skill" );
-                    add( pgettext( "memorial_male",
-                                   //~ %d is skill level %s is skill name
-                                   "Reached skill level %1$d in %2$s." ),
-                         pgettext( "memorial_female",
-                                   //~ %d is skill level %s is skill name
-                                   "Reached skill level %1$d in %2$s." ),
-                         new_level, skill->name() );
+                    logger.add( pgettext( "memorial_male",
+                                          //~ %d is skill level %s is skill name
+                                          "Reached skill level %1$d in %2$s." ),
+                                pgettext( "memorial_female",
+                                          //~ %d is skill level %s is skill name
+                                          "Reached skill level %1$d in %2$s." ),
+                                new_level, skill->name() );
                 }
             }
-            break;
-        }
-        case event_type::game_avatar_death: {
-            bool suicide = e.get<bool>( "is_suicide" );
-            std::string last_words = e.get<cata_variant_type::string>( "last_words" );
-            if( suicide ) {
-                add( pgettext( "memorial_male", "%s committed suicide." ),
-                     pgettext( "memorial_female", "%s committed suicide." ),
-                     avatar_name );
-            } else {
-                add( pgettext( "memorial_male", "%s was killed." ),
-                     pgettext( "memorial_female", "%s was killed." ),
-                     avatar_name );
-            }
-            if( !last_words.empty() ) {
-                add( pgettext( "memorial_male", "Last words: %s" ),
-                     pgettext( "memorial_female", "Last words: %s" ),
-                     last_words );
-            }
-            break;
-        }
-        case event_type::game_avatar_new: {
-            bool new_game = e.get<bool>( "is_new_game" );
-            if( new_game ) {
-                add( //~ %s is player name
-                    pgettext( "memorial_male", "%s began their journey into the Cataclysm." ),
-                    pgettext( "memorial_female", "%s began their journey into the Cataclysm." ),
-                    avatar_name );
-            } else {
-                add( //~ %s is player name
-                    pgettext( "memorial_male", "%s took over the journey through the Cataclysm." ),
-                    pgettext( "memorial_female", "%s took over the journey through the Cataclysm." ),
-                    avatar_name );
-            }
-            break;
-        }
-        case event_type::installs_cbm: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                std::string cbm_name = e.get<bionic_id>( "bionic" )->name.translated();
-                add( pgettext( "memorial_male", "Installed bionic: %s." ),
-                     pgettext( "memorial_female", "Installed bionic: %s." ),
-                     cbm_name );
-            }
-            break;
-        }
-        case event_type::installs_faulty_cbm: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                std::string cbm_name = e.get<bionic_id>( "bionic" )->name.translated();
-                add( pgettext( "memorial_male", "Installed bad bionic: %s." ),
-                     pgettext( "memorial_female", "Installed bad bionic: %s." ),
-                     cbm_name );
-            }
-            break;
+            return true;
         }
         case event_type::learns_martial_art: {
             character_id ch = e.get<character_id>( "character" );
             if( ch == avatar_id ) {
                 matype_id mastyle = e.get<matype_id>( "martial_art" );
                 //~ %s is martial art
-                add( pgettext( "memorial_male", "Learned %s." ),
-                     pgettext( "memorial_female", "Learned %s." ),
-                     mastyle->name );
+                logger.add( pgettext( "memorial_male", "Learned %s." ),
+                            pgettext( "memorial_female", "Learned %s." ),
+                            mastyle->name );
             }
-            break;
+            return true;
         }
         case event_type::loses_addiction: {
             character_id ch = e.get<character_id>( "character" );
             if( ch == avatar_id ) {
                 addiction_id type = e.get<addiction_id>( "add_type" );
                 //~ %s is addiction name
-                add( pgettext( "memorial_male", "Overcame addiction to %s." ),
-                     pgettext( "memorial_female", "Overcame addiction to %s." ),
-                     type->get_type_name().translated() );
+                logger.add( pgettext( "memorial_male", "Overcame addiction to %s." ),
+                            pgettext( "memorial_female", "Overcame addiction to %s." ),
+                            type->get_type_name().translated() );
             }
-            break;
+            return true;
         }
-        case event_type::loses_mutation: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                trait_id trait = e.get<trait_id>( "trait" );
-                add( pgettext( "memorial_male", "Lost the mutation '%s'." ),
-                     pgettext( "memorial_female", "Lost the mutation '%s'." ),
-                     get_avatar().mutation_name( trait ) );
+        default:
+            return false;
+    }
+}
+
+bool notify_world_event( memorial_logger &logger, const cata::event &e )
+{
+    switch( e.type() ) {
+        case event_type::angers_amigara_horrors:
+            logger.add( pgettext( "memorial_male", "Angered a group of amigara horrors!" ),
+                        pgettext( "memorial_female", "Angered a group of amigara horrors!" ) );
+            return true;
+        case event_type::awakes_dark_wyrms:
+            logger.add( pgettext( "memorial_male", "Awoke a group of dark wyrms!" ),
+                        pgettext( "memorial_female", "Awoke a group of dark wyrms!" ) );
+            return true;
+        case event_type::causes_resonance_cascade:
+            logger.add( pgettext( "memorial_male", "Caused a resonance cascade." ),
+                        pgettext( "memorial_female", "Caused a resonance cascade." ) );
+            return true;
+        case event_type::destroys_triffid_grove:
+            logger.add( pgettext( "memorial_male", "Destroyed a triffid grove." ),
+                        pgettext( "memorial_female", "Destroyed a triffid grove." ) );
+            return true;
+        case event_type::digs_into_lava:
+            logger.add( pgettext( "memorial_male", "Dug a shaft into lava." ),
+                        pgettext( "memorial_female", "Dug a shaft into lava." ) );
+            return true;
+        case event_type::dimension_travel:
+            logger.add( pgettext( "memorial_male", "Traveled from '%s' to '%s'." ),
+                        pgettext( "memorial_female", "Traveled from '%s' to '%s'." ),
+                        e.get<dimension_id>( "from_dimension" ).c_str(),
+                        e.get<dimension_id>( "to_dimension" ).c_str() );
+            return true;
+        case event_type::disarms_nuke:
+            logger.add( pgettext( "memorial_male", "Disarmed a nuclear missile." ),
+                        pgettext( "memorial_female", "Disarmed a nuclear missile." ) );
+            return true;
+        case event_type::eats_sewage:
+            logger.add( pgettext( "memorial_male", "Ate a sewage sample." ),
+                        pgettext( "memorial_female", "Ate a sewage sample." ) );
+            return true;
+        case event_type::fuel_tank_explodes: {
+            std::string name = e.get<cata_variant_type::string>( "vehicle_name" );
+            logger.add( pgettext( "memorial_male", "The fuel tank of the %s exploded!" ),
+                        pgettext( "memorial_female", "The fuel tank of the %s exploded!" ),
+                        name );
+            return true;
+        }
+        case event_type::opens_portal:
+            logger.add( pgettext( "memorial_male", "Opened a portal." ),
+                        pgettext( "memorial_female", "Opened a portal." ) );
+            return true;
+        case event_type::opens_temple:
+            logger.add( pgettext( "memorial_male", "Opened a strange temple." ),
+                        pgettext( "memorial_female", "Opened a strange temple." ) );
+            return true;
+        case event_type::phase_move:
+            logger.add( pgettext( "memorial_male", "Phased through an obstacle." ),
+                        pgettext( "memorial_female", "Phased through an obstacle." ) );
+            return true;
+        case event_type::releases_subspace_specimens:
+            logger.add( pgettext( "memorial_male", "Released subspace specimens." ),
+                        pgettext( "memorial_female", "Released subspace specimens." ) );
+            return true;
+        case event_type::seals_hazardous_material_sarcophagus:
+            logger.add( pgettext( "memorial_male", "Sealed a Hazardous Material Sarcophagus." ),
+                        pgettext( "memorial_female", "Sealed a Hazardous Material Sarcophagus." ) );
+            return true;
+        case event_type::terminates_subspace_specimens:
+            logger.add( pgettext( "memorial_male", "Terminated subspace specimens." ),
+                        pgettext( "memorial_female", "Terminated subspace specimens." ) );
+            return true;
+        case event_type::triggers_alarm:
+            logger.add( pgettext( "memorial_male", "Set off an alarm." ),
+                        pgettext( "memorial_female", "Set off an alarm." ) );
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool notify_avatar_meta_event( memorial_logger &logger, const cata::event &e,
+                               const std::string &avatar_name )
+{
+    switch( e.type() ) {
+        case event_type::avatar_dies:
+            logger.add( pgettext( "memorial_male", "Died" ), pgettext( "memorial_female", "Died" ) );
+            return true;
+        case event_type::game_avatar_death: {
+            bool suicide = e.get<bool>( "is_suicide" );
+            std::string last_words = e.get<cata_variant_type::string>( "last_words" );
+            if( suicide ) {
+                logger.add( pgettext( "memorial_male", "%s committed suicide." ),
+                            pgettext( "memorial_female", "%s committed suicide." ),
+                            avatar_name );
+            } else {
+                logger.add( pgettext( "memorial_male", "%s was killed." ),
+                            pgettext( "memorial_female", "%s was killed." ),
+                            avatar_name );
             }
-            break;
+            if( !last_words.empty() ) {
+                logger.add( pgettext( "memorial_male", "Last words: %s" ),
+                            pgettext( "memorial_female", "Last words: %s" ),
+                            last_words );
+            }
+            return true;
+        }
+        case event_type::game_avatar_new: {
+            bool new_game = e.get<bool>( "is_new_game" );
+            if( new_game ) {
+                logger.add( //~ %s is player name
+                    pgettext( "memorial_male", "%s began their journey into the Cataclysm." ),
+                    pgettext( "memorial_female", "%s began their journey into the Cataclysm." ),
+                    avatar_name );
+            } else {
+                logger.add( //~ %s is player name
+                    pgettext( "memorial_male", "%s took over the journey through the Cataclysm." ),
+                    pgettext( "memorial_female", "%s took over the journey through the Cataclysm." ),
+                    avatar_name );
+            }
+            return true;
         }
         case event_type::npc_becomes_hostile: {
             std::string name = e.get<cata_variant_type::string>( "npc_name" );
-            add( pgettext( "memorial_male", "%s became hostile." ),
-                 pgettext( "memorial_female", "%s became hostile." ),
-                 name );
-            break;
+            logger.add( pgettext( "memorial_male", "%s became hostile." ),
+                        pgettext( "memorial_female", "%s became hostile." ),
+                        name );
+            return true;
         }
-        case event_type::opens_portal: {
-            add( pgettext( "memorial_male", "Opened a portal." ),
-                 pgettext( "memorial_female", "Opened a portal." ) );
-            break;
-        }
-        case event_type::opens_temple: {
-            add( pgettext( "memorial_male", "Opened a strange temple." ),
-                 pgettext( "memorial_female", "Opened a strange temple." ) );
-            break;
-        }
-        case event_type::phase_move: {
-            add( pgettext( "memorial_male", "Phased through an obstacle." ),
-                 pgettext( "memorial_female", "Phased through an obstacle." ) );
-            break;
-        }
-        case event_type::player_fails_conduct: {
-            add( pgettext( "memorial_male", "Lost the conduct %s%s." ),
-                 pgettext( "memorial_female", "Lost the conduct %s%s." ),
-                 e.get<achievement_id>( "conduct" )->name(),
-                 e.get<bool>( "achievements_enabled" ) ? "" : _( " (disabled)" ) );
-            break;
-        }
-        case event_type::player_gets_achievement: {
-            add( pgettext( "memorial_male", "Gained the achievement %s%s." ),
-                 pgettext( "memorial_female", "Gained the achievement %s%s." ),
-                 e.get<achievement_id>( "achievement" )->name(),
-                 e.get<bool>( "achievements_enabled" ) ? "" : _( " (disabled)" ) );
-            break;
-        }
-        case event_type::character_forgets_spell: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                std::string spell_name = e.get<spell_id>( "spell" )->name.translated();
-                add( pgettext( "memorial_male", "Forgot the spell %s." ),
-                     pgettext( "memorial_female", "Forgot the spell %s." ),
-                     spell_name );
-            }
-            break;
-        }
-        case event_type::character_learns_spell: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                std::string spell_name = e.get<spell_id>( "spell" )->name.translated();
-                add( pgettext( "memorial_male", "Learned the spell %s." ),
-                     pgettext( "memorial_female", "Learned the spell %s." ),
-                     spell_name );
-            }
-            break;
-        }
-        case event_type::player_levels_spell: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                std::string spell_name = e.get<spell_id>( "spell" )->name.translated();
-                add( pgettext( "memorial_male", "Gained a spell level on %s." ),
-                     pgettext( "memorial_female", "Gained a spell level on %s." ),
-                     spell_name );
-            }
-            break;
-        }
-        case event_type::releases_subspace_specimens: {
-            add( pgettext( "memorial_male", "Released subspace specimens." ),
-                 pgettext( "memorial_female", "Released subspace specimens." ) );
-            break;
-        }
-        case event_type::removes_cbm: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                std::string cbm_name = e.get<bionic_id>( "bionic" )->name.translated();
-                add( pgettext( "memorial_male", "Removed bionic: %s." ),
-                     pgettext( "memorial_female", "Removed bionic: %s." ),
-                     cbm_name );
-            }
-            break;
-        }
-        case event_type::seals_hazardous_material_sarcophagus: {
-            add( pgettext( "memorial_male", "Sealed a Hazardous Material Sarcophagus." ),
-                 pgettext( "memorial_female", "Sealed a Hazardous Material Sarcophagus." ) );
-            break;
-        }
-        case event_type::telefrags_creature: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                std::string victim_name = e.get<cata_variant_type::string>( "victim_name" );
-                add( pgettext( "memorial_male", "Telefragged a %s." ),
-                     pgettext( "memorial_female", "Telefragged a %s." ),
-                     victim_name );
-            }
-            break;
-        }
-        case event_type::teleglow_teleports: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                add( pgettext( "memorial_male", "Spontaneous teleport." ),
-                     pgettext( "memorial_female", "Spontaneous teleport." ) );
-            }
-            break;
-        }
-        case event_type::teleports_into_wall: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                std::string obstacle_name = e.get<cata_variant_type::string>( "obstacle_name" );
-                add( pgettext( "memorial_male", "Teleported into a %s." ),
-                     pgettext( "memorial_female", "Teleported into a %s." ),
-                     obstacle_name );
-            }
-            break;
-        }
-        case event_type::terminates_subspace_specimens: {
-            add( pgettext( "memorial_male", "Terminated subspace specimens." ),
-                 pgettext( "memorial_female", "Terminated subspace specimens." ) );
-            break;
-        }
-        case event_type::throws_up: {
-            character_id ch = e.get<character_id>( "character" );
-            if( ch == avatar_id ) {
-                add( pgettext( "memorial_male", "Threw up." ),
-                     pgettext( "memorial_female", "Threw up." ) );
-            }
-            break;
-        }
-        case event_type::triggers_alarm: {
-            add( pgettext( "memorial_male", "Set off an alarm." ),
-                 pgettext( "memorial_female", "Set off an alarm." ) );
-            break;
-        }
-        case event_type::uses_debug_menu: {
-            add( pgettext( "memorial_male", "Used the debug menu (%s)." ),
-                 pgettext( "memorial_female", "Used the debug menu (%s)." ),
-                 io::enum_to_string( e.get<debug_menu::debug_menu_index>( "debug_menu_option" ) ) );
-            break;
-        }
-        // All the events for which we have no memorial log are here
-        case event_type::avatar_enters_omt:
-        case event_type::avatar_moves:
-        case event_type::camp_taken_over:
-        case event_type::character_consumes_item:
-        case event_type::character_dies:
-        case event_type::character_eats_item:
-        case event_type::character_finished_activity:
-        case event_type::character_gets_headshot:
-        case event_type::character_heals_damage:
-        case event_type::character_melee_attacks_character:
-        case event_type::character_melee_attacks_monster:
-        case event_type::character_ranged_attacks_character:
-        case event_type::character_ranged_attacks_monster:
-        case event_type::character_smashes_tile:
-        case event_type::character_starts_activity:
-        case event_type::character_takes_damage:
-        case event_type::monster_takes_damage:
-        case event_type::character_wakes_up:
-        case event_type::character_attempt_to_fall_asleep:
-        case event_type::character_falls_asleep:
-        case event_type::character_radioactively_mutates:
-        case event_type::character_wears_item:
-        case event_type::character_takeoff_item:
-        case event_type::character_wields_item:
-        case event_type::character_armor_destroyed:
-        case event_type::character_casts_spell:
-        case event_type::cuts_tree:
-        case event_type::opens_spellbook:
-        case event_type::reads_book:
-        case event_type::spellcasting_finish:
-        case event_type::game_load:
-        case event_type::game_over:
-        case event_type::game_save:
-        case event_type::game_start:
-        case event_type::game_begin:
-        case event_type::u_var_changed:
-        case event_type::vehicle_moves:
-        case event_type::character_butchered_corpse:
-        case event_type::character_fertilizes_plant:
-        case event_type::character_harvests_plant:
-        case event_type::character_plants_seed:
-        case event_type::character_waters_plant:
-            break;
-        case event_type::num_event_types: {
-            debugmsg( "Invalid event type" );
-            break;
-        }
+        case event_type::player_fails_conduct:
+            logger.add( pgettext( "memorial_male", "Lost the conduct %s%s." ),
+                        pgettext( "memorial_female", "Lost the conduct %s%s." ),
+                        e.get<achievement_id>( "conduct" )->name(),
+                        e.get<bool>( "achievements_enabled" ) ? "" : _( " (disabled)" ) );
+            return true;
+        case event_type::player_gets_achievement:
+            logger.add( pgettext( "memorial_male", "Gained the achievement %s%s." ),
+                        pgettext( "memorial_female", "Gained the achievement %s%s." ),
+                        e.get<achievement_id>( "achievement" )->name(),
+                        e.get<bool>( "achievements_enabled" ) ? "" : _( " (disabled)" ) );
+            return true;
+        case event_type::uses_debug_menu:
+            logger.add( pgettext( "memorial_male", "Used the debug menu (%s)." ),
+                        pgettext( "memorial_female", "Used the debug menu (%s)." ),
+                        io::enum_to_string( e.get<debug_menu::debug_menu_index>( "debug_menu_option" ) ) );
+            return true;
+        default:
+            return false;
+    }
+}
 
+} // namespace
+
+void memorial_logger::notify( const cata::event &e )
+{
+    Character &player_character = get_player_character();
+    character_id avatar_id = player_character.getID();
+    std::string &avatar_name = player_character.identity().name;
+    if( notify_item_and_mutation_event( *this, e, avatar_id ) ||
+        notify_avatar_health_event( *this, e, avatar_id ) ||
+        notify_avatar_death_cause_event( *this, e, avatar_id ) ||
+        notify_combat_and_effect_event( *this, e, player_character, avatar_id ) ||
+        notify_teleport_and_grave_event( *this, e, avatar_id ) ||
+        notify_bionic_and_spell_event( *this, e, avatar_id ) ||
+        notify_progression_and_status_event( *this, e, avatar_id ) ||
+        notify_world_event( *this, e ) ||
+        notify_avatar_meta_event( *this, e, avatar_name ) ) {
+        return;
+    }
+    if( e.type() == event_type::num_event_types ) {
+        debugmsg( "Invalid event type" );
     }
 }

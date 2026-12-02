@@ -90,6 +90,28 @@ static int sorting_unload_cost( const Character &who, units::mass mass )
     return mass > 0_gram ? std::min( 2 * std::min( 400, cost ), 500 ) : 0;
 }
 
+static bool is_cart_at_source( const Character &you, const map &here,
+                               const tripoint_bub_ms &src_bub )
+{
+    return zone_sorting::grabbed_cart( you, here ) &&
+           ( you.pos_bub() + you.body_state().grab_point == src_bub );
+}
+
+static void purge_stale_picked_items( std::vector<item_location> &picked_up_stuff,
+                                      const char *caller )
+{
+    auto stale = std::remove_if( picked_up_stuff.begin(), picked_up_stuff.end(),
+    []( const item_location & loc ) {
+        return !loc.get_item();
+    } );
+    if( stale != picked_up_stuff.end() ) {
+        add_msg_debug( debugmode::DF_ACTIVITY,
+                       "zone_sort %s: purged %zu stale item_locations",
+                       caller, static_cast<size_t>( std::distance( stale, picked_up_stuff.end() ) ) );
+        picked_up_stuff.erase( stale, picked_up_stuff.end() );
+    }
+}
+
 void zone_sort_activity_actor::return_items_to_source( Character &you,
         const tripoint_bub_ms &src_bub )
 {
@@ -98,16 +120,7 @@ void zone_sort_activity_actor::return_items_to_source( Character &you,
     const auto context = get_map().get_context_reference();
     prune_picked_items( you );
     // Purge stale item_locations (can expire if items merged during multi-turn pickup)
-    auto stale = std::remove_if( picked_up_stuff.begin(), picked_up_stuff.end(),
-    []( const item_location & loc ) {
-        return !loc.get_item();
-    } );
-    if( stale != picked_up_stuff.end() ) {
-        add_msg_debug( debugmode::DF_ACTIVITY,
-                       "zone_sort return_items: purged %zu stale item_locations",
-                       static_cast<size_t>( std::distance( stale, picked_up_stuff.end() ) ) );
-        picked_up_stuff.erase( stale, picked_up_stuff.end() );
-    }
+    purge_stale_picked_items( picked_up_stuff, "return_items" );
     // A callback can invalidate a later handle in this batch. Keep the original
     // at its current location whenever a transfer cannot commit.
     int return_failures = 0;
@@ -178,16 +191,7 @@ void zone_sort_activity_actor::deliver_picked_items( Character &you,
 
         // Item locations can be invalidated by inventory restacking / charge-merging
         // between pickup and delivery. Purge stale entries once, then deliver.
-        auto stale = std::remove_if( picked_up_stuff.begin(), picked_up_stuff.end(),
-        []( const item_location & loc ) {
-            return !loc.get_item();
-        } );
-        if( stale != picked_up_stuff.end() ) {
-            add_msg_debug( debugmode::DF_ACTIVITY,
-                           "zone_sort deliver_picked_items: purged %zu stale item_locations",
-                           static_cast<size_t>( std::distance( stale, picked_up_stuff.end() ) ) );
-            picked_up_stuff.erase( stale, picked_up_stuff.end() );
-        }
+        purge_stale_picked_items( picked_up_stuff, "deliver_picked_items" );
         if( picked_up_stuff.empty() ) {
             return;
         }
@@ -333,11 +337,7 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
         return std::nullopt;
     }
     item_location thisitem_loc;
-    bool cart_at_source = false;
-    if( zone_sorting::grabbed_cart( you, here ) ) {
-        const tripoint_bub_ms cart_position = you.pos_bub() + you.body_state().grab_point;
-        cart_at_source = ( cart_position == src_bub );
-    }
+    const bool cart_at_source = is_cart_at_source( you, here, src_bub );
 
     if( cart_at_source && it->second ) {
         // Virtual pickup: cart IS the transport. Leave item in cart cargo,
@@ -432,6 +432,216 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
     return thisitem_loc;
 }
 
+namespace
+{
+
+struct stage_do_loop_flags {
+    bool cart_or_carry_blocked = false;
+    bool drag_gate_fired = false;
+    bool knockdown_gate_fired = false;
+    bool picked_anything_this_call = false;
+};
+
+template<typename StillSorting, typename TryAdjacent, typename RebuildDropoff,
+         typename PickUp, typename NoteProgress>
+bool run_stage_do_pickup_loop( Character &you, map &here, const zone_manager &mgr,
+                               const zone_query_context &query, const faction_id &fac_id,
+                               const tripoint_abs_ms &src, const tripoint_bub_ms &src_bub,
+                               const tripoint_abs_ms &abspos, zone_sorting::zone_items &items,
+                               const std::vector<item_location> &sources,
+                               const zone_sorting::unload_sort_options &zone_unload_options,
+                               bool skip_cart_cargo, int &num_processed,
+                               const std::vector<item_location> &other_activity_items,
+                               std::vector<item_location> &picked_up_stuff,
+                               std::vector<tripoint_abs_ms> &dropoff_coords,
+                               zone_activity_stage &stage, bool &picked_up_this_pass,
+                               stage_do_loop_flags &flags, StillSorting &&still_sorting,
+                               TryAdjacent &&try_adjacent, RebuildDropoff &&rebuild_dropoff,
+                               PickUp &&pick_up, NoteProgress &&note_progress )
+{
+    num_processed = std::clamp( num_processed, 0, static_cast<int>( items.size() ) );
+    for( zone_sorting::zone_items::iterator it = items.begin() + num_processed; it < items.end();
+         ++it ) {
+        ++num_processed;
+        item_location source = sources[std::distance( items.begin(), it )];
+        if( !source || source.pos_bub( here ) != src_bub ) {
+            continue;
+        }
+        it->first = source.get_item();
+        item &thisitem = *it->first;
+        if( it->second && skip_cart_cargo ) {
+            continue;
+        }
+        float spoil_multiplier = 1.0f;
+        if( it->second ) {
+            if( const std::optional<vpart_reference> ovp =
+                    zone_sorting::cargo_part_from_index( src_bub, *it->second ) ) {
+                spoil_multiplier = ovp->info().cargo_spoil_multiplier / 100.0f;
+            }
+        }
+        if( zone_sorting::sort_skip_item( you, it->first, other_activity_items,
+                                          mgr.has( zone_type_LOOT_IGNORE_FAVORITES, src, fac_id, &query ),
+                                          src, spoil_multiplier, nullptr, &query ) ) {
+            continue;
+        }
+        const zone_type_id zt_id = mgr.get_near_zone_type_for_item( thisitem, abspos,
+            MAX_VIEW_DISTANCE, fac_id, spoil_multiplier, &query );
+        std::unordered_set<tripoint_abs_ms> dest_set =
+            mgr.get_near( zt_id, abspos, MAX_VIEW_DISTANCE, &thisitem, fac_id, &query );
+        for( auto dit = dest_set.begin(); dit != dest_set.end(); ) {
+            if( zt_id != zone_type_id::NULL_ID() &&
+                !zone_sorting::dest_has_capacity( *dit, zt_id, thisitem, fac_id, &query ) ) {
+                dit = dest_set.erase( dit );
+            } else {
+                ++dit;
+            }
+        }
+        std::optional<bool> move_and_reset = zone_sorting::unload_item( you, src,
+            zone_unload_options,
+            it->second ? zone_sorting::cargo_part_from_index( src_bub, *it->second ) : std::nullopt,
+            it->first, dest_set, num_processed, &query );
+        if( !still_sorting() || !source || !move_and_reset || *move_and_reset ) {
+            return false;
+        }
+        if( zt_id == zone_type_id::NULL_ID() ) {
+            continue;
+        }
+        bool drop_callback = false;
+        const bool delivered = try_adjacent( thisitem, zt_id, dest_set, it, drop_callback );
+        if( !still_sorting() || drop_callback ) {
+            return false;
+        }
+        if( delivered ) {
+            if( you.get_moves() <= 0 || *move_and_reset ) {
+                return false;
+            }
+            continue;
+        }
+        if( !picked_up_stuff.empty() ) {
+            const bool shares_dest = std::any_of( dropoff_coords.begin(), dropoff_coords.end(),
+            [&]( const tripoint_abs_ms & possible_dest ) {
+                return mgr.get_near_zone_type_for_item( thisitem, possible_dest, 0, fac_id, 1.0f,
+                                                        &query ) == zt_id;
+            } );
+            if( !shares_dest ) {
+                continue;
+            }
+        }
+        if( picked_up_stuff.empty() && !rebuild_dropoff( dest_set, zt_id ) ) {
+            add_msg_debug( debugmode::DF_ACTIVITY,
+                           "zone_sort DO: item '%s' has no routable dests (%zu checked), skip",
+                           thisitem.tname(), dest_set.size() );
+            continue;
+        }
+        std::optional<item_location> maybe_picked = pick_up( thisitem, it,
+            flags.cart_or_carry_blocked, flags.drag_gate_fired, flags.knockdown_gate_fired );
+        if( !still_sorting() ) {
+            return false;
+        }
+        if( !maybe_picked ) {
+            continue;
+        }
+        item_location thisitem_loc = *maybe_picked;
+        if( dropoff_coords.empty() ) {
+            rebuild_dropoff( dest_set, zt_id );
+        }
+        if( dropoff_coords.empty() ) {
+            you.add_msg_if_player( m_info,
+                                   _( "You have items to sort.  However, there are no valid locations to sort to." ) );
+            stage = LAST;
+            return false;
+        }
+        if( std::find( picked_up_stuff.begin(), picked_up_stuff.end(), thisitem_loc ) ==
+            picked_up_stuff.end() ) {
+            picked_up_stuff.emplace_back( thisitem_loc );
+        }
+        picked_up_this_pass = true;
+        flags.picked_anything_this_call = true;
+        note_progress();
+        if( you.get_moves() <= 0 || *move_and_reset ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+template<typename StillSorting, typename FindDropoff, typename ReturnItems>
+void finalize_stage_do_post_pickup( Character &you, map &here, const tripoint_abs_ms &src,
+                                    const tripoint_bub_ms &src_bub,
+                                    const stage_do_loop_flags &flags,
+                                    std::vector<item_location> &picked_up_stuff,
+                                    std::vector<tripoint_abs_ms> &dropoff_coords,
+                                    std::unordered_set<tripoint_abs_ms> &unreachable_sources,
+                                    std::unordered_set<tripoint_abs_ms> &coord_set,
+                                    zone_activity_stage &stage, bool &picked_up_this_pass,
+                                    StillSorting &&still_sorting, FindDropoff &&find_dropoff,
+                                    ReturnItems &&return_items )
+{
+    if( !flags.picked_anything_this_call && flags.drag_gate_fired ) {
+        unreachable_sources.emplace( src );
+    }
+    if( picked_up_stuff.empty() ) {
+        if( flags.drag_gate_fired ) {
+            you.add_msg_if_player( m_info,
+                                   _( "Could not sort some items: the cart would be too heavy to drag." ) );
+        }
+        if( flags.knockdown_gate_fired ) {
+            you.add_msg_if_player( m_info,
+                                   _( "Could not sort some items: too heavy to carry." ) );
+        }
+        if( flags.cart_or_carry_blocked && is_cart_at_source( you, here, src_bub ) ) {
+            add_msg_debug( debugmode::DF_ACTIVITY,
+                           "zone_sort DO: cart on source blocked sortable items" );
+            unreachable_sources.emplace( src );
+        } else {
+            add_msg_debug( debugmode::DF_ACTIVITY,
+                           "zone_sort DO: no items picked up at src, erasing src, back to THINK" );
+            coord_set.erase( src );
+        }
+        stage = THINK;
+        you.mod_moves( -1 );
+        dropoff_coords.clear();
+    } else if( !dropoff_coords.empty() && !you.has_destination() ) {
+        purge_stale_picked_items( picked_up_stuff, "DO" );
+        if( picked_up_stuff.empty() ) {
+            add_msg_debug( debugmode::DF_ACTIVITY,
+                           "zone_sort DO: all picked items lost (merged?), back to THINK" );
+            coord_set.erase( src );
+            stage = THINK;
+            you.mod_moves( -1 );
+            dropoff_coords.clear();
+            return;
+        }
+        picked_up_this_pass = false;
+        tripoint_abs_ms destination;
+        if( !find_dropoff( destination ) ) {
+            add_msg( m_bad, _( "None of the items picked up can be sorted because they won't fit anywhere." ) );
+            return_items();
+            if( !still_sorting() ) {
+                return;
+            }
+            unreachable_sources.emplace( src );
+            stage = THINK;
+            you.mod_moves( -1 );
+            return;
+        }
+        add_msg_debug( debugmode::DF_ACTIVITY,
+                       "zone_sort DO: fast delivery to dest (%d,%d,%d) with %zu items",
+                       destination.x(), destination.y(), destination.z(),
+                       picked_up_stuff.size() );
+    } else if( !you.has_destination() ) {
+        return_items();
+        if( !still_sorting() ) {
+            return;
+        }
+        unreachable_sources.emplace( src );
+        stage = THINK;
+        you.mod_moves( -1 );
+    }
+}
+
+} // namespace
+
 void zone_sort_activity_actor::stage_do( player_activity &act, Character &you )
 {
     ( void )act;
@@ -445,7 +655,6 @@ void zone_sort_activity_actor::stage_do( player_activity &act, Character &you )
     };
     const zone_manager &mgr = zone_manager::get_manager();
     const zone_query_context query = query_for( you );
-
     const faction_id fac_id = you.get_faction_id();
     const tripoint_abs_ms src( placement );
     const tripoint_bub_ms src_bub = here.get_bub( src );
@@ -453,40 +662,24 @@ void zone_sort_activity_actor::stage_do( player_activity &act, Character &you )
 
     add_msg_debug( debugmode::DF_ACTIVITY,
                    "zone_sort DO: pos=(%d,%d) src=(%d,%d,%d) has_dest=%d picked=%zu dropoffs=%zu",
-                   you.pos_bub().x(), you.pos_bub().y(),
-                   src.x(), src.y(), src.z(),
-                   you.has_destination() ? 1 : 0,
-                   picked_up_stuff.size(), dropoff_coords.size() );
+                   you.pos_bub().x(), you.pos_bub().y(), src.x(), src.y(), src.z(),
+                   you.has_destination() ? 1 : 0, picked_up_stuff.size(), dropoff_coords.size() );
 
-    // Dropping off.  CCB keeps the reachability checks from route-based
-    // sorting, but performs the actual delivery directly so YO remains a
-    // fast sorting command instead of a walking-haul simulator.
     deliver_picked_items( you, src_bub );
     if( !still_sorting() ) {
         return;
     }
-
-    // Reset iteration state when a batch has been fully delivered.
-    // Must happen before items.begin() + num_processed arithmetic below.
     if( picked_up_stuff.empty() ) {
         virtual_pickup_active = false;
         num_processed = 0;
         distance_fee_charged.clear();
     }
-
-    // A vehicle zone may have moved, or the operator may have disabled it.
-    // Pending cargo belongs to the previous batch, but fresh pickup needs a
-    // source zone that still exists at this tile.
     if( !mgr.has( zone_type_LOOT_UNSORTED, src, fac_id, &query ) ) {
         coord_set.erase( src );
         stage = THINK;
         return;
     }
-
-    bool is_adjacent_or_closer = square_dist( you.pos_bub(), src_bub ) <= 1;
-    // before we move any item, check if player is at or
-    // adjacent to the loot source tile
-    if( !is_adjacent_or_closer ) {
+    if( square_dist( you.pos_bub(), src_bub ) > 1 ) {
         add_msg_debug( debugmode::DF_ACTIVITY,
                        "zone_sort DO: NOT adjacent to src (dist=%d), back to THINK",
                        square_dist( you.pos_bub(), src_bub ) );
@@ -501,273 +694,45 @@ void zone_sort_activity_actor::stage_do( player_activity &act, Character &you )
     for( const auto &entry : items ) {
         sources.push_back( sorting_source_location( src_bub, entry ) );
     }
-
     zone_sorting::unload_sort_options zone_unload_options = zone_sorting::set_unload_options( you, src,
         false, &query );
-
-    // When the grabbed cart is at a terrain-only unsorted zone (no vehicle
-    // zone), it's being used for transport - don't re-sort its cargo.
-    // If there IS a vehicle zone on the cart, the user explicitly wants
-    // the cart's cargo sorted.
     const bool src_has_vehicle_unsorted = mgr.has_vehicle( zone_type_LOOT_UNSORTED, src, fac_id,
         &query );
-    bool skip_cart_cargo = false;
-    if( !src_has_vehicle_unsorted && zone_sorting::grabbed_cart( you, here ) ) {
-        const tripoint_bub_ms cart_pos = you.pos_bub() + you.body_state().grab_point;
-        skip_cart_cargo = ( cart_pos == src_bub );
-    }
+    const bool skip_cart_cargo = !src_has_vehicle_unsorted && is_cart_at_source( you, here, src_bub );
 
-    // Track whether any sortable item failed pickup due to carry/cart capacity.
-    bool cart_or_carry_blocked = false;
-    // Track whether the drag gate specifically blocked any item (no first-item
-    // exception, so items can be permanently unsortable via cart).
-    bool drag_gate_fired = false;
-    // Track whether the knock-down gate blocked any item (item so heavy it
-    // would cause the character to collapse under its weight).
-    bool knockdown_gate_fired = false;
-    // whether this call took anything or only staged state
-    bool picked_anything_this_call = false;
-    // picked_up_this_pass is a member variable that persists across do_turn
-    // calls so batching still fires when move exhaustion splits pickup and
-    // batching into separate turns. Reset after the batching check evaluates.
-    //Skip items that have already been processed
-    num_processed = std::clamp( num_processed, 0, static_cast<int>( items.size() ) );
-    for( zone_sorting::zone_items::iterator it = items.begin() + num_processed; it < items.end();
-         ++it ) {
-        ++num_processed;
-        item_location source = sources[std::distance( items.begin(), it )];
-        if( !source || source.pos_bub( here ) != src_bub ) {
-            continue;
-        }
-        it->first = source.get_item();
-        item &thisitem = *it->first;
-
-        if( it->second && skip_cart_cargo ) {
-            continue;
-        }
-
-        float spoil_multiplier = 1.0f;
-        if( it->second ) {
-            if( const std::optional<vpart_reference> ovp =
-                    zone_sorting::cargo_part_from_index( src_bub, *it->second ) ) {
-                spoil_multiplier = ovp->info().cargo_spoil_multiplier / 100.0f;
-            }
-        }
-
-        if( zone_sorting::sort_skip_item( you, it->first, other_activity_items,
-                                          mgr.has( zone_type_LOOT_IGNORE_FAVORITES, src, fac_id, &query ),
-                                          src, spoil_multiplier, nullptr, &query ) ) {
-            continue;
-        }
-
-        const zone_type_id zt_id = mgr.get_near_zone_type_for_item( thisitem, abspos,
-            MAX_VIEW_DISTANCE, fac_id, spoil_multiplier, &query );
-
-        std::unordered_set<tripoint_abs_ms> dest_set =
-            mgr.get_near( zt_id, abspos, MAX_VIEW_DISTANCE, &thisitem, fac_id, &query );
-        // Drop count-full destinations so pickup does not bounce.
-        for( auto dit = dest_set.begin(); dit != dest_set.end(); ) {
-            if( zt_id != zone_type_id::NULL_ID() &&
-                !zone_sorting::dest_has_capacity( *dit, zt_id, thisitem, fac_id, &query ) ) {
-                dit = dest_set.erase( dit );
-            } else {
-                ++dit;
-            }
-        }
-
-        std::optional<bool> move_and_reset = zone_sorting::unload_item( you, src,
-            zone_unload_options,
-            it->second ? zone_sorting::cargo_part_from_index( src_bub, *it->second ) : std::nullopt,
-            it->first, dest_set, num_processed, &query );
-        if( !still_sorting() || !source ) {
-            return;
-        }
-        // out of moves, or unloaded item container was destroyed or prompted an activity restart
-        if( !move_and_reset ) {
-            return;
-        }
-        if( *move_and_reset ) {
-            return;
-        }
-
-        if( zt_id == zone_type_id::NULL_ID() ) {
-            // After unloading, this item isn't going anywhere else.
-            continue;
-        }
-
-        // Adjacent delivery: if any destination is adjacent to the player,
-        // place items directly without the full pickup-route-dropoff cycle.
-        bool drop_callback = false;
-        const bool delivered = try_adjacent_delivery( you, thisitem, zt_id, dest_set, src_bub, it,
-            drop_callback );
-        if( !still_sorting() || drop_callback ) {
-            return;
-        }
-        if( delivered ) {
-            if( you.get_moves() <= 0 || *move_and_reset ) {
-                return;
-            }
-            continue;
-        }
-
-        // Picking up
-
-        if( !picked_up_stuff.empty() ) {
-            bool thisitem_shares_existing_dest = false;
-            for( const tripoint_abs_ms &possible_dest : dropoff_coords ) {
-                zone_type_id zt_dest = mgr.get_near_zone_type_for_item( thisitem, possible_dest, 0, fac_id, 1.0f,
-                    &query );
-                if( zt_dest == zt_id ) {
-                    // Found a valid destination.
-                    thisitem_shares_existing_dest = true;
-                    break;
-                }
-            }
-            if( !thisitem_shares_existing_dest ) {
-                // Skip evaluating this item. If we picked it up, we would have two separate destinations. This loop only works with *one* (set of) destination.
-                // Everything we're must holding for dropoff must be valid for the existing destination.
-                continue;
-            }
-        }
-
-        // For first item: build dropoff_coords with route probing before pickup.
-        // Always rebuild - previous item may have failed pickup and left stale coords.
-        if( picked_up_stuff.empty() ) {
-            if( !rebuild_dropoff_coords( you, dest_set, zt_id, abspos ) ) {
-                add_msg_debug( debugmode::DF_ACTIVITY,
-                               "zone_sort DO: item '%s' has no routable dests (%zu checked), skip",
-                               thisitem.tname(), dest_set.size() );
-                continue;
-            }
-        }
-
-        std::optional<item_location> maybe_picked = pick_up_item( you, thisitem, it, src_bub,
-            cart_or_carry_blocked, drag_gate_fired, knockdown_gate_fired );
-        if( !still_sorting() ) {
-            return;
-        }
-        if( !maybe_picked ) {
-            continue;
-        }
-        item_location thisitem_loc = *maybe_picked;
-
-        if( dropoff_coords.empty() ) {
-            // Defensive fallback - 4a normally handles this. Probe fresh.
-            rebuild_dropoff_coords( you, dest_set, zt_id, abspos );
-        }
-
-        if( dropoff_coords.empty() ) {
-            you.add_msg_if_player( m_info,
-                                   _( "You have items to sort.  However, there are no valid locations to sort to." ) );
-            stage = LAST;
-            return;
-        }
-
-        // OK, we can sort this!
-        if( std::find( picked_up_stuff.begin(), picked_up_stuff.end(), thisitem_loc ) ==
-            picked_up_stuff.end() ) {
-            picked_up_stuff.emplace_back( thisitem_loc );
-        }
-        picked_up_this_pass = true;
-        picked_anything_this_call = true;
+    stage_do_loop_flags flags;
+    const bool continue_post_loop = run_stage_do_pickup_loop(
+        you, here, mgr, query, fac_id, src, src_bub, abspos, items, sources, zone_unload_options,
+        skip_cart_cargo, num_processed, other_activity_items, picked_up_stuff, dropoff_coords,
+        stage, picked_up_this_pass, flags, still_sorting,
+    [&]( item & thisitem, const zone_type_id & zt_id,
+         const std::unordered_set<tripoint_abs_ms> &dest_set,
+         zone_sorting::zone_items::iterator it, bool & drop_callback ) {
+        return try_adjacent_delivery( you, thisitem, zt_id, dest_set, src_bub, it, drop_callback );
+    },
+    [&]( const std::unordered_set<tripoint_abs_ms> &dest_set, const zone_type_id & zt_id ) {
+        return rebuild_dropoff_coords( you, dest_set, zt_id, abspos );
+    },
+    [&]( item & thisitem, zone_sorting::zone_items::iterator it,
+         bool & cart_or_carry_blocked, bool & drag_gate_fired, bool & knockdown_gate_fired ) {
+        return pick_up_item( you, thisitem, it, src_bub, cart_or_carry_blocked, drag_gate_fired,
+                             knockdown_gate_fired );
+    },
+    [&]() {
         note_progress();
-        // out of moves or item was unloaded
-        if( you.get_moves() <= 0 || *move_and_reset ) {
-            return;
-        }
-    }
-
-    if( !picked_anything_this_call && drag_gate_fired ) {
-        // cart is at its drag limit and nothing here fits the character, so
-        // this tile stays unusable until the load or the position changes.
-        // stage_think clears unreachable_sources on either
-        unreachable_sources.emplace( src );
-    }
-
-    if( picked_up_stuff.empty() ) {
-        if( drag_gate_fired ) {
-            you.add_msg_if_player( m_info,
-                                   _( "Could not sort some items: the cart would be too heavy to drag." ) );
-        }
-        if( knockdown_gate_fired ) {
-            you.add_msg_if_player( m_info,
-                                   _( "Could not sort some items: too heavy to carry." ) );
-        }
-        bool cart_at_source = false;
-        if( zone_sorting::grabbed_cart( you, here ) ) {
-            const tripoint_bub_ms cart_pos = you.pos_bub() + you.body_state().grab_point;
-            cart_at_source = ( cart_pos == src_bub );
-        }
-        if( cart_or_carry_blocked && cart_at_source ) {
-            // Items exist and are sortable, but cart is on source tile blocking
-            // vehicle pickup and inventory couldn't hold them. Don't erase -
-            // mark unreachable so THINK skips until state changes.
-            add_msg_debug( debugmode::DF_ACTIVITY,
-                           "zone_sort DO: cart on source blocked sortable items" );
-            unreachable_sources.emplace( src );
-        } else {
-            // No items picked up - remove source to prevent infinite THINK/DO loop.
-            add_msg_debug( debugmode::DF_ACTIVITY,
-                           "zone_sort DO: no items picked up at src, erasing src, back to THINK" );
-            coord_set.erase( src );
-        }
-        stage = THINK;
-        you.mod_moves( -1 );
-        dropoff_coords.clear();
-    } else if( !dropoff_coords.empty() && !you.has_destination() )  {
-        // Purge item_locations invalidated by inventory restacking.
-        auto stale = std::remove_if( picked_up_stuff.begin(), picked_up_stuff.end(),
-        []( const item_location & loc ) {
-            return !loc.get_item();
-        } );
-        if( stale != picked_up_stuff.end() ) {
-            add_msg_debug( debugmode::DF_ACTIVITY,
-                           "zone_sort DO: purged %zu stale item_locations from picked_up_stuff",
-                           static_cast<size_t>( std::distance( stale, picked_up_stuff.end() ) ) );
-            picked_up_stuff.erase( stale, picked_up_stuff.end() );
-        }
-        if( picked_up_stuff.empty() ) {
-            // All items merged into stacks, nothing to deliver.
-            add_msg_debug( debugmode::DF_ACTIVITY,
-                           "zone_sort DO: all picked items lost (merged?), back to THINK" );
-            coord_set.erase( src );
-            stage = THINK;
-            you.mod_moves( -1 );
-            dropoff_coords.clear();
-            return;
-        }
-
-        picked_up_this_pass = false;
-
-        tripoint_abs_ms destination;
-        if( !find_dropoff_destination( you, src_bub, destination ) ) {
-            add_msg( m_bad, _( "None of the items picked up can be sorted because they won't fit anywhere." ) );
-            return_items_to_source( you, src_bub );
-            if( !still_sorting() ) {
-                return;
-            }
-            unreachable_sources.emplace( src );
-            stage = THINK;
-            you.mod_moves( -1 );
-            return;
-        }
-
-        add_msg_debug( debugmode::DF_ACTIVITY,
-                       "zone_sort DO: fast delivery to dest (%d,%d,%d) with %zu items",
-                       destination.x(), destination.y(), destination.z(),
-                       picked_up_stuff.size() );
+    } );
+    if( !continue_post_loop ) {
         return;
-
-    } else if( !you.has_destination() ) {
-        // This can happen legitimately when all destination zones are full
-        // (e.g. vehicle-only dest with full cargo). Return items and move on.
-        return_items_to_source( you, src_bub );
-        if( !still_sorting() ) {
-            return;
-        }
-        unreachable_sources.emplace( src );
-        stage = THINK;
-        you.mod_moves( -1 );
     }
+
+    finalize_stage_do_post_pickup(
+        you, here, src, src_bub, flags, picked_up_stuff, dropoff_coords, unreachable_sources,
+        coord_set, stage, picked_up_this_pass, still_sorting,
+    [&]( tripoint_abs_ms & destination ) {
+        return find_dropoff_destination( you, src_bub, destination );
+    },
+    [&]() {
+        return_items_to_source( you, src_bub );
+    } );
 }
 

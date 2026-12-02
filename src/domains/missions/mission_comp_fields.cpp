@@ -175,21 +175,13 @@ void talk_function::field_plant( npc &p, const std::string &place )
                "to plant your field." ), p.get_name() ) );
 }
 
-void talk_function::field_harvest( npc &p, const std::string &place )
+namespace
 {
-    Character &player_character = get_player_character();
-    //First we need a list of plants that can be harvested...
-    const tripoint_abs_omt site = overmap_buffer.find_closest(
-                                      player_character.pos_abs_omt(), place, 20, false );
-    tinymap bay;
-    item tmp;
-    std::vector<itype_id> seed_types;
-    std::vector<itype_id> plant_types;
-    std::vector<std::string> plant_names;
-    bay.load( site, false );
-    // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
-    swap_map swap( *bay.cast_to_map() );
 
+void collect_harvestable_plants( tinymap &bay, std::vector<itype_id> &plant_types,
+                                 std::vector<std::string> &plant_names,
+                                 std::vector<itype_id> &seed_types )
+{
     for( const tripoint_omt_ms &plot : bay.points_on_zlevel() ) {
         bay.grow_plant( plot );
         map *bay_map = bay.cast_to_map();
@@ -203,7 +195,7 @@ void talk_function::field_harvest( npc &p, const std::string &place )
 
             if( seed != items.end() ) {
                 const islot_seed &seed_data = *seed->type->seed;
-                tmp = item( seed_data.fruit_id, calendar::turn );
+                item tmp( seed_data.fruit_id, calendar::turn );
                 bool check = false;
                 for( const std::string &elem : plant_names ) {
                     if( elem == tmp.type_name( 3 ) ) {
@@ -218,6 +210,86 @@ void talk_function::field_harvest( npc &p, const std::string &place )
             }
         }
     }
+}
+
+void harvest_selected_crop_plots( npc &p, tinymap &bay, const itype_id &selected_plant,
+                                  int skill_level, int &number_plots, int &number_plants,
+                                  int &number_seeds )
+{
+    for( const tripoint_omt_ms &plot : bay.points_on_zlevel() ) {
+        bay.grow_plant( plot );
+        map *bay_map = bay.cast_to_map();
+        if( iexamine::is_plant_harvestable( *bay_map, bay_map->get_bub( bay.get_abs( plot ) ) ) ) {
+            // Can't use item_stack::only_item() since there might be fertilizer
+            map_stack items = bay.i_at( plot );
+            map_stack::iterator seed = std::find_if( items.begin(), items.end(), []( const item & it ) {
+                return it.is_seed();
+            } );
+            if( seed != items.end() ) {
+                const islot_seed &seed_data = *seed->type->seed;
+                const item item_seed = item( seed->type, calendar::turn );
+                item tmp( seed_data.fruit_id, calendar::turn );
+                if( tmp.typeId() == selected_plant ) {
+                    number_plots++;
+
+                    int plant_count = rng( skill_level / 2, skill_level );
+                    plant_count *= bay.furn( plot )->plant->harvest_multiplier *
+                                   ::get_option<float>( "CROP_HARVEST_MULTIPLIER" );
+                    plant_count = std::max( plant_count, 1 );
+                    const int seed_cnt = std::max( 1, rng( plant_count / 4, plant_count / 2 ) );
+
+                    const tripoint_bub_ms bub_plot = bay_map->get_bub( bay.get_abs( plot ) );
+
+                    // Send global event before per-seed/per-furniture hooks.
+                    const furn_str_id furn_id = bay.furn( plot ).id();
+                    get_event_bus().send<event_type::character_harvests_plant>(
+                        p.getID(), bay.get_abs( plot ).raw(), seed->typeId(), furn_id,
+                        plant_count, seed_cnt );
+
+                    const int stage_idx = iexamine::get_plant_current_stage_idx_from_effective( *bay_map,
+                                          bub_plot );
+                    const std::string stage = stage_idx >= 0 ?
+                                              seed_data.get_growth_stages()[stage_idx].first.str() : "";
+                    const std::map<std::string, double> num_ctx = {
+                        { "plant_count", static_cast<double>( plant_count ) },
+                        { "seed_count", static_cast<double>( seed_cnt ) },
+                        { "actor_is_npc", 1.0 }
+                    };
+                    iexamine::run_plant_lifecycle_event(
+                        "harvest", p, *bay_map, bub_plot, *seed,
+                        stage, stage, {}, num_ctx );
+
+                    // Multiply by the plant's and seed's base charges to mimic creating
+                    // items similar to iexamine::harvest_plant
+                    number_plants += plant_count * tmp.charges;
+                    number_seeds += seed_cnt * item_seed.charges;
+
+                    bay.i_clear( plot );
+                    bay.furn_set( plot, furn_str_id::NULL_ID() );
+                    bay.ter_set( plot, north_america::tilled_soil( bay.ter( plot ) ) );
+                }
+            }
+        }
+    }
+}
+
+} // namespace
+
+void talk_function::field_harvest( npc &p, const std::string &place )
+{
+    Character &player_character = get_player_character();
+    //First we need a list of plants that can be harvested...
+    const tripoint_abs_omt site = overmap_buffer.find_closest(
+                                      player_character.pos_abs_omt(), place, 20, false );
+    tinymap bay;
+    std::vector<itype_id> seed_types;
+    std::vector<itype_id> plant_types;
+    std::vector<std::string> plant_names;
+    bay.load( site, false );
+    // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
+    swap_map swap( *bay.cast_to_map() );
+
+    collect_harvestable_plants( bay, plant_types, plant_names, seed_types );
     if( plant_names.empty() ) {
         ccb::sim::prompts::notify_gameplay_popup(
             "talk_function::field_harvest",
@@ -245,64 +317,12 @@ void talk_function::field_harvest( npc &p, const std::string &place )
         skillLevel += 2;
     }
 
-    for( const tripoint_omt_ms &plot : bay.points_on_zlevel() ) {
-        bay.grow_plant( plot );
-        map *bay_map = bay.cast_to_map();
-        if( iexamine::is_plant_harvestable( *bay_map, bay_map->get_bub( bay.get_abs( plot ) ) ) ) {
-            // Can't use item_stack::only_item() since there might be fertilizer
-            map_stack items = bay.i_at( plot );
-            map_stack::iterator seed = std::find_if( items.begin(), items.end(), []( const item & it ) {
-                return it.is_seed();
-            } );
-            if( seed != items.end() ) {
-                const islot_seed &seed_data = *seed->type->seed;
-                const item item_seed = item( seed->type, calendar::turn );
-                tmp = item( seed_data.fruit_id, calendar::turn );
-                if( tmp.typeId() == plant_types[plant_index] ) {
-                    number_plots++;
-
-                    int plant_count = rng( skillLevel / 2, skillLevel );
-                    plant_count *= bay.furn( plot )->plant->harvest_multiplier *
-                                   ::get_option<float>( "CROP_HARVEST_MULTIPLIER" );
-                    plant_count = std::max( plant_count, 1 );
-                    const int seed_cnt = std::max( 1, rng( plant_count / 4, plant_count / 2 ) );
-
-                    const tripoint_bub_ms bub_plot = bay_map->get_bub( bay.get_abs( plot ) );
-
-                    // Send global event before per-seed/per-furniture hooks.
-                    const furn_str_id furn_id = bay.furn( plot ).id();
-                    get_event_bus().send<event_type::character_harvests_plant>(
-                        p.getID(), bay.get_abs( plot ).raw(), seed->typeId(), furn_id,
-                        plant_count, seed_cnt );
-
-                    const int stage_idx = iexamine::get_plant_current_stage_idx_from_effective( *bay_map,
-                        bub_plot );
-                    const std::string stage = stage_idx >= 0 ?
-                                              seed_data.get_growth_stages()[stage_idx].first.str() : "";
-                    const std::map<std::string, double> num_ctx = {
-                        { "plant_count", static_cast<double>( plant_count ) },
-                        { "seed_count", static_cast<double>( seed_cnt ) },
-                        { "actor_is_npc", 1.0 }
-                    };
-                    iexamine::run_plant_lifecycle_event(
-                        "harvest", p, *bay_map, bub_plot, *seed,
-                        stage, stage, {}, num_ctx );
-
-                    // Multiply by the plant's and seed's base charges to mimic creating
-                    // items similar to iexamine::harvest_plant
-                    number_plants += plant_count * tmp.charges;
-                    number_seeds += seed_cnt * item_seed.charges;
-
-                    bay.i_clear( plot );
-                    bay.furn_set( plot, furn_str_id::NULL_ID() );
-                    bay.ter_set( plot, north_america::tilled_soil( bay.ter( plot ) ) );
-                }
-            }
-        }
-    }
+    harvest_selected_crop_plots( p, bay, plant_types[plant_index], skillLevel,
+                                 number_plots, number_plants, number_seeds );
     bay.save();
-    tmp = item( plant_types[plant_index], calendar::turn );
-    int merch_amount = std::max( 0, ( number_plants * ccb::domains::items::price( tmp,  true ) / 250 ) - number_plots );
+    item tmp( plant_types[plant_index], calendar::turn );
+    int merch_amount = std::max( 0, ( number_plants * ccb::domains::items::price( tmp,
+                                      true ) / 250 ) - number_plots );
     bool liquidate = false;
 
     if( !player_character.has_amount( itype_FMCNote, number_plots ) ) {

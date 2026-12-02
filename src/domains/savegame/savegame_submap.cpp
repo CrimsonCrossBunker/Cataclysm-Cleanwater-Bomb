@@ -56,28 +56,17 @@ void _write_rle_terrain( JsonOut &jsout, std::string_view ter, int num )
     jsout.end_array();
 }
 
-} // namespace
-
-void submap::store( JsonOut &jsout ) const
+void store_submap_terrain_and_rad(
+    JsonOut &jsout, const submap &sm, const maptile_soa &m,
+    const std::map<point_sm_ms, terrain_growth_state> &terrain_growth,
+    const std::map<point_sm_ms, int> &finite_liquids )
 {
-    jsout.member( "turn_last_touched", last_touched );
-    jsout.member( "temperature", temperature_mod );
-
-    // Terrain is saved using a simple RLE scheme.  Legacy saves don't have
-    // this feature but the algorithm is backward compatible.
-    jsout.member( "terrain" );
-    jsout.start_array();
-    if( is_uniform() ) {
-        _write_rle_terrain( jsout, uniform_ter.id().str(), SEEX * SEEY );
-        jsout.end_array();
-        return;
-    }
     std::string last_id;
     int num_same = 1;
     for( int j = 0; j < SEEY; j++ ) {
         // NOLINTNEXTLINE(modernize-loop-convert)
         for( int i = 0; i < SEEX; i++ ) {
-            const std::string this_id = m->ter[i][j].obj().id.str();
+            const std::string this_id = m.ter[i][j].obj().id.str();
             if( !last_id.empty() ) {
                 if( this_id == last_id ) {
                     num_same++;
@@ -100,10 +89,7 @@ void submap::store( JsonOut &jsout ) const
     if( num_same == 1 ) {
         jsout.write( last_id );
     } else {
-        jsout.start_array();
-        jsout.write( last_id );
-        jsout.write( num_same );
-        jsout.end_array();
+        _write_rle_terrain( jsout, last_id, num_same );
     }
     jsout.end_array();
 
@@ -129,8 +115,7 @@ void submap::store( JsonOut &jsout ) const
     }
     jsout.end_array();
 
-    // Write out the radiation array in a simple RLE scheme.
-    // written in intensity, count pairs
+    // Write out the radiation array in a simple RLE scheme (intensity, count pairs)
     jsout.member( "radiation" );
     jsout.start_array();
     int lastrad = -1;
@@ -138,8 +123,7 @@ void submap::store( JsonOut &jsout ) const
     for( int j = 0; j < SEEY; j++ ) {
         for( int i = 0; i < SEEX; i++ ) {
             const point_sm_ms p( i, j );
-            // Save radiation, re-examine this because it doesn't look like it works right
-            int r = get_radiation( p );
+            int r = sm.get_radiation( p );
             if( r == lastrad ) {
                 count++;
             } else {
@@ -154,18 +138,20 @@ void submap::store( JsonOut &jsout ) const
     }
     jsout.write( count );
     jsout.end_array();
+}
 
+void store_submap_tile_contents( JsonOut &jsout, const submap &sm, const maptile_soa &m )
+{
     jsout.member( "furniture" );
     jsout.start_array();
     for( int j = 0; j < SEEY; j++ ) {
         for( int i = 0; i < SEEX; i++ ) {
             const point_sm_ms p( i, j );
-            // Save furniture
-            if( get_furn( p ) ) {
+            if( sm.get_furn( p ) ) {
                 jsout.start_array();
                 jsout.write( p.x() );
                 jsout.write( p.y() );
-                jsout.write( get_furn( p ).obj().id );
+                jsout.write( sm.get_furn( p ).obj().id );
                 jsout.end_array();
             }
         }
@@ -176,12 +162,12 @@ void submap::store( JsonOut &jsout ) const
     jsout.start_array();
     for( int j = 0; j < SEEY; j++ ) {
         for( int i = 0; i < SEEX; i++ ) {
-            if( m->itm[i][j].empty() ) {
+            if( m.itm[i][j].empty() ) {
                 continue;
             }
             jsout.write( i );
             jsout.write( j );
-            jsout.write( m->itm[i][j] );
+            jsout.write( m.itm[i][j] );
         }
     }
     jsout.end_array();
@@ -191,13 +177,11 @@ void submap::store( JsonOut &jsout ) const
     for( int j = 0; j < SEEY; j++ ) {
         for( int i = 0; i < SEEX; i++ ) {
             const point_sm_ms p( i, j );
-            // Save traps
-            if( get_trap( p ) ) {
+            if( sm.get_trap( p ) ) {
                 jsout.start_array();
                 jsout.write( p.x() );
                 jsout.write( p.y() );
-                const trap_id &trap_at = get_trap( p );
-                // TODO: jsout should support writing an id like jsout.write( trap_id )
+                const trap_id &trap_at = sm.get_trap( p );
                 jsout.write( trap_at.id().str() );
                 jsout.write( trap_at->trap_item_type );
                 jsout.end_array();
@@ -210,12 +194,11 @@ void submap::store( JsonOut &jsout ) const
     jsout.start_array();
     for( int j = 0; j < SEEY; j++ ) {
         for( int i = 0; i < SEEX; i++ ) {
-            // Save fields
-            if( m->fld[i][j].field_count() > 0 ) {
+            if( m.fld[i][j].field_count() > 0 ) {
                 jsout.write( i );
                 jsout.write( j );
                 jsout.start_array();
-                for( const auto &elem : m->fld[i][j] ) {
+                for( const auto &elem : m.fld[i][j] ) {
                     const field_entry &cur = elem.second;
                     jsout.write( cur.get_field_type().id() );
                     jsout.write( cur.get_field_intensity() );
@@ -227,11 +210,16 @@ void submap::store( JsonOut &jsout ) const
         }
     }
     jsout.end_array();
+}
 
-    // Write out as array of arrays of single entries
+void store_submap_metadata(
+    JsonOut &jsout, const submap &sm,
+    const std::map<point_sm_ms, ter_id> &original_terrain,
+    const std::map<point_sm_ms, computer> &computers )
+{
     jsout.member( "cosmetics" );
     jsout.start_array();
-    for( const submap::cosmetic_t &cosm : cosmetics ) {
+    for( const submap::cosmetic_t &cosm : sm.cosmetics ) {
         jsout.start_array();
         jsout.write( cosm.pos.x() );
         jsout.write( cosm.pos.y() );
@@ -241,7 +229,6 @@ void submap::store( JsonOut &jsout ) const
     }
     jsout.end_array();
 
-    // Output any recorded original terrain for phase reverts
     jsout.member( "phase_reverts" );
     jsout.start_array();
     for( const auto &entry : original_terrain ) {
@@ -253,12 +240,10 @@ void submap::store( JsonOut &jsout ) const
     }
     jsout.end_array();
 
-    // Output the spawn points
     jsout.member( "spawns" );
     jsout.start_array();
-    for( const spawn_point &elem : spawns ) {
+    for( const spawn_point &elem : sm.spawns ) {
         jsout.start_array();
-        // TODO: json should know how to write string_ids
         jsout.write( elem.type.str() );
         jsout.write( elem.count );
         jsout.write( elem.pos.x() );
@@ -273,16 +258,14 @@ void submap::store( JsonOut &jsout ) const
 
     jsout.member( "vehicles" );
     jsout.start_array();
-    for( const auto &elem : vehicles ) {
-        // json lib doesn't know how to turn a vehicle * into a vehicle,
-        // so we have to iterate manually.
+    for( const auto &elem : sm.vehicles ) {
         jsout.write( *elem );
     }
     jsout.end_array();
 
     jsout.member( "partial_constructions" );
     jsout.start_array();
-    for( const auto &elem : partial_constructions ) {
+    for( const auto &elem : sm.partial_constructions ) {
         jsout.write( elem.first.x() );
         jsout.write( elem.first.y() );
         jsout.write( elem.first.z() );
@@ -308,110 +291,102 @@ void submap::store( JsonOut &jsout ) const
         }
         jsout.end_array();
     }
-
-    // Output base camp if any
-    if( camp ) {
-        jsout.member( "camp", *camp );
+    if( sm.camp ) {
+        jsout.member( "camp", *sm.camp );
     }
 }
 
-void submap::load( const JsonValue &jv, const std::string &member_name, int version )
+void load_submap_terrain( const JsonValue &jv, bool rubpow_update, maptile_soa &m )
 {
-    if( member_name == "terrain" || member_name == "furniture" ) {
-        geometry_version_.changed();
-    }
-    ensure_nonuniform();
-    bool rubpow_update = version < 22;
-    if( member_name == "turn_last_touched" ) {
-        last_touched = time_point( jv.get_int() );
-    } else if( member_name == "temperature" ) {
-        temperature_mod = jv.get_int();
-    } else if( member_name == "terrain" ) {
-        // TODO: try block around this to error out if we come up short?
-        JsonArray terrain_json = jv;
-        // Small duplication here so that the update check is only performed once
-        if( rubpow_update ) {
-            item rock = item( itype_rock, calendar::turn_zero );
-            item chunk = item( itype_steel_chunk, calendar::turn_zero );
-            for( int j = 0; j < SEEY; j++ ) {
-                for( int i = 0; i < SEEX; i++ ) {
-                    const ter_str_id tid( terrain_json.next_string() );
-
-                    if( tid == ter_t_rubble ) {
-                        m->ter[i][j] = ter_t_dirt;
-                        m->frn[i][j] = furn_id( "f_rubble" );
-                        m->itm[i][j].insert( rock );
-                        m->itm[i][j].insert( rock );
-                    } else if( tid == ter_t_wreckage ) {
-                        m->ter[i][j] = ter_t_dirt;
-                        m->frn[i][j] = furn_id( "f_wreckage" );
-                        m->itm[i][j].insert( chunk );
-                        m->itm[i][j].insert( chunk );
-                    } else if( tid == ter_t_ash ) {
-                        m->ter[i][j] = ter_t_dirt;
-                        m->frn[i][j] = furn_id( "f_ash" );
-                    } else if( tid == ter_t_pwr_sb_support_l ) {
-                        m->ter[i][j] = ter_t_support_l;
-                    } else if( tid == ter_t_pwr_sb_switchgear_l ) {
-                        m->ter[i][j] = ter_t_switchgear_l;
-                    } else if( tid == ter_t_pwr_sb_switchgear_s ) {
-                        m->ter[i][j] = ter_t_switchgear_s;
-                    } else {
-                        m->ter[i][j] = tid.id();
-                    }
+    JsonArray terrain_json = jv;
+    if( rubpow_update ) {
+        item rock = item( itype_rock, calendar::turn_zero );
+        item chunk = item( itype_steel_chunk, calendar::turn_zero );
+        for( int j = 0; j < SEEY; j++ ) {
+            for( int i = 0; i < SEEX; i++ ) {
+                const ter_str_id tid( terrain_json.next_string() );
+                if( tid == ter_t_rubble ) {
+                    m.ter[i][j] = ter_t_dirt;
+                    m.frn[i][j] = furn_id( "f_rubble" );
+                    m.itm[i][j].insert( rock );
+                    m.itm[i][j].insert( rock );
+                } else if( tid == ter_t_wreckage ) {
+                    m.ter[i][j] = ter_t_dirt;
+                    m.frn[i][j] = furn_id( "f_wreckage" );
+                    m.itm[i][j].insert( chunk );
+                    m.itm[i][j].insert( chunk );
+                } else if( tid == ter_t_ash ) {
+                    m.ter[i][j] = ter_t_dirt;
+                    m.frn[i][j] = furn_id( "f_ash" );
+                } else if( tid == ter_t_pwr_sb_support_l ) {
+                    m.ter[i][j] = ter_t_support_l;
+                } else if( tid == ter_t_pwr_sb_switchgear_l ) {
+                    m.ter[i][j] = ter_t_switchgear_l;
+                } else if( tid == ter_t_pwr_sb_switchgear_s ) {
+                    m.ter[i][j] = ter_t_switchgear_s;
+                } else {
+                    m.ter[i][j] = tid.id();
                 }
-            }
-        } else {
-            // terrain is encoded using simple RLE
-            int remaining = 0;
-            int_id<ter_t> iid_ter;
-            int_id<furn_t> iid_furn;
-            for( int j = 0; j < SEEY; j++ ) {
-                // NOLINTNEXTLINE(modernize-loop-convert)
-                for( int i = 0; i < SEEX; i++ ) {
-                    if( !remaining ) {
-                        JsonValue terrain_entry = terrain_json.next_value();
-                        auto migrate_terstr = [&]( ter_str_id terstr ) {
-                            if( auto it = ccb::internal::savegame_split::ter_migrations().find( terstr );
-                                it != ccb::internal::savegame_split::ter_migrations().end() ) {
-                                terstr = it->second.first;
-                                iid_furn = it->second.second.id();
-                            } else {
-                                iid_furn = furn_str_id::NULL_ID().id();
-                            }
-                            if( terstr.is_valid() ) {
-                                iid_ter = terstr.id();
-                            } else {
-                                debugmsg( "invalid ter_str_id '%s'", terstr.c_str() );
-                                iid_ter = ter_t_dirt;
-                            }
-                        };
-                        if( terrain_entry.test_string() ) {
-                            migrate_terstr( ter_str_id( terrain_entry.get_string() ) );
-                        } else if( terrain_entry.test_array() ) {
-                            JsonArray terrain_rle = terrain_entry;
-                            migrate_terstr( ter_str_id( terrain_rle.next_string() ) );
-                            remaining = terrain_rle.next_int() - 1;
-                            if( terrain_rle.size() > 2 ) {
-                                terrain_rle.throw_error( "Too many values for terrain RLE" );
-                            }
-                        } else {
-                            debugmsg( "Mapbuffer terrain data is corrupt, expected string or array." );
-                        }
-                    } else {
-                        --remaining;
-                    }
-                    m->ter[i][j] = iid_ter;
-                    if( iid_furn ) {
-                        m->frn[i][j] = iid_furn;
-                    }
-                }
-            }
-            if( remaining ) {
-                debugmsg( "Mapbuffer terrain data is corrupt, tile data remaining." );
             }
         }
-    } else if( member_name == "radiation" ) {
+        return;
+    }
+
+    int remaining = 0;
+    int_id<ter_t> iid_ter;
+    int_id<furn_t> iid_furn;
+    for( int j = 0; j < SEEY; j++ ) {
+        // NOLINTNEXTLINE(modernize-loop-convert)
+        for( int i = 0; i < SEEX; i++ ) {
+            if( !remaining ) {
+                JsonValue terrain_entry = terrain_json.next_value();
+                auto migrate_terstr = [&]( ter_str_id terstr ) {
+                    if( auto it = ccb::internal::savegame_split::ter_migrations().find( terstr );
+                        it != ccb::internal::savegame_split::ter_migrations().end() ) {
+                        terstr = it->second.first;
+                        iid_furn = it->second.second.id();
+                    } else {
+                        iid_furn = furn_str_id::NULL_ID().id();
+                    }
+                    if( terstr.is_valid() ) {
+                        iid_ter = terstr.id();
+                    } else {
+                        debugmsg( "invalid ter_str_id '%s'", terstr.c_str() );
+                        iid_ter = ter_t_dirt;
+                    }
+                };
+                if( terrain_entry.test_string() ) {
+                    migrate_terstr( ter_str_id( terrain_entry.get_string() ) );
+                } else if( terrain_entry.test_array() ) {
+                    JsonArray terrain_rle = terrain_entry;
+                    migrate_terstr( ter_str_id( terrain_rle.next_string() ) );
+                    remaining = terrain_rle.next_int() - 1;
+                    if( terrain_rle.size() > 2 ) {
+                        terrain_rle.throw_error( "Too many values for terrain RLE" );
+                    }
+                } else {
+                    debugmsg( "Mapbuffer terrain data is corrupt, expected string or array." );
+                }
+            } else {
+                --remaining;
+            }
+            m.ter[i][j] = iid_ter;
+            if( iid_furn ) {
+                m.frn[i][j] = iid_furn;
+            }
+        }
+    }
+    if( remaining ) {
+        debugmsg( "Mapbuffer terrain data is corrupt, tile data remaining." );
+    }
+}
+
+void load_submap_surface_layers(
+    const JsonValue &jv, const std::string &member_name, submap &sm, maptile_soa &m,
+    std::map<point_sm_ms, terrain_growth_state> &terrain_growth,
+    std::map<point_sm_ms, int> &finite_liquids )
+{
+    if( member_name == "radiation" ) {
         int rad_cell = 0;
         JsonArray radiation_rle = jv;
         while( radiation_rle.has_more() ) {
@@ -419,7 +394,7 @@ void submap::load( const JsonValue &jv, const std::string &member_name, int vers
             int rad_num = radiation_rle.next_int();
             for( int i = 0; i < rad_num; ++i ) {
                 if( rad_cell < SEEX * SEEY ) {
-                    set_radiation( { rad_cell % SEEX, rad_cell / SEEX }, rad_strength );
+                    sm.set_radiation( { rad_cell % SEEX, rad_cell / SEEX }, rad_strength );
                     rad_cell++;
                 }
             }
@@ -446,7 +421,6 @@ void submap::load( const JsonValue &jv, const std::string &member_name, int vers
             }
         }
     } else if( member_name == "furniture" ) {
-        int_id<ter_t> iid_ter;
         int_id<furn_t> iid_furn;
         JsonArray furniture_json = jv;
         for( JsonArray furniture_entry : furniture_json ) {
@@ -457,7 +431,7 @@ void submap::load( const JsonValue &jv, const std::string &member_name, int vers
                 it != ccb::internal::savegame_split::furn_migrations().end() ) {
                 furnstr = it->second.second;
                 if( it->second.first != ter_str_id::NULL_ID() ) {
-                    m->ter[i][j] = it->second.first.id();
+                    m.ter[i][j] = it->second.first.id();
                 }
             }
             if( furnstr.is_valid() ) {
@@ -466,81 +440,87 @@ void submap::load( const JsonValue &jv, const std::string &member_name, int vers
                 debugmsg( "invalid furn_str_id '%s'", furnstr.c_str() );
                 iid_furn = furn_str_id::NULL_ID().id();
             }
-            m->frn[i][j] = iid_furn;
+            m.frn[i][j] = iid_furn;
             if( furniture_entry.size() > 3 ) {
                 furniture_entry.throw_error( "Too many values for furniture entry." );
             }
         }
-    } else if( member_name == "items" ) {
-        JsonArray items_json = jv;
-        while( items_json.has_more() ) {
-            int i = items_json.next_int();
-            int j = items_json.next_int();
-            const point_sm_ms p( i, j );
+    }
+}
 
-            if( !items_json.next_value().read( m->itm[p.x()][p.y()], false ) ) {
-                debugmsg( "Items array is corrupt in submap at: %s, skipping", p.to_string() );
-            }
-            const ter_t &terrain = m->ter[p.x()][p.y()].obj();
-            if( terrain.liquid_source_count != std::make_pair( 0, 0 ) &&
-                !terrain.dries_to.is_empty() && !terrain.dries_to.is_null() ) {
-                // Older finite-water saves stored the terrain's water as an
-                // ordinary ground item.  Absorb it into hidden map state while
-                // loading so it no longer draws an item sprite on the surface.
-                int legacy_charges = 0;
-                for( auto it = m->itm[p.x()][p.y()].begin(); it != m->itm[p.x()][p.y()].end(); ) {
-                    if( it->typeId() == terrain.liquid_source_item_id ) {
-                        legacy_charges += std::max( 0, it->charges );
-                        it = m->itm[p.x()][p.y()].erase( it );
-                    } else {
-                        ++it;
-                    }
-                }
-                if( !has_finite_liquid( p ) ) {
-                    const int stored = legacy_charges > 0 ? legacy_charges :
-                                       terrain.liquid_source_count.second;
-                    set_finite_liquid( p, std::min( stored, terrain.liquid_source_count.second ) );
-                }
-            }
-            // Merge stackable items that older saves stored as separate
-            // entries, so a stackable field change is reflected after load.
-            auto &items_here = m->itm[p.x()][p.y()];
-            for( auto outer = items_here.begin(); outer != items_here.end(); ++outer ) {
-                if( !ccb::domains::items::is_stackable( *(outer) ) ) {
-                    continue;
-                }
-                auto inner = outer;
-                ++inner;
-                while( inner != items_here.end() ) {
-                    if( ccb::domains::items::merge_charges( *(outer),  *inner ) ) {
-                        inner = items_here.erase( inner );
-                    } else {
-                        ++inner;
-                    }
+void load_submap_items( const JsonValue &jv, submap &sm, maptile_soa &m )
+{
+    JsonArray items_json = jv;
+    while( items_json.has_more() ) {
+        int i = items_json.next_int();
+        int j = items_json.next_int();
+        const point_sm_ms p( i, j );
+
+        if( !items_json.next_value().read( m.itm[p.x()][p.y()], false ) ) {
+            debugmsg( "Items array is corrupt in submap at: %s, skipping", p.to_string() );
+        }
+        const ter_t &terrain = m.ter[p.x()][p.y()].obj();
+        if( terrain.liquid_source_count != std::make_pair( 0, 0 ) &&
+            !terrain.dries_to.is_empty() && !terrain.dries_to.is_null() ) {
+            // Older finite-water saves stored the terrain's water as an
+            // ordinary ground item.  Absorb it into hidden map state while
+            // loading so it no longer draws an item sprite on the surface.
+            int legacy_charges = 0;
+            for( auto it = m.itm[p.x()][p.y()].begin(); it != m.itm[p.x()][p.y()].end(); ) {
+                if( it->typeId() == terrain.liquid_source_item_id ) {
+                    legacy_charges += std::max( 0, it->charges );
+                    it = m.itm[p.x()][p.y()].erase( it );
+                } else {
+                    ++it;
                 }
             }
-            // some portion could've been read even if error occurred
-            for( item &it : m->itm[p.x()][p.y()] ) {
-                if( it.is_emissive() ) {
-                    update_lum_add( p, it );
-                }
-                active_items.add( it, p );
+            if( !sm.has_finite_liquid( p ) ) {
+                const int stored = legacy_charges > 0 ? legacy_charges :
+                                   terrain.liquid_source_count.second;
+                sm.set_finite_liquid( p, std::min( stored, terrain.liquid_source_count.second ) );
             }
         }
-    } else if( member_name == "traps" ) {
+        // Merge stackable items that older saves stored as separate entries.
+        auto &items_here = m.itm[p.x()][p.y()];
+        for( auto outer = items_here.begin(); outer != items_here.end(); ++outer ) {
+            if( !ccb::domains::items::is_stackable( *( outer ) ) ) {
+                continue;
+            }
+            auto inner = outer;
+            ++inner;
+            while( inner != items_here.end() ) {
+                if( ccb::domains::items::merge_charges( *( outer ), *inner ) ) {
+                    inner = items_here.erase( inner );
+                } else {
+                    ++inner;
+                }
+            }
+        }
+        for( item &it : m.itm[p.x()][p.y()] ) {
+            if( it.is_emissive() ) {
+                sm.update_lum_add( p, it );
+            }
+            sm.active_items.add( it, p );
+        }
+    }
+}
+
+void load_submap_traps_and_fields(
+    const JsonValue &jv, const std::string &member_name, int version, submap &sm, maptile_soa &m )
+{
+    if( member_name == "traps" ) {
         JsonArray traps_json = jv;
         for( JsonArray trap_entry : traps_json ) {
             int i = trap_entry.next_int();
             int j = trap_entry.next_int();
             const point_sm_ms p( i, j );
-            // TODO: jsin should support returning an id like jsin.get_id<trap>()
             const trap_str_id trid( trap_entry.next_string() );
-            m->trp[p.x()][p.y()] = trid.id();
+            m.trp[p.x()][p.y()] = trid.id();
             if( trap_entry.has_more() ) {
                 std::optional<std::string> trap_item_type = std::nullopt;
                 trap_entry.read_next( trap_item_type );
                 if( trap_item_type.has_value() ) {
-                    const_cast<trap &>( m->trp[p.x()][p.y()].obj() ).set_trap_data( itype_id(
+                    const_cast<trap &>( m.trp[p.x()][p.y()].obj() ).set_trap_data( itype_id(
                                 trap_item_type.value() ) );
                 }
             }
@@ -551,7 +531,6 @@ void submap::load( const JsonValue &jv, const std::string &member_name, int vers
     } else if( member_name == "fields" ) {
         JsonArray fields_json = jv;
         while( fields_json.has_more() ) {
-            // Coordinates loop
             int i = fields_json.next_int();
             int j = fields_json.next_int();
             JsonArray field_json = fields_json.next_array();
@@ -573,19 +552,25 @@ void submap::load( const JsonValue &jv, const std::string &member_name, int vers
                     if( !ft.is_valid() ) {
                         debugmsg( "invalid field_type_str_id '%s'", ft.c_str() );
                     } else if( ft != field_type_str_id::NULL_ID() &&
-                               m->fld[i][j].add_field( ft.id(), intensity, time_duration::from_turns( age ), source ) ) {
-                        field_count++;
+                               m.fld[i][j].add_field( ft.id(), intensity, time_duration::from_turns( age ), source ) ) {
+                        sm.field_count++;
                     }
                 }
             }
         }
-    } else if( member_name == "graffiti" ) {
+    }
+}
+
+void load_submap_cosmetics_and_spawns(
+    const JsonValue &jv, const std::string &member_name, submap &sm,
+    std::map<point_sm_ms, ter_id> &original_terrain )
+{
+    if( member_name == "graffiti" ) {
         JsonArray graffiti_json = jv;
         for( JsonArray graffiti_entry : graffiti_json ) {
             int i = graffiti_entry.next_int();
             int j = graffiti_entry.next_int();
-            const point_sm_ms p( i, j );
-            set_graffiti( p, graffiti_entry.next_string() );
+            sm.set_graffiti( point_sm_ms( i, j ), graffiti_entry.next_string() );
             if( graffiti_entry.size() > 3 ) {
                 graffiti_entry.throw_error( "Too many values for graffiti" );
             }
@@ -593,24 +578,19 @@ void submap::load( const JsonValue &jv, const std::string &member_name, int vers
     } else if( member_name == "cosmetics" ) {
         JsonArray cosmetics_json = jv;
         std::map<std::string, std::string> tcosmetics;
-
         for( JsonArray cosmetic_entry : cosmetics_json ) {
             int i = cosmetic_entry.next_int();
             int j = cosmetic_entry.next_int();
             const point_sm_ms p( i, j );
-            std::string type;
-            std::string str;
             JsonValue cosmetic_value = cosmetic_entry.next_value();
-            // Try to read as current format
             if( cosmetic_value.test_string() ) {
-                type = cosmetic_value.get_string();
-                str = cosmetic_entry.next_string();
-                insert_cosmetic( p, type, str );
+                std::string type = cosmetic_value.get_string();
+                std::string str = cosmetic_entry.next_string();
+                sm.insert_cosmetic( p, type, str );
             } else {
-                // Otherwise read as most recent old format
                 cosmetic_value.read( tcosmetics );
                 for( auto &cosm : tcosmetics ) {
-                    insert_cosmetic( p, cosm.first, cosm.second );
+                    sm.insert_cosmetic( p, cosm.first, cosm.second );
                 }
                 tcosmetics.clear();
             }
@@ -633,7 +613,6 @@ void submap::load( const JsonValue &jv, const std::string &member_name, int vers
     } else if( member_name == "spawns" ) {
         JsonArray spawns_json = jv;
         for( JsonArray spawn_entry : spawns_json ) {
-            // TODO: json should know how to read an string_id
             const mtype_id type = mtype_id( spawn_entry.next_string() );
             int count = spawn_entry.next_int();
             int i = spawn_entry.next_int();
@@ -647,16 +626,22 @@ void submap::load( const JsonValue &jv, const std::string &member_name, int vers
             if( spawn_entry.has_more() ) {
                 spawn_entry.throw_error( "Too many values for spawn" );
             }
-            spawn_point tmp( type, count, p, faction_id, mission_id, friendly, name );
-            spawns.push_back( tmp );
+            sm.spawns.emplace_back( type, count, p, faction_id, mission_id, friendly, name );
         }
-    } else if( member_name == "vehicles" ) {
+    }
+}
+
+void load_submap_structures(
+    const JsonValue &jv, const std::string &member_name, submap &sm,
+    std::map<point_sm_ms, computer> &computers )
+{
+    if( member_name == "vehicles" ) {
         JsonArray vehicles_json = jv;
         for( JsonValue vehicle_json : vehicles_json ) {
             try {
                 std::unique_ptr<vehicle> veh = std::make_unique<vehicle>( vproto_id() );
                 veh->deserialize( vehicle_json );
-                vehicles.emplace_back( std::move( veh ) );
+                sm.vehicles.emplace_back( std::move( veh ) );
             } catch( const JsonError &err ) {
                 debugmsg( err.what() );
             }
@@ -672,7 +657,6 @@ void submap::load( const JsonValue &jv, const std::string &member_name, int vers
             pc.counter = partial_constructions_json.next_int();
             JsonValue construction_id_value = partial_constructions_json.next_value();
             if( construction_id_value.test_int() ) {
-                // Oops, int id incorrectly saved by legacy code, just load it and hope for the best
                 pc.id = construction_id( construction_id_value.get_int() );
             } else {
                 pc.id = construction_str_id( construction_id_value.get_string() ).id();
@@ -683,7 +667,6 @@ void submap::load( const JsonValue &jv, const std::string &member_name, int vers
                 tmp.deserialize( component_json );
                 pc.components.push_back( tmp );
             }
-            // Older saves have the next site's x coordinate here, not metadata.
             if( partial_constructions_json.has_more() && partial_constructions_json.test_object() ) {
                 partial_constructions_json.next_object().read( "uid", pc.uid );
             }
@@ -692,7 +675,7 @@ void submap::load( const JsonValue &jv, const std::string &member_name, int vers
             } else {
                 g->observe_construction_uid( pc.uid );
             }
-            partial_constructions[pt] = pc;
+            sm.partial_constructions[pt] = pc;
         }
     } else if( member_name == "computers" ) {
         if( jv.test_array() ) {
@@ -706,7 +689,55 @@ void submap::load( const JsonValue &jv, const std::string &member_name, int vers
             }
         }
     } else if( member_name == "camp" ) {
-        camp = std::make_unique<basecamp>();
-        camp->deserialize( jv );
+        sm.camp = std::make_unique<basecamp>();
+        sm.camp->deserialize( jv );
+    }
+}
+
+} // namespace
+
+void submap::store( JsonOut &jsout ) const
+{
+    jsout.member( "turn_last_touched", last_touched );
+    jsout.member( "temperature", temperature_mod );
+
+    // Terrain is saved using a simple RLE scheme.  Legacy saves don't have
+    // this feature but the algorithm is backward compatible.
+    jsout.member( "terrain" );
+    jsout.start_array();
+    if( is_uniform() ) {
+        _write_rle_terrain( jsout, uniform_ter.id().str(), SEEX * SEEY );
+        jsout.end_array();
+        return;
+    }
+    store_submap_terrain_and_rad( jsout, *this, *m, terrain_growth, finite_liquids );
+    store_submap_tile_contents( jsout, *this, *m );
+    store_submap_metadata( jsout, *this, original_terrain, computers );
+}
+
+void submap::load( const JsonValue &jv, const std::string &member_name, int version )
+{
+    if( member_name == "terrain" || member_name == "furniture" ) {
+        geometry_version_.changed();
+    }
+    ensure_nonuniform();
+    if( member_name == "turn_last_touched" ) {
+        last_touched = time_point( jv.get_int() );
+    } else if( member_name == "temperature" ) {
+        temperature_mod = jv.get_int();
+    } else if( member_name == "terrain" ) {
+        load_submap_terrain( jv, version < 22, *m );
+    } else if( member_name == "radiation" || member_name == "terrain_growth" ||
+               member_name == "finite_liquids" || member_name == "furniture" ) {
+        load_submap_surface_layers( jv, member_name, *this, *m, terrain_growth, finite_liquids );
+    } else if( member_name == "items" ) {
+        load_submap_items( jv, *this, *m );
+    } else if( member_name == "traps" || member_name == "fields" ) {
+        load_submap_traps_and_fields( jv, member_name, version, *this, *m );
+    } else if( member_name == "graffiti" || member_name == "cosmetics" ||
+               member_name == "phase_reverts" || member_name == "spawns" ) {
+        load_submap_cosmetics_and_spawns( jv, member_name, *this, original_terrain );
+    } else {
+        load_submap_structures( jv, member_name, *this, computers );
     }
 }

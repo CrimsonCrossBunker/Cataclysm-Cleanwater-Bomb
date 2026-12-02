@@ -90,6 +90,85 @@ const widget_id &widget::getId() const
     return id;
 }
 
+namespace
+{
+
+void load_widget_bodyparts( const JsonObject &jo, const widget_id &id, std::set<bodypart_id> &bps )
+{
+    if( jo.has_string( "copy-from" ) && !jo.has_string( "bodypart" ) &&
+        !jo.has_array( "bodyparts" ) ) {
+        const widget_id parent_id( jo.get_string( "copy-from" ) );
+        if( parent_id != id ) {
+            const auto parent_it = deferred_widget_bps.find( parent_id );
+            if( parent_it != deferred_widget_bps.end() ) {
+                deferred_widget_bps[id] = parent_it->second;
+            } else {
+                deferred_widget_bps.erase( id );
+            }
+        }
+    } else if( !jo.has_string( "copy-from" ) && !jo.has_string( "bodypart" ) &&
+               !jo.has_array( "bodyparts" ) ) {
+        deferred_widget_bps.erase( id );
+    }
+
+    if( jo.has_string( "bodypart" ) ) {
+        bps.clear();
+        const bodypart_str_id bp_str( jo.get_string( "bodypart" ) );
+        if( bp_str.is_valid() ) {
+            deferred_widget_bps.erase( id );
+            bps.emplace( bp_str.id() );
+        } else {
+            deferred_widget_bps[id] = { bp_str };
+        }
+    }
+
+    if( jo.has_array( "bodyparts" ) ) {
+        bps.clear();
+        std::vector<bodypart_str_id> raw_bps;
+        bool all_valid = true;
+        for( const JsonValue val : jo.get_array( "bodyparts" ) ) {
+            if( !val.test_string() ) {
+                jo.throw_error_at( "bodyparts", "Invalid string value in bodyparts array" );
+                continue;
+            }
+            const bodypart_str_id bp_str( val.get_string() );
+            all_valid = all_valid && bp_str.is_valid();
+            raw_bps.push_back( bp_str );
+        }
+        if( all_valid ) {
+            deferred_widget_bps.erase( id );
+            for( const bodypart_str_id &bp_str : raw_bps ) {
+                bps.emplace( bp_str.id() );
+            }
+        } else {
+            deferred_widget_bps[id] = std::move( raw_bps );
+        }
+    }
+}
+
+void load_widget_colors( const JsonObject &jo, std::vector<nc_color> &colors,
+                         std::vector<int> &breaks )
+{
+    if( !jo.has_array( "colors" ) ) {
+        return;
+    }
+    colors.clear();
+    breaks.clear();
+    for( const std::string color_name : jo.get_array( "colors" ) ) {
+        colors.emplace_back( get_all_colors().name_to_color( color_name ) );
+    }
+    if( jo.has_array( "breaks" ) ) {
+        for( const int value : jo.get_array( "breaks" ) ) {
+            breaks.emplace_back( value );
+        }
+        if( breaks.size() != colors.size() - 1 ) {
+            debugmsg( "Widget property 'breaks' must have one element less than 'colors'" );
+        }
+    }
+}
+
+} // namespace
+
 void widget::load( const JsonObject &jo, const std::string_view source )
 {
     optional( jo, was_loaded, "width", _width, 0 );
@@ -140,71 +219,8 @@ void widget::load( const JsonObject &jo, const std::string_view source )
         platform_custom_range = {};
     }
 
-    if( jo.has_string( "copy-from" ) && !jo.has_string( "bodypart" ) &&
-        !jo.has_array( "bodyparts" ) ) {
-        const widget_id parent_id( jo.get_string( "copy-from" ) );
-        if( parent_id != id ) {
-            const auto parent_it = deferred_widget_bps.find( parent_id );
-            if( parent_it != deferred_widget_bps.end() ) {
-                deferred_widget_bps[id] = parent_it->second;
-            } else {
-                deferred_widget_bps.erase( id );
-            }
-        }
-    } else if( !jo.has_string( "copy-from" ) && !jo.has_string( "bodypart" ) &&
-               !jo.has_array( "bodyparts" ) ) {
-        deferred_widget_bps.erase( id );
-    }
-
-    if( jo.has_string( "bodypart" ) ) {
-        _bps.clear();
-        const bodypart_str_id bp_str( jo.get_string( "bodypart" ) );
-        if( bp_str.is_valid() ) {
-            deferred_widget_bps.erase( id );
-            _bps.emplace( bp_str.id() );
-        } else {
-            deferred_widget_bps[id] = { bp_str };
-        }
-    }
-
-    if( jo.has_array( "bodyparts" ) ) {
-        _bps.clear();
-        std::vector<bodypart_str_id> raw_bps;
-        bool all_valid = true;
-        for( const JsonValue val : jo.get_array( "bodyparts" ) ) {
-            if( !val.test_string() ) {
-                jo.throw_error_at( "bodyparts", "Invalid string value in bodyparts array" );
-                continue;
-            }
-            const bodypart_str_id bp_str( val.get_string() );
-            all_valid = all_valid && bp_str.is_valid();
-            raw_bps.push_back( bp_str );
-        }
-        if( all_valid ) {
-            deferred_widget_bps.erase( id );
-            for( const bodypart_str_id &bp_str : raw_bps ) {
-                _bps.emplace( bp_str.id() );
-            }
-        } else {
-            deferred_widget_bps[id] = std::move( raw_bps );
-        }
-    }
-
-    if( jo.has_array( "colors" ) ) {
-        _colors.clear();
-        _breaks.clear();
-        for( const std::string color_name : jo.get_array( "colors" ) ) {
-            _colors.emplace_back( get_all_colors().name_to_color( color_name ) );
-        }
-        if( jo.has_array( "breaks" ) ) {
-            for( const int value : jo.get_array( "breaks" ) ) {
-                _breaks.emplace_back( value );
-            }
-            if( _breaks.size() != _colors.size() - 1 ) {
-                debugmsg( "Widget property 'breaks' must have one element less than 'colors'" );
-            }
-        }
-    }
+    load_widget_bodyparts( jo, id, _bps );
+    load_widget_colors( jo, _colors, _breaks );
 
     if( jo.has_array( "clauses" ) ) {
         _clauses.clear();

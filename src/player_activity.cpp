@@ -258,6 +258,192 @@ void player_activity::start_or_resume( Character &who, bool resuming )
     }
 }
 
+namespace
+{
+
+void handle_activity_auto_consume( player_activity &act, Character &you )
+{
+    if( calendar::once_every( 30_minutes ) ) {
+        act.no_food_nearby_for_auto_consume = false;
+        act.no_drink_nearby_for_auto_consume = false;
+    }
+    // Only do once every two minutes to loosely simulate consume times,
+    // the exact amount of time is added correctly below, here we just want to prevent eating something every second
+    if( calendar::once_every( 2_minutes ) && act && you.capabilities().requires_prompts ) {
+        if( act.id()->valid_auto_needs() && !you.has_effect( effect_nausea ) ) {
+            if( you.metabolism().stomach.contains() <= you.metabolism().stomach.capacity( you ) / 4 &&
+                you.get_kcal_percent() < 0.95f && !act.no_food_nearby_for_auto_consume ) {
+                int consume_moves = get_auto_consume_moves( you, true );
+                act.moves_left += consume_moves;
+                act.moves_total += consume_moves;
+                if( consume_moves == 0 ) {
+                    act.no_food_nearby_for_auto_consume = true;
+                }
+            }
+            if( you.get_thirst() > 130 && !act.no_drink_nearby_for_auto_consume ) {
+                int consume_moves = get_auto_consume_moves( you, false );
+                act.moves_left += consume_moves;
+                act.moves_total += consume_moves;
+                if( consume_moves == 0 ) {
+                    act.no_drink_nearby_for_auto_consume = true;
+                }
+            }
+        }
+    }
+}
+
+void advance_activity_moves( player_activity &act, Character &you )
+{
+    const float activity_mult = ccb::domains::character::exertion_adjusted_move_multiplier( you,
+                                act.exertion_level() );
+    if( act.id()->based_on() == based_on_type::TIME ) {
+        // NPCs that re-enter the reality bubble may have a large backlog of moves.
+        // Allow them to fast-forward time-based activities proportionally.
+        const int base_progress = 100;
+        // A remote player's NPC body follows the same clock as the avatar.
+        const bool npc_catchup = you.capabilities().is_ai_controlled();
+        const int npc_bonus = npc_catchup ? std::max( 0, you.get_moves() - base_progress ) : 0;
+        const int progress = base_progress + npc_bonus;
+        if( act.moves_left >= progress ) {
+            act.moves_left -= progress * activity_mult;
+            if( npc_catchup ) {
+                you.mod_moves( -progress );
+            } else {
+                you.set_moves( 0 );
+            }
+        } else {
+            you.mod_moves( -you.get_moves() * act.moves_left / progress );
+            act.moves_left = 0;
+        }
+    } else if( act.id()->based_on() == based_on_type::SPEED ) {
+        if( you.get_moves() <= act.moves_left ) {
+            act.moves_left -= you.get_moves() * activity_mult;
+            you.set_moves( 0 );
+        } else {
+            you.mod_moves( -act.moves_left );
+            act.moves_left = 0;
+        }
+    }
+}
+
+bool handle_low_stamina_interruption( player_activity &act, Character &you,
+                                      const character_action_guard &character_reference,
+                                      int previous_stamina, bool travel_activity,
+                                      bool &ignoreQuery )
+{
+    // Activities should never excessively drain stamina.
+    // adjusted stamina because
+    // autotravel doesn't reduce stamina after do_turn()
+    // it just sets a destination, clears the activity, then moves afterwards
+    // so set stamina -1 if that is the case
+    // to simulate that the next step will surely use up some stamina anyway
+    // this is to ensure that resting will occur when traveling overburdened
+    const int adjusted_stamina = travel_activity ? you.get_stamina() - 1 : you.get_stamina();
+    activity_id act_id = act.actor ? act.actor->get_type() : act.id();
+    bool excluded = act_id == ACT_WORKOUT_HARD ||
+                    act_id == ACT_WORKOUT_ACTIVE ||
+                    act_id == ACT_WORKOUT_MODERATE ||
+                    act_id == ACT_WORKOUT_LIGHT;
+    if( excluded || adjusted_stamina >= previous_stamina ||
+        you.get_stamina() >= you.get_stamina_max() / 3 ) {
+        return false;
+    }
+
+    const std::uint64_t stamina_identity = act.identity_generation();
+    if( one_in( 50 ) ) {
+        you.add_msg_if_player( _( "You pause for a moment to catch your breath." ) );
+    }
+
+    act.auto_resume = true;
+    if( you.capabilities().requires_prompts && !ignoreQuery ) {
+        ccb::sim::prompts::PromptMenuConfig cfg;
+        cfg.title = _( "You struggle to continue.  Keep trying?" );
+        cfg.text = _( "You struggle to continue.  Keep trying?" );
+        const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
+            { 1, "continue", _( "Continue after a break." ), true, 'c', {}, {} },
+            { 2, "maybe_later", _( "Maybe later." ), true, 'm', {}, {} },
+            { 3, "finish_it", _( "Finish it." ), true, 'f', {}, {} },
+        };
+        const int tired_choice = ccb::sim::prompts::choose_item_menu(
+                                     "player_activity::stamina_check", cfg, options );
+        switch( tired_choice ) {
+            case ccb::sim::prompts::PROMPT_CANCEL:
+            case 2:
+                act.auto_resume = false;
+                if( travel_activity ) {
+                    ccb::domains::character::abort_automove( you );
+                }
+                you.cancel_activity();
+                break;
+            case 3:
+                ignoreQuery = true;
+                break;
+            default:
+                act.canceled( you );
+                break;
+        }
+    }
+    if( !character_reference || act.identity_generation() != stamina_identity ) {
+        return true;
+    }
+    if( !ignoreQuery && act.auto_resume ) {
+        you.assign_activity( wait_stamina_activity_actor( you.get_stamina_max() ) );
+        if( !character_reference ) {
+            return true;
+        }
+    }
+    activity_helpers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( you );
+    return true;
+}
+
+bool finish_completed_activity( player_activity &act, Character &you,
+                                const character_action_guard &character_reference )
+{
+    if( !( act && act.moves_left <= 0 && ( !act.actor || act.actor->ready_to_finish() ) ) ) {
+        return false;
+    }
+    // Note: For some activities "finish" is a misnomer; that's why we explicitly check if the
+    // type is ACT_NULL below.
+    const std::uint64_t completion_identity = act.identity_generation();
+    if( act.id()->has_lua_completion_handler() ) {
+        cata::lua_platform::invoke_activity_type_handler(
+            act.id().str(), "completion", act, you );
+    }
+    if( !character_reference ||
+        ( act && act.identity_generation() != completion_identity ) ) {
+        return true;
+    }
+    // A Lua completion policy may cancel the activity or extend it by
+    // restoring moves_left.  Only finish the native activity if it still
+    // exists and remains complete after the callback.
+    if( act && act.moves_left <= 0 ) {
+        add_msg_debug( debugmode::DF_ACTIVITY,
+                       "Setting activity %s to null for %s, no moves left.",
+                       act.id().c_str(), you.identity().name );
+        const std::uint64_t finished_identity = act.identity_generation();
+        if( !client_firearm_view( you, act.id() ) ) {
+            get_event_bus().send<event_type::character_finished_activity>( you.getID(), act.id(), false );
+        }
+        if( !character_reference ||
+            ( act && act.identity_generation() != finished_identity ) ) {
+            return true;
+        }
+        g->wait_popup_reset();
+        if( act && act.actor ) {
+            act.actor->finish( act, you );
+        } else if( act ) {
+            act.set_to_null();
+        }
+        if( !character_reference ||
+            ( act && act.identity_generation() != finished_identity ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
 void player_activity::do_turn( Character &you )
 {
     if( execution_ == activity_execution::presentation ) {
@@ -279,7 +465,7 @@ void player_activity::do_turn( Character &you )
         // calling Character::assign_activity. Keep their continuation owned.
         if( authoritative && character_reference ) {
             you.mind().activity.set_execution( you.mind().activity ? activity_execution::authoritative :
-                                        activity_execution::local );
+                                               activity_execution::local );
         }
     } );
     // Specifically call the do turn function for the cancellation activity early
@@ -298,64 +484,11 @@ void player_activity::do_turn( Character &you )
     if( *this && type->will_refuel_fires() && have_fire ) {
         have_fire = try_fuel_fire( you );
     }
-    if( calendar::once_every( 30_minutes ) ) {
-        no_food_nearby_for_auto_consume = false;
-        no_drink_nearby_for_auto_consume = false;
-    }
-    // Only do once every two minutes to loosely simulate consume times,
-    // the exact amount of time is added correctly below, here we just want to prevent eating something every second
-    if( calendar::once_every( 2_minutes ) && *this && you.capabilities().requires_prompts ) {
-        if( type->valid_auto_needs() && !you.has_effect( effect_nausea ) ) {
-            if( you.metabolism().stomach.contains() <= you.metabolism().stomach.capacity( you ) / 4 && you.get_kcal_percent() < 0.95f &&
-                !no_food_nearby_for_auto_consume ) {
-                int consume_moves = get_auto_consume_moves( you, true );
-                moves_left += consume_moves;
-                moves_total += consume_moves;
-                if( consume_moves == 0 ) {
-                    no_food_nearby_for_auto_consume = true;
-                }
-            }
-            if( you.get_thirst() > 130 && !no_drink_nearby_for_auto_consume ) {
-                int consume_moves = get_auto_consume_moves( you, false );
-                moves_left += consume_moves;
-                moves_total += consume_moves;
-                if( consume_moves == 0 ) {
-                    no_drink_nearby_for_auto_consume = true;
-                }
-            }
-        }
-    }
-    const float activity_mult = ccb::domains::character::exertion_adjusted_move_multiplier( you,  exertion_level() );
-    if( type->based_on() == based_on_type::TIME ) {
-        // NPCs that re-enter the reality bubble may have a large backlog of moves.
-        // Allow them to fast-forward time-based activities proportionally.
-        const int base_progress = 100;
-        // A remote player's NPC body follows the same clock as the avatar.
-        const bool npc_catchup = you.capabilities().is_ai_controlled();
-        const int npc_bonus = npc_catchup ? std::max( 0, you.get_moves() - base_progress ) : 0;
-        const int progress = base_progress + npc_bonus;
-        if( moves_left >= progress ) {
-            moves_left -= progress * activity_mult;
-            if( npc_catchup ) {
-                you.mod_moves( -progress );
-            } else {
-                you.set_moves( 0 );
-            }
-        } else {
-            you.mod_moves( -you.get_moves() * moves_left / progress );
-            moves_left = 0;
-        }
-    } else if( type->based_on() == based_on_type::SPEED ) {
-        if( you.get_moves() <= moves_left ) {
-            moves_left -= you.get_moves() * activity_mult;
-            you.set_moves( 0 );
-        } else {
-            you.mod_moves( -moves_left );
-            moves_left = 0;
-        }
-    }
+    handle_activity_auto_consume( *this, you );
+    advance_activity_moves( *this, you );
     int previous_stamina = you.get_stamina();
-    if( !you.capabilities().requires_prompts && ccb::domains::character::check_outbounds_activity( you,  *this ) ) {
+    if( !you.capabilities().requires_prompts &&
+        ccb::domains::character::check_outbounds_activity( you, *this ) ) {
         // npc might be operating at the edge of the reality bubble.
         // or just now reloaded back into it, and their activity target might
         // be still unloaded, can cause infinite loops.
@@ -364,7 +497,7 @@ void player_activity::do_turn( Character &you )
         return;
     }
     const bool travel_activity = id() == ACT_TRAVELLING;
-    ccb::domains::character::set_activity_level( you,  exertion_level() );
+    ccb::domains::character::set_activity_level( you, exertion_level() );
 
     const std::uint64_t dispatched_identity = identity_generation();
     if( type->has_lua_turn_handler() ) {
@@ -395,110 +528,16 @@ void player_activity::do_turn( Character &you )
         }
     }
 
-    // Activities should never excessively drain stamina.
-    // adjusted stamina because
-    // autotravel doesn't reduce stamina after do_turn()
-    // it just sets a destination, clears the activity, then moves afterwards
-    // so set stamina -1 if that is the case
-    // to simulate that the next step will surely use up some stamina anyway
-    // this is to ensure that resting will occur when traveling overburdened
-    const int adjusted_stamina = travel_activity ? you.get_stamina() - 1 : you.get_stamina();
-    activity_id act_id = actor ? actor->get_type() : type;
-    bool excluded = act_id == ACT_WORKOUT_HARD ||
-                    act_id == ACT_WORKOUT_ACTIVE ||
-                    act_id == ACT_WORKOUT_MODERATE ||
-                    act_id == ACT_WORKOUT_LIGHT;
-    if( !excluded && adjusted_stamina < previous_stamina &&
-        you.get_stamina() < you.get_stamina_max() / 3 ) {
-        const std::uint64_t stamina_identity = identity_generation();
-        if( one_in( 50 ) ) {
-            you.add_msg_if_player( _( "You pause for a moment to catch your breath." ) );
-        }
-
-        auto_resume = true;
-        if( you.capabilities().requires_prompts && !ignoreQuery ) {
-            ccb::sim::prompts::PromptMenuConfig cfg;
-            cfg.title = _( "You struggle to continue.  Keep trying?" );
-            cfg.text = _( "You struggle to continue.  Keep trying?" );
-            const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-                { 1, "continue", _( "Continue after a break." ), true, 'c', {}, {} },
-                { 2, "maybe_later", _( "Maybe later." ), true, 'm', {}, {} },
-                { 3, "finish_it", _( "Finish it." ), true, 'f', {}, {} },
-            };
-            const int tired_choice = ccb::sim::prompts::choose_item_menu(
-                                         "player_activity::stamina_check", cfg, options );
-            switch( tired_choice ) {
-                case ccb::sim::prompts::PROMPT_CANCEL:
-                case 2:
-                    auto_resume = false;
-                    if( travel_activity ) {
-                        ccb::domains::character::abort_automove( you );
-                    }
-                    you.cancel_activity();
-                    break;
-                case 3:
-                    ignoreQuery = true;
-                    break;
-                default:
-                    canceled( you );
-                    break;
-            }
-        }
-        if( !character_reference || identity_generation() != stamina_identity ) {
-            return;
-        }
-        if( !ignoreQuery && auto_resume ) {
-            you.assign_activity( wait_stamina_activity_actor( you.get_stamina_max() ) );
-            if( !character_reference ) {
-                return;
-            }
-        }
-        activity_helpers::clean_may_activity_occupancy_items_var_if_is_avatar_and_no_activity_now( you );
+    if( handle_low_stamina_interruption( *this, you, character_reference, previous_stamina,
+                                         travel_activity, ignoreQuery ) ) {
         return;
     }
     if( *this && type->rooted() ) {
         ccb::domains::character::rooted( you );
         ccb::domains::character::pause( you );
     }
-
-    if( *this && moves_left <= 0 && ( !actor || actor->ready_to_finish() ) ) {
-        // Note: For some activities "finish" is a misnomer; that's why we explicitly check if the
-        // type is ACT_NULL below.
-        const std::uint64_t completion_identity = identity_generation();
-        if( type->has_lua_completion_handler() ) {
-            cata::lua_platform::invoke_activity_type_handler(
-                type.str(), "completion", *this, you );
-        }
-        if( !character_reference ||
-            ( *this && identity_generation() != completion_identity ) ) {
-            return;
-        }
-        // A Lua completion policy may cancel the activity or extend it by
-        // restoring moves_left.  Only finish the native activity if it still
-        // exists and remains complete after the callback.
-        if( *this && moves_left <= 0 ) {
-            add_msg_debug( debugmode::DF_ACTIVITY,
-                           "Setting activity %s to null for %s, no moves left.",
-                           type.c_str(), you.identity().name );
-            const std::uint64_t finished_identity = identity_generation();
-            if( !client_firearm_view( you, type ) ) {
-                get_event_bus().send<event_type::character_finished_activity>( you.getID(), type, false );
-            }
-            if( !character_reference ||
-                ( *this && identity_generation() != finished_identity ) ) {
-                return;
-            }
-            g->wait_popup_reset();
-            if( *this && actor ) {
-                actor->finish( *this, you );
-            } else if( *this ) {
-                set_to_null();
-            }
-            if( !character_reference ||
-                ( *this && identity_generation() != finished_identity ) ) {
-                return;
-            }
-        }
+    if( finish_completed_activity( *this, you, character_reference ) ) {
+        return;
     }
     if( !*this ) {
         // Make sure data of previous activity is cleared

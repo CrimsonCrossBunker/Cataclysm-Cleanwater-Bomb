@@ -127,6 +127,509 @@ static const json_character_flag json_flag_BIONIC_LIMB( "BIONIC_LIMB" );
 static const json_character_flag json_flag_BIONIC_TOGGLED( "BIONIC_TOGGLED" );
 static const json_character_flag json_flag_BIONIC_WEAPON( "BIONIC_WEAPON" );
 
+namespace
+{
+
+struct bionic_activation_ctx {
+    Character &who;
+    const character_action_guard &lifetime;
+    const safe_reference<Creature> &char_ref;
+    bionic_uid activation_uid;
+    units::energy activation_cost;
+    bool eff_only;
+    bool mounted;
+    bool *close_bionics_ui;
+    const bionic_activation_choices *choices;
+
+    void add_msg_activate( const bionic &bio ) const {
+        if( !eff_only ) {
+            who.add_msg_if_player( m_info, _( "You activate your %s." ), bio.info().name );
+        }
+    }
+    void refund_power() const {
+        if( !eff_only ) {
+            ccb::domains::character::mod_power_level( who, activation_cost );
+        }
+    }
+    bool finish_activation() const {
+        if( !lifetime || !char_ref ) {
+            return false;
+        }
+        const std::optional<bionic *> current_bionic = who.find_bionic_by_uid( activation_uid );
+        if( !current_bionic ) {
+            return false;
+        }
+        const bionic &current = **current_bionic;
+        const bool refresh_items = current.has_weapon() || !current.info().passive_pseudo_items.empty() ||
+                                   !current.info().toggled_pseudo_items.empty();
+        who.body_state().bio_flag_cache.clear();
+        who.calc_encumbrance();
+        if( refresh_items ) {
+            ccb::domains::character::invalidate_pseudo_items( who );
+            who.invalidate_crafting_inventory();
+        }
+        return true;
+    }
+};
+
+std::optional<bool> handle_bionic_preactivation( Character &ch, const character_action_guard &lifetime,
+        bionic &initial_bio, bool eff_only, bool *close_bionics_ui, const bionic_activation_choices *choices )
+{
+    if( !eff_only && ch.capabilities().requires_prompts ) {
+        if( const auto client = cata_mp::client_activate_bionic( initial_bio, choices ) ) {
+            if( *client && close_bionics_ui ) {
+                *close_bionics_ui = true;
+            }
+            return *client;
+        }
+    }
+    if( choices && !valid_bionic_activation_choices( ch, initial_bio, *choices ) ) {
+        return false;
+    }
+    if( !choices && ( bionic_requires_adjacent_target( initial_bio.id ) || initial_bio.id == bio_water_extractor ||
+                      ( ch.capabilities().requires_prompts && initial_bio.info().has_flag( json_flag_BIONIC_WEAPON ) ) ) ) {
+        if( !ch.capabilities().requires_prompts ) {
+            return false;
+        }
+        const bionic_uid uid = initial_bio.get_uid();
+        const auto selected = query_bionic_activation_choices( ch, initial_bio );
+        const auto current = lifetime ? ch.find_bionic_by_uid( uid ) : std::nullopt;
+        // Target selection may pump input/network updates; re-resolve the CBM.
+        return selected && current && ch.activate_bionic( **current, eff_only, close_bionics_ui, &*selected );
+    }
+    return std::nullopt;
+}
+
+bool handle_bionic_uninstall( Character &ch, bionic &initial_bio,
+                              const safe_reference<Creature> &char_ref, bool *close_bionics_ui )
+{
+    // Close bionics UI if caller requested it
+    if( close_bionics_ui ) {
+        *close_bionics_ui = true;
+    }
+    int difficulty = 12;
+    if( item::type_is_defined( initial_bio.id->itype() ) ) {
+        const itype *type = item::find_type( initial_bio.id->itype() );
+        if( type->bionic ) {
+            difficulty = type->bionic->difficulty;
+        }
+    }
+    const int success_positive = 1;
+    const int pl_skill_big = INT_MAX / 4;
+    ccb::domains::character::perform_uninstall( ch, initial_bio, difficulty, success_positive, pl_skill_big );
+    if( !char_ref ) {
+        return false;
+    }
+    ch.body_state().bio_flag_cache.clear();
+    ch.calc_encumbrance();
+    return true;
+}
+
+std::optional<bool> activate_gun_or_weapon_bionic( const bionic_activation_ctx &ctx, bionic &bio )
+{
+    Character &ch = ctx.who;
+    if( bio.info().has_flag( json_flag_BIONIC_GUN ) ) {
+        if( !bio.has_weapon() ) {
+            debugmsg( "tried to activate gun bionic \"%s\" without fake_weapon", bio.info().id.str() );
+            return false;
+        }
+        if( ccb::domains::items::get_gun_bionic_drain( bio.get_weapon() ) > ch.get_power_level() ) {
+            ch.add_msg_if_player( m_info, _( "You need at least %s of bionic power to fire the %s!" ),
+                                  units::display( ccb::domains::items::get_gun_bionic_drain( bio.get_weapon() ) ), bio.get_weapon().tname() );
+            return false;
+        }
+        ctx.add_msg_activate( bio );
+        if( ctx.close_bionics_ui ) {
+            *ctx.close_bionics_ui = true;
+        }
+        if( ch.mind().activity.execution() == activity_execution::authoritative ) {
+            // The owned firearm session supplies targeting and retains the fake gun.
+            return ctx.finish_activation();
+        }
+        if( !ch.capabilities().requires_prompts ) {
+            return false;
+        }
+        avatar_action::fire_ranged_bionic( ch, bio.get_weapon(), ctx.activation_uid );
+        return ctx.finish_activation();
+    }
+    if( !bio.info().has_flag( json_flag_BIONIC_WEAPON ) ) {
+        return std::nullopt;
+    }
+    if( !bio.has_weapon() ) {
+        debugmsg( "tried to activate weapon bionic \"%s\" without fake_weapon", bio.info().id.str() );
+        ctx.refund_power();
+        bio.powered = false;
+        return false;
+    }
+    if( ch.inventory_state().weapon.has_flag( flag_NO_UNWIELD ) ) {
+        if( ch.get_weapon_bionic_uid() ) {
+            if( std::optional<bionic *> bio_opt = ch.find_bionic_by_uid( ch.get_weapon_bionic_uid() ) ) {
+                const bool deactivated = ch.deactivate_bionic( **bio_opt, ctx.eff_only );
+                if( !ctx.lifetime || !ctx.char_ref ) {
+                    return false;
+                }
+                const std::optional<bionic *> current_activation = ch.find_bionic_by_uid( ctx.activation_uid );
+                if( !current_activation ) {
+                    ctx.refund_power();
+                    return false;
+                }
+                if( deactivated ) {
+                    // restore state and try again
+                    ctx.refund_power();
+                    ( **current_activation ).powered = false;
+                    // note: deep recursion is not possible, as `deactivate_bionic` won't return true second time
+                    return ch.activate_bionic( **current_activation, ctx.eff_only, ctx.close_bionics_ui, ctx.choices );
+                }
+                ch.add_msg_if_player( m_info, _( "Deactivate your %s first!" ), ch.inventory_state().weapon.tname() );
+                ctx.refund_power();
+                ( **current_activation ).powered = false;
+                return false;
+            } else {
+                debugmsg( "Can't find currently activated weapon bionic with UID %d", ch.get_weapon_bionic_uid() );
+                ch.body_state().weapon_bionic_uid = 0;
+                ch.set_wielded_item( item() );
+                ctx.refund_power();
+                bio.powered = false;
+                return false;
+            }
+        }
+        ch.add_msg_if_player( m_info, _( "Deactivate your %s first!" ), ch.inventory_state().weapon.tname() );
+        ctx.refund_power();
+        bio.powered = false;
+        return false;
+    }
+    if( !ch.inventory_state().weapon.is_null() ) {
+        const std::string query = string_format( _( "Stop wielding %s?" ), ch.inventory_state().weapon.tname() );
+        const bool disposed = ctx.choices ? execute_item_disposition( ch,
+                              item_location( ch, &ch.inventory_state().weapon ), *ctx.choices->unwield ) :
+                              ch.dispose_item( item_location( ch, &ch.inventory_state().weapon ), query );
+        if( !ctx.lifetime || !ctx.char_ref ) {
+            return false;
+        }
+        const std::optional<bionic *> current_activation = ch.find_bionic_by_uid( ctx.activation_uid );
+        if( !current_activation ) {
+            ctx.refund_power();
+            return false;
+        }
+        if( !disposed ) {
+            ctx.refund_power();
+            ( **current_activation ).powered = false;
+            return false;
+        }
+        bionic &post_dispose_bio = **current_activation;
+        if( !ctx.eff_only ) {
+            ch.add_msg_if_player( m_info, _( "You activate your %s." ), post_dispose_bio.info().name );
+        }
+        ch.set_wielded_item( post_dispose_bio.get_weapon() );
+        ch.get_wielded_item()->invlet = '#';
+        ch.body_state().weapon_bionic_uid = post_dispose_bio.get_uid();
+        return ctx.finish_activation();
+    }
+    ctx.add_msg_activate( bio );
+    ch.set_wielded_item( bio.get_weapon() );
+    ch.get_wielded_item()->invlet = '#';
+    ch.body_state().weapon_bionic_uid = bio.get_uid();
+    return ctx.finish_activation();
+}
+
+std::optional<bool> activate_body_and_env_bionic( const bionic_activation_ctx &ctx, bionic &bio, map &here )
+{
+    Character &ch = ctx.who;
+    if( bio.id == bio_evap ) {
+        if( ch.is_underwater() ) {
+            ch.add_msg_if_player( m_info, _( "There's a lot of water around you already, no need to use your %s." ), bio.info().name );
+            bio.powered = false;
+            return false;
+        }
+        ctx.add_msg_activate( bio );
+        const w_point weatherPoint = *get_weather().weather_precise;
+        int humidity = get_local_humidity( weatherPoint.humidity, get_weather().weather_id, g->is_sheltered( ch.pos_bub() ) );
+        // thirst units = 5 mL
+        int water_available = std::lround( humidity * 3.0 / 100.0 );
+        if( water_available == 0 ) {
+            bio.powered = false;
+            ch.add_msg_if_player( m_bad, _( "There is not enough humidity in the air for your %s to function." ), bio.info().name );
+            return false;
+        } else if( water_available == 1 ) {
+            ch.add_msg_if_player( m_mixed, _( "Your %s issues a low humidity warning.  Efficiency will be reduced." ), bio.info().name );
+        }
+    } else if( bio.id == bio_cqb ) {
+        ctx.add_msg_activate( bio );
+        const bool selected = ctx.choices ? execute_martial_style_choice( ch, *ctx.choices->martial_style ) :
+                              !ch.capabilities().requires_prompts || ch.progression().martial_arts_data->pick_style( ch );
+        if( !ctx.lifetime ) {
+            return false;
+        }
+        if( !selected ) {
+            if( const auto current = ch.find_bionic_by_uid( ctx.activation_uid ) ) {
+                ( *current )->powered = false;
+            }
+            ch.add_msg_if_player( m_info, _( "You change your mind and turn it off." ) );
+            return false;
+        }
+    } else if( bio.id == bio_resonator ) {
+        ctx.add_msg_activate( bio );
+        if( !bionic_resonance( ch, here ) ) {
+            return false;
+        }
+        ch.mod_moves( -100 );
+    } else if( bio.id == bio_teleport ) {
+        if( ctx.mounted ) {
+            ctx.refund_power();
+            ch.add_msg_if_player( m_info, _( "You cannot activate %s while mounted." ), bio.info().name );
+            return false;
+        }
+        ctx.add_msg_activate( bio );
+        teleport::teleport_creature( ch );
+        ch.mod_moves( -100 );
+    } else if( bio.id == bio_blood_anal ) {
+        ctx.add_msg_activate( bio );
+        ch.conduct_blood_analysis();
+    } else if( bio.id == bio_torsionratchet ) {
+        ctx.add_msg_activate( bio );
+        bool has_bionic_limbs = false;
+        for( const bodypart_id &bp : ch.get_all_body_parts() ) {
+            if( bp->has_flag( json_flag_BIONIC_LIMB ) ) {
+                has_bionic_limbs = true;
+            }
+        }
+        ch.add_msg_if_player( m_info, _( "Your torsion ratchets lock onto your joints." ) );
+        if( has_bionic_limbs ) {
+            ch.add_msg_if_player( m_bad, _( "Your torsion ratchets are straining your bionic limbs!" ) );
+        }
+    } else if( bio.id == bio_jointservo ) {
+        ctx.add_msg_activate( bio );
+        ch.add_msg_if_player( m_info, _( "You can now run faster, assisted by joint servomotors." ) );
+    } else if( bio.id == bio_geiger ) {
+        ctx.add_msg_activate( bio );
+        ch.add_msg_if_player( m_info, _( "Your radiation level: %d" ), ch.get_rad() );
+    } else if( bio.id == bio_radscrubber ) {
+        ctx.add_msg_activate( bio );
+        if( ch.get_rad() > 4 ) {
+            ch.mod_rad( -5 );
+        } else {
+            ch.set_rad( 0 );
+        }
+    } else {
+        return std::nullopt;
+    }
+    return ctx.finish_activation();
+}
+
+std::optional<bool> activate_targeted_and_world_bionic( const bionic_activation_ctx &ctx,
+        bionic &bio, map &here, avatar &player_character )
+{
+    Character &ch = ctx.who;
+    if( bio.id == bio_lighter ) {
+        std::optional<tripoint_bub_ms> pnt;
+        if( ctx.choices ) {
+            pnt = here.get_bub( *ctx.choices->target );
+        } else if( const std::optional<ccb::protocol::world_coord> wc =
+                       ccb::sim::prompts::choose_adjacent_tile( _( "Start a fire where?" ) ) ) {
+            pnt = tripoint_bub_ms( wc->x, wc->y, wc->z );
+        }
+        if( pnt && ccb::domains::maps::is_flammable( here, *pnt ) && !here.get_field( *pnt, fd_fire ) ) {
+            ctx.add_msg_activate( bio );
+            here.add_field( *pnt, fd_fire, 1, 0_turns, true, effect_source( &ch ) );
+            if( !ctx.lifetime ) {
+                return false;
+            }
+            if( ccb::domains::character::has_unfulfilled_pyromania( ch ) ) {
+                ccb::domains::character::fulfill_pyromania_msg( ch, _( "You happily light a fire." ), 5, 10, 3_hours, 2_hours );
+            }
+            ch.mod_moves( -100 );
+        } else {
+            ctx.refund_power();
+            ch.add_msg_if_player( m_info, _( "There's nothing to light there." ) );
+            return false;
+        }
+    } else if( bio.id == bio_emp ) {
+        std::optional<tripoint_bub_ms> pnt;
+        if( ctx.choices ) {
+            pnt = here.get_bub( *ctx.choices->target );
+        } else if( const std::optional<ccb::protocol::world_coord> wc =
+                       ccb::sim::prompts::choose_adjacent_tile( _( "Create an EMP where?" ) ) ) {
+            pnt = tripoint_bub_ms( wc->x, wc->y, wc->z );
+        }
+        if( pnt ) {
+            ctx.add_msg_activate( bio );
+            explosion_handler::emp_blast( *pnt );
+            if( !ctx.lifetime ) {
+                return false;
+            }
+            ch.mod_moves( -100 );
+        } else {
+            ctx.refund_power();
+            return false;
+        }
+    } else if( bio.id == bio_water_extractor ) {
+        const bool owned = ch.mind().activity.execution() == activity_execution::authoritative;
+        ch.assign_activity( bionic_water_activity_actor( *ctx.choices->water_corpse,
+                            ctx.activation_uid, ctx.eff_only ? 0_kJ : ctx.activation_cost ) );
+        if( !ctx.lifetime ) {
+            return false;
+        }
+        if( owned && ctx.close_bionics_ui ) {
+            *ctx.close_bionics_ui = true;
+        }
+        if( !owned && !run_local_bionic_water( ch ) ) {
+            return false;
+        }
+        if( !ctx.lifetime ) {
+            return false;
+        }
+    } else if( bio.id == bio_magnet ) {
+        ctx.add_msg_activate( bio );
+        if( !bionic_magnetic_attraction( ch, here ) ) {
+            return false;
+        }
+        ch.mod_moves( -100 );
+    } else if( bio.id == bio_lockpick ) {
+        const std::optional<tripoint_bub_ms> target = ctx.choices ?
+                std::make_optional( here.get_bub( *ctx.choices->target ) ) :
+                ch.capabilities().requires_prompts ? lockpick_activity_actor::select_location( player_character ) : std::nullopt;
+        if( target.has_value() ) {
+            ctx.add_msg_activate( bio );
+            ch.assign_activity( lockpick_activity_actor::use_bionic( here.get_abs( *target ), ctx.activation_uid ) );
+            if( ctx.close_bionics_ui ) {
+                *ctx.close_bionics_ui = true;
+            }
+        } else {
+            ctx.refund_power();
+            return false;
+        }
+    } else if( bio.id == bio_flashbang ) {
+        ctx.add_msg_activate( bio );
+        explosion_handler::flashbang( ch.pos_bub(), &ch );
+        if( !ctx.lifetime ) {
+            return false;
+        }
+        ch.mod_moves( -100 );
+    } else if( bio.id == bio_shockwave ) {
+        ctx.add_msg_activate( bio );
+        explosion_handler::shockwave( ch.pos_bub(), 3, 4, 2, 8, &ch );
+        if( !ctx.lifetime ) {
+            return false;
+        }
+        ch.add_msg_if_player( m_neutral, _( "You unleash a powerful shockwave!" ) );
+        ch.mod_moves( -100 );
+    } else {
+        return std::nullopt;
+    }
+    return ctx.finish_activation();
+}
+
+bool activate_remote_and_other_bionic( const bionic_activation_ctx &ctx, bionic &bio, map &here )
+{
+    Character &ch = ctx.who;
+    if( bio.id == bio_meteorologist ) {
+        ctx.add_msg_activate( bio );
+        // Calculate local wind power
+        int vehwindspeed = 0;
+        if( optional_vpart_position vp = here.veh_at( ch.pos_bub() ) ) {
+            // vehicle velocity in mph
+            vehwindspeed = std::abs( vp->vehicle().velocity / 100 );
+        }
+        const oter_id &cur_om_ter = overmap_buffer.ter( ch.pos_abs_omt() );
+        /* cache g->get_temperature( player location ) since it is used twice. No reason to recalc */
+        weather_manager &weather = get_weather();
+        const units::temperature player_local_temp = weather.get_temperature( ch.pos_bub() );
+        const int windpower = get_local_windpower( weather.windspeed + vehwindspeed, cur_om_ter, ch.pos_abs(),
+                              weather.winddirection, g->is_sheltered( ch.pos_bub() ) );
+        ch.add_msg_if_player( m_info, _( "Temperature: %s." ), print_temperature( player_local_temp ) );
+        const w_point weatherPoint = *weather.weather_precise;
+        ch.add_msg_if_player( m_info, _( "Relative Humidity: %s." ), print_humidity(
+                                  get_local_humidity( weatherPoint.humidity, get_weather().weather_id, g->is_sheltered( ch.pos_bub() ) ) ) );
+        ch.add_msg_if_player( m_info, _( "Pressure: %s." ), print_pressure( static_cast<int>( weatherPoint.pressure ) ) );
+        ch.add_msg_if_player( m_info, _( "Wind Speed: %.1f %s." ), convert_velocity( windpower * 100, VU_WIND ),
+                              velocity_units( VU_WIND ) );
+        ch.add_msg_if_player( m_info, _( "Feels Like: %s." ), print_temperature( player_local_temp +
+                              get_local_windchill( weatherPoint.temperature, weatherPoint.humidity, windpower ) ) );
+        ch.add_msg_if_player( m_info, _( "Wind Direction: From the %s." ), get_dirstring( weather.winddirection ) );
+    } else if( bio.id == bio_remote ) {
+        ctx.add_msg_activate( bio );
+        if( ctx.choices ) {
+            const bool executed = execute_bionic_remote_choices( ch, ctx.activation_uid, *ctx.choices );
+            return ctx.finish_activation() && executed;
+        }
+        int choice = ccb::internal::bionics_split::prompt_bio_remote_choice();
+        if( choice >= 0 && choice <= 1 ) {
+            item ctr = item( choice == 0 ? itype_remotevehcontrol : itype_radiocontrol, calendar::turn_zero );
+            ctr.charges = units::to_kilojoule( ch.get_power_level() );
+            // The facade has no physical battery. Let native tool consumption
+            // draw its one charge from this operator's CBM power exactly once.
+            ctr.set_flag( flag_USES_BIONIC_POWER );
+            ch.invoke_item( &ctr, choice == 0 ? "REMOTEVEH" : "RADIOCONTROL" );
+            if( !ctx.char_ref ) {
+                return false;
+            }
+            const std::optional<bionic *> current_bionic = ch.find_bionic_by_uid( ctx.activation_uid );
+            if( !current_bionic ) {
+                return false;
+            }
+            ( **current_bionic ).powered = ctr.active;
+        } else {
+            bio.powered = get_remote_vehicle( ch, get_map() ) != nullptr || has_radio_car_control( ch, get_map() );
+        }
+    } else if( bio.info().is_remote_fueled ) {
+        std::vector<item_location> cables = ccb::domains::character::cache_get_items_with( ch, flag_CABLE_SPOOL );
+        bool free_cable = false;
+        bool success = false;
+        if( cables.empty() ) {
+            ch.add_msg_if_player( m_info, _( "You need a jumper cable connected to a power source to drain power from it." ) );
+        } else {
+            for( const item_location &cable : cables ) {
+                if( ccb::domains::items::has_no_links( *cable ) ) {
+                    free_cable = true;
+                } else if( ccb::domains::items::link_has_states( *cable, link_state::no_link, link_state::bio_cable ) ) {
+                    ch.add_msg_if_player( m_info, _( "You have a cable attached to your CBM but it also has to be connected to a power source." ) );
+                } else if( ccb::domains::items::link_has_states( *cable, link_state::solarpack, link_state::bio_cable ) ) {
+                    ctx.add_msg_activate( bio );
+                    success = true;
+                    ch.add_msg_if_player( m_info, _( "You are attached to a solar pack.  It will charge you if it's unfolded and in sunlight." ) );
+                } else if( ccb::domains::items::link_has_states( *cable, link_state::ups, link_state::bio_cable ) ) {
+                    ctx.add_msg_activate( bio );
+                    success = true;
+                    ch.add_msg_if_player( m_info, _( "You are attached to a UPS.  It will charge you if it has some juice in it." ) );
+                } else if( ccb::domains::items::link_has_states( *cable, link_state::bio_cable, link_state::vehicle_battery ) ||
+                           ccb::domains::items::link_has_states( *cable, link_state::bio_cable, link_state::vehicle_port ) ) {
+                    ctx.add_msg_activate( bio );
+                    success = true;
+                    ch.add_msg_if_player( m_info, _( "You are attached to a vehicle.  It will charge you if it has some juice in it." ) );
+                } else if( ccb::domains::items::link_has_states( *cable, link_state::solarpack, link_state::automatic ) ||
+                           ccb::domains::items::link_has_states( *cable, link_state::ups, link_state::automatic ) ) {
+                    ch.add_msg_if_player( m_info, _( "You have a cable attached to a portable power source, but you also need to connect it to your CBM." ) );
+                } else if( ccb::domains::items::link_has_states( *cable, link_state::automatic, link_state::vehicle_battery ) ||
+                           ccb::domains::items::link_has_states( *cable, link_state::automatic, link_state::vehicle_port ) ) {
+                    ch.add_msg_if_player( m_info, _( "You have a cable attached to a vehicle, but you also need to connect it to your CBM." ) );
+                }
+            }
+            if( free_cable && !success ) {
+                ch.add_msg_if_player( m_info, _( "You have at least one free cable in your inventory that you could use to connect yourself." ) );
+            }
+        }
+        if( !success && bio.auto_shutdown ) {
+            ctx.refund_power();
+            bio.powered = false;
+            return false;
+        }
+    } else {
+        ctx.add_msg_activate( bio );
+        const std::vector<bionic_id> &deactivated_bionics = bio.info().autodeactivated_bionics;
+        if( !deactivated_bionics.empty() ) {
+            for( bionic &it : *ch.body_state().my_bionics ) {
+                if( std::find( deactivated_bionics.begin(), deactivated_bionics.end(), it.id ) != deactivated_bionics.end() && it.powered ) {
+                    it.powered = false;
+                    ch.add_msg_if_player( m_info, _( "Your %s automatically turn off." ), it.info().name );
+                }
+            }
+        }
+    }
+    return ctx.finish_activation();
+}
+
+} // namespace
+
 bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close_bionics_ui,
                                  const bionic_activation_choices *choices )
 {
@@ -134,110 +637,53 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
     if( !lifetime ) {
         return false;
     }
-    if( !eff_only && capabilities().requires_prompts ) {
-        const auto client = cata_mp::client_activate_bionic( initial_bio, choices );
-        if( client ) {
-            if( *client && close_bionics_ui ) {
-                *close_bionics_ui = true;
-            }
-            return *client;
-        }
-    }
-    if( choices && !valid_bionic_activation_choices( *this, initial_bio, *choices ) ) {
-        return false;
-    }
-    if( !choices && ( bionic_requires_adjacent_target( initial_bio.id ) ||
-                      initial_bio.id == bio_water_extractor ||
-                      ( capabilities().requires_prompts && initial_bio.info().has_flag( json_flag_BIONIC_WEAPON ) ) ) ) {
-        if( !capabilities().requires_prompts ) {
-            return false;
-        }
-        const bionic_uid uid = initial_bio.get_uid();
-        const auto selected = query_bionic_activation_choices( *this, initial_bio );
-        const auto current = lifetime ? find_bionic_by_uid( uid ) : std::nullopt;
-        // Target selection may pump input/network updates; re-resolve the CBM.
-        return selected && current && activate_bionic( **current, eff_only, close_bionics_ui, &*selected );
+    if( const std::optional<bool> pre = handle_bionic_preactivation(
+                                            *this, lifetime, initial_bio, eff_only, close_bionics_ui, choices ) ) {
+        return *pre;
     }
     const auto initial_activity = mind_.activity.identity_generation();
     const safe_reference<Creature> character_reference = get_safe_reference();
     const bionic_uid activation_uid = initial_bio.get_uid();
     const bool mounted = is_mounted();
     if( initial_bio.incapacitated_time > 0_turns ) {
-        add_msg( m_info, _( "Your %s is shorting out and can't be activated." ),
-                 initial_bio.info().name );
+        add_msg( m_info, _( "Your %s is shorting out and can't be activated." ), initial_bio.info().name );
         return false;
     }
-
     if( !eff_only && initial_bio.info().activate_remove_cbm ) {
-        // Close bionics UI if caller requested it
-        if( close_bionics_ui ) {
-            *close_bionics_ui = true;
-        }
-
-        int difficulty = 12;
-        if( item::type_is_defined( initial_bio.id->itype() ) ) {
-            const itype *type = item::find_type( initial_bio.id->itype() );
-            if( type->bionic ) {
-                difficulty = type->bionic->difficulty;
-            }
-        }
-
-        const int success_positive = 1;
-        const int pl_skill_big = INT_MAX / 4;
-
-        ccb::domains::character::perform_uninstall( *this,  initial_bio, difficulty, success_positive, pl_skill_big );
-
-        if( !character_reference ) {
-            return false;
-        }
-
-        body_state_.bio_flag_cache.clear();
-        calc_encumbrance();
-
-        return true;
+        return handle_bionic_uninstall( *this, initial_bio, character_reference, close_bionics_ui );
     }
-
     const bionic_id activated_bionic_id = initial_bio.id;
     const units::energy activation_cost = initial_bio.info().power_activate;
-
     // eff_only means only do the effect without messing with stats or displaying messages
     if( !eff_only ) {
         if( initial_bio.powered ) {
             // It's already on!
             return false;
         }
-        if( !ccb::domains::character::enough_power_for( *this,  initial_bio.id ) ) {
-            add_msg_if_player( m_info, _( "You don't have the power to activate your %s." ),
-                               initial_bio.info().name );
+        if( !ccb::domains::character::enough_power_for( *this, initial_bio.id ) ) {
+            add_msg_if_player( m_info, _( "You don't have the power to activate your %s." ), initial_bio.info().name );
             return false;
         }
-
         const bionic_fuels result = bionic_fuel_check( initial_bio, true );
         if( !result.can_be_on ) {
             return false;
         }
-
         if( !initial_bio.activate_spell( *this ) ) {
             // the spell this bionic uses was unable to be cast
             return false;
         }
-
         if( !lifetime || !character_reference ) {
             return false;
         }
-        const std::optional<bionic *> spell_bionic =
-            find_bionic_by_uid( activation_uid );
+        const std::optional<bionic *> spell_bionic = find_bionic_by_uid( activation_uid );
         if( !spell_bionic ) {
             return false;
         }
         bionic &current_bio = **spell_bionic;
-
         // We can actually activate now, do activation-y things
-        ccb::domains::character::mod_power_level( *this,  -activation_cost );
-
+        ccb::domains::character::mod_power_level( *this, -activation_cost );
         current_bio.powered = current_bio.info().has_flag( json_flag_BIONIC_TOGGLED ) ||
                               current_bio.info().charge_time > 0_turns;
-
         if( current_bio.info().charge_time > 0_turns ) {
             current_bio.charge_timer = current_bio.info().charge_time;
         }
@@ -245,487 +691,38 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
             recalculate_enchantment_cache();
         }
     }
-
     ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_bionic_activated", {
         { "character", this },
         { "bionic", ccb::sim::scripting::DomainCallbackId{ "bionic", activated_bionic_id.str() } },
         { "bionic_uid", static_cast<std::int64_t>( activation_uid ) },
-        {
-            "activation_cost_millijoules",
-            units::to_millijoule( activation_cost )
-        }
+        { "activation_cost_millijoules", units::to_millijoule( activation_cost ) }
     } );
     if( !lifetime || !character_reference ) {
         return false;
     }
-    const std::optional<bionic *> activated_bionic =
-        find_bionic_by_uid( activation_uid );
+    const std::optional<bionic *> activated_bionic = find_bionic_by_uid( activation_uid );
     if( !activated_bionic ) {
         return false;
     }
-
     bionic &bio = **activated_bionic;
-    auto add_msg_activate = [&]() {
-        if( !eff_only ) {
-            add_msg_if_player( m_info, _( "You activate your %s." ), bio.info().name );
-        }
-    };
-    auto refund_power = [&]() {
-        if( !eff_only ) {
-            ccb::domains::character::mod_power_level( *this,  activation_cost );
-        }
-    };
-    const auto finish_activation = [&]() {
-        if( !lifetime || !character_reference ) {
-            return false;
-        }
-        const std::optional<bionic *> current_bionic =
-            find_bionic_by_uid( activation_uid );
-        if( !current_bionic ) {
-            return false;
-        }
-        const bionic &current = **current_bionic;
-        const bool refresh_items = current.has_weapon() ||
-                                   !current.info().passive_pseudo_items.empty() ||
-                                   !current.info().toggled_pseudo_items.empty();
-        body_state().bio_flag_cache.clear();
-        calc_encumbrance();
-        if( refresh_items ) {
-            ccb::domains::character::invalidate_pseudo_items( *this );
-            invalidate_crafting_inventory();
-        }
-        return true;
-    };
-
+    const bionic_activation_ctx ctx{ *this, lifetime, character_reference, activation_uid,
+                                     activation_cost, eff_only, mounted, close_bionics_ui, choices };
     if( choices && ( mind_.activity.identity_generation() != initial_activity || mind_.activity ||
                      !valid_bionic_activation_choices( *this, bio, *choices ) ) ) {
-        refund_power();
+        ctx.refund_power();
         return false;
     }
-
-    item tmp_item;
     avatar &player_character = get_avatar();
     map &here = get_map();
     // On activation effects go here
-    if( bio.info().has_flag( json_flag_BIONIC_GUN ) ) {
-        if( !bio.has_weapon() ) {
-            debugmsg( "tried to activate gun bionic \"%s\" without fake_weapon",
-                      bio.info().id.str() );
-            return false;
-        }
-        if( ccb::domains::items::get_gun_bionic_drain( bio.get_weapon() ) > get_power_level() ) {
-            add_msg_if_player( m_info, _( "You need at least %s of bionic power to fire the %s!" ),
-                               units::display( ccb::domains::items::get_gun_bionic_drain( bio.get_weapon() ) ), bio.get_weapon().tname() );
-            return false;
-        }
-
-        add_msg_activate();
-        if( close_bionics_ui ) {
-            *close_bionics_ui = true;
-        }
-        if( mind_.activity.execution() == activity_execution::authoritative ) {
-            // The owned firearm session supplies targeting and retains the fake gun.
-            return finish_activation();
-        }
-        if( !capabilities().requires_prompts ) {
-            return false;
-        }
-        avatar_action::fire_ranged_bionic( *this, bio.get_weapon(), activation_uid );
-    } else if( bio.info().has_flag( json_flag_BIONIC_WEAPON ) ) {
-        if( !bio.has_weapon() ) {
-            debugmsg( "tried to activate weapon bionic \"%s\" without fake_weapon",
-                      bio.info().id.str() );
-            refund_power();
-            bio.powered = false;
-            return false;
-        }
-
-        if( inventory_.weapon.has_flag( flag_NO_UNWIELD ) ) {
-            if( get_weapon_bionic_uid() ) {
-                if( std::optional<bionic *> bio_opt = find_bionic_by_uid( get_weapon_bionic_uid() ) ) {
-                    const bool deactivated = deactivate_bionic( **bio_opt, eff_only );
-                    if( !lifetime || !character_reference ) {
-                        return false;
-                    }
-                    const std::optional<bionic *> current_activation =
-                        find_bionic_by_uid( activation_uid );
-                    if( !current_activation ) {
-                        refund_power();
-                        return false;
-                    }
-                    if( deactivated ) {
-                        // restore state and try again
-                        refund_power();
-                        ( **current_activation ).powered = false;
-                        // note: deep recursion is not possible, as `deactivate_bionic` won't return true second time
-                        return activate_bionic(
-                                   **current_activation, eff_only,
-                                   close_bionics_ui, choices );
-                    }
-
-                    add_msg_if_player( m_info, _( "Deactivate your %s first!" ),
-                                       inventory_state().weapon.tname() );
-                    refund_power();
-                    ( **current_activation ).powered = false;
-                    return false;
-                } else {
-                    debugmsg( "Can't find currently activated weapon bionic with UID %d", get_weapon_bionic_uid() );
-                    body_state_.weapon_bionic_uid = 0;
-                    set_wielded_item( item() );
-                    refund_power();
-                    bio.powered = false;
-                    return false;
-                }
-            }
-
-            add_msg_if_player( m_info, _( "Deactivate your %s first!" ), inventory_.weapon.tname() );
-            refund_power();
-            bio.powered = false;
-            return false;
-        }
-
-        if( !inventory_.weapon.is_null() ) {
-            const std::string query = string_format( _( "Stop wielding %s?" ), inventory_.weapon.tname() );
-            const bool disposed = choices ? execute_item_disposition( *this,
-                item_location( *this, &inventory_.weapon ), *choices->unwield ) :
-                                  dispose_item( item_location( *this, &inventory_.weapon ), query );
-            if( !lifetime || !character_reference ) {
-                return false;
-            }
-            const std::optional<bionic *> current_activation =
-                find_bionic_by_uid( activation_uid );
-            if( !current_activation ) {
-                refund_power();
-                return false;
-            }
-            if( !disposed ) {
-                refund_power();
-                ( **current_activation ).powered = false;
-                return false;
-            }
-            bionic &post_dispose_bio = **current_activation;
-            if( !eff_only ) {
-                add_msg_if_player(
-                    m_info, _( "You activate your %s." ),
-                    post_dispose_bio.info().name );
-            }
-
-            set_wielded_item( post_dispose_bio.get_weapon() );
-            get_wielded_item()->invlet = '#';
-            body_state().weapon_bionic_uid = post_dispose_bio.get_uid();
-            return finish_activation();
-        }
-
-        add_msg_activate();
-
-        set_wielded_item( bio.get_weapon() );
-        get_wielded_item()->invlet = '#';
-        body_state_.weapon_bionic_uid = bio.get_uid();
-    } else if( bio.id == bio_evap ) {
-        if( is_underwater() ) {
-            add_msg_if_player( m_info,
-                               _( "There's a lot of water around you already, no need to use your %s." ), bio.info().name );
-            bio.powered = false;
-            return false;
-        }
-
-        add_msg_activate();
-        const w_point weatherPoint = *get_weather().weather_precise;
-        int humidity = get_local_humidity( weatherPoint.humidity, get_weather().weather_id,
-                                           g->is_sheltered( pos_bub() ) );
-        // thirst units = 5 mL
-        int water_available = std::lround( humidity * 3.0 / 100.0 );
-        if( water_available == 0 ) {
-            bio.powered = false;
-            add_msg_if_player( m_bad, _( "There is not enough humidity in the air for your %s to function." ),
-                               bio.info().name );
-            return false;
-        } else if( water_available == 1 ) {
-            add_msg_if_player( m_mixed,
-                               _( "Your %s issues a low humidity warning.  Efficiency will be reduced." ),
-                               bio.info().name );
-        }
-    } else if( bio.id == bio_cqb ) {
-        add_msg_activate();
-        const bool selected = choices ? execute_martial_style_choice( *this, *choices->martial_style ) :
-                              !capabilities().requires_prompts || progression_.martial_arts_data->pick_style( *this );
-        if( !lifetime ) {
-            return false;
-        }
-        if( !selected ) {
-            const auto current = find_bionic_by_uid( activation_uid );
-            if( current ) {
-                ( *current )->powered = false;
-            }
-            add_msg_if_player( m_info, _( "You change your mind and turn it off." ) );
-            return false;
-        }
-    } else if( bio.id == bio_resonator ) {
-        add_msg_activate();
-        if( !bionic_resonance( *this, here ) ) {
-            return false;
-        }
-        mod_moves( -100 );
-    } else if( bio.id == bio_teleport ) {
-        if( mounted ) {
-            refund_power();
-            add_msg_if_player( m_info, _( "You cannot activate %s while mounted." ), bio.info().name );
-            return false;
-        }
-        add_msg_activate();
-
-        teleport::teleport_creature( *this );
-        mod_moves( -100 );
-    } else if( bio.id == bio_blood_anal ) {
-        add_msg_activate();
-        conduct_blood_analysis();
-    } else if( bio.id == bio_torsionratchet ) {
-        add_msg_activate();
-        bool has_bionic_limbs = false;
-        for( const bodypart_id &bp : get_all_body_parts() ) {
-            if( bp->has_flag( json_flag_BIONIC_LIMB ) ) {
-                has_bionic_limbs = true;
-            }
-        }
-        add_msg_if_player( m_info, _( "Your torsion ratchets lock onto your joints." ) );
-        if( has_bionic_limbs ) {
-            add_msg_if_player( m_bad, _( "Your torsion ratchets are straining your bionic limbs!" ) );
-        }
-    } else if( bio.id == bio_jointservo ) {
-        add_msg_activate();
-        add_msg_if_player( m_info, _( "You can now run faster, assisted by joint servomotors." ) );
-    } else if( bio.id == bio_lighter ) {
-        std::optional<tripoint_bub_ms> pnt;
-        if( choices ) {
-            pnt = here.get_bub( *choices->target );
-        } else if( const std::optional<ccb::protocol::world_coord> wc =
-                       ccb::sim::prompts::choose_adjacent_tile( _( "Start a fire where?" ) ) ) {
-            pnt = tripoint_bub_ms( wc->x, wc->y, wc->z );
-        }
-        if( pnt && ccb::domains::maps::is_flammable( here,  *pnt ) && !here.get_field( *pnt, fd_fire ) ) {
-            add_msg_activate();
-            here.add_field( *pnt, fd_fire, 1, 0_turns, true, effect_source( this ) );
-            if( !lifetime ) {
-                return false;
-            }
-            if( ccb::domains::character::has_unfulfilled_pyromania( *this ) ) {
-                ccb::domains::character::fulfill_pyromania_msg( *this,  _( "You happily light a fire." ), 5, 10, 3_hours, 2_hours );
-            }
-            mod_moves( -100 );
-        } else {
-            refund_power();
-            add_msg_if_player( m_info, _( "There's nothing to light there." ) );
-            return false;
-        }
-    } else if( bio.id == bio_geiger ) {
-        add_msg_activate();
-        add_msg_if_player( m_info, _( "Your radiation level: %d" ), get_rad() );
-    } else if( bio.id == bio_radscrubber ) {
-        add_msg_activate();
-        if( get_rad() > 4 ) {
-            mod_rad( -5 );
-        } else {
-            set_rad( 0 );
-        }
-    } else if( bio.id == bio_emp ) {
-        std::optional<tripoint_bub_ms> pnt;
-        if( choices ) {
-            pnt = here.get_bub( *choices->target );
-        } else if( const std::optional<ccb::protocol::world_coord> wc =
-                       ccb::sim::prompts::choose_adjacent_tile( _( "Create an EMP where?" ) ) ) {
-            pnt = tripoint_bub_ms( wc->x, wc->y, wc->z );
-        }
-        if( pnt ) {
-            add_msg_activate();
-            explosion_handler::emp_blast( *pnt );
-            if( !lifetime ) {
-                return false;
-            }
-            mod_moves( -100 );
-        } else {
-            refund_power();
-            return false;
-        }
-    } else if( bio.id == bio_water_extractor ) {
-        const bool owned = mind_.activity.execution() == activity_execution::authoritative;
-        assign_activity( bionic_water_activity_actor( *choices->water_corpse, activation_uid,
-                eff_only ? 0_kJ : activation_cost ) );
-        if( !lifetime ) {
-            return false;
-        }
-        if( owned && close_bionics_ui ) {
-            *close_bionics_ui = true;
-        }
-        if( !owned && !run_local_bionic_water( *this ) ) {
-            return false;
-        }
-        if( !lifetime ) {
-            return false;
-        }
-    } else if( bio.id == bio_magnet ) {
-        add_msg_activate();
-        if( !bionic_magnetic_attraction( *this, here ) ) {
-            return false;
-        }
-        mod_moves( -100 );
-    } else if( bio.id == bio_lockpick ) {
-        const std::optional<tripoint_bub_ms> target = choices ?
-            std::make_optional( here.get_bub( *choices->target ) ) :
-            capabilities().requires_prompts ? lockpick_activity_actor::select_location( player_character ) : std::nullopt;
-        if( target.has_value() ) {
-            add_msg_activate();
-            assign_activity( lockpick_activity_actor::use_bionic( here.get_abs( *target ), activation_uid ) );
-            if( close_bionics_ui ) {
-                *close_bionics_ui = true;
-            }
-        } else {
-            refund_power();
-            return false;
-        }
-    } else if( bio.id == bio_flashbang ) {
-        add_msg_activate();
-        explosion_handler::flashbang( pos_bub(), this );
-        if( !lifetime ) {
-            return false;
-        }
-        mod_moves( -100 );
-    } else if( bio.id == bio_shockwave ) {
-        add_msg_activate();
-        explosion_handler::shockwave( pos_bub(), 3, 4, 2, 8, this );
-        if( !lifetime ) {
-            return false;
-        }
-        add_msg_if_player( m_neutral, _( "You unleash a powerful shockwave!" ) );
-        mod_moves( -100 );
-    } else if( bio.id == bio_meteorologist ) {
-        add_msg_activate();
-        // Calculate local wind power
-        int vehwindspeed = 0;
-        if( optional_vpart_position vp = here.veh_at( pos_bub() ) ) {
-            // vehicle velocity in mph
-            vehwindspeed = std::abs( vp->vehicle().velocity / 100 );
-        }
-        const oter_id &cur_om_ter = overmap_buffer.ter( pos_abs_omt() );
-        /* cache g->get_temperature( player location ) since it is used twice. No reason to recalc */
-        weather_manager &weather = get_weather();
-        const units::temperature player_local_temp = weather.get_temperature( pos_bub() );
-        const int windpower = get_local_windpower( weather.windspeed + vehwindspeed,
-            cur_om_ter, pos_abs(), weather.winddirection, g->is_sheltered( pos_bub() ) );
-        add_msg_if_player( m_info, _( "Temperature: %s." ), print_temperature( player_local_temp ) );
-        const w_point weatherPoint = *weather.weather_precise;
-        add_msg_if_player( m_info, _( "Relative Humidity: %s." ),
-                           print_humidity(
-                               get_local_humidity( weatherPoint.humidity, get_weather().weather_id,
-                                       g->is_sheltered( pos_bub() ) ) ) );
-        add_msg_if_player( m_info, _( "Pressure: %s." ),
-                           print_pressure( static_cast<int>( weatherPoint.pressure ) ) );
-        add_msg_if_player( m_info, _( "Wind Speed: %.1f %s." ),
-                           convert_velocity( windpower * 100, VU_WIND ),
-                           velocity_units( VU_WIND ) );
-        add_msg_if_player( m_info, _( "Feels Like: %s." ),
-                           print_temperature( player_local_temp + get_local_windchill( weatherPoint.temperature,
-                                   weatherPoint.humidity,  windpower ) ) );
-        std::string dirstring = get_dirstring( weather.winddirection );
-        add_msg_if_player( m_info, _( "Wind Direction: From the %s." ), dirstring );
-    } else if( bio.id == bio_remote ) {
-        add_msg_activate();
-        if( choices ) {
-            const bool executed = execute_bionic_remote_choices( *this, activation_uid, *choices );
-            return finish_activation() && executed;
-        }
-        int choice = ccb::internal::bionics_split::prompt_bio_remote_choice();
-        if( choice >= 0 && choice <= 1 ) {
-            item ctr;
-            if( choice == 0 ) {
-                ctr = item( itype_remotevehcontrol, calendar::turn_zero );
-            } else {
-                ctr = item( itype_radiocontrol, calendar::turn_zero );
-            }
-            ctr.charges = units::to_kilojoule( get_power_level() );
-            // The facade has no physical battery. Let native tool consumption
-            // draw its one charge from this operator's CBM power exactly once.
-            ctr.set_flag( flag_USES_BIONIC_POWER );
-            invoke_item( &ctr, choice == 0 ? "REMOTEVEH" : "RADIOCONTROL" );
-            if( !character_reference ) {
-                return false;
-            }
-            const std::optional<bionic *> current_bionic =
-                find_bionic_by_uid( activation_uid );
-            if( !current_bionic ) {
-                return false;
-            }
-            ( **current_bionic ).powered = ctr.active;
-        } else {
-            bio.powered = get_remote_vehicle( *this, get_map() ) != nullptr ||
-                          has_radio_car_control( *this, get_map() );
-        }
-    } else if( bio.info().is_remote_fueled ) {
-        std::vector<item_location> cables = ccb::domains::character::cache_get_items_with( *this,  flag_CABLE_SPOOL );
-        bool has_cable = !cables.empty();
-        bool free_cable = false;
-        bool success = false;
-        if( !has_cable ) {
-            add_msg_if_player( m_info,
-                               _( "You need a jumper cable connected to a power source to drain power from it." ) );
-        } else {
-            for( const item_location &cable : cables ) {
-                if( ccb::domains::items::has_no_links( *(cable) ) ) {
-                    free_cable = true;
-                } else if( ccb::domains::items::link_has_states( *(cable),  link_state::no_link, link_state::bio_cable ) ) {
-                    add_msg_if_player( m_info,
-                                       _( "You have a cable attached to your CBM but it also has to be connected to a power source." ) );
-                } else if( ccb::domains::items::link_has_states( *(cable),  link_state::solarpack, link_state::bio_cable ) ) {
-                    add_msg_activate();
-                    success = true;
-                    add_msg_if_player( m_info,
-                                       _( "You are attached to a solar pack.  It will charge you if it's unfolded and in sunlight." ) );
-                } else if( ccb::domains::items::link_has_states( *(cable),  link_state::ups, link_state::bio_cable ) ) {
-                    add_msg_activate();
-                    success = true;
-                    add_msg_if_player( m_info,
-                                       _( "You are attached to a UPS.  It will charge you if it has some juice in it." ) );
-                } else if( ccb::domains::items::link_has_states( *(cable),  link_state::bio_cable, link_state::vehicle_battery ) ||
-                           ccb::domains::items::link_has_states( *(cable),  link_state::bio_cable, link_state::vehicle_port ) ) {
-                    add_msg_activate();
-                    success = true;
-                    add_msg_if_player( m_info,
-                                       _( "You are attached to a vehicle.  It will charge you if it has some juice in it." ) );
-                } else if( ccb::domains::items::link_has_states( *(cable),  link_state::solarpack, link_state::automatic ) ||
-                           ccb::domains::items::link_has_states( *(cable),  link_state::ups, link_state::automatic ) ) {
-                    add_msg_if_player( m_info,
-                                       _( "You have a cable attached to a portable power source, but you also need to connect it to your CBM." ) );
-                } else if( ccb::domains::items::link_has_states( *(cable),  link_state::automatic, link_state::vehicle_battery ) ||
-                           ccb::domains::items::link_has_states( *(cable),  link_state::automatic, link_state::vehicle_port ) ) {
-                    add_msg_if_player( m_info,
-                                       _( "You have a cable attached to a vehicle, but you also need to connect it to your CBM." ) );
-                }
-            }
-
-            if( free_cable && !success ) {
-                add_msg_if_player( m_info,
-                                   _( "You have at least one free cable in your inventory that you could use to connect yourself." ) );
-            }
-        }
-        if( !success && bio.auto_shutdown ) {
-            refund_power();
-            bio.powered = false;
-            return false;
-        }
-    } else {
-        add_msg_activate();
-
-        const std::vector<bionic_id> &deactivated_bionics = bio.info().autodeactivated_bionics;
-        if( !deactivated_bionics.empty() ) {
-            for( bionic &it : *body_state_.my_bionics ) {
-                if( std::find( deactivated_bionics.begin(), deactivated_bionics.end(),
-                               it.id ) != deactivated_bionics.end() ) {
-                    if( it.powered ) {
-                        it.powered = false;
-                        add_msg_if_player( m_info, _( "Your %s automatically turn off." ), it.info().name );
-                    }
-                }
-            }
-        }
+    if( const std::optional<bool> res = activate_gun_or_weapon_bionic( ctx, bio ) ) {
+        return *res;
     }
-    return finish_activation();
+    if( const std::optional<bool> res = activate_body_and_env_bionic( ctx, bio, here ) ) {
+        return *res;
+    }
+    if( const std::optional<bool> res = activate_targeted_and_world_bionic( ctx, bio, here, player_character ) ) {
+        return *res;
+    }
+    return activate_remote_and_other_bionic( ctx, bio, here );
 }

@@ -214,10 +214,11 @@ void ter_furn_id::deserialize( const JsonValue &jo )
 namespace io
 {
 
-template<>
-std::string enum_to_string<ter_furn_flag>( ter_furn_flag data )
+namespace
 {
-    // see mapdata.h for commentary
+
+const char *ter_furn_flag_name_part1( ter_furn_flag data )
+{
     switch( data ) {
         // *INDENT-OFF*
         case ter_furn_flag::TFLAG_TRANSPARENT: return "TRANSPARENT";
@@ -294,6 +295,16 @@ std::string enum_to_string<ter_furn_flag>( ter_furn_flag data )
         case ter_furn_flag::TFLAG_RAMP_END: return "RAMP_END";
         case ter_furn_flag::TFLAG_FLOWER: return "FLOWER";
         case ter_furn_flag::TFLAG_CAN_SIT: return "CAN_SIT";
+        // *INDENT-ON*
+        default:
+            return nullptr;
+    }
+}
+
+const char *ter_furn_flag_name_part2( ter_furn_flag data )
+{
+    switch( data ) {
+        // *INDENT-OFF*
         case ter_furn_flag::TFLAG_FLAT_SURF: return "FLAT_SURF";
         case ter_furn_flag::TFLAG_BUTCHER_EQ: return "BUTCHER_EQ";
         case ter_furn_flag::TFLAG_GROWTH_SEED: return "GROWTH_SEED";
@@ -364,10 +375,23 @@ std::string enum_to_string<ter_furn_flag>( ter_furn_flag data )
         case ter_furn_flag::TFLAG_CD_DELIGHT_PADDY: return "CD_DELIGHT_PADDY";
         case ter_furn_flag::TFLAG_CD_DELIGHT_TRELLIS: return "CD_DELIGHT_TRELLIS";
         case ter_furn_flag::TFLAG_INDOOR_GROWTH: return "INDOOR_GROWTH";
-
         // *INDENT-ON*
-        case ter_furn_flag::NUM_TFLAG_FLAGS:
-            break;
+        default:
+            return nullptr;
+    }
+}
+
+} // namespace
+
+template<>
+std::string enum_to_string<ter_furn_flag>( ter_furn_flag data )
+{
+    // see mapdata.h for commentary
+    if( const char *name = ter_furn_flag_name_part1( data ) ) {
+        return name;
+    }
+    if( const char *name = ter_furn_flag_name_part2( data ) ) {
+        return name;
     }
     cata_fatal( "Invalid ter_furn_flag" );
 }
@@ -1342,6 +1366,101 @@ void init_mapdata()
     add_actor( std::make_unique<mortar_examine_actor>() );
 }
 
+namespace
+{
+
+void load_map_data_examine_actions(
+    const JsonObject &jo, const std::string &src, bool was_loaded, bool is_terrain_entry,
+    std::vector<iexamine_functions> &examine_func,
+    std::vector<cata::clone_ptr<iexamine_actor>> &examine_actor )
+{
+    // this certainly need some cleanup, leverage it to generic factory or something
+    if( jo.has_member( "examine_action" ) ) {
+        examine_func.clear();
+        examine_actor.clear();
+    }
+
+    if( jo.has_string( "examine_action" ) ) {
+        examine_func.emplace_back( iexamine_functions_from_string( jo.get_string( "examine_action" ) ) );
+    } else if( jo.has_object( "examine_action" ) ) {
+        JsonObject data = jo.get_object( "examine_action" );
+        cata::clone_ptr<iexamine_actor> a = iexamine_actor_from_jsobj( data );
+        optional( data, was_loaded, "name", a->name );
+        a->load( data, src );
+        examine_actor.emplace_back( a );
+    } else if( jo.has_array( "examine_action" ) ) {
+        for( JsonValue jov : jo.get_array( "examine_action" ) ) {
+            // if string, examine_func
+            if( jov.test_string() ) {
+                examine_func.emplace_back( iexamine_functions_from_string( jov.get_string() ) );
+            } else { // object, examine_actor
+                JsonObject data = jov.get_object();
+                cata::clone_ptr<iexamine_actor> a = iexamine_actor_from_jsobj( data );
+                optional( data, was_loaded, "name", a->name );
+                a->load( data, src );
+                examine_actor.emplace_back( a );
+            }
+        }
+    }
+
+    if( const auto lua_examine = jo.get_member_opt( "//ccb_lua_examine_handler" ) ) {
+        if( lua_examine->has_source_file() ) {
+            lua_examine->throw_error( "Lua examine metadata is reserved for ordered Lua definitions" );
+        }
+        const std::string handler = lua_examine->get_string();
+        if( handler.empty() || handler.find( '\0' ) != std::string::npos ) {
+            lua_examine->throw_error( "Lua examine requires a registered handler name" );
+        }
+        examine_func.clear();
+        examine_actor.clear();
+        examine_actor.emplace_back( make_lua_examine_actor(
+                                        is_terrain_entry ? "terrain" : "furniture", {}, src, handler ) );
+    }
+}
+
+void load_map_data_flags_and_connections( map_data_common_t &data, const JsonObject &jo,
+        bool was_loaded )
+{
+    if( was_loaded && jo.has_member( "flags" ) ) {
+        data.unset_flags();
+    }
+    for( auto &flag : jo.get_string_array( "flags" ) ) {
+        data.set_flag( flag );
+    }
+    if( was_loaded && jo.has_member( "extend" ) ) {
+        JsonObject joe = jo.get_object( "extend" );
+        for( auto &flag : joe.get_string_array( "flags" ) ) {
+            data.set_flag( flag );
+        }
+        if( joe.has_member( "connect_groups" ) ) {
+            data.set_connect_groups( joe.get_as_string_array( "connect_groups" ) );
+        }
+        if( joe.has_member( "connects_to" ) ) {
+            data.set_connect_groups( joe.get_as_string_array( "connects_to" ) );
+        }
+        if( joe.has_member( "rotates_to" ) ) {
+            data.set_connect_groups( joe.get_as_string_array( "rotates_to" ) );
+        }
+    }
+    if( was_loaded && jo.has_member( "delete" ) ) {
+        JsonObject jod = jo.get_object( "delete" );
+        for( auto &flag : jod.get_string_array( "flags" ) ) {
+            data.unset_flag( flag );
+        }
+        if( jod.has_member( "connect_groups" ) ) {
+            data.unset_connect_groups( jod.get_as_string_array( "connect_groups" ) );
+        }
+        if( jod.has_member( "connects_to" ) ) {
+            data.unset_connect_groups( jod.get_as_string_array( "connects_to" ) );
+        }
+        if( jod.has_member( "rotates_to" ) ) {
+            data.unset_connect_groups( jod.get_as_string_array( "rotates_to" ) );
+        }
+    }
+}
+
+} // namespace
+
 void map_data_common_t::load( const JsonObject &jo, const std::string &src )
 {
     mandatory( jo, was_loaded, "name", name_ );
@@ -1388,85 +1507,8 @@ void map_data_common_t::load( const JsonObject &jo, const std::string &src )
         harvest_by_season.fill( harvest_id::NULL_ID() );
     }
 
-    // this certainly need some cleanup, leverage it to generic factory or something
-    if( jo.has_member( "examine_action" ) ) {
-        examine_func.clear();
-        examine_actor.clear();
-    }
-
-    if( jo.has_string( "examine_action" ) ) {
-        examine_func.emplace_back( iexamine_functions_from_string( jo.get_string( "examine_action" ) ) );
-    } else if( jo.has_object( "examine_action" ) ) {
-        JsonObject data = jo.get_object( "examine_action" );
-        cata::clone_ptr<iexamine_actor> a = iexamine_actor_from_jsobj( data );
-        optional( data, was_loaded, "name", a->name );
-        a->load( data, src );
-        examine_actor.emplace_back( a );
-    } else if( jo.has_array( "examine_action" ) ) {
-        for( JsonValue jov : jo.get_array( "examine_action" ) ) {
-            // if string, examine_func
-            if( jov.test_string() ) {
-                examine_func.emplace_back( iexamine_functions_from_string( jov.get_string() ) );
-            } else { // object, examine_actor
-                JsonObject data = jov.get_object();
-                cata::clone_ptr<iexamine_actor> a = iexamine_actor_from_jsobj( data );
-                optional( data, was_loaded, "name", a->name );
-                a->load( data, src );
-                examine_actor.emplace_back( a );
-            }
-        }
-    }
-
-    if( const auto lua_examine = jo.get_member_opt( "//ccb_lua_examine_handler" ) ) {
-        if( lua_examine->has_source_file() ) {
-            lua_examine->throw_error( "Lua examine metadata is reserved for ordered Lua definitions" );
-        }
-        const std::string handler = lua_examine->get_string();
-        if( handler.empty() || handler.find( '\0' ) != std::string::npos ) {
-            lua_examine->throw_error( "Lua examine requires a registered handler name" );
-        }
-        examine_func.clear();
-        examine_actor.clear();
-        examine_actor.emplace_back( make_lua_examine_actor(
-                                        is_terrain() ? "terrain" : "furniture", {}, src, handler ) );
-    }
-
-    if( was_loaded && jo.has_member( "flags" ) ) {
-        unset_flags();
-    }
-    for( auto &flag : jo.get_string_array( "flags" ) ) {
-        set_flag( flag );
-    }
-    if( was_loaded && jo.has_member( "extend" ) ) {
-        JsonObject joe = jo.get_object( "extend" );
-        for( auto &flag : joe.get_string_array( "flags" ) ) {
-            set_flag( flag );
-        }
-        if( joe.has_member( "connect_groups" ) ) {
-            set_connect_groups( joe.get_as_string_array( "connect_groups" ) );
-        }
-        if( joe.has_member( "connects_to" ) ) {
-            set_connect_groups( joe.get_as_string_array( "connects_to" ) );
-        }
-        if( joe.has_member( "rotates_to" ) ) {
-            set_connect_groups( joe.get_as_string_array( "rotates_to" ) );
-        }
-    }
-    if( was_loaded && jo.has_member( "delete" ) ) {
-        JsonObject jod = jo.get_object( "delete" );
-        for( auto &flag : jod.get_string_array( "flags" ) ) {
-            unset_flag( flag );
-        }
-        if( jod.has_member( "connect_groups" ) ) {
-            unset_connect_groups( jod.get_as_string_array( "connect_groups" ) );
-        }
-        if( jod.has_member( "connects_to" ) ) {
-            unset_connect_groups( jod.get_as_string_array( "connects_to" ) );
-        }
-        if( jod.has_member( "rotates_to" ) ) {
-            unset_connect_groups( jod.get_as_string_array( "rotates_to" ) );
-        }
-    }
+    load_map_data_examine_actions( jo, src, was_loaded, is_terrain(), examine_func, examine_actor );
+    load_map_data_flags_and_connections( *this, jo, was_loaded );
 
     if( jo.has_object( "liquid_source" ) ) {
         JsonObject liquid_source = jo.get_object( "liquid_source" );

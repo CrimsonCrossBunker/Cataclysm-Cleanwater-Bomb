@@ -243,11 +243,279 @@ void game::knockback( const tripoint_bub_ms &s, const tripoint_bub_ms &t, int fo
    stun > 0 indicates base stun duration, and causes impact stun; stun == -1 indicates only impact stun
    dam_mult multiplies impact damage, bash effect on impact, and sound level on impact */
 
+namespace
+{
+
+void apply_knockback_wall_bash( Character &ch, map &here, std::size_t force_remaining, int dam_mult )
+{
+    static const std::array<bodypart_id, 8> bps = {{
+            bodypart_id( "head" ), bodypart_id( "arm_l" ), bodypart_id( "arm_r" ),
+            bodypart_id( "hand_l" ), bodypart_id( "hand_r" ), bodypart_id( "torso" ),
+            bodypart_id( "leg_l" ), bodypart_id( "leg_r" )
+        }
+    };
+    for( const bodypart_id &bp : bps ) {
+        if( one_in( 2 ) ) {
+            ch.deal_damage( nullptr, bp, damage_instance( damage_bash, force_remaining * dam_mult ) );
+        }
+    }
+    ch.check_dead_state( &here );
+}
+
+void apply_player_impact_stun( Character &u, std::size_t force_remaining )
+{
+    if( u.has_effect( effect_stunned ) ) {
+        add_msg( m_bad, n_gettext( "You were stunned AGAIN for %d turn!",
+                                   "You were stunned AGAIN for %d turns!", force_remaining ), force_remaining );
+    } else {
+        add_msg( m_bad, n_gettext( "You were stunned for %d turn!",
+                                   "You were stunned for %d turns!", force_remaining ), force_remaining );
+    }
+    u.add_effect( effect_stunned, 1_turns * force_remaining );
+}
+
+void knockback_monster( game &gm, map &here, creature_tracker &creatures, monster *targ,
+                        std::vector<tripoint_bub_ms> &traj, const tripoint_bub_ms &pos,
+                        int stun, int dam_mult )
+{
+    const tripoint_bub_ms targ_pos = targ->pos_bub( here );
+    if( stun > 0 ) {
+        targ->add_effect( effect_stunned, 1_turns * stun );
+        add_msg( _( "%s was stunned!" ), targ->name() );
+    }
+    for( size_t i = 1; i < traj.size(); i++ ) {
+        if( here.impassable( traj[i].xy() ) ) {
+            targ->setpos( here, traj[i - 1] );
+            const std::size_t force_remaining = traj.size() - i;
+            if( stun != 0 ) {
+                targ->add_effect( effect_stunned, 1_turns * force_remaining );
+                add_msg( _( "%s was stunned!" ), targ->name() );
+                add_msg( _( "%s slammed into an obstacle!" ), targ->name() );
+                targ->apply_damage( nullptr, bodypart_id( "torso" ), dam_mult * force_remaining );
+                targ->check_dead_state( &here );
+            }
+            ccb::domains::maps::bash( here, traj[i], 2 * dam_mult * force_remaining );
+            break;
+        } else if( creatures.creature_at( traj[i] ) ) {
+            targ->setpos( here, traj[i - 1] );
+            const std::size_t force_remaining = traj.size() - i;
+            if( stun != 0 ) {
+                targ->add_effect( effect_stunned, 1_turns * force_remaining );
+                add_msg( _( "%s was stunned!" ), targ->name() );
+            }
+            traj.erase( traj.begin(), traj.begin() + i );
+            if( creatures.creature_at<monster>( traj.front() ) ) {
+                add_msg( _( "%s collided with something else and sent it flying!" ), targ->name() );
+            } else if( npc *const guy = creatures.creature_at<npc>( traj.front() ) ) {
+                add_msg( guy->identity().male ?
+                         _( "%s collided with someone else and sent him flying!" ) :
+                         _( "%s collided with someone else and sent her flying!" ), targ->name() );
+            } else if( pos == traj.front() ) {
+                add_msg( m_bad, _( "%s collided with you and sent you flying!" ), targ->name() );
+            }
+            gm.knockback( traj, stun, dam_mult );
+            break;
+        }
+        targ->setpos( here, traj[i] );
+        if( here.has_flag( ter_furn_flag::TFLAG_LIQUID, targ_pos ) && targ->can_drown() &&
+            !targ->is_dead() ) {
+            targ->die( &here, nullptr );
+            if( gm.sim_world().u.sees( here, *targ ) ) {
+                add_msg( _( "The %s drowns!" ), targ->name() );
+            }
+        }
+        if( !here.has_flag( ter_furn_flag::TFLAG_LIQUID, targ_pos ) &&
+            targ->has_flag( mon_flag_AQUATIC ) && !targ->is_dead() ) {
+            targ->die( &here, nullptr );
+            if( gm.sim_world().u.sees( here, *targ ) ) {
+                add_msg( _( "The %s flops around and dies!" ), targ->name() );
+            }
+        }
+    }
+}
+
+void knockback_npc( game &gm, map &here, creature_tracker &creatures, npc *targ,
+                    std::vector<tripoint_bub_ms> &traj, const tripoint_bub_ms &pos,
+                    int stun, int dam_mult )
+{
+    if( stun > 0 ) {
+        targ->add_effect( effect_stunned, 1_turns * stun );
+        add_msg( _( "%s was stunned!" ), targ->get_name() );
+    }
+    for( size_t i = 1; i < traj.size(); i++ ) {
+        if( here.impassable( traj[i].xy() ) ) {
+            targ->setpos( here, traj[i - 1] );
+            const std::size_t force_remaining = traj.size() - i;
+            if( stun != 0 ) {
+                targ->add_effect( effect_stunned, 1_turns * force_remaining );
+                if( targ->has_effect( effect_stunned ) ) {
+                    add_msg( _( "%s was stunned!" ), targ->get_name() );
+                }
+                apply_knockback_wall_bash( *targ, here, force_remaining, dam_mult );
+            }
+            ccb::domains::maps::bash( here, traj[i], 2 * dam_mult * force_remaining );
+            break;
+        } else if( creatures.creature_at( traj[i] ) ) {
+            targ->setpos( here, traj[i - 1] );
+            const std::size_t force_remaining = traj.size() - i;
+            if( stun != 0 ) {
+                add_msg( _( "%s was stunned!" ), targ->get_name() );
+                targ->add_effect( effect_stunned, 1_turns * force_remaining );
+            }
+            traj.erase( traj.begin(), traj.begin() + i );
+            const tripoint_bub_ms &traj_front = traj.front();
+            if( creatures.creature_at<monster>( traj_front ) ) {
+                add_msg( _( "%s collided with something else and sent it flying!" ), targ->get_name() );
+            } else if( npc *const guy = creatures.creature_at<npc>( traj_front ) ) {
+                add_msg( guy->identity().male ?
+                         _( "%s collided with someone else and sent him flying!" ) :
+                         _( "%s collided with someone else and sent her flying!" ), targ->get_name() );
+            } else if( pos.x() == traj_front.x() && pos.y() == traj_front.y() &&
+                       gm.sim_world().u.has_trait( trait_LEG_TENT_BRACE ) &&
+                       ccb::domains::character::is_barefoot( gm.sim_world().u ) ) {
+                add_msg( _( "%s collided with you, and barely dislodges your tentacles!" ), targ->get_name() );
+            } else if( pos.x() == traj_front.x() && pos.y() == traj_front.y() ) {
+                add_msg( m_bad, _( "%s collided with you and sent you flying!" ), targ->get_name() );
+            }
+            gm.knockback( traj, stun, dam_mult );
+            break;
+        }
+        targ->setpos( here, traj[i] );
+    }
+}
+
+void knockback_player( game &gm, map &here, creature_tracker &creatures,
+                       std::vector<tripoint_bub_ms> &traj, const tripoint_bub_ms &pos,
+                       int stun, int dam_mult )
+{
+    std::size_t force_remaining = traj.size();
+    if( stun > 0 ) {
+        gm.sim_world().u.add_effect( effect_stunned, 1_turns * stun );
+        add_msg( m_bad, n_gettext( "You were stunned for %d turn!",
+                                   "You were stunned for %d turns!", stun ), stun );
+    }
+    for( size_t i = 1; i < traj.size(); i++ ) {
+        if( here.impassable( traj[i] ) ) {
+            gm.sim_world().u.setpos( here, traj[i - 1] );
+            force_remaining = traj.size() - i;
+            if( stun != 0 ) {
+                apply_player_impact_stun( gm.sim_world().u, force_remaining );
+                apply_knockback_wall_bash( gm.sim_world().u, here, force_remaining, dam_mult );
+            }
+            ccb::domains::maps::bash( here, traj[i], 2 * dam_mult * force_remaining );
+            break;
+        } else if( creatures.creature_at( traj[i] ) ) {
+            gm.sim_world().u.setpos( here, traj[i - 1] );
+            force_remaining = traj.size() - i;
+            if( stun != 0 ) {
+                apply_player_impact_stun( gm.sim_world().u, force_remaining );
+            }
+            traj.erase( traj.begin(), traj.begin() + i );
+            if( creatures.creature_at<monster>( traj.front() ) ) {
+                add_msg( _( "You collided with something and sent it flying!" ) );
+            } else if( npc *const guy = creatures.creature_at<npc>( traj.front() ) ) {
+                add_msg( guy->identity().male ?
+                         _( "You collided with someone and sent him flying!" ) :
+                         _( "You collided with someone and sent her flying!" ) );
+            }
+            gm.knockback( traj, stun, dam_mult );
+            break;
+        }
+        if( here.has_flag( ter_furn_flag::TFLAG_LIQUID, pos ) && force_remaining == 0 ) {
+            avatar_action::swim( here, gm.sim_world().u, pos );
+        } else {
+            gm.sim_world().u.setpos( here, traj[i] );
+        }
+    }
+}
+
+bool prepare_fling_velocity( Creature *c, Character *you, float &flvel, bool intentional )
+{
+    for( const effect &eff : c->get_effects_with_flag( json_flag_GRAB ) ) {
+        if( !x_in_y( flvel / 2, eff.get_intensity() ) ) {
+            c->add_msg_player_or_npc( m_warning,
+                                      _( "You're almost sent flying, but something holds you in place!" ),
+                                      _( "<npcname> is almost sent flying, but something holds them in place!" ) );
+            return false;
+        }
+        c->remove_effect( eff.get_id(), eff.get_bp() );
+    }
+    if( !intentional && you != nullptr ) {
+        const double knockback_resist = you->calculate_by_enchantment( 0.0,
+                                        enchant_vals::mod::KNOCKBACK_RESIST );
+        if( knockback_resist >= 1 ) {
+            return false;
+        }
+        flvel *= 1 - knockback_resist;
+    }
+    return true;
+}
+
+bool resolve_fling_step_collision( map &here, creature_tracker &creatures, Creature *c,
+                                   const tripoint_bub_ms &pt, float flvel, float &force )
+{
+    if( monster *const mon_ptr = creatures.creature_at<monster>( pt ) ) {
+        monster &critter = *mon_ptr;
+        force = std::min<float>( 1.5f * critter.type->hp, flvel );
+        const int damage = rng( force, force * 2.0f ) / 6;
+        c->impact( damage, pt );
+        const int zed_damage = std::max( 0,
+                                         ( damage - critter.get_armor_type( damage_bash, bodypart_id( "torso" ) ) ) * 6 );
+        critter.apply_damage( c, bodypart_id( "torso" ), zed_damage );
+        critter.check_dead_state( &here );
+        return critter.is_dead();
+    }
+    if( here.impassable( pt ) ) {
+        force = !here.veh_at( pt ).obstacle_at_part() ?
+                std::min<float>( here.bash_strength( pt ), flvel ) : flvel - 1;
+        const int damage = rng( force, force * 2.0f ) / 9;
+        c->impact( damage, pt );
+        if( ccb::domains::maps::is_bashable( here, pt ) ) {
+            ccb::domains::maps::bash( here, pt, flvel );
+            return here.passable( pt );
+        }
+        return false;
+    }
+    return true;
+}
+
+void finish_fling_landing( const game &gm, map &here, Creature *c, Character *you,
+                           const tripoint_bub_ms &pos, float flvel, bool thru,
+                           bool controlled, bool is_u )
+{
+    if( !here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, pos ) ) {
+        if( thru && ccb::domains::maps::is_open_air( here, pos ) ) {
+            ccb::domains::maps::creature_on_trap( here, *c, false );
+        } else {
+            int force = rng( flvel, flvel * 2 ) / 9;
+            if( controlled ) {
+                force = std::max( force / 2 - 5, 0 );
+            }
+            if( force > 0 ) {
+                const int dmg = c->impact( force, pos );
+                ccb::domains::maps::bash( here, pos, dmg / 4, false, false, false );
+            }
+            ccb::domains::maps::creature_on_trap( here, *c, false );
+        }
+    } else {
+        c->underwater = true;
+        if( you != nullptr ) {
+            gm.water_affect_items( *you );
+        }
+        if( is_u ) {
+            if( controlled ) {
+                add_msg( _( "You dive into water." ) );
+            } else {
+                add_msg( m_warning, _( "You fall into water." ) );
+            }
+        }
+    }
+}
+
+} // namespace
+
 void game::knockback( std::vector<tripoint_bub_ms> &traj, int stun, int dam_mult )
 {
-    // TODO: make the force parameter actually do something.
-    // the header file says higher force causes more damage.
-    // perhaps that is what it should do?
     tripoint_bub_ms tp = traj.front();
     map &here = get_map();
     const tripoint_bub_ms pos = sim_world().u.pos_bub( here );
@@ -257,324 +525,50 @@ void game::knockback( std::vector<tripoint_bub_ms> &traj, int stun, int dam_mult
         debugmsg( _( "Nothing at (%d,%d,%d) to knockback!" ), tp.x(), tp.y(), tp.z() );
         return;
     }
-    std::size_t force_remaining = traj.size();
     if( monster *const targ = creatures.creature_at<monster>( tp, true ) ) {
-        const tripoint_bub_ms targ_pos = targ->pos_bub( here );
-
-        if( stun > 0 ) {
-            targ->add_effect( effect_stunned, 1_turns * stun );
-            add_msg( _( "%s was stunned!" ), targ->name() );
-        }
-        for( size_t i = 1; i < traj.size(); i++ ) {
-            if( here.impassable( traj[i].xy() ) ) {
-                targ->setpos( here, traj[i - 1] );
-                force_remaining = traj.size() - i;
-                if( stun != 0 ) {
-                    targ->add_effect( effect_stunned, 1_turns * force_remaining );
-                    add_msg( _( "%s was stunned!" ), targ->name() );
-                    add_msg( _( "%s slammed into an obstacle!" ), targ->name() );
-                    targ->apply_damage( nullptr, bodypart_id( "torso" ), dam_mult * force_remaining );
-                    targ->check_dead_state( &here );
-                }
-                ccb::domains::maps::bash( here,  traj[i], 2 * dam_mult * force_remaining );
-                break;
-            } else if( creatures.creature_at( traj[i] ) ) {
-                targ->setpos( here, traj[i - 1] );
-                force_remaining = traj.size() - i;
-                if( stun != 0 ) {
-                    targ->add_effect( effect_stunned, 1_turns * force_remaining );
-                    add_msg( _( "%s was stunned!" ), targ->name() );
-                }
-                traj.erase( traj.begin(), traj.begin() + i );
-                if( creatures.creature_at<monster>( traj.front() ) ) {
-                    add_msg( _( "%s collided with something else and sent it flying!" ),
-                             targ->name() );
-                } else if( npc *const guy = creatures.creature_at<npc>( traj.front() ) ) {
-                    if( guy->identity().male ) {
-                        add_msg( _( "%s collided with someone else and sent him flying!" ),
-                                 targ->name() );
-                    } else {
-                        add_msg( _( "%s collided with someone else and sent her flying!" ),
-                                 targ->name() );
-                    }
-                } else if( pos == traj.front() ) {
-                    add_msg( m_bad, _( "%s collided with you and sent you flying!" ), targ->name() );
-                }
-                knockback( traj, stun, dam_mult );
-                break;
-            }
-            targ->setpos( here, traj[i] );
-            if( here.has_flag( ter_furn_flag::TFLAG_LIQUID, targ_pos ) && targ->can_drown() &&
-                !targ->is_dead() ) {
-                targ->die( &here, nullptr );
-                if( sim_world().u.sees( here, *targ ) ) {
-                    add_msg( _( "The %s drowns!" ), targ->name() );
-                }
-            }
-            if( !here.has_flag( ter_furn_flag::TFLAG_LIQUID, targ_pos ) &&
-                targ->has_flag( mon_flag_AQUATIC ) &&
-                !targ->is_dead() ) {
-                targ->die( &here, nullptr );
-                if( sim_world().u.sees( here, *targ ) ) {
-                    add_msg( _( "The %s flops around and dies!" ), targ->name() );
-                }
-            }
-        }
+        knockback_monster( *this, here, creatures, targ, traj, pos, stun, dam_mult );
     } else if( npc *const targ = creatures.creature_at<npc>( tp ) ) {
-        if( stun > 0 ) {
-            targ->add_effect( effect_stunned, 1_turns * stun );
-            add_msg( _( "%s was stunned!" ), targ->get_name() );
-        }
-        for( size_t i = 1; i < traj.size(); i++ ) {
-            if( here.impassable( traj[i].xy() ) ) { // oops, we hit a wall!
-                targ->setpos( here, traj[i - 1] );
-                force_remaining = traj.size() - i;
-                if( stun != 0 ) {
-                    targ->add_effect( effect_stunned, 1_turns * force_remaining );
-                    if( targ->has_effect( effect_stunned ) ) {
-                        add_msg( _( "%s was stunned!" ), targ->get_name() );
-                    }
-
-                    std::array<bodypart_id, 8> bps = {{
-                            bodypart_id( "head" ),
-                            bodypart_id( "arm_l" ), bodypart_id( "arm_r" ),
-                            bodypart_id( "hand_l" ), bodypart_id( "hand_r" ),
-                            bodypart_id( "torso" ),
-                            bodypart_id( "leg_l" ), bodypart_id( "leg_r" )
-                        }
-                    };
-                    for( const bodypart_id &bp : bps ) {
-                        if( one_in( 2 ) ) {
-                            targ->deal_damage( nullptr, bp, damage_instance( damage_bash, force_remaining * dam_mult ) );
-                        }
-                    }
-                    targ->check_dead_state( &here );
-                }
-                ccb::domains::maps::bash( here,  traj[i], 2 * dam_mult * force_remaining );
-                break;
-            } else if( creatures.creature_at( traj[i] ) ) {
-                targ->setpos( here, traj[i - 1] );
-                force_remaining = traj.size() - i;
-                if( stun != 0 ) {
-                    add_msg( _( "%s was stunned!" ), targ->get_name() );
-                    targ->add_effect( effect_stunned, 1_turns * force_remaining );
-                }
-                traj.erase( traj.begin(), traj.begin() + i );
-                const tripoint_bub_ms &traj_front = traj.front();
-                if( creatures.creature_at<monster>( traj_front ) ) {
-                    add_msg( _( "%s collided with something else and sent it flying!" ),
-                             targ->get_name() );
-                } else if( npc *const guy = creatures.creature_at<npc>( traj_front ) ) {
-                    if( guy->identity().male ) {
-                        add_msg( _( "%s collided with someone else and sent him flying!" ),
-                                 targ->get_name() );
-                    } else {
-                        add_msg( _( "%s collided with someone else and sent her flying!" ),
-                                 targ->get_name() );
-                    }
-                } else if( pos.x() == traj_front.x() && pos.y() == traj_front.y() &&
-                           sim_world().u.has_trait( trait_LEG_TENT_BRACE ) && ccb::domains::character::is_barefoot( sim_world().u ) ) {
-                    add_msg( _( "%s collided with you, and barely dislodges your tentacles!" ), targ->get_name() );
-                } else if( pos.x() == traj_front.x() && pos.y() == traj_front.y() ) {
-                    add_msg( m_bad, _( "%s collided with you and sent you flying!" ), targ->get_name() );
-                }
-                knockback( traj, stun, dam_mult );
-                break;
-            }
-            targ->setpos( here, traj[i] );
-        }
+        knockback_npc( *this, here, creatures, targ, traj, pos, stun, dam_mult );
     } else if( pos == tp ) {
-        if( stun > 0 ) {
-            sim_world().u.add_effect( effect_stunned, 1_turns * stun );
-            add_msg( m_bad, n_gettext( "You were stunned for %d turn!",
-                                       "You were stunned for %d turns!",
-                                       stun ),
-                     stun );
-        }
-        for( size_t i = 1; i < traj.size(); i++ ) {
-            if( here.impassable( traj[i] ) ) { // oops, we hit a wall!
-                sim_world().u.setpos( here, traj[i - 1] );
-                force_remaining = traj.size() - i;
-                if( stun != 0 ) {
-                    if( sim_world().u.has_effect( effect_stunned ) ) {
-                        add_msg( m_bad, n_gettext( "You were stunned AGAIN for %d turn!",
-                                                   "You were stunned AGAIN for %d turns!",
-                                                   force_remaining ),
-                                 force_remaining );
-                    } else {
-                        add_msg( m_bad, n_gettext( "You were stunned for %d turn!",
-                                                   "You were stunned for %d turns!",
-                                                   force_remaining ),
-                                 force_remaining );
-                    }
-                    sim_world().u.add_effect( effect_stunned, 1_turns * force_remaining );
-                    std::array<bodypart_id, 8> bps = {{
-                            bodypart_id( "head" ),
-                            bodypart_id( "arm_l" ), bodypart_id( "arm_r" ),
-                            bodypart_id( "hand_l" ), bodypart_id( "hand_r" ),
-                            bodypart_id( "torso" ),
-                            bodypart_id( "leg_l" ), bodypart_id( "leg_r" )
-                        }
-                    };
-                    for( const bodypart_id &bp : bps ) {
-                        if( one_in( 2 ) ) {
-                            sim_world().u.deal_damage( nullptr, bp, damage_instance( damage_bash, force_remaining * dam_mult ) );
-                        }
-                    }
-                    sim_world().u.check_dead_state( &here );
-                }
-                ccb::domains::maps::bash( here,  traj[i], 2 * dam_mult * force_remaining );
-                break;
-            } else if( creatures.creature_at( traj[i] ) ) {
-                sim_world().u.setpos( here, traj[i - 1] );
-                force_remaining = traj.size() - i;
-                if( stun != 0 ) {
-                    if( sim_world().u.has_effect( effect_stunned ) ) {
-                        add_msg( m_bad, n_gettext( "You were stunned AGAIN for %d turn!",
-                                                   "You were stunned AGAIN for %d turns!",
-                                                   force_remaining ),
-                                 force_remaining );
-                    } else {
-                        add_msg( m_bad, n_gettext( "You were stunned for %d turn!",
-                                                   "You were stunned for %d turns!",
-                                                   force_remaining ),
-                                 force_remaining );
-                    }
-                    sim_world().u.add_effect( effect_stunned, 1_turns * force_remaining );
-                }
-                traj.erase( traj.begin(), traj.begin() + i );
-                if( creatures.creature_at<monster>( traj.front() ) ) {
-                    add_msg( _( "You collided with something and sent it flying!" ) );
-                } else if( npc *const guy = creatures.creature_at<npc>( traj.front() ) ) {
-                    if( guy->identity().male ) {
-                        add_msg( _( "You collided with someone and sent him flying!" ) );
-                    } else {
-                        add_msg( _( "You collided with someone and sent her flying!" ) );
-                    }
-                }
-                knockback( traj, stun, dam_mult );
-                break;
-            }
-            if( here.has_flag( ter_furn_flag::TFLAG_LIQUID, pos ) && force_remaining == 0 ) {
-                avatar_action::swim( here, sim_world().u, pos );
-            } else {
-                sim_world().u.setpos( here,  traj[i] );
-            }
-        }
+        knockback_player( *this, here, creatures, traj, pos, stun, dam_mult );
     }
 }
+
 bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bool controlled,
                            bool intentional )
 {
-    map &here = get_map();
-    tripoint_bub_ms pos = c->pos_bub( here );
-
     if( c == nullptr ) {
         debugmsg( "game::fling_creature invoked on null target" );
         return false;
     }
-
-    if( c->is_dead_state() ) {
-        // Flinging a corpse causes problems, don't enable without testing
+    if( c->is_dead_state() || c->is_hallucination() || c->has_flag( json_flag_CANNOT_MOVE ) ) {
         return false;
     }
 
-    if( c->is_hallucination() ) {
-        // Don't fling hallucinations
-        return false;
-    }
+    map &here = get_map();
+    tripoint_bub_ms pos = c->pos_bub( here );
+    const bool is_u = c == &sim_world().u;
+    const bool animate = is_u || get_option<bool>( "ANIMATIONS" );
+    Character *you = dynamic_cast<Character *>( c );
 
-    if( c->has_flag( json_flag_CANNOT_MOVE ) ) {
-        // cannot fling creatures that cannot move.
+    if( !prepare_fling_velocity( c, you, flvel, intentional ) ) {
         return false;
-    }
-
-    // Target creature shouldn't be grabbed if thrown
-    // It should also not be thrown if the throw is weaker than the grab
-    for( const effect &eff : c->get_effects_with_flag( json_flag_GRAB ) ) {
-        if( !x_in_y( flvel / 2, eff.get_intensity() ) ) {
-            c->add_msg_player_or_npc( m_warning,
-                                      _( "You're almost sent flying, but something holds you in place!" ),
-                                      _( "<npcname> is almost sent flying, but something holds them in place!" ) );
-            return false;
-        } else {
-            c->remove_effect( eff.get_id(), eff.get_bp() );
-        }
     }
 
     bool thru = true;
-    const bool is_u = c == &sim_world().u;
-    // Don't animate critters getting bashed if animations are off
-    const bool animate = is_u || get_option<bool>( "ANIMATIONS" );
-
-    Character *you = dynamic_cast<Character *>( c );
-
-    // at this point we should check if knockback immune
-    // assuming that the shove wasn't intentional
-    if( !intentional && you != nullptr ) {
-
-        double knockback_resist = 0.0;
-        knockback_resist = you->calculate_by_enchantment( knockback_resist,
-            enchant_vals::mod::KNOCKBACK_RESIST );
-        if( knockback_resist >= 1 ) {
-            // you are immune
-            return false;
-        }
-
-        // 1.0 knockback resist is immune, 0 is normal
-        flvel *= 1 - knockback_resist;
-    }
-
     tileray tdir( dir );
     int range = flvel / 10;
     tripoint_bub_ms pt = pos;
     creature_tracker &creatures = get_creature_tracker();
     while( range > 0 ) {
         c->underwater = false;
-        // TODO: Check whenever it is actually in the viewport
-        // or maybe even just redraw the changed tiles
-        bool seen = is_u || sim_world().u.sees( here, *c ); // To avoid redrawing when not seen
+        const bool seen = is_u || sim_world().u.sees( here, *c );
         tdir.advance();
         pt.x() = pos.x() + tdir.dx();
         pt.y() = pos.y() + tdir.dy();
         float force = 0.0f;
 
-        if( monster *const mon_ptr = creatures.creature_at<monster>( pt ) ) {
-            monster &critter = *mon_ptr;
-            // Approximate critter's "stopping power" with its max hp
-            force = std::min<float>( 1.5f * critter.type->hp, flvel );
-            const int damage = rng( force, force * 2.0f ) / 6;
-            c->impact( damage, pt );
-            // Multiply zed damage by 6 because no body parts
-            const int zed_damage = std::max( 0,
-                                             ( damage - critter.get_armor_type( damage_bash, bodypart_id( "torso" ) ) ) * 6 );
-            // TODO: Pass the "flinger" here - it's not the flung critter that deals damage
-            critter.apply_damage( c, bodypart_id( "torso" ), zed_damage );
-            critter.check_dead_state( &here );
-            if( !critter.is_dead() ) {
-                thru = false;
-            }
-        } else if( here.impassable( pt ) ) {
-            if( !here.veh_at( pt ).obstacle_at_part() ) {
-                force = std::min<float>( here.bash_strength( pt ), flvel );
-            } else {
-                // No good way of limiting force here
-                // Keep it 1 less than maximum to make the impact hurt
-                // but to keep the target flying after it
-                force = flvel - 1;
-            }
-            const int damage = rng( force, force * 2.0f ) / 9;
-            c->impact( damage, pt );
-            if( ccb::domains::maps::is_bashable( here,  pt ) ) {
-                // Only go through if we successfully make the tile passable
-                ccb::domains::maps::bash( here,  pt, flvel );
-                thru = here.passable( pt );
-            } else {
-                thru = false;
-            }
-        }
-
-        // If the critter dies during flinging, moving it around causes debugmsgs
+        thru = resolve_fling_step_collision( here, creatures, c, pt, flvel, force );
         if( c->is_dead_state() ) {
             return true;
         }
@@ -583,29 +577,22 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
         if( thru ) {
             if( you != nullptr ) {
                 if( you->body_state().in_vehicle ) {
-                    ccb::domains::maps::unboard_vehicle( here,  you->pos_bub( here ) );
+                    ccb::domains::maps::unboard_vehicle( here, you->pos_bub( here ) );
                 }
-                // If we're flinging the player around, make sure the map stays centered on them.
                 if( is_u ) {
                     update_map( pt.x(), pt.y() );
-                    // update_map invalidates all bubble coordinates if it shifts the map.
                     pos = c->pos_bub( here );
                 } else {
                     you->setpos( here, pt );
                 }
             } else if( !creatures.creature_at( pt ) ) {
-                // Dying monster doesn't always leave an empty tile (blob spawning etc.)
-                // Just don't setpos if it happens - next iteration will do so
-                // or the monster will stop a tile before the unpassable one
                 c->setpos( here, pt );
             }
         } else {
-            // Don't zero flvel - count this as slamming both the obstacle and the ground
-            // although at lower velocity
             break;
         }
         range--;
-        if( animate && ( seen || sim_world().u.sees( here,  *c ) ) ) {
+        if( animate && ( seen || sim_world().u.sees( here, *c ) ) ) {
             ccb::sim::session::invalidate_main_ui();
             ccb::sim::session::pump_input_events();
             ccb::sim::prompts::redraw_invalidated_gameplay_ui();
@@ -613,40 +600,7 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
         }
     }
 
-    // Fall down to the ground - always on the last reached tile
-    if( !here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, pos ) ) {
-        // Didn't smash into a wall or a floor so only take the fall damage
-        if( thru && ccb::domains::maps::is_open_air( here,  pos ) ) {
-            ccb::domains::maps::creature_on_trap( here,  *c, false );
-        } else {
-            // Fall on ground
-            int force = rng( flvel, flvel * 2 ) / 9;
-            if( controlled ) {
-                force = std::max( force / 2 - 5, 0 );
-            }
-            if( force > 0 ) {
-                int dmg = c->impact( force, pos );
-                // TODO: Make landing damage the floor
-                ccb::domains::maps::bash( here,  pos, dmg / 4, false, false, false );
-            }
-            // Always apply traps to creature i.e. bear traps, tele traps etc.
-            ccb::domains::maps::creature_on_trap( here,  *c, false );
-        }
-    } else {
-        c->underwater = true;
-
-        if( you != nullptr ) {
-            water_affect_items( *you );
-        }
-
-        if( is_u ) {
-            if( controlled ) {
-                add_msg( _( "You dive into water." ) );
-            } else {
-                add_msg( m_warning, _( "You fall into water." ) );
-            }
-        }
-    }
+    finish_fling_landing( *this, here, c, you, pos, flvel, thru, controlled, is_u );
     return true;
 }
 

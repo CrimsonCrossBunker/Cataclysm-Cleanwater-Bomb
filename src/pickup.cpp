@@ -201,6 +201,129 @@ static bool is_bulk_load( const Pickup::pick_info &lhs, const Pickup::pick_info 
     return false;
 }
 
+static bool check_pickup_ownership( Character &player_character, const item &newit,
+                                    bool &stash_successful, Pickup::interaction prompts )
+{
+    if( newit.is_owned_by( player_character, true ) ) {
+        return true;
+    }
+    const std::string thief_mode = player_character.get_value( "THIEF_MODE" ).str();
+    if( thief_mode == "THIEF_HONEST" ) {
+        return false;
+    }
+    if( thief_mode != "THIEF_STEAL" ) {
+        // Default (THIEF_ASK) - check faction steal_persist
+        faction *owner_fac = g->sim_world().faction_manager_ptr->get( newit.get_owner(), false );
+        if( owner_fac && owner_fac->steal_persist.has_value() ) {
+            if( !*owner_fac->steal_persist ) {
+                return false; // NEVER
+            }
+            // ALWAYS
+        } else if( prompts == Pickup::interaction::unattended ) {
+            stash_successful = false;
+            return false;
+        } else if( !Pickup::query_thief( newit ) ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static pickup_answer select_pickup_action( Character &player_character, item_location &newloc,
+        item &newit, bool autopickup, Pickup::interaction prompts,
+        bool &got_water, bool &got_gas, bool &got_frozen_liquid,
+        bool &stash_successful, bool &did_prompt )
+{
+    if( ccb::domains::items::is_frozen_liquid( newit ) ) {
+        if( newit.has_flag( json_flag_SHREDDED ) ) {
+            return STASH;
+        }
+        if( prompts == Pickup::interaction::unattended ) {
+            // Crushing can require player input; a simulation worker may not
+            // borrow the host's tools, decisions, or UI to resolve it.
+            stash_successful = false;
+            got_frozen_liquid = true;
+            return CANCEL;
+        }
+        if( ccb::domains::character::crush_frozen_liquid( player_character, newloc ) ) {
+            newit.set_flag( json_flag_SHREDDED );
+            return STASH;
+        }
+        got_frozen_liquid = true;
+        return CANCEL;
+    }
+    if( newit.made_of_from_type( phase_id::LIQUID ) ) {
+        got_water = true;
+        return CANCEL;
+    }
+    if( newit.made_of_from_type( phase_id::GAS ) ) {
+        got_gas = true;
+        return CANCEL;
+    }
+    if( ccb::domains::items::is_bucket_nonempty( newit ) ) {
+        if( !autopickup && prompts == Pickup::interaction::interactive ) {
+            const std::string &explain = string_format( _( "Can't stash %s while it's not empty" ),
+                                         newit.display_name() );
+            did_prompt = true;
+            return handle_problematic_pickup( player_character, newit, explain );
+        }
+        return CANCEL;
+    }
+    if( !ccb::domains::character::can_pickWeight_partial( player_character, newit, false ) ||
+        !ccb::domains::character::can_stash_partial( player_character, newit, false ) ) {
+        stash_successful = false;
+        return CANCEL;
+    }
+    return STASH;
+}
+
+static bool finalize_picked_up_item( Character &player_character, map &here, item_location &loc,
+                                     const item &newit, int quantity,
+                                     const Pickup::pick_info &pre_info, Pickup::pick_info &info,
+                                     bool &stash_successful )
+{
+    info.set_src( loc );
+    info.total_bulk_volume += loc->volume( false, false, quantity );
+    int distance = square_dist( player_character.pos_bub(), loc.pos_bub( here ) );
+    info.picked_up_volume += newit.volume();
+    info.picked_up_mass += newit.weight();
+    if( !is_bulk_load( pre_info, info ) ) {
+        // Cost to take an item from a container or map
+        player_character.mod_moves( -( loc.obtain_cost( player_character,
+                                       quantity ) + ( distance * info.extra_moves_per_distance ) ) );
+    } else {
+        // Pure cost to handling item excluding overhead.
+        player_character.mod_moves( ( -std::max( ccb::domains::character::item_handling_cost(
+                                          player_character, *loc, true, 0, quantity, true ), 1 ) +
+                                      ( distance * info.extra_moves_per_distance ) ) );
+    }
+    contents_change_handler handler;
+    handler.unseal_pocket_containing( loc );
+    if( !loc ) {
+        stash_successful = false;
+        return false;
+    }
+    item &orig_it = *loc.get_item();
+    // Subtract moved charges instead of assigning leftover charges,
+    // since the total charges of the original item may have changed
+    // due to merging.
+    if( orig_it.charges > newit.charges ) {
+        orig_it.charges -= newit.charges;
+        loc.on_contents_changed();
+    } else {
+        loc.remove_item();
+    }
+    ccb::domains::character::flag_encumbrance( player_character );
+    player_character.invalidate_weight_carried_cache();
+
+    // Remove DROPPED_FAVORITES autonote if exists.
+    const tripoint_abs_omt note_pos = player_character.pos_abs_omt();
+    if( overmap_buffer.note( note_pos ) == newit.display_name() ) {
+        overmap_buffer.delete_note( note_pos );
+    }
+    return true;
+}
+
 // Returns false if pickup caused a prompt and the player selected to cancel pickup
 static bool pick_one_up( Character &player_character, item_location &loc, int quantity,
                          bool &got_water, bool &got_gas,
@@ -211,10 +334,7 @@ static bool pick_one_up( Character &player_character, item_location &loc, int qu
     const character_action_guard lifetime( player_character );
     const auto context = here.get_context_reference();
     bool picked_up = false;
-    bool crushed = false;
     Pickup::pick_info pre_info( info );
-
-    pickup_answer option = CANCEL;
 
     // We already checked in do_pickup if this was a nullptr
     // Make copies so the original remains untouched if we bail out
@@ -228,28 +348,11 @@ static bool pick_one_up( Character &player_character, item_location &loc, int qu
     // Also release orphaned marks from older activities, including our own.
     // Leave the source unchanged if pickup is cancelled or only takes a portion.
     activity_helpers::clear_activity_item( newit );
-    if( !newit.is_owned_by( player_character, true ) ) {
-        const std::string thief_mode = player_character.get_value( "THIEF_MODE" ).str();
-        if( thief_mode == "THIEF_HONEST" ) {
-            return true;
-        } else if( thief_mode != "THIEF_STEAL" ) {
-            // Default (THIEF_ASK) - check faction steal_persist
-            faction *owner_fac = g->sim_world().faction_manager_ptr->get( newit.get_owner(), false );
-            if( owner_fac && owner_fac->steal_persist.has_value() ) {
-                if( !*owner_fac->steal_persist ) {
-                    return true; // NEVER
-                }
-                // ALWAYS
-            } else if( prompts == Pickup::interaction::unattended ) {
-                stash_successful = false;
-                return true;
-            } else if( !Pickup::query_thief( newit ) ) {
-                return true;
-            }
-        }
+    if( !check_pickup_ownership( player_character, newit, stash_successful, prompts ) ) {
+        return true;
     }
     if( newit.invlet != '\0' &&
-        ccb::domains::character::invlet_to_item( player_character,  newit.invlet ) != nullptr ) {
+        ccb::domains::character::invlet_to_item( player_character, newit.invlet ) != nullptr ) {
         // Existing invlet is not re-usable, remove it and let the code in player.cpp/inventory.cpp
         // add a new invlet, otherwise keep the (usable) invlet.
         newit.invlet = '\0';
@@ -269,43 +372,9 @@ static bool pick_one_up( Character &player_character, item_location &loc, int qu
     }
 
     bool did_prompt = false;
-    if( ccb::domains::items::is_frozen_liquid( newit ) ) {
-        if( newit.has_flag( json_flag_SHREDDED ) ) {
-            option = STASH;
-        } else if( prompts == Pickup::interaction::unattended ) {
-            // Crushing can require player input; a simulation worker may not
-            // borrow the host's tools, decisions, or UI to resolve it.
-            stash_successful = false;
-            got_frozen_liquid = true;
-        } else {
-            crushed = ccb::domains::character::crush_frozen_liquid( player_character,  newloc );
-            if( crushed ) {
-                option = STASH;
-                newit.set_flag( json_flag_SHREDDED );
-            } else {
-                got_frozen_liquid = true;
-            }
-        }
-    } else if( newit.made_of_from_type( phase_id::LIQUID ) ) {
-        got_water = true;
-    } else if( newit.made_of_from_type( phase_id::GAS ) ) {
-        got_gas = true;
-    } else if( ccb::domains::items::is_bucket_nonempty( newit ) ) {
-        if( !autopickup && prompts == Pickup::interaction::interactive ) {
-            const std::string &explain = string_format( _( "Can't stash %s while it's not empty" ),
-                newit.display_name() );
-            option = handle_problematic_pickup( player_character, newit, explain );
-            did_prompt = true;
-        } else {
-            option = CANCEL;
-        }
-    } else if( !ccb::domains::character::can_pickWeight_partial( player_character,  newit, false ) ||
-               !ccb::domains::character::can_stash_partial( player_character,  newit, false ) ) {
-        option = CANCEL;
-        stash_successful = false;
-    } else {
-        option = STASH;
-    }
+    const pickup_answer option = select_pickup_action(
+                                     player_character, newloc, newit, autopickup, prompts,
+                                     got_water, got_gas, got_frozen_liquid, stash_successful, did_prompt );
 
     switch( option ) {
         case NUM_ANSWERS:
@@ -323,7 +392,7 @@ static bool pick_one_up( Character &player_character, item_location &loc, int qu
                 break;
             }
             //using original item, possibly modifying it
-            picked_up = ccb::domains::items::spill_contents( it,  player_character );
+            picked_up = ccb::domains::items::spill_contents( it, player_character );
             if( !picked_up ) {
                 break;
             } else {
@@ -334,8 +403,8 @@ static bool pick_one_up( Character &player_character, item_location &loc, int qu
             [[fallthrough]];
         case STASH: {
             int last_charges = newit.charges;
-            ret_val<item_location> ret = ccb::domains::character::i_add_or_fill( player_character,  newit, true, nullptr, &it,
-                /*allow_drop=*/false, /*allow_wield=*/false, false );
+            ret_val<item_location> ret = ccb::domains::character::i_add_or_fill( player_character, newit, true,
+                                         nullptr, &it, /*allow_drop=*/false, /*allow_wield=*/false, false );
             if( !lifetime || !context || !loc ) {
                 stash_successful = false;
                 return false;
@@ -376,46 +445,10 @@ static bool pick_one_up( Character &player_character, item_location &loc, int qu
         stash_successful = false;
         return false;
     }
-    if( picked_up ) {
-        info.set_src( loc );
-        info.total_bulk_volume += loc->volume( false, false, quantity );
-        int distance = square_dist( player_character.pos_bub(), loc.pos_bub( here ) );
-        info.picked_up_volume += newit.volume();
-        info.picked_up_mass += newit.weight();
-        if( !is_bulk_load( pre_info, info ) ) {
-            // Cost to take an item from a container or map
-            player_character.mod_moves( -( loc.obtain_cost( player_character,
-                    quantity ) + ( distance * info.extra_moves_per_distance ) ) );
-        } else {
-            // Pure cost to handling item excluding overhead.
-            player_character.mod_moves( ( -std::max( ccb::domains::character::item_handling_cost( player_character,  *loc, true, 0,
-                    quantity,
-                    true ), 1 ) + ( distance * info.extra_moves_per_distance ) ) );
-        }
-        contents_change_handler handler;
-        handler.unseal_pocket_containing( loc );
-        if( !loc ) {
-            stash_successful = false;
-            return false;
-        }
-        item &orig_it = *loc.get_item();
-        // Subtract moved charges instead of assigning leftover charges,
-        // since the total charges of the original item may have changed
-        // due to merging.
-        if( orig_it.charges > newit.charges ) {
-            orig_it.charges -= newit.charges;
-            loc.on_contents_changed();
-        } else {
-            loc.remove_item();
-        }
-        ccb::domains::character::flag_encumbrance( player_character );
-        player_character.invalidate_weight_carried_cache();
-
-        // Remove DROPPED_FAVORITES autonote if exists.
-        const tripoint_abs_omt note_pos = player_character.pos_abs_omt();
-        if( overmap_buffer.note( note_pos ) == newit.display_name() ) {
-            overmap_buffer.delete_note( note_pos );
-        }
+    if( picked_up &&
+        !finalize_picked_up_item( player_character, here, loc, newit, quantity, pre_info, info,
+                                  stash_successful ) ) {
+        return false;
     }
 
     return picked_up || !did_prompt;

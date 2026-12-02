@@ -308,6 +308,132 @@ bool npc::autonomous_plan_equipment( item_location candidate, item_location prev
     return autonomous_continue_plan();
 }
 
+namespace
+{
+
+void announce_autonomous_plan_start( npc &self, const npc_autonomy_task task )
+{
+    switch( task ) {
+        case npc_autonomy_task::equipment:
+            self.autonomous_announce( "equipment", _( "I'll change into more suitable equipment." ) );
+            break;
+        case npc_autonomy_task::organize:
+            self.autonomous_announce( "organize", _( "I'll put my supplies where I can reach them." ) );
+            break;
+        case npc_autonomy_task::share:
+            self.autonomous_announce( "share", _( "I'll pass some spare supplies to our teammate." ) );
+            break;
+        case npc_autonomy_task::deposit:
+            self.autonomous_announce( "deposit", _( "I'll leave the surplus in our storage area." ) );
+            break;
+        case npc_autonomy_task::none:
+            break;
+    }
+}
+
+std::optional<bool> commit_autonomous_equipment_plan( npc &self, npc_autonomy_plan &plan,
+        const int spent )
+{
+    item prepared;
+    item retired;
+    bool inside = false;
+    int cost = 0;
+    if( !prepare_outfit( self, plan.source, plan.target, prepared, retired, inside, cost ) ) {
+        plan = {};
+        return spent > 0;
+    }
+    if( cost > plan.work_done ) {
+        plan.work_required = cost;
+        return true;
+    }
+    item candidate( *plan.source );
+    plan.source.remove_item();
+    std::list<item> removed;
+    if( plan.target && ( !self.takeoff( plan.target, &removed ) || removed.empty() ) ) {
+        self.i_add( candidate );
+        plan = {};
+        return true;
+    }
+    prepared = candidate;
+    int updated_cost = 0;
+    bool ready = true;
+    if( !removed.empty() ) {
+        retired = removed.front();
+        ready = pack_retired( self, prepared, retired, nullptr, inside, updated_cost );
+    }
+    const auto equipped = ready ? self.wear_item( prepared, false ) : std::nullopt;
+    bool committed = equipped.has_value();
+    if( committed && !removed.empty() && !inside &&
+        !self.try_add( retired, nullptr, nullptr, false ) ) {
+        std::list<item> undo;
+        self.takeoff( item_location( self, & **equipped ), &undo );
+        committed = false;
+    }
+    if( committed ) {
+        self.autonomy.reason = _( "Equipment improved; belongings retained." );
+    } else {
+        if( !removed.empty() ) {
+            if( !self.wear_item( removed.front(), false ) ) {
+                self.i_add( removed.front() );
+            }
+        }
+        self.i_add( candidate );
+        self.autonomy.reason = _( "Equipment change canceled; belongings restored." );
+    }
+    self.has_new_items = true;
+    return std::nullopt;
+}
+
+template<typename DangerousFieldFn>
+void commit_autonomous_transfer_plan( npc &self, map &here, npc_autonomy_plan &plan,
+                                      DangerousFieldFn &&is_dangerous_field )
+{
+    self.refresh_autonomous_inventory( true );
+    const int quantity = std::min( plan.quantity, spare_quantity( self, *plan.source,
+                                   plan.task == npc_autonomy_task::share ) );
+    if( quantity <= 0 ) {
+        return;
+    }
+    item part( *plan.source );
+    if( part.count_by_charges() ) {
+        part.charges = quantity;
+    }
+    if( plan.task == npc_autonomy_task::share && plan.recipient ) {
+        for( npc &other : g->all_npcs() ) {
+            if( other.getID() != *plan.recipient || !self.is_autonomy_teammate( other ) ||
+                other.is_dead() || other.body_state().in_vehicle || !other.is_safe() ||
+                !other.rules.has_flag( ally_rule::share_supplies ) ||
+                rl_dist( self.pos_bub(), other.pos_bub() ) > 1 || !self.sees( here, other ) ) {
+                continue;
+            }
+            other.refresh_autonomous_inventory( true );
+            if( team_transfer_quantity( self, other, part ) >= quantity &&
+                other.try_add( part, nullptr, nullptr, false ) ) {
+                remove_quantity( plan.source, quantity );
+                other.refresh_autonomous_inventory( true );
+                self.autonomy.reason = _( "Sharing surplus supplies with a nearby teammate." );
+            }
+            break;
+        }
+    } else if( plan.task == npc_autonomy_task::deposit ) {
+        const tripoint_bub_ms p = here.get_bub( plan.destination );
+        zone_manager &zones = zone_manager::get_manager();
+        const faction_id &fac = self.identity().fac_id;
+        const zone_type_id type = zones.get_near_zone_type_for_item( part, self.pos_abs(), 1, fac );
+        const auto destinations = type.is_null() ? std::unordered_set<tripoint_abs_ms>() :
+                                  zones.get_near( type, self.pos_abs(), 1, &part, fac );
+        if( destinations.count( plan.destination ) != 0 &&
+            !here.veh_at( p ) && rl_dist( self.pos_bub(), p ) <= 1 && here.can_put_items( p ) &&
+            !is_dangerous_field( p ) && self.sees( here, p ) &&
+            !here.add_item_or_charges( p, part ).is_null() ) {
+            remove_quantity( plan.source, quantity );
+            self.autonomy.reason = _( "Leaving surplus supplies in an authorized storage zone." );
+        }
+    }
+}
+
+} // namespace
+
 bool npc::autonomous_continue_plan()
 {
     npc_autonomy_plan &plan = autonomy.plan;
@@ -382,22 +508,7 @@ bool npc::autonomous_continue_plan()
     }
     const int spent = npc_autonomy::work_slice( moves, plan.work_required, plan.work_done );
     if( spent > 0 && plan.work_done == 0 ) {
-        switch( plan.task ) {
-            case npc_autonomy_task::equipment:
-                autonomous_announce( "equipment", _( "I'll change into more suitable equipment." ) );
-                break;
-            case npc_autonomy_task::organize:
-                autonomous_announce( "organize", _( "I'll put my supplies where I can reach them." ) );
-                break;
-            case npc_autonomy_task::share:
-                autonomous_announce( "share", _( "I'll pass some spare supplies to our teammate." ) );
-                break;
-            case npc_autonomy_task::deposit:
-                autonomous_announce( "deposit", _( "I'll leave the surplus in our storage area." ) );
-                break;
-            case npc_autonomy_task::none:
-                break;
-        }
+        announce_autonomous_plan_start( *this, plan.task );
     }
     mod_moves( -spent );
     plan.work_done += spent;
@@ -405,54 +516,9 @@ bool npc::autonomous_continue_plan()
         return spent > 0;
     }
     if( plan.task == npc_autonomy_task::equipment ) {
-        item prepared;
-        item retired;
-        bool inside = false;
-        int cost = 0;
-        if( !prepare_outfit( *this, plan.source, plan.target, prepared, retired, inside, cost ) ) {
-            plan = {};
-            return spent > 0;
+        if( const std::optional<bool> early = commit_autonomous_equipment_plan( *this, plan, spent ) ) {
+            return *early;
         }
-        if( cost > plan.work_done ) {
-            plan.work_required = cost;
-            return true;
-        }
-        // Only this commit detaches items; interrupted preparation leaves the outfit intact.
-        item candidate( *plan.source );
-        plan.source.remove_item();
-        std::list<item> removed;
-        if( plan.target && ( !takeoff( plan.target, &removed ) || removed.empty() ) ) {
-            i_add( candidate );
-            plan = {};
-            return true;
-        }
-        // Native takeoff hooks may modify the old garment. Rebuild from their actual result.
-        prepared = candidate;
-        int updated_cost = 0;
-        bool ready = true;
-        if( !removed.empty() ) {
-            retired = removed.front();
-            ready = pack_retired( *this, prepared, retired, nullptr, inside, updated_cost );
-        }
-        const auto equipped = ready ? wear_item( prepared, false ) : std::nullopt;
-        bool committed = equipped.has_value();
-        if( committed && !removed.empty() && !inside && !try_add( retired, nullptr, nullptr, false ) ) {
-            std::list<item> undo;
-            takeoff( item_location( *this, & **equipped ), &undo );
-            committed = false;
-        }
-        if( committed ) {
-            autonomy.reason = _( "Equipment improved; belongings retained." );
-        } else {
-            if( !removed.empty() ) {
-                if( !wear_item( removed.front(), false ) ) {
-                    i_add( removed.front() );
-                }
-            }
-            i_add( candidate );
-            autonomy.reason = _( "Equipment change canceled; belongings restored." );
-        }
-        has_new_items = true;
     } else if( plan.task == npc_autonomy_task::organize ) {
         if( plan.target && plan.target.held_by( *this ) && is_worn( *plan.target ) &&
             plan.source != plan.target &&
@@ -461,8 +527,8 @@ bool npc::autonomous_continue_plan()
             !craft_reservation::contains_reserved( *plan.source ) &&
             !craft_reservation::contains_live_craft( *plan.source ) ) {
             item_location target = plan.target;
-            auto pocket = ccb::domains::items::best_pocket( *(target),  *plan.source, target, &*plan.source, false, false,
-                                               false, false, false );
+            auto pocket = ccb::domains::items::best_pocket( *target, *plan.source, target, &*plan.source,
+                          false, false, false, false, false );
             if( pocket.second && pocket.second != plan.source.parent_pocket() &&
                 pocket.second->insert_item( *plan.source ).success() ) {
                 target.on_contents_changed();
@@ -471,46 +537,9 @@ bool npc::autonomous_continue_plan()
             }
         }
     } else {
-        refresh_autonomous_inventory( true );
-        const int quantity = std::min( plan.quantity, spare_quantity( *this, *plan.source,
-            plan.task == npc_autonomy_task::share ) );
-        if( quantity > 0 ) {
-            item part( *plan.source );
-            if( part.count_by_charges() ) {
-                part.charges = quantity;
-            }
-            if( plan.task == npc_autonomy_task::share && plan.recipient ) {
-                for( npc &other : g->all_npcs() ) {
-                    if( other.getID() != *plan.recipient || !is_autonomy_teammate( other ) || other.is_dead() ||
-                        other.body_state().in_vehicle || !other.is_safe() ||
-                        !other.rules.has_flag( ally_rule::share_supplies ) ||
-                        rl_dist( pos_bub(), other.pos_bub() ) > 1 || !sees( here, other ) ) {
-                        continue;
-                    }
-                    other.refresh_autonomous_inventory( true );
-                    if( team_transfer_quantity( *this, other, part ) >= quantity &&
-                        other.try_add( part, nullptr, nullptr, false ) ) {
-                        remove_quantity( plan.source, quantity );
-                        other.refresh_autonomous_inventory( true );
-                        autonomy.reason = _( "Sharing surplus supplies with a nearby teammate." );
-                    }
-                    break;
-                }
-            } else if( plan.task == npc_autonomy_task::deposit ) {
-                const tripoint_bub_ms p = here.get_bub( plan.destination );
-                zone_manager &zones = zone_manager::get_manager();
-                const zone_type_id type = zones.get_near_zone_type_for_item( part, pos_abs(), 1, identity_.fac_id );
-                const auto destinations = type.is_null() ? std::unordered_set<tripoint_abs_ms>() :
-                                          zones.get_near( type, pos_abs(), 1, &part, identity_.fac_id );
-                if( destinations.count( plan.destination ) != 0 &&
-                    !here.veh_at( p ) && rl_dist( pos_bub(), p ) <= 1 && here.can_put_items( p ) &&
-                    !sees_dangerous_field( p ) && sees( here, p ) &&
-                    !here.add_item_or_charges( p, part ).is_null() ) {
-                    remove_quantity( plan.source, quantity );
-                    autonomy.reason = _( "Leaving surplus supplies in an authorized storage zone." );
-                }
-            }
-        }
+        commit_autonomous_transfer_plan( *this, here, plan, [this]( const tripoint_bub_ms & p ) {
+            return sees_dangerous_field( p );
+        } );
     }
     plan = {};
     refresh_autonomous_inventory( true );

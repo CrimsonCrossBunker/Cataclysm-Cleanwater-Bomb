@@ -614,6 +614,118 @@ bool remote_vehicle_accessible( const Character &who, map &here, const vehicle &
     } ).empty();
 }
 
+namespace
+{
+
+std::optional<bool> vehicle_utility_control_accessible(
+    const Character &who, map &here, const vehicle &target, const tripoint_abs_ms &position,
+    const optional_vpart_position &at, const std::string &action,
+    const item_location *remote_source )
+{
+    if( action == "release" ) {
+        return target.player_in_control( here, who );
+    }
+    if( action == "fold" ) {
+        return !target.is_locked && target.velocity == 0 &&
+               ccb::domains::vehicles::topology::is_foldable( target ) &&
+               !target.is_towing() && !target.is_towed() &&
+               position.z() == who.pos_abs().z() && rl_dist( who.pos_abs(), position ) <= 1;
+    }
+    if( action == "harness" ) {
+        return position.z() == who.pos_abs().z() && rl_dist( who.pos_abs(), position ) <= 1 &&
+               target.avail_part_with_feature( at->mount_pos3(), "ANIMAL_CTRL" ) >= 0;
+    }
+    if( action == "turret_direct" ) {
+        return position == who.pos_abs() &&
+               target.avail_part_with_feature( at->mount_pos3(), "TURRET" ) >= 0;
+    }
+    if( action == "turret" ) {
+        return !target.is_locked && target.has_part( "TURRET" ) &&
+               ( remote_source || resolve_remote_vehicle( who, here ) == &target ||
+                 ( position.z() == who.pos_abs().z() && rl_dist( who.pos_abs(), position ) <= 1 &&
+                   target.avail_part_with_feature( at->mount_pos3(), "CONTROLS" ) >= 0 ) );
+    }
+    if( action == "tool_use" ) {
+        return who.pos_abs().z() == position.z() && rl_dist( who.pos_abs(), position ) <= 1 &&
+               !vehicle_tool_use_options( target, position ).empty();
+    }
+    if( action == "toolstation" ) {
+        return who.pos_abs().z() == position.z() && rl_dist( who.pos_abs(), position ) <= 1 &&
+               has_vehicle_toolstation( target, position );
+    }
+    if( action == "repair" ) {
+        return who.pos_abs().z() == position.z() && rl_dist( who.pos_abs(), position ) <= 1 &&
+               has_vehicle_repair_tool( target, position );
+    }
+    if( action == "heating" ) {
+        return who.pos_abs().z() == position.z() && rl_dist( who.pos_abs(), position ) <= 1 &&
+               has_vehicle_heater( target, position );
+    }
+    if( action == "water" ) {
+        return who.pos_abs().z() == position.z() && rl_dist( who.pos_abs(), position ) <= 1 &&
+               has_vehicle_water_tool( target, position );
+    }
+    return std::nullopt;
+}
+
+bool vehicle_direct_control_accessible( const Character &who, map &here, const vehicle &target,
+                                        const tripoint_abs_ms &position,
+                                        const optional_vpart_position &at,
+                                        const std::string &action, const bool taking,
+                                        const bool security, const bool electronics )
+{
+    if( rl_dist( who.pos_abs(), position ) > 1 || who.pos_abs().z() != position.z() ||
+        ( taking && who.pos_abs() != position ) ) {
+        return false;
+    }
+    const bool controls = target.avail_part_with_feature( at->mount_pos3(), "CONTROLS" ) >= 0;
+    const bool reins = target.avail_part_with_feature( at->mount_pos3(), "CONTROL_ANIMAL" ) >= 0 &&
+                       ccb::domains::vehicles::fuel::has_engine_type( target, itype_id( "animal" ), false ) &&
+                       ccb::domains::vehicles::fuel::get_harnessed_animal( target, here );
+    if( electronics ? ( !target.is_appliance() &&
+                        target.avail_part_with_feature( at->mount_pos3(), "CTRL_ELECTRONIC" ) < 0 &&
+                        target.avail_part_with_feature( at->mount_pos3(), "REMOTE_CONTROLS" ) < 0 ) :
+        ( !controls && ( security || !reins ) ) ) {
+        return false;
+    }
+    if( autopilot_action( action ) && action != "autopilot_stop" &&
+        target.avail_part_with_feature( at->mount_pos3(), "CTRL_ELECTRONIC" ) < 0 ) {
+        return false;
+    }
+    return true;
+}
+
+bool vehicle_security_control_accessible( const Character &who, map &here, const vehicle &target,
+        const tripoint_abs_ms &position, const bool hotwire, const bool alarm,
+        const bool smash_alarm )
+{
+    const optional_vpart_position inside = here.veh_at( who.pos_bub() );
+    if( ( hotwire || smash_alarm ) && ( !inside || &inside->vehicle() != &target ||
+                                        target.is_moving() ) ) {
+        return false;
+    }
+    if( hotwire || alarm ) {
+        bool immobilizer = false;
+        for( const vpart_reference &part : target.get_all_parts() ) {
+            if( part.pos_abs() == position && part.part().is_available() &&
+                part.part().has_fault_flag( "IMMOBILIZER" ) ) {
+                immobilizer = true;
+            }
+        }
+        if( ( !target.is_locked && !immobilizer ) ||
+            ( hotwire && !who.crafting_inventory( &here ).has_quality( quality_id( "SCREW" ) ) ) ) {
+            return false;
+        }
+    }
+    if( !hotwire && ( !ccb::domains::vehicles::interaction::has_security_working( target, here ) ||
+                      ( alarm ? target.is_alarm_on : !target.is_alarm_on ) ) ) {
+        return false;
+    }
+    return true;
+}
+
+} // namespace
+
 bool vehicle_control_accessible( const Character &who, map &here, const vehicle &target,
                                  const tripoint_abs_ms &position, const std::string &action,
                                  const item_location *remote_source )
@@ -670,61 +782,15 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
         !autopilot_action( action ) ) {
         return false;
     }
-    if( releasing ) {
-        return target.player_in_control( here, who );
-    }
-    if( folding ) {
-        return !target.is_locked && target.velocity == 0 && ccb::domains::vehicles::topology::is_foldable( target ) &&
-               !target.is_towing() && !target.is_towed() &&
-               position.z() == who.pos_abs().z() && rl_dist( who.pos_abs(), position ) <= 1;
-    }
-    if( harness ) {
-        return position.z() == who.pos_abs().z() && rl_dist( who.pos_abs(), position ) <= 1 &&
-               target.avail_part_with_feature( at->mount_pos3(), "ANIMAL_CTRL" ) >= 0;
-    }
-    if( direct_turret ) {
-        // The native direct-fire action operates the gun on the player's tile,
-        // without acquiring driving control or unlocking the vehicle.
-        return position == who.pos_abs() &&
-               target.avail_part_with_feature( at->mount_pos3(), "TURRET" ) >= 0;
-    }
-    if( turret ) {
-        // A gunner can operate a console while another player drives.
-        return !target.is_locked && target.has_part( "TURRET" ) &&
-               ( remote_source || resolve_remote_vehicle( who, here ) == &target ||
-                 ( position.z() == who.pos_abs().z() && rl_dist( who.pos_abs(), position ) <= 1 &&
-                   target.avail_part_with_feature( at->mount_pos3(), "CONTROLS" ) >= 0 ) );
-    }
-    if( tool_use ) {
-        return who.pos_abs().z() == position.z() && rl_dist( who.pos_abs(), position ) <= 1 &&
-               !vehicle_tool_use_options( target, position ).empty();
-    }
-    if( toolstation ) {
-        // Native attachment/detachment does not require unlocking the vehicle.
-        return who.pos_abs().z() == position.z() && rl_dist( who.pos_abs(), position ) <= 1 &&
-               has_vehicle_toolstation( target, position );
-    }
-    if( repair ) {
-        return who.pos_abs().z() == position.z() && rl_dist( who.pos_abs(), position ) <= 1 &&
-               has_vehicle_repair_tool( target, position );
-    }
-    if( heating ) {
-        return who.pos_abs().z() == position.z() && rl_dist( who.pos_abs(), position ) <= 1 &&
-               has_vehicle_heater( target, position );
-    }
-    if( water ) {
-        // A faucet stays usable on a locked vehicle; purification checks its lock
-        // with the resolved operation. Neither is a radio-control action.
-        return who.pos_abs().z() == position.z() && rl_dist( who.pos_abs(), position ) <= 1 &&
-               has_vehicle_water_tool( target, position );
+    if( const std::optional<bool> utility_ok =
+            vehicle_utility_control_accessible( who, here, target, position, at, action, remote_source ) ) {
+        return *utility_ok;
     }
     if( ( target.is_locked && !security ) ||
         ( action == "stop_driving" && !target.player_in_control( here, who ) ) ) {
         return false;
     }
     if( appliance ) {
-        // Operating a nearby machine does not acquire or require driving control.
-        // A radio connection cannot supply detergent or reach the machine's cargo.
         return who.pos_abs().z() == position.z() && rl_dist( who.pos_abs(), position ) <= 1 &&
                has_vehicle_appliance( target, position );
     }
@@ -733,51 +799,15 @@ bool vehicle_control_accessible( const Character &who, map &here, const vehicle 
           empty( target.get_avail_parts( "CTRL_ELECTRONIC" ) ) ) ) {
         return false;
     }
-    if( security || ( !remote_source && resolve_remote_vehicle( who, here ) != &target ) ) {
-        if( rl_dist( who.pos_abs(), position ) > 1 || who.pos_abs().z() != position.z() ||
-            ( taking && who.pos_abs() != position ) ) {
-            return false;
-        }
-        const bool controls = target.avail_part_with_feature( at->mount_pos3(), "CONTROLS" ) >= 0;
-        const bool reins = target.avail_part_with_feature( at->mount_pos3(), "CONTROL_ANIMAL" ) >= 0 &&
-                           ccb::domains::vehicles::fuel::has_engine_type( target,  itype_id( "animal" ), false ) && ccb::domains::vehicles::fuel::get_harnessed_animal( target,  here );
-        if( electronics ? ( !target.is_appliance() &&
-                            target.avail_part_with_feature( at->mount_pos3(), "CTRL_ELECTRONIC" ) < 0 &&
-                            target.avail_part_with_feature( at->mount_pos3(), "REMOTE_CONTROLS" ) < 0 ) :
-            ( !controls && ( security || !reins ) ) ) {
-            return false;
-        }
-        if( autopilot_action( action ) && action != "autopilot_stop" &&
-            target.avail_part_with_feature( at->mount_pos3(), "CTRL_ELECTRONIC" ) < 0 ) {
-            return false;
-        }
+    if( ( security || ( !remote_source && resolve_remote_vehicle( who, here ) != &target ) ) &&
+        !vehicle_direct_control_accessible( who, here, target, position, at, action, taking,
+                                            security, electronics ) ) {
+        return false;
     }
-    if( security ) {
-        const optional_vpart_position inside = here.veh_at( who.pos_bub() );
-        if( ( hotwire || smash_alarm ) && ( !inside || &inside->vehicle() != &target ||
-                                            target.is_moving() ) ) {
-            return false;
-        }
-        if( hotwire || alarm ) {
-            bool immobilizer = false;
-            for( const vpart_reference &part : target.get_all_parts() ) {
-                if( part.pos_abs() == position && part.part().is_available() &&
-                    part.part().has_fault_flag( "IMMOBILIZER" ) ) {
-                    immobilizer = true;
-                }
-            }
-            if( ( !target.is_locked && !immobilizer ) ||
-                ( hotwire && !who.crafting_inventory( &here ).has_quality( quality_id( "SCREW" ) ) ) ) {
-                return false;
-            }
-        }
-        if( !hotwire && ( !ccb::domains::vehicles::interaction::has_security_working( target,  here ) ||
-                          ( alarm ? target.is_alarm_on : !target.is_alarm_on ) ) ) {
-            return false;
-        }
+    if( security && !vehicle_security_control_accessible( who, here, target, position, hotwire,
+                                                          alarm, smash_alarm ) ) {
+        return false;
     }
-    // A second player may reach another control tile on the same vehicle.
-    // Seated and remote drivers both participate in the same ownership check.
     return g->get_creatures_if( [&]( const Creature & creature ) {
         const Character *other = creature.as_character();
         return other && other != &who && target.player_in_control( here, *other );
@@ -1054,6 +1084,257 @@ void smash_vehicle_alarm( Character &player_character, map &here, vehicle &targe
     player_character.add_msg_if_player( target.is_alarm_on ? _( "The alarm keeps going." ) :
                                         _( "The alarm stops." ) );
 }
+bool validate_vehicle_control_selection( Character &who, map &here, vehicle &target,
+        const vehicle_control_selection &selection )
+{
+    if( selection.management ) {
+        return false;
+    }
+    if( ( selection.action == "electronics" ) != selection.electronics.has_value() ||
+        ( selection.electronics &&
+          !valid_vehicle_electronics_selection( who, here, target, *selection.electronics ) ) ) {
+        return false;
+    }
+    if( ( selection.action == "appliance" ) != selection.appliance.has_value() ||
+        ( selection.appliance && !valid_vehicle_appliance_selection( who, here, target,
+                selection.position, *selection.appliance ) ) ) {
+        return false;
+    }
+    const bool siphon = selection.action == "siphon";
+    if( ( selection.action == "water" || siphon ) != selection.water.has_value() ||
+        ( selection.water &&
+          ( siphon != ( selection.water->operation == "siphon" ||
+                        selection.water->operation == "siphon_drink" ) ||
+            !valid_vehicle_water_selection( who, here, target,
+                                            selection.position, *selection.water ) ) ) ) {
+        return false;
+    }
+    if( ( selection.action == "heating" ) != selection.heating.has_value() ||
+        ( selection.heating && !valid_vehicle_heating( who, here, target,
+                selection.position, *selection.heating ) ) ) {
+        return false;
+    }
+    if( ( selection.action == "repair" ) != selection.repair.has_value() ||
+        ( selection.repair && !valid_vehicle_repair( who, here, target, selection.position,
+                *selection.repair ) ) ) {
+        return false;
+    }
+    if( ( selection.action == "toolstation" ) != selection.toolstation.has_value() ||
+        ( selection.toolstation && !valid_vehicle_tool_selection( who, here, target,
+                selection.position, *selection.toolstation ) ) ) {
+        return false;
+    }
+    if( ( selection.action == "tool_use" ) != selection.tool_use.has_value() ||
+        ( selection.tool_use && !valid_vehicle_tool_use( who, here, target,
+                selection.position, *selection.tool_use ) ) ) {
+        return false;
+    }
+    if( ( selection.action == "turret" || selection.action == "turret_direct" ) !=
+        selection.turret.has_value() ||
+        ( selection.turret &&
+          ( ( selection.action == "turret_direct" ) != ( selection.turret->operation == "fire_direct" ) ||
+            !valid_vehicle_turret_control( who, here, target, *selection.turret ) ) ) ) {
+        return false;
+    }
+    if( ( selection.action == "harness" ) != selection.harness.has_value() ||
+        ( selection.harness && !valid_vehicle_harness( who, here, target, selection.position,
+                *selection.harness ) ) ) {
+        return false;
+    }
+    return true;
+}
+
+std::optional<bool> execute_vehicle_subsystem_action( Character &who, map &here, vehicle &target,
+        const vehicle_control_selection &selection, const character_action_guard &lifetime )
+{
+    if( selection.electronics ) {
+        return execute_vehicle_electronics( who, here, target, *selection.electronics );
+    }
+    if( selection.appliance ) {
+        return execute_vehicle_appliance( who, here, target, selection.position, *selection.appliance );
+    }
+    if( selection.repair ) {
+        return execute_vehicle_repair( who, *selection.repair );
+    }
+    if( selection.tool_use ) {
+        return execute_vehicle_tool_use( who, here, target, selection.position, *selection.tool_use );
+    }
+    if( selection.turret ) {
+        return execute_vehicle_turret_control( who, here, target, *selection.turret );
+    }
+    if( selection.harness ) {
+        return execute_vehicle_harness( who, here, target, selection.position, *selection.harness );
+    }
+    if( selection.toolstation ) {
+        return execute_vehicle_tool_selection( who, here, target, selection.position,
+                                               *selection.toolstation );
+    }
+    if( selection.heating ) {
+        return execute_vehicle_heating( who, here, target, selection.position, *selection.heating );
+    }
+    if( selection.water ) {
+        return execute_vehicle_water( who, here, target, selection.position, *selection.water,
+                                      selection.allow_theft );
+    }
+    if( selection.action == "fold" ) {
+        who.assign_activity( vehicle_folding_activity_actor( target ) );
+        return lifetime && who.mind().activity.id() == activity_id( "ACT_VEHICLE_FOLD" );
+    }
+    if( selection.action == "horn" ) {
+        ccb::domains::vehicles::interaction::honk_horn( target, here, who );
+        return true;
+    }
+    if( selection.action == "autopilot_patrol" ) {
+        if( !zone_manager::get_manager().has_near( zone_type_id( "VEHICLE_PATROL" ), target.pos_abs(),
+                MAX_VIEW_DISTANCE, who.get_faction()->id ) ) {
+            who.add_msg_if_player( _( "No vehicle patrol zone nearby." ) );
+            return false;
+        }
+        ccb::domains::vehicles::autopilot::enable_patrol( target, here, who );
+        return true;
+    }
+    if( selection.action == "autopilot_follow" ) {
+        ccb::domains::vehicles::autopilot::stop_autodriving( target, false );
+        target.autopilot_on = true;
+        target.is_following = true;
+        target.following_character = who.getID();
+        target.is_patrolling = false;
+        if( !target.engine_on ) {
+            ccb::domains::vehicles::fuel::start_engines( target, here, &who );
+        }
+        return true;
+    }
+    if( selection.action == "autopilot_stop" ) {
+        ccb::domains::vehicles::autopilot::stop_autodriving( target );
+        target.autopilot_on = false;
+        target.following_character.reset();
+        target.stop_engines( here );
+        who.add_msg_if_player( _( "You turn the engine off." ) );
+        return true;
+    }
+    if( selection.action == "precollision_on" || selection.action == "precollision_off" ) {
+        target.precollision_on = selection.action == "precollision_on";
+        who.add_msg_if_player( target.precollision_on ? _( "You turn on pre-collision system." ) :
+                               _( "You turn off pre-collision system." ) );
+        return true;
+    }
+    if( selection.action == "hotwire" ) {
+        const float skill = std::max( 1.0f, who.get_skill_level( skill_id( "mechanics" ) ) );
+        who.assign_activity( hotwire_car_activity_actor( to_moves<int>( 6000_seconds / skill ),
+                             selection.position, selection.vehicle_id ) );
+        return true;
+    }
+    if( selection.action == "alarm" ) {
+        target.is_alarm_on = true;
+        who.add_msg_if_player( _( "You trigger the alarm!" ) );
+        return true;
+    }
+    if( selection.action == "smash_alarm" ) {
+        smash_vehicle_alarm( who, here, target );
+        return true;
+    }
+    return std::nullopt;
+}
+
+bool execute_vehicle_engines_selection( Character &who, map &here, vehicle &target,
+                                        const vehicle_control_selection &selection )
+{
+    std::set<int64_t> seen;
+    std::vector<std::pair<int, const vehicle_engine_selection *>> changes;
+    for( const vehicle_engine_selection &choice : selection.engines ) {
+        if( choice.part_id <= 0 || !seen.insert( choice.part_id ).second ) {
+            return false;
+        }
+        const auto found = std::find_if( target.engines.begin(), target.engines.end(),
+        [&]( int index ) {
+            return target.part( index ).get_base().uid().get_value() == choice.part_id;
+        } );
+        if( found == target.engines.end() ) {
+            return false;
+        }
+        const vehicle_part &part = target.part( *found );
+        const itype_id fuel( choice.fuel );
+        const auto &fuels = part.info().engine_info->fuel_opts;
+        if( !part.is_available() || std::find( fuels.begin(), fuels.end(), fuel ) == fuels.end() ||
+            ( choice.enabled && !ccb::domains::vehicles::fuel::is_perpetual_type( target, part ) &&
+              !target.fuel_left( here, fuel ) ) ) {
+            return false;
+        }
+        if( part.enabled != choice.enabled || part.fuel_current() != fuel ) {
+            changes.emplace_back( *found, &choice );
+        }
+    }
+    if( changes.empty() ) {
+        return true;
+    }
+    const bool was_running = target.engine_on;
+    for( const auto &change : changes ) {
+        vehicle_part &part = target.part( change.first );
+        part.fuel_set( itype_id( change.second->fuel ) );
+        part.enabled = change.second->enabled;
+    }
+    ccb::domains::vehicles::kinematics::invalidate_mass( target );
+    target.stop_engines( here );
+    const int safe_speed = target.safe_velocity( here );
+    if( target.velocity > safe_speed ) {
+        target.cruise_velocity = safe_speed;
+    }
+    who.add_msg_if_player( was_running ?
+                           _( "You turn off the %s's engines to change their configurations." ) :
+                           _( "You change the %s's engine configuration." ), target.name );
+    if( std::any_of( target.engines.begin(), target.engines.end(),
+    [&]( int index ) {
+    return target.part( index ).enabled;
+    } ) ) {
+        ccb::domains::vehicles::fuel::start_engines( target, here, &who );
+    }
+    return true;
+}
+
+bool execute_vehicle_drive_state( Character &who, map &here, vehicle &target,
+                                  const vehicle_control_selection &selection, const bool taking )
+{
+    if( selection.action == "release" || selection.action == "stop_driving" ) {
+        target.turning_arc.reset();
+        if( selection.action == "stop_driving" ) {
+            ccb::domains::vehicles::power_grid::disable_smart_controller_if_needed( target );
+            target.stop_engines( here );
+        }
+        who.body_state().controlling_vehicle = false;
+        if( resolve_remote_vehicle( who, here ) == &target ) {
+            set_remote_vehicle( who, here, nullptr );
+        }
+        who.add_msg_if_player( _( "You let go of the controls." ) );
+        return true;
+    }
+    if( selection.action == "stop" ) {
+        ccb::domains::vehicles::power_grid::disable_smart_controller_if_needed( target );
+        target.stop_engines( here );
+        who.add_msg_if_player( _( "You turn the engine off." ) );
+        return true;
+    }
+    if( taking ) {
+        if( resolve_remote_vehicle( who, here ) != &target ) {
+            const optional_vpart_position seat = here.veh_at( who.pos_bub() );
+            if( seat && seat->part_with_feature( VPFLAG_BOARDABLE, false ) ) {
+                ccb::domains::maps::board_vehicle( here, who.pos_bub(), &who );
+            }
+        }
+        if( target.engine_on ) {
+            who.body_state().controlling_vehicle = true;
+            who.add_msg_if_player( _( "You take control of the %s." ), target.name );
+        }
+        target.is_following = false;
+        target.following_character.reset();
+        target.is_patrolling = false;
+        target.autopilot_on = false;
+        target.is_autodriving = false;
+    }
+    if( !target.engine_on ) {
+        ccb::domains::vehicles::fuel::start_engines( target, here, &who, taking );
+    }
+    return true;
+}
 } // namespace
 
 bool execute_vehicle_control( Character &who, map &here,
@@ -1068,65 +1349,14 @@ bool execute_vehicle_control( Character &who, map &here,
     if( selection.action == "management" ) {
         return selection.management && execute_vehicle_management( who, here, *target, selection );
     }
-    if( selection.management ) {
-        return false;
-    }
-    if( ( selection.action == "electronics" ) != selection.electronics.has_value() ||
-        ( selection.electronics &&
-          !valid_vehicle_electronics_selection( who, here, *target, *selection.electronics ) ) ) {
-        return false;
-    }
-    if( ( selection.action == "appliance" ) != selection.appliance.has_value() ||
-        ( selection.appliance && !valid_vehicle_appliance_selection( who, here, *target,
-                selection.position, *selection.appliance ) ) ) {
+    if( !validate_vehicle_control_selection( who, here, *target, selection ) ) {
         return false;
     }
     const bool siphon = selection.action == "siphon";
-    if( ( selection.action == "water" || siphon ) != selection.water.has_value() ||
-        ( selection.water &&
-          ( siphon != ( selection.water->operation == "siphon" ||
-                        selection.water->operation == "siphon_drink" ) ||
-            !valid_vehicle_water_selection( who, here, *target,
-                                            selection.position, *selection.water ) ) ) ) {
-        return false;
-    }
-    if( ( selection.action == "heating" ) != selection.heating.has_value() ||
-        ( selection.heating && !valid_vehicle_heating( who, here, *target,
-                selection.position, *selection.heating ) ) ) {
-        return false;
-    }
-    if( ( selection.action == "repair" ) != selection.repair.has_value() ||
-        ( selection.repair && !valid_vehicle_repair( who, here, *target, selection.position,
-                *selection.repair ) ) ) {
-        return false;
-    }
-    if( ( selection.action == "toolstation" ) != selection.toolstation.has_value() ||
-        ( selection.toolstation && !valid_vehicle_tool_selection( who, here, *target,
-                selection.position, *selection.toolstation ) ) ) {
-        return false;
-    }
-    if( ( selection.action == "tool_use" ) != selection.tool_use.has_value() ||
-        ( selection.tool_use && !valid_vehicle_tool_use( who, here, *target,
-                selection.position, *selection.tool_use ) ) ) {
-        return false;
-    }
-    if( ( selection.action == "turret" || selection.action == "turret_direct" ) !=
-        selection.turret.has_value() ||
-        ( selection.turret &&
-          ( ( selection.action == "turret_direct" ) != ( selection.turret->operation == "fire_direct" ) ||
-            !valid_vehicle_turret_control( who, here, *target, *selection.turret ) ) ) ) {
-        return false;
-    }
-    if( ( selection.action == "harness" ) != selection.harness.has_value() ||
-        ( selection.harness && !valid_vehicle_harness( who, here, *target, selection.position,
-                *selection.harness ) ) ) {
-        return false;
-    }
     const bool taking = selection.action == "take";
     const bool theft_check = taking || selection.action == "engines" || selection.action == "hotwire" ||
                              selection.action == "alarm" || selection.action == "smash_alarm" ||
-                             selection.action == "horn" ||
-                             selection.action == "electronics" ||
+                             selection.action == "horn" || selection.action == "electronics" ||
                              selection.action == "appliance" || selection.action == "water" || siphon ||
                              selection.action == "heating" || selection.action == "repair" ||
                              selection.action == "toolstation" || selection.action == "tool_use" ||
@@ -1147,7 +1377,8 @@ bool execute_vehicle_control( Character &who, map &here,
         if( weapon && who.worn_with_flag( flag_RESTRICT_HANDS ) ) {
             return false;
         }
-        if( weapon && ( !ccb::domains::character::has_two_arms_lifting( who ) || ccb::domains::items::is_two_handed( *(weapon),  who ) ) ) {
+        if( weapon && ( !ccb::domains::character::has_two_arms_lifting( who ) ||
+                        ccb::domains::items::is_two_handed( *weapon, who ) ) ) {
             if( !selection.unwield || weapon->uid().get_value() != selection.weapon_id ||
                 !execute_item_disposition( who, weapon, *selection.unwield ) ) {
                 return false;
@@ -1164,7 +1395,6 @@ bool execute_vehicle_control( Character &who, map &here,
         }
     }
     if( theft_check ) {
-        // Native theft consequences run once, after a real owner choice.
         if( !target->handle_potential_theft( who, false, false ) || !lifetime ) {
             return false;
         }
@@ -1175,184 +1405,14 @@ bool execute_vehicle_control( Character &who, map &here,
             return false;
         }
     }
-    if( selection.electronics ) {
-        return execute_vehicle_electronics( who, here, *target, *selection.electronics );
-    }
-    if( selection.appliance ) {
-        return execute_vehicle_appliance( who, here, *target, selection.position, *selection.appliance );
-    }
-    if( selection.repair ) {
-        return execute_vehicle_repair( who, *selection.repair );
-    }
-    if( selection.tool_use ) {
-        return execute_vehicle_tool_use( who, here, *target, selection.position, *selection.tool_use );
-    }
-    if( selection.turret ) {
-        return execute_vehicle_turret_control( who, here, *target, *selection.turret );
-    }
-    if( selection.harness ) {
-        return execute_vehicle_harness( who, here, *target, selection.position, *selection.harness );
-    }
-    if( selection.toolstation ) {
-        return execute_vehicle_tool_selection( who, here, *target, selection.position,
-                                               *selection.toolstation );
-    }
-    if( selection.heating ) {
-        return execute_vehicle_heating( who, here, *target, selection.position, *selection.heating );
-    }
-    if( selection.water ) {
-        return execute_vehicle_water( who, here, *target, selection.position, *selection.water,
-                                      selection.allow_theft );
-    }
-    if( selection.action == "fold" ) {
-        who.assign_activity( vehicle_folding_activity_actor( *target ) );
-        return lifetime && who.mind().activity.id() == activity_id( "ACT_VEHICLE_FOLD" );
-    }
-    if( selection.action == "horn" ) {
-        ccb::domains::vehicles::interaction::honk_horn( *(target),  here, who );
-        return true;
-    }
-    if( selection.action == "autopilot_patrol" ) {
-        if( !zone_manager::get_manager().has_near( zone_type_id( "VEHICLE_PATROL" ), target->pos_abs(),
-                MAX_VIEW_DISTANCE, who.get_faction()->id ) ) {
-            who.add_msg_if_player( _( "No vehicle patrol zone nearby." ) );
-            return false;
-        }
-        ccb::domains::vehicles::autopilot::enable_patrol( *(target),  here, who );
-        return true;
-    }
-    if( selection.action == "autopilot_follow" ) {
-        ccb::domains::vehicles::autopilot::stop_autodriving( *(target),  false );
-        target->autopilot_on = true;
-        target->is_following = true;
-        target->following_character = who.getID();
-        target->is_patrolling = false;
-        if( !target->engine_on ) {
-            ccb::domains::vehicles::fuel::start_engines( *(target),  here, &who );
-        }
-        return true;
-    }
-    if( selection.action == "autopilot_stop" ) {
-        ccb::domains::vehicles::autopilot::stop_autodriving( *(target) );
-        target->autopilot_on = false;
-        target->following_character.reset();
-        target->stop_engines( here );
-        who.add_msg_if_player( _( "You turn the engine off." ) );
-        return true;
-    }
-    if( selection.action == "precollision_on" || selection.action == "precollision_off" ) {
-        target->precollision_on = selection.action == "precollision_on";
-        who.add_msg_if_player( target->precollision_on ? _( "You turn on pre-collision system." ) :
-                               _( "You turn off pre-collision system." ) );
-        return true;
-    }
-    if( selection.action == "hotwire" ) {
-        const float skill = std::max( 1.0f, who.get_skill_level( skill_id( "mechanics" ) ) );
-        who.assign_activity( hotwire_car_activity_actor( to_moves<int>( 6000_seconds / skill ),
-                             selection.position, selection.vehicle_id ) );
-        return true;
-    }
-    if( selection.action == "alarm" ) {
-        target->is_alarm_on = true;
-        who.add_msg_if_player( _( "You trigger the alarm!" ) );
-        return true;
-    }
-    if( selection.action == "smash_alarm" ) {
-        smash_vehicle_alarm( who, here, *target );
-        return true;
+    if( const std::optional<bool> handled =
+            execute_vehicle_subsystem_action( who, here, *target, selection, lifetime ) ) {
+        return *handled;
     }
     if( selection.action == "engines" ) {
-        std::set<int64_t> seen;
-        std::vector<std::pair<int, const vehicle_engine_selection *>> changes;
-        for( const vehicle_engine_selection &choice : selection.engines ) {
-            if( choice.part_id <= 0 || !seen.insert( choice.part_id ).second ) {
-                return false;
-            }
-            const auto found = std::find_if( target->engines.begin(), target->engines.end(),
-            [&]( int index ) {
-                return target->part( index ).get_base().uid().get_value() == choice.part_id;
-            } );
-            if( found == target->engines.end() ) {
-                return false;
-            }
-            const vehicle_part &part = target->part( *found );
-            const itype_id fuel( choice.fuel );
-            const auto &fuels = part.info().engine_info->fuel_opts;
-            if( !part.is_available() || std::find( fuels.begin(), fuels.end(), fuel ) == fuels.end() ||
-                ( choice.enabled && !ccb::domains::vehicles::fuel::is_perpetual_type( *(target),  part ) && !target->fuel_left( here, fuel ) ) ) {
-                return false;
-            }
-            if( part.enabled != choice.enabled || part.fuel_current() != fuel ) {
-                changes.emplace_back( *found, &choice );
-            }
-        }
-        if( changes.empty() ) {
-            return true;
-        }
-        const bool was_running = target->engine_on;
-        for( const auto &change : changes ) {
-            vehicle_part &part = target->part( change.first );
-            part.fuel_set( itype_id( change.second->fuel ) );
-            part.enabled = change.second->enabled;
-        }
-        ccb::domains::vehicles::kinematics::invalidate_mass( *(target) );
-        target->stop_engines( here );
-        const int safe_speed = target->safe_velocity( here );
-        if( target->velocity > safe_speed ) {
-            target->cruise_velocity = safe_speed;
-        }
-        who.add_msg_if_player( was_running ?
-                               _( "You turn off the %s's engines to change their configurations." ) :
-                               _( "You change the %s's engine configuration." ), target->name );
-        if( std::any_of( target->engines.begin(), target->engines.end(),
-        [&]( int index ) {
-        return target->part( index ).enabled;
-        } ) ) {
-            ccb::domains::vehicles::fuel::start_engines( *(target),  here, &who );
-        }
-        return true;
+        return execute_vehicle_engines_selection( who, here, *target, selection );
     }
-    if( selection.action == "release" || selection.action == "stop_driving" ) {
-        target->turning_arc.reset();
-        if( selection.action == "stop_driving" ) {
-            ccb::domains::vehicles::power_grid::disable_smart_controller_if_needed( *(target) );
-            target->stop_engines( here );
-        }
-        who.body_state().controlling_vehicle = false;
-        if( resolve_remote_vehicle( who, here ) == target ) {
-            set_remote_vehicle( who, here, nullptr );
-        }
-        // Letting go does not make the seated player exit the vehicle.
-        who.add_msg_if_player( _( "You let go of the controls." ) );
-        return true;
-    }
-    if( selection.action == "stop" ) {
-        ccb::domains::vehicles::power_grid::disable_smart_controller_if_needed( *(target) );
-        target->stop_engines( here );
-        who.add_msg_if_player( _( "You turn the engine off." ) );
-        return true;
-    }
-    if( taking ) {
-        if( resolve_remote_vehicle( who, here ) != target ) {
-            const optional_vpart_position seat = here.veh_at( who.pos_bub() );
-            if( seat && seat->part_with_feature( VPFLAG_BOARDABLE, false ) ) {
-                ccb::domains::maps::board_vehicle( here,  who.pos_bub(), &who );
-            }
-        }
-        if( target->engine_on ) {
-            who.body_state().controlling_vehicle = true;
-            who.add_msg_if_player( _( "You take control of the %s." ), target->name );
-        }
-        target->is_following = false;
-        target->following_character.reset();
-        target->is_patrolling = false;
-        target->autopilot_on = false;
-        target->is_autodriving = false;
-    }
-    if( !target->engine_on ) {
-        ccb::domains::vehicles::fuel::start_engines( *(target),  here, &who, taking );
-    }
-    return true;
+    return execute_vehicle_drive_state( who, here, *target, selection, taking );
 }
 
 bool cata_mp::client_siphon_vehicle( Character &who, map &here, vehicle &target,

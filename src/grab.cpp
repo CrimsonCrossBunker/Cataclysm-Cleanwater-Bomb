@@ -545,10 +545,6 @@ bool grabbed_veh_move_stairs_impl( Character &who, const tripoint_rel_ms &dp )
         new_dp = dp + diff_from_player_pos;
     }
 
-
-
-
-
     // Needs to adjust dp to account for vehicle size. e.g. we don't want to put a 1x3 bike right next to us, it'll clip through us!
     // Also we need to change rotation of the vehicle so it always faces away from our current pos. (allowing a degree of choice in how you push/pull something up stairs
     // But we can't turn it while down there, and we can't turn it after putting it up? (I think??)
@@ -575,334 +571,229 @@ bool game::grabbed_veh_move( Character &who, const tripoint_rel_ms &dp )
 
 namespace
 {
-bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
-{
-    map &here = get_map();
-    if( who.get_grab_type() != object_type::VEHICLE || !ccb::domains::character::validate_grab( who,  here ) ) {
-        who.grab( object_type::NONE );
-        return false;
-    }
-    const character_action_guard lifetime( who );
-    const auto operator_position = who.pos_abs();
-    const auto generation = ccb::domains::character::grab_generation( who );
-
-    const optional_vpart_position grabbed_vehicle_vp = here.veh_at( who.pos_bub(
-                here ) + who.body_state().grab_point );
-    if( !grabbed_vehicle_vp ) {
-        who.add_msg_if_player( m_info, _( "No vehicle at grabbed point." ) );
-        who.grab( object_type::NONE );
-        return false;
-    }
-    vehicle *grabbed_vehicle = &grabbed_vehicle_vp->vehicle();
-    const int64_t vehicle_id = grabbed_vehicle->uid().get_value();
-    const int grabbed_part = ccb::domains::character::grabbed_vehicle_part( who,  here );
-    const int64_t part_id = grabbed_vehicle->part( grabbed_part ).get_base().uid().get_value();
-    if( !grabbed_vehicle->handle_potential_theft( who, false,
-            who.capabilities().is_ai_controlled() || who.capabilities().requires_prompts ) || !lifetime ) {
-        return true;
-    }
-    if( who.pos_abs() != operator_position || ccb::domains::character::grab_generation( who ) != generation ) {
-        return true;
-    }
-    grabbed_vehicle = vehicle::find_vehicle_by_uid( here, vehicle_id );
-    const auto part_at_grab = here.veh_at( who.pos_bub() + who.body_state().grab_point );
-    if( !grabbed_vehicle || !part_at_grab || &part_at_grab->vehicle() != grabbed_vehicle ||
-        !ccb::domains::character::grab_matches( who,  here ) || ccb::domains::character::grabbed_vehicle_part( who,  here ) != grabbed_part ) {
-        who.grab( object_type::NONE );
-        return true;
-    }
-    if( monster *mon = ccb::domains::vehicles::fuel::get_harnessed_animal( *(grabbed_vehicle),  here ) ) {
-        who.add_msg_if_player( m_info, _( "You cannot move this vehicle whilst your %s is harnessed!" ),
-                               mon->get_name() );
-        who.grab( object_type::NONE );
-        return false;
-    }
-    const vehicle *veh_under_player = veh_pointer_or_null( here.veh_at( who.pos_bub( here ) ) );
-    if( grabbed_vehicle == veh_under_player ) {
-        // Walking across the vehicle deliberately transfers the handhold to
-        // the tile being left, rather than implicitly accepting a new part.
-        ccb::domains::character::rebind_grab( who,  here, who.pos_bub( here ) );
-        who.body_state().grab_point = - dp;
-        return false;
-    }
-
-    tripoint_rel_ms dp_veh = - who.body_state().grab_point;
-    const tripoint_rel_ms prev_grab = who.body_state().grab_point;
-    tripoint_rel_ms next_grab = who.body_state().grab_point;
-    const tileray initial_veh_face = grabbed_vehicle->face;
-
-    const bool veh_has_solid = !empty( grabbed_vehicle->get_avail_parts( VPFLAG_OBSTACLE ) );
-    const bool veh_single_tile = grabbed_vehicle->get_points().size() == 1;
+struct grabbed_veh_move_intent {
+    tripoint_rel_ms dp_veh;
+    tripoint_rel_ms next_grab;
     bool zigzag = false;
     bool pushing = false;
     bool pulling = false;
+    bool sideways_only = false;
+};
 
+grabbed_veh_move_intent classify_grabbed_veh_move( Character &who, const tripoint_rel_ms &dp,
+        const tripoint_rel_ms &prev_grab )
+{
+    grabbed_veh_move_intent res;
+    res.dp_veh = -prev_grab;
+    res.next_grab = prev_grab;
     if( dp == prev_grab ) {
-        // We are pushing in the direction of vehicle
-        dp_veh = dp;
-        pushing = true;
-    } else if( std::abs( dp.x() + dp_veh.x() ) != 2 && std::abs( dp.y() + dp_veh.y() ) != 2 ) {
-        // Not actually moving the vehicle, don't do the checks
+        res.dp_veh = dp;
+        res.pushing = true;
+    } else if( std::abs( dp.x() + res.dp_veh.x() ) != 2 &&
+               std::abs( dp.y() + res.dp_veh.y() ) != 2 ) {
         add_msg_debug( debugmode::DF_ACTIVITY,
                        "grabbed_veh_move: SIDEWAYS dp=(%d,%d) grab=(%d,%d)->(%d,%d)",
                        dp.x(), dp.y(), prev_grab.x(), prev_grab.y(),
-                       -( dp.x() + dp_veh.x() ), -( dp.y() + dp_veh.y() ) );
-        who.body_state().grab_point = - ( dp + dp_veh );
-        return false;
+                       -( dp.x() + res.dp_veh.x() ), -( dp.y() + res.dp_veh.y() ) );
+        who.body_state().grab_point = -( dp + res.dp_veh );
+        res.sideways_only = true;
+        return res;
     } else if( ( dp.x() == prev_grab.x() || dp.y() == prev_grab.y() ) &&
-               next_grab.x() != 0 && next_grab.y() != 0 ) {
-        // Zig-zag (or semi-zig-zag) pull: player is diagonal to vehicle
-        // and moves away from it, but not directly away
-        dp_veh.x() = dp.x() == -dp_veh.x() ? 0 : dp_veh.x();
-        dp_veh.y() = dp.y() == -dp_veh.y() ? 0 : dp_veh.y();
-
-        next_grab = - dp_veh;
-        zigzag = true;
+               res.next_grab.x() != 0 && res.next_grab.y() != 0 ) {
+        res.dp_veh.x() = dp.x() == -res.dp_veh.x() ? 0 : res.dp_veh.x();
+        res.dp_veh.y() = dp.y() == -res.dp_veh.y() ? 0 : res.dp_veh.y();
+        res.next_grab = -res.dp_veh;
+        res.zigzag = true;
     } else {
-        // We are pulling the vehicle
-        next_grab = - dp;
-        pulling = true;
+        res.next_grab = -dp;
+        res.pulling = true;
     }
-
     add_msg_debug( debugmode::DF_ACTIVITY,
                    "grabbed_veh_move: %s dp=(%d,%d) grab=(%d,%d) dp_veh=(%d,%d) next_grab=(%d,%d)",
-                   pushing ? "PUSH" : pulling ? "PULL" : zigzag ? "ZIGZAG" : "???",
+                   res.pushing ? "PUSH" : res.pulling ? "PULL" : res.zigzag ? "ZIGZAG" : "???",
                    dp.x(), dp.y(), prev_grab.x(), prev_grab.y(),
-                   dp_veh.x(), dp_veh.y(), next_grab.x(), next_grab.y() );
+                   res.dp_veh.x(), res.dp_veh.y(), res.next_grab.x(), res.next_grab.y() );
+    return res;
+}
 
-    // Make sure the mass and pivot point are correct
-    ccb::domains::vehicles::kinematics::invalidate_mass( *(grabbed_vehicle) );
-
-    //vehicle movement: strength check. very strong humans can move about 2,000 kg in a wheelbarrow.
-    // worst case scenario strength required to move vehicle.
+bool check_grabbed_veh_strength( Character &who, map &here, vehicle *grabbed_vehicle,
+                                 const tripoint_rel_ms &dp, const bool veh_has_solid,
+                                 const bool veh_single_tile,
+                                 const character_action_guard &lifetime, const int64_t vehicle_id,
+                                 bool &bad_veh_angle, bool &back_of_vehicle )
+{
+    ccb::domains::vehicles::kinematics::invalidate_mass( *grabbed_vehicle );
     const int max_str_req = grabbed_vehicle->total_mass( here ) / 10_kilogram;
-    // actual strength required to move vehicle.
     int str_req = 0;
-    // ARM_STR governs dragging heavy things
-    int str = ccb::domains::character::get_arm_str( who );
-
-    bool bad_veh_angle = false;
+    const int str = ccb::domains::character::get_arm_str( who );
     bool invalid_veh_turndir = false;
     bool invalid_veh_face = false;
-    bool back_of_vehicle = false;
-    bool valid_wheels = false;
 
-    //if vehicle is rollable we modify str_req based on a function of movecost per wheel.
-    valid_wheels = ccb::domains::vehicles::kinematics::valid_wheel_config( *(grabbed_vehicle),  here );
+    const bool valid_wheels =
+        ccb::domains::vehicles::kinematics::valid_wheel_config( *grabbed_vehicle, here );
     if( valid_wheels ) {
-        //check for bad push/pull angle
-        if( veh_has_solid && !veh_single_tile && ccb::domains::vehicles::kinematics::steering_effectiveness( *(grabbed_vehicle),  here ) > 0 ) {
+        if( veh_has_solid && !veh_single_tile &&
+            ccb::domains::vehicles::kinematics::steering_effectiveness( *grabbed_vehicle, here ) > 0 ) {
             tileray my_dir;
             my_dir.init( dp.xy() );
-            units::angle face_delta = angle_delta( grabbed_vehicle->face.dir(), my_dir.dir() );
-
+            const units::angle face_delta = angle_delta( grabbed_vehicle->face.dir(), my_dir.dir() );
             tileray my_pos_dir;
-            tripoint_rel_ms my_angle = who.pos_bub( here ) - grabbed_vehicle->pos_bub( here );
+            const tripoint_rel_ms my_angle = who.pos_bub( here ) - grabbed_vehicle->pos_bub( here );
             my_pos_dir.init( my_angle.xy() );
             back_of_vehicle = ( angle_delta( grabbed_vehicle->face.dir(), my_pos_dir.dir() ) > 90_degrees );
             invalid_veh_face = ( face_delta > vehicles::steer_increment * 2 - 1_degrees &&
                                  face_delta < 180_degrees - vehicles::steer_increment * 2 + 1_degrees );
             invalid_veh_turndir = ( normalize( angle_delta( grabbed_vehicle->turn_dir,
-                                               grabbed_vehicle->face.dir() ), 180_degrees ) > vehicles::steer_increment * 4 - 1_degrees );
+                                               grabbed_vehicle->face.dir() ), 180_degrees ) >
+                                    vehicles::steer_increment * 4 - 1_degrees );
             bad_veh_angle = invalid_veh_face || invalid_veh_turndir;
-            if( bad_veh_angle ) {
-                str_req = max_str_req;
-            } else {
-                str_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(grabbed_vehicle),  here,
-                          grabbed_vehicle->pos_bub( here ) );
-            }
+            str_req = bad_veh_angle ? max_str_req :
+                      ccb::domains::vehicles::kinematics::drag_str_req_at( *grabbed_vehicle, here,
+                              grabbed_vehicle->pos_bub( here ) );
         } else {
-            str_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *(grabbed_vehicle),  here,
+            str_req = ccb::domains::vehicles::kinematics::drag_str_req_at( *grabbed_vehicle, here,
                       grabbed_vehicle->pos_bub( here ) );
         }
     } else {
         str_req = max_str_req;
     }
 
-    //final strength check and outcomes
-    ///\ARM_STR determines ability to drag vehicles
     if( str_req <= str ) {
         if( str_req == max_str_req ) {
-            //if vehicle has no wheels, make a noise.
             sounds::sound( grabbed_vehicle->pos_bub( here ), str_req * 2, sounds::sound_t::movement,
                            _( "a scraping noise." ), true, "misc", "scraping" );
         }
-        //calculate exertion factor and movement penalty
-        ///\EFFECT_STR increases speed of dragging vehicles
-        who.mod_moves( -to_moves<int>( 4_seconds )  * str_req / std::max( 1, str ) );
-        ///\EFFECT_STR decreases stamina cost of dragging vehicles
-        ccb::domains::character::burn_energy_all( who,  -200 * str_req / std::max( 1, str ) );
+        who.mod_moves( -to_moves<int>( 4_seconds ) * str_req / std::max( 1, str ) );
+        ccb::domains::character::burn_energy_all( who, -200 * str_req / std::max( 1, str ) );
         const int ex = dice( 1, 6 ) - 1 + str_req;
         if( ex > str + 1 ) {
-            // Pain and movement penalty if exertion exceeds character strength
             who.add_msg_if_player( m_bad, _( "You strain yourself to move the %s!" ), grabbed_vehicle->name );
             who.mod_moves( -to_moves<int>( 2_seconds ) );
             who.mod_pain( 1 );
             if( !lifetime || !vehicle::find_vehicle_by_uid( here, vehicle_id ) ) {
-                return true;
+                return false;
             }
         } else if( ex >= str ) {
-            // Movement is slow if exertion nearly equals character strength
             who.add_msg_if_player( _( "It takes some time to move the %s." ), grabbed_vehicle->name );
             who.mod_moves( -to_moves<int>( 2_seconds ) );
         }
-    } else {
-        if( invalid_veh_face ) {
-            who.add_msg_if_player( m_bad, _( "The %s is at too sharp an angle to move like this!" ),
-                                   grabbed_vehicle->name );
-        }
-        if( invalid_veh_turndir ) {
-            who.add_msg_if_player( m_bad, _( "The %s is steered too far to move like this!" ),
-                                   grabbed_vehicle->name );
-        }
-        if( !bad_veh_angle ) {
-            who.add_msg_if_player( m_bad, _( "You lack the strength to move the %s." ), grabbed_vehicle->name );
-        }
-        add_msg_debug( debugmode::DF_ACTIVITY,
-                       "grabbed_veh_move: STR FAIL str_req=%d str=%d angle=%d",
-                       str_req, str, bad_veh_angle ? 1 : 0 );
-        who.mod_moves( -to_moves<int>( 1_seconds ) );
         return true;
     }
-
-    if( !lifetime || who.pos_abs() != operator_position || ccb::domains::character::grab_generation( who ) != generation ||
-        who.get_grab_type() != object_type::VEHICLE ) {
-        return true;
+    if( invalid_veh_face ) {
+        who.add_msg_if_player( m_bad, _( "The %s is at too sharp an angle to move like this!" ),
+                               grabbed_vehicle->name );
     }
-    grabbed_vehicle = vehicle::find_vehicle_by_uid( here, vehicle_id );
-    if( !grabbed_vehicle || grabbed_part >= grabbed_vehicle->part_count() ||
-        grabbed_vehicle->part( grabbed_part ).removed ||
-        grabbed_vehicle->part( grabbed_part ).get_base().uid().get_value() != part_id ) {
-        who.grab( object_type::NONE );
-        return true;
+    if( invalid_veh_turndir ) {
+        who.add_msg_if_player( m_bad, _( "The %s is steered too far to move like this!" ),
+                               grabbed_vehicle->name );
     }
-    std::string blocker_name = _( "errors in movement code" );
-    const auto get_move_dir = [&]( const tripoint_rel_ms & md_dp_veh,
-    const tripoint_rel_ms & md_next_grab ) {
-        tileray mdir;
-
-        mdir.init( md_dp_veh.xy() );
-        units::angle turn = normalize( mdir.dir() - grabbed_vehicle->face.dir() );
-        if( grabbed_vehicle->is_on_ramp && turn == 180_degrees ) {
-            who.add_msg_if_player( m_bad, _( "The %s can't be turned around while on a ramp." ),
-                                   grabbed_vehicle->name );
-            return tripoint_rel_ms::zero;
-        }
-        units::angle precalc_dir = grabbed_vehicle->face.dir();
-        if( veh_has_solid && !bad_veh_angle && !veh_single_tile ) {
-            //get rotation direction
-            units::angle abs_turn_delta = angle_delta( grabbed_vehicle->face.dir(), grabbed_vehicle->turn_dir );
-            if( abs_turn_delta != 0_degrees ) {
-                //angle values lose exact precision during calculation
-                int clockwise = std::abs( normalize( grabbed_vehicle->face.dir() + abs_turn_delta ).value() -
-                                          normalize( grabbed_vehicle->turn_dir ).value() ) < 0.1 ? 1 : -1;
-                units::angle turn_delta = abs_turn_delta * clockwise;
-                // mirror turn for given cases
-                if( ( pushing && !back_of_vehicle ) || ( pulling && back_of_vehicle ) ) {
-                    turn_delta *= -1;
-                }
-                grabbed_vehicle->turn_dir = normalize( grabbed_vehicle->face.dir() + turn_delta );
-                grabbed_vehicle->face = tileray( grabbed_vehicle->turn_dir );
-                precalc_dir = grabbed_vehicle->face.dir();
-            }
-        }
-        //bad angle only applies to solid vehicles
-        else if( !veh_has_solid || veh_single_tile ) {
-            ccb::domains::vehicles::kinematics::turn( *(grabbed_vehicle),  turn );
-            grabbed_vehicle->face = tileray( grabbed_vehicle->turn_dir );
-            precalc_dir = mdir.dir();
-        }
-        ccb::domains::vehicles::topology::precalc_mounts( *(grabbed_vehicle),  1, precalc_dir, ccb::domains::vehicles::kinematics::pivot_point( *(grabbed_vehicle),  here ) );
-        grabbed_vehicle->pos -= ccb::domains::vehicles::kinematics::pivot_displacement( *(grabbed_vehicle) ).raw();
-
-        // Grabbed part has to stay at distance 1 to the player
-        // and in roughly the same direction.
-        const tripoint_bub_ms new_part_pos = grabbed_vehicle->pos_bub( here ) +
-                                             grabbed_vehicle->part( grabbed_part ).precalc[1];
-        const tripoint_bub_ms expected_pos = who.pos_bub( here ) + dp + md_next_grab;
-        tripoint_rel_ms actual_dir = tripoint_rel_ms( ( expected_pos - new_part_pos ).xy(), 0 );
-
-        bool failed = false;
-        bool actual_diff = false;
-        tripoint_rel_ms skip = pushing ? who.body_state().grab_point : dp;
-        if( veh_has_solid ) {
-            //avoid player collision from vehicle turning
-            bool no_player_collision = false;
-            while( !no_player_collision ) {
-                no_player_collision = true;
-                for( const vpart_reference &vp : grabbed_vehicle->get_all_parts() ) {
-                    if( grabbed_vehicle->pos_bub( here ) +
-                        vp.part().precalc[1] + actual_dir == who.pos_bub( here ) + skip ) {
-                        no_player_collision = false;
-                        break;
-                    }
-                }
-                if( !no_player_collision ) {
-                    actual_dir += who.body_state().grab_point;
-                    no_player_collision = false;
-                    actual_diff = true;
-                }
-            }
-            if( actual_diff ) {
-                who.add_msg_if_player( _( "You let go of the %s as it turns." ), grabbed_vehicle->disp_name() );
-                who.grab( object_type::NONE );
-                who.body_state().grab_point = tripoint_rel_ms::zero;
-            }
-        }
-        // Set player location to illegal value so it can't collide with vehicle.
-        const tripoint_abs_ms player_prev = who.pos_abs( );
-        who.setpos( here, tripoint_bub_ms::zero, false );
-        std::vector<veh_collision> colls;
-        failed = ccb::domains::vehicles::collision::collision( *(grabbed_vehicle),  here, colls, actual_dir, true );
-        who.setpos( player_prev );
-        if( !colls.empty() ) {
-            blocker_name = colls.front().target_name;
-        }
-
-        return failed ? tripoint_rel_ms::invalid : actual_dir;
-    };
-
-    // First try the move as intended
-    // But if that fails and the move is a zig-zag, try to recover:
-    // Try to place the vehicle in the position player just left rather than "flattening" the zig-zag
-    tripoint_rel_ms final_dp_veh = get_move_dir( dp_veh, next_grab );
-    if( final_dp_veh == tripoint_rel_ms::invalid && zigzag ) {
-        final_dp_veh = get_move_dir( - prev_grab, - dp );
-        next_grab = - dp;
+    if( !bad_veh_angle ) {
+        who.add_msg_if_player( m_bad, _( "You lack the strength to move the %s." ), grabbed_vehicle->name );
     }
-
-    if( final_dp_veh == tripoint_rel_ms::invalid ) {
-        who.add_msg_if_player( _( "The %s collides with %s." ), grabbed_vehicle->name, blocker_name );
-        add_msg_debug( debugmode::DF_ACTIVITY,
-                       "grabbed_veh_move: COLLISION with '%s' dp_veh=(%d,%d)",
-                       blocker_name, dp_veh.x(), dp_veh.y() );
-        who.body_state().grab_point = prev_grab;
-        grabbed_vehicle->face = initial_veh_face;
-        return true;
-    }
-
-    //if grab was already released, do not set grab again
-    if( who.body_state().grab_point != tripoint_rel_ms::zero ) {
-        who.body_state().grab_point = next_grab;
-    }
-
     add_msg_debug( debugmode::DF_ACTIVITY,
-                   "grabbed_veh_move: SUCCESS displacing veh by (%d,%d) new_grab=(%d,%d)",
-                   final_dp_veh.x(), final_dp_veh.y(), next_grab.x(), next_grab.y() );
+                   "grabbed_veh_move: STR FAIL str_req=%d str=%d angle=%d",
+                   str_req, str, bad_veh_angle ? 1 : 0 );
+    who.mod_moves( -to_moves<int>( 1_seconds ) );
+    return false;
+}
 
-    ccb::domains::maps::displace_vehicle( here,  *grabbed_vehicle, final_dp_veh );
+tripoint_rel_ms compute_grabbed_veh_move_dir(
+    Character &who, map &here, vehicle *grabbed_vehicle, const int grabbed_part,
+    const tripoint_rel_ms &dp, const tripoint_rel_ms &md_dp_veh, const tripoint_rel_ms &md_next_grab,
+    const bool veh_has_solid, const bool bad_veh_angle, const bool veh_single_tile,
+    const bool pushing, const bool pulling, const bool back_of_vehicle,
+    std::string &blocker_name )
+{
+    tileray mdir;
+    mdir.init( md_dp_veh.xy() );
+    const units::angle turn = normalize( mdir.dir() - grabbed_vehicle->face.dir() );
+    if( grabbed_vehicle->is_on_ramp && turn == 180_degrees ) {
+        who.add_msg_if_player( m_bad, _( "The %s can't be turned around while on a ramp." ),
+                               grabbed_vehicle->name );
+        return tripoint_rel_ms::zero;
+    }
+    units::angle precalc_dir = grabbed_vehicle->face.dir();
+    if( veh_has_solid && !bad_veh_angle && !veh_single_tile ) {
+        const units::angle abs_turn_delta =
+            angle_delta( grabbed_vehicle->face.dir(), grabbed_vehicle->turn_dir );
+        if( abs_turn_delta != 0_degrees ) {
+            const int clockwise = std::abs( normalize( grabbed_vehicle->face.dir() + abs_turn_delta ).value() -
+                                            normalize( grabbed_vehicle->turn_dir ).value() ) < 0.1 ? 1 : -1;
+            units::angle turn_delta = abs_turn_delta * clockwise;
+            if( ( pushing && !back_of_vehicle ) || ( pulling && back_of_vehicle ) ) {
+                turn_delta *= -1;
+            }
+            grabbed_vehicle->turn_dir = normalize( grabbed_vehicle->face.dir() + turn_delta );
+            grabbed_vehicle->face = tileray( grabbed_vehicle->turn_dir );
+            precalc_dir = grabbed_vehicle->face.dir();
+        }
+    } else if( !veh_has_solid || veh_single_tile ) {
+        ccb::domains::vehicles::kinematics::turn( *grabbed_vehicle, turn );
+        grabbed_vehicle->face = tileray( grabbed_vehicle->turn_dir );
+        precalc_dir = mdir.dir();
+    }
+    ccb::domains::vehicles::topology::precalc_mounts( *grabbed_vehicle, 1, precalc_dir,
+            ccb::domains::vehicles::kinematics::pivot_point( *grabbed_vehicle, here ) );
+    grabbed_vehicle->pos -= ccb::domains::vehicles::kinematics::pivot_displacement( *grabbed_vehicle ).raw();
+
+    const tripoint_bub_ms new_part_pos = grabbed_vehicle->pos_bub( here ) +
+                                         grabbed_vehicle->part( grabbed_part ).precalc[1];
+    const tripoint_bub_ms expected_pos = who.pos_bub( here ) + dp + md_next_grab;
+    tripoint_rel_ms actual_dir = tripoint_rel_ms( ( expected_pos - new_part_pos ).xy(), 0 );
+
+    bool actual_diff = false;
+    const tripoint_rel_ms skip = pushing ? who.body_state().grab_point : dp;
+    if( veh_has_solid ) {
+        bool no_player_collision = false;
+        while( !no_player_collision ) {
+            no_player_collision = true;
+            for( const vpart_reference &vp : grabbed_vehicle->get_all_parts() ) {
+                if( grabbed_vehicle->pos_bub( here ) +
+                    vp.part().precalc[1] + actual_dir == who.pos_bub( here ) + skip ) {
+                    no_player_collision = false;
+                    break;
+                }
+            }
+            if( !no_player_collision ) {
+                actual_dir += who.body_state().grab_point;
+                actual_diff = true;
+            }
+        }
+        if( actual_diff ) {
+            who.add_msg_if_player( _( "You let go of the %s as it turns." ), grabbed_vehicle->disp_name() );
+            who.grab( object_type::NONE );
+            who.body_state().grab_point = tripoint_rel_ms::zero;
+        }
+    }
+    const tripoint_abs_ms player_prev = who.pos_abs();
+    who.setpos( here, tripoint_bub_ms::zero, false );
+    std::vector<veh_collision> colls;
+    const bool failed =
+        ccb::domains::vehicles::collision::collision( *grabbed_vehicle, here, colls, actual_dir, true );
+    who.setpos( player_prev );
+    if( !colls.empty() ) {
+        blocker_name = colls.front().target_name;
+    }
+    return failed ? tripoint_rel_ms::invalid : actual_dir;
+}
+
+bool finish_grabbed_veh_displacement( Character &who, map &here, vehicle *grabbed_vehicle,
+                                      const tripoint_rel_ms &final_dp_veh, const int64_t vehicle_id,
+                                      const character_action_guard &lifetime )
+{
+    ccb::domains::maps::displace_vehicle( here, *grabbed_vehicle, final_dp_veh );
     ccb::domains::maps::rebuild_vehicle_level_caches( here );
     if( !lifetime ) {
         return true;
     }
     grabbed_vehicle = vehicle::find_vehicle_by_uid( here, vehicle_id );
     if( grabbed_vehicle ) {
-        ccb::domains::maps::level_vehicle( here,  *grabbed_vehicle );
+        ccb::domains::maps::level_vehicle( here, *grabbed_vehicle );
         grabbed_vehicle = vehicle::find_vehicle_by_uid( here, vehicle_id );
         if( !lifetime || !grabbed_vehicle ) {
             return true;
         }
-        ccb::domains::vehicles::kinematics::check_falling_or_floating( *(grabbed_vehicle) );
+        ccb::domains::vehicles::kinematics::check_falling_or_floating( *grabbed_vehicle );
         if( grabbed_vehicle->is_falling ) {
             who.add_msg_if_player( _( "You let go of the %1$s as it starts to fall." ),
                                    grabbed_vehicle->disp_name() );
@@ -925,7 +816,7 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
             for( const vpart_reference &part : grabbed_vehicle->get_all_parts() ) {
                 if( part.part().get_base().uid().get_value() == wheel ) {
                     const auto position = part.pos_bub( here );
-                    ccb::domains::vehicles::collision::handle_trap( *(grabbed_vehicle),  &here, position, part.part() );
+                    ccb::domains::vehicles::collision::handle_trap( *grabbed_vehicle, &here, position, part.part() );
                     break;
                 }
             }
@@ -939,9 +830,116 @@ bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
             }
         }
     }
-
     return false;
+}
 
+bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
+{
+    map &here = get_map();
+    if( who.get_grab_type() != object_type::VEHICLE || !ccb::domains::character::validate_grab( who, here ) ) {
+        who.grab( object_type::NONE );
+        return false;
+    }
+    const character_action_guard lifetime( who );
+    const auto operator_position = who.pos_abs();
+    const auto generation = ccb::domains::character::grab_generation( who );
+
+    const optional_vpart_position grabbed_vehicle_vp = here.veh_at( who.pos_bub(
+                here ) + who.body_state().grab_point );
+    if( !grabbed_vehicle_vp ) {
+        who.add_msg_if_player( m_info, _( "No vehicle at grabbed point." ) );
+        who.grab( object_type::NONE );
+        return false;
+    }
+    vehicle *grabbed_vehicle = &grabbed_vehicle_vp->vehicle();
+    const int64_t vehicle_id = grabbed_vehicle->uid().get_value();
+    const int grabbed_part = ccb::domains::character::grabbed_vehicle_part( who, here );
+    const int64_t part_id = grabbed_vehicle->part( grabbed_part ).get_base().uid().get_value();
+    if( !grabbed_vehicle->handle_potential_theft( who, false,
+            who.capabilities().is_ai_controlled() || who.capabilities().requires_prompts ) || !lifetime ) {
+        return true;
+    }
+    if( who.pos_abs() != operator_position || ccb::domains::character::grab_generation( who ) != generation ) {
+        return true;
+    }
+    grabbed_vehicle = vehicle::find_vehicle_by_uid( here, vehicle_id );
+    const auto part_at_grab = here.veh_at( who.pos_bub() + who.body_state().grab_point );
+    if( !grabbed_vehicle || !part_at_grab || &part_at_grab->vehicle() != grabbed_vehicle ||
+        !ccb::domains::character::grab_matches( who, here ) ||
+        ccb::domains::character::grabbed_vehicle_part( who, here ) != grabbed_part ) {
+        who.grab( object_type::NONE );
+        return true;
+    }
+    if( monster *mon = ccb::domains::vehicles::fuel::get_harnessed_animal( *grabbed_vehicle, here ) ) {
+        who.add_msg_if_player( m_info, _( "You cannot move this vehicle whilst your %s is harnessed!" ),
+                               mon->get_name() );
+        who.grab( object_type::NONE );
+        return false;
+    }
+    const vehicle *veh_under_player = veh_pointer_or_null( here.veh_at( who.pos_bub( here ) ) );
+    if( grabbed_vehicle == veh_under_player ) {
+        ccb::domains::character::rebind_grab( who, here, who.pos_bub( here ) );
+        who.body_state().grab_point = -dp;
+        return false;
+    }
+
+    const tripoint_rel_ms prev_grab = who.body_state().grab_point;
+    const tileray initial_veh_face = grabbed_vehicle->face;
+    const bool veh_has_solid = !empty( grabbed_vehicle->get_avail_parts( VPFLAG_OBSTACLE ) );
+    const bool veh_single_tile = grabbed_vehicle->get_points().size() == 1;
+    grabbed_veh_move_intent intent = classify_grabbed_veh_move( who, dp, prev_grab );
+    if( intent.sideways_only ) {
+        return false;
+    }
+
+    bool bad_veh_angle = false;
+    bool back_of_vehicle = false;
+    if( !check_grabbed_veh_strength( who, here, grabbed_vehicle, dp, veh_has_solid, veh_single_tile,
+                                     lifetime, vehicle_id, bad_veh_angle, back_of_vehicle ) ) {
+        return true;
+    }
+    if( !lifetime || who.pos_abs() != operator_position ||
+        ccb::domains::character::grab_generation( who ) != generation ||
+        who.get_grab_type() != object_type::VEHICLE ) {
+        return true;
+    }
+    grabbed_vehicle = vehicle::find_vehicle_by_uid( here, vehicle_id );
+    if( !grabbed_vehicle || grabbed_part >= grabbed_vehicle->part_count() ||
+        grabbed_vehicle->part( grabbed_part ).removed ||
+        grabbed_vehicle->part( grabbed_part ).get_base().uid().get_value() != part_id ) {
+        who.grab( object_type::NONE );
+        return true;
+    }
+
+    std::string blocker_name = _( "errors in movement code" );
+    tripoint_rel_ms final_dp_veh = compute_grabbed_veh_move_dir(
+                                       who, here, grabbed_vehicle, grabbed_part, dp, intent.dp_veh, intent.next_grab,
+                                       veh_has_solid, bad_veh_angle, veh_single_tile, intent.pushing, intent.pulling,
+                                       back_of_vehicle, blocker_name );
+    if( final_dp_veh == tripoint_rel_ms::invalid && intent.zigzag ) {
+        final_dp_veh = compute_grabbed_veh_move_dir(
+                           who, here, grabbed_vehicle, grabbed_part, dp, -prev_grab, -dp,
+                           veh_has_solid, bad_veh_angle, veh_single_tile, intent.pushing, intent.pulling,
+                           back_of_vehicle, blocker_name );
+        intent.next_grab = -dp;
+    }
+    if( final_dp_veh == tripoint_rel_ms::invalid ) {
+        who.add_msg_if_player( _( "The %s collides with %s." ), grabbed_vehicle->name, blocker_name );
+        add_msg_debug( debugmode::DF_ACTIVITY,
+                       "grabbed_veh_move: COLLISION with '%s' dp_veh=(%d,%d)",
+                       blocker_name, intent.dp_veh.x(), intent.dp_veh.y() );
+        who.body_state().grab_point = prev_grab;
+        grabbed_vehicle->face = initial_veh_face;
+        return true;
+    }
+    if( who.body_state().grab_point != tripoint_rel_ms::zero ) {
+        who.body_state().grab_point = intent.next_grab;
+    }
+    add_msg_debug( debugmode::DF_ACTIVITY,
+                   "grabbed_veh_move: SUCCESS displacing veh by (%d,%d) new_grab=(%d,%d)",
+                   final_dp_veh.x(), final_dp_veh.y(), intent.next_grab.x(), intent.next_grab.y() );
+    return finish_grabbed_veh_displacement( who, here, grabbed_vehicle, final_dp_veh, vehicle_id,
+                                            lifetime );
 }
 } // namespace
 

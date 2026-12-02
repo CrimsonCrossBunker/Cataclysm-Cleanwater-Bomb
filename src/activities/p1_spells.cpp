@@ -276,6 +276,100 @@ bool spellcasting_activity_actor::apply_choice( Character &who, spell_casting_ch
     return true;
 }
 
+namespace
+{
+
+void handle_spellcasting_failure( Character &who, const character_action_guard &lifetime,
+                                  spell &spell_being_cast, const spell_id &sp,
+                                  const bool is_fake_spell, const int mana_override,
+                                  int exp_gained )
+{
+    who.add_msg_if_player( game_message_params{ m_bad, gmf_bypass_cooldown },
+                           _( "You lose your concentration!" ) );
+    if( !spell_being_cast.is_max_level( who ) && !is_fake_spell ) {
+        exp_gained *= spell_being_cast.get_failure_exp_percent( who );
+        who.progression().magic->get_spell( sp ).gain_exp( who, exp_gained );
+        if( !lifetime ) {
+            return;
+        }
+        if( who.progression().magic->knows_spell( sp ) ) {
+            spell_being_cast = who.progression().magic->get_spell( sp );
+        }
+    }
+    if( !mana_override ) {
+        spell_being_cast.consume_spell_cost( who, false );
+        if( !lifetime ) {
+            return;
+        }
+    }
+    spell_being_cast.invoke_magic_type_failure( who );
+    if( !lifetime ) {
+        return;
+    }
+    get_event_bus().send<event_type::spellcasting_finish>( who.getID(), false, sp,
+            spell_being_cast.spell_class(), spell_being_cast.get_difficulty( who ),
+            spell_being_cast.energy_cost( who ), spell_being_cast.casting_time( who ),
+            spell_being_cast.damage( who ) );
+}
+
+void consume_spellcasting_item_uses( Character &who, item_location &spell_item_casting )
+{
+    if( !spell_item_casting ) {
+        return;
+    }
+    item *it = spell_item_casting.get_item();
+    if( it != nullptr && it->has_flag( flag_SINGLE_USE ) ) {
+        if( it->count_by_charges() && it->charges > 1 ) {
+            it->charges -= 1;
+        } else {
+            who.i_rem( it );
+            spell_item_casting = item_location::nowhere;
+        }
+    } else if( it && !it->has_flag( flag_USE_PLAYER_ENERGY ) ) {
+        ccb::domains::items::consume_tool_uses( *it, 1, get_map(), who.pos_bub(), &who );
+    }
+}
+
+void award_spellcasting_exp_and_event( Character &who, const character_action_guard &lifetime,
+                                       spell &spell_being_cast, const spell_id &sp,
+                                       const bool is_fake_spell, const int exp_gained )
+{
+    if( !is_fake_spell && who.progression().magic->knows_spell( sp ) ) {
+        spell &learned = who.progression().magic->get_spell( sp );
+        if( !learned.is_max_level( who ) ) {
+            const int old_level = learned.get_level();
+            if( old_level == 0 ) {
+                learned.gain_level( who );
+                if( !lifetime ) {
+                    return;
+                }
+                who.add_msg_if_player( m_good,
+                                       _( "Something about how this spell works just clicked!  You gained a level!" ) );
+            } else {
+                learned.gain_exp( who, exp_gained );
+            }
+            if( !lifetime ) {
+                return;
+            }
+            if( who.progression().magic->knows_spell( sp ) &&
+                who.progression().magic->get_spell( sp ).get_level() != old_level ) {
+                if( old_level > 0 ) {
+                    who.add_msg_if_player( m_good, _( "You gained a level in %s!" ), spell_being_cast.name() );
+                }
+            }
+        }
+    }
+    if( !is_fake_spell && who.progression().magic->knows_spell( sp ) ) {
+        spell_being_cast = who.progression().magic->get_spell( sp );
+    }
+    get_event_bus().send<event_type::spellcasting_finish>( who.getID(), true, sp,
+            spell_being_cast.spell_class(), spell_being_cast.get_difficulty( who ),
+            spell_being_cast.energy_cost( who ), spell_being_cast.casting_time( who ),
+            spell_being_cast.damage( who ) );
+}
+
+} // namespace
+
 void spellcasting_activity_actor::finish( player_activity &act, Character &who )
 {
     const character_action_guard lifetime( who );
@@ -287,11 +381,9 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
     const bool owned = act.execution() == activity_execution::authoritative;
     const int mana_override = mana_cost_override;
     const spell_id sp = spell_selected;
-    bool is_fake_spell = !!fake_spell_level;
+    const bool is_fake_spell = !!fake_spell_level;
 
     spell spell_being_cast = casting_spell_snapshot( who, sp, fake_spell_level );
-    // A completion callback may have invalidated the accepted choices. Stop
-    // without spending materials or rerunning that callback on another prompt.
     if( owned && owned_choice && !valid_spell_casting_choice( who, spell_being_cast,
             *owned_choice, owned_target, spell_being_cast.has_components() ) ) {
         act.set_to_null();
@@ -300,165 +392,82 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
     prompt.reset();
     act.set_to_null();
     if( is_fake_spell ) {
-        // Preserve native cast-time level callbacks. Preview construction above
-        // deliberately does not emit them while waiting for player input.
         spell_being_cast.set_level( who, *fake_spell_level );
         if( !lifetime || ( owned && who.mind().activity ) ) {
             return;
         }
     }
 
-    // choose target for spell before continuing
     const std::optional<tripoint_bub_ms> target = !spell_target ? spell_being_cast.select_target(
             &who ) : get_map().get_bub( *spell_target );
-    if( target ) {
-        // npcs check for target viability
-        if( owned || who.capabilities().requires_prompts || spell_being_cast.is_valid_target( who, *target ) ) {
-            // no turning back now. it's all said and done.
-            bool success = always_succeeds ||
-                           rng_float( 0.0f, 1.0f ) >= spell_being_cast.spell_fail( who );
-            int exp_gained = spell_being_cast.casting_exp( who );
-            if( !success ) {
-                who.add_msg_if_player( game_message_params{ m_bad, gmf_bypass_cooldown },
-                                       _( "You lose your concentration!" ) );
-                if( !spell_being_cast.is_max_level( who ) && !is_fake_spell ) {
-                    // still get some experience for trying
-                    exp_gained *= spell_being_cast.get_failure_exp_percent( who );
-                    who.progression().magic->get_spell( sp ).gain_exp( who, exp_gained );
-                    if( !lifetime ) {
-                        return;
-                    }
-                    if( who.progression().magic->knows_spell( sp ) ) {
-                        spell_being_cast = who.progression().magic->get_spell( sp );
-                    }
-                }
-                if( !mana_override ) {
-                    spell_being_cast.consume_spell_cost( who, false );
-                    if( !lifetime ) {
-                        return;
-                    }
-                }
-                spell_being_cast.invoke_magic_type_failure( who );
-                if( !lifetime ) {
-                    return;
-                }
-                get_event_bus().send<event_type::spellcasting_finish>( who.getID(), false, sp,
-                        spell_being_cast.spell_class(), spell_being_cast.get_difficulty( who ),
-                        spell_being_cast.energy_cost( who ), spell_being_cast.casting_time( who ),
-                        spell_being_cast.damage( who ) );
-                return;
-            }
+    if( !target ) {
+        return;
+    }
+    if( owned || who.capabilities().requires_prompts || spell_being_cast.is_valid_target( who, *target ) ) {
+        const bool success = always_succeeds ||
+                             rng_float( 0.0f, 1.0f ) >= spell_being_cast.spell_fail( who );
+        const int exp_gained = spell_being_cast.casting_exp( who );
+        if( !success ) {
+            handle_spellcasting_failure( who, lifetime, spell_being_cast, sp, is_fake_spell,
+                                         mana_override, exp_gained );
+            return;
+        }
 
-            // Components are normally checked when casting starts.  Check
-            // again before consuming them so an interrupted or restored
-            // activity can never cast without materials or reach the item
-            // selection code with no valid choice.
-            if( spell_being_cast.has_components() ) {
-                who.invalidate_crafting_inventory();
-            }
-            if( !spell_being_cast.has_required_components( who ) ) {
-                who.add_msg_if_player( game_message_params{ m_bad, gmf_bypass_cooldown },
-                                       _( "You no longer have the components to cast %s." ),
-                                       spell_being_cast.name() );
-                get_event_bus().send<event_type::spellcasting_finish>( who.getID(), false, sp,
-                        spell_being_cast.spell_class(), spell_being_cast.get_difficulty( who ),
-                        spell_being_cast.energy_cost( who ), spell_being_cast.casting_time( who ),
-                        spell_being_cast.damage( who ) );
-                return;
-            }
-
-            if( spell_being_cast.has_flag( spell_flag::VERBAL ) && !who.has_flag( json_flag_SILENT_SPELL ) ) {
-                sounds::sound( who.pos_bub(), ccb::domains::character::get_shout_volume( who ) / 2, sounds::sound_t::speech,
-                               _( "cast a spell" ),
-                               false );
-            }
-
-            who.add_msg_if_player( spell_being_cast.message(), spell_being_cast.name() );
-
-            // this is here now so that the spell first consume its components then casts its effects, necessary to cast
-            // spells with the components in hand.
-            if( owned_choice ) {
-                consume_spell_casting_components( who, *owned_choice );
-            } else {
-                spell_being_cast.use_components( who );
-            }
-            if( !lifetime ) {
-                return;
-            }
-
-            if( !mana_override ) {
-                spell_being_cast.consume_spell_cost( who, true );
-                if( !lifetime ) {
-                    return;
-                }
-            }
-
-            if( spell_item_casting ) {
-                item *it = spell_item_casting.get_item();
-                if( it != nullptr && it->has_flag( flag_SINGLE_USE ) ) {
-                    // A stackable (count_by_charges) single-use item spends a
-                    // single unit per cast; removing the whole item object would
-                    // destroy the entire stack. Mirrors the firstaid fix.
-                    if( it->count_by_charges() && it->charges > 1 ) {
-                        it->charges -= 1;
-                    } else {
-                        who.i_rem( it );
-                        spell_item_casting = item_location::nowhere;
-                    }
-                } else if( it && !it->has_flag( flag_USE_PLAYER_ENERGY ) ) {
-                    ccb::domains::items::consume_tool_uses( *(it),  1, get_map(), who.pos_bub(), &who );
-                }
-            }
-
-            if( !lifetime ) {
-                return;
-            }
-            spell_being_cast.cast_all_effects( who, *target );
-            if( !lifetime ) {
-                return;
-            }
-
-            if( !is_fake_spell && who.progression().magic->knows_spell( sp ) ) {
-                spell &learned = who.progression().magic->get_spell( sp );
-                if( !learned.is_max_level( who ) ) {
-                    // reap the reward
-                    int old_level = learned.get_level();
-                    if( old_level == 0 ) {
-                        learned.gain_level( who );
-                        if( !lifetime ) {
-                            return;
-                        }
-                        who.add_msg_if_player( m_good,
-                                               _( "Something about how this spell works just clicked!  You gained a level!" ) );
-                    } else {
-                        learned.gain_exp( who, exp_gained );
-                    }
-                    if( !lifetime ) {
-                        return;
-                    }
-                    if( who.progression().magic->knows_spell( sp ) && who.progression().magic->get_spell( sp ).get_level() != old_level ) {
-                        // Level 0-1 message is printed above - notify player when leveling up further
-                        if( old_level > 0 ) {
-                            who.add_msg_if_player( m_good, _( "You gained a level in %s!" ), spell_being_cast.name() );
-                        }
-                    }
-                }
-            }
-            if( !is_fake_spell && who.progression().magic->knows_spell( sp ) ) {
-                spell_being_cast = who.progression().magic->get_spell( sp );
-            }
-            get_event_bus().send<event_type::spellcasting_finish>( who.getID(), true, sp,
+        if( spell_being_cast.has_components() ) {
+            who.invalidate_crafting_inventory();
+        }
+        if( !spell_being_cast.has_required_components( who ) ) {
+            who.add_msg_if_player( game_message_params{ m_bad, gmf_bypass_cooldown },
+                                   _( "You no longer have the components to cast %s." ),
+                                   spell_being_cast.name() );
+            get_event_bus().send<event_type::spellcasting_finish>( who.getID(), false, sp,
                     spell_being_cast.spell_class(), spell_being_cast.get_difficulty( who ),
                     spell_being_cast.energy_cost( who ), spell_being_cast.casting_time( who ),
                     spell_being_cast.damage( who ) );
+            return;
+        }
+
+        if( spell_being_cast.has_flag( spell_flag::VERBAL ) && !who.has_flag( json_flag_SILENT_SPELL ) ) {
+            sounds::sound( who.pos_bub(), ccb::domains::character::get_shout_volume( who ) / 2,
+                           sounds::sound_t::speech, _( "cast a spell" ), false );
+        }
+
+        who.add_msg_if_player( spell_being_cast.message(), spell_being_cast.name() );
+
+        if( owned_choice ) {
+            consume_spell_casting_components( who, *owned_choice );
+        } else {
+            spell_being_cast.use_components( who );
         }
         if( !lifetime ) {
             return;
         }
-        who.mind().last_magic_target_pos = get_map().get_abs( *target );
-        if( spell_being_cast.is_channeling_spell() ) {
-            who.add_effect( effect_magic_channeling, calendar::INDEFINITELY_LONG_DURATION );
+
+        if( !mana_override ) {
+            spell_being_cast.consume_spell_cost( who, true );
+            if( !lifetime ) {
+                return;
+            }
         }
+
+        consume_spellcasting_item_uses( who, spell_item_casting );
+        if( !lifetime ) {
+            return;
+        }
+        spell_being_cast.cast_all_effects( who, *target );
+        if( !lifetime ) {
+            return;
+        }
+
+        award_spellcasting_exp_and_event( who, lifetime, spell_being_cast, sp, is_fake_spell,
+                                          exp_gained );
+    }
+    if( !lifetime ) {
+        return;
+    }
+    who.mind().last_magic_target_pos = get_map().get_abs( *target );
+    if( spell_being_cast.is_channeling_spell() ) {
+        who.add_effect( effect_magic_channeling, calendar::INDEFINITELY_LONG_DURATION );
     }
 }
 

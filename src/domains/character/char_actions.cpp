@@ -72,6 +72,224 @@ static constexpr std::string_view k_mutation_chars =
 namespace ccb::domains::character
 {
 
+namespace
+{
+
+struct study_participants {
+    std::map<Character *, std::string> learners;
+    std::map<Character *, std::string> fun_learners;
+    std::map<Character *, std::string> nonlearners;
+};
+
+study_participants gather_study_participants( Character &actor, const item &book,
+        const Character *reader, const islot_book &book_slot, const std::string &skill_name )
+{
+    study_participants participants;
+    for( Character *elem : ccb::domains::character::get_crafting_helpers( actor ) ) {
+        const book_mastery mastery = ccb::domains::character::get_book_mastery( *elem, book );
+        const bool morale_req = ccb::domains::character::fun_to_read( *elem, book ) ||
+                                ccb::domains::character::has_morale_to_read( *elem );
+
+        if( elem->is_deaf() && elem != reader ) {
+            participants.nonlearners.insert( { elem, _( " (deaf)" ) } );
+        } else if( mastery == book_mastery::MASTERED &&
+                   ccb::domains::character::fun_to_read( *elem, book ) ) {
+            participants.fun_learners.insert( { elem, elem == reader ? _( " (reading aloud to you)" ) : "" } );
+        } else if( mastery == book_mastery::LEARNING && morale_req ) {
+            participants.learners.insert( { elem, elem == reader ? _( " (reading aloud to you)" ) : "" } );
+        } else {
+            std::string reason = _( " (uninterested)" );
+            if( !morale_req ) {
+                reason = _( " (too sad)" );
+            } else if( mastery == book_mastery::CANT_UNDERSTAND ) {
+                reason = string_format( _( " (needs %d %s)" ), book_slot.req, skill_name );
+            } else if( mastery == book_mastery::MASTERED ) {
+                reason = string_format( _( " (already has %d %s)" ), book_slot.level, skill_name );
+            }
+            participants.nonlearners.insert( { elem, reason } );
+        }
+    }
+    return participants;
+}
+
+bool prompt_book_reading_choice( Character &actor, const item &book, const islot_book &book_slot,
+                                 const skill_id &skill, const std::string &skill_name,
+                                 const study_participants &participants,
+                                 bool &continuous, int &learner_id )
+{
+    const std::string title = !skill ? string_format( _( "Reading %s" ), book.type_name() ) :
+                              //~ %1$s: book name, %2$s: skill name, %3$d and %4$d: skill levels
+                              string_format( _( "Reading %1$s (can train %2$s from %3$d to %4$d)" ), book.type_name(),
+                                             skill_name, book_slot.req, book_slot.level );
+    const int lvl = actor.get_knowledge_level( skill );
+    std::vector<ccb::protocol::ChoiceOption> options;
+    std::vector<int> retvals;
+    auto push_opt = [&]( int retval, std::string id, std::string label, bool enabled ) {
+        options.push_back( { std::move( id ), std::move( label ), enabled } );
+        retvals.push_back( retval );
+    };
+    push_opt( 0, "read_once", _( "Read once" ), true );
+    push_opt(
+        2 + actor.getID().get_value(),
+        "read_self_level",
+        string_format( _( "Read until you gain a level | current level: %d" ), lvl ),
+        lvl < book_slot.level );
+    auto length = []( const std::pair<Character *, std::string> &elem ) {
+        return utf8_width( elem.first->disp_name() ) + utf8_width( elem.second );
+    };
+    auto max_length = [&length]( const std::map<Character *, std::string> &m ) {
+        auto max_ele = std::max_element( m.begin(),
+                                         m.end(), [&length]( const std::pair<Character *, std::string> &left,
+        const std::pair<Character *, std::string> &right ) {
+            return length( left ) < length( right );
+        } );
+        return max_ele == m.end() ? 0 : length( *max_ele );
+    };
+    auto get_text = [&]( const std::map<Character *, std::string> &m,
+                         const std::pair<Character *, std::string> &elem
+    ) {
+        const int elvl = elem.first->get_knowledge_level( skill );
+        const std::string lvl_text = skill ? string_format( _( " | current level: %d" ), elvl ) : "";
+        const std::string name_text = elem.first->disp_name() + elem.second;
+        return string_format( "%s%s", left_justify( name_text, max_length( m ) ), lvl_text );
+    };
+    auto add_header = [&]( const std::string & str ) {
+        push_opt( -1, "", str, false );
+    };
+    if( !participants.learners.empty() ) {
+        add_header( _( "Read until this character gains a level:" ) );
+        for( const std::pair<Character *const, std::string> &elem : participants.learners ) {
+            push_opt(
+                2 + elem.first->getID().get_value(),
+                std::to_string( elem.first->getID().get_value() ),
+                get_text( participants.learners, elem ),
+                true );
+        }
+    }
+    if( !participants.fun_learners.empty() ) {
+        add_header( _( "Reading for fun:" ) );
+        for( const std::pair<Character *const, std::string> &elem : participants.fun_learners ) {
+            push_opt( -1, "", get_text( participants.fun_learners, elem ), false );
+        }
+    }
+    if( !participants.nonlearners.empty() ) {
+        add_header( _( "Not participating:" ) );
+        for( const std::pair<Character *const, std::string> &elem : participants.nonlearners ) {
+            push_opt( -1, "", get_text( participants.nonlearners, elem ), false );
+        }
+    }
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "character::read_book", title, std::move( options ) ) );
+    int choice = -1;
+    if( ans != nullptr && !ans->cancelled && ans->selected_index &&
+        *ans->selected_index >= 0 &&
+        static_cast<size_t>( *ans->selected_index ) < retvals.size() ) {
+        choice = retvals[*ans->selected_index];
+    }
+    if( choice < 0 ) {
+        if( ans != nullptr ) {
+            actor.add_msg_if_player( m_info, _( "Never mind." ) );
+        }
+        return false;
+    }
+    if( choice >= 2 ) {
+        continuous = true;
+        learner_id = choice - 2;
+    }
+    return true;
+}
+
+bool prompt_martial_arts_reading_choice( Character &actor, const item &book, bool &continuous )
+{
+    if( actor.progression().martial_arts_data->has_martialart( martial_art_learned_from( *book.type ) ) ) {
+        actor.add_msg_if_player( m_info, _( "You already know all this book has to teach." ) );
+        return false;
+    }
+
+    const std::string title = string_format( _( "Train %s from manual:" ),
+                              martial_art_learned_from( *book.type )->name );
+    const std::vector<ccb::protocol::ChoiceOption> options = {
+        { "train_once", _( "Train once" ), true },
+        { "train_until_tired", _( "Train until tired or success" ), true }
+    };
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "character::read_martial_arts", title, options ) );
+    if( ans == nullptr || ans->cancelled ||
+        ( ans->selected_id != "train_once" && ans->selected_id != "train_until_tired" ) ) {
+        if( ans != nullptr ) {
+            actor.add_msg_if_player( m_info, _( "Never mind." ) );
+        }
+        return false;
+    }
+    continuous = ans->selected_id == "train_until_tired";
+    return true;
+}
+
+void report_book_reading_messages( Character &actor, const item &book, const Character *reader,
+                                   const islot_book &book_slot,
+                                   const std::vector<std::string> &fail_messages,
+                                   const study_participants &participants )
+{
+    actor.add_msg_if_player( m_info, _( "Now reading %s, %s to stop early." ),
+                             book.type_name(), press_x( ACTION_PAUSE ) );
+
+    // Print some informational messages
+    if( reader != &actor ) {
+        actor.add_msg_if_player( m_info, fail_messages[0] );
+        actor.add_msg_if_player( m_info, _( "%s reads aloud…" ), reader->disp_name() );
+    } else if( !participants.learners.empty() || !participants.fun_learners.empty() ) {
+        actor.add_msg_if_player( m_info, _( "You read aloud…" ) );
+    }
+
+    if( participants.learners.size() == 1 ) {
+        actor.add_msg_if_player( m_info, _( "%s studies with you." ),
+                                 participants.learners.begin()->first->disp_name() );
+    } else if( !participants.learners.empty() ) {
+        const std::string them = enumerate_as_string( participants.learners.begin(),
+        participants.learners.end(), [&]( const std::pair<Character *, std::string> &elem ) {
+            return elem.first->disp_name();
+        } );
+        actor.add_msg_if_player( m_info, _( "%s study with you." ), them );
+    }
+
+    // Don't include the reader as it would be too redundant.
+    std::set<std::string> readers;
+    for( const std::pair<Character *const, std::string> &elem : participants.fun_learners ) {
+        if( elem.first != reader ) {
+            readers.insert( elem.first->disp_name() );
+        }
+    }
+
+    if( readers.size() == 1 ) {
+        actor.add_msg_if_player( m_info, _( "%s reads with you for fun." ), readers.begin()->c_str() );
+    } else if( !readers.empty() ) {
+        const std::string them = enumerate_as_string( readers );
+        actor.add_msg_if_player( m_info, _( "%s read with you for fun." ), them );
+    }
+
+    const bool ignore_light = book.has_flag( flag_CAN_USE_IN_DARK );
+    if( std::min( actor.fine_detail_vision_mod( tripoint_bub_ms::invalid, ignore_light ),
+                  reader->fine_detail_vision_mod( tripoint_bub_ms::invalid, ignore_light ) ) > 1.0 ) {
+        actor.add_msg_if_player( m_warning,
+                                 _( "It's difficult for %s to see fine details right now.  Reading will take longer than usual." ),
+                                 reader->disp_name() );
+    }
+
+    const int intelligence = actor.get_int();
+    const bool complex_penalty = book_slot.intel > std::min( intelligence, reader->get_int() ) &&
+                                 !reader->has_trait( trait_PROF_DICEMASTER );
+    const Character *complex_player = reader->get_int() < intelligence ? reader : &actor;
+    if( complex_penalty ) {
+        actor.add_msg_if_player( m_warning,
+                                 _( "This book is too complex for %s to easily understand.  It will take longer to read." ),
+                                 complex_player->disp_name() );
+    }
+}
+
+} // namespace
+
 bool read_book( Character &actor, item_location &book )
 {
     return read_book( actor, book, item_location{} );
@@ -85,7 +303,7 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
     }
 
     std::vector<std::string> fail_messages;
-    const Character *reader = ccb::domains::character::get_book_reader( actor,  *book, fail_messages );
+    const Character *reader = ccb::domains::character::get_book_reader( actor, *book, fail_messages );
     if( reader == nullptr ) {
         // We can't read, and neither can our followers
         for( const std::string &reason : fail_messages ) {
@@ -144,203 +362,26 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
     const skill_id &skill = type->skill;
     const std::string skill_name = skill ? skill.obj().name() : "";
 
-    // Find NPCs to join the study session:
-    std::map<Character *, std::string> learners;
-    // reading only for fun
-    std::map<Character *, std::string> fun_learners;
-    std::map<Character *, std::string> nonlearners;
-    for( Character *elem : ccb::domains::character::get_crafting_helpers( actor ) ) {
-        const book_mastery mastery = ccb::domains::character::get_book_mastery( *(elem),  *book );
-        const bool morale_req = ccb::domains::character::fun_to_read( *(elem),  *book ) || ccb::domains::character::has_morale_to_read( *(elem) );
-
-        if( elem->is_deaf() && elem != reader ) {
-            nonlearners.insert( { elem, _( " (deaf)" ) } );
-
-        } else if( mastery == book_mastery::MASTERED && ccb::domains::character::fun_to_read( *(elem),  *book ) ) {
-            fun_learners.insert( { elem, elem == reader ? _( " (reading aloud to you)" ) : "" } );
-
-        } else if( mastery == book_mastery::LEARNING && morale_req ) {
-            learners.insert( { elem, elem == reader ? _( " (reading aloud to you)" ) : "" } );
-        } else {
-            std::string reason = _( " (uninterested)" );
-
-            if( !morale_req ) {
-                reason = _( " (too sad)" );
-
-            } else if( mastery == book_mastery::CANT_UNDERSTAND ) {
-                reason = string_format( _( " (needs %d %s)" ), type->req, skill_name );
-
-            } else if( mastery == book_mastery::MASTERED ) {
-                reason = string_format( _( " (already has %d %s)" ), type->level, skill_name );
-            }
-            nonlearners.insert( { elem, reason } );
-        }
-    }
+    const study_participants participants = gather_study_participants(
+        actor, *book, reader, *type, skill_name );
 
     int learner_id = -1;
     const bool is_martialarts = book->type->use_methods.count( "MA_MANUAL" );
 
     // only show the menu if there's useful information or multiple options
-    if( ( skill || !nonlearners.empty() || !fun_learners.empty() ) && !is_martialarts ) {
-        const std::string title = !skill ? string_format( _( "Reading %s" ), book->type_name() ) :
-                                  //~ %1$s: book name, %2$s: skill name, %3$d and %4$d: skill levels
-                                  string_format( _( "Reading %1$s (can train %2$s from %3$d to %4$d)" ), book->type_name(),
-                                      skill_name, type->req, type->level );
-        const int lvl = actor.get_knowledge_level( skill );
-        std::vector<ccb::protocol::ChoiceOption> options;
-        std::vector<int> retvals;
-        auto push_opt = [&]( int retval, std::string id, std::string label, bool enabled ) {
-            options.push_back( { std::move( id ), std::move( label ), enabled } );
-            retvals.push_back( retval );
-        };
-        push_opt( 0, "read_once", _( "Read once" ), true );
-        push_opt(
-            2 + actor.getID().get_value(),
-            "read_self_level",
-            string_format( _( "Read until you gain a level | current level: %d" ), lvl ),
-            lvl < type->level );
-        auto length = []( const std::pair<Character *, std::string> &elem ) {
-            return utf8_width( elem.first->disp_name() ) + utf8_width( elem.second );
-        };
-        auto max_length = [&length]( const std::map<Character *, std::string> &m ) {
-            auto max_ele = std::max_element( m.begin(),
-                                             m.end(), [&length]( const std::pair<Character *, std::string> &left,
-            const std::pair<Character *, std::string> &right ) {
-                return length( left ) < length( right );
-            } );
-            return max_ele == m.end() ? 0 : length( *max_ele );
-        };
-        auto get_text = [&]( const std::map<Character *, std::string> &m,
-                             const std::pair<Character *, std::string> &elem
-        ) {
-            const int elvl = elem.first->get_knowledge_level( skill );
-            const std::string lvl_text = skill ? string_format( _( " | current level: %d" ), elvl ) : "";
-            const std::string name_text = elem.first->disp_name() + elem.second;
-            return string_format( "%s%s", left_justify( name_text, max_length( m ) ), lvl_text );
-        };
-        auto add_header = [&]( const std::string & str ) {
-            push_opt( -1, "", str, false );
-        };
-        if( !learners.empty() ) {
-            add_header( _( "Read until this character gains a level:" ) );
-            for( const std::pair<Character *const, std::string> &elem : learners ) {
-                push_opt(
-                    2 + elem.first->getID().get_value(),
-                    std::to_string( elem.first->getID().get_value() ),
-                    get_text( learners, elem ),
-                    true );
-            }
-        }
-        if( !fun_learners.empty() ) {
-            add_header( _( "Reading for fun:" ) );
-            for( const std::pair<Character *const, std::string> &elem : fun_learners ) {
-                push_opt( -1, "", get_text( fun_learners, elem ), false );
-            }
-        }
-        if( !nonlearners.empty() ) {
-            add_header( _( "Not participating:" ) );
-            for( const std::pair<Character *const, std::string> &elem : nonlearners ) {
-                push_opt( -1, "", get_text( nonlearners, elem ), false );
-            }
-        }
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            ccb::protocol::ChoiceSpec::select_one(
-                "character::read_book", title, std::move( options ) ) );
-        int choice = -1;
-        if( ans != nullptr && !ans->cancelled && ans->selected_index &&
-            *ans->selected_index >= 0 &&
-            static_cast<size_t>( *ans->selected_index ) < retvals.size() ) {
-            choice = retvals[*ans->selected_index];
-        }
-        if( choice < 0 ) {
-            if( ans != nullptr ) {
-                actor.add_msg_if_player( m_info, _( "Never mind." ) );
-            }
-            return false;
-        } else if( choice >= 2 ) {
-            continuous = true;
-            learner_id = choice - 2;
-        }
-    }
-
-    if( is_martialarts ) {
-        if( actor.progression().martial_arts_data->has_martialart( martial_art_learned_from( *book->type ) ) ) {
-            actor.add_msg_if_player( m_info, _( "You already know all this book has to teach." ) );
+    if( ( skill || !participants.nonlearners.empty() || !participants.fun_learners.empty() ) &&
+        !is_martialarts ) {
+        if( !prompt_book_reading_choice( actor, *book, *type, skill, skill_name, participants,
+                                         continuous, learner_id ) ) {
             return false;
         }
-
-        const std::string title = string_format( _( "Train %s from manual:" ),
-            martial_art_learned_from( *book->type )->name );
-        const std::vector<ccb::protocol::ChoiceOption> options = {
-            { "train_once", _( "Train once" ), true },
-            { "train_until_tired", _( "Train until tired or success" ), true }
-        };
-        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
-            ccb::protocol::ChoiceSpec::select_one(
-                "character::read_martial_arts", title, options ) );
-        if( ans == nullptr || ans->cancelled ||
-            ( ans->selected_id != "train_once" && ans->selected_id != "train_until_tired" ) ) {
-            if( ans != nullptr ) {
-                actor.add_msg_if_player( m_info, _( "Never mind." ) );
-            }
-            return false;
-        }
-        continuous = ans->selected_id == "train_until_tired";
     }
 
-    actor.add_msg_if_player( m_info, _( "Now reading %s, %s to stop early." ),
-                             book->type_name(), press_x( ACTION_PAUSE ) );
-
-    // Print some informational messages
-    if( reader != &actor ) {
-        actor.add_msg_if_player( m_info, fail_messages[0] );
-        actor.add_msg_if_player( m_info, _( "%s reads aloud…" ), reader->disp_name() );
-    } else if( !learners.empty() || !fun_learners.empty() ) {
-        actor.add_msg_if_player( m_info, _( "You read aloud…" ) );
+    if( is_martialarts && !prompt_martial_arts_reading_choice( actor, *book, continuous ) ) {
+        return false;
     }
 
-    if( learners.size() == 1 ) {
-        actor.add_msg_if_player( m_info, _( "%s studies with you." ), learners.begin()->first->disp_name() );
-    } else if( !learners.empty() ) {
-        const std::string them = enumerate_as_string( learners.begin(),
-        learners.end(), [&]( const std::pair<Character *, std::string> &elem ) {
-            return elem.first->disp_name();
-        } );
-        actor.add_msg_if_player( m_info, _( "%s study with you." ), them );
-    }
-
-    // Don't include the reader as it would be too redundant.
-    std::set<std::string> readers;
-    for( const std::pair<Character *const, std::string> &elem : fun_learners ) {
-        if( elem.first != reader ) {
-            readers.insert( elem.first->disp_name() );
-        }
-    }
-
-    if( readers.size() == 1 ) {
-        actor.add_msg_if_player( m_info, _( "%s reads with you for fun." ), readers.begin()->c_str() );
-    } else if( !readers.empty() ) {
-        const std::string them = enumerate_as_string( readers );
-        actor.add_msg_if_player( m_info, _( "%s read with you for fun." ), them );
-    }
-
-    const bool ignore_light = book->has_flag( flag_CAN_USE_IN_DARK );
-    if( std::min( actor.fine_detail_vision_mod( tripoint_bub_ms::invalid, ignore_light ),
-                  reader->fine_detail_vision_mod( tripoint_bub_ms::invalid, ignore_light ) ) > 1.0 ) {
-        actor.add_msg_if_player( m_warning,
-                                 _( "It's difficult for %s to see fine details right now.  Reading will take longer than usual." ),
-                                 reader->disp_name() );
-    }
-
-    const int intelligence = actor.get_int();
-    const bool complex_penalty = type->intel > std::min( intelligence, reader->get_int() ) &&
-                                 !reader->has_trait( trait_PROF_DICEMASTER );
-    const Character *complex_player = reader->get_int() < intelligence ? reader : &actor;
-    if( complex_penalty ) {
-        actor.add_msg_if_player( m_warning,
-                                 _( "This book is too complex for %s to easily understand.  It will take longer to read." ),
-                                 complex_player->disp_name() );
-    }
+    report_book_reading_messages( actor, *book, reader, *type, fail_messages, participants );
 
     // push an identifier of martial art book to the action handling
     if( is_martialarts &&

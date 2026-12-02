@@ -354,6 +354,170 @@ bool execute_vehicle_turret_control( Character &who, map &here, vehicle &target,
     return true;
 }
 
+namespace
+{
+
+std::optional<std::string> choose_turret_operation()
+{
+    const std::vector<std::pair<std::string, std::string>> options = {
+        { "targeting", _( "Set turret targeting modes" ) },
+        { "mode", _( "Set turret firing modes" ) },
+        { "aim_manual", _( "Aim turrets manually" ) },
+        { "aim_auto", _( "Aim automatic turrets" ) },
+        { "aim_single", _( "Aim individual turret" ) }
+    };
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
+    menu_opts.reserve( options.size() );
+    for( std::size_t i = 0; i < options.size(); ++i ) {
+        menu_opts.emplace_back( static_cast<int>( i ), options[i].first, options[i].second );
+    }
+    ccb::sim::prompts::PromptMenuConfig cfg;
+    cfg.title = _( "Turret controls" );
+    cfg.allow_cancel = true;
+    const int ret = ccb::sim::prompts::choose_gameplay_menu(
+                        "vehicle_turret_control::menu", cfg, menu_opts );
+    if( ret < 0 || static_cast<std::size_t>( ret ) >= options.size() ) {
+        return std::nullopt;
+    }
+    return options[ret].first;
+}
+
+bool query_turret_mode_changes( map &here, vehicle &target, const std::string &selected_operation,
+                                vehicle_turret_selection &choice )
+{
+    std::vector<vehicle_turret_choice> original;
+    std::vector<tripoint_bub_ms> locations;
+    for( const vpart_reference &part : target.get_all_parts() ) {
+        if( !part.part().removed && part.part().is_turret() ) {
+            original.push_back( capture_vehicle_turret( target, part.part() ) );
+            locations.push_back( here.get_bub( original.back().position ) );
+        }
+    }
+    auto desired = original;
+    int current = 0;
+    while( !desired.empty() ) {
+        ccb::sim::prompts::PromptMenuConfig cfg;
+        cfg.text = selected_operation == "targeting" ? _( "Set turret targeting" ) :
+                   _( "Set turret firing modes" );
+        cfg.initial_selected = current;
+        cfg.allow_cancel = true;
+        std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
+        menu_opts.reserve( desired.size() );
+        for( std::size_t i = 0; i < desired.size(); ++i ) {
+            vehicle_part *part = find_turret( target, desired[i] );
+            if( !part ) {
+                return false;
+            }
+            if( selected_operation == "targeting" ) {
+                const bool controls = target.has_part( desired[i].position, "TURRET_CONTROLS" );
+                const std::string label = string_format( "%s [%s]", part->name(),
+                                          desired[i].automatic ? _( "auto -> manual" ) :
+                                          controls ? _( "manual -> auto" ) :
+                                          _( "manual (turret control unit required for auto mode)" ) );
+                menu_opts.emplace_back( static_cast<int>( i ), std::to_string( i ), label,
+                                        desired[i].automatic || controls );
+            } else {
+                vehicle_part preview = preview_part( *part );
+                ccb::domains::items::gun_set_mode( preview_gun( preview ), desired[i].mode );
+                const std::string label = string_format( "%s [%s]", part->name(),
+                                          ccb::domains::items::gun_current_mode( preview.get_base() ).tname() );
+                menu_opts.emplace_back( static_cast<int>( i ), std::to_string( i ), label );
+            }
+        }
+        std::vector<ccb::protocol::world_coord> loc_coords;
+        loc_coords.reserve( locations.size() );
+        for( const tripoint_bub_ms &pt : locations ) {
+            loc_coords.push_back( { pt.x(), pt.y(), pt.z() } );
+        }
+        const int ret = ccb::sim::prompts::choose_gameplay_point_menu(
+                            "vehicle_turret_control::mode", cfg, menu_opts, loc_coords );
+        if( ret < 0 || static_cast<std::size_t>( ret ) >= desired.size() ) {
+            break;
+        }
+        current = ret;
+        if( selected_operation == "targeting" ) {
+            desired[current].automatic = !desired[current].automatic;
+        } else {
+            vehicle_part preview = preview_part( *find_turret( target, desired[current] ) );
+            item &gun = preview_gun( preview );
+            ccb::domains::items::gun_set_mode( gun, desired[current].mode );
+            ccb::domains::items::gun_cycle_mode( gun );
+            desired[current].mode = ccb::domains::items::gun_get_mode_id( gun );
+        }
+    }
+    for( std::size_t i = 0; i < desired.size(); ++i ) {
+        if( desired[i].automatic != original[i].automatic || desired[i].mode != original[i].mode ) {
+            choice.turrets.push_back( desired[i] );
+        }
+    }
+    return true;
+}
+
+bool query_turret_aim_target( Character &who, map &here, vehicle &target,
+                              const tripoint_abs_ms &position, const std::string &selected_operation,
+                              bool sweeping, bool reaiming, vehicle_turret_selection &choice )
+{
+    if( !can_aim( who, selected_operation == "fire_direct" ) ) {
+        who.add_msg_if_player( _( "You refuse to use a firearm even when it's mounted." ) );
+        return false;
+    }
+    auto options = aim_options( target, selected_operation, position );
+    if( options.empty() ) {
+        who.add_msg_if_player( m_warning, _( "None of the turrets are ready to fire." ) );
+        return false;
+    }
+    if( selected_operation == "aim_single" ) {
+        std::vector<std::string> names;
+        names.reserve( options.size() );
+        for( const vehicle_part *part : options ) {
+            names.push_back( part->name() );
+        }
+        const int index = ccb::sim::prompts::choose_gameplay_label(
+                              "vehicle_turret_control::aim_single", _( "Aim which turret?" ), names );
+        if( index < 0 || static_cast<std::size_t>( index ) >= options.size() ) {
+            return false;
+        }
+        options = { options[index] };
+    }
+    for( vehicle_part *part : options ) {
+        choice.turrets.push_back( capture_vehicle_turret( target, *part ) );
+    }
+    avatar &viewer = static_cast<avatar &>( who );
+    const restore_on_out_of_scope last_target( who.mind().last_target );
+    const restore_on_out_of_scope last_position( who.mind().last_target_pos );
+    const restore_on_out_of_scope recoil( who.body_state().recoil );
+    target_handler::trajectory trajectory;
+    if( selected_operation == "fire_direct" ) {
+        vehicle_part preview = preview_part( *options.front() );
+        if( sweeping && !select_full_auto_mode( preview_gun( preview ) ) ) {
+            who.add_msg_if_player( _( "This turret has no full-auto mode." ) );
+            return false;
+        }
+        turret_data data = ccb::domains::vehicles::interaction::turret_query( target, preview );
+        data.ammo_select( choice.turrets.front().ammo );
+        std::optional<firearm_sweep> sweep;
+        ccb::sim::session::temp_exit_fullscreen();
+        trajectory = target_handler::mode_turret_manual( viewer, data, preview_gun( preview ),
+                     sweeping ? &sweep : nullptr, reaiming );
+        ccb::sim::session::reenter_fullscreen();
+        if( sweep ) {
+            choice.sweep_end = here.get_abs( sweep->end );
+            choice.sweep_speed = sweep->speed;
+        }
+        choice.turrets.front().mode = ccb::domains::items::gun_get_mode_id( preview.get_base() );
+        choice.turrets.front().ammo = data.ammo_current();
+    } else {
+        trajectory = target_handler::mode_turrets( viewer, target, options );
+    }
+    if( trajectory.empty() ) {
+        return false;
+    }
+    choice.target = here.get_abs( trajectory.back() );
+    return true;
+}
+
+} // namespace
+
 std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, map &here,
         vehicle &target, const tripoint_abs_ms &position, const std::string &operation,
         const item_location *remote_source, bool sweeping, bool reaiming )
@@ -364,27 +528,11 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     std::string selected_operation = operation;
     if( selected_operation.empty() ) {
-        const std::vector<std::pair<std::string, std::string>> options = {
-            { "targeting", _( "Set turret targeting modes" ) },
-            { "mode", _( "Set turret firing modes" ) },
-            { "aim_manual", _( "Aim turrets manually" ) },
-            { "aim_auto", _( "Aim automatic turrets" ) },
-            { "aim_single", _( "Aim individual turret" ) }
-        };
-        std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
-        menu_opts.reserve( options.size() );
-        for( std::size_t i = 0; i < options.size(); ++i ) {
-            menu_opts.emplace_back( static_cast<int>( i ), options[i].first, options[i].second );
-        }
-        ccb::sim::prompts::PromptMenuConfig cfg;
-        cfg.title = _( "Turret controls" );
-        cfg.allow_cancel = true;
-        const int ret = ccb::sim::prompts::choose_gameplay_menu(
-                            "vehicle_turret_control::menu", cfg, menu_opts );
-        if( ret < 0 || static_cast<std::size_t>( ret ) >= options.size() ) {
+        const std::optional<std::string> picked = choose_turret_operation();
+        if( !picked ) {
             return std::nullopt;
         }
-        selected_operation = options[ret].first;
+        selected_operation = *picked;
     }
     auto selection = query_vehicle_control( who, here, target, position,
                                             selected_operation == "fire_direct" ? "turret_direct" : "turret", remote_source );
@@ -394,131 +542,11 @@ std::optional<vehicle_control_selection> query_vehicle_turrets( Character &who, 
     vehicle_turret_selection choice;
     choice.operation = selected_operation;
     choice.operator_position = who.pos_abs();
-    if( !aiming( selected_operation ) ) {
-        std::vector<vehicle_turret_choice> original;
-        std::vector<tripoint_bub_ms> locations;
-        for( const vpart_reference &part : target.get_all_parts() ) {
-            if( !part.part().removed && part.part().is_turret() ) {
-                original.push_back( capture_vehicle_turret( target, part.part() ) );
-                locations.push_back( here.get_bub( original.back().position ) );
-            }
-        }
-        auto desired = original;
-        int current = 0;
-        while( !desired.empty() ) {
-            ccb::sim::prompts::PromptMenuConfig cfg;
-            cfg.text = selected_operation == "targeting" ? _( "Set turret targeting" ) :
-                       _( "Set turret firing modes" );
-            cfg.initial_selected = current;
-            cfg.allow_cancel = true;
-            std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
-            menu_opts.reserve( desired.size() );
-            for( std::size_t i = 0; i < desired.size(); ++i ) {
-                vehicle_part *part = find_turret( target, desired[i] );
-                if( !part ) {
-                    return std::nullopt;
-                }
-                if( selected_operation == "targeting" ) {
-                    const bool controls = target.has_part( desired[i].position, "TURRET_CONTROLS" );
-                    const std::string label = string_format( "%s [%s]", part->name(),
-                                              desired[i].automatic ? _( "auto -> manual" ) :
-                                              controls ? _( "manual -> auto" ) :
-                                              _( "manual (turret control unit required for auto mode)" ) );
-                    menu_opts.emplace_back( static_cast<int>( i ), std::to_string( i ), label,
-                                            desired[i].automatic || controls );
-                } else {
-                    vehicle_part preview = preview_part( *part );
-                    ccb::domains::items::gun_set_mode( preview_gun( preview ),  desired[i].mode );
-                    const std::string label = string_format( "%s [%s]", part->name(),
-                                              ccb::domains::items::gun_current_mode( preview.get_base() ).tname() );
-                    menu_opts.emplace_back( static_cast<int>( i ), std::to_string( i ), label );
-                }
-            }
-            std::vector<ccb::protocol::world_coord> loc_coords;
-            loc_coords.reserve( locations.size() );
-            for( const tripoint_bub_ms &pt : locations ) {
-                loc_coords.push_back( { pt.x(), pt.y(), pt.z() } );
-            }
-            const int ret = ccb::sim::prompts::choose_gameplay_point_menu(
-                                "vehicle_turret_control::mode", cfg, menu_opts, loc_coords );
-            if( ret < 0 || static_cast<std::size_t>( ret ) >= desired.size() ) {
-                break;
-            }
-            current = ret;
-            if( selected_operation == "targeting" ) {
-                desired[current].automatic = !desired[current].automatic;
-            } else {
-                vehicle_part preview = preview_part( *find_turret( target, desired[current] ) );
-                item &gun = preview_gun( preview );
-                ccb::domains::items::gun_set_mode( gun,  desired[current].mode );
-                ccb::domains::items::gun_cycle_mode( gun );
-                desired[current].mode = ccb::domains::items::gun_get_mode_id( gun );
-            }
-        }
-        for( std::size_t i = 0; i < desired.size(); ++i ) {
-            if( desired[i].automatic != original[i].automatic || desired[i].mode != original[i].mode ) {
-                choice.turrets.push_back( desired[i] );
-            }
-        }
-    } else {
-        if( !can_aim( who, selected_operation == "fire_direct" ) ) {
-            who.add_msg_if_player( _( "You refuse to use a firearm even when it's mounted." ) );
-            return std::nullopt;
-        }
-        auto options = aim_options( target, selected_operation, position );
-        if( options.empty() ) {
-            who.add_msg_if_player( m_warning, _( "None of the turrets are ready to fire." ) );
-            return std::nullopt;
-        }
-        if( selected_operation == "aim_single" ) {
-            std::vector<std::string> names;
-            names.reserve( options.size() );
-            for( const vehicle_part *part : options ) {
-                names.push_back( part->name() );
-            }
-            const int index = ccb::sim::prompts::choose_gameplay_label(
-                                  "vehicle_turret_control::aim_single", _( "Aim which turret?" ), names );
-            if( index < 0 || static_cast<std::size_t>( index ) >= options.size() ) {
-                return std::nullopt;
-            }
-            options = { options[index] };
-        }
-        for( vehicle_part *part : options ) {
-            choice.turrets.push_back( capture_vehicle_turret( target, *part ) );
-        }
-        avatar &viewer = static_cast<avatar &>( who );
-        const restore_on_out_of_scope last_target( who.mind().last_target );
-        const restore_on_out_of_scope last_position( who.mind().last_target_pos );
-        const restore_on_out_of_scope recoil( who.body_state().recoil );
-        target_handler::trajectory trajectory;
-        if( selected_operation == "fire_direct" ) {
-            vehicle_part preview = preview_part( *options.front() );
-            if( sweeping && !select_full_auto_mode( preview_gun( preview ) ) ) {
-                who.add_msg_if_player( _( "This turret has no full-auto mode." ) );
-                return std::nullopt;
-            }
-            turret_data data = ccb::domains::vehicles::interaction::turret_query( target,  preview );
-            data.ammo_select( choice.turrets.front().ammo );
-            std::optional<firearm_sweep> sweep;
-            ccb::sim::session::temp_exit_fullscreen();
-            trajectory = target_handler::mode_turret_manual( viewer, data, preview_gun( preview ),
-                         sweeping ? &sweep : nullptr, reaiming );
-            ccb::sim::session::reenter_fullscreen();
-            if( sweep ) {
-                choice.sweep_end = here.get_abs( sweep->end );
-                choice.sweep_speed = sweep->speed;
-            }
-            choice.turrets.front().mode = ccb::domains::items::gun_get_mode_id( preview.get_base() );
-            choice.turrets.front().ammo = data.ammo_current();
-        } else {
-            trajectory = target_handler::mode_turrets( viewer, target, options );
-        }
-        if( trajectory.empty() ) {
-            return std::nullopt;
-        }
-        choice.target = here.get_abs( trajectory.back() );
-    }
-    if( !valid_vehicle_turret_control( who, here, target, choice ) ) {
+    const bool ok = !aiming( selected_operation ) ?
+                    query_turret_mode_changes( here, target, selected_operation, choice ) :
+                    query_turret_aim_target( who, here, target, position, selected_operation,
+                                             sweeping, reaiming, choice );
+    if( !ok || !valid_vehicle_turret_control( who, here, target, choice ) ) {
         return std::nullopt;
     }
     selection->turret = std::move( choice );

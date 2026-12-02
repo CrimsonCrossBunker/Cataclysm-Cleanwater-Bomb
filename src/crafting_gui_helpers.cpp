@@ -363,6 +363,95 @@ static std::string cata_fail_chance_string( const recipe &recp, const Character 
                           chance );
 }
 
+namespace
+{
+
+void append_recipe_availability_warnings( std::ostringstream &oss, const recipe &recp,
+        const availability &avail )
+{
+    const bool can_craft_this = avail.can_craft;
+    if( can_craft_this && avail.would_use_rotten ) {
+        oss << _( "<color_red>Will use rotten ingredients</color>\n" );
+    }
+    if( can_craft_this && avail.would_use_favorite ) {
+        oss << _( "<color_red>Will use favorited ingredients</color>\n" );
+    }
+    const bool too_complex = recp.deduped_requirements().is_too_complex();
+    if( can_craft_this && too_complex ) {
+        oss << _( "Due to the complex overlapping requirements, this "
+                  "recipe <color_yellow>may appear to be craftable "
+                  "when it is not</color>.\n" );
+    }
+    std::string reason;
+    const bool npc_cant = !avail.crafter.capabilities().requires_prompts &&
+                          !recp.npc_can_craft( reason ) && !avail.inv_override;
+    if( !can_craft_this && avail.apparently_craftable && !recp.is_nested() && !npc_cant ) {
+        oss << _( "<color_red>Cannot be crafted because the same item is needed "
+                  "for multiple components.</color>\n" );
+    }
+    if( !can_craft_this && npc_cant ) {
+        oss << colorize( reason, c_red ) << "\n";
+    }
+
+    const bool disp_prof_msg = avail.has_proficiencies && !recp.is_nested();
+    const float time_maluses = avail.get_proficiency_time_maluses();
+    const float max_time_malus = avail.get_max_proficiency_time_maluses();
+    const float skill_maluses = avail.get_proficiency_skill_maluses();
+    const float max_skill_malus = avail.get_max_proficiency_skill_maluses();
+    if( disp_prof_msg && time_maluses < max_time_malus && skill_maluses < max_skill_malus ) {
+        oss << string_format( _( "<color_green>This recipe will be %.2fx faster than normal, "
+                                 "and your effective skill will be %.2f levels higher than normal, because of "
+                                 "the proficiencies the crafter has.</color>\n" ),
+                              max_time_malus / time_maluses, max_skill_malus - skill_maluses );
+    } else if( disp_prof_msg && time_maluses < max_time_malus ) {
+        oss << string_format( _( "<color_green>This recipe will be %.2fx faster than normal, "
+                                 "because of the proficiencies the crafter has.</color>\n" ), max_time_malus / time_maluses );
+    } else if( disp_prof_msg && skill_maluses < max_skill_malus ) {
+        oss << string_format(
+                _( "<color_green>Your effective skill will be %.2f levels higher than normal, "
+                   "because of the proficiencies the crafter has.</color>\n" ), max_skill_malus - skill_maluses );
+    }
+    if( !can_craft_this && !avail.has_proficiencies ) {
+        oss << _( "<color_red>Cannot be crafted because the crafter lacks"
+                  " the required proficiencies.</color>\n" );
+    }
+}
+
+void append_recipe_memorization_sources( std::ostringstream &oss, const recipe &recp,
+        const Character &guy, const temp_crafting_inventory &crafting_inv,
+        const std::vector<Character *> &crafting_group )
+{
+    if( guy.knows_recipe( &recp ) ) {
+        return;
+    }
+    oss << _( "Recipe not memorized yet\n" );
+    const std::set<itype_id> books_with_recipe =
+        ccb::domains::character::get_books_for_recipe( guy, crafting_inv, &recp );
+    if( !books_with_recipe.empty() ) {
+        const std::string enumerated_books = enumerate_as_string( books_with_recipe,
+        []( const itype_id & type_id ) {
+            return colorize( item::nname( type_id ), c_cyan );
+        } );
+        oss << string_format( _( "Written in: %s\n" ), enumerated_books );
+    }
+    std::vector<const Character *> knowing_helpers;
+    for( const Character *helper : crafting_group ) {
+        if( guy.getID() != helper->getID() && helper->knows_recipe( &recp ) ) {
+            knowing_helpers.push_back( helper );
+        }
+    }
+    if( !knowing_helpers.empty() ) {
+        const std::string enumerated_helpers = enumerate_as_string( knowing_helpers,
+        []( const Character * helper ) {
+            return colorize( helper->capabilities().requires_prompts ? _( "You" ) : helper->get_name(),
+                             c_cyan );
+        } );
+        oss << string_format( _( "Known by: %s\n" ), enumerated_helpers );
+    }
+}
+
+} // namespace
+
 std::vector<std::string> recipe_info(
     const recipe &recp,
     const availability &avail,
@@ -408,11 +497,10 @@ std::vector<std::string> recipe_info(
     oss << cata_fail_chance_string( recp, guy ) << "\n";
 
     if( !recp.is_nested() ) {
-        const int expected_turns = ccb::domains::character::expected_time_to_craft( guy,  recp, batch_size )
+        const int expected_turns = ccb::domains::character::expected_time_to_craft( guy, recp, batch_size )
                                    / to_moves<int>( 1_turns );
         oss << string_format( _( "Time to complete: <color_cyan>%s</color>\n" ),
                               to_string( time_duration::from_turns( expected_turns ) ) );
-
     }
 
     const std::string batch_savings = recp.batch_savings_string();
@@ -441,7 +529,6 @@ std::vector<std::string> recipe_info(
         if( nearby_amount == 0 ) {
             nearby_string = "<color_light_gray>0</color>";
         } else if( nearby_amount > 9000 ) {
-            // at some point you get too many to count at a glance and just know you have a lot
             nearby_string = _( "<color_red>It's Over 9000!!!</color>" );
         } else {
             nearby_string = string_format( "<color_yellow>%d</color>", nearby_amount );
@@ -449,58 +536,13 @@ std::vector<std::string> recipe_info(
         oss << string_format( _( "Nearby: %s\n" ), nearby_string );
     }
 
-    const bool can_craft_this = avail.can_craft;
-    if( can_craft_this && avail.would_use_rotten ) {
-        oss << _( "<color_red>Will use rotten ingredients</color>\n" );
-    }
-    if( can_craft_this && avail.would_use_favorite ) {
-        oss << _( "<color_red>Will use favorited ingredients</color>\n" );
-    }
-    const bool too_complex = recp.deduped_requirements().is_too_complex();
-    if( can_craft_this && too_complex ) {
-        oss << _( "Due to the complex overlapping requirements, this "
-                  "recipe <color_yellow>may appear to be craftable "
-                  "when it is not</color>.\n" );
-    }
-    std::string reason;
-    bool npc_cant = !avail.crafter.capabilities().requires_prompts && !recp.npc_can_craft( reason ) && !avail.inv_override ;
-    if( !can_craft_this && avail.apparently_craftable && !recp.is_nested() && !npc_cant ) {
-        oss << _( "<color_red>Cannot be crafted because the same item is needed "
-                  "for multiple components.</color>\n" );
-    }
-
-    if( !can_craft_this && npc_cant ) {
-        oss << colorize( reason, c_red ) << "\n";
-    }
-
-    const bool disp_prof_msg = avail.has_proficiencies && !recp.is_nested();
-    const float time_maluses = avail.get_proficiency_time_maluses();
-    const float max_time_malus = avail.get_max_proficiency_time_maluses();
-    const float skill_maluses = avail.get_proficiency_skill_maluses();
-    const float max_skill_malus = avail.get_max_proficiency_skill_maluses();
-    if( disp_prof_msg && time_maluses < max_time_malus && skill_maluses < max_skill_malus ) {
-        oss << string_format( _( "<color_green>This recipe will be %.2fx faster than normal, "
-                                 "and your effective skill will be %.2f levels higher than normal, because of "
-                                 "the proficiencies the crafter has.</color>\n" ),
-                              max_time_malus / time_maluses, max_skill_malus - skill_maluses );
-    } else if( disp_prof_msg && time_maluses < max_time_malus ) {
-        oss << string_format( _( "<color_green>This recipe will be %.2fx faster than normal, "
-                                 "because of the proficiencies the crafter has.</color>\n" ), max_time_malus / time_maluses );
-    } else if( disp_prof_msg && skill_maluses < max_skill_malus ) {
-        oss << string_format(
-                _( "<color_green>Your effective skill will be %.2f levels higher than normal, "
-                   "because of the proficiencies the crafter has.</color>\n" ), max_skill_malus - skill_maluses );
-    }
-    if( !can_craft_this && !avail.has_proficiencies ) {
-        oss << _( "<color_red>Cannot be crafted because the crafter lacks"
-                  " the required proficiencies.</color>\n" );
-    }
+    append_recipe_availability_warnings( oss, recp, avail );
 
     if( recp.has_byproducts() ) {
         oss << _( "Byproducts:\n" );
         for( const std::pair<const itype_id, int> &bp : recp.get_byproducts() ) {
             const itype *t = item::find_type( bp.first );
-            int amount = bp.second * batch_size;
+            const int amount = bp.second * batch_size;
             if( t->count_by_charges() ) {
                 oss << string_format( "> %s (%d)\n", t->nname( 1 ), amount );
             } else {
@@ -523,31 +565,7 @@ std::vector<std::string> recipe_info(
     }
 
     oss = std::ostringstream();
-    if( !guy.knows_recipe( &recp ) ) {
-        oss << _( "Recipe not memorized yet\n" );
-        const std::set<itype_id> books_with_recipe = ccb::domains::character::get_books_for_recipe( guy,  crafting_inv, &recp );
-        if( !books_with_recipe.empty() ) {
-            const std::string enumerated_books = enumerate_as_string( books_with_recipe,
-            []( const itype_id & type_id ) {
-                return colorize( item::nname( type_id ), c_cyan );
-            } );
-            oss << string_format( _( "Written in: %s\n" ), enumerated_books );
-        }
-        std::vector<const Character *> knowing_helpers;
-        for( const Character *helper : crafting_group ) {
-            // guy.getID() != helper->getID(): guy doesn't know the recipe anyway, but this should be faster
-            if( guy.getID() != helper->getID() && helper->knows_recipe( &recp ) ) {
-                knowing_helpers.push_back( helper );
-            }
-        }
-        if( !knowing_helpers.empty() ) {
-            const std::string enumerated_helpers = enumerate_as_string( knowing_helpers,
-            []( const Character * helper ) {
-                return colorize( helper->capabilities().requires_prompts ? _( "You" ) : helper->get_name(), c_cyan );
-            } );
-            oss << string_format( _( "Known by: %s\n" ), enumerated_helpers );
-        }
-    }
+    append_recipe_memorization_sources( oss, recp, guy, crafting_inv, crafting_group );
     std::vector<std::string> tmp = foldstring( oss.str(), fold_width );
     result.insert( result.end(), tmp.begin(), tmp.end() );
 

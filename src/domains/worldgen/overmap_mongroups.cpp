@@ -47,91 +47,93 @@ void overmap::clear_mon_groups()
     zg.clear();
 }
 
-void overmap::place_mongroups()
+namespace
 {
-    // Cities can be full of zombies
+
+void place_city_horde_mongroups( overmap &om )
+{
     int city_spawn_threshold = get_option<int>( "SPAWN_CITY_HORDE_THRESHOLD" );
-    if( city_spawn_threshold > -1 ) {
-        int city_spawn_chance = get_option<int>( "SPAWN_CITY_HORDE_SMALL_CITY_CHANCE" );
-        float city_spawn_scalar = get_option<float>( "SPAWN_CITY_HORDE_SCALAR" );
-        float city_spawn_spread = get_option<float>( "SPAWN_CITY_HORDE_SPREAD" );
-        float spawn_density = get_option<float>( "SPAWN_DENSITY" );
+    if( city_spawn_threshold <= -1 ) {
+        return;
+    }
+    int city_spawn_chance = get_option<int>( "SPAWN_CITY_HORDE_SMALL_CITY_CHANCE" );
+    float city_spawn_scalar = get_option<float>( "SPAWN_CITY_HORDE_SCALAR" );
+    float city_spawn_spread = get_option<float>( "SPAWN_CITY_HORDE_SPREAD" );
+    float spawn_density = get_option<float>( "SPAWN_DENSITY" );
 
-        for( city &elem : cities ) {
-            if( elem.size > city_spawn_threshold || one_in( city_spawn_chance ) ) {
+    for( city &elem : om.cities ) {
+        if( elem.size > city_spawn_threshold || one_in( city_spawn_chance ) ) {
+            // with the default numbers (80 scalar, 1 density), a size 16 city
+            // will produce 1280 zombies.
+            int desired_zombies = elem.size * city_spawn_scalar * spawn_density;
+            float city_effective_radius = elem.size * city_spawn_spread;
+            int city_distance_increment = std::ceil( city_effective_radius / 4 );
+            tripoint_abs_omt city_center = project_combine( elem.pos_om, tripoint_om_omt( elem.pos, 0 ) );
 
-                // with the default numbers (80 scalar, 1 density), a size 16 city
-                // will produce 1280 zombies.
-                int desired_zombies = elem.size * city_spawn_scalar * spawn_density;
+            std::vector<tripoint_om_sm> submap_list;
 
-                float city_effective_radius = elem.size * city_spawn_spread;
+            // gather all of the points in range to test for viable placement of hordes.
+            for( tripoint_om_omt const &temp_omt : points_in_radius( tripoint_om_omt( elem.pos, 0 ),
+                    static_cast<int>( city_effective_radius ), 0 ) ) {
+                // running too close to the edge of the overmap can get us cascading mapgen
+                if( overmap::inbounds( temp_omt, 2 ) ) {
+                    tripoint_abs_omt target_omt = project_combine( elem.pos_om, temp_omt );
 
-                int city_distance_increment = std::ceil( city_effective_radius / 4 );
+                    // right now we're only placing city horde spawns on roads, for simplicity.
+                    // this can be replaced with an OMT flag for later for better flexibility.
+                    if( om.ter_unsafe( temp_omt )->type_is( oter_type_road ) ) {
+                        tripoint_om_sm this_sm = project_to<coords::sm>( temp_omt );
 
-                tripoint_abs_omt city_center = project_combine( elem.pos_om, tripoint_om_omt( elem.pos, 0 ) );
+                        // for some reason old style spawns are submap-aligned.
+                        // get all four quadrants for better distribution.
+                        std::array<tripoint_om_sm, 4> local_sm_list = {
+                            this_sm, this_sm + point::east, this_sm + point::south,
+                            this_sm + point::south_east
+                        };
 
-                std::vector<tripoint_om_sm> submap_list;
-
-                // gather all of the points in range to test for viable placement of hordes.
-                for( tripoint_om_omt const &temp_omt : points_in_radius( tripoint_om_omt( elem.pos, 0 ),
-                        static_cast<int>( city_effective_radius ), 0 ) ) {
-
-                    // running too close to the edge of the overmap can get us cascading mapgen
-                    if( inbounds( temp_omt, 2 ) ) {
-                        tripoint_abs_omt target_omt = project_combine( elem.pos_om, temp_omt );
-
-                        // right now we're only placing city horde spawns on roads, for simplicity.
-                        // this can be replaced with an OMT flag for later for better flexibility.
-                        if( ter_unsafe( temp_omt )->type_is( oter_type_road ) ) {
-                            tripoint_om_sm this_sm = project_to<coords::sm>( temp_omt );
-
-                            // for some reason old style spawns are submap-aligned.
-                            // get all four quadrants for better distribution.
-                            std::array<tripoint_om_sm, 4> local_sm_list = {
-                                this_sm, this_sm + point::east, this_sm + point::south,
-                                this_sm + point::south_east
-                            };
-
-                            // shuffle, then prune submaps based on distance from city center
-                            // this should let us concentrate hordes closer to the center.
-                            // the shuffling is so they aren't all aligned consistently.
-                            int new_size = 4 - ( trig_dist( target_omt, city_center ) / city_distance_increment );
-                            if( new_size > 0 ) {
-                                std::shuffle( local_sm_list.begin(), local_sm_list.end(), rng_get_engine() );
-                                submap_list.insert( submap_list.end(), local_sm_list.begin(),
-                                                    local_sm_list.begin() + new_size );
-                            }
-
+                        // shuffle, then prune submaps based on distance from city center
+                        // this should let us concentrate hordes closer to the center.
+                        // the shuffling is so they aren't all aligned consistently.
+                        int new_size = 4 - ( trig_dist( target_omt, city_center ) / city_distance_increment );
+                        if( new_size > 0 ) {
+                            std::shuffle( local_sm_list.begin(), local_sm_list.end(), rng_get_engine() );
+                            submap_list.insert( submap_list.end(), local_sm_list.begin(),
+                                                local_sm_list.begin() + new_size );
                         }
                     }
                 }
+            }
 
-                if( submap_list.empty() ) {
-                    // somehow the city has no roads. this shouldn't happen.
-                    add_msg_debug( debugmode::DF_OVERMAP,
-                                   "tried to add zombie hordes to city %s centered at omt %s, but there were no roads!",
-                                   elem.name, city_center.to_string_writable() );
-                    continue;
-                }
+            if( submap_list.empty() ) {
+                // somehow the city has no roads. this shouldn't happen.
+                add_msg_debug( debugmode::DF_OVERMAP,
+                               "tried to add zombie hordes to city %s centered at omt %s, but there were no roads!",
+                               elem.name, city_center.to_string_writable() );
+                continue;
+            }
 
-                add_msg_debug( debugmode::DF_OVERMAP, "adding %i zombies in hordes to city %s centered at omt %s.",
-                               desired_zombies, elem.name, city_center.to_string_writable() );
+            add_msg_debug( debugmode::DF_OVERMAP, "adding %i zombies in hordes to city %s centered at omt %s.",
+                           desired_zombies, elem.name, city_center.to_string_writable() );
 
-                // if there aren't enough roads, we'll just reuse them, re-shuffled.
-                while( desired_zombies > 0 ) {
-                    std::shuffle( submap_list.begin(), submap_list.end(), rng_get_engine() );
-                    for( tripoint_om_sm const &s : submap_list ) {
-                        if( desired_zombies <= 0 ) {
-                            break;
-                        }
-                        spawn_mongroup( s, GROUP_ZOMBIE_HORDE, desired_zombies > 10 ? 10 : desired_zombies );
-                        desired_zombies -= 10;
+            // if there aren't enough roads, we'll just reuse them, re-shuffled.
+            while( desired_zombies > 0 ) {
+                std::shuffle( submap_list.begin(), submap_list.end(), rng_get_engine() );
+                for( tripoint_om_sm const &s : submap_list ) {
+                    if( desired_zombies <= 0 ) {
+                        break;
                     }
+                    om.spawn_mongroup( s, GROUP_ZOMBIE_HORDE, desired_zombies > 10 ? 10 : desired_zombies );
+                    desired_zombies -= 10;
                 }
             }
         }
     }
+}
 
+template<typename SpawnFn>
+void place_swamp_and_river_mongroups( const overmap &om, const region_settings &settings,
+                                      const SpawnFn &spawn_group )
+{
     if( get_option<bool>( "DISABLE_ANIMAL_CLASH" ) ) {
         // Figure out where swamps are, and place swamp monsters
         for( int x = 3; x < OMAPX - 3; x += 7 ) {
@@ -139,7 +141,7 @@ void overmap::place_mongroups()
                 int swamp_count = 0;
                 for( int sx = x - 3; sx <= x + 3; sx++ ) {
                     for( int sy = y - 3; sy <= y + 3; sy++ ) {
-                        if( ter( { sx, sy, 0 } ) == oter_forest_water ) {
+                        if( om.ter( { sx, sy, 0 } ) == oter_forest_water ) {
                             swamp_count += 2;
                         }
                     }
@@ -149,39 +151,52 @@ void overmap::place_mongroups()
                     float norm_factor = std::abs( GROUP_SWAMP->freq_total / 1000.0f );
                     unsigned int pop =
                         std::round( norm_factor * rng( swamp_count * 8, swamp_count * 25 ) );
-                    spawn_mon_group(
+                    spawn_group(
                         mongroup(
-                            GROUP_SWAMP, project_combine( pos(), project_to<coords::sm>( p ) ),
+                            GROUP_SWAMP, project_combine( om.pos(), project_to<coords::sm>( p ) ),
                             pop ), 3 );
                 }
             }
         }
     }
 
-    if( settings->overmap_river || settings->overmap_lake ) {
+    if( settings.overmap_river || settings.overmap_lake ) {
         // Figure out where rivers and lakes are, and place appropriate critters
         for( int x = 3; x < OMAPX - 3; x += 7 ) {
             for( int y = 3; y < OMAPY - 3; y += 7 ) {
                 int river_count = 0;
                 for( int sx = x - 3; sx <= x + 3; sx++ ) {
                     for( int sy = y - 3; sy <= y + 3; sy++ ) {
-                        if( is_lake_or_river( ter( { sx, sy, 0 } ) ) ) {
+                        if( is_lake_or_river( om.ter( { sx, sy, 0 } ) ) ) {
                             river_count++;
                         }
                     }
                 }
-                if( river_count >= 25 && is_lake_or_river( ter( { x, y, 0 } ) ) ) {
+                if( river_count >= 25 && is_lake_or_river( om.ter( { x, y, 0 } ) ) ) {
                     tripoint_om_omt p( x, y, 0 );
                     float norm_factor = std::abs( GROUP_RIVER->freq_total / 1000.0f );
                     unsigned int pop =
                         std::round( norm_factor * rng( river_count * 8, river_count * 25 ) );
-                    spawn_mon_group(
-                        mongroup( GROUP_RIVER, project_combine( pos(), project_to<coords::sm>( p ) ),
+                    spawn_group(
+                        mongroup( GROUP_RIVER, project_combine( om.pos(), project_to<coords::sm>( p ) ),
                                   pop ), 3 );
                 }
             }
         }
     }
+}
+
+} // namespace
+
+void overmap::place_mongroups()
+{
+    // Cities can be full of zombies
+    place_city_horde_mongroups( *this );
+
+    place_swamp_and_river_mongroups( *this, *settings, [this]( const mongroup & group, int radius ) {
+        spawn_mon_group( group, radius );
+    } );
+
     if( settings->overmap_ocean ) {
         // Now place ocean mongroup. Weights may need to be altered.
         const region_settings_ocean &settings_ocean = settings->get_settings_ocean();

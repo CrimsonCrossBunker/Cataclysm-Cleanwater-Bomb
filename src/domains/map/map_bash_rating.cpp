@@ -339,179 +339,115 @@ void ccb::domains::maps::collapse_at( map &map_self,  const tripoint_bub_ms &p, 
 }
 
 
-void ccb::domains::maps::smash_items( map &map_self,  const tripoint_bub_ms &p, int power, const std::string &cause_message,
-                       vehicle_part *vp_wheel, vehicle *veh )
+namespace
 {
-    if( !map_self.has_items( p ) || map_self.has_flag_ter_or_furn( ter_furn_flag::TFLAG_PLANT, p ) ) {
+
+void smash_item_with_wheel( map &map_self, const tripoint_bub_ms &p, map_stack::iterator &i,
+                            int &power, const float material_factor, vehicle &veh,
+                            std::string &damaged_item_name, int &items_damaged,
+                            int &items_destroyed )
+{
+    const double relative_mass = static_cast<double>( i->weight().value() ) / static_cast<double>
+                                 ( veh.total_mass( map_self ).value() );
+    const double remaining_velocity_factor = std::clamp( ( 1.0 - ( relative_mass / 2.0 ) ), 0.0, 1.0 );
+    veh.velocity = veh.velocity * remaining_velocity_factor;
+    power -= material_factor;
+
+    if( i->is_corpse() && ccb::domains::items::can_revive( *i ) ) {
+        damaged_item_name = i->tname();
+        items_damaged++;
+        items_destroyed++;
+        const mtype_id corpse_type = ccb::domains::items::get_corpse_mon( *i )->id;
+        i = map_self.i_rem( p, i );
+        monster mon( corpse_type );
+        mon.set_hp( mon.get_hp_max() * -2 );
+        mon.setpos( map_self.get_abs( p ) );
+        mdeath::splatter( &map_self, mon );
         return;
     }
-
-    // Keep track of how many items have been damaged, and what the first one is
-    bool item_was_damaged = false;
-    int items_damaged = 0;
-    int items_destroyed = 0;
-    std::string damaged_item_name;
-
-    std::vector<item> contents;
-    map_stack items = map_self.i_at( p );
-    std::vector<std::string> wheel_damage_messages;
-
-    for( auto i = items.begin(); i != items.end() && power > 0; ) {
-        if( i->made_of( phase_id::LIQUID ) ) {
-            i++;
-            continue;
+    if( ccb::domains::items::is_salvageable( *i ) ) {
+        item_location there( map_cursor( p ), &*i );
+        std::map<itype_id, int> salvage = salvage_actor::salvage_results( there, /*efficiency =*/ 0.1 );
+        i = map_self.i_rem( p, i );
+        for( std::pair<const itype_id, int> pair : salvage ) {
+            map_self.add_item_or_charges( p, item( pair.first ), pair.second );
         }
-
-        if( vp_wheel != nullptr && vehicle::hit_probability( *i, vp_wheel ) < rng_float( 0.0, 1.0 ) ) {
-            // The wheel missed the item.
-            continue;
-        }
-
-        if( vp_wheel != nullptr ) {
-            ccb::domains::vehicles::collision::damage_wheel_on_item( *(veh),  vp_wheel, *i, &wheel_damage_messages );
-        }
-
-        if( i->active ) {
-            // Get the explosion item actor
-            if( i->type->get_use( "explosion" ) != nullptr ) {
-                const iuse_actor *actor = i->type->get_use( "explosion" )->get_actor_ptr();
-                if( actor != nullptr && actor->explosion_safe_range().has_value() ) {
-                    // If we're looking at another bomb, don't blow it up early for now.
-                    // i++ here because we aren't iterating in the loop header.
-                    i++;
-                    continue;
-                }
-            }
-        }
-
-        const float material_factor = ccb::domains::items::chip_resistance( *(i),  true );
-        if( power < material_factor ) {
-            i++;
-            continue;
-        }
-
-        if( veh && vp_wheel ) {
-            const double relative_mass = static_cast<double>( i->weight().value() ) / static_cast<double>
-                                         ( veh->total_mass( map_self ).value() );
-            // Make sure our velocity doesn't flip signs. i.e. we don't "bounce" off an object, even one that's more than 2.0x as heavy as our vehicle.
-            const double remaining_velocity_factor = std::clamp( ( 1.0 - ( relative_mass / 2.0 ) ), 0.0, 1.0 );
-            // Wheel runs over object --> Vehicle loses some speed
-            veh->velocity = veh->velocity * remaining_velocity_factor;
-
-            // Always reduce power of remaining wheel damage.
-            power -= material_factor;
-
-            // Wheels running over items can do one of three things to the item:
-            // For non-pulped corpses, they can gib the corpse.
-            // For salvageable items, they salvage them, at extreme loss. e.g. a pile of sticks can be turned into scattered "splintered wood"
-            // For all other items they are either ejected (rarely) or the wheels roll over them (do nothing).
-            if( i->is_corpse() && ccb::domains::items::can_revive( *(i) ) ) {
-                damaged_item_name = i->tname();
-                items_damaged++;
-                items_destroyed++;
-                const mtype_id corpse_type = ccb::domains::items::get_corpse_mon( *(i) )->id;
-                // Remove the corpse first, to make sure we have space for the resulting gibs.
-                i = map_self.i_rem( p, i );
-                // Extremely funny implementation: Making a fake monster and splattering it.
-                monster mon( corpse_type );
-                mon.set_hp( mon.get_hp_max() * -2 );
-                mon.setpos( map_self.get_abs( p ) );
-                mdeath::splatter( (&map_self), mon );
-                continue;
-            } else if( ccb::domains::items::is_salvageable( *(i) ) ) {
-                item_location there( map_cursor( p ), &*i );
-                std::map<itype_id, int> salvage = salvage_actor::salvage_results( there, /*efficiency =*/ 0.1 );
-                i = map_self.i_rem( p, i ); // Remove item we just fake "cut up" and preserve our iterator
-                for( std::pair<const itype_id, int> pair : salvage ) {
-                    map_self.add_item_or_charges( p, item( pair.first ), pair.second );
-                }
-            } else {
-                // Small chance: Eject item away from wheel
-                if( one_in( 5 ) ) {
-                    point_rel_ms move_to( rng( 0, 1 ), rng( 0, 1 ) );
-                    if( move_to != point_rel_ms() ) {  // Don't "move" to the same tile, always an adjacent one
-                        map_self.add_item( p + move_to, *i );
-                        i = map_self.i_rem( p, i );
-                        continue;
-                    }
-                }
-                // Nothing happens! Item stays where it is, vehicle keeps rolling with its remaining velocity.
-                i++;
-            }
-            continue;
-        }
-
-        // The volume check here pretty much only influences corpses and very large items
-        const float volume_factor = std::max<float>( 40, i->volume() / 250_ml );
-        float damage_chance = 10.0f * power / volume_factor;
-        // Example:
-        // Power 40 (just below C4 epicenter) vs plank
-        // damage_chance = 10 * 40 / 40 = 10, material_factor = 8
-        // Will deal 1 damage, then 20% chance for another point
-        // Power 20 (grenade minus shrapnel) vs glass bottle
-        // 10 * 20 / 40 = 5 vs 1
-        // 5 damage (destruction)
-
-        const bool by_charges = i->count_by_charges();
-        // See if they were damaged
-        if( by_charges ) {
-            damage_chance *= ccb::domains::items::charges_per_volume( *(i),  250_ml );
-            while( ( damage_chance > material_factor ||
-                     x_in_y( damage_chance, material_factor ) ) &&
-                   i->charges > 0 ) {
-                i->charges--;
-                damage_chance -= material_factor;
-                // We can't increment items_damaged directly because a single item can be damaged more than once
-                item_was_damaged = true;
-            }
-        } else {
-            const field_type_id type_blood = i->is_corpse() ? ccb::domains::items::get_mtype( *(i) )->bloodType() : fd_null;
-            while( damage_chance > material_factor || x_in_y( damage_chance, material_factor ) ) {
-                ccb::domains::maps::add_splash( map_self,  type_blood, p, 1, damage_chance );
-                damage_chance -= material_factor;
-                item_was_damaged = true;
-                if( i->damage() < i->max_damage() ) {
-                    ccb::domains::items::inc_damage( *(i) );
-                } else {
-                    break;
-                }
-            }
-        }
-        power -= material_factor;
-
-        // If an item was damaged, increment the counter and set it as most recently damaged.
-        if( item_was_damaged ) {
-            // If this is the first item to be damaged, store its name in damaged_item_name.
-            if( items_damaged == 0 ) {
-                damaged_item_name = i->tname();
-            }
-            // Increment the counter, and reset the flag.
-            items_damaged++;
-            item_was_damaged = false;
-            // Remove them if they were damaged too much
-            // Only call this if we actually damaged something, so a corpse that
-            // was already at max_damage level can be removed correctly.
-            if( i->damage() == i->max_damage() || ( by_charges && i->charges == 0 ) ) {
-                // But save the contents, except for irremovable gunmods
-                for( item *elem : i->all_items_top() ) {
-                    if( !ccb::domains::items::is_irremovable( *(elem) ) ) {
-                        contents.emplace_back( *elem );
-                    }
-                }
-
-                i = map_self.i_rem( p, i );
-                items_destroyed++;
-            } else {
-                i++;
-            }
-        } else {
-            i++;
+        return;
+    }
+    if( one_in( 5 ) ) {
+        const point_rel_ms move_to( rng( 0, 1 ), rng( 0, 1 ) );
+        if( move_to != point_rel_ms() ) {
+            map_self.add_item( p + move_to, *i );
+            i = map_self.i_rem( p, i );
+            return;
         }
     }
+    i++;
+}
 
-    // Let the player know that the item was damaged if they can see it.
+void smash_item_non_wheel( map &map_self, const tripoint_bub_ms &p, map_stack::iterator &i,
+                           int &power, const float material_factor,
+                           std::string &damaged_item_name, int &items_damaged,
+                           int &items_destroyed, std::vector<item> &contents )
+{
+    const float volume_factor = std::max<float>( 40, i->volume() / 250_ml );
+    float damage_chance = 10.0f * power / volume_factor;
+    bool item_was_damaged = false;
+    const bool by_charges = i->count_by_charges();
+
+    if( by_charges ) {
+        damage_chance *= ccb::domains::items::charges_per_volume( *i, 250_ml );
+        while( ( damage_chance > material_factor ||
+                 x_in_y( damage_chance, material_factor ) ) &&
+               i->charges > 0 ) {
+            i->charges--;
+            damage_chance -= material_factor;
+            item_was_damaged = true;
+        }
+    } else {
+        const field_type_id type_blood = i->is_corpse() ? ccb::domains::items::get_mtype( *i )->bloodType() :
+                                         fd_null;
+        while( damage_chance > material_factor || x_in_y( damage_chance, material_factor ) ) {
+            ccb::domains::maps::add_splash( map_self, type_blood, p, 1, damage_chance );
+            damage_chance -= material_factor;
+            item_was_damaged = true;
+            if( i->damage() < i->max_damage() ) {
+                ccb::domains::items::inc_damage( *i );
+            } else {
+                break;
+            }
+        }
+    }
+    power -= material_factor;
+
+    if( item_was_damaged ) {
+        if( items_damaged == 0 ) {
+            damaged_item_name = i->tname();
+        }
+        items_damaged++;
+        if( i->damage() == i->max_damage() || ( by_charges && i->charges == 0 ) ) {
+            for( item *elem : i->all_items_top() ) {
+                if( !ccb::domains::items::is_irremovable( *elem ) ) {
+                    contents.emplace_back( *elem );
+                }
+            }
+            i = map_self.i_rem( p, i );
+            items_destroyed++;
+        } else {
+            i++;
+        }
+    } else {
+        i++;
+    }
+}
+
+void report_smashed_items( map &map_self, const tripoint_bub_ms &p,
+                           const std::string &cause_message, const vehicle *veh,
+                           const int items_damaged, const int items_destroyed,
+                           const std::string &damaged_item_name,
+                           const std::vector<std::string> &wheel_damage_messages )
+{
     map &bubble_map = reality_bubble();
-
     if( items_destroyed > 1 ) {
         add_msg_if_player_sees( bubble_map.get_bub( map_self.get_abs( p ) ), m_bad,
                                 _( "The %s destroys several items!" ), cause_message );
@@ -533,12 +469,72 @@ void ccb::domains::maps::smash_items( map &map_self,  const tripoint_bub_ms &p, 
 
     const bool player_is_driver = veh != nullptr && &get_player_character() == veh->get_driver( map_self );
     const bool player_sees_damage = get_player_character().sees( map_self, p );
-
     if( !wheel_damage_messages.empty() && ( player_is_driver || player_sees_damage ) ) {
         for( const std::string &msg : wheel_damage_messages ) {
             add_msg( m_bad, msg );
         }
     }
+}
+
+} // namespace
+
+void ccb::domains::maps::smash_items( map &map_self,  const tripoint_bub_ms &p, int power, const std::string &cause_message,
+                       vehicle_part *vp_wheel, vehicle *veh )
+{
+    if( !map_self.has_items( p ) || map_self.has_flag_ter_or_furn( ter_furn_flag::TFLAG_PLANT, p ) ) {
+        return;
+    }
+
+    int items_damaged = 0;
+    int items_destroyed = 0;
+    std::string damaged_item_name;
+
+    std::vector<item> contents;
+    map_stack items = map_self.i_at( p );
+    std::vector<std::string> wheel_damage_messages;
+
+    for( auto i = items.begin(); i != items.end() && power > 0; ) {
+        if( i->made_of( phase_id::LIQUID ) ) {
+            i++;
+            continue;
+        }
+
+        if( vp_wheel != nullptr && vehicle::hit_probability( *i, vp_wheel ) < rng_float( 0.0, 1.0 ) ) {
+            continue;
+        }
+
+        if( vp_wheel != nullptr ) {
+            ccb::domains::vehicles::collision::damage_wheel_on_item( *veh, vp_wheel, *i, &wheel_damage_messages );
+        }
+
+        if( i->active ) {
+            if( i->type->get_use( "explosion" ) != nullptr ) {
+                const iuse_actor *actor = i->type->get_use( "explosion" )->get_actor_ptr();
+                if( actor != nullptr && actor->explosion_safe_range().has_value() ) {
+                    i++;
+                    continue;
+                }
+            }
+        }
+
+        const float material_factor = ccb::domains::items::chip_resistance( *i, true );
+        if( power < material_factor ) {
+            i++;
+            continue;
+        }
+
+        if( veh && vp_wheel ) {
+            smash_item_with_wheel( map_self, p, i, power, material_factor, *veh,
+                                   damaged_item_name, items_damaged, items_destroyed );
+            continue;
+        }
+
+        smash_item_non_wheel( map_self, p, i, power, material_factor, damaged_item_name,
+                              items_damaged, items_destroyed, contents );
+    }
+
+    report_smashed_items( map_self, p, cause_message, veh, items_damaged, items_destroyed,
+                          damaged_item_name, wheel_damage_messages );
 
     for( const item &it : contents ) {
         map_self.add_item_or_charges( p, it );

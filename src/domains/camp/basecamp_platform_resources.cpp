@@ -101,6 +101,220 @@ bool apply_platform_resource_consumption(
 }
 
 
+bool resource_work_ledger_matches( const basecamp_platform_task &task,
+                                   const basecamp_platform_resource_work &work )
+{
+    return resource_change_sets_equal( task.reserved_resources, work.resource_inputs ) &&
+           task.reserved_food_kcal == work.food_input_kcal.value_or( 0 );
+}
+
+bool start_resource_work_task( basecamp_platform_task_execution_context &context,
+                               const basecamp_platform_resource_work &work,
+                               std::string &error )
+{
+    const std::int64_t food_input = work.food_input_kcal.value_or( 0 );
+    if( !context.worker || context.staged_assigned == nullptr ||
+        context.staged_tasks == nullptr || context.staged_resources == nullptr ) {
+        error = "resource_work start requires camp, worker, and staging context";
+        return false;
+    }
+    if( context.task->state != basecamp_platform_task_state::pending ||
+        context.now == calendar::before_time_starts ||
+        context.duration != time_duration::from_turns( work.duration_turns ) ) {
+        error = "resource_work start time or duration does not match its descriptor";
+        return false;
+    }
+    if( !context.worker->getID().is_valid() || context.worker->is_dead() ||
+        context.worker->get_faction() == nullptr ||
+        context.worker->get_faction()->id != context.camp->get_owner() ) {
+        error = "resource_work worker is not a live member of the camp owner";
+        return false;
+    }
+    if( context.task->worker != context.worker->getID() ||
+        context.task->worker_identity_generation !=
+        context.worker->platform_identity_generation() ) {
+        error = "resource_work worker identity does not match the task";
+        return false;
+    }
+    if( context.worker->assigned_camp ||
+        context.camp->has_exact_worker( *context.worker ) ) {
+        error = "resource_work worker is already assigned";
+        return false;
+    }
+    if( std::any_of( context.staged_tasks->begin(), context.staged_tasks->end(),
+    [&context]( const basecamp_platform_task & candidate ) {
+    const bool active = candidate.task_id != context.task->task_id &&
+                        ( candidate.state == basecamp_platform_task_state::pending ||
+                          candidate.state == basecamp_platform_task_state::running );
+        return active && candidate.worker == context.worker->getID() &&
+               candidate.worker_identity_generation ==
+               context.worker->platform_identity_generation();
+    } ) ) {
+        error = "resource_work worker already has another active task";
+        return false;
+    }
+    if( !apply_platform_resource_availability(
+            *context.staged_resources, work.resource_inputs, false, error ) ) {
+        return false;
+    }
+    if( food_input != 0 ) {
+        faction *owner = platform_task_owner( *context.camp, error );
+        if( owner == nullptr ||
+            !validate_platform_food_delta( *owner, -food_input, error ) ) {
+            return false;
+        }
+    }
+    context.task->reserved_resources = work.resource_inputs;
+    context.task->reserved_food_kcal = food_input;
+    context.task->state = basecamp_platform_task_state::running;
+    context.task->started_at = context.now;
+    context.task->due_at = context.now + context.duration;
+    context.task->finished_at.reset();
+    context.task->reservation_discarded = false;
+    context.task->awaiting_reconciliation = false;
+    context.staged_assigned->push_back( context.worker );
+    context.staged_food_delta_kcal = -food_input;
+    context.commit_worker_assignment = true;
+    return true;
+}
+
+bool validate_finish_resource_work_task( basecamp_platform_task_execution_context &context,
+        const basecamp_platform_resource_work &work, bool &running, std::string &error )
+{
+    if( !context.worker || context.staged_assigned == nullptr ||
+        context.staged_resources == nullptr ) {
+        error = "resource_work finish requires camp, worker, and staging context";
+        return false;
+    }
+    if( !context.worker->getID().is_valid() || context.worker->is_dead() ||
+        context.worker->get_faction() == nullptr ||
+        context.worker->get_faction()->id != context.camp->get_owner() ) {
+        error = "resource_work worker is not live for this operation";
+        return false;
+    }
+    running = context.task->state == basecamp_platform_task_state::running;
+    if( context.complete ) {
+        if( !running || context.now == calendar::before_time_starts ||
+            context.now < context.task->due_at ) {
+            error = "resource_work task is not due for completion";
+            return false;
+        }
+        if( !resource_work_ledger_matches( *context.task, work ) ) {
+            error = "resource_work reservation ledger is inconsistent";
+            return false;
+        }
+    } else if( !platform_task_is_active( *context.task ) ) {
+        error = "resource_work task is not active";
+        return false;
+    }
+    if( running ) {
+        if( !context.worker->assigned_camp ||
+            *context.worker->assigned_camp != context.camp->camp_omt_pos() ) {
+            error = "resource_work worker reservation is missing";
+            return false;
+        }
+        const auto assigned = std::find_if(
+                                  context.staged_assigned->begin(),
+        context.staged_assigned->end(), [&context]( const npc_ptr & candidate ) {
+            return candidate && candidate.get() == context.worker.get();
+        } );
+        if( assigned == context.staged_assigned->end() ) {
+            error = "resource_work reservation is not owned by this camp";
+            return false;
+        }
+    } else if( context.complete ) {
+        error = "resource_work completion requires a running task";
+        return false;
+    }
+    if( running && !resource_work_ledger_matches( *context.task, work ) ) {
+        error = "resource_work reservation ledger is inconsistent";
+        return false;
+    }
+    return true;
+}
+
+bool finish_resource_work_task( basecamp_platform_task_execution_context &context,
+                                const basecamp_platform_resource_work &work,
+                                std::string &error )
+{
+    bool running = false;
+    if( !validate_finish_resource_work_task( context, work, running, error ) ) {
+        return false;
+    }
+    const std::int64_t food_output = work.food_output_kcal.value_or( 0 );
+
+    std::vector<basecamp_platform_resource_change> outstanding_resources;
+    std::int64_t outstanding_food_kcal = 0;
+    if( !context.camp->platform_reservation_liability(
+            outstanding_resources, outstanding_food_kcal,
+            error, context.task->task_id ) ) {
+        return false;
+    }
+    context.staged_food_liability_kcal = outstanding_food_kcal;
+
+    if( context.complete ) {
+        if( !apply_platform_resource_consumption(
+                *context.staged_resources, context.task->reserved_resources, error ) ||
+            !apply_platform_resource_availability(
+                *context.staged_resources, work.resource_outputs, true, error,
+                &outstanding_resources ) ) {
+            return false;
+        }
+        if( food_output != 0 ) {
+            faction *owner = platform_task_owner( *context.camp, error );
+            if( owner == nullptr ||
+                !validate_platform_food_delta( *owner, food_output, error,
+                                               outstanding_food_kcal ) ) {
+                return false;
+            }
+        }
+        context.staged_food_delta_kcal = food_output;
+    } else if( running ) {
+        if( !apply_platform_resource_availability(
+                *context.staged_resources, context.task->reserved_resources,
+                true, error, &outstanding_resources ) ) {
+            return false;
+        }
+        if( context.task->reserved_food_kcal != 0 ) {
+            faction *owner = platform_task_owner( *context.camp, error );
+            if( owner == nullptr ||
+                !validate_platform_food_delta(
+                    *owner, context.task->reserved_food_kcal, error,
+                    outstanding_food_kcal ) ) {
+                return false;
+            }
+        }
+        context.staged_food_delta_kcal = context.task->reserved_food_kcal;
+    }
+
+    if( running ) {
+        const auto assigned = std::find_if(
+                                  context.staged_assigned->begin(),
+        context.staged_assigned->end(), [&context]( const npc_ptr & candidate ) {
+            return candidate && candidate.get() == context.worker.get();
+        } );
+        if( assigned != context.staged_assigned->end() ) {
+            context.staged_assigned->erase( assigned );
+        }
+        context.commit_worker_release = true;
+    }
+    context.task->reserved_resources.clear();
+    context.task->reserved_food_kcal = 0;
+    if( context.task->identity_generation ==
+        std::numeric_limits<std::uint64_t>::max() ) {
+        error = "resource_work task generation cannot be retired";
+        return false;
+    }
+    ++context.task->identity_generation;
+    context.task->state = context.complete ?
+                          basecamp_platform_task_state::completed :
+                          basecamp_platform_task_state::cancelled;
+    context.task->finished_at = context.now;
+    context.task->reservation_discarded = false;
+    context.task->awaiting_reconciliation = false;
+    return true;
+}
+
 } // namespace
 
 bool validate_resource_work_parameters( const std::string_view parameters,
@@ -113,7 +327,6 @@ bool validate_resource_work_parameters( const std::string_view parameters,
     }
     return true;
 }
-
 
 bool dispatch_resource_work_task(
     const basecamp_platform_task_operation operation,
@@ -144,14 +357,6 @@ bool dispatch_resource_work_task(
         return false;
     }
 
-    const std::int64_t food_input = work.food_input_kcal.value_or( 0 );
-    const std::int64_t food_output = work.food_output_kcal.value_or( 0 );
-    const auto ledger_matches_work = [&]() {
-        return resource_change_sets_equal( context.task->reserved_resources,
-                                           work.resource_inputs ) &&
-               context.task->reserved_food_kcal == food_input;
-    };
-
     switch( operation ) {
         case basecamp_platform_task_operation::preflight:
             if( context.task->state != basecamp_platform_task_state::pending ||
@@ -166,7 +371,7 @@ bool dispatch_resource_work_task(
             return true;
         case basecamp_platform_task_operation::resolve:
             if( context.task->state == basecamp_platform_task_state::running &&
-                !ledger_matches_work() ) {
+                !resource_work_ledger_matches( *context.task, work ) ) {
                 error = "resource_work reservation ledger does not match its descriptor";
                 return false;
             }
@@ -177,195 +382,11 @@ bool dispatch_resource_work_task(
                 return false;
             }
             return true;
-        case basecamp_platform_task_operation::start: {
-            if( !context.worker || context.staged_assigned == nullptr ||
-                context.staged_tasks == nullptr || context.staged_resources == nullptr ) {
-                error = "resource_work start requires camp, worker, and staging context";
-                return false;
-            }
-            if( context.task->state != basecamp_platform_task_state::pending ||
-                context.now == calendar::before_time_starts ||
-                context.duration != time_duration::from_turns( work.duration_turns ) ) {
-                error = "resource_work start time or duration does not match its descriptor";
-                return false;
-            }
-            if( !context.worker->getID().is_valid() || context.worker->is_dead() ||
-                context.worker->get_faction() == nullptr ||
-                context.worker->get_faction()->id != context.camp->get_owner() ) {
-                error = "resource_work worker is not a live member of the camp owner";
-                return false;
-            }
-            if( context.task->worker != context.worker->getID() ||
-                context.task->worker_identity_generation !=
-                context.worker->platform_identity_generation() ) {
-                error = "resource_work worker identity does not match the task";
-                return false;
-            }
-            if( context.worker->assigned_camp ||
-                context.camp->has_exact_worker( *context.worker ) ) {
-                error = "resource_work worker is already assigned";
-                return false;
-            }
-            if( std::any_of( context.staged_tasks->begin(), context.staged_tasks->end(),
-            [&context]( const basecamp_platform_task & candidate ) {
-            const bool active = candidate.task_id != context.task->task_id &&
-                                ( candidate.state == basecamp_platform_task_state::pending ||
-                                  candidate.state == basecamp_platform_task_state::running );
-                return active && candidate.worker == context.worker->getID() &&
-                       candidate.worker_identity_generation ==
-                       context.worker->platform_identity_generation();
-            } ) ) {
-                error = "resource_work worker already has another active task";
-                return false;
-            }
-            if( !apply_platform_resource_availability(
-                    *context.staged_resources, work.resource_inputs, false, error ) ) {
-                return false;
-            }
-            if( food_input != 0 ) {
-                faction *owner = platform_task_owner( *context.camp, error );
-                if( owner == nullptr ||
-                    !validate_platform_food_delta( *owner, -food_input, error ) ) {
-                    return false;
-                }
-            }
-            context.task->reserved_resources = work.resource_inputs;
-            context.task->reserved_food_kcal = food_input;
-            context.task->state = basecamp_platform_task_state::running;
-            context.task->started_at = context.now;
-            context.task->due_at = context.now + context.duration;
-            context.task->finished_at.reset();
-            context.task->reservation_discarded = false;
-            context.task->awaiting_reconciliation = false;
-            context.staged_assigned->push_back( context.worker );
-            context.staged_food_delta_kcal = -food_input;
-            context.commit_worker_assignment = true;
-            return true;
-        }
+        case basecamp_platform_task_operation::start:
+            return start_resource_work_task( context, work, error );
         case basecamp_platform_task_operation::cancel:
-        case basecamp_platform_task_operation::complete: {
-            if( !context.worker || context.staged_assigned == nullptr ||
-                context.staged_resources == nullptr ) {
-                error = "resource_work finish requires camp, worker, and staging context";
-                return false;
-            }
-            if( !context.worker->getID().is_valid() || context.worker->is_dead() ||
-                context.worker->get_faction() == nullptr ||
-                context.worker->get_faction()->id != context.camp->get_owner() ) {
-                error = "resource_work worker is not live for this operation";
-                return false;
-            }
-            const bool running = context.task->state == basecamp_platform_task_state::running;
-            if( context.complete ) {
-                if( !running || context.now == calendar::before_time_starts ||
-                    context.now < context.task->due_at ) {
-                    error = "resource_work task is not due for completion";
-                    return false;
-                }
-                if( !ledger_matches_work() ) {
-                    error = "resource_work reservation ledger is inconsistent";
-                    return false;
-                }
-            } else if( !platform_task_is_active( *context.task ) ) {
-                error = "resource_work task is not active";
-                return false;
-            }
-
-            if( running ) {
-                if( !context.worker->assigned_camp ||
-                    *context.worker->assigned_camp != context.camp->camp_omt_pos() ) {
-                    error = "resource_work worker reservation is missing";
-                    return false;
-                }
-                const auto assigned = std::find_if(
-                                          context.staged_assigned->begin(),
-                context.staged_assigned->end(), [&context]( const npc_ptr & candidate ) {
-                    return candidate && candidate.get() == context.worker.get();
-                } );
-                if( assigned == context.staged_assigned->end() ) {
-                    error = "resource_work reservation is not owned by this camp";
-                    return false;
-                }
-            } else if( context.complete ) {
-                error = "resource_work completion requires a running task";
-                return false;
-            }
-            if( running && !ledger_matches_work() ) {
-                error = "resource_work reservation ledger is inconsistent";
-                return false;
-            }
-
-            std::vector<basecamp_platform_resource_change> outstanding_resources;
-            std::int64_t outstanding_food_kcal = 0;
-            if( !context.camp->platform_reservation_liability(
-                    outstanding_resources, outstanding_food_kcal,
-                    error, context.task->task_id ) ) {
-                return false;
-            }
-            context.staged_food_liability_kcal = outstanding_food_kcal;
-
-            if( context.complete ) {
-                if( !apply_platform_resource_consumption(
-                        *context.staged_resources, context.task->reserved_resources, error ) ||
-                    !apply_platform_resource_availability(
-                        *context.staged_resources, work.resource_outputs, true, error,
-                        &outstanding_resources ) ) {
-                    return false;
-                }
-                if( food_output != 0 ) {
-                    faction *owner = platform_task_owner( *context.camp, error );
-                    if( owner == nullptr ||
-                        !validate_platform_food_delta( *owner, food_output, error,
-                                                       outstanding_food_kcal ) ) {
-                        return false;
-                    }
-                }
-                context.staged_food_delta_kcal = food_output;
-            } else if( running ) {
-                if( !apply_platform_resource_availability(
-                        *context.staged_resources, context.task->reserved_resources,
-                        true, error, &outstanding_resources ) ) {
-                    return false;
-                }
-                if( context.task->reserved_food_kcal != 0 ) {
-                    faction *owner = platform_task_owner( *context.camp, error );
-                    if( owner == nullptr ||
-                        !validate_platform_food_delta(
-                            *owner, context.task->reserved_food_kcal, error,
-                            outstanding_food_kcal ) ) {
-                        return false;
-                    }
-                }
-                context.staged_food_delta_kcal = context.task->reserved_food_kcal;
-            }
-
-            if( running ) {
-                const auto assigned = std::find_if(
-                                          context.staged_assigned->begin(),
-                context.staged_assigned->end(), [&context]( const npc_ptr & candidate ) {
-                    return candidate && candidate.get() == context.worker.get();
-                } );
-                if( assigned != context.staged_assigned->end() ) {
-                    context.staged_assigned->erase( assigned );
-                }
-                context.commit_worker_release = true;
-            }
-            context.task->reserved_resources.clear();
-            context.task->reserved_food_kcal = 0;
-            if( context.task->identity_generation ==
-                std::numeric_limits<std::uint64_t>::max() ) {
-                error = "resource_work task generation cannot be retired";
-                return false;
-            }
-            ++context.task->identity_generation;
-            context.task->state = context.complete ?
-                                  basecamp_platform_task_state::completed :
-                                  basecamp_platform_task_state::cancelled;
-            context.task->finished_at = context.now;
-            context.task->reservation_discarded = false;
-            context.task->awaiting_reconciliation = false;
-            return true;
-        }
+        case basecamp_platform_task_operation::complete:
+            return finish_resource_work_task( context, work, error );
     }
     error = "unknown resource_work operation";
     return false;

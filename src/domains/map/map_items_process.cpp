@@ -137,20 +137,12 @@ static void process_auto_cooker( vehicle &cur_veh, int part, map &here )
 }
 
 
-static void process_vehicle_items( vehicle &cur_veh, int part, map &here )
+static void process_vehicle_washer_and_autoclave( vehicle &cur_veh, vehicle_part &vp,
+        const vpart_info &vpi )
 {
-    vehicle_part &vp = cur_veh.part( part );
-    const vpart_info &vpi = vp.info();
-
-    const bool auto_cooker_here = vpi.has_flag( VPFLAG_AUTO_COOKER ) && vp.enabled;
-    if( auto_cooker_here ) {
-        process_auto_cooker( cur_veh, part, here );
-    }
-
     const bool washer_here = vp.enabled &&
                              ( vpi.has_flag( VPFLAG_WASHING_MACHINE ) ||
                                vpi.has_flag( VPFLAG_DISHWASHER ) );
-
     if( washer_here ) {
         bool washing_machine_finished = false;
         for( item &n : cur_veh.get_items( vp ) ) {
@@ -202,258 +194,209 @@ static void process_vehicle_items( vehicle &cur_veh, int part, map &here )
             add_msg( _( "The autoclave has finished its cycle." ) );
         }
     }
+}
 
-    const bool mws_here = vpi.has_flag( VPFLAG_MWS ) && vp.enabled;
-    if( mws_here ) {
-        bool mws_finished = false;
-        vehicle_stack icheck = cur_veh.get_items( vp );
-        if( icheck.empty() ) {
-            add_msg( _( "The mobile weather station malfunctions and aborts the scan!" ) );
-            vp.enabled = false;
+static void emit_advanced_mws_printouts( vehicle &cur_veh, vehicle_part &vp, map &here )
+{
+    const tripoint_abs_omt veh_position = cur_veh.pos_abs_omt();
+    const tripoint_bub_ms veh_position_bub = cur_veh.pos_bub( here );
+    bool portal_nearby = false;
+    for( const tripoint_bub_ms &p : points_in_radius( veh_position_bub, 50 ) ) {
+        if( here.tr_at( p ).id == tr_portal ) {
+            portal_nearby = true;
+            break;
         }
-        for( item &n : cur_veh.get_items( vp ) ) {
-            const time_duration cycle_time = 60_minutes;
-            const time_duration time_left = cycle_time - ccb::domains::items::age( n );
-            if( ( n.typeId() == itype_mws_weather_data_incomplete ) &&
-                ( ( current_weather( cur_veh.pos_abs() ).str() == "portal_storm" ) ||
-                  ( current_weather( cur_veh.pos_abs() ).str() == "early_portal_storm" ) ||
-                  ( current_weather( cur_veh.pos_abs() ).str() == "distant_portal_storm" ) ||
-                  ( current_weather( cur_veh.pos_abs() ).str() == "close_portal_storm" ) ) ) {
-                n.set_flag( flag_MWS_PORTAL_STORM_DATA );
-            }
-            if( time_left <= 0_turns ) {
-                mws_finished = true;
-                vp.enabled = false;
-                if( n.typeId() == itype_mws_weather_data_incomplete ) {
-                    if( n.has_flag( flag_MWS_PORTAL_STORM_DATA ) ) {
-                        if( vpi.has_flag( VPFLAG_ADVANCED_MWS ) ) {
-                            cur_veh.add_item( here, vp, item( itype_HEW_printout_data_portal_storm, calendar::turn_zero ) );
-                        } else {
-                            cur_veh.add_item( here, vp, item( itype_mws_portal_storm_weather_data, calendar::turn_zero ) );
-                        }
+    }
+    if( portal_nearby ) {
+        cur_veh.add_item( here, vp, item( itype_HEW_printout_data_portal, calendar::turn_zero ) );
+    }
+
+    overmapbuffer &omb = overmap_buffer;
+    const std::pair<const char *, itype_id> location_printouts[] = {
+        { "unvitrified_orchard", itype_HEW_printout_data_vitrified },
+        { "LIXA_surface_1a", itype_HEW_printout_data_lixa },
+        { "temple_stairs", itype_HEW_printout_data_strange_temple },
+        { "highlands", itype_HEW_printout_data_highlands },
+        { "exodii_base_x0y0z0", itype_HEW_printout_data_exodii },
+        { "labyrinth_entrance", itype_HEW_printout_data_labyrinth },
+        { "microlab_portal_security1", itype_HEW_printout_data_physics_lab },
+        { "mine_amigara_finale_central", itype_HEW_printout_data_amigara },
+        { "xedra_rural_church", itype_HEW_printout_data_barricaded_church },
+        { "morgantown_2b", itype_HEW_printout_data_morgantown },
+        { "cabin_3_reverberation", itype_HEW_printout_data_cabin_reverb_dimension },
+        { "cabin_3_reverberation_hint", itype_HEW_printout_data_cabin_reverb },
+        { "radiosphere_radio_tower_top", itype_HEW_printout_data_radiosphere },
+        { "mine_spiral_finale_s", itype_HEW_printout_data_spiral_mine },
+        { "string_dimension_crossroads", itype_HEW_printout_data_string_dimension },
+        { "void_spider_lair", itype_HEW_printout_data_void_spider_lair },
+        { "default_portal_storm_dungeon_overmap", itype_HEW_printout_data_portal_storm_dungeon },
+    };
+    for( const auto &[oter_name, printout_id] : location_printouts ) {
+        const tripoint_abs_omt closest = omb.find_closest( veh_position, oter_name, 10, false );
+        if( trig_dist( veh_position, closest ) <= 10 ) {
+            cur_veh.add_item( here, vp, item( printout_id, calendar::turn_zero ) );
+        }
+    }
+
+    const tripoint_abs_omt closest_inner_cabins_open_land =
+        omb.find_closest( veh_position, "inner_cabins", 10, false );
+    const tripoint_abs_omt closest_inner_cabins_warped_cabin =
+        omb.find_closest( veh_position, "inner_cabins_warped_cabin_10", 10, false );
+    const tripoint_abs_omt closest_inner_cabins_home_cabin =
+        omb.find_closest( veh_position, "inner_cabins_cabin", 10, false );
+    if( trig_dist( veh_position, closest_inner_cabins_open_land ) <= 10 ) {
+        if( trig_dist( veh_position, closest_inner_cabins_home_cabin ) <= 10 ) {
+            cur_veh.add_item( here, vp, item( itype_HEW_printout_data_inner_cabins_home_cabin,
+                                              calendar::turn_zero ) );
+        } else if( trig_dist( veh_position, closest_inner_cabins_warped_cabin ) <= 10 ) {
+            cur_veh.add_item( here, vp, item( itype_HEW_printout_data_inner_cabins_warped_cabin,
+                                              calendar::turn_zero ) );
+        } else {
+            cur_veh.add_item( here, vp, item( itype_HEW_printout_data_inner_cabins_open_field,
+                                              calendar::turn_zero ) );
+        }
+    }
+
+    const tripoint_abs_omt closest_monster_corpse =
+        omb.find_closest( veh_position, "corpse_bowels_mid", 10, false );
+    if( trig_dist( veh_position, closest_monster_corpse ) < 1 ) {
+        cur_veh.add_item( here, vp, item( itype_mws_monster_corpse_weather_data, calendar::turn_zero ) );
+    } else if( trig_dist( veh_position, closest_monster_corpse ) <= 10 ) {
+        cur_veh.add_item( here, vp, item( itype_HEW_printout_data_monster_corpse, calendar::turn_zero ) );
+    }
+}
+
+static void process_vehicle_mws( vehicle &cur_veh, vehicle_part &vp, const vpart_info &vpi,
+                                 map &here )
+{
+    bool mws_finished = false;
+    vehicle_stack icheck = cur_veh.get_items( vp );
+    if( icheck.empty() ) {
+        add_msg( _( "The mobile weather station malfunctions and aborts the scan!" ) );
+        vp.enabled = false;
+    }
+    for( item &n : cur_veh.get_items( vp ) ) {
+        const time_duration cycle_time = 60_minutes;
+        const time_duration time_left = cycle_time - ccb::domains::items::age( n );
+        if( ( n.typeId() == itype_mws_weather_data_incomplete ) &&
+            ( ( current_weather( cur_veh.pos_abs() ).str() == "portal_storm" ) ||
+              ( current_weather( cur_veh.pos_abs() ).str() == "early_portal_storm" ) ||
+              ( current_weather( cur_veh.pos_abs() ).str() == "distant_portal_storm" ) ||
+              ( current_weather( cur_veh.pos_abs() ).str() == "close_portal_storm" ) ) ) {
+            n.set_flag( flag_MWS_PORTAL_STORM_DATA );
+        }
+        if( time_left <= 0_turns ) {
+            mws_finished = true;
+            vp.enabled = false;
+            if( n.typeId() == itype_mws_weather_data_incomplete ) {
+                if( n.has_flag( flag_MWS_PORTAL_STORM_DATA ) ) {
+                    if( vpi.has_flag( VPFLAG_ADVANCED_MWS ) ) {
+                        cur_veh.add_item( here, vp, item( itype_HEW_printout_data_portal_storm, calendar::turn_zero ) );
+                    } else {
+                        cur_veh.add_item( here, vp, item( itype_mws_portal_storm_weather_data, calendar::turn_zero ) );
                     }
-                    cur_veh.remove_item( vp, &n );
                 }
-            } else if( calendar::once_every( 15_minutes ) ) {
-                add_msg( _( "The instruments on the mobile weather station silently rotate." ) );
+                cur_veh.remove_item( vp, &n );
+            }
+        } else if( calendar::once_every( 15_minutes ) ) {
+            add_msg( _( "The instruments on the mobile weather station silently rotate." ) );
+            break;
+        }
+    }
+    if( mws_finished ) {
+        add_msg( _( "The mobile weather station has finished its recording.  The printer whirs and the report sits ready to be torn away." ) );
+        cur_veh.add_item( here, vp, item( itype_mws_weather_data, calendar::turn_zero ) );
+        if( vpi.has_flag( VPFLAG_ADVANCED_MWS ) ) {
+            emit_advanced_mws_printouts( cur_veh, vp, here );
+        }
+    }
+}
+
+static void process_vehicle_recharger( vehicle &cur_veh, int part, vehicle_part &vp, map &here )
+{
+    const int recharge_part_idx = cur_veh.part_with_feature( part, VPFLAG_RECHARGE, true );
+    if( recharge_part_idx < 0 ) {
+        return;
+    }
+
+    vehicle_part &recharge_part = cur_veh.part( recharge_part_idx );
+    const int turns_elapsed = to_turns<int>( calendar::turn - recharge_part.last_charged );
+    recharge_part.last_charged = calendar::turn;
+
+    if( recharge_part.removed || !recharge_part.enabled || turns_elapsed <= 0 ||
+        !cur_veh.is_battery_available( here ) ) {
+        return;
+    }
+
+    int dischargeable = turns_elapsed * recharge_part.info().bonus;
+    dischargeable = ( dischargeable / 1000 ) + x_in_y( dischargeable % 1000, 1000 );
+
+    bool is_running = false;
+    for( item &n : cur_veh.get_items( vp ) ) {
+        if( is_running && dischargeable <= 0 ) {
+            break;
+        }
+        if( !n.has_flag( flag_RECHARGE ) && !n.has_flag( flag_USE_UPS ) ) {
+            continue;
+        }
+
+        int chargeable = {};
+        if( ccb::domains::items::is_vehicle_battery( n ) ) {
+            chargeable = std::ceil( units::to_kilojoule<double>( n.type->battery->max_capacity -
+                                    ccb::domains::items::energy_remaining( n, nullptr ) ) );
+        } else if( ccb::domains::items::ammo_capacity( n, ammo_battery ) ) {
+            chargeable = ccb::domains::items::ammo_capacity( n, ammo_battery ) - n.ammo_remaining();
+        }
+
+        if( !is_running && chargeable > 0 ) {
+            is_running = true;
+            if( dischargeable <= 0 ) {
                 break;
             }
         }
-        if( mws_finished ) {
-            add_msg( _( "The mobile weather station has finished its recording.  The printer whirs and the report sits ready to be torn away." ) );
-            cur_veh.add_item( here, vp, item( itype_mws_weather_data, calendar::turn_zero ) );
-            if( vpi.has_flag( VPFLAG_ADVANCED_MWS ) ) {
-                const tripoint_abs_omt veh_position = cur_veh.pos_abs_omt();
-                const tripoint_bub_ms veh_position_bub = cur_veh.pos_bub( here );
-                bool portal_nearby = false;
-                for( const tripoint_bub_ms &p : points_in_radius( veh_position_bub, 50 ) ) {
-                    if( here.tr_at( p ).id == tr_portal ) {
-                        portal_nearby = true;
-                        break;
-                    }
-                }
-                overmapbuffer &omb = overmap_buffer;
-                const tripoint_abs_omt closest_vitrified_farm = omb.find_closest( veh_position,
-                    "unvitrified_orchard", 10, false );
-                const tripoint_abs_omt closest_lixa = omb.find_closest( veh_position, "LIXA_surface_1a",
-                    10, false );
-                const tripoint_abs_omt closest_temple = omb.find_closest( veh_position, "temple_stairs",
-                    10, false );
-                const tripoint_abs_omt closest_highlands = omb.find_closest( veh_position,
-                    "highlands", 10, false );
-                const tripoint_abs_omt closest_exodii = omb.find_closest( veh_position,
-                    "exodii_base_x0y0z0", 10, false );
-                const tripoint_abs_omt closest_labyrinth = omb.find_closest( veh_position,
-                    "labyrinth_entrance", 10, false );
-                const tripoint_abs_omt closest_physics_lab = omb.find_closest( veh_position,
-                    "microlab_portal_security1", 10, false );
-                const tripoint_abs_omt closest_amigara = omb.find_closest( veh_position,
-                    "mine_amigara_finale_central", 10, false );
-                const tripoint_abs_omt closest_radiosphere = omb.find_closest( veh_position,
-                    "radiosphere_radio_tower_top", 10, false );
-                const tripoint_abs_omt closest_barricaded_church = omb.find_closest( veh_position,
-                    "xedra_rural_church", 10, false );
-                const tripoint_abs_omt closest_morgantown = omb.find_closest( veh_position,
-                    "morgantown_2b", 10, false );
-                const tripoint_abs_omt closest_cabin_reverb = omb.find_closest( veh_position,
-                    "cabin_3_reverberation", 10, false );
-                const tripoint_abs_omt closest_cabin_reverb_hint = omb.find_closest( veh_position,
-                    "cabin_3_reverberation_hint", 10, false );
-                const tripoint_abs_omt closest_monster_corpse = omb.find_closest( veh_position,
-                    "corpse_bowels_mid", 10, false );
-                const tripoint_abs_omt closest_spiral_mine = omb.find_closest( veh_position,
-                    "mine_spiral_finale_s", 10, false );
-                const tripoint_abs_omt closest_string_dimension = omb.find_closest( veh_position,
-                    "string_dimension_crossroads", 10, false );
-                const tripoint_abs_omt closest_void_spider_lair = omb.find_closest( veh_position,
-                    "void_spider_lair", 10, false );
-                const tripoint_abs_omt closest_inner_cabins_open_land = omb.find_closest( veh_position,
-                    "inner_cabins", 10, false );
-                const tripoint_abs_omt closest_inner_cabins_warped_cabin = omb.find_closest(
-                        veh_position,
-                        "inner_cabins_warped_cabin_10", 10, false );
-                const tripoint_abs_omt closest_inner_cabins_home_cabin = omb.find_closest( veh_position,
-                    "inner_cabins_cabin", 10, false );
-                const tripoint_abs_omt closest_portal_storm_dungeon = omb.find_closest( veh_position,
-                    "default_portal_storm_dungeon_overmap", 10, false );
-                if( portal_nearby ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_portal, calendar::turn_zero ) );
-                }
-                if( trig_dist( veh_position, closest_vitrified_farm ) <= 10 ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_vitrified, calendar::turn_zero ) );
-                }
-                if( trig_dist( veh_position, closest_lixa ) <= 10 ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_lixa, calendar::turn_zero ) );
-                }
-                if( trig_dist( veh_position, closest_temple ) <= 10 ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_strange_temple, calendar::turn_zero ) );
-                }
-                if( trig_dist( veh_position, closest_highlands ) <= 10 ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_highlands, calendar::turn_zero ) );
-                }
-                if( trig_dist( veh_position, closest_exodii ) <= 10 ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_exodii, calendar::turn_zero ) );
-                }
-                if( trig_dist( veh_position, closest_labyrinth ) <= 10 ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_labyrinth, calendar::turn_zero ) );
-                }
-                if( trig_dist( veh_position, closest_physics_lab ) <= 10 ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_physics_lab, calendar::turn_zero ) );
-                }
-                if( trig_dist( veh_position, closest_amigara ) <= 10 ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_amigara, calendar::turn_zero ) );
-                }
-                if( trig_dist( veh_position, closest_barricaded_church ) <= 10 ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_barricaded_church,
-                                                      calendar::turn_zero ) );
-                }
-                if( trig_dist( veh_position, closest_morgantown ) <= 10 ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_morgantown, calendar::turn_zero ) );
-                }
-                if( trig_dist( veh_position, closest_cabin_reverb ) <= 10 ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_cabin_reverb_dimension,
-                                                      calendar::turn_zero ) );
-                }
-                if( trig_dist( veh_position, closest_cabin_reverb_hint ) <= 10 ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_cabin_reverb, calendar::turn_zero ) );
-                }
-                if( trig_dist( veh_position, closest_radiosphere ) <= 10 ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_radiosphere, calendar::turn_zero ) );
-                }
-                if( trig_dist( veh_position, closest_spiral_mine ) <= 10 ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_spiral_mine, calendar::turn_zero ) );
-                }
-                if( trig_dist( veh_position, closest_string_dimension ) <= 10 ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_string_dimension, calendar::turn_zero ) );
-                }
-                if( trig_dist( veh_position, closest_void_spider_lair ) <= 10 ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_void_spider_lair, calendar::turn_zero ) );
-                }
-                if( trig_dist( veh_position, closest_portal_storm_dungeon ) <= 10 ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_portal_storm_dungeon,
-                                                      calendar::turn_zero ) );
-                }
-                if( trig_dist( veh_position, closest_inner_cabins_open_land ) <= 10 ) {
-                    if( trig_dist( veh_position, closest_inner_cabins_home_cabin ) <= 10 ) {
-                        cur_veh.add_item( here, vp, item( itype_HEW_printout_data_inner_cabins_home_cabin,
-                                                          calendar::turn_zero ) );
-                    } else if( trig_dist( veh_position, closest_inner_cabins_warped_cabin ) <= 10 ) {
-                        cur_veh.add_item( here, vp, item( itype_HEW_printout_data_inner_cabins_warped_cabin,
-                                                          calendar::turn_zero ) );
-                    } else {
-                        cur_veh.add_item( here, vp, item( itype_HEW_printout_data_inner_cabins_open_field,
-                                                          calendar::turn_zero ) );
-                    }
-                }
-                if( trig_dist( veh_position, closest_monster_corpse ) < 1 ) {
-                    cur_veh.add_item( here, vp, item( itype_mws_monster_corpse_weather_data, calendar::turn_zero ) );
-                } else if( trig_dist( veh_position, closest_monster_corpse ) <= 10 ) {
-                    cur_veh.add_item( here, vp, item( itype_HEW_printout_data_monster_corpse, calendar::turn_zero ) );
-                }
+
+        if( chargeable > 0 ) {
+            const int needed_for_full_charge = ( chargeable * 7 / 6 ) + x_in_y( chargeable * 7 % 6, 6 );
+            const int to_discharge = std::min( needed_for_full_charge, dischargeable );
+            const int discharged = to_discharge -
+                                   ccb::domains::vehicles::power_grid::discharge_battery( cur_veh, here, to_discharge );
+
+            int charged = {};
+            if( discharged < to_discharge || needed_for_full_charge >= dischargeable ) {
+                charged = ( discharged * 6 / 7 ) + x_in_y( discharged * 6 % 7, 7 );
+                dischargeable = 0;
+            } else {
+                charged = chargeable;
+                dischargeable -= needed_for_full_charge;
+            }
+
+            if( ccb::domains::items::is_vehicle_battery( n ) ) {
+                ccb::domains::items::mod_energy( n, units::from_kilojoule( static_cast<std::int64_t>( charged ) ) );
+            } else {
+                n.ammo_set( itype_battery, n.ammo_remaining() + charged );
             }
         }
     }
 
-    const int recharge_part_idx = cur_veh.part_with_feature( part, VPFLAG_RECHARGE, true );
-    if( recharge_part_idx >= 0 ) {
-
-        vehicle_part &recharge_part = cur_veh.part( recharge_part_idx );
-
-        int turns_elapsed = to_turns<int>( calendar::turn - recharge_part.last_charged );
-        recharge_part.last_charged = calendar::turn;
-
-        if( !recharge_part.removed && recharge_part.enabled  && ( turns_elapsed > 0 ) &&
-            cur_veh.is_battery_available( here ) ) {
-
-            int dischargeable = turns_elapsed * recharge_part.info().bonus;
-            // Convert to kilojoule
-            dischargeable = ( dischargeable / 1000 ) + x_in_y( dischargeable % 1000, 1000 );
-
-            bool is_running = false;
-
-            for( item &n : cur_veh.get_items( vp ) ) {
-
-                // "dischargeable" could be 0 even if the battery charger is actually running,
-                // because of the rounding when the power is below a kilojoule. Before breaking,
-                // I need to know if there is at least a non-full battery, for the purpose of
-                // displaying the correct power draw.
-                if( is_running && dischargeable <= 0 ) {
-                    break;
-                }
-
-                if( !n.has_flag( flag_RECHARGE ) && !n.has_flag( flag_USE_UPS ) ) {
-                    continue;
-                }
-
-                // TODO: BATTERIES this should be rewritten when vehicle power and items both use energy quantities
-                int chargeable = {};
-                if( ccb::domains::items::is_vehicle_battery( n ) ) {
-                    chargeable = std::ceil( units::to_kilojoule<double>( n.type->battery->max_capacity -
-                        ccb::domains::items::energy_remaining( n,  nullptr ) ) );
-                } else if( ccb::domains::items::ammo_capacity( n,  ammo_battery ) ) {
-                    chargeable = ccb::domains::items::ammo_capacity( n,  ammo_battery ) - n.ammo_remaining( );
-                }
-
-                if( !is_running && chargeable > 0 ) {
-                    is_running = true;
-                    if( dischargeable <= 0 ) {
-                        break;
-                    }
-                }
-
-                if( chargeable > 0 ) {
-
-                    // Around 85% efficient; a few of the discharges don't actually recharge
-                    const int needed_for_full_charge = ( chargeable * 7 / 6 ) + x_in_y( chargeable * 7 % 6, 6 );
-                    const int to_discharge = std::min( needed_for_full_charge, dischargeable );
-                    const int discharged = to_discharge - ccb::domains::vehicles::power_grid::discharge_battery( cur_veh,  here, to_discharge );
-
-                    int charged = {};
-                    if( discharged < to_discharge  || needed_for_full_charge >= dischargeable ) {
-                        charged = ( discharged * 6 / 7 ) + x_in_y( discharged * 6 % 7, 7 );
-                        dischargeable = 0;
-                    } else {
-                        charged = chargeable;
-                        dischargeable -= needed_for_full_charge;
-                    }
-
-                    if( ccb::domains::items::is_vehicle_battery( n ) ) {
-                        ccb::domains::items::mod_energy( n,  units::from_kilojoule( static_cast<std::int64_t>( charged ) ) );
-                    } else {
-                        n.ammo_set( itype_battery, n.ammo_remaining( ) + charged );
-                    }
-
-                }
-
-            }
-
-            if( is_running ) {
-                cur_veh.recharge_epower_this_turn -= units::from_watt( static_cast<std::int64_t>
-                    ( recharge_part.info().bonus ) );
-            }
-
-        }
+    if( is_running ) {
+        cur_veh.recharge_epower_this_turn -= units::from_watt( static_cast<std::int64_t>
+                                             ( recharge_part.info().bonus ) );
     }
+}
+
+static void process_vehicle_items( vehicle &cur_veh, int part, map &here )
+{
+    vehicle_part &vp = cur_veh.part( part );
+    const vpart_info &vpi = vp.info();
+
+    if( vpi.has_flag( VPFLAG_AUTO_COOKER ) && vp.enabled ) {
+        process_auto_cooker( cur_veh, part, here );
+    }
+    process_vehicle_washer_and_autoclave( cur_veh, vp, vpi );
+    if( vpi.has_flag( VPFLAG_MWS ) && vp.enabled ) {
+        process_vehicle_mws( cur_veh, vp, vpi, here );
+    }
+    process_vehicle_recharger( cur_veh, part, vp, here );
 }
 
 

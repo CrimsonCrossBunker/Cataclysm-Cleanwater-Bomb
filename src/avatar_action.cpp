@@ -559,13 +559,89 @@ void avatar_action::eat_or_use( avatar &you, item_location loc )
     }
 }
 
+namespace
+{
+
+void plthrow_client_mode( avatar &you, map &here, item_location &loc, bool in_mech,
+                          const std::optional<tripoint_bub_ms> &blind_throw_from_pos )
+{
+    if( !cata_mp::can_prepare_throw( you, loc ) ) {
+        add_msg( m_info, _( "You can't throw that item right now." ) );
+        return;
+    }
+    cata_mp::throw_intent intent = cata_mp::make_throw_intent( you, loc );
+    if( !in_mech && !cata_mp::throw_keeps_wielded( you, loc ) && !you.is_wielding( *loc ) ) {
+        if( !avatar_action::check_stealing( you, *loc ) ) {
+            return;
+        }
+        intent.allow_theft = !loc->is_owned_by( you, true );
+    }
+    if( !in_mech && !cata_mp::throw_keeps_wielded( you, loc ) &&
+        !you.is_wielding( *loc ) && you.has_wield_conflicts( *loc ) &&
+        !you.get_wielded_item()->has_flag( flag_NO_UNWIELD ) ) {
+        intent.disposition = query_item_disposition( you, you.get_wielded_item() );
+        if( !intent.disposition ) {
+            return;
+        }
+    }
+    if( blind_throw_from_pos ) {
+        intent.blind_from = here.get_abs( *blind_throw_from_pos );
+    }
+    ccb::sim::session::temp_exit_fullscreen();
+    const on_out_of_scope restore_view( [&]() {
+        ccb::sim::session::reenter_fullscreen();
+    } );
+    item preview = *loc;
+    const auto peek = cata_mp::client_peek_authorization();
+    if( intent.blind_from ) {
+        if( !peek || peek->origin != intent.origin || peek->viewpoint != *intent.blind_from ) {
+            return;
+        }
+        intent.peek_request = peek->request;
+    }
+    const int z_range = peek && intent.blind_from && peek->origin == intent.origin &&
+                        peek->viewpoint == *intent.blind_from ? peek->z_range : -1;
+    const target_handler::trajectory trajectory = target_handler::mode_throw( you, preview,
+            blind_throw_from_pos, z_range );
+    if( !trajectory.empty() ) {
+        intent.target = here.get_abs( trajectory.back() );
+    }
+    cata_mp::client_request_throw( intent );
+}
+
+void finish_plthrow_consume_and_throw( avatar &you, item_location &loc, item_location &weapon,
+                                       item *orig, item &thrown, bool in_mech, bool keep_wielded,
+                                       const tripoint_bub_ms &dest,
+                                       const std::optional<tripoint_bub_ms> &blind_throw_from_pos )
+{
+    if( keep_wielded ) {
+        you.mod_moves( -loc.obtain_cost( you ) );
+        if( orig->count_by_charges() && orig->charges > 1 ) {
+            ccb::domains::items::mod_charges( *( orig ), -1 );
+            thrown.charges = 1;
+        } else {
+            loc.remove_item();
+        }
+    } else if( weapon->count_by_charges() && weapon->charges > 1 ) {
+        ccb::domains::items::mod_charges( *( weapon ), -1 );
+        thrown.charges = 1;
+    } else if( in_mech ) {
+        loc.remove_item();
+    } else {
+        you.remove_weapon();
+    }
+    you.throw_item( dest, thrown, blind_throw_from_pos );
+}
+
+} // namespace
+
 void avatar_action::plthrow( avatar &you, item_location loc,
                              const std::optional<tripoint_bub_ms> &blind_throw_from_pos )
 {
     map &here = get_map();
 
-    bool in_shell = you.has_active_mutation( trait_SHELL2 ) ||
-                    you.has_active_mutation( trait_SHELL3 );
+    const bool in_shell = you.has_active_mutation( trait_SHELL2 ) ||
+                          you.has_active_mutation( trait_SHELL3 );
     if( in_shell ) {
         add_msg( m_info, _( "You can't effectively throw while you're in your shell." ) );
         return;
@@ -595,54 +671,10 @@ void avatar_action::plthrow( avatar &you, item_location loc,
     }
 
     if( cata_mp::is_client_mode() ) {
-        if( !cata_mp::can_prepare_throw( you, loc ) ) {
-            add_msg( m_info, _( "You can't throw that item right now." ) );
-            return;
-        }
-        cata_mp::throw_intent intent = cata_mp::make_throw_intent( you, loc );
-        if( !in_mech && !cata_mp::throw_keeps_wielded( you, loc ) && !you.is_wielding( *loc ) ) {
-            if( !avatar_action::check_stealing( you, *loc ) ) {
-                return;
-            }
-            intent.allow_theft = !loc->is_owned_by( you, true );
-        }
-        if( !in_mech && !cata_mp::throw_keeps_wielded( you, loc ) &&
-            !you.is_wielding( *loc ) && you.has_wield_conflicts( *loc ) &&
-            !you.get_wielded_item()->has_flag( flag_NO_UNWIELD ) ) {
-            intent.disposition = query_item_disposition( you, you.get_wielded_item() );
-            if( !intent.disposition ) {
-                return;
-            }
-        }
-        if( blind_throw_from_pos ) {
-            intent.blind_from = here.get_abs( *blind_throw_from_pos );
-        }
-        ccb::sim::session::temp_exit_fullscreen();
-        const on_out_of_scope restore_view( [&]() {
-            ccb::sim::session::reenter_fullscreen();
-        } );
-        item preview = *loc;
-        const auto peek = cata_mp::client_peek_authorization();
-        if( intent.blind_from ) {
-            if( !peek || peek->origin != intent.origin || peek->viewpoint != *intent.blind_from ) {
-                return;
-            }
-            intent.peek_request = peek->request;
-        }
-        const int z_range = peek && intent.blind_from && peek->origin == intent.origin &&
-                            peek->viewpoint == *intent.blind_from ? peek->z_range : -1;
-        const target_handler::trajectory trajectory = target_handler::mode_throw( you, preview,
-            blind_throw_from_pos, z_range );
-        if( !trajectory.empty() ) {
-            intent.target = here.get_abs( trajectory.back() );
-        }
-        cata_mp::client_request_throw( intent );
+        plthrow_client_mode( you, here, loc, in_mech, blind_throw_from_pos );
         return;
     }
 
-    // make a copy and get the original.
-    // the copy is thrown and has its and the originals charges set appropriately
-    // or deleted from inventory if its charges(1) or not stackable.
     item *orig = loc.get_item();
     item thrown = *orig;
 
@@ -652,8 +684,6 @@ void avatar_action::plthrow( avatar &you, item_location loc,
                               !you.is_wielding( *orig ) && !you.is_worn( *orig ) &&
                               wielded_item->has_flag( flag_THROW_KEEP_WIELDED );
 
-    // Bypass check for whether we can wield an item if we're inside a mech
-    // or if a throwing aid is already wielded.
     if( !in_mech && !keep_wielded ) {
         const ret_val<void> ret = you.can_wield( *loc );
         if( !ret.success() ) {
@@ -662,7 +692,7 @@ void avatar_action::plthrow( avatar &you, item_location loc,
         }
     }
 
-    int range = ccb::domains::character::throw_range( you,  thrown );
+    const int range = ccb::domains::character::throw_range( you, thrown );
     if( range < 0 ) {
         add_msg( m_info, _( "You don't have that item." ) );
         return;
@@ -672,16 +702,15 @@ void avatar_action::plthrow( avatar &you, item_location loc,
     }
 
     if( you.is_wielding( *orig ) && orig->has_flag( flag_NO_UNWIELD ) ) {
-        // pos == -1 is the weapon, NO_UNWIELD is used for bio_claws_weapon
         add_msg( m_info, _( "That's part of your body, you can't throw that!" ) );
         return;
     }
 
-    if( !ccb::domains::character::try_break_relax_gas( you,  _( "You concentrate mightily, and your body obeys!" ),
-                                  _( "You can't muster up the effort to throw anything…" ) ) ) {
+    if( !ccb::domains::character::try_break_relax_gas( you,
+            _( "You concentrate mightily, and your body obeys!" ),
+            _( "You can't muster up the effort to throw anything…" ) ) ) {
         return;
     }
-    // if you're wearing the item you need to be able to take it off
     if( you.is_worn( *orig ) ) {
         ret_val<void> ret = you.can_takeoff( *orig );
         if( !ret.success() ) {
@@ -689,14 +718,8 @@ void avatar_action::plthrow( avatar &you, item_location loc,
             return;
         }
     }
-    // You must wield the item to throw it, unless a throwing aid is already wielded.
-    // If we're in the mech, let's assume the mech wields the item.
-    if( !in_mech && !keep_wielded ) {
-        if( !you.is_wielding( *orig ) ) {
-            if( !you.wield( *orig ) ) {
-                return;
-            }
-        }
+    if( !in_mech && !keep_wielded && !you.is_wielding( *orig ) && !you.wield( *orig ) ) {
+        return;
     }
 
     item_location weapon = in_mech ? loc : ( keep_wielded ? wielded_item : you.get_wielded_item() );
@@ -710,35 +733,15 @@ void avatar_action::plthrow( avatar &you, item_location loc,
     const tripoint_abs_ms throw_origin = you.pos_abs();
     item &relevant = thrown;
     const target_handler::trajectory trajectory = target_handler::mode_throw( you, relevant,
-        blind_throw_from_pos );
+            blind_throw_from_pos );
 
     if( trajectory.empty() || you.pos_abs() != throw_origin || !weapon ||
         ( keep_wielded && !loc ) ) {
         return;
     }
 
-    if( keep_wielded ) {
-        // Throwing aids let us keep the aid wielded, but we still pay the cost to retrieve
-        // the projectile from inventory/container/ground.  Pay it only after the throw is
-        // confirmed so that previewing/canceling the target UI doesn't consume moves.
-        you.mod_moves( -loc.obtain_cost( you ) );
-        if( orig->count_by_charges() && orig->charges > 1 ) {
-            ccb::domains::items::mod_charges( *(orig),  -1 );
-            thrown.charges = 1;
-        } else {
-            loc.remove_item();
-        }
-    } else if( weapon->count_by_charges() && weapon->charges > 1 ) {
-        ccb::domains::items::mod_charges( *(weapon),  -1 );
-        thrown.charges = 1;
-    } else {
-        if( in_mech ) {
-            loc.remove_item();
-        } else {
-            you.remove_weapon();
-        }
-    }
-    you.throw_item( trajectory.back(), thrown, blind_throw_from_pos );
+    finish_plthrow_consume_and_throw( you, loc, weapon, orig, thrown, in_mech, keep_wielded,
+                                      trajectory.back(), blind_throw_from_pos );
 }
 
 void avatar_action::plthrow_wielded( avatar &you,

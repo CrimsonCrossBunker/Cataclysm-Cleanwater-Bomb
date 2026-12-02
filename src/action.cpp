@@ -119,7 +119,10 @@ void parse_keymap( std::istream &keymap_txt, std::map<char, action_id> &kmap,
     }
 }
 
-std::string action_ident( action_id act )
+namespace
+{
+
+const char *action_ident_movement_and_world( action_id act )
 {
     switch( act ) {
         case ACTION_PAUSE:
@@ -214,6 +217,14 @@ std::string action_ident( action_id act )
             return "zones";
         case ACTION_LOOT:
             return "loot";
+        default:
+            return nullptr;
+    }
+}
+
+const char *action_ident_items_and_combat( action_id act )
+{
+    switch( act ) {
         case ACTION_INVENTORY:
             return "inventory";
         case ACTION_COMPARE:
@@ -302,6 +313,14 @@ std::string action_ident( action_id act )
             return "vehicle_turning_assist";
         case ACTION_VEHICLE_GUIDANCE:
             return "vehicle_guidance";
+        default:
+            return nullptr;
+    }
+}
+
+const char *action_ident_meta_and_info( action_id act )
+{
+    switch( act ) {
         case ACTION_TOGGLE_AUTO_TRAVEL_MODE:
             return "auto_travel_mode";
         case ACTION_TOGGLE_SAFEMODE:
@@ -358,6 +377,14 @@ std::string action_ident( action_id act )
             return "debug_hour_timer";
         case ACTION_TOGGLE_DEBUG_MODE:
             return "debug_mode";
+        default:
+            return nullptr;
+    }
+}
+
+const char *action_ident_ui_and_menus( action_id act )
+{
+    switch( act ) {
         case ACTION_ZOOM_OUT:
             return "zoom_out";
         case ACTION_ZOOM_IN:
@@ -431,8 +458,27 @@ std::string action_ident( action_id act )
         case ACTION_NULL:
             return "null";
         default:
-            return "unknown";
+            return nullptr;
     }
+}
+
+} // namespace
+
+std::string action_ident( action_id act )
+{
+    if( const char *name = action_ident_movement_and_world( act ) ) {
+        return name;
+    }
+    if( const char *name = action_ident_items_and_combat( act ) ) {
+        return name;
+    }
+    if( const char *name = action_ident_meta_and_info( act ) ) {
+        return name;
+    }
+    if( const char *name = action_ident_ui_and_menus( act ) ) {
+        return name;
+    }
+    return "unknown";
 }
 
 bool can_action_change_worldstate( const action_id act )

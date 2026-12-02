@@ -505,6 +505,111 @@ void remove_item( const std::optional<vpart_reference> &vp,
     }
 }
 
+namespace
+{
+
+bool unload_item_pockets_batch( Character &you, map &here, const tripoint_bub_ms &src_bub,
+                                const unload_sort_options &zone_unload_options,
+                                const std::optional<vpart_reference> &vpr_src, item *it,
+                                int &num_processed, bool &moved_something )
+{
+    //first, count items by type at top-level
+    std::unordered_map<itype_id, int> item_counts;
+    if( zone_unload_options.unload_sparse_only ) {
+        for( item *contained : it->all_items_top( pocket_type::CONTAINER ) ) {
+            if( zone_sorting::can_unload( contained ) ) {
+                item_counts[contained->typeId()]++;
+            }
+            if( you.get_moves() <= 0 ) {
+                return false;
+            }
+        }
+    }
+
+    // Collect all items to unload in batch instead of moving them one
+    // by one.  Each individual move_item() call costs moves via
+    // Pickup::cost_to_move_item (~50+ moves per item, even when src==dest
+    // on the same tile).  Batching pays that cost once for the whole pile.
+    std::vector<item *> items_to_collect;
+
+    //unload all containers
+    //if the item count is below the sparse threshold set above, don't unload
+    for( item *contained : it->all_items_top( pocket_type::CONTAINER ) ) {
+        if( zone_sorting::can_unload( contained ) ) {
+            if( zone_unload_options.unload_sparse_only &&
+                item_counts[contained->typeId()] > zone_unload_options.unload_sparse_threshold ) {
+                continue;
+            }
+            items_to_collect.push_back( contained );
+            moved_something = true;
+        }
+    }
+
+    //unload all magazines
+    for( item *contained : it->all_items_top( pocket_type::MAGAZINE ) ) {
+        if( zone_sorting::can_unload( contained ) ) {
+            // Ammo belt linkage: create one link item per magazine,
+            // keeping the same individual-dispersion behavior as before.
+            if( ccb::domains::items::is_ammo_belt( *( it ) ) && it->type->magazine->linkage ) {
+                item link( *it->type->magazine->linkage, calendar::turn, contained->count() );
+                zone_sorting::add_item( vpr_src, src_bub, link );
+            }
+            items_to_collect.push_back( contained );
+            moved_something = true;
+        }
+    }
+
+    //unload all magazine wells
+    for( item *contained : it->all_items_top( pocket_type::MAGAZINE_WELL ) ) {
+        if( zone_sorting::can_unload( contained ) ) {
+            items_to_collect.push_back( contained );
+            moved_something = true;
+        }
+    }
+
+    // Batch-remove from container and drop on ground
+    if( !items_to_collect.empty() ) {
+        // Copy items out before removing originals from the container.
+        std::list<item> items_to_drop;
+        int total_weight_gram = 0;
+        for( item *cp : items_to_collect ) {
+            items_to_drop.push_back( *cp );
+            total_weight_gram += units::to_gram( cp->weight() );
+        }
+
+        // Calculate combined move cost once based on total weight.
+        // Mirrors Pickup::cost_to_move_item() but uses the batch total.
+        int pickup_cost = 50;
+        if( you.is_armed() ) {
+            pickup_cost += 20;
+        }
+        int delta = total_weight_gram - units::to_gram( you.weight_capacity() );
+        pickup_cost += std::max( 0, delta / 100 );
+        pickup_cost = std::min( 400, pickup_cost );
+        // move_cost = pickup + drop (+ move, but src==dest so move=0)
+        you.mod_moves( -std::min( 2 * pickup_cost, 500 ) );
+
+        // Remove originals from the container
+        for( item *cp : items_to_collect ) {
+            it->remove_item( *cp );
+        }
+
+        // Place all items on ground/vehicle at source tile at once
+        put_into_vehicle_or_drop( you, item_drop_reason::deliberate,
+                                  items_to_drop, &here, src_bub );
+    }
+
+    // destroy fully unloaded magazines (e.g. disposable ammo belts)
+    if( it->has_flag( flag_MAG_DESTROY ) && it->ammo_remaining() == 0 ) {
+        zone_sorting::remove_item( vpr_src, src_bub, it );
+        num_processed = std::max( num_processed - 1, 0 );
+        return false;
+    }
+    return you.get_moves() > 0;
+}
+
+} // namespace
+
 std::optional<bool> unload_item( Character &you, const tripoint_abs_ms &src,
                                  unload_sort_options zone_unload_options, const std::optional<vpart_reference> &vpr_src,
                                  item *it, const std::unordered_set<tripoint_abs_ms> &dest_set,
@@ -524,103 +629,10 @@ std::optional<bool> unload_item( Character &you, const tripoint_abs_ms &src,
     if( mgr.has_near( zone_type_UNLOAD_ALL, abspos, 1, fac_id, query ) ||
         ( mgr.has_near( zone_type_STRIP_CORPSES, abspos, 1, fac_id, query ) && it->is_corpse() ) ) {
         if( dest_set.empty() || zone_unload_options.unload_always ) {
-
-            if( ccb::domains::character::rate_action_unload( you,  *it ) == hint_rating::good &&
-                !ccb::domains::items::any_pockets_sealed( *(it) ) ) {
-
-                //first, count items by type at top-level
-                std::unordered_map<itype_id, int> item_counts;
-                if( zone_unload_options.unload_sparse_only ) {
-                    for( item *contained : it->all_items_top( pocket_type::CONTAINER ) ) {
-                        if( zone_sorting::can_unload( contained ) ) {
-                            item_counts[contained->typeId()]++;
-                        }
-                        if( you.get_moves() <= 0 ) {
-                            return std::nullopt;
-                        }
-                    }
-                }
-
-                // Collect all items to unload in batch instead of moving them one
-                // by one.  Each individual move_item() call costs moves via
-                // Pickup::cost_to_move_item (~50+ moves per item, even when src==dest
-                // on the same tile).  Batching pays that cost once for the whole pile.
-                std::vector<item *> items_to_collect;
-
-                //unload all containers
-                //if the item count is below the sparse threshold set above, don't unload
-                for( item *contained : it->all_items_top( pocket_type::CONTAINER ) ) {
-                    if( zone_sorting::can_unload( contained ) ) {
-                        if( zone_unload_options.unload_sparse_only &&
-                            item_counts[contained->typeId()] > zone_unload_options.unload_sparse_threshold ) {
-                            continue;
-                        }
-                        items_to_collect.push_back( contained );
-                        moved_something = true;
-                    }
-                }
-
-                //unload all magazines
-                for( item *contained : it->all_items_top( pocket_type::MAGAZINE ) ) {
-                    if( zone_sorting::can_unload( contained ) ) {
-                        // Ammo belt linkage: create one link item per magazine,
-                        // keeping the same individual-dispersion behavior as before.
-                        if( ccb::domains::items::is_ammo_belt( *(it) ) && it->type->magazine->linkage ) {
-                            item link( *it->type->magazine->linkage, calendar::turn, contained->count() );
-                            zone_sorting::add_item( vpr_src, src_bub, link );
-                        }
-                        items_to_collect.push_back( contained );
-                        moved_something = true;
-                    }
-                }
-
-                //unload all magazine wells
-                for( item *contained : it->all_items_top( pocket_type::MAGAZINE_WELL ) ) {
-                    if( zone_sorting::can_unload( contained ) ) {
-                        items_to_collect.push_back( contained );
-                        moved_something = true;
-                    }
-                }
-
-                // Batch-remove from container and drop on ground
-                if( !items_to_collect.empty() ) {
-                    // Copy items out before removing originals from the container.
-                    std::list<item> items_to_drop;
-                    int total_weight_gram = 0;
-                    for( item *cp : items_to_collect ) {
-                        items_to_drop.push_back( *cp );
-                        total_weight_gram += units::to_gram( cp->weight() );
-                    }
-
-                    // Calculate combined move cost once based on total weight.
-                    // Mirrors Pickup::cost_to_move_item() but uses the batch total.
-                    int pickup_cost = 50;
-                    if( you.is_armed() ) {
-                        pickup_cost += 20;
-                    }
-                    int delta = total_weight_gram - units::to_gram( you.weight_capacity() );
-                    pickup_cost += std::max( 0, delta / 100 );
-                    pickup_cost = std::min( 400, pickup_cost );
-                    // move_cost = pickup + drop (+ move, but src==dest so move=0)
-                    you.mod_moves( -std::min( 2 * pickup_cost, 500 ) );
-
-                    // Remove originals from the container
-                    for( item *cp : items_to_collect ) {
-                        it->remove_item( *cp );
-                    }
-
-                    // Place all items on ground/vehicle at source tile at once
-                    put_into_vehicle_or_drop( you, item_drop_reason::deliberate,
-                                              items_to_drop, &here, src_bub );
-                }
-
-                // destroy fully unloaded magazines (e.g. disposable ammo belts)
-                if( it->has_flag( flag_MAG_DESTROY ) && it->ammo_remaining() == 0 ) {
-                    zone_sorting::remove_item( vpr_src, src_bub, it );
-                    num_processed = std::max( num_processed - 1, 0 );
-                    return std::nullopt;
-                }
-                if( you.get_moves() <= 0 ) {
+            if( ccb::domains::character::rate_action_unload( you, *it ) == hint_rating::good &&
+                !ccb::domains::items::any_pockets_sealed( *( it ) ) ) {
+                if( !unload_item_pockets_batch( you, here, src_bub, zone_unload_options, vpr_src,
+                                                it, num_processed, moved_something ) ) {
                     return std::nullopt;
                 }
             }
@@ -628,8 +640,8 @@ std::optional<bool> unload_item( Character &you, const tripoint_abs_ms &src,
             // if unloading mods
             if( zone_unload_options.unload_mods ) {
                 // remove each mod, skip irremovable
-                for( item *mod : ccb::domains::items::gunmods( *(it) ) ) {
-                    if( ccb::domains::items::is_irremovable( *(mod) ) ) {
+                for( item *mod : ccb::domains::items::gunmods( *( it ) ) ) {
+                    if( ccb::domains::items::is_irremovable( *( mod ) ) ) {
                         continue;
                     }
                     const item_location gun_loc = vpr_src ?
@@ -639,7 +651,7 @@ std::optional<bool> unload_item( Character &you, const tripoint_abs_ms &src,
                     // mod is processed, including its viewport and tile progress.
                     const bool was_auto_resume = you.mind().activity.auto_resume;
                     you.mind().activity.auto_resume = true;
-                    if( ccb::domains::character::gunmod_remove( you,  gun_loc, *mod ) ) {
+                    if( ccb::domains::character::gunmod_remove( you, gun_loc, *mod ) ) {
                         return std::nullopt;
                     }
                     you.mind().activity.auto_resume = was_auto_resume;

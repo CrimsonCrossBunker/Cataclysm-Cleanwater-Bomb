@@ -113,6 +113,311 @@ namespace ccb::internal::mp_split
 {
 using namespace cata_mp;
 
+namespace
+{
+
+void apply_tile_items( map &m, const tripoint_abs_ms &abs, const tripoint_bub_ms &bub,
+                       const JsonObject &to )
+{
+    if( !to.has_array( "items" ) ) {
+        return;
+    }
+    // Log any items that currently exist locally but are about to be
+    // cleared — these are client-only drops that the server doesn't know
+    // about and will erase.
+    map_stack existing = m.i_at( bub );
+    if( !existing.empty() ) {
+        std::string had;
+        for( const item &it : existing ) {
+            had += it.typeId().str() + ' ';
+        }
+        mp_log( "[cdda-mp] apply_tile_changes: clearing local items @ " +
+                std::to_string( abs.x() ) + "," +
+                std::to_string( abs.y() ) + "," +
+                std::to_string( abs.z() ) + " had=[" + had + "]" );
+    }
+    m.i_clear( bub );
+    std::string applied;
+    for( const JsonValue &iv : to.get_array( "items" ) ) {
+        try {
+            item new_item;
+            JsonObject io = iv.get_object();
+            io.allow_omitted_members();
+            new_item.deserialize( io );
+            if( !new_item.typeId().is_empty() && new_item.typeId().is_valid() ) {
+                applied += new_item.typeId().str() + ' ';
+                // Restore the server's item state without running placement effects on the replica.
+                ccb::domains::maps::add_item_unprocessed( m, bub, std::move( new_item ), true );
+            }
+        } catch( const JsonError & ) {}
+    }
+    if( !applied.empty() ) {
+        mp_log( "[cdda-mp] apply_tile_changes: set items @ " +
+                std::to_string( abs.x() ) + "," +
+                std::to_string( abs.y() ) + "," +
+                std::to_string( abs.z() ) + " items=[" + applied + "]" );
+    }
+}
+
+void apply_tile_fields( map &m, const tripoint_bub_ms &bub, const JsonObject &to )
+{
+    if( !to.has_array( "fields" ) ) {
+        return;
+    }
+    // Clear all existing fields on this tile, then apply the server's set.
+    field &fld = m.field_at( bub );
+    std::vector<field_type_id> to_remove;
+    for( const auto &[ftype, fentry] : fld ) {
+        to_remove.push_back( ftype );
+    }
+    for( const field_type_id &ftype : to_remove ) {
+        m.delete_field( bub, ftype );
+    }
+    for( const JsonValue &fv : to.get_array( "fields" ) ) {
+        JsonObject fo = fv.get_object();
+        fo.allow_omitted_members();
+        const std::string type_str = fo.get_string( "t", "" );
+        if( type_str.empty() ) {
+            continue;
+        }
+        const field_type_id ftid( type_str );
+        if( ftid.is_valid() ) {
+            m.add_field( bub, ftid, fo.get_int( "i", 1 ) );
+        }
+    }
+}
+
+void apply_tile_trap_and_extras( map &m, const tripoint_bub_ms &bub, const JsonObject &to,
+                                 bool &any_new_trap )
+{
+    if( to.has_string( "trap" ) ) {
+        const std::string trap_str = to.get_string( "trap" );
+        // Skip if the terrain has a built-in trap (e.g. downspout funnel on
+        // t_gutter_downspout); trap_set refuses any trap on such tiles and
+        // debugmsgs.  Peer derives the trap from the terrain.
+        const trap_id &builtin = m.ter( bub )->trap;
+        if( builtin != tr_null ) {
+            // no-op
+        } else if( trap_str.empty() || trap_str == "tr_null" ) {
+            m.trap_set( bub, tr_null );
+        } else {
+            const trap_str_id tsid( trap_str );
+            if( tsid.is_valid() ) {
+                m.trap_set( bub, tsid.id() );
+                any_new_trap = true;
+            }
+        }
+    }
+
+    if( to.has_string( "graffiti" ) ) {
+        const std::string gtext = to.get_string( "graffiti" );
+        if( gtext.empty() ) {
+            m.delete_graffiti( bub );
+        } else {
+            m.set_graffiti( bub, gtext );
+        }
+    }
+
+    // Partial construction (the host's in-progress build site).  An object
+    // creates/updates it; partial_con_remove clears it (build finished or
+    // cancelled). Clients never upload these replicated sites.
+    if( to.has_object( "partial_con" ) ) {
+        mp_apply_partial_con_obj( bub, to.get_object( "partial_con" ) );
+    } else if( to.get_bool( "partial_con_remove", false ) ) {
+        if( ccb::domains::maps::partial_con_at( m, bub ) ) {
+            ccb::domains::maps::partial_con_remove( m, bub );
+        }
+    }
+}
+
+void clear_vehicle_render_cache( map &m, vehicle *veh )
+{
+    for( const vpart_reference &vpr : veh->get_all_parts_with_fakes() ) {
+        if( !vpr.part().removed ) {
+            ccb::domains::maps::clear_vehicle_point_from_cache( m, veh,
+                    veh->bub_part_pos( m, vpr.part() ) );
+        }
+    }
+}
+
+void sync_vehicle_pose_and_motion( map &m, vehicle *found, const tripoint_abs_ms &new_abs,
+                                   int face_deg, int turn_dir_deg, int vel, int cruise,
+                                   const std::string &vname, bool first_encounter )
+{
+    // Compute target facing.
+    const units::angle face_angle = units::from_degrees( face_deg );
+    const bool face_changed = ( found->face.dir() != face_angle );
+
+    // Always prime precalc[1] before any displacement.
+    // displace_vehicle → advance_precalc_mounts copies precalc[1] → precalc[0]
+    // then calls add_vehicle_to_cache.  Without this, a pure translation (no face
+    // change) would copy stale precalc[1] into the cache — wrong part positions.
+    found->pivot_rotation[1] = face_angle;
+    ccb::domains::vehicles::topology::precalc_mounts( *found, 1, face_angle,
+            ccb::domains::vehicles::kinematics::pivot_point( *found, m ) );
+
+    // Move vehicle to server-authoritative position if it has changed AND the
+    // target is inside the client's loaded map.  Driving out of the bubble is
+    // handled naturally when the submaps unload; we don't force the vehicle to
+    // follow into territory the client hasn't loaded.
+    bool did_displace = false;
+    if( found->pos_abs() != new_abs && m.inbounds( new_abs ) ) {
+        const tripoint_bub_ms cur_bub = found->pos_bub( m );
+        const tripoint_bub_ms new_bub = m.get_bub( new_abs );
+        const tripoint_rel_ms dp      = new_bub - cur_bub;
+        if( dp != tripoint_rel_ms::zero ) {
+            ccb::domains::maps::displace_vehicle( m, *found, dp );
+            did_displace = true;
+            // advance_precalc_mounts inside displace_vehicle already:
+            //   - cleared the rendering cache at old positions
+            //   - copied precalc[1] (new facing) → precalc[0]
+            //   - set pivot_rotation[0] = pivot_rotation[1] = face_angle
+            // add_vehicle_to_cache was called inside displace_vehicle with the
+            // correct new-facing part positions.
+        }
+    }
+
+    // Finalise facing state.  face.init() and move.init() must still be updated
+    // even when displace_vehicle already set pivot_rotation[0].
+    // turn_dir synced unconditionally: it updates immediately after pldrive on the
+    // server (before vehmove), so the client sees the new intended heading right away.
+    found->turn_dir = units::from_degrees( turn_dir_deg );
+
+    if( face_changed ) {
+        found->face.init( face_angle );
+        found->move.init( face_angle );
+        found->pivot_rotation[0] = face_angle;
+
+        if( !did_displace ) {
+            // No displacement occurred: advance_precalc_mounts was NOT called,
+            // so precalc[0] and the rendering cache still reflect the old facing.
+            // Clear the stale cache entries, recompute precalc[0], then re-add.
+            clear_vehicle_render_cache( m, found );
+            ccb::domains::vehicles::topology::precalc_mounts( *found, 0, face_angle,
+                    ccb::domains::vehicles::kinematics::pivot_point( *found, m ) );
+            ccb::domains::maps::add_vehicle_to_cache( m, found );
+        }
+        // did_displace case: cache and precalc[0] are already correct (set by
+        // advance_precalc_mounts from the pre-set precalc[1]).
+    }
+
+    // First encounter: vehicle may have uninitialized precalc (debug spawn, save
+    // load without a physics tick, etc.).  Force a full rebuild so the render
+    // cache reflects correct part positions from the start.
+    if( first_encounter && !did_displace && !face_changed ) {
+        clear_vehicle_render_cache( m, found );
+        ccb::domains::vehicles::topology::precalc_mounts( *found, 0, found->face.dir(),
+                found->pivot_anchor[0] );
+        ccb::domains::maps::add_vehicle_to_cache( m, found );
+    }
+
+    // Update velocity and cruise target (server is authoritative for physics).
+    found->velocity = vel;
+    found->cruise_velocity = cruise;
+
+    // Sync vehicle name — server is authoritative; overrides any local rename.
+    if( !vname.empty() && found->name != vname ) {
+        found->name = vname;
+    }
+}
+
+void sync_vehicle_parts( map &m, vehicle *found, const JsonObject &vo )
+{
+    if( !vo.has_array( "parts" ) ) {
+        return;
+    }
+    std::vector<vpart_reference> parts;
+    for( const vpart_reference &vpr : found->get_all_parts() ) {
+        parts.push_back( vpr );
+    }
+
+    bool parts_changed = false;
+    for( const JsonValue &pv : vo.get_array( "parts" ) ) {
+        JsonObject po = const_cast<JsonValue &>( pv ).get_object();
+        po.allow_omitted_members();
+        const int idx = po.get_int( "i", -1 );
+        if( idx < 0 || idx >= static_cast<int>( parts.size() ) ) {
+            continue;
+        }
+        const vpart_reference &part = parts[idx];
+        vehicle_part &vp = part.part();
+        const bool new_open    = po.get_bool( "open",    vp.open );
+        const bool new_enabled = po.get_bool( "enabled", vp.enabled );
+        if( vp.open != new_open || vp.enabled != new_enabled ) {
+            vp.open    = new_open;
+            vp.enabled = new_enabled;
+            parts_changed = true;
+        }
+        // HP: server is authoritative; apply if it differs from local value.
+        const int new_hp = po.get_int( "hp", -1 );
+        if( new_hp >= 0 && new_hp != vp.hp() ) {
+            found->set_hp( vp, new_hp, true );
+            parts_changed = true;
+        }
+        // Fuel: sync amount for tanks and fuel stores.
+        std::string fuel_type_str;
+        if( po.read( "fuel_type", fuel_type_str ) && !fuel_type_str.empty() ) {
+            const itype_id ftype( fuel_type_str );
+            const int fuel_amt = po.get_int( "fuel_amt", 0 );
+            if( vp.is_tank() && po.has_member( "liquid_uid" ) ) {
+                const int64_t liquid_uid = po.get_int64( "liquid_uid" );
+                const item &base = vp.get_base();
+                if( fuel_amt > 0 && !base.empty() && ccb::domains::items::legacy_front( base ).typeId() == ftype &&
+                    ccb::domains::items::legacy_front( base ).uid().get_value() == liquid_uid &&
+                    vp.ammo_remaining() != fuel_amt ) {
+                    item_location tank = found->part_base( part.part_index() );
+                    ccb::domains::items::legacy_front( *tank ).charges = fuel_amt;
+                    tank.on_contents_changed();
+                    ccb::domains::vehicles::kinematics::invalidate_mass( *found );
+                }
+            } else if( ftype.is_valid() && vp.ammo_remaining() != fuel_amt ) {
+                vp.ammo_set( ftype, fuel_amt );
+            }
+        }
+    }
+    // Rebuild the render cache so part sprite changes are visible immediately.
+    if( parts_changed ) {
+        clear_vehicle_render_cache( m, found );
+        ccb::domains::vehicles::topology::precalc_mounts( *found, 0, found->face.dir(),
+                found->pivot_anchor[0] );
+        ccb::domains::maps::add_vehicle_to_cache( m, found );
+    }
+}
+
+void sync_vehicle_cargo( map &m, vehicle *found, const JsonObject &vo )
+{
+    if( !vo.has_array( "cargo" ) ) {
+        return;
+    }
+    for( const JsonValue &entry : vo.get_array( "cargo" ) ) {
+        const JsonObject cargo = entry.get_object();
+        cargo.allow_omitted_members();
+        const tripoint_abs_ms position{ cargo.get_int( "x" ), cargo.get_int( "y" ), cargo.get_int( "z" ) };
+        if( !m.inbounds( position ) ) {
+            continue;
+        }
+        const auto at = m.veh_at( m.get_bub( position ) ).cargo();
+        const int64_t part_uid = cargo.has_member( "part" ) ? cargo.get_int64( "part" ) : 0;
+        if( !at || &at->vehicle() != found ||
+            ( part_uid > 0 && at->part().get_base().uid().get_value() != part_uid ) ) {
+            continue;
+        }
+        std::vector<item> contents;
+        for( const JsonValue &value : cargo.get_array( "items" ) ) {
+            item restored;
+            const JsonObject data = value.get_object();
+            data.allow_omitted_members();
+            restored.deserialize( data );
+            if( !restored.is_null() && restored.typeId().is_valid() ) {
+                contents.emplace_back( std::move( restored ) );
+            }
+        }
+        found->restore_cargo( m, at->part(), std::move( contents ) );
+    }
+}
+
+} // namespace
+
 void apply_tile_changes( JsonObject &jo )
 {
     if( !jo.has_array( "tile_changes" ) ) {
@@ -165,106 +470,9 @@ void apply_tile_changes( JsonObject &jo )
             m.furn_set( bub, furn_id( furn_str ), /* furn_reset */ true );
         }
 
-        if( to.has_array( "items" ) ) {
-            // Log any items that currently exist locally but are about to be
-            // cleared — these are client-only drops that the server doesn't know
-            // about and will erase.
-            map_stack existing = m.i_at( bub );
-            if( !existing.empty() ) {
-                std::string had;
-                for( const item &it : existing ) {
-                    had += it.typeId().str() + ' ';
-                }
-                mp_log( "[cdda-mp] apply_tile_changes: clearing local items @ " +
-                        std::to_string( abs.x() ) + "," +
-                        std::to_string( abs.y() ) + "," +
-                        std::to_string( abs.z() ) + " had=[" + had + "]" );
-            }
-            m.i_clear( bub );
-            std::string applied;
-            for( const JsonValue &iv : to.get_array( "items" ) ) {
-                try {
-                    item new_item;
-                    JsonObject io = iv.get_object();
-                    io.allow_omitted_members();
-                    new_item.deserialize( io );
-                    if( !new_item.typeId().is_empty() && new_item.typeId().is_valid() ) {
-                        applied += new_item.typeId().str() + ' ';
-                        // Restore the server's item state without running placement effects on the replica.
-                        ccb::domains::maps::add_item_unprocessed( m,  bub, std::move( new_item ), true );
-                    }
-                } catch( const JsonError & ) {}
-            }
-            if( !applied.empty() ) {
-                mp_log( "[cdda-mp] apply_tile_changes: set items @ " +
-                        std::to_string( abs.x() ) + "," +
-                        std::to_string( abs.y() ) + "," +
-                        std::to_string( abs.z() ) + " items=[" + applied + "]" );
-            }
-        }
-
-        if( to.has_array( "fields" ) ) {
-            // Clear all existing fields on this tile, then apply the server's set.
-            field &fld = m.field_at( bub );
-            std::vector<field_type_id> to_remove;
-            for( const auto &[ftype, fentry] : fld ) {
-                to_remove.push_back( ftype );
-            }
-            for( const field_type_id &ftype : to_remove ) {
-                m.delete_field( bub, ftype );
-            }
-            for( const JsonValue &fv : to.get_array( "fields" ) ) {
-                JsonObject fo = fv.get_object();
-                fo.allow_omitted_members();
-                const std::string type_str = fo.get_string( "t", "" );
-                if( type_str.empty() ) {
-                    continue;
-                }
-                const field_type_id ftid( type_str );
-                if( ftid.is_valid() ) {
-                    m.add_field( bub, ftid, fo.get_int( "i", 1 ) );
-                }
-            }
-        }
-
-        if( to.has_string( "trap" ) ) {
-            const std::string trap_str = to.get_string( "trap" );
-            // Skip if the terrain has a built-in trap (e.g. downspout funnel on
-            // t_gutter_downspout); trap_set refuses any trap on such tiles and
-            // debugmsgs.  Peer derives the trap from the terrain.
-            const trap_id &builtin = m.ter( bub )->trap;
-            if( builtin != tr_null ) {
-                // no-op
-            } else if( trap_str.empty() || trap_str == "tr_null" ) {
-                m.trap_set( bub, tr_null );
-            } else {
-                const trap_str_id tsid( trap_str );
-                if( tsid.is_valid() ) {
-                    m.trap_set( bub, tsid.id() );
-                    any_new_trap = true;
-                }
-            }
-        }
-
-        if( to.has_string( "graffiti" ) ) {
-            const std::string gtext = to.get_string( "graffiti" );
-            if( gtext.empty() ) {
-                m.delete_graffiti( bub );
-            } else {
-                m.set_graffiti( bub, gtext );
-            }
-        }
-
-        // Partial construction (the host's in-progress build site).  An object
-        // creates/updates it; partial_con_remove clears it (build finished or
-        // cancelled). Clients never upload these replicated sites.
-        if( to.has_object( "partial_con" ) ) {
-            mp_apply_partial_con_obj( bub, to.get_object( "partial_con" ) );
-        } else if( to.get_bool( "partial_con_remove", false ) ) {
-            if( ccb::domains::maps::partial_con_at( m,  bub ) ) {
-                ccb::domains::maps::partial_con_remove( m,  bub );
-            }
-        }
+        apply_tile_items( m, abs, bub, to );
+        apply_tile_fields( m, bub, to );
+        apply_tile_trap_and_extras( m, bub, to, any_new_trap );
     }
 
     if( ter_seen > 0 ) {
@@ -357,7 +565,8 @@ void apply_vehicle_sync( JsonObject &jo )
                 }
             }
             const int64_t previous_uid = previous ? previous->uid().get_value() : 0;
-            if( vehicle *restored = ccb::domains::maps::restore_vehicle_snapshot( m,  std::move( replica ), new_abs, previous ) ) {
+            if( vehicle *restored = ccb::domains::maps::restore_vehicle_snapshot( m, std::move( replica ),
+                                    new_abs, previous ) ) {
                 vehicles.erase( previous_uid );
                 vehicles[identity] = restored;
                 known[nid] = identity;
@@ -372,182 +581,10 @@ void apply_vehicle_sync( JsonObject &jo )
         }
         known[nid] = uid;
 
-        // Compute target facing.
-        const units::angle face_angle = units::from_degrees( face_deg );
-        const bool face_changed = ( found->face.dir() != face_angle );
-
-        // Always prime precalc[1] before any displacement.
-        // displace_vehicle → advance_precalc_mounts copies precalc[1] → precalc[0]
-        // then calls add_vehicle_to_cache.  Without this, a pure translation (no face
-        // change) would copy stale precalc[1] into the cache — wrong part positions.
-        found->pivot_rotation[1] = face_angle;
-        ccb::domains::vehicles::topology::precalc_mounts( *(found),  1, face_angle, ccb::domains::vehicles::kinematics::pivot_point( *(found),  m ) );
-
-        // Move vehicle to server-authoritative position if it has changed AND the
-        // target is inside the client's loaded map.  Driving out of the bubble is
-        // handled naturally when the submaps unload; we don't force the vehicle to
-        // follow into territory the client hasn't loaded.
-        bool did_displace = false;
-        if( found->pos_abs() != new_abs && m.inbounds( new_abs ) ) {
-            const tripoint_bub_ms cur_bub = found->pos_bub( m );
-            const tripoint_bub_ms new_bub = m.get_bub( new_abs );
-            const tripoint_rel_ms dp      = new_bub - cur_bub;
-            if( dp != tripoint_rel_ms::zero ) {
-                ccb::domains::maps::displace_vehicle( m,  *found, dp );
-                did_displace = true;
-                // advance_precalc_mounts inside displace_vehicle already:
-                //   - cleared the rendering cache at old positions
-                //   - copied precalc[1] (new facing) → precalc[0]
-                //   - set pivot_rotation[0] = pivot_rotation[1] = face_angle
-                // add_vehicle_to_cache was called inside displace_vehicle with the
-                // correct new-facing part positions.
-            }
-        }
-
-
-        // Finalise facing state.  face.init() and move.init() must still be updated
-        // even when displace_vehicle already set pivot_rotation[0].
-        // turn_dir synced unconditionally: it updates immediately after pldrive on the
-        // server (before vehmove), so the client sees the new intended heading right away.
-        found->turn_dir = units::from_degrees( turn_dir_deg );
-
-        if( face_changed ) {
-            found->face.init( face_angle );
-            found->move.init( face_angle );
-            found->pivot_rotation[0] = face_angle;
-
-            if( !did_displace ) {
-                // No displacement occurred: advance_precalc_mounts was NOT called,
-                // so precalc[0] and the rendering cache still reflect the old facing.
-                // Clear the stale cache entries, recompute precalc[0], then re-add.
-                for( const vpart_reference &vpr : found->get_all_parts_with_fakes() ) {
-                    if( !vpr.part().removed ) {
-                        ccb::domains::maps::clear_vehicle_point_from_cache( m,  found,
-                                                          found->bub_part_pos( m, vpr.part() ) );
-                    }
-                }
-                ccb::domains::vehicles::topology::precalc_mounts( *(found),  0, face_angle, ccb::domains::vehicles::kinematics::pivot_point( *(found),  m ) );
-                ccb::domains::maps::add_vehicle_to_cache( m,  found );
-            }
-            // did_displace case: cache and precalc[0] are already correct (set by
-            // advance_precalc_mounts from the pre-set precalc[1]).
-        }
-
-        // First encounter: vehicle may have uninitialized precalc (debug spawn, save
-        // load without a physics tick, etc.).  Force a full rebuild so the render
-        // cache reflects correct part positions from the start.
-        if( first_encounter && !did_displace && !face_changed ) {
-            for( const vpart_reference &vpr : found->get_all_parts_with_fakes() ) {
-                if( !vpr.part().removed ) {
-                    ccb::domains::maps::clear_vehicle_point_from_cache( m,  found,
-                                                      found->bub_part_pos( m, vpr.part() ) );
-                }
-            }
-            ccb::domains::vehicles::topology::precalc_mounts( *(found),  0, found->face.dir(), found->pivot_anchor[0] );
-            ccb::domains::maps::add_vehicle_to_cache( m,  found );
-        }
-
-        // Update velocity and cruise target (server is authoritative for physics).
-        found->velocity = vel;
-        found->cruise_velocity = cruise;
-
-        // Sync vehicle name — server is authoritative; overrides any local rename.
-        if( !vname.empty() && found->name != vname ) {
-            found->name = vname;
-        }
-
-        // Apply per-part state (open/enabled).  Parts are indexed by sequential
-        // position over get_all_parts() — same iteration order on both sides.
-        if( vo.has_array( "parts" ) ) {
-            std::vector<vpart_reference> parts;
-            for( const vpart_reference &vpr : found->get_all_parts() ) {
-                parts.push_back( vpr );
-            }
-
-            bool parts_changed = false;
-            for( const JsonValue &pv : vo.get_array( "parts" ) ) {
-                JsonObject po = const_cast<JsonValue &>( pv ).get_object();
-                po.allow_omitted_members();
-                const int idx = po.get_int( "i", -1 );
-                if( idx < 0 || idx >= static_cast<int>( parts.size() ) ) {
-                    continue;
-                }
-                const vpart_reference &part = parts[idx];
-                vehicle_part &vp = part.part();
-                const bool new_open    = po.get_bool( "open",    vp.open );
-                const bool new_enabled = po.get_bool( "enabled", vp.enabled );
-                if( vp.open != new_open || vp.enabled != new_enabled ) {
-                    vp.open    = new_open;
-                    vp.enabled = new_enabled;
-                    parts_changed = true;
-                }
-                // HP: server is authoritative; apply if it differs from local value.
-                const int new_hp = po.get_int( "hp", -1 );
-                if( new_hp >= 0 && new_hp != vp.hp() ) {
-                    found->set_hp( vp, new_hp, true );
-                    parts_changed = true;
-                }
-                // Fuel: sync amount for tanks and fuel stores.
-                std::string fuel_type_str;
-                if( po.read( "fuel_type", fuel_type_str ) && !fuel_type_str.empty() ) {
-                    const itype_id ftype( fuel_type_str );
-                    const int fuel_amt = po.get_int( "fuel_amt", 0 );
-                    if( vp.is_tank() && po.has_member( "liquid_uid" ) ) {
-                        const int64_t liquid_uid = po.get_int64( "liquid_uid" );
-                        const item &base = vp.get_base();
-                        if( fuel_amt > 0 && !base.empty() && ccb::domains::items::legacy_front( base ).typeId() == ftype &&
-                            ccb::domains::items::legacy_front( base ).uid().get_value() == liquid_uid &&
-                            vp.ammo_remaining() != fuel_amt ) {
-                            item_location tank = found->part_base( part.part_index() );
-                            ccb::domains::items::legacy_front( *(tank) ).charges = fuel_amt;
-                            tank.on_contents_changed();
-                            ccb::domains::vehicles::kinematics::invalidate_mass( *(found) );
-                        }
-                    } else if( ftype.is_valid() && vp.ammo_remaining() != fuel_amt ) {
-                        vp.ammo_set( ftype, fuel_amt );
-                    }
-                }
-            }
-            // Rebuild the render cache so part sprite changes are visible immediately.
-            if( parts_changed ) {
-                for( const vpart_reference &vpr : found->get_all_parts_with_fakes() ) {
-                    if( !vpr.part().removed ) {
-                        ccb::domains::maps::clear_vehicle_point_from_cache( m,  found,
-                                                          found->bub_part_pos( m, vpr.part() ) );
-                    }
-                }
-                ccb::domains::vehicles::topology::precalc_mounts( *(found),  0, found->face.dir(), found->pivot_anchor[0] );
-                ccb::domains::maps::add_vehicle_to_cache( m,  found );
-            }
-        }
-
-        if( vo.has_array( "cargo" ) ) {
-            for( const JsonValue &entry : vo.get_array( "cargo" ) ) {
-                const JsonObject cargo = entry.get_object();
-                cargo.allow_omitted_members();
-                const tripoint_abs_ms position{ cargo.get_int( "x" ), cargo.get_int( "y" ), cargo.get_int( "z" ) };
-                if( !m.inbounds( position ) ) {
-                    continue;
-                }
-                const auto at = m.veh_at( m.get_bub( position ) ).cargo();
-                const int64_t part_uid = cargo.has_member( "part" ) ? cargo.get_int64( "part" ) : 0;
-                if( !at || &at->vehicle() != found ||
-                    ( part_uid > 0 && at->part().get_base().uid().get_value() != part_uid ) ) {
-                    continue;
-                }
-                std::vector<item> contents;
-                for( const JsonValue &value : cargo.get_array( "items" ) ) {
-                    item restored;
-                    const JsonObject data = value.get_object();
-                    data.allow_omitted_members();
-                    restored.deserialize( data );
-                    if( !restored.is_null() && restored.typeId().is_valid() ) {
-                        contents.emplace_back( std::move( restored ) );
-                    }
-                }
-                found->restore_cargo( m, at->part(), std::move( contents ) );
-            }
-        }
+        sync_vehicle_pose_and_motion( m, found, new_abs, face_deg, turn_dir_deg, vel, cruise, vname,
+                                      first_encounter );
+        sync_vehicle_parts( m, found, vo );
+        sync_vehicle_cargo( m, found, vo );
     }
 
     // Full lists contain every authoritative vehicle in the same loaded region.

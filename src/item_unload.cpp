@@ -396,6 +396,122 @@ bool unload_ammo_pocket( Character &who, item &target, item_pocket &pocket,
     return complete;
 }
 
+namespace
+{
+
+bool start_container_unload( Character &who, item_location &loc,
+                             const item_location &new_container,
+                             const unload_liquid_choices &choices )
+{
+    item &it = *loc;
+    if( it.empty() ) {
+        add_msg( m_info, _( "The %s is already empty!" ), it.tname() );
+        return false;
+    }
+    if( !ccb::domains::items::can_unload( it ) ) {
+        add_msg( m_info, _( "The item can't be unloaded in its current state!" ) );
+        return false;
+    }
+
+    drop_locations locs;
+    int moves = 0;
+    item *prev_contained = nullptr;
+
+    for( pocket_type ptype : {
+             pocket_type::CONTAINER,
+             pocket_type::MAGAZINE_WELL,
+             pocket_type::MAGAZINE
+         } ) {
+        for( item *contained : it.all_items_top( ptype, true ) ) {
+            if( new_container == item_location::nowhere ) {
+                if( prev_contained && prev_contained->stacks_with( *contained ) ) {
+                    moves += std::max( ccb::domains::character::item_handling_cost( who, *contained, true, 0, -1,
+                                       true ), 1 );
+                } else {
+                    moves += ccb::domains::character::item_handling_cost( who, *contained );
+                }
+                prev_contained = contained;
+            } else {
+                // redirect to insert actor
+                const int count = contained->count_by_charges() ? contained->charges : 1;
+                locs.emplace_back( item_location( loc, contained ), count );
+            }
+        }
+    }
+    if( new_container == item_location::nowhere ) {
+        who.assign_activity( unload_activity_actor( moves, loc, choices ) );
+    } else if( !locs.empty() ) {
+        start_item_insert( who, new_container, locs, !choices.has_value(), true, choices.has_value() );
+    }
+
+    return true;
+}
+
+bool validate_unloadable_target( const item &target )
+{
+    if( target.has_flag( flag_BRASS_CATCHER ) ) {
+        return true;
+    }
+    if( !target.is_magazine() && !ccb::domains::items::uses_magazine( target ) ) {
+        add_msg( m_info, _( "You can't unload a %s!" ), target.tname() );
+        return false;
+    }
+
+    if( target.has_flag( flag_NO_UNLOAD ) ) {
+        if( target.has_flag( flag_RECHARGE ) || target.has_flag( flag_USE_UPS ) ) {
+            add_msg( m_info, _( "You can't unload a rechargeable %s!" ), target.tname() );
+        } else {
+            add_msg( m_info, _( "You can't unload a %s!" ), target.tname() );
+        }
+        return false;
+    }
+
+    if( !ccb::domains::items::magazine_current( target ) && target.ammo_remaining() <= 0 &&
+        ccb::domains::items::casings_count( target ) <= 0 ) {
+        if( target.is_tool() ) {
+            add_msg( m_info, _( "Your %s isn't charged." ), target.tname() );
+        } else {
+            add_msg( m_info, _( "Your %s isn't loaded." ), target.tname() );
+        }
+        return false;
+    }
+    return true;
+}
+
+bool unload_selected_pocket_sources( Character &who, item &target,
+                                     const unload_selection &selection,
+                                     const unload_liquid_choices &choices )
+{
+    const auto receive = [&]( item & output, const item *original = nullptr ) {
+        return receive_unloaded_item( who, output, target, original, choices );
+    };
+    const auto sources = pocket_sources( target );
+    for( const pocket_source &source : sources ) {
+        if( std::find( selection.sources.begin(), selection.sources.end(),
+                       source.option.identity ) == selection.sources.end() ) {
+            continue;
+        }
+        if( source.magazine ) {
+            item *magazine = source.magazine;
+            if( !receive( *magazine, magazine ) ) {
+                return false;
+            }
+            who.mod_moves( -ccb::domains::character::item_reload_cost( who, target, *magazine, -1 ) / 2 );
+            target.remove_items_with( [magazine]( const item & candidate ) {
+                return &candidate == magazine;
+            } );
+        } else if( !unload_ammo_pocket( who, target, *source.integral,
+        [&]( item & output, const item & original ) {
+        return receive( output, &original );
+        } ) ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
 bool start_item_unload( Character &who, item_location loc, const unload_selection &selection,
                         bool bypass_activity, const item_location &new_container,
                         const unload_liquid_choices &choices )
@@ -405,50 +521,9 @@ bool start_item_unload( Character &who, item_location loc, const unload_selectio
         return false;
     }
     item &it = *loc;
-    drop_locations locs;
     // Unload a container consuming moves per item successfully removed
     if( it.is_container() ) {
-        if( it.empty() ) {
-            add_msg( m_info, _( "The %s is already empty!" ), it.tname() );
-            return false;
-        }
-        if( !ccb::domains::items::can_unload( it ) ) {
-            add_msg( m_info, _( "The item can't be unloaded in its current state!" ) );
-            return false;
-        }
-
-        int moves = 0;
-        item *prev_contained = nullptr;
-
-        for( pocket_type ptype : {
-                 pocket_type::CONTAINER,
-                 pocket_type::MAGAZINE_WELL,
-                 pocket_type::MAGAZINE
-             } ) {
-
-            for( item *contained : it.all_items_top( ptype, true ) ) {
-                if( new_container == item_location::nowhere ) {
-                    if( prev_contained && prev_contained->stacks_with( *contained ) ) {
-                        moves += std::max( ccb::domains::character::item_handling_cost( who,  *contained, true, 0, -1, true ), 1 );
-                    } else {
-                        moves += ccb::domains::character::item_handling_cost( who,  *contained );
-                    }
-                    prev_contained = contained;
-                } else {
-                    // redirect to insert actor
-                    const int count = contained->count_by_charges() ? contained->charges : 1;
-                    locs.emplace_back( item_location( loc, contained ), count );
-                }
-            }
-
-        }
-        if( new_container == item_location::nowhere ) {
-            who.assign_activity( unload_activity_actor( moves, loc, choices ) );
-        } else if( !locs.empty() ) {
-            start_item_insert( who, new_container, locs, !choices.has_value(), true, choices.has_value() );
-        }
-
-        return true;
+        return start_container_unload( who, loc, new_container, choices );
     }
 
     item_location targloc = selection.target;
@@ -458,33 +533,11 @@ bool start_item_unload( Character &who, item_location loc, const unload_selectio
     };
 
     // Next check for any reasons why the item cannot be unloaded
-    if( !target->has_flag( flag_BRASS_CATCHER ) ) {
-        if( !target->is_magazine() && !ccb::domains::items::uses_magazine( *(target) ) ) {
-            add_msg( m_info, _( "You can't unload a %s!" ), target->tname() );
-            return false;
-        }
-
-        if( target->has_flag( flag_NO_UNLOAD ) ) {
-            if( target->has_flag( flag_RECHARGE ) || target->has_flag( flag_USE_UPS ) ) {
-                add_msg( m_info, _( "You can't unload a rechargeable %s!" ), target->tname() );
-            } else {
-                add_msg( m_info, _( "You can't unload a %s!" ), target->tname() );
-            }
-            return false;
-        }
-
-        if( !ccb::domains::items::magazine_current( *(target) ) && target->ammo_remaining( ) <= 0 &&
-            ccb::domains::items::casings_count( *(target) ) <= 0 ) {
-            if( target->is_tool() ) {
-                add_msg( m_info, _( "Your %s isn't charged." ), target->tname() );
-            } else {
-                add_msg( m_info, _( "Your %s isn't loaded." ), target->tname() );
-            }
-            return false;
-        }
+    if( !validate_unloadable_target( *target ) ) {
+        return false;
     }
 
-    ccb::domains::items::casings_handle( *(target),  [&]( item & e ) {
+    ccb::domains::items::casings_handle( *( target ), [&]( item & e ) {
         return who.i_add_or_drop( e );
     } );
 
@@ -492,14 +545,14 @@ bool start_item_unload( Character &who, item_location loc, const unload_selectio
 
     // is_magazine() includes guns/tools with integral MAGAZINE pockets. Their
     // multi-source selection must not be preempted by ordinary magazine unload.
-    if( target->is_magazine() && !ccb::domains::items::uses_firing_requirements( *(target) ) ) {
+    if( target->is_magazine() && !ccb::domains::items::uses_firing_requirements( *( target ) ) ) {
         if( bypass_activity ) {
             unload_activity_actor::unload( who, targloc, choices );
         } else {
             int mv = 0;
             for( const item *content : target->all_items_top() ) {
                 // We use the same cost for both reloading and unloading
-                mv += ccb::domains::character::item_reload_cost( who,  it, *content, content->charges );
+                mv += ccb::domains::character::item_reload_cost( who, it, *content, content->charges );
             }
             if( ccb::domains::items::is_ammo_belt( it ) ) {
                 // Disassembling ammo belts is easier than assembling them
@@ -510,31 +563,12 @@ bool start_item_unload( Character &who, item_location loc, const unload_selectio
         return true;
 
     } else if( !selection.sources.empty() ) {
-        const auto sources = pocket_sources( *target );
-        for( const pocket_source &source : sources ) {
-            if( std::find( selection.sources.begin(), selection.sources.end(),
-                           source.option.identity ) == selection.sources.end() ) {
-                continue;
-            }
-            if( source.magazine ) {
-                item *magazine = source.magazine;
-                if( !receive( *magazine, magazine ) ) {
-                    return false;
-                }
-                who.mod_moves( -ccb::domains::character::item_reload_cost( who,  *target, *magazine, -1 ) / 2 );
-                target->remove_items_with( [magazine]( const item & candidate ) {
-                    return &candidate == magazine;
-                } );
-            } else if( !unload_ammo_pocket( who, *target, *source.integral,
-            [&]( item & output, const item & original ) {
-            return receive( output, &original );
-            } ) ) {
-                return false;
-            }
+        if( !unload_selected_pocket_sources( who, *target, selection, choices ) ) {
+            return false;
         }
 
-    } else if( target->ammo_remaining( ) ) {
-        int qty = target->ammo_remaining( );
+    } else if( target->ammo_remaining() ) {
+        int qty = target->ammo_remaining();
 
         // Construct a new ammo item and try to drop it
         item ammo( target->ammo_current(), calendar::turn, qty );
@@ -555,9 +589,9 @@ bool start_item_unload( Character &who, item_location loc, const unload_selectio
         }
 
         // If successful remove appropriate qty of ammo consuming half as much time as required to load it
-        who.mod_moves( -ccb::domains::character::item_reload_cost( who,  *target, ammo, qty ) / 2 );
+        who.mod_moves( -ccb::domains::character::item_reload_cost( who, *target, ammo, qty ) / 2 );
 
-        target->ammo_set( target->ammo_current(), target->ammo_remaining( ) - qty );
+        target->ammo_set( target->ammo_current(), target->ammo_remaining() - qty );
     } else if( target->has_flag( flag_BRASS_CATCHER ) ) {
         // Container completion may relocate or invalidate the source. Do not
         // access its gunmod pointer after handling changed contents.
@@ -567,13 +601,13 @@ bool start_item_unload( Character &who, item_location loc, const unload_selectio
     }
 
     // Turn off any active tools
-    if( target->is_tool() && target->active && target->ammo_remaining( ) == 0 ) {
+    if( target->is_tool() && target->active && target->ammo_remaining() == 0 ) {
         target->deactivate( &who );
     }
 
     add_msg( _( "You unload your %s." ), target->tname() );
 
-    if( it.has_flag( flag_MAG_DESTROY ) && it.ammo_remaining( ) == 0 ) {
+    if( it.has_flag( flag_MAG_DESTROY ) && it.ammo_remaining() == 0 ) {
         loc.remove_item();
     }
 

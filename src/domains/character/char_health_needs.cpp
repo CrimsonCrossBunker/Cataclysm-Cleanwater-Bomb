@@ -118,6 +118,275 @@ bool ccb::domains::character::needs_food( const Character &char_self )
 
 
 
+namespace
+{
+
+void apply_asleep_needs_recovery( Character &char_self, effect &sleep, const needs_rates &rates,
+                                  int rate_multiplier )
+{
+    if( rates.recovery > 0.0f ) {
+        int recovered = roll_remainder( rates.recovery * rate_multiplier );
+        const bool melatonin_sleep = char_self.get_effect_dur( effect_melatonin_sleep ) > 0_turns &&
+                                     calendar::turn - sleep.get_start_time() < 30_minutes;
+        if( char_self.get_sleepiness() - recovered < 0 && !melatonin_sleep ) {
+            // Should be wake up, but that could prevent some retroactive regeneration
+            sleep.set_duration( 1_turns );
+            char_self.mod_sleepiness( -25 );
+        } else {
+            if( char_self.has_effect( effect_disrupted_sleep ) ) {
+                if( recovered > 0 ) {
+                    recovered = static_cast<int>( recovered * 0.5f );
+                }
+            }
+            // REDUCE SLEEPINESS
+            // A full night's sleep should always leave it at or close to 0, because even if
+            // you slept badly, you can't just immediately knock out for 8 more hours when you wake up.
+            float sleepiness_multiplier = 1.0f;
+            // rest_modifier is for sleep deprivation.
+            float rest_modifier = 1.0f;
+            const int comfort = ccb::domains::character::get_comfort_at( char_self,
+                                char_self.pos_bub() ).comfort;
+            if( comfort >= comfort_data::COMFORT_VERY_COMFORTABLE ) {
+                rest_modifier *= 3;
+                if( one_in( 8 ) ) {
+                    sleepiness_multiplier += 0.75f;
+                }
+            } else if( comfort >= comfort_data::COMFORT_COMFORTABLE ) {
+                rest_modifier *= 2.5;
+                if( one_in( 16 ) ) {
+                    sleepiness_multiplier += 0.75f;
+                }
+            } else if( comfort >= comfort_data::COMFORT_SLIGHTLY_COMFORTABLE ) {
+                rest_modifier *= 2;
+                if( one_in( 32 ) ) {
+                    sleepiness_multiplier += 0.75f;
+                }
+            }
+            const float comfort_bonus = comfort <= 10 ? comfort * 0.025f
+                                        : 0.25f + 0.125f * std::log1p( ( static_cast<float>( comfort ) - 10.0f ) / 5.0f );
+            sleepiness_multiplier += std::min( 1.0f, comfort_bonus );
+            if( comfort >= 5 ) {
+                const float deprivation_bonus = comfort <= 35 ? ( comfort - 5 ) * 0.025f
+                                                : 0.75f + 0.125f * std::log1p( ( static_cast<float>( comfort ) - 35.0f ) / 5.0f );
+                rest_modifier += std::min( 1.5f, deprivation_bonus );
+            }
+            int current_sleepiness = char_self.get_sleepiness();
+            if( current_sleepiness >= sleepiness_levels::TIRED ) {
+                if( current_sleepiness >= sleepiness_levels::EXHAUSTED ) {
+                    sleepiness_multiplier += 8.0f;
+                } else if( current_sleepiness >= sleepiness_levels::DEAD_TIRED ) {
+                    sleepiness_multiplier += 4.0f;
+                } else {
+                    sleepiness_multiplier += 1.0f;
+                }
+            }
+            int sleepiness_recovered = roll_remainder( recovered * sleepiness_multiplier );
+            char_self.mod_sleepiness( -sleepiness_recovered );
+
+            // REDUCE SLEEP DEPRIVATION
+            // Sleep deprivation represents our sleep hygiene. This is more heavily affected by sleep
+            // conditions, and we should not expect it to be nearly zero after a full night's sleep
+            // if we did not sleep well or we are not sleeping consistently.
+
+            if( char_self.has_flag( json_flag_STOP_SLEEP_DEPRIVATION ) ) {
+                rest_modifier *= 3.0f;
+            }
+            // Melatonin supplements also add a flat bonus to recovery speed.
+            if( char_self.has_effect( effect_melatonin ) ) {
+                rest_modifier += 1;
+            }
+
+            // If we're just tired, we'll get a decent boost to our sleep quality.
+            // The opposite is true for very tired characters.
+            if( char_self.get_sleepiness() < sleepiness_levels::DEAD_TIRED ) {
+                rest_modifier += 2;
+            } else if( char_self.get_sleepiness() >= sleepiness_levels::EXHAUSTED ) {
+                rest_modifier = ( rest_modifier > 2 ) ? rest_modifier - 2 : 1;
+            }
+
+            // Recovered is multiplied by 2 as well, since we spend 1/3 of the day sleeping
+            char_self.mod_sleep_deprivation( -roll_remainder( rest_modifier * ( recovered * 2 ) ) );
+        }
+    }
+    if( calendar::once_every( 10_minutes ) &&
+        ( char_self.has_trait( trait_WATERSLEEP ) || char_self.has_trait( trait_UNDINE_SLEEP_WATER ) ) ) {
+        char_self.mod_sleepiness( -3 ); // Fish sleep less in water
+    }
+}
+
+void check_overdose_and_starvation_extremes( Character &char_self )
+{
+    // Check if we've overdosed... in any deadly way.
+    if( char_self.get_stim() > 250 ) {
+        char_self.add_msg_player_or_npc( m_bad,
+                                         _( "You have a sudden heart attack!" ),
+                                         _( "<npcname> has a sudden heart attack!" ) );
+        get_event_bus().send<event_type::dies_from_drug_overdose>( char_self.getID(), efftype_id() );
+        char_self.set_part_hp_cur( body_part_torso, 0 );
+    } else if( char_self.get_stim() < -200 || char_self.get_painkiller() > 240 ) {
+        char_self.add_msg_player_or_npc( m_bad,
+                                         _( "Your breathing stops completely." ),
+                                         _( "<npcname>'s breathing stops completely." ) );
+        get_event_bus().send<event_type::dies_from_drug_overdose>( char_self.getID(), efftype_id() );
+        char_self.set_part_hp_cur( body_part_torso, 0 );
+    } else if( char_self.has_effect( effect_jetinjector ) &&
+               char_self.get_effect_dur( effect_jetinjector ) > 40_minutes ) {
+        if( !char_self.has_flag( json_flag_PAIN_IMMUNE ) ) {
+            char_self.add_msg_player_or_npc( m_bad,
+                                             _( "Your heart spasms painfully and stops." ),
+                                             _( "<npcname>'s heart spasms painfully and stops." ) );
+        } else {
+            char_self.add_msg_player_or_npc( _( "Your heart spasms and stops." ),
+                                             _( "<npcname>'s heart spasms and stops." ) );
+        }
+        get_event_bus().send<event_type::dies_from_drug_overdose>( char_self.getID(), effect_jetinjector );
+        char_self.set_part_hp_cur( body_part_torso, 0 );
+    } else if( char_self.get_effect_dur( effect_adrenaline ) > 50_minutes ) {
+        char_self.add_msg_player_or_npc( m_bad,
+                                         _( "Your heart spasms and stops." ),
+                                         _( "<npcname>'s heart spasms and stops." ) );
+        get_event_bus().send<event_type::dies_from_drug_overdose>( char_self.getID(), effect_adrenaline );
+        char_self.set_part_hp_cur( body_part_torso, 0 );
+    } else if( char_self.get_effect_int( effect_drunk ) > 4 ) {
+        char_self.add_msg_player_or_npc( m_bad,
+                                         _( "Your breathing slows down to a stop." ),
+                                         _( "<npcname>'s breathing slows down to a stop." ) );
+        get_event_bus().send<event_type::dies_from_drug_overdose>( char_self.getID(), effect_drunk );
+        char_self.set_part_hp_cur( body_part_torso, 0 );
+    }
+
+    // check if we've starved
+    if( ccb::domains::character::needs_food( char_self ) ) {
+        if( char_self.get_stored_kcal() <= 0 ) {
+            char_self.add_msg_if_player( m_bad, _( "You have starved to death." ) );
+            get_event_bus().send<event_type::dies_of_starvation>( char_self.getID() );
+            char_self.set_part_hp_cur( body_part_torso, 0 );
+        } else if( calendar::once_every( 12_hours ) ) {
+            std::string category;
+            if( char_self.metabolism().stomach.contains() <=
+                char_self.metabolism().stomach.capacity( char_self ) / 4 ) {
+                if( char_self.get_kcal_percent() < 0.1f ) {
+                    category = "starving";
+                } else if( char_self.get_kcal_percent() < 0.25f ) {
+                    category = "emaciated";
+                } else if( char_self.get_kcal_percent() < 0.5f ) {
+                    category = "malnutrition";
+                } else if( char_self.get_kcal_percent() < 0.8f ) {
+                    category = "low_cal";
+                }
+            } else {
+                if( char_self.get_kcal_percent() < 0.1f ) {
+                    category = "empty_starving";
+                } else if( char_self.get_kcal_percent() < 0.25f ) {
+                    category = "empty_emaciated";
+                } else if( char_self.get_kcal_percent() < 0.5f ) {
+                    category = "empty_malnutrition";
+                } else if( char_self.get_kcal_percent() < 0.8f ) {
+                    category = "empty_low_cal";
+                }
+            }
+            if( !category.empty() ) {
+                const translation message = SNIPPET.random_from_category( category ).value_or( translation() );
+                char_self.add_msg_if_player( m_warning, message );
+            }
+        }
+    }
+
+    // Check if we're dying of thirst
+    if( ccb::domains::character::needs_food( char_self ) && char_self.get_thirst() >= 600 &&
+        ( char_self.metabolism().stomach.get_water() == 0_ml ||
+          char_self.metabolism().guts.get_water() == 0_ml ) ) {
+        if( char_self.get_thirst() >= 1200 ) {
+            char_self.add_msg_if_player( m_bad, _( "You have died of dehydration." ) );
+            get_event_bus().send<event_type::dies_of_thirst>( char_self.getID() );
+            char_self.set_part_hp_cur( body_part_torso, 0 );
+        } else if( char_self.get_thirst() >= 1000 && calendar::once_every( 30_minutes ) ) {
+            char_self.add_msg_if_player( m_warning, _( "Even your eyes feel dry…" ) );
+        } else if( char_self.get_thirst() >= 800 && calendar::once_every( 30_minutes ) ) {
+            char_self.add_msg_if_player( m_warning, _( "You are THIRSTY!" ) );
+        } else if( calendar::once_every( 30_minutes ) ) {
+            char_self.add_msg_if_player( m_warning, _( "Your mouth feels so dry…" ) );
+        }
+    }
+}
+
+void check_sleep_deprivation_extremes( Character &char_self )
+{
+    // Sleep deprivation kicks in if lack of sleep is avoided with stimulants or otherwise for long periods of time
+    int sleep_deprivation = char_self.get_sleep_deprivation();
+    float sleep_deprivation_pct = sleep_deprivation / static_cast<float>( SLEEP_DEPRIVATION_MASSIVE );
+
+    if( sleep_deprivation < SLEEP_DEPRIVATION_HARMLESS || char_self.in_sleep_state() ||
+        !calendar::once_every( 60_minutes ) ) {
+        return;
+    }
+
+    if( sleep_deprivation < SLEEP_DEPRIVATION_MINOR ) {
+        char_self.add_msg_if_player( m_warning,
+                                     _( "Your mind feels tired.  It's been a while since you've slept well." ) );
+        char_self.mod_sleepiness( 1 );
+    } else if( sleep_deprivation < SLEEP_DEPRIVATION_SERIOUS ) {
+        char_self.add_msg_if_player( m_bad,
+                                     _( "Your mind feels foggy from a lack of good sleep, and your eyes keep trying to close against your will." ) );
+        char_self.mod_sleepiness( 5 );
+
+        if( one_in( 10 ) ) {
+            char_self.mod_daily_health( -1, -10 );
+        }
+    } else if( sleep_deprivation < SLEEP_DEPRIVATION_MAJOR ) {
+        char_self.add_msg_if_player( m_bad,
+                                     _( "Your mind feels weary, and you dread every wakeful minute that passes.  You crave sleep, and feel like you're about to collapse." ) );
+        char_self.mod_sleepiness( 10 );
+
+        if( one_in( 5 ) ) {
+            char_self.mod_daily_health( -2, -10 );
+        }
+    } else if( sleep_deprivation < SLEEP_DEPRIVATION_MASSIVE ) {
+        char_self.add_msg_if_player( m_bad,
+                                     _( "You haven't slept decently for so long that your whole body is screaming for mercy.  It's a miracle that you're still awake, but it feels more like a curse now." ) );
+        char_self.mod_sleepiness( 40 );
+
+        char_self.mod_daily_health( -5, -10 );
+    }
+    // else you pass out for 20 hours, guaranteed
+
+    // Microsleeps are slightly worse if you're sleep deprived, but not by much. (chance: 1 in (75 + get_int()) at lethal sleep deprivation)
+    // Note: these can coexist with sleepiness-related microsleeps
+    /** @EFFECT_INT slightly decreases occurrence of short naps when sleep deprived */
+    if( one_in( static_cast<int>( sleep_deprivation_pct * 75 ) + char_self.get_int() ) &&
+        !char_self.has_flag( json_flag_CANNOT_SLEEP ) ) {
+        char_self.fall_asleep( 30_seconds );
+    }
+
+    // Stimulants can be used to stay awake a while longer, but after a while you'll just collapse.
+    bool can_pass_out = ( ( char_self.get_stim() < 30 && sleep_deprivation >= SLEEP_DEPRIVATION_MINOR ) ||
+                          sleep_deprivation >= SLEEP_DEPRIVATION_MAJOR ) &&
+                        !char_self.has_flag( json_flag_CANNOT_SLEEP );
+
+    if( can_pass_out && calendar::once_every( 10_minutes ) ) {
+        /** @EFFECT_PER slightly increases resilience against passing out from sleep deprivation */
+        if( one_in( static_cast<int>( ( 1 - sleep_deprivation_pct ) * 100 ) + char_self.get_per() ) ||
+            sleep_deprivation >= SLEEP_DEPRIVATION_MASSIVE ) {
+            char_self.add_msg_player_or_npc( m_bad,
+                                             _( "Your body collapses due to sleep deprivation, your neglected fatigue rushing back all at once, and you pass out on the spot." ),
+                                             _( "<npcname> collapses to the ground from exhaustion." ) );
+            if( char_self.get_sleepiness() < sleepiness_levels::EXHAUSTED ) {
+                char_self.set_sleepiness( sleepiness_levels::EXHAUSTED );
+            }
+
+            if( sleep_deprivation >= SLEEP_DEPRIVATION_MAJOR ) {
+                char_self.fall_asleep( 20_hours );
+            } else if( sleep_deprivation >= SLEEP_DEPRIVATION_SERIOUS ) {
+                char_self.fall_asleep( 16_hours );
+            } else {
+                char_self.fall_asleep( 12_hours );
+            }
+        }
+    }
+}
+
+} // namespace
+
 void ccb::domains::character::update_needs( Character &char_self,  int rate_multiplier )
 {
     // Stasis NPCs don't accumulate any needs.
@@ -168,101 +437,14 @@ void ccb::domains::character::update_needs( Character &char_self,  int rate_mult
             }
         }
     } else if( asleep ) {
-        if( rates.recovery > 0.0f ) {
-            int recovered = roll_remainder( rates.recovery * rate_multiplier );
-            const bool melatonin_sleep = char_self.get_effect_dur( effect_melatonin_sleep ) > 0_turns &&
-                                         calendar::turn - sleep.get_start_time() < 30_minutes;
-            if( char_self.get_sleepiness() - recovered < 0 && !melatonin_sleep ) {
-                // Should be wake up, but that could prevent some retroactive regeneration
-                sleep.set_duration( 1_turns );
-                char_self.mod_sleepiness( -25 );
-            } else {
-                if( char_self.has_effect( effect_disrupted_sleep ) ) {
-                    if( recovered > 0 ) {
-                        recovered = static_cast<int>( recovered * 0.5f );
-                    }
-                }
-                // REDUCE SLEEPINESS
-                // A full night's sleep should always leave it at or close to 0, because even if
-                // you slept badly, you can't just immediately knock out for 8 more hours when you wake up.
-                float sleepiness_multiplier = 1.0f;
-                // rest_modifier is for sleep deprivation.
-                float rest_modifier = 1.0f;
-                const int comfort = ccb::domains::character::get_comfort_at( char_self,  char_self.pos_bub() ).comfort;
-                if( comfort >= comfort_data::COMFORT_VERY_COMFORTABLE ) {
-                    rest_modifier *= 3;
-                    if( one_in( 8 ) ) {
-                        sleepiness_multiplier += 0.75f;
-                    }
-                } else if( comfort >= comfort_data::COMFORT_COMFORTABLE ) {
-                    rest_modifier *= 2.5;
-                    if( one_in( 16 ) ) {
-                        sleepiness_multiplier += 0.75f;
-                    }
-                } else if( comfort >= comfort_data::COMFORT_SLIGHTLY_COMFORTABLE ) {
-                    rest_modifier *= 2;
-                    if( one_in( 32 ) ) {
-                        sleepiness_multiplier += 0.75f;
-                    }
-                }
-                const float comfort_bonus = comfort <= 10 ? comfort * 0.025f
-                                            : 0.25f + 0.125f * std::log1p( ( static_cast<float>( comfort ) - 10.0f ) / 5.0f );
-                sleepiness_multiplier += std::min( 1.0f, comfort_bonus );
-                if( comfort >= 5 ) {
-                    const float deprivation_bonus = comfort <= 35 ? ( comfort - 5 ) * 0.025f
-                                                    : 0.75f + 0.125f * std::log1p( ( static_cast<float>( comfort ) - 35.0f ) / 5.0f );
-                    rest_modifier += std::min( 1.5f, deprivation_bonus );
-                }
-                int current_sleepiness = char_self.get_sleepiness();
-                if( current_sleepiness >= sleepiness_levels::TIRED ) {
-                    if( current_sleepiness >= sleepiness_levels::EXHAUSTED ) {
-                        sleepiness_multiplier += 8.0f;
-                    } else if( current_sleepiness >= sleepiness_levels::DEAD_TIRED ) {
-                        sleepiness_multiplier += 4.0f;
-                    } else {
-                        sleepiness_multiplier += 1.0f;
-                    }
-                }
-                int sleepiness_recovered = roll_remainder( recovered * sleepiness_multiplier );
-                char_self.mod_sleepiness( -sleepiness_recovered );
-
-                // REDUCE SLEEP DEPRIVATION
-                // Sleep deprivation represents our sleep hygiene. This is more heavily affected by sleep
-                // conditions, and we should not expect it to be nearly zero after a full night's sleep
-                // if we did not sleep well or we are not sleeping consistently.
-
-                if( char_self.has_flag( json_flag_STOP_SLEEP_DEPRIVATION ) ) {
-                    rest_modifier *= 3.0f;
-                }
-                // Melatonin supplements also add a flat bonus to recovery speed.
-                if( char_self.has_effect( effect_melatonin ) ) {
-                    rest_modifier += 1;
-                }
-
-                // If we're just tired, we'll get a decent boost to our sleep quality.
-                // The opposite is true for very tired characters.
-                if( char_self.get_sleepiness() < sleepiness_levels::DEAD_TIRED ) {
-                    rest_modifier += 2;
-                } else if( char_self.get_sleepiness() >= sleepiness_levels::EXHAUSTED ) {
-                    rest_modifier = ( rest_modifier > 2 ) ? rest_modifier - 2 : 1;
-                }
-
-                // Recovered is multiplied by 2 as well, since we spend 1/3 of the day sleeping
-                char_self.mod_sleep_deprivation( -roll_remainder( rest_modifier * ( recovered * 2 ) ) );
-
-            }
-        }
-        if( calendar::once_every( 10_minutes ) &&
-            ( char_self.has_trait( trait_WATERSLEEP ) || char_self.has_trait( trait_UNDINE_SLEEP_WATER ) ) ) {
-            char_self.mod_sleepiness( -3 ); // Fish sleep less in water
-        }
+        apply_asleep_needs_recovery( char_self, sleep, rates, rate_multiplier );
     }
 
-    if( char_self.capabilities().requires_prompts && wasnt_sleepinessd && char_self.get_sleepiness() > sleepiness_levels::DEAD_TIRED &&
-        !lying ) {
+    if( char_self.capabilities().requires_prompts && wasnt_sleepinessd &&
+        char_self.get_sleepiness() > sleepiness_levels::DEAD_TIRED && !lying ) {
         if( !char_self.mind().activity ) {
             char_self.add_msg_if_player( m_warning, _( "You're feeling tired.  %s to lie down for sleep." ),
-                               press_x( ACTION_SLEEP ) );
+                                         press_x( ACTION_SLEEP ) );
         } else {
             g->cancel_activity_query( _( "You're feeling tired." ) );
         }
@@ -278,23 +460,28 @@ void ccb::domains::character::update_needs( Character &char_self,  int rate_mult
     }
 
     if( ccb::domains::character::get_bp_effect_mod( char_self ) > 0 ) {
-        ccb::domains::character::modify_bp_effect_mod( char_self,  -std::min( ccb::domains::character::get_bp_effect_mod( char_self ), rate_multiplier ) );
+        ccb::domains::character::modify_bp_effect_mod( char_self,
+                -std::min( ccb::domains::character::get_bp_effect_mod( char_self ), rate_multiplier ) );
     } else if( ccb::domains::character::get_bp_effect_mod( char_self ) < 0 ) {
-        ccb::domains::character::modify_bp_effect_mod( char_self,  std::min( -ccb::domains::character::get_bp_effect_mod( char_self ), rate_multiplier ) );
+        ccb::domains::character::modify_bp_effect_mod( char_self,
+                std::min( -ccb::domains::character::get_bp_effect_mod( char_self ), rate_multiplier ) );
     }
 
     if( ccb::domains::character::get_heartrate_effect_mod( char_self ) > 0 ) {
-        ccb::domains::character::modify_heartrate_effect_mod( char_self,  -std::min( ccb::domains::character::get_heartrate_effect_mod( char_self ), rate_multiplier ) );
+        ccb::domains::character::modify_heartrate_effect_mod( char_self,
+                -std::min( ccb::domains::character::get_heartrate_effect_mod( char_self ), rate_multiplier ) );
     } else if( ccb::domains::character::get_heartrate_effect_mod( char_self ) < 0 ) {
-        ccb::domains::character::modify_heartrate_effect_mod( char_self,  std::min( -ccb::domains::character::get_heartrate_effect_mod( char_self ), rate_multiplier ) );
+        ccb::domains::character::modify_heartrate_effect_mod( char_self,
+                std::min( -ccb::domains::character::get_heartrate_effect_mod( char_self ), rate_multiplier ) );
     }
 
     if( ccb::domains::character::get_respiration_effect_mod( char_self ) > 0 ) {
-        ccb::domains::character::modify_respiration_effect_mod( char_self,  -std::min( ccb::domains::character::get_respiration_effect_mod( char_self ), rate_multiplier ) );
+        ccb::domains::character::modify_respiration_effect_mod( char_self,
+                -std::min( ccb::domains::character::get_respiration_effect_mod( char_self ), rate_multiplier ) );
     } else if( ccb::domains::character::get_respiration_effect_mod( char_self ) < 0 ) {
-        ccb::domains::character::modify_respiration_effect_mod( char_self,  std::min( -ccb::domains::character::get_respiration_effect_mod( char_self ), rate_multiplier ) );
+        ccb::domains::character::modify_respiration_effect_mod( char_self,
+                std::min( -ccb::domains::character::get_respiration_effect_mod( char_self ), rate_multiplier ) );
     }
-
 }
 
 needs_rates ccb::domains::character::calc_needs_rates( const Character &char_self )
@@ -379,98 +566,7 @@ void ccb::domains::character::calc_sleep_recovery_rate( const Character &char_se
 
 void ccb::domains::character::check_needs_extremes( Character &char_self )
 {
-    // Check if we've overdosed... in any deadly way.
-    if( char_self.get_stim() > 250 ) {
-        char_self.add_msg_player_or_npc( m_bad,
-                               _( "You have a sudden heart attack!" ),
-                               _( "<npcname> has a sudden heart attack!" ) );
-        get_event_bus().send<event_type::dies_from_drug_overdose>( char_self.getID(), efftype_id() );
-        char_self.set_part_hp_cur( body_part_torso, 0 );
-    } else if( char_self.get_stim() < -200 || char_self.get_painkiller() > 240 ) {
-        char_self.add_msg_player_or_npc( m_bad,
-                               _( "Your breathing stops completely." ),
-                               _( "<npcname>'s breathing stops completely." ) );
-        get_event_bus().send<event_type::dies_from_drug_overdose>( char_self.getID(), efftype_id() );
-        char_self.set_part_hp_cur( body_part_torso, 0 );
-    } else if( char_self.has_effect( effect_jetinjector ) && char_self.get_effect_dur( effect_jetinjector ) > 40_minutes ) {
-        if( !char_self.has_flag( json_flag_PAIN_IMMUNE ) ) {
-            char_self.add_msg_player_or_npc( m_bad,
-                                   _( "Your heart spasms painfully and stops." ),
-                                   _( "<npcname>'s heart spasms painfully and stops." ) );
-        } else {
-            char_self.add_msg_player_or_npc( _( "Your heart spasms and stops." ),
-                                   _( "<npcname>'s heart spasms and stops." ) );
-        }
-        get_event_bus().send<event_type::dies_from_drug_overdose>( char_self.getID(), effect_jetinjector );
-        char_self.set_part_hp_cur( body_part_torso, 0 );
-    } else if( char_self.get_effect_dur( effect_adrenaline ) > 50_minutes ) {
-        char_self.add_msg_player_or_npc( m_bad,
-                               _( "Your heart spasms and stops." ),
-                               _( "<npcname>'s heart spasms and stops." ) );
-        get_event_bus().send<event_type::dies_from_drug_overdose>( char_self.getID(), effect_adrenaline );
-        char_self.set_part_hp_cur( body_part_torso, 0 );
-    } else if( char_self.get_effect_int( effect_drunk ) > 4 ) {
-        char_self.add_msg_player_or_npc( m_bad,
-                               _( "Your breathing slows down to a stop." ),
-                               _( "<npcname>'s breathing slows down to a stop." ) );
-        get_event_bus().send<event_type::dies_from_drug_overdose>( char_self.getID(), effect_drunk );
-        char_self.set_part_hp_cur( body_part_torso, 0 );
-    }
-
-    // check if we've starved
-    if( ccb::domains::character::needs_food( char_self ) ) {
-        if( char_self.get_stored_kcal() <= 0 ) {
-            char_self.add_msg_if_player( m_bad, _( "You have starved to death." ) );
-            get_event_bus().send<event_type::dies_of_starvation>( char_self.getID() );
-            char_self.set_part_hp_cur( body_part_torso, 0 );
-        } else {
-            if( calendar::once_every( 12_hours ) ) {
-                std::string category;
-                if( char_self.metabolism().stomach.contains() <= char_self.metabolism().stomach.capacity( char_self ) / 4 ) {
-                    if( char_self.get_kcal_percent() < 0.1f ) {
-                        category = "starving";
-                    } else if( char_self.get_kcal_percent() < 0.25f ) {
-                        category = "emaciated";
-                    } else if( char_self.get_kcal_percent() < 0.5f ) {
-                        category = "malnutrition";
-                    } else if( char_self.get_kcal_percent() < 0.8f ) {
-                        category = "low_cal";
-                    }
-                } else {
-                    if( char_self.get_kcal_percent() < 0.1f ) {
-                        category = "empty_starving";
-                    } else if( char_self.get_kcal_percent() < 0.25f ) {
-                        category = "empty_emaciated";
-                    } else if( char_self.get_kcal_percent() < 0.5f ) {
-                        category = "empty_malnutrition";
-                    } else if( char_self.get_kcal_percent() < 0.8f ) {
-                        category = "empty_low_cal";
-                    }
-                }
-                if( !category.empty() ) {
-                    const translation message = SNIPPET.random_from_category( category ).value_or( translation() );
-                    char_self.add_msg_if_player( m_warning, message );
-                }
-
-            }
-        }
-    }
-
-    // Check if we're dying of thirst
-    if( ccb::domains::character::needs_food( char_self ) && char_self.get_thirst() >= 600 && ( char_self.metabolism().stomach.get_water() == 0_ml ||
-            char_self.metabolism().guts.get_water() == 0_ml ) ) {
-        if( char_self.get_thirst() >= 1200 ) {
-            char_self.add_msg_if_player( m_bad, _( "You have died of dehydration." ) );
-            get_event_bus().send<event_type::dies_of_thirst>( char_self.getID() );
-            char_self.set_part_hp_cur( body_part_torso, 0 );
-        } else if( char_self.get_thirst() >= 1000 && calendar::once_every( 30_minutes ) ) {
-            char_self.add_msg_if_player( m_warning, _( "Even your eyes feel dry…" ) );
-        } else if( char_self.get_thirst() >= 800 && calendar::once_every( 30_minutes ) ) {
-            char_self.add_msg_if_player( m_warning, _( "You are THIRSTY!" ) );
-        } else if( calendar::once_every( 30_minutes ) ) {
-            char_self.add_msg_if_player( m_warning, _( "Your mouth feels so dry…" ) );
-        }
-    }
+    check_overdose_and_starvation_extremes( char_self );
 
     // Check if we're falling asleep, unless we're sleeping
     if( char_self.get_sleepiness() >= sleepiness_levels::EXHAUSTED + 25 && !char_self.in_sleep_state() ) {
@@ -516,76 +612,7 @@ void ccb::domains::character::check_needs_extremes( Character &char_self )
         }
     }
 
-    // Sleep deprivation kicks in if lack of sleep is avoided with stimulants or otherwise for long periods of time
-    int sleep_deprivation = char_self.get_sleep_deprivation();
-    float sleep_deprivation_pct = sleep_deprivation / static_cast<float>( SLEEP_DEPRIVATION_MASSIVE );
-
-    if( sleep_deprivation >= SLEEP_DEPRIVATION_HARMLESS && !char_self.in_sleep_state() ) {
-        if( calendar::once_every( 60_minutes ) ) {
-            if( sleep_deprivation < SLEEP_DEPRIVATION_MINOR ) {
-                char_self.add_msg_if_player( m_warning,
-                                   _( "Your mind feels tired.  It's been a while since you've slept well." ) );
-                char_self.mod_sleepiness( 1 );
-            } else if( sleep_deprivation < SLEEP_DEPRIVATION_SERIOUS ) {
-                char_self.add_msg_if_player( m_bad,
-                                   _( "Your mind feels foggy from a lack of good sleep, and your eyes keep trying to close against your will." ) );
-                char_self.mod_sleepiness( 5 );
-
-                if( one_in( 10 ) ) {
-                    char_self.mod_daily_health( -1, -10 );
-                }
-            } else if( sleep_deprivation < SLEEP_DEPRIVATION_MAJOR ) {
-                char_self.add_msg_if_player( m_bad,
-                                   _( "Your mind feels weary, and you dread every wakeful minute that passes.  You crave sleep, and feel like you're about to collapse." ) );
-                char_self.mod_sleepiness( 10 );
-
-                if( one_in( 5 ) ) {
-                    char_self.mod_daily_health( -2, -10 );
-                }
-            } else if( sleep_deprivation < SLEEP_DEPRIVATION_MASSIVE ) {
-                char_self.add_msg_if_player( m_bad,
-                                   _( "You haven't slept decently for so long that your whole body is screaming for mercy.  It's a miracle that you're still awake, but it feels more like a curse now." ) );
-                char_self.mod_sleepiness( 40 );
-
-                char_self.mod_daily_health( -5, -10 );
-            }
-            // else you pass out for 20 hours, guaranteed
-
-            // Microsleeps are slightly worse if you're sleep deprived, but not by much. (chance: 1 in (75 + get_int()) at lethal sleep deprivation)
-            // Note: these can coexist with sleepiness-related microsleeps
-            /** @EFFECT_INT slightly decreases occurrence of short naps when sleep deprived */
-            if( one_in( static_cast<int>( sleep_deprivation_pct * 75 ) + char_self.get_int() ) &&
-                !char_self.has_flag( json_flag_CANNOT_SLEEP ) ) {
-                char_self.fall_asleep( 30_seconds );
-            }
-
-            // Stimulants can be used to stay awake a while longer, but after a while you'll just collapse.
-            bool can_pass_out = ( ( char_self.get_stim() < 30 && sleep_deprivation >= SLEEP_DEPRIVATION_MINOR ) ||
-                                  sleep_deprivation >= SLEEP_DEPRIVATION_MAJOR ) && !char_self.has_flag( json_flag_CANNOT_SLEEP );
-
-            if( can_pass_out && calendar::once_every( 10_minutes ) ) {
-                /** @EFFECT_PER slightly increases resilience against passing out from sleep deprivation */
-                if( one_in( static_cast<int>( ( 1 - sleep_deprivation_pct ) * 100 ) + char_self.get_per() ) ||
-                    sleep_deprivation >= SLEEP_DEPRIVATION_MASSIVE ) {
-                    char_self.add_msg_player_or_npc( m_bad,
-                                           _( "Your body collapses due to sleep deprivation, your neglected fatigue rushing back all at once, and you pass out on the spot." )
-                                           , _( "<npcname> collapses to the ground from exhaustion." ) );
-                    if( char_self.get_sleepiness() < sleepiness_levels::EXHAUSTED ) {
-                        char_self.set_sleepiness( sleepiness_levels::EXHAUSTED );
-                    }
-
-                    if( sleep_deprivation >= SLEEP_DEPRIVATION_MAJOR ) {
-                        char_self.fall_asleep( 20_hours );
-                    } else if( sleep_deprivation >= SLEEP_DEPRIVATION_SERIOUS ) {
-                        char_self.fall_asleep( 16_hours );
-                    } else {
-                        char_self.fall_asleep( 12_hours );
-                    }
-                }
-            }
-
-        }
-    }
+    check_sleep_deprivation_extremes( char_self );
 }
 
 

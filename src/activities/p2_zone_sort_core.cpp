@@ -228,39 +228,14 @@ void zone_sort_activity_actor::stage_init( player_activity &, Character &you )
     stage = THINK;
 }
 
-bool zone_sort_activity_actor::stage_think( player_activity &act, Character &you )
+namespace
 {
-    const map &here = get_map();
-    const zone_query_context query = query_for( you );
 
-    num_processed = 0;
-    virtual_pickup_active = false;
-    picked_up_this_pass = false;
-    // Clear stale state from previous source. Fresh destinations are computed
-    // in stage_do when items are picked up from the new source.
-    dropoff_coords.clear();
-    release_picked_items( you );
-    distance_fee_charged.clear();
-    drag_worst_tile.reset();
-
-    // Clear unreachable_sources when position or grab state changed -
-    // both affect which tiles are reachable. force_clear_unreachable handles
-    // fresh construction and deserialization (default values could match state).
-    const object_type cur_grab_type = you.get_grab_type();
-    const tripoint_rel_ms cur_grab_point = you.body_state().grab_point;
-    if( force_clear_unreachable ||
-        you.pos_abs() != last_think_position ||
-        cur_grab_type != last_think_grab_type ||
-        cur_grab_point != last_think_grab_point ||
-        ccb::domains::character::grab_generation( you ) != last_think_grab_generation ) {
-        unreachable_sources.clear();
-        force_clear_unreachable = false;
-    }
-    last_think_position = you.pos_abs();
-    last_think_grab_type = cur_grab_type;
-    last_think_grab_point = cur_grab_point;
-    last_think_grab_generation = ccb::domains::character::grab_generation( you );
-
+std::vector<tripoint_abs_ms> sort_zone_sort_sources(
+    Character &you, const map &here,
+    const std::unordered_set<tripoint_abs_ms> &coord_set,
+    std::unordered_set<tripoint_abs_ms> &unreachable_sources )
+{
     // Sort sources by A* route distance. Pre-sort by Chebyshev (lower bound),
     // compute A* lazily, stop when chebyshev > best_route + 1.
     // Tiles past the cutoff are appended in Chebyshev order as fallback.
@@ -344,6 +319,46 @@ bool zone_sort_activity_actor::stage_think( player_activity &act, Character &you
     for( const tripoint_abs_ms &p : oob_tiles ) {
         src_sorted.emplace_back( p );
     }
+    return src_sorted;
+}
+
+} // namespace
+
+bool zone_sort_activity_actor::stage_think( player_activity &act, Character &you )
+{
+    const map &here = get_map();
+    const zone_query_context query = query_for( you );
+
+    num_processed = 0;
+    virtual_pickup_active = false;
+    picked_up_this_pass = false;
+    // Clear stale state from previous source. Fresh destinations are computed
+    // in stage_do when items are picked up from the new source.
+    dropoff_coords.clear();
+    release_picked_items( you );
+    distance_fee_charged.clear();
+    drag_worst_tile.reset();
+
+    // Clear unreachable_sources when position or grab state changed -
+    // both affect which tiles are reachable. force_clear_unreachable handles
+    // fresh construction and deserialization (default values could match state).
+    const object_type cur_grab_type = you.get_grab_type();
+    const tripoint_rel_ms cur_grab_point = you.body_state().grab_point;
+    if( force_clear_unreachable ||
+        you.pos_abs() != last_think_position ||
+        cur_grab_type != last_think_grab_type ||
+        cur_grab_point != last_think_grab_point ||
+        ccb::domains::character::grab_generation( you ) != last_think_grab_generation ) {
+        unreachable_sources.clear();
+        force_clear_unreachable = false;
+    }
+    last_think_position = you.pos_abs();
+    last_think_grab_type = cur_grab_type;
+    last_think_grab_point = cur_grab_point;
+    last_think_grab_generation = ccb::domains::character::grab_generation( you );
+
+    const std::vector<tripoint_abs_ms> src_sorted =
+        sort_zone_sort_sources( you, here, coord_set, unreachable_sources );
 
     // iterate over zone positions and look for items to move
     for( const tripoint_abs_ms &src : src_sorted ) {
@@ -370,7 +385,7 @@ bool zone_sort_activity_actor::stage_think( player_activity &act, Character &you
         }
 
         zone_sorting::unload_sort_options zone_unload_options = zone_sorting::set_unload_options( you, src,
-            true, &query );
+                true, &query );
 
         const zone_sorting::zone_items items = zone_sorting::populate_items( src_bub );
 
@@ -378,7 +393,7 @@ bool zone_sort_activity_actor::stage_think( player_activity &act, Character &you
         bool pickup_failure;
         bool spillable_skipped = false;
         bool has_items_to_work_on = zone_sorting::has_items_to_sort( you, src, zone_unload_options,
-            other_activity_items, items, &pickup_failure, &spillable_skipped, &query );
+                                    other_activity_items, items, &pickup_failure, &spillable_skipped, &query );
 
         if( pickup_failure && !pickup_failure_reported ) {
             pickup_failure_reported = true;

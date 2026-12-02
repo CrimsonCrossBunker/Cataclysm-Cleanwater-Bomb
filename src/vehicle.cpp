@@ -194,34 +194,159 @@ safe_reference<vehicle> vehicle::get_safe_reference()
     return anchor.reference_to( this );
 }
 
-void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status init_veh_status,
-                          const bool force_status/* = false*/ )
+namespace
 {
-    // vehicle parts excluding engines in non-owned vehicles are by default turned off
-    for( vehicle_part &pt : parts ) {
-        pt.enabled = !has_owner() && pt.is_engine();
-    }
 
-    bool destroySeats = false;
-    bool destroyControls = false;
-    bool destroyTank = false;
-    bool destroyEngine = false;
-    bool destroyTires = false;
+struct vehicle_init_flags {
+    bool destroy_seats = false;
+    bool destroy_controls = false;
+    bool destroy_tank = false;
+    bool destroy_engine = false;
+    bool destroy_tires = false;
     bool blood_covered = false;
     bool blood_inside = false;
     bool has_no_key = false;
-    bool destroyAlarm = false;
+    bool destroy_alarm = false;
+};
 
-    // More realistically it should be -5 days old
-    last_update = calendar::turn_zero;
-
-    if( get_option<bool>( "OVERRIDE_VEHICLE_INIT_STATE" ) ) {
-        if( !force_status ) {
-            init_veh_status = static_cast<veh_spawn_status>( get_option<int>( "VEHICLE_STATUS_AT_SPAWN" ) );
-        }
-        init_veh_fuel = get_option<int>( "VEHICLE_FUEL_AT_SPAWN" );
+void roll_non_mint_vehicle_variety( vehicle &veh, int init_veh_fuel, vehicle_init_flags &flags )
+{
+    //Leave engine running in some vehicles, if the engine has not been destroyed
+    //chance decays from 1 in 4 vehicles on day 0 to 1 in (day + 4) in the future.
+    int current_day = std::max( to_days<int>( calendar::turn - calendar::turn_zero ), 0 );
+    if( init_veh_fuel != 0 && !veh.engines.empty() &&
+        one_in( current_day + 4 ) && !flags.destroy_engine && !flags.has_no_key &&
+        ccb::domains::vehicles::fuel::has_engine_type_not( veh, fuel_type_muscle, true ) ) {
+        veh.engine_on = true;
     }
 
+    bool light_head  = one_in( 20 );
+    bool light_whead  = one_in( 20 ); // wide-angle headlight
+    bool light_dome  = one_in( 16 );
+    bool light_aisle = one_in( 8 );
+    bool light_hoverh = one_in( 4 ); // half circle overhead light
+    bool light_overh = one_in( 4 );
+    bool light_atom  = one_in( 2 );
+    for( vehicle_part &vp : veh.parts ) {
+        const vpart_info vpi = vp.info();
+        if( vpi.has_flag( VPFLAG_CONE_LIGHT ) ) {
+            vp.enabled = light_head;
+        } else if( vpi.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ) {
+            vp.enabled = light_whead;
+        } else if( vpi.has_flag( VPFLAG_DOME_LIGHT ) ) {
+            vp.enabled = light_dome;
+        } else if( vpi.has_flag( VPFLAG_AISLE_LIGHT ) ) {
+            vp.enabled = light_aisle;
+        } else if( vpi.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
+            vp.enabled = light_hoverh;
+        } else if( vpi.has_flag( VPFLAG_CIRCLE_LIGHT ) ) {
+            vp.enabled = light_overh;
+        } else if( vpi.has_flag( VPFLAG_ATOMIC_LIGHT ) ) {
+            vp.enabled = light_atom;
+        }
+    }
+
+    if( one_in( 10 ) ) {
+        flags.blood_covered = true;
+    }
+    if( one_in( 8 ) ) {
+        flags.blood_inside = true;
+    }
+
+    for( const vpart_reference &vp : veh.get_parts_including_carried( "FRIDGE" ) ) {
+        vp.part().enabled = true;
+    }
+    for( const vpart_reference &vp : veh.get_parts_including_carried( "FREEZER" ) ) {
+        vp.part().enabled = true;
+    }
+    for( const vpart_reference &vp : veh.get_parts_including_carried( "WATER_PURIFIER" ) ) {
+        vp.part().enabled = true;
+    }
+}
+
+void apply_part_initial_damage( vehicle &veh, const vpart_reference &vp, vehicle_part &pt,
+                                veh_spawn_status init_veh_status, const vehicle_init_flags &flags,
+                                std::optional<point_rel_ms> &blood_inside_pos )
+{
+    //a bit of initial damage :)
+    //clamp 4d8 to the range of [8,20]. 8=broken, 20=undamaged.
+    int broken = 8;
+    int unhurt = 20;
+    int roll = dice( 4, 8 );
+    if( roll < unhurt ) {
+        if( roll <= broken ) {
+            veh.set_hp( pt, 0, false );
+            pt.ammo_unset(); //empty broken batteries and fuel tanks
+        } else {
+            veh.set_hp( pt, ( roll - broken ) / static_cast<double>( unhurt - broken ) * vp.info().durability,
+                        false );
+        }
+    } else {
+        veh.set_hp( pt, vp.info().durability, false );
+    }
+
+    if( vp.has_feature( VPFLAG_ENGINE ) ) {
+        // If possible set an engine fault rather than destroying the engine outright
+        if( flags.destroy_engine && pt.faults_potential().empty() ) {
+            veh.set_hp( pt, 0, false );
+        } else if( flags.destroy_engine ) {
+            do {
+                ccb::domains::items::set_random_fault_of_type( pt.base, "engine_maintenance" );
+            } while( one_in( 3 ) );
+        }
+
+    } else if( ( flags.destroy_seats && ( vp.has_feature( "SEAT" ) || vp.has_feature( "SEATBELT" ) ) ) ||
+               ( flags.destroy_controls && ( vp.has_feature( "CONTROLS" ) || vp.has_feature( "SECURITY" ) ) ) ||
+               ( flags.destroy_alarm && vp.has_feature( "SECURITY" ) ) ) {
+        veh.set_hp( pt, 0, false );
+    }
+
+    // Fuel tanks should be emptied as well
+    if( flags.destroy_tank && pt.is_fuel_store() ) {
+        veh.set_hp( pt, 0, false );
+        pt.ammo_unset();
+    }
+
+    //Solar panels have 25% of being destroyed
+    if( vp.has_feature( "SOLAR_PANEL" ) && one_in( 4 ) &&
+        init_veh_status != veh_spawn_status::PRISTINE ) {
+        veh.set_hp( pt, 0, false );
+    }
+
+    /* Bloodsplatter the front-end parts. Assume anything with x > 0 is
+    * the "front" of the vehicle (since the driver's seat is at (0, 0).
+    * We'll be generous with the blood, since some may disappear before
+    * the player gets a chance to see the vehicle. */
+    if( flags.blood_covered && vp.mount_pos().x() > 0 ) {
+        if( one_in( 3 ) ) {
+            //Loads of blood. (200 = completely red vehicle part)
+            pt.blood = rng( 200, 600 );
+        } else {
+            //Some blood
+            pt.blood = rng( 50, 200 );
+        }
+    }
+
+    if( flags.blood_inside ) {
+        // blood is splattered around (blood_inside_pos),
+        // coordinates relative to mount point; the center is always a seat
+        if( blood_inside_pos ) {
+            const int distSq = std::pow( blood_inside_pos->x() - vp.mount_pos().x(), 2 ) +
+                               std::pow( blood_inside_pos->y() - vp.mount_pos().y(), 2 );
+            if( distSq <= 1 ) {
+                pt.blood = rng( 200, 400 ) - distSq * 100;
+            }
+        } else if( vp.has_feature( "SEAT" ) ) {
+            // Set the center of the bloody mess inside
+            blood_inside_pos.emplace( vp.mount_pos() );
+        }
+    }
+}
+
+void init_vehicle_parts_state( vehicle &veh, map &placed_on, int init_veh_fuel,
+                               veh_spawn_status init_veh_status, veh_spawn_status veh_status,
+                               const vehicle_init_flags &flags )
+{
     std::map<itype_id, double> fuels; // lets tanks of same fuel type have even contents
     const auto rng_fuel_amount = [&fuels, init_veh_fuel]( vehicle_part & vp,
     const itype_id & fuel ) {
@@ -243,112 +368,8 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
         }
     };
 
-    veh_spawn_status veh_status = veh_spawn_status::DEFAULT_LIGHT_DMG;
-    if( init_veh_status == veh_spawn_status::UNDAMAGED ) {
-        veh_status = veh_spawn_status::UNDAMAGED;
-    }
-    if( init_veh_status == veh_spawn_status::DISABLED ) {
-        veh_status = veh_spawn_status::DISABLED;
-
-        const int rand = rng( 1, 5 );
-        switch( rand ) {
-            case 1:
-                destroySeats = true;
-                break;
-            case 2:
-                destroyControls = true;
-                break;
-            case 3:
-                destroyTank = true;
-                break;
-            case 4:
-                destroyEngine = true;
-                break;
-            case 5:
-                destroyTires = true;
-                break;
-        }
-    }
-
-    if( one_in( 3 ) ) {
-        //33% chance for a locked vehicle
-        has_no_key = true;
-    }
-
-    if( !one_in( 3 ) ) {
-        //most cars should have a destroyed alarm
-        destroyAlarm = true;
-    }
-    // Make engine faults more likely
-    destroyEngine = destroyEngine || one_in( 3 );
-
-    if( init_veh_status == veh_spawn_status::PRISTINE ) {
-        veh_status = veh_spawn_status::UNDAMAGED;
-        has_no_key = false;
-        destroyAlarm = false;
-        destroyEngine = false;
-    }
-
-    //Provide some variety to non-mint vehicles
-    if( veh_status != veh_spawn_status::UNDAMAGED ) {
-        //Leave engine running in some vehicles, if the engine has not been destroyed
-        //chance decays from 1 in 4 vehicles on day 0 to 1 in (day + 4) in the future.
-        int current_day = std::max( to_days<int>( calendar::turn - calendar::turn_zero ), 0 );
-        if( init_veh_fuel != 0 && !engines.empty() &&
-            one_in( current_day + 4 ) && !destroyEngine && !has_no_key &&
-            ccb::domains::vehicles::fuel::has_engine_type_not( *this,  fuel_type_muscle, true ) ) {
-            engine_on = true;
-        }
-
-        bool light_head  = one_in( 20 );
-        bool light_whead  = one_in( 20 ); // wide-angle headlight
-        bool light_dome  = one_in( 16 );
-        bool light_aisle = one_in( 8 );
-        bool light_hoverh = one_in( 4 ); // half circle overhead light
-        bool light_overh = one_in( 4 );
-        bool light_atom  = one_in( 2 );
-        for( vehicle_part &vp : parts ) {
-            const vpart_info vpi = vp.info();
-            if( vpi.has_flag( VPFLAG_CONE_LIGHT ) ) {
-                vp.enabled = light_head;
-            } else if( vpi.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ) {
-                vp.enabled = light_whead;
-            } else if( vpi.has_flag( VPFLAG_DOME_LIGHT ) ) {
-                vp.enabled = light_dome;
-            } else if( vpi.has_flag( VPFLAG_AISLE_LIGHT ) ) {
-                vp.enabled = light_aisle;
-            } else if( vpi.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
-                vp.enabled = light_hoverh;
-            } else if( vpi.has_flag( VPFLAG_CIRCLE_LIGHT ) ) {
-                vp.enabled = light_overh;
-            } else if( vpi.has_flag( VPFLAG_ATOMIC_LIGHT ) ) {
-                vp.enabled = light_atom;
-            }
-        }
-
-        if( one_in( 10 ) ) {
-            blood_covered = true;
-        }
-
-        if( one_in( 8 ) ) {
-            blood_inside = true;
-        }
-
-        for( const vpart_reference &vp : get_parts_including_carried( "FRIDGE" ) ) {
-            vp.part().enabled = true;
-        }
-
-        for( const vpart_reference &vp : get_parts_including_carried( "FREEZER" ) ) {
-            vp.part().enabled = true;
-        }
-
-        for( const vpart_reference &vp : get_parts_including_carried( "WATER_PURIFIER" ) ) {
-            vp.part().enabled = true;
-        }
-    }
-
     std::optional<point_rel_ms> blood_inside_pos;
-    for( const vpart_reference &vp : get_all_parts() ) {
+    for( const vpart_reference &vp : veh.get_all_parts() ) {
         const size_t p = vp.part_index();
         vehicle_part &pt = vp.part();
 
@@ -367,7 +388,7 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
 
         if( vp.has_feature( "OPENABLE" ) ) { // doors are closed
             if( !pt.open && one_in( 4 ) ) {
-                ccb::domains::vehicles::interaction::open( *this,  placed_on, p );
+                ccb::domains::vehicles::interaction::open( veh, placed_on, p );
             }
         }
         if( vp.has_feature( "BOARDABLE" ) ) {   // no passengers
@@ -377,85 +398,13 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
         // initial vehicle damage
         if( veh_status == veh_spawn_status::UNDAMAGED ) {
             // Completely mint condition vehicle
-            set_hp( pt, vp.info().durability, false );
+            veh.set_hp( pt, vp.info().durability, false );
         } else {
-            //a bit of initial damage :)
-            //clamp 4d8 to the range of [8,20]. 8=broken, 20=undamaged.
-            int broken = 8;
-            int unhurt = 20;
-            int roll = dice( 4, 8 );
-            if( roll < unhurt ) {
-                if( roll <= broken ) {
-                    set_hp( pt, 0, false );
-                    pt.ammo_unset(); //empty broken batteries and fuel tanks
-                } else {
-                    set_hp( pt, ( roll - broken ) / static_cast<double>( unhurt - broken ) * vp.info().durability,
-                            false );
-                }
-            } else {
-                set_hp( pt, vp.info().durability, false );
-            }
-
-            if( vp.has_feature( VPFLAG_ENGINE ) ) {
-                // If possible set an engine fault rather than destroying the engine outright
-                if( destroyEngine && pt.faults_potential().empty() ) {
-                    set_hp( pt, 0, false );
-                } else if( destroyEngine ) {
-                    do {
-                        ccb::domains::items::set_random_fault_of_type( pt.base,  "engine_maintenance" );
-                    } while( one_in( 3 ) );
-                }
-
-            } else if( ( destroySeats && ( vp.has_feature( "SEAT" ) || vp.has_feature( "SEATBELT" ) ) ) ||
-                       ( destroyControls && ( vp.has_feature( "CONTROLS" ) || vp.has_feature( "SECURITY" ) ) ) ||
-                       ( destroyAlarm && vp.has_feature( "SECURITY" ) ) ) {
-                set_hp( pt, 0, false );
-            }
-
-            // Fuel tanks should be emptied as well
-            if( destroyTank && pt.is_fuel_store() ) {
-                set_hp( pt, 0, false );
-                pt.ammo_unset();
-            }
-
-            //Solar panels have 25% of being destroyed
-            if( vp.has_feature( "SOLAR_PANEL" ) && one_in( 4 ) &&
-                init_veh_status != veh_spawn_status::PRISTINE ) {
-                set_hp( pt, 0, false );
-            }
-
-            /* Bloodsplatter the front-end parts. Assume anything with x > 0 is
-            * the "front" of the vehicle (since the driver's seat is at (0, 0).
-            * We'll be generous with the blood, since some may disappear before
-            * the player gets a chance to see the vehicle. */
-            if( blood_covered && vp.mount_pos().x() > 0 ) {
-                if( one_in( 3 ) ) {
-                    //Loads of blood. (200 = completely red vehicle part)
-                    pt.blood = rng( 200, 600 );
-                } else {
-                    //Some blood
-                    pt.blood = rng( 50, 200 );
-                }
-            }
-
-            if( blood_inside ) {
-                // blood is splattered around (blood_inside_pos),
-                // coordinates relative to mount point; the center is always a seat
-                if( blood_inside_pos ) {
-                    const int distSq = std::pow( blood_inside_pos->x() - vp.mount_pos().x(), 2 ) +
-                                       std::pow( blood_inside_pos->y() - vp.mount_pos().y(), 2 );
-                    if( distSq <= 1 ) {
-                        pt.blood = rng( 200, 400 ) - distSq * 100;
-                    }
-                } else if( vp.has_feature( "SEAT" ) ) {
-                    // Set the center of the bloody mess inside
-                    blood_inside_pos.emplace( vp.mount_pos() );
-                }
-            }
+            apply_part_initial_damage( veh, vp, pt, init_veh_status, flags, blood_inside_pos );
         }
         //sets the vehicle to locked, if there is no key and an alarm part exists
-        if( vp.has_feature( "SECURITY" ) && has_no_key && pt.is_available() ) {
-            is_locked = true;
+        if( vp.has_feature( "SECURITY" ) && flags.has_no_key && pt.is_available() ) {
+            veh.is_locked = true;
 
             if( one_in( 2 ) ) {
                 // if vehicle has immobilizer 50% chance to add additional fault
@@ -463,10 +412,87 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
             }
         }
     }
+}
+
+} // namespace
+
+void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status init_veh_status,
+                          const bool force_status/* = false*/ )
+{
+    // vehicle parts excluding engines in non-owned vehicles are by default turned off
+    for( vehicle_part &pt : parts ) {
+        pt.enabled = !has_owner() && pt.is_engine();
+    }
+
+    vehicle_init_flags flags;
+
+    // More realistically it should be -5 days old
+    last_update = calendar::turn_zero;
+
+    if( get_option<bool>( "OVERRIDE_VEHICLE_INIT_STATE" ) ) {
+        if( !force_status ) {
+            init_veh_status = static_cast<veh_spawn_status>( get_option<int>( "VEHICLE_STATUS_AT_SPAWN" ) );
+        }
+        init_veh_fuel = get_option<int>( "VEHICLE_FUEL_AT_SPAWN" );
+    }
+
+    veh_spawn_status veh_status = veh_spawn_status::DEFAULT_LIGHT_DMG;
+    if( init_veh_status == veh_spawn_status::UNDAMAGED ) {
+        veh_status = veh_spawn_status::UNDAMAGED;
+    }
+    if( init_veh_status == veh_spawn_status::DISABLED ) {
+        veh_status = veh_spawn_status::DISABLED;
+
+        const int rand = rng( 1, 5 );
+        switch( rand ) {
+            case 1:
+                flags.destroy_seats = true;
+                break;
+            case 2:
+                flags.destroy_controls = true;
+                break;
+            case 3:
+                flags.destroy_tank = true;
+                break;
+            case 4:
+                flags.destroy_engine = true;
+                break;
+            case 5:
+                flags.destroy_tires = true;
+                break;
+        }
+    }
+
+    if( one_in( 3 ) ) {
+        //33% chance for a locked vehicle
+        flags.has_no_key = true;
+    }
+
+    if( !one_in( 3 ) ) {
+        //most cars should have a destroyed alarm
+        flags.destroy_alarm = true;
+    }
+    // Make engine faults more likely
+    flags.destroy_engine = flags.destroy_engine || one_in( 3 );
+
+    if( init_veh_status == veh_spawn_status::PRISTINE ) {
+        veh_status = veh_spawn_status::UNDAMAGED;
+        flags.has_no_key = false;
+        flags.destroy_alarm = false;
+        flags.destroy_engine = false;
+    }
+
+    //Provide some variety to non-mint vehicles
+    if( veh_status != veh_spawn_status::UNDAMAGED ) {
+        roll_non_mint_vehicle_variety( *this, init_veh_fuel, flags );
+    }
+
+    init_vehicle_parts_state( *this, placed_on, init_veh_fuel, init_veh_status, veh_status, flags );
+
     // destroy tires until the vehicle is not drivable
-    if( destroyTires && !wheelcache.empty() ) {
+    if( flags.destroy_tires && !wheelcache.empty() ) {
         int tries = 0;
-        while( ccb::domains::vehicles::kinematics::valid_wheel_config( *this,  placed_on ) && tries < 100 ) {
+        while( ccb::domains::vehicles::kinematics::valid_wheel_config( *this, placed_on ) && tries < 100 ) {
             // wheel config is still valid, destroy the tire.
             set_hp( parts[random_entry( wheelcache )], 0, false );
             tries++;
@@ -475,11 +501,11 @@ void vehicle::init_state( map &placed_on, int init_veh_fuel, veh_spawn_status in
 
     // Additional 50% chance for heavy damage to disabled vehicles
     if( veh_status == veh_spawn_status::DISABLED && one_in( 2 ) ) {
-        ccb::domains::vehicles::collision::damage_all_parts( *this,  0.5 );
+        ccb::domains::vehicles::collision::damage_all_parts( *this, 0.5 );
     }
 
     for( const int p : engines ) {
-        ccb::domains::vehicles::fuel::auto_select_fuel( *this,  placed_on, parts[p] );
+        ccb::domains::vehicles::fuel::auto_select_fuel( *this, placed_on, parts[p] );
     }
 
     refresh( );

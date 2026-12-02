@@ -446,6 +446,97 @@ bool game::load( const std::string &world )
     return true;
 }
 
+namespace
+{
+
+void finalize_loaded_world_entities( game &gm, map &here )
+{
+    get_auto_pickup().load_character(); // Load character auto pickup rules
+    get_auto_notes_settings().load( true ); // Load character auto notes settings
+    get_safemode().load_character(); // Load character safemode rules
+    zone_manager::get_manager().load_zones(); // Load character world zones
+    read_from_file_optional_json(
+        PATH_INFO::world_base_save_path() / "uistate.json",
+    []( const JsonValue & jsin ) {
+        uistate.deserialize( jsin.get_object() );
+    } );
+    gm.reload_npcs();
+    cata_mp::mp_cleanup_stale_npcs_after_load();
+    gm.validate_npc_followers();
+    gm.validate_mounted_npcs();
+    gm.validate_camps();
+    gm.validate_linked_vehicles();
+    gm.update_map( gm.sim_world().u );
+    for( item *&e : gm.sim_world().u.inv_dump() ) {
+        e->set_owner( gm.sim_world().u );
+    }
+    // legacy, needs to be here as we access the map.
+    if( !gm.sim_world().u.getID().is_valid() ) {
+        // player does not have a real id, so assign a new one,
+        ccb::domains::character::setID( gm.sim_world().u, gm.assign_npc_id() );
+        // The vehicle stores the IDs of the boarded players, so update it, too.
+        if( gm.sim_world().u.body_state().in_vehicle ) {
+            if( const std::optional<vpart_reference> vp = here.veh_at(
+                    gm.sim_world().u.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
+                vp->part().passenger_id = gm.sim_world().u.getID();
+            }
+        }
+    }
+
+    // Old saves acquire an identity once; the normal player
+    // save persists it alongside its current Character.
+    gm.sim_world().u.ensure_player_id();
+    gm.bind_local_player_control();
+}
+
+void finalize_loaded_world_caches( game &gm, map &here, event_bus &ev_bus )
+{
+    // populate calendar caches now, after active world is set, but before we do
+    // anything else, to ensure they pick up the correct value from the save's
+    // worldoptions
+    calendar::set_eternal_season( ::get_option<bool>( "ETERNAL_SEASON" ) );
+    calendar::set_season_length( ::get_option<int>( "SEASON_LENGTH" ) );
+
+    calendar::set_eternal_night(
+        ::get_option<std::string>( "ETERNAL_TIME_OF_DAY" ) == "night" );
+    calendar::set_eternal_day(
+        ::get_option<std::string>( "ETERNAL_TIME_OF_DAY" ) == "day" );
+
+    gm.sim_world().u.reset();
+    cata::lua_platform::on_world_ready( false, [&gm]() {
+        gm.sim_world().u.recalculate_enchantment_cache();
+        gm.sim_world().u.enchantment_cache->activate_passive( gm.sim_world().u );
+    } );
+    for( const cata::event &event : gm.stats().take_restored_avatar_events() ) {
+        cata::lua_platform::on_restored_avatar_event( event );
+    }
+    ev_bus.send<event_type::game_load>( getVersionString() );
+    gm.sim_world().time_of_last_load = std::chrono::steady_clock::now();
+    gm.sim_world().time_played_at_last_load = std::chrono::seconds( 0 );
+    std::optional<event_multiset::summaries_type::value_type> last_save =
+        gm.stats().get_events( event_type::game_save ).last();
+    if( last_save ) {
+        auto time_played_it = last_save->first.find( "total_time_played" );
+        if( time_played_it != last_save->first.end() &&
+            time_played_it->second.type() == cata_variant_type::chrono_seconds ) {
+            gm.sim_world().time_played_at_last_load =
+                time_played_it->second.get<std::chrono::seconds>();
+        }
+    }
+
+    ccb::domains::character::init_existing_character( gm.sim_world().u );
+    // recalculate light level for correctly resuming crafting and disassembly
+    ccb::domains::maps::build_map_cache( here, here.get_abs_sub().z() );
+
+    ccb::sim::session::set_zoom( uistate.tileset_zoom );
+    ccb::sim::session::set_overmap_zoom( uistate.overmap_tileset_zoom );
+    // Ensure tileset display is synced with loaded zoom level
+    ccb::sim::session::sync_tileset_zoom(
+        uistate.tileset_zoom, uistate.overmap_tileset_zoom );
+}
+
+} // namespace
+
 bool game::load( const save_t &name )
 {
     map &here = get_map();
@@ -489,7 +580,6 @@ bool game::load( const save_t &name )
             {
                 _( "Character save" ), [&]()
                 {
-
                     sim_world().u = avatar();
                     sim_world().u.set_save_id( name.decoded_name() );
 
@@ -538,7 +628,6 @@ bool game::load( const save_t &name )
             {
                 _( "Finalizing" ), [&]()
                 {
-
 #if defined(__ANDROID__)
                     const cata_path shortcuts_filename =
                     worldpath / ( name.base_path() + SAVE_EXTENSION_SHORTCUTS );
@@ -546,7 +635,6 @@ bool game::load( const save_t &name )
                         load_shortcuts( shortcuts_filename );
                     }
 #endif
-
                     // Now that the player's worn items are updated, their sight limits need to be
                     // recalculated. (This would be cleaner if u.worn were private.)
                     sim_world().weather.update_solar_location();
@@ -555,90 +643,10 @@ bool game::load( const save_t &name )
                     if( !sim_world().gamemode ) {
                         sim_world().gamemode = std::make_unique<special_game>();
                     }
-
                     sim_world().mostseen = 0; // ...and mostseen is 0, we haven't seen any monsters yet.
-
                     init_autosave();
-                    get_auto_pickup().load_character(); // Load character auto pickup rules
-                    get_auto_notes_settings().load( true ); // Load character auto notes settings
-                    get_safemode().load_character(); // Load character safemode rules
-                    zone_manager::get_manager().load_zones(); // Load character world zones
-                    read_from_file_optional_json(
-                        PATH_INFO::world_base_save_path() / "uistate.json",
-                    []( const JsonValue & jsin ) {
-                        uistate.deserialize( jsin.get_object() );
-                    } );
-                    reload_npcs();
-                    cata_mp::mp_cleanup_stale_npcs_after_load();
-                    validate_npc_followers();
-                    validate_mounted_npcs();
-                    validate_camps();
-                    validate_linked_vehicles();
-                    update_map( sim_world().u );
-                    for( item *&e : sim_world().u.inv_dump() ) {
-                        e->set_owner( sim_world().u );
-                    }
-                    // legacy, needs to be here as we access the map.
-                    if( !sim_world().u.getID().is_valid() ) {
-                        // player does not have a real id, so assign a new one,
-                        ccb::domains::character::setID( sim_world().u,  assign_npc_id() );
-                        // The vehicle stores the IDs of the boarded players, so update it, too.
-                        if( sim_world().u.body_state().in_vehicle ) {
-                            if( const std::optional<vpart_reference> vp = here.veh_at(
-                                    sim_world().u.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
-                                vp->part().passenger_id = sim_world().u.getID();
-                            }
-                        }
-                    }
-
-                    // Old saves acquire an identity once; the normal player
-                    // save persists it alongside its current Character.
-                    sim_world().u.ensure_player_id();
-                    bind_local_player_control();
-
-                    // populate calendar caches now, after active world is set, but before we do
-                    // anything else, to ensure they pick up the correct value from the save's
-                    // worldoptions
-                    calendar::set_eternal_season( ::get_option<bool>( "ETERNAL_SEASON" ) );
-                    calendar::set_season_length( ::get_option<int>( "SEASON_LENGTH" ) );
-
-                    calendar::set_eternal_night(
-                        ::get_option<std::string>( "ETERNAL_TIME_OF_DAY" ) == "night" );
-                    calendar::set_eternal_day(
-                        ::get_option<std::string>( "ETERNAL_TIME_OF_DAY" ) == "day" );
-
-                    sim_world().u.reset();
-                    cata::lua_platform::on_world_ready( false, [this]() {
-                        sim_world().u.recalculate_enchantment_cache();
-                        sim_world().u.enchantment_cache->activate_passive( sim_world().u );
-                    } );
-                    for( const cata::event &event : stats().take_restored_avatar_events() ) {
-                        cata::lua_platform::on_restored_avatar_event( event );
-                    }
-                    events().send<event_type::game_load>( getVersionString() );
-                    sim_world().time_of_last_load = std::chrono::steady_clock::now();
-                    sim_world().time_played_at_last_load = std::chrono::seconds( 0 );
-                    std::optional<event_multiset::summaries_type::value_type> last_save =
-                        stats().get_events( event_type::game_save ).last();
-                    if( last_save ) {
-                        auto time_played_it = last_save->first.find( "total_time_played" );
-                        if( time_played_it != last_save->first.end() &&
-                            time_played_it->second.type() == cata_variant_type::chrono_seconds ) {
-                            sim_world().time_played_at_last_load =
-                                time_played_it->second.get<std::chrono::seconds>();
-                        }
-                    }
-
-                    ccb::domains::character::init_existing_character( sim_world().u );
-                    // recalculate light level for correctly resuming crafting and disassembly
-                    ccb::domains::maps::build_map_cache( here,  here.get_abs_sub().z() );
-
-                    ccb::sim::session::set_zoom( uistate.tileset_zoom );
-                    ccb::sim::session::set_overmap_zoom( uistate.overmap_tileset_zoom );
-                    // Ensure tileset display is synced with loaded zoom level
-                    ccb::sim::session::sync_tileset_zoom(
-                        uistate.tileset_zoom, uistate.overmap_tileset_zoom );
-
+                    finalize_loaded_world_entities( *this, here );
+                    finalize_loaded_world_caches( *this, here, events() );
                 }
             },
         }

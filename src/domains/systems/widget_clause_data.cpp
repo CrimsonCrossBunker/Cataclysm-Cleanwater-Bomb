@@ -41,10 +41,9 @@ void clear_staged_widget_conditions()
 } // namespace ccb::internal::widget_split
 
 // Convert widget "var" enums to string equivalents
-namespace io
+namespace
 {
-template<>
-std::string enum_to_string<widget_var>( widget_var data )
+const char *widget_var_value_name( widget_var data )
 {
     switch( data ) {
         case widget_var::focus:
@@ -116,6 +115,14 @@ std::string enum_to_string<widget_var>( widget_var data )
             return "cardio_acc";
         case widget_var::carry_weight:
             return "carry_weight";
+        default:
+            return nullptr;
+    }
+}
+
+const char *widget_var_text_name( widget_var data )
+{
+    switch( data ) {
         // Description functions
         case widget_var::activity_text:
             return "activity_text";
@@ -199,8 +206,22 @@ std::string enum_to_string<widget_var>( widget_var data )
             return "wielding_ammo_text";
         case widget_var::wind_text:
             return "wind_text";
-        case widget_var::last:
-            break;
+        default:
+            return nullptr;
+    }
+}
+} // namespace
+
+namespace io
+{
+template<>
+std::string enum_to_string<widget_var>( widget_var data )
+{
+    if( const char *name = widget_var_value_name( data ) ) {
+        return name;
+    }
+    if( const char *name = widget_var_text_name( data ) ) {
+        return name;
     }
     cata_fatal( "Invalid widget_var" );
 }

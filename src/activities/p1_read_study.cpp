@@ -244,6 +244,96 @@ void read_activity_actor::read_book( Character &learner,
     skill_level.readBook( min_ex, max_ex, islotbook->level );
 }
 
+namespace
+{
+
+template<typename CheckFn>
+bool apply_learner_book_skill_and_proficiencies(
+    Character &you, Character &learner, const character_action_guard &learner_lifetime,
+    item_location &book, const cata::value_ptr<islot_book> &islotbook, const skill_id &skill,
+    double penalty, int learner_id, bool &continuous, std::vector<std::string> &little_learned,
+    std::vector<std::string> &cant_learn, const CheckFn &activity_current )
+{
+    if( skill &&
+        learner.get_knowledge_level( skill ) < islotbook->level &&
+        learner.get_skill_level_object( skill ).can_train() ) {
+
+        SkillLevel &skill_level = learner.get_skill_level_object( skill );
+        std::string skill_name = skill.obj().name();
+        const int originalSkillLevel = skill_level.knowledgeLevel();
+
+        read_activity_actor::read_book( learner, islotbook, skill_level, penalty );
+        const int newSkillLevel = skill_level.knowledgeLevel();
+
+        // levels up the skill
+        if( newSkillLevel != originalSkillLevel ) {
+            get_event_bus().send<event_type::gains_skill_level>(
+                learner.getID(), skill, skill_level.knowledgeLevel() );
+            if( !activity_current() ) {
+                return true;
+            }
+            if( !learner_lifetime ) {
+                return false;
+            }
+
+            if( &learner == &you ) {
+                you.add_msg_if_player( m_good, _( "Your theoretical knowledge of %s increases to level %d." ),
+                                       skill.obj().name(),
+                                       originalSkillLevel + 1 );
+            } else {
+                you.add_msg_if_player( m_good, _( "%s increases their %s knowledge." ), learner.disp_name(),
+                                       skill.obj().name() );
+            }
+
+            if( learner.getID().get_value() == learner_id ) {
+                continuous = false;
+            }
+
+        } else {
+            if( &learner == &you ) {
+                you.add_msg_if_player( m_info, _( "You learn a little about %s!  (%d%%)" ), skill_name,
+                                       skill_level.knowledgeExperience() );
+            } else {
+                little_learned.push_back( learner.disp_name() );
+            }
+        }
+
+        const SkillLevel &current_skill_level = learner.get_skill_level_object( skill );
+        if( current_skill_level == islotbook->level || !current_skill_level.can_train() ||
+            ccb::domains::character::schizo_symptoms( learner, 25 ) ) {
+            if( &learner == &you ) {
+                you.add_msg_if_player( m_info, _( "You can no longer learn from %s." ), book->type_name() );
+            } else {
+                cant_learn.push_back( learner.disp_name() );
+            }
+        }
+    }
+
+    for( const book_proficiency_bonus &bonus : islotbook->proficiencies ) {
+        const time_duration cap_time = bonus.id->time_to_learn() * bonus.cap;
+        const time_duration practiced = learner.get_proficiency_practiced_time( bonus.id );
+        if( practiced >= cap_time ) {
+            if( &learner == &you && !learner.has_proficiency( bonus.id ) ) {
+                you.add_msg_if_player( m_info,
+                                       _( "You have learned all you can from books; further improvement requires hands-on practice." ) );
+            }
+            continue;
+        }
+        learner.practice_proficiency( bonus.id,
+                                      std::min( islotbook->time * bonus.time_factor * penalty,
+                                              cap_time - practiced ) );
+        if( !activity_current() ) {
+            return true;
+        }
+        if( !learner_lifetime ) {
+            break;
+        }
+    }
+    return false;
+}
+
+} // namespace
+
 bool read_activity_actor::player_read( Character &you )
 {
     if( !you.has_identified( book->typeId() ) ) {
@@ -332,80 +422,10 @@ bool read_activity_actor::player_read( Character &you )
             continue;   // reading for fun
         }
 
-        if( skill &&
-            learner->get_knowledge_level( skill ) < islotbook->level &&
-            learner->get_skill_level_object( skill ).can_train() ) {
-
-            SkillLevel &skill_level = learner->get_skill_level_object( skill );
-            std::string skill_name = skill.obj().name();
-            const int originalSkillLevel = skill_level.knowledgeLevel();
-
-            read_book( *learner, islotbook, skill_level, penalty );
-            const int newSkillLevel = skill_level.knowledgeLevel();
-
-            // levels up the skill
-            if( newSkillLevel != originalSkillLevel ) {
-                get_event_bus().send<event_type::gains_skill_level>(
-                    learner->getID(), skill, skill_level.knowledgeLevel() );
-                if( !activity_current() ) {
-                    return true;
-                }
-                if( !learner_lifetime ) {
-                    continue;
-                }
-
-                if( learner == &you ) {
-                    you.add_msg_if_player( m_good, _( "Your theoretical knowledge of %s increases to level %d." ),
-                                           skill.obj().name(),
-                                           originalSkillLevel + 1 );
-                } else {
-                    you.add_msg_if_player( m_good, _( "%s increases their %s knowledge." ), learner->disp_name(),
-                                           skill.obj().name() );
-                }
-
-                if( learner->getID().get_value() == learner_id ) {
-                    continuous = false;
-                }
-
-            } else {
-                if( learner == &you ) {
-                    you.add_msg_if_player( m_info, _( "You learn a little about %s!  (%d%%)" ), skill_name,
-                                           skill_level.knowledgeExperience() );
-                } else {
-                    little_learned.push_back( learner->disp_name() );
-                }
-            }
-
-            const SkillLevel &current_skill_level = learner->get_skill_level_object( skill );
-            if( current_skill_level == islotbook->level || !current_skill_level.can_train() ||
-                ccb::domains::character::schizo_symptoms( *(learner),  25 ) ) {
-                if( learner == &you ) {
-                    you.add_msg_if_player( m_info, _( "You can no longer learn from %s." ), book->type_name() );
-                } else {
-                    cant_learn.push_back( learner->disp_name() );
-                }
-            }
-        }
-
-        for( const book_proficiency_bonus &bonus : islotbook->proficiencies ) {
-            const time_duration cap_time = bonus.id->time_to_learn() * bonus.cap;
-            const time_duration practiced = learner->get_proficiency_practiced_time( bonus.id );
-            if( practiced >= cap_time ) {
-                if( learner == &you && !learner->has_proficiency( bonus.id ) ) {
-                    you.add_msg_if_player( m_info,
-                                           _( "You have learned all you can from books; further improvement requires hands-on practice." ) );
-                }
-                continue;
-            }
-            learner->practice_proficiency( bonus.id,
-                                           std::min( islotbook->time * bonus.time_factor * penalty,
-                                                   cap_time - practiced ) );
-            if( !activity_current() ) {
-                return true;
-            }
-            if( !learner_lifetime ) {
-                break;
-            }
+        if( apply_learner_book_skill_and_proficiencies(
+                you, *learner, learner_lifetime, book, islotbook, skill, penalty, learner_id,
+                continuous, little_learned, cant_learn, activity_current ) ) {
+            return true;
         }
         if( !learner_lifetime ) {
             continue;

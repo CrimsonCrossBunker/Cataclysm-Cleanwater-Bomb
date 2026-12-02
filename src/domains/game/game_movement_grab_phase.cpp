@@ -426,70 +426,13 @@ int game::grabbed_furn_move_time( Character &who, const tripoint_rel_ms &dp )
     return moves_total;
 }
 
-bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
+namespace
 {
-    map &here = get_map();
-    if( !ccb::domains::character::validate_grab( who,  here ) ) {
-        who.grab( object_type::NONE );
-        return false;
-    }
-    // Furniture: pull, push, or standing still and nudging object around.
-    // Can push furniture out of reach.
-    tripoint_bub_ms fpos = ( who.pos_bub() + who.body_state().grab_point );
-    // supposed position of grabbed furniture
-    if( !here.has_furn( fpos ) ) {
-        // Where did it go? We're grabbing thin air so reset.
-        who.add_msg_if_player( m_info, _( "No furniture at grabbed point." ) );
-        who.grab( object_type::NONE );
-        return false;
-    }
 
-    const bool pushing_furniture = dp.xy() ==  who.body_state().grab_point.xy();
-    const bool pulling_furniture = dp.xy() == -who.body_state().grab_point.xy();
-    const bool shifting_furniture = !pushing_furniture && !pulling_furniture;
-
-    // Intended destination of furniture.
-    const tripoint_bub_ms fdest = fpos + dp;
-
-    // Unfortunately, game::is_empty fails for tiles we're standing on,
-    // which will forbid pulling, so:
-    const bool canmove = can_move_furniture( who, fdest, dp );
-    // @TODO: it should be possible to move over invisible traps. This should probably
-    // trigger the trap.
-    // The current check (no move if trap) allows a player to detect invisible traps by
-    // attempting to move stuff onto it.
-
-    const furn_t furntype = here.furn( fpos ).obj();
-    const int src_items = here.i_at( fpos ).size();
-    const map_stack &dst_ms = here.i_at( fdest );
-    const int dst_items = dst_ms.size();
-
-    const bool only_liquid_items = std::all_of( dst_ms.begin(), dst_ms.end(),
-    [&]( const item & liquid_item ) {
-        return liquid_item.made_of_from_type( phase_id::LIQUID );
-    } );
-
-    const bool dst_item_ok = !here.has_flag( ter_furn_flag::TFLAG_NOITEM, fdest ) &&
-                             !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, fdest ) &&
-                             !here.has_flag( ter_furn_flag::TFLAG_DESTROY_ITEM, fdest );
-
-    const furn_t &fo = here.furn( fpos ).obj();
-    const bool src_item_ok = fo.has_flag( ter_furn_flag::TFLAG_CONTAINER ) ||
-                             fo.has_flag( ter_furn_flag::TFLAG_FIRE_CONTAINER ) ||
-                             fo.has_flag( ter_furn_flag::TFLAG_SEALED );
-
-    const int fire_intensity = here.get_field_intensity( fpos, fd_fire );
-    time_duration fire_age = here.get_field_age( fpos, fd_fire );
-
-    int str_req = furntype.move_str_req;
-    // Factor in weight of items contained in the furniture.
-    units::mass furniture_contents_weight = 0_gram;
-    for( item &contained_item : here.i_at( fpos ) ) {
-        furniture_contents_weight += contained_item.weight();
-    }
-    str_req += furniture_contents_weight / 4_kilogram;
-    int str = ccb::domains::character::get_arm_str( who );
-
+bool check_furn_move_constraints( Character &who, const furn_t &furntype, bool canmove,
+                                  int str_req, int str, bool src_item_ok,
+                                  bool only_liquid_items, int dst_items )
+{
     if( !canmove ) {
         // TODO: What is something?
         who.add_msg_if_player( _( "The %s collides with something." ), furntype.name() );
@@ -500,14 +443,12 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
         who.add_msg_if_player( m_bad, _( "You are in too much pain to try moving the heavy %s!" ),
                                furntype.name() );
         return true;
-
     } else if( str_req > str && who.get_perceived_pain() > 50 &&
                ( who.has_trait( trait_MASOCHIST ) || who.has_trait( trait_MASOCHIST_MED ) ) ) {
         who.add_msg_if_player( m_bad,
                                _( "Even with your appetite for pain, you are in too much pain to try moving the heavy %s!" ),
                                furntype.name() );
         return true;
-
         ///\EFFECT_STR determines ability to drag furniture
     } else if( str_req > str &&
                one_in( std::max( 20 - str_req - str, 2 ) ) ) {
@@ -545,35 +486,26 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
             }
         }
     }
-    sounds::sound( fdest, furntype.move_str_req * 2, sounds::sound_t::movement,
-                   _( "a scraping noise." ), true, "misc", "scraping" );
+    return false;
+}
 
-    if( here.veh_at( fdest ) ) {
-        who.grab( object_type::NONE );
-        here.veh_at( fdest )->part_with_feature( "FURNITURE_TIEDOWN", true )->part().load_furniture( here,
-                fpos );
-        here.furn_set( fpos, furn_str_id::NULL_ID(), true );
-        ccb::domains::vehicles::kinematics::invalidate_mass( here.veh_at( fdest )->vehicle() );
-        who.add_msg_if_player( _( "You load the furniture onto the vehicle." ) );
-        tripoint_rel_ms new_grab_pt( fdest - ( who.pos_bub() +
-                                               ( shifting_furniture ? tripoint_rel_ms::zero : dp ) ) );
-        if( std::abs( new_grab_pt.x() ) < 2 && std::abs( new_grab_pt.y() ) < 2 ) {
-            who.grab( object_type::FURNITURE_ON_VEHICLE, new_grab_pt );
-            ccb::domains::character::rebind_grab( who,  here, fdest );
-        }
-        return shifting_furniture;
-    } else {
-        // Actually move the furniture.
-        here.furn_set( fdest, here.furn( fpos ), false, false, true );
-        here.furn_set( fpos, furn_str_id::NULL_ID(), true );
-    }
-
-    ccb::domains::character::rebind_grab( who,  here, fdest );
+bool finish_furn_ground_move( const game &gm, map &here, Character &who,
+                              const tripoint_bub_ms &fpos, const tripoint_bub_ms &fdest,
+                              const tripoint_rel_ms &dp, const furn_t &furntype,
+                              int src_items, int dst_items, bool src_item_ok, bool dst_item_ok,
+                              bool only_liquid_items, int fire_intensity, time_duration fire_age,
+                              bool pulling_furniture, bool pushing_furniture,
+                              bool shifting_furniture )
+{
+    // Actually move the furniture.
+    here.furn_set( fdest, here.furn( fpos ), false, false, true );
+    here.furn_set( fpos, furn_str_id::NULL_ID(), true );
+    ccb::domains::character::rebind_grab( who, here, fdest );
 
     if( fire_intensity == 1 && !pulling_furniture ) {
         here.remove_field( fpos, fd_fire );
-        ccb::domains::maps::set_field_intensity( here,  fdest, fd_fire, fire_intensity );
-        ccb::domains::maps::set_field_age( here,  fdest, fd_fire, fire_age );
+        ccb::domains::maps::set_field_intensity( here, fdest, fd_fire, fire_intensity );
+        ccb::domains::maps::set_field_age( here, fdest, fd_fire, fire_age );
     }
 
     // Is there is only liquids on the ground, remove them after moving furniture.
@@ -586,8 +518,7 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
             // Assume contents of both cells are legal, so we can just swap contents.
             std::list<item> temp;
             map_stack ms = here.i_at( fpos );
-            std::move( ms.begin(), ms.end(),
-                       std::back_inserter( temp ) );
+            std::move( ms.begin(), ms.end(), std::back_inserter( temp ) );
             here.i_clear( fpos );
             map_stack destination = here.i_at( fdest );
             for( item &cur_item : temp ) {
@@ -598,8 +529,9 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
         }
     }
 
-    if( !ccb::domains::maps::has_floor_or_water( here,  fdest ) && !here.has_flag( ter_furn_flag::TFLAG_FLAT, fdest ) ) {
-        std::string danger_tile = enumerate_as_string( get_dangerous_tile( fdest ) );
+    if( !ccb::domains::maps::has_floor_or_water( here, fdest ) &&
+        !here.has_flag( ter_furn_flag::TFLAG_FLAT, fdest ) ) {
+        std::string danger_tile = enumerate_as_string( gm.get_dangerous_tile( fdest ) );
         who.add_msg_if_player( _( "You let go of the %1$s as it falls down the %2$s." ), furntype.name(),
                                danger_tile );
         who.grab( object_type::NONE );
@@ -625,8 +557,88 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
         who.grab( object_type::NONE );
         return true;
     }
-
     return false;
+}
+
+} // namespace
+
+bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
+{
+    map &here = get_map();
+    if( !ccb::domains::character::validate_grab( who, here ) ) {
+        who.grab( object_type::NONE );
+        return false;
+    }
+    // Furniture: pull, push, or standing still and nudging object around.
+    // Can push furniture out of reach.
+    tripoint_bub_ms fpos = ( who.pos_bub() + who.body_state().grab_point );
+    // supposed position of grabbed furniture
+    if( !here.has_furn( fpos ) ) {
+        // Where did it go? We're grabbing thin air so reset.
+        who.add_msg_if_player( m_info, _( "No furniture at grabbed point." ) );
+        who.grab( object_type::NONE );
+        return false;
+    }
+
+    const bool pushing_furniture = dp.xy() == who.body_state().grab_point.xy();
+    const bool pulling_furniture = dp.xy() == -who.body_state().grab_point.xy();
+    const bool shifting_furniture = !pushing_furniture && !pulling_furniture;
+    const tripoint_bub_ms fdest = fpos + dp;
+    const bool canmove = can_move_furniture( who, fdest, dp );
+
+    const furn_t furntype = here.furn( fpos ).obj();
+    const int src_items = here.i_at( fpos ).size();
+    const map_stack &dst_ms = here.i_at( fdest );
+    const int dst_items = dst_ms.size();
+    const bool only_liquid_items = std::all_of( dst_ms.begin(), dst_ms.end(),
+    [&]( const item & liquid_item ) {
+        return liquid_item.made_of_from_type( phase_id::LIQUID );
+    } );
+    const bool dst_item_ok = !here.has_flag( ter_furn_flag::TFLAG_NOITEM, fdest ) &&
+                             !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, fdest ) &&
+                             !here.has_flag( ter_furn_flag::TFLAG_DESTROY_ITEM, fdest );
+    const furn_t &fo = here.furn( fpos ).obj();
+    const bool src_item_ok = fo.has_flag( ter_furn_flag::TFLAG_CONTAINER ) ||
+                             fo.has_flag( ter_furn_flag::TFLAG_FIRE_CONTAINER ) ||
+                             fo.has_flag( ter_furn_flag::TFLAG_SEALED );
+    const int fire_intensity = here.get_field_intensity( fpos, fd_fire );
+    const time_duration fire_age = here.get_field_age( fpos, fd_fire );
+
+    int str_req = furntype.move_str_req;
+    units::mass furniture_contents_weight = 0_gram;
+    for( item &contained_item : here.i_at( fpos ) ) {
+        furniture_contents_weight += contained_item.weight();
+    }
+    str_req += furniture_contents_weight / 4_kilogram;
+    const int str = ccb::domains::character::get_arm_str( who );
+
+    if( check_furn_move_constraints( who, furntype, canmove, str_req, str, src_item_ok,
+                                     only_liquid_items, dst_items ) ) {
+        return true;
+    }
+
+    sounds::sound( fdest, furntype.move_str_req * 2, sounds::sound_t::movement,
+                   _( "a scraping noise." ), true, "misc", "scraping" );
+
+    if( here.veh_at( fdest ) ) {
+        who.grab( object_type::NONE );
+        here.veh_at( fdest )->part_with_feature( "FURNITURE_TIEDOWN", true )->part().load_furniture( here,
+                fpos );
+        here.furn_set( fpos, furn_str_id::NULL_ID(), true );
+        ccb::domains::vehicles::kinematics::invalidate_mass( here.veh_at( fdest )->vehicle() );
+        who.add_msg_if_player( _( "You load the furniture onto the vehicle." ) );
+        tripoint_rel_ms new_grab_pt( fdest - ( who.pos_bub() +
+                                               ( shifting_furniture ? tripoint_rel_ms::zero : dp ) ) );
+        if( std::abs( new_grab_pt.x() ) < 2 && std::abs( new_grab_pt.y() ) < 2 ) {
+            who.grab( object_type::FURNITURE_ON_VEHICLE, new_grab_pt );
+            ccb::domains::character::rebind_grab( who, here, fdest );
+        }
+        return shifting_furniture;
+    }
+    return finish_furn_ground_move( *this, here, who, fpos, fdest, dp, furntype, src_items,
+                                    dst_items, src_item_ok, dst_item_ok, only_liquid_items,
+                                    fire_intensity, fire_age, pulling_furniture,
+                                    pushing_furniture, shifting_furniture );
 }
 
 bool game::grabbed_move( const tripoint_rel_ms &dp, const bool via_ramp, bool stairs_move )

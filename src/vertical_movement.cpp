@@ -619,6 +619,113 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
     return false;
 }
 
+namespace
+{
+
+std::optional<vertical_move_prompt> try_make_ledge_climb_down_prompt( Character &who, map &here,
+        const tripoint_bub_ms &pos, const tripoint_abs_ms &origin )
+{
+    std::vector<tripoint_bub_ms> ledges;
+    if( who.has_flag( json_character_flag( "LEVITATION" ) ) && ccb::domains::maps::is_open_air( here, pos ) ) {
+        ledges.push_back( pos );
+    } else {
+        for( const auto &p : here.points_in_radius( pos, 1 ) ) {
+            if( ccb::domains::maps::is_open_air( here, p ) ) {
+                ledges.push_back( p );
+            }
+        }
+    }
+    if( ledges.empty() ) {
+        return std::nullopt;
+    }
+    vertical_move_prompt prompt;
+    prompt.origin = origin;
+    prompt.title = _( "Climb where?" );
+    for( const auto &ledge : ledges ) {
+        auto climb = make_climb_down_prompt( who, here, ledge );
+        for( auto &entry : climb.options ) {
+            entry.label = string_format( "%s: %s", direction_name( direction_from( pos.xy(), ledge.xy() ) ),
+                                         entry.label );
+            prompt.options.push_back( std::move( entry ) );
+        }
+    }
+    return prompt;
+}
+
+template<typename AppendLandingsFn>
+bool populate_vertical_terrain_option( Character &who, const map &here, int direction,
+                                       const tripoint_bub_ms &pos, const tripoint_bub_ms &vertical,
+                                       bool swimming, bool phase, vertical_move_prompt &prompt,
+                                       vertical_move_option &option,
+                                       const AppendLandingsFn &append_landings )
+{
+    auto &choices = option.selection.choices;
+    if( swimming || phase ) {
+        choices.landing = here.get_abs( vertical );
+    } else if( direction > 0 && !here.has_flag( ter_furn_flag::TFLAG_GOES_UP, pos ) ) {
+        if( !ccb::domains::maps::has_floor_or_support( here, vertical ) ) {
+            const auto weapon = who.get_wielded_item();
+            if( !who.has_flag( json_character_flag( "CLIMB_FLYING" ) ) &&
+                !here.has_flag( ter_furn_flag::TFLAG_LADDER, pos ) && weapon &&
+                ccb::domains::items::is_two_handed( *weapon, who ) ) {
+                choices.wielded_uid = weapon->uid().get_value();
+                option.unwield = true;
+            }
+            append_landings( climb_up_destinations( who, here, vertical ) );
+            if( prompt.options.empty() ) {
+                prompt.title =
+                    _( "You can't climb here - there is no terrain above you that would support your weight." );
+            }
+            return true;
+        }
+    } else if( const auto stairs = g->find_stairs( here, vertical.z(), pos ) ) {
+        choices.landing = here.get_abs( *stairs );
+        if( const Creature *blocker = get_creature_tracker().creature_at( *stairs ) ) {
+            const Character *person = blocker->as_character();
+            if( person && person != &who && ccb::domains::character::is_player_controlled( *person ) ) {
+                prompt.title = _( "Another player is blocking the stairs." );
+                return true;
+            }
+            option.blocker = blocker != &who && !is_yieldable_stair_occupant( *blocker );
+        }
+    } else {
+        choices.landing = here.get_abs( vertical );
+        if( direction > 0 && !ccb::domains::maps::has_floor_or_support( here, vertical ) ) {
+            std::vector<tripoint_bub_ms> points;
+            for( const auto &p : here.points_in_radius( vertical, 1 ) ) {
+                if( here.passable_through( p ) ) {
+                    points.push_back( p );
+                }
+            }
+            append_landings( points );
+            return true;
+        }
+        if( direction > 0 || here.ter( vertical ) == ter_id( "t_lava" ) ) {
+            option.one_way = true;
+            option.confirmation = _( "The stairs do not connect safely.  Continue even if you cannot return?" );
+        } else {
+            if( who.has_flag( json_character_flag( "WEB_RAPPEL" ) ) ) {
+                choices.drop_aid = "web";
+            } else if( who.has_trait( trait_id( "VINES2" ) ) || who.has_trait( trait_id( "VINES3" ) ) ) {
+                choices.drop_aid = "vines";
+                option.detach_vine = who.has_trait( trait_id( "VINES2" ) );
+            } else if( who.has_amount( itype_id( "grapnel" ), 1 ) ) {
+                choices.drop_aid = "grapnel";
+            } else if( who.has_amount( itype_id( "rope_30" ), 1 ) ) {
+                choices.drop_aid = "rope";
+            } else {
+                choices.drop_aid = "jump";
+            }
+            option.confirmation = choices.drop_aid == "jump" ?
+                                  _( "There is a sheer drop halfway down.  Jump?" ) :
+                                  _( "There is a sheer drop halfway down.  Use your climbing aid to descend?" );
+        }
+    }
+    return false;
+}
+
+} // namespace
+
 vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int direction )
 {
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
@@ -657,7 +764,8 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
         }
     };
     if( const auto source = here.veh_at( pos ) ) {
-        if( const auto destination = ccb::domains::vehicles::topology::deck_transition( source->vehicle(),  here, pos, direction ) ) {
+        if( const auto destination = ccb::domains::vehicles::topology::deck_transition( source->vehicle(),
+                                     here, pos, direction ) ) {
             if( who.is_mounted() || get_creature_tracker().creature_at( *destination ) ) {
                 prompt.title = _( "The vehicle stairs are blocked." );
                 return prompt;
@@ -670,7 +778,8 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
             return prompt;
         }
     }
-    if( const auto destination = ccb::domains::maps::vehicle_ladder_destination( here,  pos, direction ) ) {
+    if( const auto destination = ccb::domains::maps::vehicle_ladder_destination( here, pos,
+                                 direction ) ) {
         const auto ladder = here.vehicle_ladder_at( pos );
         if( !ladder ) {
             return prompt;
@@ -680,13 +789,13 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
         selection.vehicle = ladder->vehicle().uid().get_value();
         selection.part = ladder->part().get_base().uid().get_value();
         choices.landing = selection.target;
-        if( ccb::domains::maps::is_open_air( here,  *destination ) && !here.veh_at( *destination ) ) {
+        if( ccb::domains::maps::is_open_air( here, *destination ) && !here.veh_at( *destination ) ) {
             option.one_way = true;
             option.confirmation =
                 _( "The vehicle ladder does not reach a safe landing.  If you climb down, you will fall from the end of it.  Continue?" );
         }
     } else {
-        if( ccb::domains::maps::has_vehicle_ladder_at( here,  pos ) ) {
+        if( ccb::domains::maps::has_vehicle_ladder_at( here, pos ) ) {
             prompt.title = _( "You can't climb any farther from here." );
             return prompt;
         }
@@ -698,27 +807,8 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
         const bool phase = who.has_flag( json_character_flag( "PHASE_MOVEMENT" ) );
         if( direction < 0 && !swimming && !phase &&
             !here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, pos ) ) {
-            std::vector<tripoint_bub_ms> ledges;
-            if( who.has_flag( json_character_flag( "LEVITATION" ) ) && ccb::domains::maps::is_open_air( here,  pos ) ) {
-                ledges.push_back( pos );
-            } else {
-                for( const auto &p : here.points_in_radius( pos, 1 ) ) {
-                    if( ccb::domains::maps::is_open_air( here,  p ) ) {
-                        ledges.push_back( p );
-                    }
-                }
-            }
-            if( !ledges.empty() ) {
-                prompt.title = _( "Climb where?" );
-                for( const auto &ledge : ledges ) {
-                    auto climb = make_climb_down_prompt( who, here, ledge );
-                    for( auto &entry : climb.options ) {
-                        entry.label = string_format( "%s: %s", direction_name( direction_from( pos.xy(), ledge.xy() ) ),
-                                                     entry.label );
-                        prompt.options.push_back( std::move( entry ) );
-                    }
-                }
-                return prompt;
+            if( auto ledge_prompt = try_make_ledge_climb_down_prompt( who, here, pos, prompt.origin ) ) {
+                return *ledge_prompt;
             }
         }
         const tripoint_bub_ms vertical( pos.xy(), pos.z() + direction );
@@ -726,65 +816,9 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
             prompt.title = _( "The way is blocked off." );
             return prompt;
         }
-        if( swimming || phase ) {
-            choices.landing = here.get_abs( vertical );
-        } else if( direction > 0 && !here.has_flag( ter_furn_flag::TFLAG_GOES_UP, pos ) ) {
-            if( !ccb::domains::maps::has_floor_or_support( here,  vertical ) ) {
-                const auto weapon = who.get_wielded_item();
-                if( !who.has_flag( json_character_flag( "CLIMB_FLYING" ) ) &&
-                    !here.has_flag( ter_furn_flag::TFLAG_LADDER, pos ) && weapon && ccb::domains::items::is_two_handed( *(weapon),  who ) ) {
-                    choices.wielded_uid = weapon->uid().get_value();
-                    option.unwield = true;
-                }
-                append_landings( climb_up_destinations( who, here, vertical ) );
-                if( prompt.options.empty() ) {
-                    prompt.title =
-                        _( "You can't climb here - there is no terrain above you that would support your weight." );
-                }
-                return prompt;
-            }
-        } else if( const auto stairs = g->find_stairs( here, vertical.z(), pos ) ) {
-            choices.landing = here.get_abs( *stairs );
-            if( const Creature *blocker = get_creature_tracker().creature_at( *stairs ) ) {
-                const Character *person = blocker->as_character();
-                if( person && person != &who && ccb::domains::character::is_player_controlled( *(person) ) ) {
-                    prompt.title = _( "Another player is blocking the stairs." );
-                    return prompt;
-                }
-                option.blocker = blocker != &who && !is_yieldable_stair_occupant( *blocker );
-            }
-        } else {
-            choices.landing = here.get_abs( vertical );
-            if( direction > 0 && !ccb::domains::maps::has_floor_or_support( here,  vertical ) ) {
-                std::vector<tripoint_bub_ms> points;
-                for( const auto &p : here.points_in_radius( vertical, 1 ) ) {
-                    if( here.passable_through( p ) ) {
-                        points.push_back( p );
-                    }
-                }
-                append_landings( points );
-                return prompt;
-            }
-            if( direction > 0 || here.ter( vertical ) == ter_id( "t_lava" ) ) {
-                option.one_way = true;
-                option.confirmation = _( "The stairs do not connect safely.  Continue even if you cannot return?" );
-            } else {
-                if( who.has_flag( json_character_flag( "WEB_RAPPEL" ) ) ) {
-                    choices.drop_aid = "web";
-                } else if( who.has_trait( trait_id( "VINES2" ) ) || who.has_trait( trait_id( "VINES3" ) ) ) {
-                    choices.drop_aid = "vines";
-                    option.detach_vine = who.has_trait( trait_id( "VINES2" ) );
-                } else if( who.has_amount( itype_id( "grapnel" ), 1 ) ) {
-                    choices.drop_aid = "grapnel";
-                } else if( who.has_amount( itype_id( "rope_30" ), 1 ) ) {
-                    choices.drop_aid = "rope";
-                } else {
-                    choices.drop_aid = "jump";
-                }
-                option.confirmation = choices.drop_aid == "jump" ?
-                                      _( "There is a sheer drop halfway down.  Jump?" ) :
-                                      _( "There is a sheer drop halfway down.  Use your climbing aid to descend?" );
-            }
+        if( populate_vertical_terrain_option( who, here, direction, pos, vertical, swimming, phase,
+                                              prompt, option, append_landings ) ) {
+            return prompt;
         }
     }
     append( std::move( option ) );
