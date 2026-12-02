@@ -325,6 +325,39 @@ int heal_actor::get_stopbleed_level( const Character &healer ) const
     return bleed;
 }
 
+static void apply_used_up_heal_item( Character &healer, item &it, const itype_id &used_up_item_id,
+                                     const std::set<flag_id> &used_up_item_flags,
+                                     const int used_up_item_charges, const int used_up_item_quantity )
+{
+    if( used_up_item_id.is_empty() ) {
+        return;
+    }
+    if( it.is_tool() ) {
+        if( it.count_by_charges() && it.charges > 1 ) {
+            item used_up( it );
+            used_up.charges = 1;
+            used_up.convert( used_up_item_id, &healer );
+            for( const auto &flag : used_up_item_flags ) {
+                used_up.set_flag( flag );
+            }
+            it.charges -= 1;
+            healer.i_add_or_drop( used_up );
+        } else {
+            it.convert( used_up_item_id, &healer );
+            for( const auto &flag : used_up_item_flags ) {
+                it.set_flag( flag );
+            }
+        }
+        return;
+    }
+    item used_up( used_up_item_id, ccb::domains::items::birthday( it ) );
+    used_up.charges = used_up_item_charges;
+    for( const auto &flag : used_up_item_flags ) {
+        used_up.set_flag( flag );
+    }
+    healer.i_add_or_drop( used_up, used_up_item_quantity );
+}
+
 int heal_actor::finish_using( Character &healer, Character &patient, item &it,
                               bodypart_id healed ) const
 {
@@ -334,41 +367,34 @@ int heal_actor::finish_using( Character &healer, Character &patient, item &it,
     const int dam = get_heal_value( healer, healed );
     const int cur_hp = patient.get_part_hp_cur( healed );
 
-    if( ( cur_hp >= 1 ) && ( dam > 0 ) ) { // Prevent first-aid from mending limbs
+    if( ( cur_hp >= 1 ) && ( dam > 0 ) ) {
         patient.heal( healed, dam );
     } else if( ( cur_hp >= 1 ) && ( dam < 0 ) ) {
-        patient.apply_damage( nullptr, healed, -dam ); //hurt takes + damage
+        patient.apply_damage( nullptr, healed, -dam );
     }
 
     Character &player_character = get_player_character();
     const bool u_see = healer.capabilities().requires_prompts || patient.capabilities().requires_prompts ||
-                       player_character.sees( here, healer ) || player_character.sees( here,  patient );
-    const bool player_healing_player = healer.capabilities().requires_prompts && patient.capabilities().requires_prompts;
-    // Need a helper here - messages are from healer's point of view
-    // but it would be cool if NPCs could use this function too
+                       player_character.sees( here, healer ) || player_character.sees( here, patient );
+    const bool player_healing_player = healer.capabilities().requires_prompts &&
+                                       patient.capabilities().requires_prompts;
     const auto heal_msg = [&]( game_message_type msg_type,
     const char *player_player_msg, const char *other_msg ) {
         if( !u_see ) {
             return;
         }
-
-        if( player_healing_player ) {
-            add_msg( msg_type, player_player_msg );
-        } else {
-            add_msg( msg_type, other_msg );
-        }
+        add_msg( msg_type, player_healing_player ? player_player_msg : other_msg );
     };
 
     if( patient.has_effect( effect_bleed, healed ) ) {
-        // small band-aids won't stop big arterial bleeding, but with tourniquet they just might
         int pwr = 3 * get_stopbleed_level( healer );
-        if( patient.worn_with_flag( flag_TOURNIQUET,  healed ) ) {
+        if( patient.worn_with_flag( flag_TOURNIQUET, healed ) ) {
             pwr *= 2;
         }
         if( pwr > patient.get_effect_int( effect_bleed, healed ) ) {
             effect &wound = patient.get_effect( effect_bleed, healed );
             time_duration dur = wound.get_duration() - ( get_stopbleed_level( healer ) *
-                wound.get_int_dur_factor() );
+                                wound.get_int_dur_factor() );
             wound.set_duration( std::max( 0_turns, dur ) );
             if( wound.get_duration() == 0_turns ) {
                 heal_msg( m_good, _( "You stop the bleeding." ), _( "The bleeding is stopped." ) );
@@ -391,7 +417,6 @@ int heal_actor::finish_using( Character &healer, Character &patient, item &it,
         } else {
             heal_msg( m_warning, _( "Your wound still aches." ), _( "The wound still looks bad." ) );
         }
-
         practice_amount += bite * 3.0f;
     }
     if( patient.has_effect( effect_infected, healed ) ) {
@@ -403,54 +428,20 @@ int heal_actor::finish_using( Character &healer, Character &patient, item &it,
         } else {
             heal_msg( m_warning, _( "Your wound still hurts." ), _( "The wound still looks nasty." ) );
         }
-
         practice_amount += infect * 10.0f;
     }
 
     healer.add_msg_if_player( _( "You finish using the %s." ), it.tname() );
-
     if( u_see && !healer.capabilities().requires_prompts ) {
-        //~ Healing complete message. %1$s is healer name, %2$s is item name.
         add_msg( _( "%1$s finishes using the %2$s." ), healer.disp_name(), it.tname() );
     }
-
     for( const iuse::effect_data &eff : effects ) {
         patient.add_effect( eff.id, eff.duration, eff.bp, eff.permanent, eff.intensity );
     }
 
-    if( !used_up_item_id.is_empty() ) {
-        // If the item is a tool, `make` it the new form
-        // Otherwise it probably was consumed, so create a new one
-        if( it.is_tool() ) {
-            if( it.count_by_charges() && it.charges > 1 ) {
-                // For a stackable (count_by_charges) tool, only the single unit
-                // that was used up takes the new (e.g. FILTHY) form. Converting
-                // and flagging `it` in place would contaminate the entire stack.
-                item used_up( it );
-                used_up.charges = 1;
-                used_up.convert( used_up_item_id, &healer );
-                for( const auto &flag : used_up_item_flags ) {
-                    used_up.set_flag( flag );
-                }
-                it.charges -= 1;
-                healer.i_add_or_drop( used_up );
-            } else {
-                it.convert( used_up_item_id, &healer );
-                for( const auto &flag : used_up_item_flags ) {
-                    it.set_flag( flag );
-                }
-            }
-        } else {
-            item used_up( used_up_item_id, ccb::domains::items::birthday( it ) );
-            used_up.charges = used_up_item_charges;
-            for( const auto &flag : used_up_item_flags ) {
-                used_up.set_flag( flag );
-            }
-            healer.i_add_or_drop( used_up, used_up_item_quantity );
-        }
-    }
+    apply_used_up_heal_item( healer, it, used_up_item_id, used_up_item_flags,
+                             used_up_item_charges, used_up_item_quantity );
 
-    // apply healing over time effects
     if( bandages_power > 0 ) {
         int bandages_intensity = std::max( 1, get_bandaged_level( healer ) );
         patient.add_effect( effect_bandaged, 1_turns, healed );
@@ -470,7 +461,6 @@ int heal_actor::finish_using( Character &healer, Character &patient, item &it,
         practice_amount += 2 * disinfectant_intensity;
     }
     practice_amount = std::max( 9.0f, practice_amount );
-
     healer.practice( skill_firstaid, static_cast<int>( practice_amount ) );
     healer.practice_proficiency( proficiency_prof_wound_care,
                                  time_duration::from_turns( practice_amount ) );

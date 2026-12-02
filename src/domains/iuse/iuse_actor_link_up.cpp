@@ -209,165 +209,188 @@ void link_up_actor::info( const item &it, std::vector<iteminfo> &dump ) const
     }
 }
 
+namespace
+{
+
+struct link_opt_entry {
+    int retval;
+    bool enabled;
+    std::string label;
+};
+
+void append_detach_or_respool_opt( std::vector<link_opt_entry> &prompt_options,
+                                   const std::set<link_state> &targets,
+                                   const bool unspooled, const bool can_detach,
+                                   const bool past_respool_threshold )
+{
+    if( targets.count( link_state::no_link ) == 0 ) {
+        return;
+    }
+    if( unspooled ) {
+        prompt_options.push_back( { 998, true, _( "Re-spool" ) } );
+    } else {
+        prompt_options.push_back( {
+            999, can_detach,
+            past_respool_threshold ? _( "Detach and re-spool" ) : _( "Detach" )
+        } );
+    }
+}
+
+void build_unlinked_or_device_options( Character &who, const item &it,
+                                       const std::set<link_state> &targets,
+                                       const std::set<std::string> &can_extend,
+                                       const bool is_cable_item, const bool unspooled,
+                                       const bool has_loose_end, const bool past_respool_threshold,
+                                       const vehicle *t_veh,
+                                       std::string &prompt_text,
+                                       std::vector<link_opt_entry> &prompt_options )
+{
+    prompt_text = string_format( _( "What to do with the %s?%s" ), ccb::domains::items::link_name( it ),
+                                 t_veh ? string_format( _( "\nAttached to: %s" ), t_veh->name ) : "" );
+    if( targets.count( link_state::vehicle_port ) > 0 ) {
+        prompt_options.push_back( { 0, has_loose_end,
+                                    _( "Attach to dashboard, electronics control unit or appliance" ) } );
+    }
+    if( targets.count( link_state::vehicle_battery ) > 0 ) {
+        prompt_options.push_back( { 1, has_loose_end, _( "Attach to vehicle battery or appliance" ) } );
+    }
+    if( targets.count( link_state::vehicle_tow ) > 0 ) {
+        prompt_options.push_back( { 10, has_loose_end, _( "Attach tow cable to towing vehicle" ) } );
+        prompt_options.push_back( { 11, has_loose_end, _( "Attach tow cable to towed vehicle" ) } );
+    }
+    if( targets.count( link_state::bio_cable ) > 0 &&
+        !ccb::domains::character::get_remote_fueled_bionic( who ).is_empty() ) {
+        prompt_options.push_back( { 20, has_loose_end, _( "Attach to Cable Charger System CBM" ) } );
+    }
+    if( targets.count( link_state::ups ) > 0 && who.cache_has_item_with( flag_IS_UPS ) ) {
+        prompt_options.push_back( { 21, has_loose_end, _( "Attach to UPS" ) } );
+    }
+    if( targets.count( link_state::solarpack ) > 0 ) {
+        const bool has_solar_pack_on = who.worn_with_flag( flag_SOLARPACK_ON );
+        if( has_solar_pack_on || who.worn_with_flag( flag_SOLARPACK ) ) {
+            prompt_options.push_back( { 22, has_loose_end && has_solar_pack_on,
+                                        _( "Attach to solar pack" ) } );
+        }
+    }
+    if( !is_cable_item || !can_extend.empty() ) {
+        const bool has_extensions = !unspooled && !it.all_items_top( pocket_type::CABLE ).empty();
+        prompt_options.push_back( { 30, has_loose_end,
+                                    is_cable_item ? _( "Extend another cable" ) : _( "Extend with another cable" ) } );
+        prompt_options.push_back( { 31, has_extensions, _( "Remove cable extensions" ) } );
+    }
+    append_detach_or_respool_opt( prompt_options, targets, unspooled,
+                                  !ccb::domains::items::has_no_links( it ), past_respool_threshold );
+}
+
+void build_connected_cable_options( Character &who, const item &it,
+                                    const std::set<link_state> &targets,
+                                    const std::set<std::string> &can_extend,
+                                    const bool unspooled, const bool has_loose_end,
+                                    const bool past_respool_threshold, const vehicle *t_veh,
+                                    std::string &prompt_text,
+                                    std::vector<link_opt_entry> &prompt_options )
+{
+    std::string state_desc_lhs;
+    std::string state_desc_rhs;
+    if( ccb::domains::items::link_has_state( it, link_state::no_link ) ) {
+        state_desc_lhs = _( "\nAttached to " );
+        if( t_veh ) {
+            state_desc_rhs = ccb::domains::items::link( it ).t_veh->name;
+        } else if( ccb::domains::items::link_has_state( it, link_state::bio_cable ) ) {
+            state_desc_rhs = _( "Cable Charger System" );
+        } else if( ccb::domains::items::link_has_state( it, link_state::ups ) ) {
+            state_desc_rhs = _( "Unified Power Supply" );
+        } else if( ccb::domains::items::link_has_state( it, link_state::solarpack ) ) {
+            state_desc_rhs = _( "solar backpack" );
+        }
+    } else {
+        if( ccb::domains::items::link( it ).source == link_state::bio_cable ) {
+            state_desc_lhs = _( "\nConnecting Cable Charger System to " );
+        } else if( ccb::domains::items::link( it ).source == link_state::ups ) {
+            state_desc_lhs = _( "\nConnecting UPS to " );
+        } else if( ccb::domains::items::link( it ).source == link_state::solarpack ) {
+            state_desc_lhs = _( "\nConnecting solar backpack to " );
+        }
+        if( ccb::domains::items::link( it ).t_veh &&
+            ccb::domains::items::link( it ).source != link_state::needs_reeling ) {
+            state_desc_rhs = ccb::domains::items::link( it ).t_veh->name;
+        } else if( ccb::domains::items::link( it ).target == link_state::bio_cable ) {
+            state_desc_rhs = _( "Cable Charger System" );
+        }
+    }
+    prompt_text = string_format( _( "What to do with the %s?%s%s" ), ccb::domains::items::link_name( it ),
+                                 state_desc_lhs, state_desc_rhs );
+
+    const bool not_ups_or_solar = !ccb::domains::items::link_has_state( it, link_state::ups ) &&
+                                  !ccb::domains::items::link_has_state( it, link_state::solarpack );
+    if( targets.count( link_state::vehicle_port ) > 0 ) {
+        prompt_options.push_back( { 0, has_loose_end && not_ups_or_solar,
+                                    _( "Attach loose end to vehicle controls or appliance" ) } );
+    }
+    if( targets.count( link_state::vehicle_battery ) > 0 ) {
+        prompt_options.push_back( { 1, has_loose_end && not_ups_or_solar,
+                                    _( "Attach loose end to vehicle battery or appliance" ) } );
+    }
+    if( targets.count( link_state::bio_cable ) > 0 &&
+        !ccb::domains::character::get_remote_fueled_bionic( who ).is_empty() ) {
+        prompt_options.push_back( { 20, has_loose_end &&
+                                    !ccb::domains::items::link_has_state( it, link_state::bio_cable ),
+                                    _( "Attach loose end to Cable Charger System CBM" ) } );
+    }
+    if( targets.count( link_state::ups ) > 0 && who.cache_has_item_with( flag_IS_UPS ) ) {
+        prompt_options.push_back( { 21, has_loose_end &&
+                                    ccb::domains::items::link_has_state( it, link_state::bio_cable ),
+                                    _( "Attach loose end to UPS" ) } );
+    }
+    if( targets.count( link_state::solarpack ) > 0 ) {
+        const bool has_solar_pack_on = who.worn_with_flag( flag_SOLARPACK_ON );
+        if( has_solar_pack_on || who.worn_with_flag( flag_SOLARPACK ) ) {
+            prompt_options.push_back( { 22, has_loose_end && has_solar_pack_on &&
+                                        ccb::domains::items::link_has_state( it, link_state::bio_cable ),
+                                        _( "Attach loose end to solar pack" ) } );
+        }
+    }
+    if( !can_extend.empty() ) {
+        const bool has_extensions = !unspooled && !it.all_items_top( pocket_type::CABLE ).empty();
+        prompt_options.push_back( { 30, has_loose_end, _( "Extend another cable" ) } );
+        prompt_options.push_back( { 31, has_extensions, _( "Remove cable extensions" ) } );
+    }
+    append_detach_or_respool_opt( prompt_options, targets, unspooled, true, past_respool_threshold );
+}
+
+} // namespace
+
 int link_up_actor::query_link_action( Character &who, const item &it ) const
 {
     const bool is_cable_item = it.has_flag( flag_CABLE_SPOOL );
     const bool unspooled = ccb::domains::items::link_length( it ) == -1;
     const bool has_loose_end = !unspooled && is_cable_item ?
-                               ccb::domains::items::link_has_state( it,  link_state::no_link ) : ccb::domains::items::has_no_links( it );
-
+                               ccb::domains::items::link_has_state( it, link_state::no_link ) :
+                               ccb::domains::items::has_no_links( it );
     const bool past_respool_threshold = ccb::domains::items::link_length( it ) > item::LINK_RESPOOL_THRESHOLD;
-    vehicle *t_veh = ccb::domains::items::has_link_data( it ) ? ccb::domains::items::link( it ).t_veh.get() : nullptr;
+    vehicle *t_veh = ccb::domains::items::has_link_data( it ) ? ccb::domains::items::link( it ).t_veh.get() :
+                     nullptr;
 
     std::string prompt_text;
-    struct link_opt_entry {
-        int retval;
-        bool enabled;
-        std::string label;
-    };
     std::vector<link_opt_entry> prompt_options;
-    const auto add_link_option = [&prompt_options]( int retval, bool enabled,
-    const std::string & label ) {
-        prompt_options.push_back( { retval, enabled, label } );
-    };
 
     if( !is_cable_item || ccb::domains::items::has_no_links( it ) ) {
-        // This is either a device or a cable item without any connections.
-        prompt_text = string_format( _( "What to do with the %s?%s" ), ccb::domains::items::link_name( it ), t_veh ?
-                                     string_format( _( "\nAttached to: %s" ), t_veh->name ) : "" );
-        if( targets.count( link_state::vehicle_port ) > 0 ) {
-            add_link_option( 0, has_loose_end,
-                             _( "Attach to dashboard, electronics control unit or appliance" ) );
-        }
-        if( targets.count( link_state::vehicle_battery ) > 0 ) {
-            add_link_option( 1, has_loose_end, _( "Attach to vehicle battery or appliance" ) );
-        }
-        if( targets.count( link_state::vehicle_tow ) > 0 ) {
-            add_link_option( 10, has_loose_end, _( "Attach tow cable to towing vehicle" ) );
-            add_link_option( 11, has_loose_end, _( "Attach tow cable to towed vehicle" ) );
-        }
-        if( targets.count( link_state::bio_cable ) > 0 ) {
-            if( !ccb::domains::character::get_remote_fueled_bionic( who ).is_empty() ) {
-                add_link_option( 20, has_loose_end, _( "Attach to Cable Charger System CBM" ) );
-            }
-        }
-        if( targets.count( link_state::ups ) > 0 && who.cache_has_item_with( flag_IS_UPS ) ) {
-            add_link_option( 21, has_loose_end, _( "Attach to UPS" ) );
-        }
-        if( targets.count( link_state::solarpack ) > 0 ) {
-            const bool has_solar_pack_on = who.worn_with_flag( flag_SOLARPACK_ON );
-            if( has_solar_pack_on || who.worn_with_flag( flag_SOLARPACK ) ) {
-                add_link_option( 22, has_loose_end && has_solar_pack_on, _( "Attach to solar pack" ) );
-            }
-        }
-        if( !is_cable_item || !can_extend.empty() ) {
-            const bool has_extensions = !unspooled &&
-                                        !it.all_items_top( pocket_type::CABLE ).empty();
-            add_link_option( 30, has_loose_end,
-                             is_cable_item ? _( "Extend another cable" ) : _( "Extend with another cable" ) );
-            add_link_option( 31, has_extensions, _( "Remove cable extensions" ) );
-        }
-        if( targets.count( link_state::no_link ) > 0 ) {
-            if( unspooled ) {
-                add_link_option( 998, true, _( "Re-spool" ) );
-            } else {
-                add_link_option( 999, !ccb::domains::items::has_no_links( it ),
-                                 past_respool_threshold ? _( "Detach and re-spool" ) : _( "Detach" ) );
-            }
-        }
-
-    } else if( ccb::domains::items::link_has_state( it,  link_state::vehicle_tow ) ) {
-        // Cables that started a tow can finish one or detach; nothing else.
-        prompt_text = string_format( _( "What to do with the %s?%s" ), ccb::domains::items::link_name( it ), t_veh ?
-                                     string_format( _( "\nAttached to: %s" ), t_veh->name ) : "" );
-
-        add_link_option( 10, has_loose_end && ccb::domains::items::link( it ).target == link_state::vehicle_tow,
-                         _( "Attach loose end to towing vehicle" ) );
-        add_link_option( 11, has_loose_end && ccb::domains::items::link( it ).source == link_state::vehicle_tow,
-                         _( "Attach loose end to towed vehicle" ) );
-        if( targets.count( link_state::no_link ) > 0 ) {
-            if( unspooled ) {
-                add_link_option( 998, true, _( "Re-spool" ) );
-            } else {
-                add_link_option( 999, true,
-                                 past_respool_threshold ? _( "Detach and re-spool" ) : _( "Detach" ) );
-            }
-        }
-
+        build_unlinked_or_device_options( who, it, targets, can_extend, is_cable_item, unspooled,
+                                          has_loose_end, past_respool_threshold, t_veh,
+                                          prompt_text, prompt_options );
+    } else if( ccb::domains::items::link_has_state( it, link_state::vehicle_tow ) ) {
+        prompt_text = string_format( _( "What to do with the %s?%s" ), ccb::domains::items::link_name( it ),
+                                     t_veh ? string_format( _( "\nAttached to: %s" ), t_veh->name ) : "" );
+        prompt_options.push_back( { 10, has_loose_end &&
+                                    ccb::domains::items::link( it ).target == link_state::vehicle_tow,
+                                    _( "Attach loose end to towing vehicle" ) } );
+        prompt_options.push_back( { 11, has_loose_end &&
+                                    ccb::domains::items::link( it ).source == link_state::vehicle_tow,
+                                    _( "Attach loose end to towed vehicle" ) } );
+        append_detach_or_respool_opt( prompt_options, targets, unspooled, true, past_respool_threshold );
     } else {
-        // This is a cable item with at least one connection already:
-        std::string state_desc_lhs;
-        std::string state_desc_rhs;
-        if( ccb::domains::items::link_has_state( it,  link_state::no_link ) ) {
-            state_desc_lhs = _( "\nAttached to " );
-            if( t_veh ) {
-                state_desc_rhs = ccb::domains::items::link( it ).t_veh->name;
-            } else if( ccb::domains::items::link_has_state( it,  link_state::bio_cable ) ) {
-                state_desc_rhs = _( "Cable Charger System" );
-            } else if( ccb::domains::items::link_has_state( it,  link_state::ups ) ) {
-                state_desc_rhs = _( "Unified Power Supply" );
-            } else if( ccb::domains::items::link_has_state( it,  link_state::solarpack ) ) {
-                state_desc_rhs = _( "solar backpack" );
-            }
-        } else {
-            if( ccb::domains::items::link( it ).source ==  link_state::bio_cable ) {
-                state_desc_lhs = _( "\nConnecting Cable Charger System to " );
-            } else if( ccb::domains::items::link( it ).source == link_state::ups ) {
-                state_desc_lhs = _( "\nConnecting UPS to " );
-            } else if( ccb::domains::items::link( it ).source == link_state::solarpack ) {
-                state_desc_lhs = _( "\nConnecting solar backpack to " );
-            }
-            if( ccb::domains::items::link( it ).t_veh && ccb::domains::items::link( it ).source != link_state::needs_reeling ) {
-                state_desc_rhs = ccb::domains::items::link( it ).t_veh->name;
-            } else if( ccb::domains::items::link( it ).target == link_state::bio_cable ) {
-                state_desc_rhs = _( "Cable Charger System" );
-            }
-        }
-        prompt_text = string_format( _( "What to do with the %s?%s%s" ), ccb::domains::items::link_name( it ),
-                                     state_desc_lhs, state_desc_rhs );
-
-        // TODO: Allow plugging UPSes and Solar Packs into more than just bionics.
-        // There is already code to support setting up a link, but none for actual functionality.
-        if( targets.count( link_state::vehicle_port ) > 0 ) {
-            add_link_option( 0, has_loose_end && !ccb::domains::items::link_has_state( it,  link_state::ups ) &&
-                             !ccb::domains::items::link_has_state( it,  link_state::solarpack ),
-                             _( "Attach loose end to vehicle controls or appliance" ) );
-        }
-        if( targets.count( link_state::vehicle_battery ) > 0 ) {
-            add_link_option( 1, has_loose_end && !ccb::domains::items::link_has_state( it,  link_state::ups ) &&
-                             !ccb::domains::items::link_has_state( it,  link_state::solarpack ),
-                             _( "Attach loose end to vehicle battery or appliance" ) );
-        }
-        if( targets.count( link_state::bio_cable ) > 0 && !ccb::domains::character::get_remote_fueled_bionic( who ).is_empty() ) {
-            add_link_option( 20, has_loose_end && !ccb::domains::items::link_has_state( it,  link_state::bio_cable ),
-                             _( "Attach loose end to Cable Charger System CBM" ) );
-        }
-        if( targets.count( link_state::ups ) > 0 && who.cache_has_item_with( flag_IS_UPS ) ) {
-            add_link_option( 21, has_loose_end && ccb::domains::items::link_has_state( it,  link_state::bio_cable ),
-                             _( "Attach loose end to UPS" ) );
-        }
-        if( targets.count( link_state::solarpack ) > 0 ) {
-            const bool has_solar_pack_on = who.worn_with_flag( flag_SOLARPACK_ON );
-            if( has_solar_pack_on || who.worn_with_flag( flag_SOLARPACK ) ) {
-                add_link_option( 22, has_loose_end && has_solar_pack_on &&
-                                 ccb::domains::items::link_has_state( it,  link_state::bio_cable ),
-                                 _( "Attach loose end to solar pack" ) );
-            }
-        }
-        if( !can_extend.empty() ) {
-            const bool has_extensions = !unspooled &&
-                                        !it.all_items_top( pocket_type::CABLE ).empty();
-            add_link_option( 30, has_loose_end, _( "Extend another cable" ) );
-            add_link_option( 31, has_extensions, _( "Remove cable extensions" ) );
-        }
-        if( targets.count( link_state::no_link ) > 0 ) {
-            if( unspooled ) {
-                add_link_option( 998, true, _( "Re-spool" ) );
-            } else {
-                add_link_option( 999, true,
-                                 past_respool_threshold ? _( "Detach and re-spool" ) : _( "Detach" ) );
-            }
-        }
+        build_connected_cable_options( who, it, targets, can_extend, unspooled, has_loose_end,
+                                       past_respool_threshold, t_veh, prompt_text, prompt_options );
     }
 
     if( prompt_options.empty() ) {

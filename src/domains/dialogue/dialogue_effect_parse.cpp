@@ -54,144 +54,83 @@ struct sub_effect_parser {
     < talk_effect_fun_t( const JsonObject &, std::string_view, std::string_view src, bool ) >
     f;
 };
+
+struct character_npc_binding {
+    talkfunction_ptr key;
+    void ( *fn )( npc &, Character & );
+    dialogue_consequence consequence;
+};
+
+bool try_bind_mission_or_char_npc_effect( talk_effect_t &target, talkfunction_ptr ptr )
+{
+    struct dialogue_fn_binding {
+        talkfunction_ptr key;
+        void ( *fn )( dialogue & );
+    };
+    static const dialogue_fn_binding dialogue_bindings[] = {
+        { &talk_function::assign_mission, []( dialogue & d ) { mission_dialogue::assign_selected_mission( d ); } },
+        { &talk_function::mission_success, []( dialogue & d ) { mission_dialogue::succeed_selected_mission( d ); } },
+        { &talk_function::mission_failure, []( dialogue & d ) { mission_dialogue::fail_selected_mission( d ); } },
+        { &talk_function::clear_mission, []( dialogue & d ) { mission_dialogue::clear_selected_mission( d ); } },
+        { &talk_function::start_training, []( dialogue & d ) { mission_dialogue::start_selected_training( d ); } },
+        { &talk_function::start_training_npc, []( dialogue & d ) { mission_dialogue::start_selected_training_npc( d ); } },
+        { &talk_function::start_training_seminar, []( dialogue & d ) { mission_dialogue::start_selected_training_seminar( d ); } },
+        { &talk_function::mission_reward, []( dialogue & d ) { mission_dialogue::reward_selected_mission( d ); } },
+        { &talk_function::start_trade, &talk_function::start_trade_for_dialogue },
+    };
+    for( const dialogue_fn_binding &b : dialogue_bindings ) {
+        if( ptr == b.key ) {
+            target.set_effect_consequence( talk_effect_fun_t( b.fn ), dialogue_consequence::none );
+            return true;
+        }
+    }
+
+    static const character_npc_binding char_npc_bindings[] = {
+        { static_cast<talkfunction_ptr>( &talk_function::give_equipment ), &talk_function::give_equipment, dialogue_consequence::none },
+        { static_cast<talkfunction_ptr>( &talk_function::lesser_give_aid ), &talk_function::lesser_give_aid, dialogue_consequence::none },
+        { static_cast<talkfunction_ptr>( &talk_function::lesser_give_all_aid ), &talk_function::lesser_give_all_aid, dialogue_consequence::none },
+        { static_cast<talkfunction_ptr>( &talk_function::give_aid ), &talk_function::give_aid, dialogue_consequence::none },
+        { static_cast<talkfunction_ptr>( &talk_function::give_all_aid ), &talk_function::give_all_aid, dialogue_consequence::none },
+        { static_cast<talkfunction_ptr>( &talk_function::repair_bionic_limbs ), &talk_function::repair_bionic_limbs, dialogue_consequence::none },
+        { static_cast<talkfunction_ptr>( &talk_function::buy_haircut ), &talk_function::buy_haircut, dialogue_consequence::none },
+        { static_cast<talkfunction_ptr>( &talk_function::buy_shave ), &talk_function::buy_shave, dialogue_consequence::none },
+        { static_cast<talkfunction_ptr>( &talk_function::morale_chat_activity ), &talk_function::morale_chat_activity, dialogue_consequence::none },
+        { static_cast<talkfunction_ptr>( &talk_function::follow ), &talk_function::follow, dialogue_consequence::none },
+        { static_cast<talkfunction_ptr>( &talk_function::drop_stolen_item ), &talk_function::drop_stolen_item, dialogue_consequence::none },
+        { static_cast<talkfunction_ptr>( &talk_function::player_weapon_away ), &talk_function::player_weapon_away, dialogue_consequence::helpless },
+        { static_cast<talkfunction_ptr>( &talk_function::player_weapon_drop ), &talk_function::player_weapon_drop, dialogue_consequence::helpless },
+        { static_cast<talkfunction_ptr>( &talk_function::lead_to_safety ), &talk_function::lead_to_safety, dialogue_consequence::none },
+    };
+    for( const character_npc_binding &b : char_npc_bindings ) {
+        if( ptr == b.key ) {
+            void ( *fn )( npc &, Character & ) = b.fn;
+            target.set_effect_consequence(
+            talk_effect_fun_t( [fn]( dialogue & d ) {
+                Character *u = mission_dialogue::resolve_dialogue_character( d, false );
+                npc *p = mission_dialogue::resolve_dialogue_npc( d, true );
+                if( u != nullptr && p != nullptr && d.has_beta ) {
+                    fn( *p, *u );
+                }
+            } ), b.consequence );
+            return true;
+        }
+    }
+    return false;
+}
+
 } // namespace
 
 void talk_effect_t::set_effect( talkfunction_ptr ptr )
 {
-    if( ptr == &talk_function::assign_mission ) {
-        set_effect_consequence(
-        talk_effect_fun_t( []( dialogue & d ) {
-            mission_dialogue::assign_selected_mission( d );
-        } ), dialogue_consequence::none );
-        return;
-    }
-    if( ptr == &talk_function::mission_success ) {
-        set_effect_consequence(
-        talk_effect_fun_t( []( dialogue & d ) {
-            mission_dialogue::succeed_selected_mission( d );
-        } ), dialogue_consequence::none );
-        return;
-    }
-    if( ptr == &talk_function::mission_failure ) {
-        set_effect_consequence(
-        talk_effect_fun_t( []( dialogue & d ) {
-            mission_dialogue::fail_selected_mission( d );
-        } ), dialogue_consequence::none );
-        return;
-    }
-    if( ptr == &talk_function::clear_mission ) {
-        set_effect_consequence(
-        talk_effect_fun_t( []( dialogue & d ) {
-            mission_dialogue::clear_selected_mission( d );
-        } ), dialogue_consequence::none );
-        return;
-    }
-    if( ptr == &talk_function::start_training ) {
-        set_effect_consequence( talk_effect_fun_t( []( dialogue & d ) {
-            mission_dialogue::start_selected_training( d );
-        } ), dialogue_consequence::none );
-        return;
-    }
-    if( ptr == &talk_function::start_training_npc ) {
-        set_effect_consequence( talk_effect_fun_t( []( dialogue & d ) {
-            mission_dialogue::start_selected_training_npc( d );
-        } ), dialogue_consequence::none );
-        return;
-    }
-    if( ptr == &talk_function::start_training_seminar ) {
-        set_effect_consequence( talk_effect_fun_t( []( dialogue & d ) {
-            mission_dialogue::start_selected_training_seminar( d );
-        } ), dialogue_consequence::none );
-        return;
-    }
-    if( ptr == &talk_function::mission_reward ) {
-        set_effect_consequence(
-        talk_effect_fun_t( []( dialogue & d ) {
-            mission_dialogue::reward_selected_mission( d );
-        } ), dialogue_consequence::none );
-        return;
-    }
-    if( ptr == &talk_function::start_trade ) {
-        set_effect_consequence( talk_effect_fun_t( talk_function::start_trade_for_dialogue ),
-                                dialogue_consequence::none );
-        return;
-    }
-    const auto set_character_npc_effect =
-        [this]( void ( *fn )( npc &, Character & ),
-    dialogue_consequence con = dialogue_consequence::none ) {
-        set_effect_consequence(
-        talk_effect_fun_t( [fn]( dialogue & d ) {
-            Character *u = mission_dialogue::resolve_dialogue_character( d, false );
-            npc *p = mission_dialogue::resolve_dialogue_npc( d, true );
-            if( u != nullptr && p != nullptr && d.has_beta ) {
-                fn( *p, *u );
-            }
-        } ), con );
-    };
-    if( ptr == static_cast < talkfunction_ptr >( &talk_function::give_equipment ) ) {
-        set_character_npc_effect( &talk_function::give_equipment );
-        return;
-    }
-    if( ptr == static_cast < talkfunction_ptr >( &talk_function::lesser_give_aid ) ) {
-        set_character_npc_effect( &talk_function::lesser_give_aid );
-        return;
-    }
-    if( ptr == static_cast < talkfunction_ptr >( &talk_function::lesser_give_all_aid ) ) {
-        set_character_npc_effect( &talk_function::lesser_give_all_aid );
-        return;
-    }
-    if( ptr == static_cast < talkfunction_ptr >( &talk_function::give_aid ) ) {
-        set_character_npc_effect( &talk_function::give_aid );
-        return;
-    }
-    if( ptr == static_cast < talkfunction_ptr >( &talk_function::give_all_aid ) ) {
-        set_character_npc_effect( &talk_function::give_all_aid );
-        return;
-    }
-    if( ptr == static_cast < talkfunction_ptr >( &talk_function::repair_bionic_limbs ) ) {
-        set_character_npc_effect( &talk_function::repair_bionic_limbs );
-        return;
-    }
-    if( ptr == static_cast < talkfunction_ptr >( &talk_function::buy_haircut ) ) {
-        set_character_npc_effect( &talk_function::buy_haircut );
-        return;
-    }
-    if( ptr == static_cast < talkfunction_ptr >( &talk_function::buy_shave ) ) {
-        set_character_npc_effect( &talk_function::buy_shave );
-        return;
-    }
-    if( ptr == static_cast < talkfunction_ptr >( &talk_function::morale_chat_activity ) ) {
-        set_character_npc_effect( &talk_function::morale_chat_activity );
-        return;
-    }
-    if( ptr == static_cast < talkfunction_ptr >( &talk_function::follow ) ) {
-        set_character_npc_effect( &talk_function::follow );
-        return;
-    }
-    if( ptr == static_cast < talkfunction_ptr >( &talk_function::drop_stolen_item ) ) {
-        set_character_npc_effect( &talk_function::drop_stolen_item );
-        return;
-    }
-    if( ptr == static_cast < talkfunction_ptr >( &talk_function::player_weapon_away ) ) {
-        set_character_npc_effect( &talk_function::player_weapon_away,
-                                  dialogue_consequence::helpless );
-        return;
-    }
-    if( ptr == static_cast < talkfunction_ptr >( &talk_function::player_weapon_drop ) ) {
-        set_character_npc_effect( &talk_function::player_weapon_drop,
-                                  dialogue_consequence::helpless );
-        return;
-    }
-    if( ptr == static_cast < talkfunction_ptr >( &talk_function::lead_to_safety ) ) {
-        set_character_npc_effect( &talk_function::lead_to_safety );
+    if( try_bind_mission_or_char_npc_effect( *this, ptr ) ) {
         return;
     }
     if( ptr == &talk_function::select_vehicle_part_service ||
-        ptr == static_cast < talkfunction_ptr >( &talk_function::barber_beard ) ||
-        ptr == static_cast < talkfunction_ptr >( &talk_function::barber_hair ) ||
-        ptr == static_cast < talkfunction_ptr >( &talk_function::bionic_install ) ||
+        ptr == static_cast<talkfunction_ptr>( &talk_function::barber_beard ) ||
+        ptr == static_cast<talkfunction_ptr>( &talk_function::barber_hair ) ||
+        ptr == static_cast<talkfunction_ptr>( &talk_function::bionic_install ) ||
         ptr == &talk_function::bionic_install_allies ||
-        ptr == static_cast < talkfunction_ptr >( &talk_function::bionic_remove ) ||
+        ptr == static_cast<talkfunction_ptr>( &talk_function::bionic_remove ) ||
         ptr == &talk_function::bionic_remove_allies ||
         ptr == &talk_function::copy_npc_rules ||
         ptr == &talk_function::set_npc_pickup ||
@@ -209,15 +148,13 @@ void talk_effect_t::set_effect( talkfunction_ptr ptr )
         return;
     }
     talk_effect_fun_t npctalk_setter( ptr );
-    dialogue_consequence response;
+    dialogue_consequence response = dialogue_consequence::none;
     if( ptr == &talk_function::hostile ) {
         response = dialogue_consequence::hostile;
-    } else if( ptr == static_cast < talkfunction_ptr >( &talk_function::player_weapon_drop ) ||
-               ptr == static_cast < talkfunction_ptr >( &talk_function::player_weapon_away ) ||
+    } else if( ptr == static_cast<talkfunction_ptr>( &talk_function::player_weapon_drop ) ||
+               ptr == static_cast<talkfunction_ptr>( &talk_function::player_weapon_away ) ||
                ptr == &talk_function::start_mugging ) {
         response = dialogue_consequence::helpless;
-    } else {
-        response = dialogue_consequence::none;
     }
     set_effect_consequence( npctalk_setter, response );
 }
@@ -478,233 +415,96 @@ void talk_effect_t::parse_string_effect( const std::string &effect_id, const Jso
     if( effect_id == "assign_mission" ) {
         set_effect( &talk_function::assign_mission );
         return;
-    }
-    if( effect_id == "mission_success" ) {
+    } else if( effect_id == "mission_success" ) {
         set_effect( &talk_function::mission_success );
         return;
-    }
-    if( effect_id == "mission_failure" ) {
+    } else if( effect_id == "mission_failure" ) {
         set_effect( &talk_function::mission_failure );
         return;
-    }
-    if( effect_id == "clear_mission" ) {
+    } else if( effect_id == "clear_mission" ) {
         set_effect( &talk_function::clear_mission );
         return;
-    }
-    if( effect_id == "mission_reward" ) {
+    } else if( effect_id == "mission_reward" ) {
         set_effect( &talk_function::mission_reward );
         return;
     }
-    static const std::unordered_map < std::string, void( * )( npc & ) > static_functions_map = {
-        {
+    static const std::unordered_map<std::string, void( * )( npc & )> static_functions_map = {{
 #define WRAP( function ) { #function, &talk_function::function }
-            WRAP( assign_mission ),
-            WRAP( mission_success ),
-            WRAP( mission_failure ),
-            WRAP( clear_mission ),
-            WRAP( mission_reward ),
-            WRAP( start_trade ),
-            WRAP( sort_loot ),
-            WRAP( find_mount ),
-            WRAP( dismount ),
-            WRAP( do_chop_plank ),
-            WRAP( do_vehicle_deconstruct ),
-            WRAP( do_vehicle_repair ),
-            WRAP( select_vehicle_part_service ),
-            WRAP( quote_vehicle_full_repair ),
-            WRAP( start_vehicle_full_repair ),
-            WRAP( do_chop_trees ),
-            WRAP( do_fishing ),
-            WRAP( do_construction ),
-            WRAP( do_mining ),
-            WRAP( do_mopping ),
-            WRAP( do_read ),
-            WRAP( do_eread ),
-            WRAP( do_read_repeatedly ),
-            WRAP( do_study ),
-            WRAP( do_craft ),
-            WRAP( do_butcher ),
-            WRAP( do_farming ),
-            WRAP( assign_guard ),
-            WRAP( assign_camp ),
-            WRAP( abandon_camp ),
-            WRAP( stop_guard ),
-            WRAP( return_to_camp_duties ),
-            WRAP( start_camp ),
-            WRAP( buy_cow ),
-            WRAP( buy_chicken ),
-            WRAP( buy_horse ),
-            WRAP( basecamp_mission ),
-            WRAP( wake_up ),
-            WRAP( reveal_stats ),
-            WRAP( end_conversation ),
-            WRAP( insult_combat ),
-            WRAP( give_equipment ),
-            WRAP( lesser_give_aid ),
-            WRAP( lesser_give_all_aid ),
-            WRAP( give_aid ),
-            WRAP( give_all_aid ),
-            WRAP( barber_beard ),
-            WRAP( barber_hair ),
-            WRAP( buy_haircut ),
-            WRAP( buy_shave ),
-            WRAP( morale_chat_activity ),
-            WRAP( bionic_install ),
-            WRAP( bionic_install_allies ),
-            WRAP( bionic_remove ),
-            WRAP( bionic_remove_allies ),
-            WRAP( repair_bionic_limbs ),
-            WRAP( drop_items_in_place ),
-            WRAP( follow ),
-            WRAP( follow_only ),
-            WRAP( deny_follow ),
-            WRAP( deny_lead ),
-            WRAP( deny_equipment ),
-            WRAP( deny_train ),
-            WRAP( deny_personal_info ),
-            WRAP( hostile ),
-            WRAP( flee ),
-            WRAP( leave ),
-            WRAP( stop_following ),
-            WRAP( revert_activity ),
-            WRAP( goto_location ),
-            WRAP( stranger_neutral ),
-            WRAP( start_mugging ),
-            WRAP( player_leaving ),
-            WRAP( drop_weapon ),
-            WRAP( drop_stolen_item ),
-            WRAP( remove_stolen_status ),
-            WRAP( player_weapon_away ),
-            WRAP( player_weapon_drop ),
-            WRAP( lead_to_safety ),
-            WRAP( start_training ),
-            WRAP( start_training_npc ),
-            WRAP( start_training_seminar ),
-            WRAP( copy_npc_rules ),
-            WRAP( set_npc_pickup ),
-            WRAP( npc_thankful ),
-            WRAP( clear_overrides ),
-            WRAP( pick_style ),
-            WRAP( do_disassembly ),
-            WRAP( distribute_food_auto ),
-            WRAP( nothing )
+            WRAP( assign_mission ), WRAP( mission_success ), WRAP( mission_failure ),
+            WRAP( clear_mission ), WRAP( mission_reward ), WRAP( start_trade ),
+            WRAP( sort_loot ), WRAP( find_mount ), WRAP( dismount ),
+            WRAP( do_chop_plank ), WRAP( do_vehicle_deconstruct ), WRAP( do_vehicle_repair ),
+            WRAP( select_vehicle_part_service ), WRAP( quote_vehicle_full_repair ),
+            WRAP( start_vehicle_full_repair ), WRAP( do_chop_trees ), WRAP( do_fishing ),
+            WRAP( do_construction ), WRAP( do_mining ), WRAP( do_mopping ),
+            WRAP( do_read ), WRAP( do_eread ), WRAP( do_read_repeatedly ),
+            WRAP( do_study ), WRAP( do_craft ), WRAP( do_butcher ), WRAP( do_farming ),
+            WRAP( assign_guard ), WRAP( assign_camp ), WRAP( abandon_camp ),
+            WRAP( stop_guard ), WRAP( return_to_camp_duties ), WRAP( start_camp ),
+            WRAP( buy_cow ), WRAP( buy_chicken ), WRAP( buy_horse ),
+            WRAP( basecamp_mission ), WRAP( wake_up ), WRAP( reveal_stats ),
+            WRAP( end_conversation ), WRAP( insult_combat ), WRAP( give_equipment ),
+            WRAP( lesser_give_aid ), WRAP( lesser_give_all_aid ), WRAP( give_aid ),
+            WRAP( give_all_aid ), WRAP( barber_beard ), WRAP( barber_hair ),
+            WRAP( buy_haircut ), WRAP( buy_shave ), WRAP( morale_chat_activity ),
+            WRAP( bionic_install ), WRAP( bionic_install_allies ), WRAP( bionic_remove ),
+            WRAP( bionic_remove_allies ), WRAP( repair_bionic_limbs ),
+            WRAP( drop_items_in_place ), WRAP( follow ), WRAP( follow_only ),
+            WRAP( deny_follow ), WRAP( deny_lead ), WRAP( deny_equipment ),
+            WRAP( deny_train ), WRAP( deny_personal_info ), WRAP( hostile ),
+            WRAP( flee ), WRAP( leave ), WRAP( stop_following ), WRAP( revert_activity ),
+            WRAP( goto_location ), WRAP( stranger_neutral ), WRAP( start_mugging ),
+            WRAP( player_leaving ), WRAP( drop_weapon ), WRAP( drop_stolen_item ),
+            WRAP( remove_stolen_status ), WRAP( player_weapon_away ),
+            WRAP( player_weapon_drop ), WRAP( lead_to_safety ), WRAP( start_training ),
+            WRAP( start_training_npc ), WRAP( start_training_seminar ),
+            WRAP( copy_npc_rules ), WRAP( set_npc_pickup ), WRAP( npc_thankful ),
+            WRAP( clear_overrides ), WRAP( pick_style ), WRAP( do_disassembly ),
+            WRAP( distribute_food_auto ), WRAP( nothing )
 #undef WRAP
         }
     };
-    const auto iter = static_functions_map.find( effect_id );
-    if( iter != static_functions_map.end() ) {
+    if( const auto iter = static_functions_map.find( effect_id ); iter != static_functions_map.end() ) {
         set_effect( iter->second );
         return;
     }
-
     if( effect_id == "u_bulk_trade_accept" || effect_id == "npc_bulk_trade_accept" ||
         effect_id == "u_bulk_donate" || effect_id == "npc_bulk_donate" ) {
-        bool is_npc = effect_id == "npc_bulk_trade_accept" || effect_id == "npc_bulk_donate";
         set_effect( talk_effect_fun_t( talk_effect_fun::f_bulk_trade_accept( jo, effect_id, src,
-                is_npc ) ) );
-        return;
-    }
-
-    if( effect_id == "lightning" ) {
+                                       effect_id == "npc_bulk_trade_accept" || effect_id == "npc_bulk_donate" ) ) );
+    } else if( effect_id == "lightning" ) {
         set_effect( talk_effect_fun_t( talk_effect_fun::f_lightning() ) );
-        return;
-    }
-
-    if( effect_id == "u_vomit" || effect_id == "npc_vomit" ) {
+    } else if( effect_id == "u_vomit" || effect_id == "npc_vomit" ) {
         set_effect( talk_effect_fun_t( talk_effect_fun::f_vomit( effect_id == "npc_vomit" ) ) );
-        return;
-    }
-
-    if( effect_id == "u_marlossify" || effect_id == "npc_marlossify" ) {
+    } else if( effect_id == "u_marlossify" || effect_id == "npc_marlossify" ) {
         set_effect( talk_effect_fun_t( talk_effect_fun::f_marlossify( effect_id == "npc_marlossify" ) ) );
-        return;
-    }
-
-    if( effect_id == "u_die" ) {
-        set_effect( talk_effect_fun_t( talk_effect_fun::f_die( false ) ) );
-        return;
-    }
-
-    if( effect_id == "npc_die" ) {
-        set_effect( talk_effect_fun_t( talk_effect_fun::f_die( true ) ) );
-        return;
-    }
-
-    if( effect_id == "u_cancel_activity" ) {
-        set_effect( talk_effect_fun_t( talk_effect_fun::f_cancel_activity( false ) ) );
-        return;
-    }
-
-    if( effect_id == "npc_cancel_activity" ) {
-        set_effect( talk_effect_fun_t( talk_effect_fun::f_cancel_activity( true ) ) );
-        return;
-    }
-
-
-    if( effect_id == "u_prevent_death" ) {
-        set_effect( talk_effect_fun_t( talk_effect_fun::f_prevent_death( false ) ) );
-        return;
-    }
-
-    if( effect_id == "npc_prevent_death" ) {
-        set_effect( talk_effect_fun_t( talk_effect_fun::f_prevent_death( true ) ) );
-        return;
-    }
-
-    if( effect_id == "next_weather" ) {
+    } else if( effect_id == "u_die" || effect_id == "npc_die" ) {
+        set_effect( talk_effect_fun_t( talk_effect_fun::f_die( effect_id[0] == 'n' ) ) );
+    } else if( effect_id == "u_cancel_activity" || effect_id == "npc_cancel_activity" ) {
+        set_effect( talk_effect_fun_t( talk_effect_fun::f_cancel_activity( effect_id[0] == 'n' ) ) );
+    } else if( effect_id == "u_prevent_death" || effect_id == "npc_prevent_death" ) {
+        set_effect( talk_effect_fun_t( talk_effect_fun::f_prevent_death( effect_id[0] == 'n' ) ) );
+    } else if( effect_id == "next_weather" ) {
         set_effect( talk_effect_fun_t( talk_effect_fun::f_next_weather() ) );
-        return;
-    }
-
-    if( effect_id == "npc_gets_item" || effect_id == "npc_gets_item_to_use" ) {
-        bool to_use = effect_id == "npc_gets_item_to_use";
-        set_effect( talk_effect_fun_t( talk_effect_fun::f_npc_gets_item( to_use ) ) );
-        return;
-    }
-
-    if( effect_id == "u_ranged_attack" ) {
-        set_effect( talk_effect_fun_t( talk_effect_fun::f_ranged_attack( false ) ) );
-        return;
-    }
-
-    if( effect_id == "npc_ranged_attack" ) {
-        set_effect( talk_effect_fun_t( talk_effect_fun::f_ranged_attack( true ) ) );
-        return;
-    }
-
-    if( effect_id == "open_dialogue" ) {
+    } else if( effect_id == "npc_gets_item" || effect_id == "npc_gets_item_to_use" ) {
+        set_effect( talk_effect_fun_t( talk_effect_fun::f_npc_gets_item( effect_id == "npc_gets_item_to_use" ) ) );
+    } else if( effect_id == "u_ranged_attack" || effect_id == "npc_ranged_attack" ) {
+        set_effect( talk_effect_fun_t( talk_effect_fun::f_ranged_attack( effect_id[0] == 'n' ) ) );
+    } else if( effect_id == "open_dialogue" ) {
         set_effect( talk_effect_fun_t( talk_effect_fun::f_open_dialogue( jo, "", src ) ) );
-        return;
-    }
-    if( effect_id == "take_control" ) {
+    } else if( effect_id == "take_control" ) {
         set_effect( talk_effect_fun_t( talk_effect_fun::f_take_control( jo, "", src ) ) );
-        return;
-    }
-    if( effect_id == "take_control_menu" ) {
+    } else if( effect_id == "take_control_menu" ) {
         set_effect( talk_effect_fun_t( talk_effect_fun::f_take_control_menu() ) );
-        return;
-    }
-    if( effect_id == "u_make_radio_representative" ) {
-        set_effect( talk_effect_fun_t( talk_effect_fun::f_make_radio_representative( false ) ) );
-        return;
-    }
-    if( effect_id == "npc_make_radio_representative" ) {
-        set_effect( talk_effect_fun_t( talk_effect_fun::f_make_radio_representative( true ) ) );
-        return;
-    }
-    if( effect_id == "u_wants_to_talk" ) {
-        set_effect( talk_effect_fun_t( talk_effect_fun::f_wants_to_talk( false ) ) );
-        return;
-    }
-    if( effect_id == "npc_wants_to_talk" ) {
-        set_effect( talk_effect_fun_t( talk_effect_fun::f_wants_to_talk( true ) ) );
-        return;
-    }
-    if( effect_id == "npc_rules_menu" ) {
+    } else if( effect_id == "u_make_radio_representative" || effect_id == "npc_make_radio_representative" ) {
+        set_effect( talk_effect_fun_t( talk_effect_fun::f_make_radio_representative( effect_id[0] == 'n' ) ) );
+    } else if( effect_id == "u_wants_to_talk" || effect_id == "npc_wants_to_talk" ) {
+        set_effect( talk_effect_fun_t( talk_effect_fun::f_wants_to_talk( effect_id[0] == 'n' ) ) );
+    } else if( effect_id == "npc_rules_menu" ) {
         set_effect( talk_effect_fun_t( talk_effect_fun::f_npc_rules_menu() ) );
-        return;
+    } else {
+        jo.throw_error_at( effect_id, "unknown effect string" );
     }
-    jo.throw_error_at( effect_id, "unknown effect string" );
 }
 
 void talk_effect_t::load_effect( const JsonObject &jo, const std::string &member_name,

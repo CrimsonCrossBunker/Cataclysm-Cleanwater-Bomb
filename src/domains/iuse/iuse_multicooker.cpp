@@ -86,7 +86,7 @@
 #include "json.h"
 #include "json_loader.h"
 #include "line.h"
-#include "lua_platform_runtime.h"
+#include "sim/behaviors/behavior_primitives.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
@@ -222,6 +222,185 @@ static bool multicooker_hallu( Character &p )
 
 }
 
+namespace
+{
+
+std::optional<int> multicooker_take_dish( Character *p, item *it, item *dish_it )
+{
+    item &dish = *dish_it;
+    if( dish.has_flag( flag_FROZEN ) ) {
+        ccb::domains::items::cold_up( dish );
+    }
+    const std::string dish_name = dish.tname( dish.charges, false );
+    const bool is_delicious = dish.has_flag( flag_HOT ) && dish.has_flag( flag_EATEN_HOT );
+    if( dish.made_of( phase_id::LIQUID ) ) {
+        if( !ccb::domains::character::check_eligible_containers_for_crafting( *( p ),
+                *recipe_id( it->get_var( "RECIPE" ) ), 1 ) ) {
+            p->add_msg_if_player( m_info, _( "You don't have a suitable container to store your %s." ),
+                                  dish_name );
+            return 0;
+        }
+        liquid_handler::handle_all_liquid( dish, pickup_range );
+    } else {
+        p->i_add( dish );
+    }
+
+    it->remove_item( *dish_it );
+    it->erase_var( "RECIPE" );
+    if( is_delicious ) {
+        p->add_msg_if_player( m_good,
+                              _( "You got the dish from the multi-cooker.  The %s smells delicious." ),
+                              dish_name );
+    } else {
+        p->add_msg_if_player( m_good, _( "You got the %s from the multi-cooker." ), dish_name );
+    }
+    return 0;
+}
+
+std::optional<int> multicooker_start_cooking( Character *p, item *it, map &here,
+        const tripoint_bub_ms &pos, const int charges_to_start, const int charge_buffer )
+{
+    struct meal_opt {
+        int retval;
+        bool enabled;
+        std::string label;
+    };
+    std::vector<meal_opt> meal_opts;
+    std::vector<const recipe *> dishes;
+
+    temp_crafting_inventory crafting_inv = p->crafting_inventory();
+    crafting_inv.add_item_copy( item( itype_hotplate, calendar::turn_zero ) );
+    crafting_inv.add_item_copy( item( itype_tongs, calendar::turn_zero ) );
+    crafting_inv.add_item_copy( item( itype_toolset, calendar::turn_zero ) );
+    crafting_inv.add_item_copy( item( itype_pot, calendar::turn_zero ) );
+
+    int counter = 0;
+    static const std::set<std::string> multicooked_subcats = { "CSC_FOOD_MEAT", "CSC_FOOD_VEGGI", "CSC_FOOD_PASTA" };
+
+    for( const recipe *const &r : get_avatar().get_learned_recipes().in_category(
+             crafting_category_CC_FOOD ) ) {
+        if( multicooked_subcats.count( r->subcategory ) > 0 ) {
+            std::vector<const recipe *> recipes_to_add;
+            if( r->is_nested() ) {
+                for( const recipe_id &rid : r->nested_category_data ) {
+                    recipes_to_add.push_back( &rid.obj() );
+                }
+            } else {
+                recipes_to_add.push_back( r );
+            }
+            for( const recipe *const &rec : recipes_to_add ) {
+                dishes.push_back( rec );
+                const bool can_make = rec->deduped_requirements().can_make_with_inventory(
+                                          p, crafting_inv, rec->get_component_filter() );
+                meal_opts.push_back( { counter++, can_make, rec->result_name( /*decorated=*/true ) } );
+            }
+        }
+    }
+
+    std::vector<ccb::protocol::ChoiceOption> meal_options;
+    meal_options.reserve( meal_opts.size() );
+    for( size_t i = 0; i < meal_opts.size(); ++i ) {
+        meal_options.push_back( { dishes[i]->ident().str(), meal_opts[i].label, meal_opts[i].enabled } );
+    }
+    const ccb::protocol::ChoiceAnswer *const meal_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "iuse::multi_cooker_meal", _( "Choose desired meal:" ), std::move( meal_options ) ) );
+    int meal_choice = ( meal_ans && !meal_ans->cancelled && meal_ans->selected_index )
+                      ? *meal_ans->selected_index : -1;
+    if( meal_choice >= 0 &&
+        ( static_cast<size_t>( meal_choice ) >= dishes.size() || !meal_opts[meal_choice].enabled ) ) {
+        meal_choice = -1;
+    }
+    if( meal_choice < 0 || static_cast<size_t>( meal_choice ) >= dishes.size() ) {
+        return std::nullopt;
+    }
+
+    const recipe *meal = dishes[meal_choice];
+    ccb::sim::behaviors::AppliancePowerInput pw_in;
+    pw_in.available_charges = ccb::domains::items::ammo_remaining_linked( *( it ), here, p );
+    pw_in.startup_charges = charges_to_start;
+    pw_in.power_draw_watts = units::to_watt( it->type->tool->power_draw );
+    pw_in.base_work_moves = meal->time_to_craft_moves( *p, {}, recipe_time_flag::ignore_proficiencies );
+    pw_in.upgraded = it->get_var( "MULTI_COOK_UPGRADE" ) == "UPGRADE";
+    const ccb::sim::behaviors::AppliancePowerPlan pw_plan =
+        ccb::sim::behaviors::evaluate_appliance_power_plan( pw_in );
+    if( !pw_plan.sufficient ) {
+        p->add_msg_if_player( m_warning,
+                              _( "The multi-cooker needs %d charges to cook this dish." ),
+                              pw_plan.total_charges_needed );
+        return std::nullopt;
+    }
+
+    const auto filter = is_crafting_component;
+    const requirement_data *reqs =
+        meal->deduped_requirements().select_alternative( *p, crafting_inv, filter );
+    if( !reqs ) {
+        return std::nullopt;
+    }
+    for( const auto &component : reqs->get_components() ) {
+        p->consume_items( component, 1, filter );
+    }
+
+    it->set_var( "RECIPE", meal->ident().str() );
+    it->set_var( "DISH", meal->result().str() );
+    it->set_var( "COOKTIME", pw_plan.effective_moves );
+    p->add_msg_if_player( m_good,
+                          _( "The screen flashes blue symbols and scales as the multi-cooker begins to shake." ) );
+    it->convert( itype_multi_cooker_filled, p ).active = true;
+    ccb::domains::items::ammo_consume( *( it ), charges_to_start - charge_buffer, pos, p );
+    p->practice( skill_cooking, meal->difficulty * 3 );
+    return 0;
+}
+
+std::optional<int> multicooker_upgrade( Character *p, item *it )
+{
+    if( !p->has_morale_to_craft() ) {
+        p->add_msg_if_player( m_info, _( "Your morale is too low to craft…" ) );
+        return std::nullopt;
+    }
+
+    bool has_tools = true;
+    const temp_crafting_inventory &cinv = p->crafting_inventory();
+    if( !cinv.has_amount( itype_soldering_iron, 1 ) ) {
+        p->add_msg_if_player( m_warning, _( "You need a %s." ), item::nname( itype_soldering_iron ) );
+        has_tools = false;
+    }
+    if( !cinv.has_quality( qual_SCREW_FINE ) ) {
+        p->add_msg_if_player( m_warning, _( "You need an item with %s of 1 or more to upgrade this." ),
+                              qual_SCREW_FINE.obj().name );
+        has_tools = false;
+    }
+    if( !has_tools ) {
+        return std::nullopt;
+    }
+
+    p->practice( skill_electronics, rng( 5, 10 ) );
+    p->practice( skill_fabrication, rng( 5, 10 ) );
+    p->mod_moves( -to_moves<int>( 7_seconds ) );
+
+    if( p->get_skill_level( skill_electronics ) + p->get_skill_level( skill_fabrication ) + p->get_int()
+        > rng( 20, 35 ) ) {
+        p->practice( skill_electronics, rng( 5, 20 ) );
+        p->practice( skill_fabrication, rng( 5, 20 ) );
+        p->add_msg_if_player( m_good,
+                              _( "You've successfully upgraded the multi-cooker, master tinkerer!  Now it cooks faster!" ) );
+        it->set_var( "MULTI_COOK_UPGRADE", "UPGRADE" );
+        return 0;
+    }
+
+    if( !one_in( 5 ) ) {
+        p->add_msg_if_player( m_neutral,
+                              _( "You sagely examine and analyze the multi-cooker, but don't manage to accomplish anything." ) );
+    } else {
+        p->add_msg_if_player( m_bad,
+                              _( "Your tinkering nearly breaks the multi-cooker!  Fortunately, it still works, but best to stop messing with it." ) );
+        it->set_var( "MULTI_COOK_UPGRADE", "DAMAGED" );
+    }
+    return 0;
+}
+
+} // namespace
+
 std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub_ms &pos )
 {
     map &here = get_map();
@@ -236,21 +415,23 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
     if( p->cant_do_underwater() ) {
         return std::nullopt;
     }
-
     if( p->has_trait( trait_ILLITERATE ) ) {
         p->add_msg_if_player( m_info,
                               _( "You can't read, and don't understand the screen or the buttons!" ) );
         return std::nullopt;
     }
-
     if( p->has_effect( effect_hallu ) || p->has_effect( effect_visuals ) ) {
         if( multicooker_hallu( *p ) ) {
             return 0;
         }
     }
-
-    if( p->has_flag( json_flag_HYPEROPIC ) && !p->worn_with_flag( flag_FIX_FARSIGHT ) &&
-        !p->has_effect( effect_contacts ) && !p->has_effect( effect_transition_contacts ) ) {
+    ccb::sim::behaviors::AppliancePreflightInput pf;
+    pf.farsighted_uncorrected = p->has_flag( json_flag_HYPEROPIC ) &&
+                                !p->worn_with_flag( flag_FIX_FARSIGHT ) &&
+                                !p->has_effect( effect_contacts ) &&
+                                !p->has_effect( effect_transition_contacts );
+    if( ccb::sim::behaviors::evaluate_appliance_preflight( pf ) ==
+        ccb::sim::behaviors::ApplianceRejectReason::vision_impaired ) {
         p->add_msg_if_player( m_info,
                               _( "You'll need to put on reading glasses before you can see the screen." ) );
         return std::nullopt;
@@ -264,47 +445,36 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
     };
     std::vector<cooker_opt> cooker_opts;
 
-    item *dish_it = ccb::domains::items::get_item_with( *(it), 
-    []( const item & it ) {
-        return !( ccb::domains::items::is_toolmod( it ) || it.is_magazine() );
+    item *dish_it = ccb::domains::items::get_item_with( *( it ),
+    []( const item & cand ) {
+        return !( ccb::domains::items::is_toolmod( cand ) || cand.is_magazine() );
     } );
 
     if( it->active ) {
         cooker_opts.push_back( { mc_stop, true, 's', _( "Stop cooking" ) } );
-    } else {
-        if( dish_it == nullptr ) {
-            if( ccb::domains::items::ammo_remaining_linked( *(it),  here, p ) < charges_to_start ) {
-                p->add_msg_if_player( _( "Batteries are low." ) );
-                return 0;
-            }
-            cooker_opts.push_back( { mc_start, true, 's', _( "Start cooking" ) } );
-
-            /** @EFFECT_ELECTRONICS >3 allows multicooker upgrade */
-
-            /** @EFFECT_FABRICATION >3 allows multicooker upgrade */
-            if( p->get_skill_level( skill_electronics ) >= 4 && p->get_skill_level( skill_fabrication ) >= 4 ) {
-                const std::string upgr = it->get_var( "MULTI_COOK_UPGRADE" );
-                if( upgr.empty() ) {
-                    cooker_opts.push_back( { mc_upgrade, true, 'u', _( "Upgrade multi-cooker" ) } );
-                } else {
-                    if( upgr == "UPGRADE" ) {
-                        cooker_opts.push_back( { mc_upgrade, false, 'u', _( "Multi-cooker already upgraded" ) } );
-                    } else {
-                        cooker_opts.push_back( { mc_upgrade, false, 'u', _( "Multi-cooker unable to upgrade" ) } );
-                    }
-                }
-            }
-        } else {
-            // Something other than a recipe item might be stored in the pocket.
-            if( dish_it->typeId().str() == it->get_var( "DISH" ) ) {
-                cooker_opts.push_back( { mc_take, true, 't', _( "Take out dish" ) } );
+    } else if( dish_it == nullptr ) {
+        if( ccb::domains::items::ammo_remaining_linked( *( it ), here, p ) < charges_to_start ) {
+            p->add_msg_if_player( _( "Batteries are low." ) );
+            return 0;
+        }
+        cooker_opts.push_back( { mc_start, true, 's', _( "Start cooking" ) } );
+        if( p->get_skill_level( skill_electronics ) >= 4 && p->get_skill_level( skill_fabrication ) >= 4 ) {
+            const std::string upgr = it->get_var( "MULTI_COOK_UPGRADE" );
+            if( upgr.empty() ) {
+                cooker_opts.push_back( { mc_upgrade, true, 'u', _( "Upgrade multi-cooker" ) } );
+            } else if( upgr == "UPGRADE" ) {
+                cooker_opts.push_back( { mc_upgrade, false, 'u', _( "Multi-cooker already upgraded" ) } );
             } else {
-                cooker_opts.push_back( {
-                    mc_empty, true, 't',
-                    _( "Obstruction detected.  Please remove any items lodged in the multi-cooker." )
-                } );
+                cooker_opts.push_back( { mc_upgrade, false, 'u', _( "Multi-cooker unable to upgrade" ) } );
             }
         }
+    } else if( dish_it->typeId().str() == it->get_var( "DISH" ) ) {
+        cooker_opts.push_back( { mc_take, true, 't', _( "Take out dish" ) } );
+    } else {
+        cooker_opts.push_back( {
+            mc_empty, true, 't',
+            _( "Obstruction detected.  Please remove any items lodged in the multi-cooker." )
+        } );
     }
 
     std::vector<ccb::protocol::ChoiceOption> options;
@@ -323,14 +493,12 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
         choice = cooker_opts[*mc_ans->selected_index].retval;
     }
 
-    if( choice < 0 ) {
+    if( choice < 0 || choice == mc_empty ) {
         return std::nullopt;
     }
-
     if( mc_stop == choice ) {
-        const std::string stop_prompt = _( "Really stop cooking?" );
         const ccb::protocol::ChoiceAnswer *const stop_ans = ccb::sim::ChoiceSession::query_active(
-            ccb::protocol::ChoiceSpec::confirm( "iuse::multi_cooker_stop", stop_prompt ) );
+            ccb::protocol::ChoiceSpec::confirm( "iuse::multi_cooker_stop", _( "Really stop cooking?" ) ) );
         if( stop_ans && !stop_ans->cancelled && stop_ans->confirmed ) {
             it->active = false;
             it->erase_var( "DISH" );
@@ -340,222 +508,15 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
         }
         return 0;
     }
-
     if( mc_take == choice ) {
-        item &dish = *dish_it;
-        if( dish.has_flag( flag_FROZEN ) ) {
-            ccb::domains::items::cold_up( dish );  //don't know how to check if the dish is frozen liquid and prevent extraction of it into inventory...
-        }
-        const std::string dish_name = dish.tname( dish.charges, false );
-        const bool is_delicious = dish.has_flag( flag_HOT ) && dish.has_flag( flag_EATEN_HOT );
-        if( dish.made_of( phase_id::LIQUID ) ) {
-            if( !ccb::domains::character::check_eligible_containers_for_crafting( *(p),  *recipe_id( it->get_var( "RECIPE" ) ), 1 ) ) {
-                p->add_msg_if_player( m_info, _( "You don't have a suitable container to store your %s." ),
-                                      dish_name );
-
-                return 0;
-            }
-            liquid_handler::handle_all_liquid( dish, pickup_range );
-        } else {
-            p->i_add( dish );
-        }
-
-        it->remove_item( *dish_it );
-        it->erase_var( "RECIPE" );
-        if( is_delicious ) {
-            p->add_msg_if_player( m_good,
-                                  _( "You got the dish from the multi-cooker.  The %s smells delicious." ),
-                                  dish_name );
-        } else {
-            p->add_msg_if_player( m_good, _( "You got the %s from the multi-cooker." ),
-                                  dish_name );
-        }
-
-        return 0;
+        return multicooker_take_dish( p, it, dish_it );
     }
-
-    // Do nothing if there's non-dish contained in the cooker
-    if( mc_empty == choice ) {
-        return std::nullopt;
-    }
-
     if( mc_start == choice ) {
-        struct meal_opt {
-            int retval;
-            bool enabled;
-            std::string label;
-        };
-        std::vector<meal_opt> meal_opts;
-        std::vector<const recipe *> dishes;
-
-        temp_crafting_inventory crafting_inv = p->crafting_inventory();
-        // add some tools and qualities. we can't add this qualities to
-        // json, because multicook must be used only by activating, not as
-        // component other crafts.
-        crafting_inv.add_item_copy( item( itype_hotplate, calendar::turn_zero ) ); //hotplate inside
-        // some recipes requires tongs
-        crafting_inv.add_item_copy( item( itype_tongs, calendar::turn_zero ) );
-        // toolset with CUT and other qualities inside
-        crafting_inv.add_item_copy( item( itype_toolset, calendar::turn_zero ) );
-        // good COOK, BOIL, CONTAIN qualities inside
-        crafting_inv.add_item_copy( item( itype_pot, calendar::turn_zero ) );
-
-        int counter = 0;
-        static const std::set<std::string> multicooked_subcats = { "CSC_FOOD_MEAT", "CSC_FOOD_VEGGI", "CSC_FOOD_PASTA" };
-
-        for( const recipe * const &r : get_avatar().get_learned_recipes().in_category(
-                 crafting_category_CC_FOOD ) ) {
-            if( multicooked_subcats.count( r->subcategory ) > 0 ) {
-                std::vector<const recipe *> recipes_to_add;
-                if( r->is_nested() ) {
-                    for( const recipe_id &rid : r->nested_category_data ) {
-                        recipes_to_add.push_back( &rid.obj() );
-                    }
-                } else {
-                    recipes_to_add.push_back( r );
-                }
-
-                for( const recipe * const &rec : recipes_to_add ) {
-                    dishes.push_back( rec );
-                    const bool can_make = rec->deduped_requirements().can_make_with_inventory(
-                                              p, crafting_inv, rec->get_component_filter() );
-                    meal_opts.push_back( { counter++, can_make, rec->result_name( /*decorated=*/true ) } );
-                }
-            }
-        }
-
-        std::vector<ccb::protocol::ChoiceOption> meal_options;
-        meal_options.reserve( meal_opts.size() );
-        for( size_t i = 0; i < meal_opts.size(); ++i ) {
-            meal_options.push_back( { dishes[i]->ident().str(), meal_opts[i].label, meal_opts[i].enabled } );
-        }
-        const ccb::protocol::ChoiceAnswer *const meal_ans = ccb::sim::ChoiceSession::query_active(
-            ccb::protocol::ChoiceSpec::select_one(
-                "iuse::multi_cooker_meal", _( "Choose desired meal:" ), std::move( meal_options ) ) );
-        int meal_choice = ( meal_ans && !meal_ans->cancelled && meal_ans->selected_index )
-                          ? *meal_ans->selected_index : -1;
-        if( meal_choice >= 0 &&
-            ( static_cast<size_t>( meal_choice ) >= dishes.size() || !meal_opts[meal_choice].enabled ) ) {
-            meal_choice = -1;
-        }
-
-        if( meal_choice < 0 || static_cast<size_t>( meal_choice ) >= dishes.size() ) {
-            return std::nullopt;
-        } else {
-            const recipe *meal = dishes[meal_choice];
-            int mealtime;
-            if( it->get_var( "MULTI_COOK_UPGRADE" ) == "UPGRADE" ) {
-                mealtime = meal->time_to_craft_moves( *p, {}, recipe_time_flag::ignore_proficiencies );
-            } else {
-                mealtime = meal->time_to_craft_moves( *p, {}, recipe_time_flag::ignore_proficiencies ) * 2;
-            }
-
-            const int all_charges = charges_to_start + mealtime * units::to_watt(
-                                        it->type->tool->power_draw ) / 1000 / 1000;
-
-            if( ccb::domains::items::ammo_remaining_linked( *(it),  here, p ) < all_charges ) {
-
-                p->add_msg_if_player( m_warning,
-                                      _( "The multi-cooker needs %d charges to cook this dish." ),
-                                      all_charges );
-
-                return std::nullopt;
-            }
-
-            const auto filter = is_crafting_component;
-            const requirement_data *reqs =
-                meal->deduped_requirements().select_alternative( *p, crafting_inv, filter );
-            if( !reqs ) {
-                return std::nullopt;
-            }
-
-            for( const auto &component : reqs->get_components() ) {
-                p->consume_items( component, 1, filter );
-            }
-
-            it->set_var( "RECIPE", meal->ident().str() );
-            it->set_var( "DISH", meal->result().str() );
-            it->set_var( "COOKTIME", mealtime );
-
-            p->add_msg_if_player( m_good,
-                                  _( "The screen flashes blue symbols and scales as the multi-cooker begins to shake." ) );
-
-            it->convert( itype_multi_cooker_filled, p ).active = true;
-            ccb::domains::items::ammo_consume( *(it),  charges_to_start - charge_buffer, pos, p );
-
-            p->practice( skill_cooking, meal->difficulty * 3 ); //little bonus
-
-            return 0;
-        }
+        return multicooker_start_cooking( p, it, here, pos, charges_to_start, charge_buffer );
     }
-
     if( mc_upgrade == choice ) {
-
-        if( !p->has_morale_to_craft() ) {
-            p->add_msg_if_player( m_info, _( "Your morale is too low to craft…" ) );
-            return std::nullopt;
-        }
-
-        bool has_tools = true;
-
-        const temp_crafting_inventory &cinv = p->crafting_inventory();
-
-        if( !cinv.has_amount( itype_soldering_iron, 1 ) ) {
-            p->add_msg_if_player( m_warning, _( "You need a %s." ),
-                                  item::nname( itype_soldering_iron ) );
-            has_tools = false;
-        }
-
-        if( !cinv.has_quality( qual_SCREW_FINE ) ) {
-            p->add_msg_if_player( m_warning, _( "You need an item with %s of 1 or more to upgrade this." ),
-                                  qual_SCREW_FINE.obj().name );
-            has_tools = false;
-        }
-
-        if( !has_tools ) {
-            return std::nullopt;
-        }
-
-        p->practice( skill_electronics, rng( 5, 10 ) );
-        p->practice( skill_fabrication, rng( 5, 10 ) );
-
-        p->mod_moves( -to_moves<int>( 7_seconds ) );
-
-        /** @EFFECT_INT increases chance to successfully upgrade multi-cooker */
-
-        /** @EFFECT_ELECTRONICS increases chance to successfully upgrade multi-cooker */
-
-        /** @EFFECT_FABRICATION increases chance to successfully upgrade multi-cooker */
-        if( p->get_skill_level( skill_electronics ) + p->get_skill_level( skill_fabrication ) + p->get_int()
-            > rng( 20, 35 ) ) {
-
-            p->practice( skill_electronics, rng( 5, 20 ) );
-            p->practice( skill_fabrication, rng( 5, 20 ) );
-
-            p->add_msg_if_player( m_good,
-                                  _( "You've successfully upgraded the multi-cooker, master tinkerer!  Now it cooks faster!" ) );
-
-            it->set_var( "MULTI_COOK_UPGRADE", "UPGRADE" );
-
-            return 0;
-
-        } else {
-
-            if( !one_in( 5 ) ) {
-                p->add_msg_if_player( m_neutral,
-                                      _( "You sagely examine and analyze the multi-cooker, but don't manage to accomplish anything." ) );
-            } else {
-                p->add_msg_if_player( m_bad,
-                                      _( "Your tinkering nearly breaks the multi-cooker!  Fortunately, it still works, but best to stop messing with it." ) );
-                it->set_var( "MULTI_COOK_UPGRADE", "DAMAGED" );
-            }
-
-            return 0;
-
-        }
-
+        return multicooker_upgrade( p, it );
     }
-
     return 0;
 }
 

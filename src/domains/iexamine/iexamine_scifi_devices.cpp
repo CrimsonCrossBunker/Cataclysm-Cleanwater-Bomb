@@ -320,35 +320,14 @@ static void genemill_remove_thresh( Character &you, mutation_category_id highest
     }
 }
 
-/**
- * GENEMILL: Like a Nanofab, but for your genes.
- * Used in aftershock, and maybe in other mods.
- */
-void iexamine::genemill( Character &you, const tripoint_bub_ms & )
+namespace
 {
-    std::vector<trait_id> available_traits;
-    std::vector<item_location> genetech;
 
-    for( item_location &loc : you.all_items_loc() ) {
-        if( loc->has_flag( flag_GENE_TECH ) ) {
-            genetech.push_back( loc );
-        }
-    }
-
-    if( genetech.empty() ) {
-        const std::string msg = _( "You aren't carrying any genetic treatments." );
-        ccb::sim::prompts::notify_iexamine_popup( "iexamine::genemill_empty", msg );
-        return;
-    }
-
-    struct genemill_entry {
-        int retval = 0;
-        bool enabled = true;
-        std::string name;
-        std::string context;
-    };
-    std::vector<genemill_entry> entries;
-    std::map<int, item_location> item_map;
+std::vector<ccb::sim::prompts::PromptMenuOption> build_genemill_menu_options(
+    Character &you, const std::vector<item_location> &genetech,
+    std::vector<trait_id> &available_traits, std::map<int, item_location> &item_map )
+{
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
     int i = 0;
     for( const item_location &it : genetech ) {
         for( trait_id trait : it->template_traits ) {
@@ -356,101 +335,72 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
             available_traits.push_back( trait );
             bool can_select = true;
             std::string context_string;
+            std::string label;
 
-            //if you have the trait we can abort this early since the only thing we can do is remove it
             if( you.has_permanent_trait( trait ) ) {
-                context_string = _( "Trait will be reverted to base human morphology." );
-                context_string = string_format( "    <color_green>%s</color>", context_string );
-                entries.push_back( { i, can_select, trait->name(), context_string } );
-                i++;
-                continue;
-            }
-
-            const mutation_branch &mut = trait.obj();
-            std::vector<trait_id> cancel = mut.cancels;
-            std::vector<trait_id> threshreq = mut.threshreq;
-            bool c_has_threshreq = threshreq.empty() ? true : false;
-
-            //Bionic Incompatibility
-            std::vector<std::string> bionics;
-            for( const bionic_id &bid : ccb::domains::character::get_bionics( you ) ) {
-                if( bid->mutation_conflicts.count( trait ) != 0 ) {
-                    bionics.push_back( bid->name.translated() );
+                label = trait->name();
+                context_string = string_format( "    <color_green>%s</color>",
+                                                _( "Trait will be reverted to base human morphology." ) );
+            } else {
+                const mutation_branch &mut = trait.obj();
+                label = mut.name();
+                std::vector<std::string> bionics;
+                for( const bionic_id &bid : ccb::domains::character::get_bionics( you ) ) {
+                    if( bid->mutation_conflicts.count( trait ) != 0 ) {
+                        bionics.push_back( bid->name.translated() );
+                    }
+                }
+                if( !bionics.empty() ) {
+                    context_string = string_format( "    <color_red>%s %s</color>",
+                                                    _( "Conflicts with installed:" ),
+                                                    string_join( bionics, ", " ) );
+                    can_select = false;
+                } else if( !mut.threshreq.empty() ) {
+                    bool c_has_threshreq = false;
+                    for( const trait_id &c : mut.threshreq ) {
+                        if( you.has_permanent_trait( c ) ) {
+                            c_has_threshreq = true;
+                            break;
+                        }
+                    }
+                    if( !c_has_threshreq ) {
+                        context_string = string_format( "    <color_red>%s ",
+                                                        _( "Requires any of the following traits:" ) );
+                        for( size_t idx = 0; idx + 1 < mut.threshreq.size(); idx++ ) {
+                            context_string += mut.threshreq[idx]->name() + ", ";
+                        }
+                        context_string += mut.threshreq.back()->name() + "</color>";
+                        can_select = false;
+                    }
                 }
             }
-            if( !bionics.empty() ) {
-                context_string = string_format( "    <color_red>%s %s</color>", _( "Conflicts with installed:" ),
-                                                string_join( bionics, ", " ) );
-                can_select = false;
-                entries.push_back( { i, can_select, mut.name(), context_string } );
-                i++;
-                continue;
-            }
 
-            //Threshold requirement
-            for( const trait_id &c : threshreq ) {
-                if( you.has_permanent_trait( c ) ) {
-                    c_has_threshreq = true;
-                    break;
-                }
-            }
-            if( !c_has_threshreq ) {
-                context_string = string_format( "    <color_red>%s ",
-                                                _( "Requires any of the following traits:" ) );
-                for( size_t idx = 0; idx < threshreq.size() - 1; idx++ ) {
-                    context_string += threshreq[idx]->name();
-                    context_string += ", ";
-                }
-                context_string += threshreq[threshreq.size() - 1]->name();
-                context_string += "</color>";
-                can_select = false;
-            }
-
-            entries.push_back( { i, can_select, mut.name(), context_string } );
+            ccb::sim::prompts::PromptMenuOption opt( i, trait.str(), label, can_select, -1 );
+            opt.ctxt = context_string;
+            opt.use_empty_input_event = true;
+            options.push_back( std::move( opt ) );
             i++;
         }
     }
+    return options;
+}
 
-    const std::string title = _( "Select Genetic Treatment" );
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
-    options.reserve( entries.size() );
-    for( const genemill_entry &entry : entries ) {
-        ccb::sim::prompts::PromptMenuOption opt(
-            entry.retval,
-            available_traits[entry.retval].str(),
-            entry.name,
-            entry.enabled,
-            -1 );
-        opt.ctxt = entry.context;
-        opt.use_empty_input_event = true;
-        options.push_back( std::move( opt ) );
-    }
-    ccb::sim::prompts::PromptMenuConfig menu_cfg;
-    menu_cfg.title = title;
-    const int chosen_ret = ccb::sim::prompts::choose_iexamine_menu(
-                               "iexamine::genemill", menu_cfg, options );
-
-    if( chosen_ret < 0 || static_cast<size_t>( chosen_ret ) >= available_traits.size() ) {
-        return;
-    }
-
-    //Grant the selected mutation.
-    trait_id treatment = available_traits.at( chosen_ret );
+void apply_genemill_treatment( Character &you, const trait_id &treatment, item_location selected )
+{
     int rc = 0;
     if( you.has_permanent_trait( treatment ) ) {
         trait_id lastrevert = treatment;
-        ccb::domains::character::remove_mutation( you,  treatment );
+        ccb::domains::character::remove_mutation( you, treatment );
         do {
             for( const trait_id &c : you.get_mutations( false, true ) ) {
                 if( std::find( c->replacements.begin(), c->replacements.end(),
                                lastrevert ) != c->replacements.end() ) {
                     lastrevert = c;
-                    ccb::domains::character::remove_mutation( you,  c );
+                    ccb::domains::character::remove_mutation( you, c );
                 }
             }
             rc++;
         } while( rc < 10 );
-
     } else {
         do {
             you.mutate_towards( treatment );
@@ -458,18 +408,14 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
         } while( !you.has_permanent_trait( treatment ) && rc < 10 );
     }
 
-    // Remove esper potential
     if( you.has_permanent_trait( trait_ESPER_ADVANCEMENT_OKAY ) ) {
-        ccb::domains::character::remove_mutation( you,  trait_ESPER_ADVANCEMENT_OKAY );
+        ccb::domains::character::remove_mutation( you, trait_ESPER_ADVANCEMENT_OKAY );
     }
     if( you.has_permanent_trait( trait_ESPER_STARTER_ADVANCEMENT_OKAY ) ) {
-        ccb::domains::character::remove_mutation( you,  trait_ESPER_STARTER_ADVANCEMENT_OKAY );
+        ccb::domains::character::remove_mutation( you, trait_ESPER_STARTER_ADVANCEMENT_OKAY );
     }
-
-    // Add a trait to prevent later esper enkindling
     you.set_mutation( trait_CANNOT_GAIN_PSIONICS );
 
-    //Handle Thesholds changing/removal.
     auto highest_id = std::max_element( you.body_state().mutation_category_level.begin(),
                                         you.body_state().mutation_category_level.end(),
                                         []( const std::pair<mutation_category_id, int> &p1,
@@ -479,7 +425,6 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
     const mutation_category_trait &highest_mct = mutation_category_trait::get_category(
             highest_id->first );
 
-    //Since chimera grants access to most post thresh traits with little inconvenience, we prevent the player from getting it through genemill.
     if( highest_id->first != mutation_category_CHIMERA &&
         ccb::domains::character::get_threshold_category( you ) != mutation_category_CHIMERA ) {
         if( highest_id->second > 30 && !you.has_permanent_trait( highest_mct.threshold_mut ) ) {
@@ -487,16 +432,48 @@ void iexamine::genemill( Character &you, const tripoint_bub_ms & )
             you.set_mutation( highest_mct.threshold_mut );
             you.add_msg_if_player(
                 _( "As you wake, you find yourself much more attuned to your new form than before." ) );
-
         } else if( highest_id->second < 30 && you.crossed_threshold() ) {
             genemill_remove_thresh( you, mutation_category_id::NULL_ID() );
             you.add_msg_if_player(
                 _( "As you wake, you feel like if you have lost a once important part of yourself." ) );
         }
     }
-    //Consume the template if its single use.
-    item_location selected = item_map[chosen_ret];
     if( selected->has_flag( flag_NANOFAB_TEMPLATE_SINGLE_USE ) ) {
         selected.remove_item();
     }
+}
+
+} // namespace
+
+/**
+ * GENEMILL: Like a Nanofab, but for your genes.
+ * Used in aftershock, and maybe in other mods.
+ */
+void iexamine::genemill( Character &you, const tripoint_bub_ms & )
+{
+    std::vector<item_location> genetech;
+    for( item_location &loc : you.all_items_loc() ) {
+        if( loc->has_flag( flag_GENE_TECH ) ) {
+            genetech.push_back( loc );
+        }
+    }
+    if( genetech.empty() ) {
+        ccb::sim::prompts::notify_iexamine_popup(
+            "iexamine::genemill_empty", _( "You aren't carrying any genetic treatments." ) );
+        return;
+    }
+
+    std::vector<trait_id> available_traits;
+    std::map<int, item_location> item_map;
+    const std::vector<ccb::sim::prompts::PromptMenuOption> options =
+        build_genemill_menu_options( you, genetech, available_traits, item_map );
+
+    ccb::sim::prompts::PromptMenuConfig menu_cfg;
+    menu_cfg.title = _( "Select Genetic Treatment" );
+    const int chosen_ret = ccb::sim::prompts::choose_iexamine_menu(
+                               "iexamine::genemill", menu_cfg, options );
+    if( chosen_ret < 0 || static_cast<size_t>( chosen_ret ) >= available_traits.size() ) {
+        return;
+    }
+    apply_genemill_treatment( you, available_traits.at( chosen_ret ), item_map[chosen_ret] );
 }

@@ -115,53 +115,111 @@ autodoc_step_result make_patient_uninstall_vm( const autodoc_context &ctx )
     return res;
 }
 
+autodoc_step_result step_autodoc_init( autodoc_state &state, const autodoc_context &ctx )
+{
+    if( !ctx.adjacent_couch ) {
+        state.phase = autodoc_phase::done;
+        return make_notify(
+                   "iexamine::autodoc_no_couch",
+                   _( "No connected couches found.  Operation impossible.  Exiting." ) );
+    }
+    if( !ctx.has_patient ) {
+        if( ctx.has_cyborg ) {
+            if( ctx.cyborg_is_dead_corpse ) {
+                state.phase = autodoc_phase::done;
+                return make_notify(
+                           "iexamine::autodoc_corpse",
+                           _( "Patient is dead.  Please remove corpse to proceed.  Exiting." ) );
+            }
+            if( ctx.cyborg_is_full_cyborg ) {
+                state.phase = autodoc_phase::done;
+                return make_notify(
+                           "iexamine::autodoc_full_cyborg",
+                           _( "ERROR Bionic Level Assessment: FULL CYBORG.  Autodoc Mk. XI can't operate.  Please move patient to appropriate facility.  Exiting." ) );
+            }
+            state.phase = autodoc_phase::cyborg_menu;
+            return make_cyborg_menu_vm();
+        }
+        state.phase = autodoc_phase::done;
+        return make_notify(
+                   "iexamine::autodoc_no_patient",
+                   _( "No patient found located on the connected couches.  Operation impossible.  Exiting." ) );
+    }
+    if( ctx.patient_busy ) {
+        state.phase = autodoc_phase::done;
+        return make_notify(
+                   "iexamine::autodoc_busy",
+                   string_format(
+                       _( "Operation underway.  Please wait until the end of the current procedure.  Estimated time remaining: %s." ),
+                       ctx.busy_remaining ),
+                   true );
+    }
+    state.phase = autodoc_phase::patient_menu;
+    return make_patient_menu_vm( ctx );
+}
+
+autodoc_step_result step_autodoc_patient_menu( autodoc_state &state, const autodoc_context &ctx,
+        const int selected )
+{
+    autodoc_step_result res;
+    switch( selected ) {
+        case INSTALL_CBM:
+            state.phase = autodoc_phase::done;
+            res.kind = autodoc_step_kind::execute_action;
+            res.action = autodoc_action::install_cbm;
+            return res;
+        case UNINSTALL_CBM:
+            if( ctx.patient_bionics.empty() ) {
+                state.phase = autodoc_phase::done;
+                return make_notify(
+                           "iexamine::autodoc_notice",
+                           ctx.patient_is_avatar
+                           ? _( "You don't have any bionics installed." )
+                           : string_format( _( "%s doesn't have any bionics installed." ),
+                                            ctx.patient_disp_name ) );
+            }
+            state.phase = autodoc_phase::patient_uninstall_menu;
+            return make_patient_uninstall_vm( ctx );
+        case BONESETTING:
+            if( ctx.arm_splint_count == 0 && ctx.leg_splint_count == 0 ) {
+                state.phase = autodoc_phase::done;
+                return make_notify(
+                           "iexamine::autodoc_no_splints",
+                           _( "Internal supply of splints exhausted.  Operation impossible.  Exiting." ) );
+            }
+            state.phase = autodoc_phase::done;
+            res.kind = autodoc_step_kind::execute_action;
+            res.action = autodoc_action::bonesetting;
+            return res;
+        case TREAT_WOUNDS:
+            state.phase = autodoc_phase::done;
+            res.kind = autodoc_step_kind::execute_action;
+            res.action = autodoc_action::treat_wounds;
+            return res;
+        case RAD_AWAY:
+            state.phase = autodoc_phase::done;
+            res.kind = autodoc_step_kind::execute_action;
+            res.action = autodoc_action::rad_away;
+            return res;
+        case BLOOD_ANALYSIS:
+            state.phase = autodoc_phase::done;
+            res.kind = autodoc_step_kind::execute_action;
+            res.action = autodoc_action::blood_analysis;
+            return res;
+        default:
+            state.phase = autodoc_phase::done;
+            return res;
+    }
+}
+
 } // namespace
 
 autodoc_step_result step_autodoc( autodoc_state &state, const autodoc_context &ctx,
                                   const std::optional<int> choice )
 {
     switch( state.phase ) {
-        case autodoc_phase::init: {
-            if( !ctx.adjacent_couch ) {
-                state.phase = autodoc_phase::done;
-                return make_notify(
-                           "iexamine::autodoc_no_couch",
-                           _( "No connected couches found.  Operation impossible.  Exiting." ) );
-            }
-            if( !ctx.has_patient ) {
-                if( ctx.has_cyborg ) {
-                    if( ctx.cyborg_is_dead_corpse ) {
-                        state.phase = autodoc_phase::done;
-                        return make_notify(
-                                   "iexamine::autodoc_corpse",
-                                   _( "Patient is dead.  Please remove corpse to proceed.  Exiting." ) );
-                    }
-                    if( ctx.cyborg_is_full_cyborg ) {
-                        state.phase = autodoc_phase::done;
-                        return make_notify(
-                                   "iexamine::autodoc_full_cyborg",
-                                   _( "ERROR Bionic Level Assessment: FULL CYBORG.  Autodoc Mk. XI can't operate.  Please move patient to appropriate facility.  Exiting." ) );
-                    }
-                    state.phase = autodoc_phase::cyborg_menu;
-                    return make_cyborg_menu_vm();
-                }
-                state.phase = autodoc_phase::done;
-                return make_notify(
-                           "iexamine::autodoc_no_patient",
-                           _( "No patient found located on the connected couches.  Operation impossible.  Exiting." ) );
-            }
-            if( ctx.patient_busy ) {
-                state.phase = autodoc_phase::done;
-                return make_notify(
-                           "iexamine::autodoc_busy",
-                           string_format(
-                               _( "Operation underway.  Please wait until the end of the current procedure.  Estimated time remaining: %s." ),
-                               ctx.busy_remaining ),
-                           true );
-            }
-            state.phase = autodoc_phase::patient_menu;
-            return make_patient_menu_vm( ctx );
-        }
+        case autodoc_phase::init:
+            return step_autodoc_init( state, ctx );
 
         case autodoc_phase::cyborg_menu: {
             if( !choice.has_value() ) {
@@ -197,60 +255,11 @@ autodoc_step_result step_autodoc( autodoc_state &state, const autodoc_context &c
                        _( "UNKNOWN COMMAND.  Autodoc Mk. XI. Crashed." ) );
         }
 
-        case autodoc_phase::patient_menu: {
+        case autodoc_phase::patient_menu:
             if( !choice.has_value() ) {
                 return make_patient_menu_vm( ctx );
             }
-            autodoc_step_result res;
-            switch( *choice ) {
-                case INSTALL_CBM:
-                    state.phase = autodoc_phase::done;
-                    res.kind = autodoc_step_kind::execute_action;
-                    res.action = autodoc_action::install_cbm;
-                    return res;
-                case UNINSTALL_CBM:
-                    if( ctx.patient_bionics.empty() ) {
-                        state.phase = autodoc_phase::done;
-                        return make_notify(
-                                   "iexamine::autodoc_notice",
-                                   ctx.patient_is_avatar
-                                   ? _( "You don't have any bionics installed." )
-                                   : string_format( _( "%s doesn't have any bionics installed." ),
-                                                    ctx.patient_disp_name ) );
-                    }
-                    state.phase = autodoc_phase::patient_uninstall_menu;
-                    return make_patient_uninstall_vm( ctx );
-                case BONESETTING:
-                    if( ctx.arm_splint_count == 0 && ctx.leg_splint_count == 0 ) {
-                        state.phase = autodoc_phase::done;
-                        return make_notify(
-                                   "iexamine::autodoc_no_splints",
-                                   _( "Internal supply of splints exhausted.  Operation impossible.  Exiting." ) );
-                    }
-                    state.phase = autodoc_phase::done;
-                    res.kind = autodoc_step_kind::execute_action;
-                    res.action = autodoc_action::bonesetting;
-                    return res;
-                case TREAT_WOUNDS:
-                    state.phase = autodoc_phase::done;
-                    res.kind = autodoc_step_kind::execute_action;
-                    res.action = autodoc_action::treat_wounds;
-                    return res;
-                case RAD_AWAY:
-                    state.phase = autodoc_phase::done;
-                    res.kind = autodoc_step_kind::execute_action;
-                    res.action = autodoc_action::rad_away;
-                    return res;
-                case BLOOD_ANALYSIS:
-                    state.phase = autodoc_phase::done;
-                    res.kind = autodoc_step_kind::execute_action;
-                    res.action = autodoc_action::blood_analysis;
-                    return res;
-                default:
-                    state.phase = autodoc_phase::done;
-                    return res;
-            }
-        }
+            return step_autodoc_patient_menu( state, ctx, *choice );
 
         case autodoc_phase::patient_uninstall_menu: {
             if( !choice.has_value() ) {

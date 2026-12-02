@@ -4,7 +4,7 @@
   "inventory_kind": "eoc_effects",
   "source": {
     "project": "Cataclysm-Cleanwater-Bomb",
-    "source_fingerprint": "sha256:ae5e3cf583e43fff8d6a7c4e0b4c1ad64d625d8b0857d8b5dabd90ef77305c4b",
+    "source_fingerprint": "sha256:9c21fac55b00252058558bf55d701c33152910ec3b7ca0b3ad467a8c9ba84371",
     "contract_roots": [
       "data/core",
       "data/json",
@@ -71,7 +71,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 530,
+            "line": 442,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -155,7 +155,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 445,
+            "line": 382,
             "symbol": "parsers"
           }
         }
@@ -243,7 +243,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 394,
+            "line": 331,
             "symbol": "parsers"
           }
         }
@@ -326,7 +326,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 413,
+            "line": 350,
             "symbol": "parsers"
           }
         }
@@ -414,7 +414,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 529,
+            "line": 442,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -498,7 +498,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 528,
+            "line": 442,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -590,7 +590,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 424,
+            "line": 361,
             "symbol": "parsers"
           }
         },
@@ -602,7 +602,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 478,
+            "line": 415,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -615,7 +615,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 501,
+            "line": 433,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -705,7 +705,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 547,
+            "line": 448,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -794,7 +794,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 548,
+            "line": 448,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -883,7 +883,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 537,
+            "line": 445,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -972,7 +972,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 552,
+            "line": 450,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -1061,7 +1061,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 553,
+            "line": 450,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -1145,7 +1145,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 554,
+            "line": 450,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -1234,7 +1234,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 555,
+            "line": 451,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -1318,7 +1318,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 535,
+            "line": 444,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -1402,7 +1402,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 534,
+            "line": 444,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -1486,7 +1486,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 549,
+            "line": 449,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -1575,7 +1575,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 536,
+            "line": 444,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -1659,7 +1659,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 550,
+            "line": 449,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -1748,7 +1748,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 411,
+            "line": 348,
             "symbol": "parsers"
           }
         }
@@ -1836,7 +1836,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 490,
+            "line": 424,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -1849,7 +1849,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 504,
+            "line": 434,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -1938,7 +1938,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 405,
+            "line": 342,
             "symbol": "parsers"
           }
         }
@@ -2026,7 +2026,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 586,
+            "line": 462,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -2110,7 +2110,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 389,
+            "line": 326,
             "symbol": "parsers"
           }
         }
@@ -2198,7 +2198,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 384,
+            "line": 321,
             "symbol": "parsers"
           }
         }
@@ -2286,7 +2286,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 415,
+            "line": 352,
             "symbol": "parsers"
           }
         }
@@ -2369,7 +2369,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 583,
+            "line": 461,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -2453,7 +2453,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 385,
+            "line": 322,
             "symbol": "parsers"
           }
         }
@@ -2542,7 +2542,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 435,
+            "line": 372,
             "symbol": "parsers"
           }
         }
@@ -2631,7 +2631,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 562,
+            "line": 453,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -2715,7 +2715,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 560,
+            "line": 453,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -2804,7 +2804,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 561,
+            "line": 453,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -2893,7 +2893,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 564,
+            "line": 454,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -2982,7 +2982,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 563,
+            "line": 454,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -3071,7 +3071,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 324,
+            "line": 261,
             "symbol": "parsers"
           }
         }
@@ -3159,7 +3159,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 509,
+            "line": 435,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -3243,7 +3243,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 589,
+            "line": 463,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -3332,7 +3332,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 526,
+            "line": 441,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -3416,7 +3416,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 510,
+            "line": 436,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -3500,7 +3500,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 516,
+            "line": 438,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -3584,7 +3584,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 518,
+            "line": 439,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -3668,7 +3668,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 525,
+            "line": 441,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -3752,7 +3752,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 588,
+            "line": 462,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -3836,7 +3836,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 522,
+            "line": 440,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -3920,7 +3920,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 527,
+            "line": 441,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -4004,7 +4004,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 517,
+            "line": 438,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -4088,7 +4088,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 519,
+            "line": 439,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -4172,7 +4172,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 520,
+            "line": 439,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -4256,7 +4256,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 521,
+            "line": 440,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -4340,7 +4340,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 523,
+            "line": 440,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -4424,7 +4424,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 524,
+            "line": 441,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -4508,7 +4508,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 511,
+            "line": 436,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -4592,7 +4592,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 512,
+            "line": 436,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -4676,7 +4676,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 557,
+            "line": 452,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -4760,7 +4760,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 575,
+            "line": 457,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -4844,7 +4844,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 574,
+            "line": 457,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -4933,7 +4933,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 540,
+            "line": 446,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -5022,7 +5022,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 508,
+            "line": 435,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -5106,7 +5106,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 425,
+            "line": 362,
             "symbol": "parsers"
           }
         }
@@ -5194,7 +5194,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 566,
+            "line": 455,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -5283,7 +5283,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 558,
+            "line": 452,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -5372,7 +5372,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 559,
+            "line": 452,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -5461,7 +5461,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 433,
+            "line": 370,
             "symbol": "parsers"
           }
         }
@@ -5549,7 +5549,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 423,
+            "line": 360,
             "symbol": "parsers"
           }
         }
@@ -5637,7 +5637,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 545,
+            "line": 447,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -5726,7 +5726,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 546,
+            "line": 448,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -5813,7 +5813,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 438,
+            "line": 375,
             "symbol": "parsers"
           }
         },
@@ -5825,7 +5825,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 542,
+            "line": 446,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -5915,7 +5915,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 570,
+            "line": 456,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -5999,7 +5999,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 565,
+            "line": 454,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -6093,7 +6093,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 431,
+            "line": 368,
             "symbol": "parsers"
           }
         }
@@ -6181,7 +6181,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 541,
+            "line": 446,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -6270,7 +6270,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 579,
+            "line": 459,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -6359,7 +6359,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 567,
+            "line": 455,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -6448,7 +6448,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 543,
+            "line": 447,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -6537,7 +6537,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 544,
+            "line": 447,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -6619,7 +6619,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 608,
+            "line": 475,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -6708,7 +6708,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 418,
+            "line": 355,
             "symbol": "parsers"
           }
         }
@@ -6796,7 +6796,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 410,
+            "line": 347,
             "symbol": "parsers"
           }
         }
@@ -6884,7 +6884,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 412,
+            "line": 349,
             "symbol": "parsers"
           }
         }
@@ -6972,7 +6972,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 434,
+            "line": 371,
             "symbol": "parsers"
           }
         }
@@ -7066,7 +7066,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 453,
+            "line": 390,
             "symbol": "parsers"
           }
         },
@@ -7079,7 +7079,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 453,
+            "line": 390,
             "symbol": "parsers"
           }
         }
@@ -7172,7 +7172,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 436,
+            "line": 373,
             "symbol": "parsers"
           }
         }
@@ -7260,7 +7260,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 486,
+            "line": 421,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -7273,7 +7273,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 503,
+            "line": 433,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -7362,7 +7362,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 494,
+            "line": 427,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -7375,7 +7375,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 505,
+            "line": 434,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -7464,7 +7464,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 482,
+            "line": 418,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -7477,7 +7477,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 502,
+            "line": 433,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -7566,7 +7566,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 551,
+            "line": 449,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -7648,7 +7648,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 654,
+            "line": 487,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -7737,7 +7737,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 590,
+            "line": 463,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -7833,7 +7833,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 373,
+            "line": 310,
             "symbol": "parsers"
           }
         }
@@ -7923,7 +7923,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 316,
+            "line": 253,
             "symbol": "parsers"
           }
         }
@@ -8013,7 +8013,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 348,
+            "line": 285,
             "symbol": "parsers"
           }
         }
@@ -8098,7 +8098,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 356,
+            "line": 293,
             "symbol": "parsers"
           }
         }
@@ -8188,7 +8188,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 307,
+            "line": 244,
             "symbol": "parsers"
           }
         }
@@ -8278,7 +8278,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 355,
+            "line": 292,
             "symbol": "parsers"
           }
         }
@@ -8363,7 +8363,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 346,
+            "line": 283,
             "symbol": "parsers"
           }
         }
@@ -8453,7 +8453,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 311,
+            "line": 248,
             "symbol": "parsers"
           }
         }
@@ -8543,7 +8543,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 309,
+            "line": 246,
             "symbol": "parsers"
           }
         }
@@ -8634,7 +8634,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 336,
+            "line": 273,
             "symbol": "parsers"
           }
         }
@@ -8725,7 +8725,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 400,
+            "line": 337,
             "symbol": "parsers"
           }
         }
@@ -8815,7 +8815,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 337,
+            "line": 274,
             "symbol": "parsers"
           }
         }
@@ -8905,7 +8905,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 358,
+            "line": 295,
             "symbol": "parsers"
           }
         }
@@ -8997,7 +8997,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 379,
+            "line": 316,
             "symbol": "parsers"
           }
         },
@@ -9009,7 +9009,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 601,
+            "line": 472,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -9022,7 +9022,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 602,
+            "line": 474,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -9116,7 +9116,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 377,
+            "line": 314,
             "symbol": "parsers"
           }
         },
@@ -9128,7 +9128,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 600,
+            "line": 471,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -9141,7 +9141,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 602,
+            "line": 474,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -9229,7 +9229,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 638,
+            "line": 483,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -9320,7 +9320,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 380,
+            "line": 317,
             "symbol": "parsers"
           }
         }
@@ -9408,7 +9408,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 392,
+            "line": 329,
             "symbol": "parsers"
           }
         }
@@ -9491,7 +9491,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 391,
+            "line": 328,
             "symbol": "parsers"
           }
         }
@@ -9581,7 +9581,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 329,
+            "line": 266,
             "symbol": "parsers"
           }
         }
@@ -9671,7 +9671,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 374,
+            "line": 311,
             "symbol": "parsers"
           }
         }
@@ -9761,7 +9761,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 375,
+            "line": 312,
             "symbol": "parsers"
           }
         }
@@ -9851,7 +9851,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 315,
+            "line": 252,
             "symbol": "parsers"
           }
         }
@@ -9941,7 +9941,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 378,
+            "line": 315,
             "symbol": "parsers"
           }
         }
@@ -10033,7 +10033,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 359,
+            "line": 296,
             "symbol": "parsers"
           }
         },
@@ -10045,7 +10045,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 628,
+            "line": 481,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -10137,7 +10137,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 366,
+            "line": 303,
             "symbol": "parsers"
           }
         }
@@ -10227,7 +10227,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 326,
+            "line": 263,
             "symbol": "parsers"
           }
         }
@@ -10318,7 +10318,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 350,
+            "line": 287,
             "symbol": "parsers"
           }
         }
@@ -10405,7 +10405,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 353,
+            "line": 290,
             "symbol": "parsers"
           }
         }
@@ -10489,7 +10489,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 421,
+            "line": 358,
             "symbol": "parsers"
           }
         }
@@ -10579,7 +10579,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 322,
+            "line": 259,
             "symbol": "parsers"
           }
         }
@@ -10669,7 +10669,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 334,
+            "line": 271,
             "symbol": "parsers"
           }
         }
@@ -10755,7 +10755,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 659,
+            "line": 489,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -10842,7 +10842,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 659,
+            "line": 489,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -10855,7 +10855,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 660,
+            "line": 490,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -10947,7 +10947,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 351,
+            "line": 288,
             "symbol": "parsers"
           }
         }
@@ -11034,7 +11034,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 352,
+            "line": 289,
             "symbol": "parsers"
           }
         }
@@ -11120,7 +11120,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 437,
+            "line": 374,
             "symbol": "parsers"
           }
         }
@@ -11210,7 +11210,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 321,
+            "line": 258,
             "symbol": "parsers"
           }
         }
@@ -11300,7 +11300,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 333,
+            "line": 270,
             "symbol": "parsers"
           }
         }
@@ -11390,7 +11390,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 332,
+            "line": 269,
             "symbol": "parsers"
           }
         }
@@ -11480,7 +11480,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 323,
+            "line": 260,
             "symbol": "parsers"
           }
         }
@@ -11570,7 +11570,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 349,
+            "line": 286,
             "symbol": "parsers"
           }
         }
@@ -11655,7 +11655,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 357,
+            "line": 294,
             "symbol": "parsers"
           }
         }
@@ -11745,7 +11745,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 313,
+            "line": 250,
             "symbol": "parsers"
           }
         }
@@ -11835,7 +11835,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 308,
+            "line": 245,
             "symbol": "parsers"
           }
         }
@@ -11925,7 +11925,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 347,
+            "line": 284,
             "symbol": "parsers"
           }
         }
@@ -12015,7 +12015,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 314,
+            "line": 251,
             "symbol": "parsers"
           }
         }
@@ -12100,7 +12100,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 312,
+            "line": 249,
             "symbol": "parsers"
           }
         }
@@ -12190,7 +12190,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 310,
+            "line": 247,
             "symbol": "parsers"
           }
         }
@@ -12276,7 +12276,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 691,
+            "line": 499,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -12367,7 +12367,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 338,
+            "line": 275,
             "symbol": "parsers"
           }
         }
@@ -12457,7 +12457,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 381,
+            "line": 318,
             "symbol": "parsers"
           }
         }
@@ -12547,7 +12547,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 382,
+            "line": 319,
             "symbol": "parsers"
           }
         }
@@ -12639,7 +12639,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 354,
+            "line": 291,
             "symbol": "parsers"
           }
         },
@@ -12651,7 +12651,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 618,
+            "line": 479,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -12664,7 +12664,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 619,
+            "line": 480,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -12751,7 +12751,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 335,
+            "line": 272,
             "symbol": "parsers"
           }
         }
@@ -12847,7 +12847,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 317,
+            "line": 254,
             "symbol": "parsers"
           }
         }
@@ -12938,7 +12938,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 318,
+            "line": 255,
             "symbol": "parsers"
           }
         }
@@ -13028,7 +13028,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 319,
+            "line": 256,
             "symbol": "parsers"
           }
         }
@@ -13118,7 +13118,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 399,
+            "line": 336,
             "symbol": "parsers"
           }
         }
@@ -13208,7 +13208,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 383,
+            "line": 320,
             "symbol": "parsers"
           }
         }
@@ -13294,7 +13294,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 649,
+            "line": 485,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -13385,7 +13385,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 328,
+            "line": 265,
             "symbol": "parsers"
           }
         }
@@ -13475,7 +13475,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 327,
+            "line": 264,
             "symbol": "parsers"
           }
         }
@@ -13561,7 +13561,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 670,
+            "line": 491,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -13647,7 +13647,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 402,
+            "line": 339,
             "symbol": "parsers"
           }
         }
@@ -13737,7 +13737,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 376,
+            "line": 313,
             "symbol": "parsers"
           }
         }
@@ -13827,7 +13827,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 401,
+            "line": 338,
             "symbol": "parsers"
           }
         }
@@ -13917,7 +13917,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 344,
+            "line": 281,
             "symbol": "parsers"
           }
         }
@@ -14003,7 +14003,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 703,
+            "line": 503,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -14089,7 +14089,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 342,
+            "line": 279,
             "symbol": "parsers"
           }
         }
@@ -14179,7 +14179,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 343,
+            "line": 280,
             "symbol": "parsers"
           }
         }
@@ -14269,7 +14269,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 340,
+            "line": 277,
             "symbol": "parsers"
           }
         }
@@ -14359,7 +14359,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 339,
+            "line": 276,
             "symbol": "parsers"
           }
         }
@@ -14449,7 +14449,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 341,
+            "line": 278,
             "symbol": "parsers"
           }
         }
@@ -14534,7 +14534,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 345,
+            "line": 282,
             "symbol": "parsers"
           }
         }
@@ -14624,7 +14624,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 371,
+            "line": 308,
             "symbol": "parsers"
           }
         }
@@ -14714,7 +14714,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 365,
+            "line": 302,
             "symbol": "parsers"
           }
         }
@@ -14804,7 +14804,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 369,
+            "line": 306,
             "symbol": "parsers"
           }
         }
@@ -14894,7 +14894,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 330,
+            "line": 267,
             "symbol": "parsers"
           }
         }
@@ -14984,7 +14984,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 331,
+            "line": 268,
             "symbol": "parsers"
           }
         }
@@ -15074,7 +15074,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 372,
+            "line": 309,
             "symbol": "parsers"
           }
         }
@@ -15164,7 +15164,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 446,
+            "line": 383,
             "symbol": "parsers"
           }
         }
@@ -15254,7 +15254,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 320,
+            "line": 257,
             "symbol": "parsers"
           }
         }
@@ -15344,7 +15344,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 360,
+            "line": 297,
             "symbol": "parsers"
           }
         }
@@ -15434,7 +15434,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 361,
+            "line": 298,
             "symbol": "parsers"
           }
         }
@@ -15524,7 +15524,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 367,
+            "line": 304,
             "symbol": "parsers"
           }
         }
@@ -15612,7 +15612,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 585,
+            "line": 461,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -15704,7 +15704,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 325,
+            "line": 262,
             "symbol": "parsers"
           }
         }
@@ -15795,7 +15795,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 370,
+            "line": 307,
             "symbol": "parsers"
           }
         }
@@ -15881,7 +15881,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 613,
+            "line": 477,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -15894,7 +15894,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 614,
+            "line": 478,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -15976,7 +15976,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 699,
+            "line": 501,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -16061,7 +16061,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 427,
+            "line": 364,
             "symbol": "parsers"
           }
         }
@@ -16152,7 +16152,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 442,
+            "line": 379,
             "symbol": "parsers"
           }
         },
@@ -16164,7 +16164,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 675,
+            "line": 493,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -16254,7 +16254,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 587,
+            "line": 462,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -16343,7 +16343,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 416,
+            "line": 353,
             "symbol": "parsers"
           }
         }
@@ -16431,7 +16431,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 573,
+            "line": 457,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -16515,7 +16515,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 577,
+            "line": 458,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -16604,7 +16604,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 578,
+            "line": 459,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -16693,7 +16693,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 397,
+            "line": 334,
             "symbol": "parsers"
           }
         }
@@ -16781,7 +16781,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 514,
+            "line": 437,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -16870,7 +16870,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 426,
+            "line": 363,
             "symbol": "parsers"
           }
         }
@@ -16958,7 +16958,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 576,
+            "line": 458,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -17042,7 +17042,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 556,
+            "line": 451,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -17131,7 +17131,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 532,
+            "line": 443,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -17215,7 +17215,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 387,
+            "line": 324,
             "symbol": "parsers"
           }
         }
@@ -17303,7 +17303,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 388,
+            "line": 325,
             "symbol": "parsers"
           }
         }
@@ -17391,7 +17391,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 539,
+            "line": 445,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -17480,7 +17480,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 569,
+            "line": 455,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -17564,7 +17564,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 414,
+            "line": 351,
             "symbol": "parsers"
           }
         }
@@ -17652,7 +17652,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 429,
+            "line": 366,
             "symbol": "parsers"
           }
         }
@@ -17741,7 +17741,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 428,
+            "line": 365,
             "symbol": "parsers"
           }
         }
@@ -17830,7 +17830,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 386,
+            "line": 323,
             "symbol": "parsers"
           }
         }
@@ -17918,7 +17918,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 513,
+            "line": 437,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -18007,7 +18007,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 450,
+            "line": 387,
             "symbol": "parsers"
           }
         }
@@ -18095,7 +18095,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 440,
+            "line": 377,
             "symbol": "parsers"
           }
         }
@@ -18183,7 +18183,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 364,
+            "line": 301,
             "symbol": "parsers"
           }
         }
@@ -18272,7 +18272,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 441,
+            "line": 378,
             "symbol": "parsers"
           }
         }
@@ -18356,7 +18356,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 407,
+            "line": 344,
             "symbol": "parsers"
           }
         }
@@ -18444,7 +18444,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 409,
+            "line": 346,
             "symbol": "parsers"
           }
         }
@@ -18527,7 +18527,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 408,
+            "line": 345,
             "symbol": "parsers"
           }
         }
@@ -18610,7 +18610,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 406,
+            "line": 343,
             "symbol": "parsers"
           }
         }
@@ -18698,7 +18698,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 584,
+            "line": 461,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -18782,7 +18782,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 404,
+            "line": 341,
             "symbol": "parsers"
           }
         }
@@ -18871,7 +18871,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 439,
+            "line": 376,
             "symbol": "parsers"
           }
         }
@@ -18960,7 +18960,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 363,
+            "line": 300,
             "symbol": "parsers"
           }
         }
@@ -19048,7 +19048,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 362,
+            "line": 299,
             "symbol": "parsers"
           }
         }
@@ -19136,7 +19136,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 449,
+            "line": 386,
             "symbol": "parsers"
           }
         }
@@ -19224,7 +19224,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 507,
+            "line": 435,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -19308,7 +19308,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 422,
+            "line": 359,
             "symbol": "parsers"
           }
         }
@@ -19401,7 +19401,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 533,
+            "line": 443,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -19490,7 +19490,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 572,
+            "line": 456,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -19579,7 +19579,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 506,
+            "line": 434,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -19668,7 +19668,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 580,
+            "line": 459,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -19757,7 +19757,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 581,
+            "line": 460,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -19846,7 +19846,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 582,
+            "line": 460,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -19935,7 +19935,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 515,
+            "line": 438,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -20024,7 +20024,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 568,
+            "line": 455,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -20113,7 +20113,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 531,
+            "line": 443,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -20202,7 +20202,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 571,
+            "line": 456,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -20291,7 +20291,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 432,
+            "line": 369,
             "symbol": "parsers"
           }
         }
@@ -20381,7 +20381,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 443,
+            "line": 380,
             "symbol": "parsers"
           }
         },
@@ -20393,7 +20393,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 679,
+            "line": 495,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -20481,7 +20481,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 683,
+            "line": 497,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -20570,7 +20570,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 403,
+            "line": 340,
             "symbol": "parsers"
           }
         }
@@ -20658,7 +20658,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 448,
+            "line": 385,
             "symbol": "parsers"
           }
         }
@@ -20746,7 +20746,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 417,
+            "line": 354,
             "symbol": "parsers"
           }
         }
@@ -20834,7 +20834,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 444,
+            "line": 381,
             "symbol": "parsers"
           }
         }
@@ -20917,7 +20917,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 447,
+            "line": 384,
             "symbol": "parsers"
           }
         }
@@ -21007,7 +21007,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 373,
+            "line": 310,
             "symbol": "parsers"
           }
         }
@@ -21097,7 +21097,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 316,
+            "line": 253,
             "symbol": "parsers"
           }
         }
@@ -21187,7 +21187,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 348,
+            "line": 285,
             "symbol": "parsers"
           }
         }
@@ -21272,7 +21272,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 356,
+            "line": 293,
             "symbol": "parsers"
           }
         }
@@ -21362,7 +21362,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 307,
+            "line": 244,
             "symbol": "parsers"
           }
         }
@@ -21451,7 +21451,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 420,
+            "line": 357,
             "symbol": "parsers"
           }
         }
@@ -21542,7 +21542,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 355,
+            "line": 292,
             "symbol": "parsers"
           }
         }
@@ -21627,7 +21627,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 346,
+            "line": 283,
             "symbol": "parsers"
           }
         }
@@ -21722,7 +21722,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 311,
+            "line": 248,
             "symbol": "parsers"
           }
         }
@@ -21812,7 +21812,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 309,
+            "line": 246,
             "symbol": "parsers"
           }
         }
@@ -21903,7 +21903,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 336,
+            "line": 273,
             "symbol": "parsers"
           }
         }
@@ -21994,7 +21994,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 400,
+            "line": 337,
             "symbol": "parsers"
           }
         }
@@ -22084,7 +22084,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 337,
+            "line": 274,
             "symbol": "parsers"
           }
         }
@@ -22174,7 +22174,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 358,
+            "line": 295,
             "symbol": "parsers"
           }
         }
@@ -22266,7 +22266,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 379,
+            "line": 316,
             "symbol": "parsers"
           }
         },
@@ -22278,7 +22278,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 601,
+            "line": 472,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -22372,7 +22372,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 377,
+            "line": 314,
             "symbol": "parsers"
           }
         },
@@ -22384,7 +22384,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 600,
+            "line": 471,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -22474,7 +22474,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 396,
+            "line": 333,
             "symbol": "parsers"
           }
         }
@@ -22562,7 +22562,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 419,
+            "line": 356,
             "symbol": "parsers"
           }
         }
@@ -22648,7 +22648,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 633,
+            "line": 483,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -22739,7 +22739,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 380,
+            "line": 317,
             "symbol": "parsers"
           }
         }
@@ -22829,7 +22829,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 329,
+            "line": 266,
             "symbol": "parsers"
           }
         }
@@ -22919,7 +22919,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 374,
+            "line": 311,
             "symbol": "parsers"
           }
         }
@@ -23009,7 +23009,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 375,
+            "line": 312,
             "symbol": "parsers"
           }
         }
@@ -23099,7 +23099,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 315,
+            "line": 252,
             "symbol": "parsers"
           }
         }
@@ -23189,7 +23189,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 378,
+            "line": 315,
             "symbol": "parsers"
           }
         }
@@ -23281,7 +23281,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 359,
+            "line": 296,
             "symbol": "parsers"
           }
         },
@@ -23293,7 +23293,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 623,
+            "line": 481,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -23385,7 +23385,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 366,
+            "line": 303,
             "symbol": "parsers"
           }
         }
@@ -23475,7 +23475,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 326,
+            "line": 263,
             "symbol": "parsers"
           }
         }
@@ -23564,7 +23564,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 393,
+            "line": 330,
             "symbol": "parsers"
           }
         }
@@ -23656,7 +23656,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 350,
+            "line": 287,
             "symbol": "parsers"
           }
         }
@@ -23743,7 +23743,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 353,
+            "line": 290,
             "symbol": "parsers"
           }
         }
@@ -23829,7 +23829,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 322,
+            "line": 259,
             "symbol": "parsers"
           }
         }
@@ -23919,7 +23919,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 334,
+            "line": 271,
             "symbol": "parsers"
           }
         }
@@ -24010,7 +24010,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 351,
+            "line": 288,
             "symbol": "parsers"
           }
         }
@@ -24097,7 +24097,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 352,
+            "line": 289,
             "symbol": "parsers"
           }
         }
@@ -24183,7 +24183,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 437,
+            "line": 374,
             "symbol": "parsers"
           }
         }
@@ -24273,7 +24273,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 321,
+            "line": 258,
             "symbol": "parsers"
           }
         }
@@ -24363,7 +24363,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 333,
+            "line": 270,
             "symbol": "parsers"
           }
         }
@@ -24453,7 +24453,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 332,
+            "line": 269,
             "symbol": "parsers"
           }
         }
@@ -24543,7 +24543,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 323,
+            "line": 260,
             "symbol": "parsers"
           }
         }
@@ -24633,7 +24633,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 349,
+            "line": 286,
             "symbol": "parsers"
           }
         }
@@ -24718,7 +24718,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 357,
+            "line": 294,
             "symbol": "parsers"
           }
         }
@@ -24808,7 +24808,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 313,
+            "line": 250,
             "symbol": "parsers"
           }
         }
@@ -24898,7 +24898,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 308,
+            "line": 245,
             "symbol": "parsers"
           }
         }
@@ -24988,7 +24988,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 347,
+            "line": 284,
             "symbol": "parsers"
           }
         }
@@ -25078,7 +25078,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 314,
+            "line": 251,
             "symbol": "parsers"
           }
         }
@@ -25163,7 +25163,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 312,
+            "line": 249,
             "symbol": "parsers"
           }
         }
@@ -25253,7 +25253,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 310,
+            "line": 247,
             "symbol": "parsers"
           }
         }
@@ -25339,7 +25339,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 687,
+            "line": 499,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -25430,7 +25430,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 338,
+            "line": 275,
             "symbol": "parsers"
           }
         }
@@ -25520,7 +25520,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 381,
+            "line": 318,
             "symbol": "parsers"
           }
         }
@@ -25610,7 +25610,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 382,
+            "line": 319,
             "symbol": "parsers"
           }
         }
@@ -25702,7 +25702,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 354,
+            "line": 291,
             "symbol": "parsers"
           }
         },
@@ -25714,7 +25714,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 618,
+            "line": 479,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -25801,7 +25801,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 335,
+            "line": 272,
             "symbol": "parsers"
           }
         }
@@ -25892,7 +25892,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 317,
+            "line": 254,
             "symbol": "parsers"
           }
         }
@@ -25983,7 +25983,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 318,
+            "line": 255,
             "symbol": "parsers"
           }
         }
@@ -26073,7 +26073,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 319,
+            "line": 256,
             "symbol": "parsers"
           }
         }
@@ -26163,7 +26163,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 399,
+            "line": 336,
             "symbol": "parsers"
           }
         }
@@ -26253,7 +26253,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 383,
+            "line": 320,
             "symbol": "parsers"
           }
         }
@@ -26339,7 +26339,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 644,
+            "line": 485,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -26430,7 +26430,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 328,
+            "line": 265,
             "symbol": "parsers"
           }
         }
@@ -26520,7 +26520,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 327,
+            "line": 264,
             "symbol": "parsers"
           }
         }
@@ -26606,7 +26606,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 665,
+            "line": 491,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -26692,7 +26692,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 402,
+            "line": 339,
             "symbol": "parsers"
           }
         }
@@ -26782,7 +26782,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 376,
+            "line": 313,
             "symbol": "parsers"
           }
         }
@@ -26872,7 +26872,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 401,
+            "line": 338,
             "symbol": "parsers"
           }
         }
@@ -26962,7 +26962,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 344,
+            "line": 281,
             "symbol": "parsers"
           }
         }
@@ -27052,7 +27052,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 342,
+            "line": 279,
             "symbol": "parsers"
           }
         }
@@ -27142,7 +27142,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 343,
+            "line": 280,
             "symbol": "parsers"
           }
         }
@@ -27232,7 +27232,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 340,
+            "line": 277,
             "symbol": "parsers"
           }
         }
@@ -27322,7 +27322,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 339,
+            "line": 276,
             "symbol": "parsers"
           }
         }
@@ -27412,7 +27412,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 341,
+            "line": 278,
             "symbol": "parsers"
           }
         }
@@ -27495,7 +27495,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 395,
+            "line": 332,
             "symbol": "parsers"
           }
         }
@@ -27585,7 +27585,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 345,
+            "line": 282,
             "symbol": "parsers"
           }
         }
@@ -27675,7 +27675,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 371,
+            "line": 308,
             "symbol": "parsers"
           }
         }
@@ -27765,7 +27765,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 365,
+            "line": 302,
             "symbol": "parsers"
           }
         }
@@ -27855,7 +27855,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 369,
+            "line": 306,
             "symbol": "parsers"
           }
         }
@@ -27945,7 +27945,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 330,
+            "line": 267,
             "symbol": "parsers"
           }
         }
@@ -28035,7 +28035,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 331,
+            "line": 268,
             "symbol": "parsers"
           }
         }
@@ -28125,7 +28125,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 372,
+            "line": 309,
             "symbol": "parsers"
           }
         }
@@ -28215,7 +28215,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 446,
+            "line": 383,
             "symbol": "parsers"
           }
         }
@@ -28305,7 +28305,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 320,
+            "line": 257,
             "symbol": "parsers"
           }
         }
@@ -28393,7 +28393,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 398,
+            "line": 335,
             "symbol": "parsers"
           }
         }
@@ -28483,7 +28483,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 360,
+            "line": 297,
             "symbol": "parsers"
           }
         }
@@ -28573,7 +28573,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 361,
+            "line": 298,
             "symbol": "parsers"
           }
         }
@@ -28662,7 +28662,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 390,
+            "line": 327,
             "symbol": "parsers"
           }
         }
@@ -28753,7 +28753,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 367,
+            "line": 304,
             "symbol": "parsers"
           }
         }
@@ -28844,7 +28844,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 325,
+            "line": 262,
             "symbol": "parsers"
           }
         }
@@ -28933,7 +28933,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 368,
+            "line": 305,
             "symbol": "parsers"
           }
         }
@@ -29023,7 +29023,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 370,
+            "line": 307,
             "symbol": "parsers"
           }
         }
@@ -29109,7 +29109,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 613,
+            "line": 477,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -29191,7 +29191,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 695,
+            "line": 501,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "explicit_branch"
@@ -29275,7 +29275,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 538,
+            "line": 445,
             "symbol": "talk_effect_t::parse_string_effect"
           },
           "registration_kind": "static_map"
@@ -29364,7 +29364,7 @@
           ],
           "source": {
             "path": "src/domains/dialogue/dialogue_effect_parse.cpp",
-            "line": 430,
+            "line": 367,
             "symbol": "parsers"
           }
         }

@@ -237,81 +237,10 @@ const std::vector<chat_activity_entry_data> &get_npc_activity_entries()
     return entries;
 }
 
-bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat_context &ctx )
+static void append_game_chat_menu_entries( const Character &player_character,
+        game_chat_context &ctx )
 {
-    map &here = get_map();
-    Character &player_character = get_player_character();
-    ctx.volume = ccb::domains::character::get_shout_volume( player_character );
-
-    ctx.available = g->get_creatures_if( [&]( const Creature & guy ) {
-        if( const npc *npc_guy = guy.as_npc(); npc_guy != nullptr && cata_mp::is_player_proxy( *npc_guy ) ) {
-            return false;
-        }
-        const monster *mon_guy = guy.as_monster();
-        return ( ( guy.capabilities().is_character_archetype() && !guy.capabilities().requires_prompts ) ||
-                 ( mon_guy != nullptr &&
-                   mon_guy->has_flag( mon_flag_CONVERSATION ) &&
-                   !mon_guy->type->chat_topics.empty() ) ) &&
-               player_character.posz() == guy.posz() &&
-               player_character.sees( here, guy.pos_bub( here ) ) &&
-               rl_dist( player_character.pos_abs(), guy.pos_abs() ) <= SEEX * 2;
-    } );
-
-    if( p.has_value() ) {
-        Creature *target = get_creature_tracker().creature_at( *p );
-        if( target ) {
-            auto it = std::find( ctx.available.begin(), ctx.available.end(), target );
-            if( it != ctx.available.end() ) {
-                get_avatar().talk_to( get_talker_for( **it ) );
-                return false;
-            }
-        }
-    }
-
-    if( player_character.has_trait( trait_PROF_FOODP ) &&
-        !( player_character.is_wearing( itype_foodperson_mask ) ||
-           player_character.is_wearing( itype_foodperson_mask_on ) ) ) {
-        add_msg( m_warning, _( "You can't speak without your face!" ) );
-        return false;
-    }
-
-    ctx.followers = g->get_npcs_if( [&]( const npc & guy ) {
-        return !cata_mp::is_player_proxy( guy ) && guy.is_player_ally() && guy.is_following() &&
-               ccb::domains::character::can_hear( guy,  player_character.pos_bub(), ctx.volume );
-    } );
-    ctx.guards = g->get_npcs_if( [&]( const npc & guy ) {
-        return !cata_mp::is_player_proxy( guy ) && guy.mission == NPC_MISSION_GUARD_ALLY &&
-               guy.companion_mission_role_id != "FACTION_CAMP" &&
-               ccb::domains::character::can_hear( guy,  player_character.pos_bub(), ctx.volume );
-    } );
-    ctx.available_for_activities = g->get_npcs_if( [&]( const npc & guy ) {
-        return !cata_mp::is_player_proxy( guy ) && guy.is_player_ally() &&
-               ccb::domains::character::can_hear( guy,  player_character.pos_bub(), ctx.volume ) &&
-               guy.companion_mission_role_id != "FACTION_CAMP";
-    } );
-
-    for( wrapped_vehicle &veh : here.get_vehicles() ) {
-        vehicle *&v = veh.v;
-        if( ccb::domains::vehicles::fuel::has_engine_type( *(v),  itype_animal, false ) && v->is_owned_by( player_character ) ) {
-            ctx.animal_vehicles.push_back( v );
-            if( v->is_following ) {
-                ctx.following_vehicles.push_back( v );
-            }
-        }
-        if( v->magic ) {
-            for( const vpart_reference &vp : v->get_all_parts() ) {
-                if( vp.info().has_flag( "MAGIC_FOLLOW" ) ) {
-                    ctx.magic_vehicles.push_back( v );
-                    if( v->is_following ) {
-                        ctx.magic_following_vehicles.push_back( v );
-                    }
-                    break;
-                }
-            }
-        }
-    }
-
-    auto format_chat_title = []( const Creature *guy ) {
+    auto format_chat_title = []( const Creature * guy ) {
         if( const npc *guy_npc = guy->as_npc() ) {
             return guy_npc->name_and_activity();
         }
@@ -332,7 +261,7 @@ bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat
         ctx.chat_entries.push_back( {
             NPC_CHAT_ACTIVITIES, true, 'A',
             ctx.available_for_activities.size() == 1 ?
-                                        string_format( _( "Tell %s to work on…" ), title ) : _( "Tell someone to work on…" )
+            string_format( _( "Tell %s to work on…" ), title ) : _( "Tell someone to work on…" )
         } );
     }
     ctx.chat_entries.push_back( { NPC_CHAT_YELL, true, 'a', _( "Yell" ) } );
@@ -393,6 +322,84 @@ bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat
         ctx.chat_entries.push_back( { NPC_CHAT_CLEAR_OVERRIDES, true, 'r', _( "Tell everyone on your team to relax (Clear Overrides)" ) } );
         ctx.chat_entries.push_back( { NPC_CHAT_ORDERS, true, 'o', _( "Tell everyone on your team to temporarily…" ) } );
     }
+}
+
+bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat_context &ctx )
+{
+    map &here = get_map();
+    Character &player_character = get_player_character();
+    ctx.volume = ccb::domains::character::get_shout_volume( player_character );
+
+    ctx.available = g->get_creatures_if( [&]( const Creature & guy ) {
+        if( const npc *npc_guy = guy.as_npc(); npc_guy != nullptr && cata_mp::is_player_proxy( *npc_guy ) ) {
+            return false;
+        }
+        const monster *mon_guy = guy.as_monster();
+        return ( ( guy.capabilities().is_character_archetype() && !guy.capabilities().requires_prompts ) ||
+                 ( mon_guy != nullptr &&
+                   mon_guy->has_flag( mon_flag_CONVERSATION ) &&
+                   !mon_guy->type->chat_topics.empty() ) ) &&
+               player_character.posz() == guy.posz() &&
+               player_character.sees( here, guy.pos_bub( here ) ) &&
+               rl_dist( player_character.pos_abs(), guy.pos_abs() ) <= SEEX * 2;
+    } );
+
+    if( p.has_value() ) {
+        Creature *target = get_creature_tracker().creature_at( *p );
+        if( target ) {
+            auto it = std::find( ctx.available.begin(), ctx.available.end(), target );
+            if( it != ctx.available.end() ) {
+                get_avatar().talk_to( get_talker_for( **it ) );
+                return false;
+            }
+        }
+    }
+
+    if( player_character.has_trait( trait_PROF_FOODP ) &&
+        !( player_character.is_wearing( itype_foodperson_mask ) ||
+           player_character.is_wearing( itype_foodperson_mask_on ) ) ) {
+        add_msg( m_warning, _( "You can't speak without your face!" ) );
+        return false;
+    }
+
+    ctx.followers = g->get_npcs_if( [&]( const npc & guy ) {
+        return !cata_mp::is_player_proxy( guy ) && guy.is_player_ally() && guy.is_following() &&
+               ccb::domains::character::can_hear( guy, player_character.pos_bub(), ctx.volume );
+    } );
+    ctx.guards = g->get_npcs_if( [&]( const npc & guy ) {
+        return !cata_mp::is_player_proxy( guy ) && guy.mission == NPC_MISSION_GUARD_ALLY &&
+               guy.companion_mission_role_id != "FACTION_CAMP" &&
+               ccb::domains::character::can_hear( guy, player_character.pos_bub(), ctx.volume );
+    } );
+    ctx.available_for_activities = g->get_npcs_if( [&]( const npc & guy ) {
+        return !cata_mp::is_player_proxy( guy ) && guy.is_player_ally() &&
+               ccb::domains::character::can_hear( guy, player_character.pos_bub(), ctx.volume ) &&
+               guy.companion_mission_role_id != "FACTION_CAMP";
+    } );
+
+    for( wrapped_vehicle &veh : here.get_vehicles() ) {
+        vehicle *&v = veh.v;
+        if( ccb::domains::vehicles::fuel::has_engine_type( *( v ), itype_animal, false ) &&
+            v->is_owned_by( player_character ) ) {
+            ctx.animal_vehicles.push_back( v );
+            if( v->is_following ) {
+                ctx.following_vehicles.push_back( v );
+            }
+        }
+        if( v->magic ) {
+            for( const vpart_reference &vp : v->get_all_parts() ) {
+                if( vp.info().has_flag( "MAGIC_FOLLOW" ) ) {
+                    ctx.magic_vehicles.push_back( v );
+                    if( v->is_following ) {
+                        ctx.magic_following_vehicles.push_back( v );
+                    }
+                    break;
+                }
+            }
+        }
+    }
+
+    append_game_chat_menu_entries( player_character, ctx );
     return true;
 }
 

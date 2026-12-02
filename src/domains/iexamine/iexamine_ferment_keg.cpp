@@ -148,6 +148,88 @@ void submit_vessel_command( Character &who, map &here, const fermentation_vessel
     }
 }
 
+void handle_closed_fermentation_input( Character &who, map &here, const tripoint_bub_ms &pos,
+                                       const furn_id &vessel, const item_location &input,
+                                       const bool compost,
+                                       const std::function<bool()> &still_there )
+{
+    auto command = fermentation_vessel::capture( who, here, pos, operation::finish, &*input );
+    const time_duration remaining = fermentation_vessel::duration( vessel, *input ) -
+                                    ccb::domains::items::age( *( input ) );
+    who.add_msg_if_player( compost ? _( "There's a tank of %s set to ferment there." ) :
+                           _( "There's a vat of %s set to ferment there." ), input->tname() );
+    if( remaining <= 0_turns ) {
+        const std::string finish_prompt = compost ? _( "Finish fermenting?" ) : _( "Finish brewing?" );
+        if( ccb::sim::prompts::confirm_actor_yn_or_decline(
+                who, "iexamine::ferment_finish", finish_prompt ) && still_there() ) {
+            submit_vessel_command( who, here, command );
+        }
+        return;
+    }
+    const int hours = to_hours<int>( remaining );
+    const int days = to_days<int>( remaining );
+    if( hours < 1 ) {
+        who.add_msg_if_player( compost ? _( "It will finish fermenting in less than an hour." ) :
+                               _( "It will finish brewing in less than an hour." ) );
+    } else if( compost && days > 0 ) {
+        who.add_msg_if_player( n_gettext( "It will finish fermenting in about %d day.",
+                                          "It will finish fermenting in about %d days.", days ), days );
+    } else if( compost ) {
+        who.add_msg_if_player( n_gettext( "It will finish fermenting in about %d hour.",
+                                          "It will finish fermenting in about %d hours.", hours ), hours );
+    } else {
+        who.add_msg_if_player( n_gettext( "It will finish brewing in about %d hour.",
+                                          "It will finish brewing in about %d hours.", hours ), hours );
+    }
+    if( compost && fermentation_vessel::gas_days_available( *input ) > 0 ) {
+        const std::string biogas_prompt = _( "Gather biogas?  Can't stop once releasing started." );
+        if( ccb::sim::prompts::confirm_actor_yn_or_decline(
+                who, "iexamine::ferment_biogas", biogas_prompt ) && still_there() ) {
+            command.action = operation::gather_gas;
+            submit_vessel_command( who, here, command );
+        }
+    }
+}
+
+void drain_fermentation_liquids( Character &who, map &here, const tripoint_bub_ms &pos,
+                                 const std::vector<item_location> &liquids,
+                                 const std::function<bool()> &still_there )
+{
+    if( liquids.empty() ) {
+        return;
+    }
+    item_location source = liquids.front();
+    if( liquids.size() > 1 ) {
+        std::vector<std::string> choices;
+        std::vector<std::string> ids;
+        choices.reserve( liquids.size() );
+        ids.reserve( liquids.size() );
+        for( const item_location &liquid : liquids ) {
+            choices.push_back( liquid->display_name() );
+            ids.push_back( liquid->typeId().str() );
+        }
+        const int index = ccb::sim::prompts::choose_iexamine_label(
+                              "iexamine::ferment_drain_which",
+                              _( "Which liquid do you want to remove?" ), choices, ids );
+        if( index < 0 || static_cast<size_t>( index ) >= liquids.size() || !still_there() ) {
+            return;
+        }
+        source = liquids[index];
+    }
+    if( !source ) {
+        return;
+    }
+    auto command = fermentation_vessel::capture( who, here, pos, operation::drain, &*source );
+    const auto choice = query_liquid_destination( *source, &*source, command.batch, true );
+    if( !still_there() || !source || choice.kind == LD_NULL ||
+        ( choice.kind == LD_CONSUME && !ccb::domains::character::will_eat( who, *source, true ).success() ) ||
+        !still_there() ) {
+        return;
+    }
+    command.destination = choice;
+    submit_vessel_command( who, here, command );
+}
+
 void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bool closed,
                                   bool compost )
 {
@@ -178,9 +260,8 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
             liquids.push_back( location );
         } else if( !it.made_of_from_type( phase_id::LIQUID ) &&
                    !fermentation_vessel::accepts( vessel, it ) ) {
-            // Recover a stray object without emptying unrelated contents.
             submit_vessel_command( who, here, fermentation_vessel::capture( who, here, pos,
-                    operation::recover, &it ) );
+                                   operation::recover, &it ) );
             return;
         }
     }
@@ -189,89 +270,20 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
         return;
     }
     if( closed && input ) {
-        auto command = fermentation_vessel::capture( who, here, pos, operation::finish, &*input );
-        const time_duration remaining = fermentation_vessel::duration( vessel, *input ) - ccb::domains::items::age( *(input) );
-        who.add_msg_if_player( compost ? _( "There's a tank of %s set to ferment there." ) :
-                               _( "There's a vat of %s set to ferment there." ), input->tname() );
-        if( remaining <= 0_turns ) {
-            const std::string finish_prompt = compost ? _( "Finish fermenting?" ) : _( "Finish brewing?" );
-            if( ccb::sim::prompts::confirm_actor_yn_or_decline(
-                    who, "iexamine::ferment_finish", finish_prompt ) && still_there() ) {
-                submit_vessel_command( who, here, command );
-            }
-        } else {
-            const int hours = to_hours<int>( remaining );
-            const int days = to_days<int>( remaining );
-            if( hours < 1 ) {
-                who.add_msg_if_player( compost ? _( "It will finish fermenting in less than an hour." ) :
-                                       _( "It will finish brewing in less than an hour." ) );
-            } else if( compost && days > 0 ) {
-                who.add_msg_if_player( n_gettext( "It will finish fermenting in about %d day.",
-                                                  "It will finish fermenting in about %d days.", days ), days );
-            } else if( compost ) {
-                who.add_msg_if_player( n_gettext( "It will finish fermenting in about %d hour.",
-                                                  "It will finish fermenting in about %d hours.", hours ), hours );
-            } else {
-                who.add_msg_if_player( n_gettext( "It will finish brewing in about %d hour.",
-                                                  "It will finish brewing in about %d hours.", hours ), hours );
-            }
-            if( compost && fermentation_vessel::gas_days_available( *input ) > 0 ) {
-                const std::string biogas_prompt = _( "Gather biogas?  Can't stop once releasing started." );
-                if( ccb::sim::prompts::confirm_actor_yn_or_decline(
-                        who, "iexamine::ferment_biogas", biogas_prompt ) && still_there() ) {
-                    command.action = operation::gather_gas;
-                    submit_vessel_command( who, here, command );
-                }
-            }
-        }
+        handle_closed_fermentation_input( who, here, pos, vessel, input, compost, still_there );
         return;
     }
-
-    const auto drain = [&]() {
-        if( liquids.empty() ) {
-            return;
-        }
-        item_location source = liquids.front();
-        if( liquids.size() > 1 ) {
-            std::vector<std::string> choices;
-            std::vector<std::string> ids;
-            choices.reserve( liquids.size() );
-            ids.reserve( liquids.size() );
-            for( const item_location &liquid : liquids ) {
-                choices.push_back( liquid->display_name() );
-                ids.push_back( liquid->typeId().str() );
-            }
-            const std::string drain_title = _( "Which liquid do you want to remove?" );
-            const int index = ccb::sim::prompts::choose_iexamine_label(
-                                  "iexamine::ferment_drain_which", drain_title, choices, ids );
-            if( index < 0 || static_cast<size_t>( index ) >= liquids.size() || !still_there() ) {
-                return;
-            }
-            source = liquids[index];
-        }
-        if( !source ) {
-            return;
-        }
-        auto command = fermentation_vessel::capture( who, here, pos, operation::drain, &*source );
-        const auto choice = query_liquid_destination( *source, &*source, command.batch, true );
-        if( !still_there() || !source || choice.kind == LD_NULL ||
-            ( choice.kind == LD_CONSUME && !ccb::domains::character::will_eat( who,  *source, true ).success() ) ||
-            !still_there() ) {
-            return;
-        }
-        command.destination = choice;
-        submit_vessel_command( who, here, command );
-    };
     if( closed || ( !contents.empty() && ( !input || contents.size() != 1 ) ) ) {
-        drain();
+        drain_fermentation_liquids( who, here, pos, liquids, still_there );
         return;
     }
 
     auto command = fermentation_vessel::capture( who, here, pos, operation::deposit,
-        input ? &*input : nullptr );
+                   input ? &*input : nullptr );
     std::map<itype_id, std::vector<item_source>> supplies;
-    const auto carried = compost ? ccb::domains::character::cache_get_items_with( who,  "is_compostable", &item::is_compostable ) :
-                         ccb::domains::character::cache_get_items_with( who,  "is_brewable", &item::is_brewable );
+    const auto carried = compost ? ccb::domains::character::cache_get_items_with( who, "is_compostable",
+                         &item::is_compostable ) :
+                         ccb::domains::character::cache_get_items_with( who, "is_brewable", &item::is_brewable );
     for( const item_location &candidate : carried ) {
         if( candidate && candidate.held_by( who ) && ( !input ||
                 candidate->typeId() == input->typeId() ) ) {
@@ -284,27 +296,20 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
         who.add_msg_if_player( compost ? _( "This tank contains %s (%d), %0.f%% full." ) :
                                _( "This keg contains %s (%d), %0.f%% full." ),
                                name, input->charges, input->volume() * 100.0 / capacity );
-        const std::string action_title = _( "Select an action" );
-        const std::string opt_add = string_format(
-                                        compost ? _( "Add more %s to the tank" ) : _( "Add more %s to the vat" ), name );
-        const std::string opt_remove = string_format(
-                                           compost ? _( "Remove %s from the tank" ) : _( "Remove %s from the vat" ), name );
-        const std::string opt_start = compost ? _( "Start anaerobic digestion" ) :
-                                      _( "Start fermenting cycle" );
         const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-            { add_input, "add_input", opt_add, !supplies.empty() },
-            { remove_input, "remove_input", opt_remove, !liquids.empty() },
-            { start, "start", opt_start, true },
+            { add_input, "add_input", string_format( compost ? _( "Add more %s to the tank" ) : _( "Add more %s to the vat" ), name ), !supplies.empty() },
+            { remove_input, "remove_input", string_format( compost ? _( "Remove %s from the tank" ) : _( "Remove %s from the vat" ), name ), !liquids.empty() },
+            { start, "start", compost ? _( "Start anaerobic digestion" ) : _( "Start fermenting cycle" ), true },
         };
         ccb::sim::prompts::PromptMenuConfig menu_cfg;
-        menu_cfg.text = action_title;
+        menu_cfg.text = _( "Select an action" );
         const int ret = ccb::sim::prompts::choose_iexamine_menu(
                             "iexamine::ferment_action", menu_cfg, options );
         if( !still_there() || !input ) {
             return;
         }
         if( ret == remove_input ) {
-            drain();
+            drain_fermentation_liquids( who, here, pos, liquids, still_there );
             return;
         }
         if( ret == start ) {
@@ -332,15 +337,15 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
         }
         int index = 0;
         if( names.size() > 1 ) {
-            const std::string choose_title = compost ? _( "What do you want to use as biomass?" ) :
-                                             _( "Use which brew?" );
             std::vector<std::string> ids;
             ids.reserve( types.size() );
             for( const itype_id &t : types ) {
                 ids.push_back( t.str() );
             }
             index = ccb::sim::prompts::choose_iexamine_label(
-                        "iexamine::ferment_choose_input", choose_title, names, ids );
+                        "iexamine::ferment_choose_input",
+                        compost ? _( "What do you want to use as biomass?" ) : _( "Use which brew?" ),
+                        names, ids );
         } else {
             const std::string set_prompt = string_format(
                                                compost ? _( "Set %s in the tank?" ) : _( "Set %s in the vat?" ),
@@ -355,14 +360,54 @@ void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bo
         }
         command.supplies = std::move( supplies.at( types[index] ) );
     }
-    const std::string start_prompt = compost ? _( "Start anaerobic digestion?" ) :
-                                     _( "Start fermenting cycle?" );
     command.start_after_deposit = ccb::sim::prompts::confirm_actor_yn_or_decline(
-                                      who, "iexamine::ferment_start_after_deposit", start_prompt );
+                                      who, "iexamine::ferment_start_after_deposit",
+                                      compost ? _( "Start anaerobic digestion?" ) : _( "Start fermenting cycle?" ) );
     if( still_there() ) {
         submit_vessel_command( who, here, command );
     }
 }
+
+void prompt_and_fill_keg( Character &you, const std::string &name, const item_location &batch,
+                          ::keg::command &choice, const std::function<void()> &submit )
+{
+    std::map<itype_id, std::vector<item_source>> supplies;
+    for( const item_location &source : you.all_items_loc() ) {
+        if( ::keg::available_supply( you, source ) && ( !batch || source->typeId() == batch->typeId() ) ) {
+            supplies[source->typeId()].push_back( capture_item_source( you, source ) );
+        }
+    }
+    if( supplies.empty() ) {
+        you.add_msg_if_player( m_info, _( "You have no compatible liquid to fill the %s with." ), name );
+        return;
+    }
+    auto selected = supplies.begin();
+    if( supplies.size() > 1 ) {
+        std::vector<std::string> names;
+        std::vector<std::string> supply_types;
+        for( const auto &entry : supplies ) {
+            supply_types.push_back( entry.first.str() );
+            names.push_back( item::nname( entry.first ) );
+        }
+        const int index = ccb::sim::prompts::choose_iexamine_label(
+                              "iexamine::keg_store_liquid", _( "Store which liquid?" ), names, supply_types );
+        if( index < 0 || static_cast<size_t>( index ) >= supplies.size() ) {
+            return;
+        }
+        std::advance( selected, index );
+    } else if( !batch ) {
+        const std::string fill_prompt = string_format(
+                                            _( "Fill the %1$s with %2$s?" ), name, item::nname( selected->first ) );
+        if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
+                you, "iexamine::keg_fill", fill_prompt ) ) {
+            return;
+        }
+    }
+    choice.action = ::keg::operation::fill;
+    choice.supplies = std::move( selected->second );
+    submit();
+}
+
 } // namespace
 
 void iexamine::fvat_empty( Character &who, const tripoint_bub_ms &pos )
@@ -430,9 +475,8 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
                 names.push_back( liquid->tname() );
                 ids.push_back( liquid->typeId().str() );
             }
-            const std::string title = _( "Which liquid?" );
             const int selected = ccb::sim::prompts::choose_iexamine_label(
-                                     "iexamine::keg_which_liquid", title, names, ids );
+                                     "iexamine::keg_which_liquid", _( "Which liquid?" ), names, ids );
             if( selected < 0 || static_cast<size_t>( selected ) >= batches.size() || !still_there() ) {
                 return;
             }
@@ -445,77 +489,28 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
         choice.batch = batch->uid().get_value();
     }
 
-    const auto fill = [&]() {
-        std::map<itype_id, std::vector<item_source>> supplies;
-        for( const item_location &source : you.all_items_loc() ) {
-            if( ::keg::available_supply( you, source ) && ( !batch || source->typeId() == batch->typeId() ) ) {
-                supplies[source->typeId()].push_back( capture_item_source( you, source ) );
-            }
-        }
-        if( supplies.empty() ) {
-            you.add_msg_if_player( m_info, _( "You have no compatible liquid to fill the %s with." ), name );
-            return;
-        }
-        auto selected = supplies.begin();
-        if( supplies.size() > 1 ) {
-            std::vector<std::string> names;
-            std::vector<std::string> supply_types;
-            for( const auto &entry : supplies ) {
-                supply_types.push_back( entry.first.str() );
-                names.push_back( item::nname( entry.first ) );
-            }
-            const std::string title = _( "Store which liquid?" );
-            const int index = ccb::sim::prompts::choose_iexamine_label(
-                                  "iexamine::keg_store_liquid", title, names, supply_types );
-            if( index < 0 || static_cast<size_t>( index ) >= supplies.size() ) {
-                return;
-            }
-            std::advance( selected, index );
-        } else if( !batch ) {
-            const std::string fill_prompt = string_format(
-                                                _( "Fill the %1$s with %2$s?" ), name, item::nname( selected->first ) );
-            if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
-                    you, "iexamine::keg_fill", fill_prompt ) ) {
-                return;
-            }
-        }
-        choice.action = ::keg::operation::fill;
-        choice.supplies = std::move( selected->second );
-        submit();
-    };
-
     if( !batch && !stray ) {
-        fill();
+        prompt_and_fill_keg( you, name, batch, choice, submit );
         return;
     }
     const units::volume capacity = ::keg::capacity( here, examp );
     const bool liquid = batch && batch->made_of( phase_id::LIQUID );
     const std::string menu_text = batch ? string_format( _( "%1$s with %2$s (%3$d)    %4$s / %5$s" ),
-        uppercase_first_letter( name ), batch->tname(), batch->charges,
-        vol_to_string( batch->volume(), true, true ),
-        vol_to_string( capacity, true, true ) ) :
+                                  uppercase_first_letter( name ), batch->tname(), batch->charges,
+                                  vol_to_string( batch->volume(), true, true ),
+                                  vol_to_string( capacity, true, true ) ) :
                                   string_format( _( "The %s is empty." ), name );
     const bool can_refill = !batch || ( liquid && batches.size() == 1 && batch->volume() < capacity );
     std::vector<ccb::sim::prompts::PromptMenuOption> options;
     if( batch ) {
-        options.emplace_back(
-            0, "dispense",
-            string_format( _( "Dispense or dump %s" ), batch->tname() ),
-            liquid );
-        options.emplace_back(
-            1, "drink",
-            _( "Have a drink" ),
-            liquid && batch->is_food() );
+        options.emplace_back( 0, "dispense", string_format( _( "Dispense or dump %s" ), batch->tname() ),
+                              liquid );
+        options.emplace_back( 1, "drink", _( "Have a drink" ), liquid && batch->is_food() );
     }
-    options.emplace_back(
-        2, batch ? "refill" : "fill",
-        batch ? _( "Refill" ) : _( "Fill" ),
-        can_refill );
+    options.emplace_back( 2, batch ? "refill" : "fill", batch ? _( "Refill" ) : _( "Fill" ),
+                          can_refill );
     if( stray ) {
-        options.emplace_back(
-            3, "remove",
-            string_format( _( "Remove %s" ), stray->tname() ),
-            true );
+        options.emplace_back( 3, "remove", string_format( _( "Remove %s" ), stray->tname() ), true );
     }
     ccb::sim::prompts::PromptMenuConfig menu_cfg;
     menu_cfg.text = menu_text;
@@ -540,7 +535,7 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
             }
             if( you.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
                 const restore_on_out_of_scope restore_rng( rng_get_engine() );
-                if( !ccb::domains::character::will_eat( you,  *batch, true ).success() ) {
+                if( !ccb::domains::character::will_eat( you, *batch, true ).success() ) {
                     break;
                 }
             }
@@ -549,7 +544,7 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
             submit();
             break;
         case 2:
-            fill();
+            prompt_and_fill_keg( you, name, batch, choice, submit );
             break;
         case 3:
             if( stray ) {

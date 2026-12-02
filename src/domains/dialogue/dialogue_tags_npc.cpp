@@ -131,6 +131,167 @@ void parse_tags( std::string &phrase, const Character &u, const Creature &me,
     parse_tags( phrase, *get_const_talker_for( u ), *get_const_talker_for( me ), d, item_type );
 }
 
+namespace
+{
+
+std::optional<std::string> resolve_simple_dialogue_tag(
+    const std::string &tag, const_talker const &u, const_talker const &me,
+    const Character *u_chr, const Character *me_chr, const npc *me_npc,
+    const itype_id &item_type )
+{
+    const item_location u_weapon = u_chr ? u_chr->get_wielded_item() : item_location();
+    const item_location me_weapon = me_chr ? me_chr->get_wielded_item() : item_location();
+    if( tag == "<yrwp>" ) {
+        return remove_color_tags( u_weapon->tname() );
+    }
+    if( tag == "<mywp>" ) {
+        return ( me_chr && !me_chr->is_armed() ) ? _( "fists" ) : remove_color_tags( me_weapon->tname() );
+    }
+    if( tag == "<u_name>" ) {
+        return u.get_name();
+    }
+    if( tag == "<npc_name>" ) {
+        return me.get_name();
+    }
+    if( tag == "<u_faction>" ) {
+        return faction_or_fallback( u );
+    }
+    if( tag == "<npc_faction>" ) {
+        return faction_or_fallback( me );
+    }
+    if( tag == "<ammo>" ) {
+        return ( !me_weapon || !me_weapon->is_gun() ) ? _( "BADAMMO" ) :
+               me_weapon->ammo_current()->nname( 1 );
+    }
+    if( tag == "<current_activity>" ) {
+        return ( me_npc && me_npc->current_activity_id ) ? me_npc->get_current_activity() :
+               _( "doing this and that" );
+    }
+    if( tag == "<mypronoun>" ) {
+        return me.is_male() ? pgettext( "npc", "He" ) : pgettext( "npc", "She" );
+    }
+    if( tag == "<mypossesivepronoun>" ) {
+        return me.is_male() ? pgettext( "npc", "his" ) : pgettext( "npc", "her" );
+    }
+    if( tag == "<topic_item>" ) {
+        return item::nname( item_type, 2 );
+    }
+    if( tag == "<topic_item_price>" ) {
+        item tmp( item_type );
+        return format_money( ccb::domains::items::price( tmp, true ) );
+    }
+    if( tag == "<topic_item_my_total_price>" ) {
+        return format_money( total_price( me, item_type ) );
+    }
+    if( tag == "<topic_item_your_total_price>" ) {
+        return format_money( total_price( u, item_type ) );
+    }
+    if( tag == "<interval>" ) {
+        const npc *trader = me_npc ? &me_npc->get_trade_delegate() : nullptr;
+        return trader ? trader->get_restock_interval() : _( "a few days" );
+    }
+    if( tag == "<restock_time_point>" ) {
+        const npc *trader = me_npc ? &me_npc->get_trade_delegate() : nullptr;
+        if( trader == nullptr ) {
+            return _( "the future" );
+        }
+        if( get_option<bool>( "SHOW_MONTHS" ) && calendar::year_length() == 364_days ) {
+            const std::pair<month, int> month_day = month_and_day( trader->restock_time() );
+            return string_format( pgettext( "month, day and time", "%1$s %2$d, %3$s" ),
+                                  to_string( month_day.first ), month_day.second,
+                                  to_string_time_of_day( trader->restock_time() ) );
+        }
+        return string_format( pgettext( "season, day, and time", "%1$s %2$d, %3$s" ),
+                              calendar::name_season( season_of_year( trader->restock_time() ) ),
+                              day_of_season<int>( trader->restock_time() ) + 1,
+                              to_string_time_of_day( trader->restock_time() ) );
+    }
+    if( tag.find( "<city>" ) == 0 ) {
+        const city *c = overmap_buffer.closest_city( get_map().get_abs_sub() ).city;
+        return c != nullptr ? c->name : std::string( "nowhere" );
+    }
+    if( tag.find( "<time_survived>" ) == 0 ) {
+        return to_string( calendar::turn - calendar::start_of_game, true );
+    }
+    if( tag.find( "<total_kills>" ) == 0 ) {
+        const Character *speaker = u.get_const_character();
+        return std::to_string(
+                   speaker ? ccb::domains::character::get_kill_statistics( *( speaker ) ).monster_kill_count() : 0 );
+    }
+    return std::nullopt;
+}
+
+std::optional<std::string> resolve_parameterized_dialogue_tag(
+    const std::string &tag, const_talker const &u, const_talker const &me,
+    const_dialogue const &d, const Character *u_chr, const Character *me_chr,
+    const itype_id &item_type )
+{
+    const auto extract_nested = [&]() {
+        std::string var = tag.substr( tag.find( ':' ) + 1 );
+        var.pop_back();
+        parse_tags( var, u, me, d, item_type );
+        return var;
+    };
+    if( tag.find( "<u_val:" ) == 0 ) {
+        return u.get_value( extract_nested() ).to_string();
+    }
+    if( tag.find( "<npc_val:" ) == 0 ) {
+        return me.get_value( extract_nested() ).to_string();
+    }
+    if( tag.find( "<global_val:" ) == 0 ) {
+        return get_globals().get_global_value( extract_nested() ).to_string();
+    }
+    if( tag.find( "<context_val:" ) == 0 ) {
+        return d.get_value( extract_nested() ).to_string();
+    }
+    if( tag.find( "<money:" ) == 0 ) {
+        const diag_value &value = d.get_value( extract_nested() );
+        const int amount = value.is_dbl() ? static_cast<int>( value.dbl() ) : 0;
+        return format_money( amount );
+    }
+    if( tag.find( "<item_name:" ) == 0 ) {
+        return itype_id( extract_nested() )->nname( 1 );
+    }
+    if( tag.find( "<item_description:" ) == 0 ) {
+        return itype_id( extract_nested() )->description.translated();
+    }
+    if( tag.find( "<vehicle_name:" ) == 0 ) {
+        return vproto_id( extract_nested() )->name.translated();
+    }
+    if( tag.find( "<trait_name:" ) == 0 ) {
+        return trait_id( extract_nested() )->name();
+    }
+    if( tag.find( "<trait_description:" ) == 0 ) {
+        const trait_id trait( extract_nested() );
+        const Character *const character = me_chr ? me_chr : u_chr;
+        return character ? character->mutation_desc( trait ) : trait->desc();
+    }
+    if( tag.find( "<spell_name:" ) == 0 ) {
+        return spell_id( extract_nested() )->name.translated();
+    }
+    if( tag.find( "<spell_description:" ) == 0 ) {
+        return spell_id( extract_nested() )->description.translated();
+    }
+    if( tag.find( "<u_spell_level:" ) == 0 ) {
+        return std::to_string( u.get_spell_level( spell_id( extract_nested() ) ) );
+    }
+    if( tag.find( "<keybind:" ) == 0 ) {
+        std::string var = tag.substr( tag.find( ':' ) + 1 );
+        var.pop_back();
+        std::string keybind = var;
+        std::string category = "DEFAULTMODE";
+        const size_t pos_category_split = var.find( ':' );
+        if( pos_category_split != std::string::npos ) {
+            category = var.substr( 0, pos_category_split );
+            keybind = var.substr( pos_category_split + 1 );
+        }
+        return ccb::sim::session::format_dialogue_keybind_tag( category, keybind, tag );
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
 void parse_tags( std::string &phrase, const_talker const &u, const_talker const &me,
                  const_dialogue const &d,
                  const itype_id &item_type )
@@ -142,24 +303,18 @@ void parse_tags( std::string &phrase, const_talker const &u, const_talker const 
     const npc *const me_npc = me_chr ? me_chr->as_npc() : nullptr;
     size_t fa;
     size_t fb;
-    size_t fa_;
     std::string tag;
     do {
         fa = phrase.find( '<' );
         fb = phrase.find( '>' );
-        // Skip the <color_XXX> and </color> tag
         while( fa != std::string::npos && ( phrase.compare( fa + 1, 6, "color_" ) == 0 ||
                                             phrase.compare( fa + 1, 7, "/color>" ) == 0 ) ) {
-            if( phrase.compare( fa + 1, 6, "color_" ) == 0 ) {
-                fa = phrase.find( '<', fa + 7 );
-            } else { // phrase.compare(fa + 1, 7, "/color>") == 0
-                fa = phrase.find( '<', fa + 8 );
-            }
+            fa = phrase.find( '<', fa + ( phrase.compare( fa + 1, 6, "color_" ) == 0 ? 7 : 8 ) );
             fb = phrase.find( '>', fa );
         }
         if( fa != std::string::npos ) {
             size_t nest = 0;
-            fa_ = phrase.find( '<', fa + 1 );
+            size_t fa_ = phrase.find( '<', fa + 1 );
             while( fa_ < fb && fa_ != std::string::npos ) {
                 nest++;
                 fa_ = phrase.find( '<', fa_ + 1 );
@@ -169,221 +324,18 @@ void parse_tags( std::string &phrase, const_talker const &u, const_talker const 
                 fb = phrase.find( '>', fb + 1 );
             }
         }
-        int l = fb - fa + 1;
-        if( fa != std::string::npos && fb != std::string::npos ) {
-            tag = phrase.substr( fa, fb - fa + 1 );
-        } else {
+        if( fa == std::string::npos || fb == std::string::npos ) {
             return;
         }
+        const int l = fb - fa + 1;
+        tag = phrase.substr( fa, l );
 
-        const item_location u_weapon = u_chr ? u_chr->get_wielded_item() : item_location();
-        const item_location me_weapon = me_chr ? me_chr->get_wielded_item() : item_location();
-        // Special, dynamic tags go here
-        if( tag == "<yrwp>" ) {
-            phrase.replace( fa, l, remove_color_tags( u_weapon->tname() ) );
-        } else if( tag == "<mywp>" ) {
-            if( me_chr && !me_chr->is_armed() ) {
-                phrase.replace( fa, l, _( "fists" ) );
-            } else {
-                phrase.replace( fa, l, remove_color_tags( me_weapon->tname() ) );
-            }
-        } else if( tag == "<u_name>" ) {
-            phrase.replace( fa, l, u.get_name() );
-        } else if( tag == "<npc_name>" ) {
-            phrase.replace( fa, l, me.get_name() );
-        } else if( tag == "<u_faction>" ) {
-            phrase.replace( fa, l, faction_or_fallback( u ) );
-        } else if( tag == "<npc_faction>" ) {
-            phrase.replace( fa, l, faction_or_fallback( me ) );
-        } else if( tag == "<ammo>" ) {
-            if( !me_weapon || !me_weapon->is_gun() ) {
-                phrase.replace( fa, l, _( "BADAMMO" ) );
-            } else {
-                phrase.replace( fa, l, me_weapon->ammo_current()->nname( 1 ) );
-            }
-        } else if( tag == "<current_activity>" ) {
-            std::string activity_name;
-            if( me_npc && me_npc->current_activity_id ) {
-                activity_name = me_npc->get_current_activity();
-            } else {
-                activity_name = _( "doing this and that" );
-            }
-            phrase.replace( fa, l, activity_name );
-        } else if( tag == "<mypronoun>" ) {
-            std::string npcstr = me.is_male() ? pgettext( "npc", "He" ) : pgettext( "npc", "She" );
-            phrase.replace( fa, l, npcstr );
-        } else if( tag == "<mypossesivepronoun>" ) {
-            std::string npcstr = me.is_male() ? pgettext( "npc", "his" ) : pgettext( "npc", "her" );
-            phrase.replace( fa, l, npcstr );
-        } else if( tag == "<topic_item>" ) {
-            phrase.replace( fa, l, item::nname( item_type, 2 ) );
-        } else if( tag == "<topic_item_price>" ) {
-            item tmp( item_type );
-            phrase.replace( fa, l, format_money( ccb::domains::items::price( tmp,  true ) ) );
-        } else if( tag == "<topic_item_my_total_price>" ) {
-            int price = total_price( me, item_type );
-            phrase.replace( fa, l, format_money( price ) );
-        } else if( tag == "<topic_item_your_total_price>" ) {
-            int price = total_price( u, item_type );
-            phrase.replace( fa, l, format_money( price ) );
-        } else if( tag == "<interval>" ) {
-            const npc *trader = me_npc ? &me_npc->get_trade_delegate() : nullptr;
-            std::string restock_interval = trader ? trader->get_restock_interval() : _( "a few days" );
-            phrase.replace( fa, l, restock_interval );
-        } else if( tag == "<restock_time_point>" ) {
-            const npc *trader = me_npc ? &me_npc->get_trade_delegate() : nullptr;
-            if( trader == nullptr ) {
-                phrase.replace( fa, l, _( "the future" ) );
-            } else if( get_option < bool > ( "SHOW_MONTHS" ) && calendar::year_length() ==  364_days ) {
-                std::pair < month, int > month_day = month_and_day( trader->restock_time() );
-                //~ 1 is month, 2 is day
-                phrase.replace( fa, l, string_format( pgettext( "month, day and time", "%1$s %2$d, %3$s" ),
-                                                      to_string( month_day.first ), month_day.second,
-                                                      to_string_time_of_day( trader->restock_time() ) ) );
-            } else {
-                //~ 1 is season, 2 is day
-                phrase.replace( fa, l, string_format( pgettext( "season, day, and time", "%1$s %2$d, %3$s" ),
-                                                      calendar::name_season( season_of_year( trader->restock_time() ) ),
-                                                      day_of_season < int > ( trader->restock_time() ) + 1,
-                                                      to_string_time_of_day( trader->restock_time() ) ) );
-            }
-        } else if( tag.find( "<u_val:" ) == 0 ) {
-            //adding a user variable to the string
-            std::string var = tag.substr( tag.find( ':' ) + 1 );
-            // remove the trailing >
-            var.pop_back();
-            // resolve nest
-            parse_tags( var, u, me, d, item_type );
-            phrase.replace( fa, l, u.get_value( var ).to_string() );
-        } else if( tag.find( "<npc_val:" ) == 0 ) {
-            //adding a npc variable to the string
-            std::string var = tag.substr( tag.find( ':' ) + 1 );
-            // remove the trailing >
-            var.pop_back();
-            // resolve nest
-            parse_tags( var, u, me, d, item_type );
-            phrase.replace( fa, l, me.get_value( var ).to_string() );
-        } else if( tag.find( "<global_val:" ) == 0 ) {
-            //adding a global variable to the string
-            std::string var = tag.substr( tag.find( ':' ) + 1 );
-            // remove the trailing >
-            var.pop_back();
-            // resolve nest
-            parse_tags( var, u, me, d, item_type );
-            global_variables &globvars = get_globals();
-            phrase.replace( fa, l, globvars.get_global_value( var ).to_string() );
-        } else if( tag.find( "<context_val:" ) == 0 ) {
-            //adding a context variable to the string requires dialogue to exist
-            std::string var = tag.substr( tag.find( ':' ) + 1 );
-            // remove the trailing >
-            var.pop_back();
-            // resolve nest
-            parse_tags( var, u, me, d, item_type );
-            phrase.replace( fa, l, d.get_value( var ).to_string() );
-        } else if( tag.find( "<money:" ) == 0 ) {
-            std::string var = tag.substr( tag.find( ':' ) + 1 );
-            // remove the trailing >
-            var.pop_back();
-            // resolve nest
-            parse_tags( var, u, me, d, item_type );
-            const diag_value &value = d.get_value( var );
-            const int amount = value.is_dbl() ? static_cast < int >( value.dbl() ) : 0;
-            phrase.replace( fa, l, format_money( amount ) );
-        } else if( tag.find( "<item_name:" ) == 0 ) {
-            //embedding an items name in the string
-            std::string var = tag.substr( tag.find( ':' ) + 1 );
-            // remove the trailing >
-            var.pop_back();
-            // resolve nest
-            parse_tags( var, u, me, d, item_type );
-            // attempt to cast as an item
-            phrase.replace( fa, l, itype_id( var )->nname( 1 ) );
-        } else if( tag.find( "<item_description:" ) == 0 ) {
-            std::string var = tag.substr( tag.find( ':' ) + 1 );
-            // remove the trailing >
-            var.pop_back();
-            // resolve nest
-            parse_tags( var, u, me, d, item_type );
-            phrase.replace( fa, l, itype_id( var )->description.translated() );
-        } else if( tag.find( "<vehicle_name:" ) == 0 ) {
-            std::string var = tag.substr( tag.find( ':' ) + 1 );
-            // remove the trailing >
-            var.pop_back();
-            // resolve nest
-            parse_tags( var, u, me, d, item_type );
-            phrase.replace( fa, l, vproto_id( var )->name.translated() );
-        } else if( tag.find( "<trait_name:" ) == 0 ) {
-            std::string var = tag.substr( tag.find( ':' ) + 1 );
-            // remove the trailing >
-            var.pop_back();
-            // resolve nest
-            parse_tags( var, u, me, d, item_type );
-            phrase.replace( fa, l, trait_id( var )->name() );
-        } else if( tag.find( "<trait_description:" ) == 0 ) {
-            std::string var = tag.substr( tag.find( ':' ) + 1 );
-            // remove the trailing >
-            var.pop_back();
-            // resolve nest
-            parse_tags( var, u, me, d, item_type );
-            const trait_id trait( var );
-            const Character *const character = me_chr ? me_chr : u_chr;
-            phrase.replace( fa, l, character ? character->mutation_desc( trait ) : trait->desc() );
-        } else if( tag.find( "<spell_name:" ) == 0 ) {
-            std::string var = tag.substr( tag.find( ':' ) + 1 );
-            // remove the trailing >
-            var.pop_back();
-            // resolve nest
-            parse_tags( var, u, me, d, item_type );
-            phrase.replace( fa, l, spell_id( var )->name.translated() );
-        } else if( tag.find( "<spell_description:" ) == 0 ) {
-            std::string var = tag.substr( tag.find( ':' ) + 1 );
-            // remove the trailing >
-            var.pop_back();
-            // resolve nest
-            parse_tags( var, u, me, d, item_type );
-            phrase.replace( fa, l, spell_id( var )->description.translated() );
-        } else if( tag.find( "<u_spell_level:" ) == 0 ) {
-            std::string var = tag.substr( tag.find( ':' ) + 1 );
-            // remove the trailing >
-            var.pop_back();
-            // resolve nest
-            parse_tags( var, u, me, d, item_type );
-            phrase.replace( fa, l, std::to_string( u.get_spell_level( spell_id( var ) ) ) );
-        } else if( tag.find( "<keybind:" ) == 0 ) {
-            std::string var = tag.substr( tag.find( ':' ) + 1 );
-            // remove the trailing >
-            var.pop_back();
-            std::string keybind = var;
-
-            //deal with category specific binds like <keybind:TARGET:PREV_TARGET>
-            size_t pos_category_split = var.find( ':' );
-
-            std::string category = "DEFAULTMODE";
-            if( pos_category_split != std::string::npos ) {
-                category = var.substr( 0, pos_category_split );
-                keybind = var.substr( pos_category_split + 1 );
-            }
-            const std::string keybind_desc =
-                ccb::sim::session::format_dialogue_keybind_tag( category, keybind, tag );
-
-            phrase.replace( fa, l, keybind_desc );
-        } else if( tag.find( "<city>" ) == 0 ) {
-            std::string cityname = "nowhere";
-            tripoint_abs_sm abs_sub = get_map().get_abs_sub();
-            const city *c = overmap_buffer.closest_city( abs_sub ).city;
-            if( c != nullptr ) {
-                cityname = c->name;
-            }
-            phrase.replace( fa, l, cityname );
-        } else if( tag.find( "<time_survived>" ) == 0 ) {
-            const time_duration survived = calendar::turn - calendar::start_of_game;
-            const std::string time_survived = to_string( survived, true );
-            phrase.replace( fa, l, time_survived );
-        } else if( tag.find( "<total_kills>" ) == 0 ) {
-            const Character *speaker = u.get_const_character();
-            const std::string total_kills = std::to_string(
-                                                speaker ? ccb::domains::character::get_kill_statistics( *(speaker) ).monster_kill_count() : 0 );
-            phrase.replace( fa, l, total_kills );
+        if( std::optional<std::string> resolved =
+                resolve_simple_dialogue_tag( tag, u, me, u_chr, me_chr, me_npc, item_type ) ) {
+            phrase.replace( fa, l, *resolved );
+        } else if( std::optional<std::string> resolved =
+                       resolve_parameterized_dialogue_tag( tag, u, me, d, u_chr, me_chr, item_type ) ) {
+            phrase.replace( fa, l, *resolved );
         } else if( !tag.empty() ) {
             debugmsg( "Bad tag.  '%s' (%d - %d)", tag.c_str(), fa, fb );
             phrase.replace( fa, fb - fa + 1, "????" );

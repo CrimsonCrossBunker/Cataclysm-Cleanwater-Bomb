@@ -16,6 +16,262 @@ std::string dialogue::dynamic_line( const talk_topic &the_topic )
     return make_dynamic_line( the_topic, native_line );
 }
 
+namespace
+{
+
+std::string make_native_dynamic_line( dialogue &d, const std::string &topic )
+{
+    if( topic == "TALK_NPC_NOFACE" ) {
+        return string_format( _( "&%s stays silent." ), d.actor( true )->disp_name() );
+    }
+    if( topic == "TALK_NOFACE" ) {
+        return _( "&You can't talk without your face." );
+    }
+    if( topic == "TALK_DEAF" ) {
+        return _( "&You are deaf and can't talk." );
+    }
+    if( topic == "TALK_DEAF_ANGRY" ) {
+        return string_format(
+                   _( "&You are deaf and can't talk.  When you don't respond, %s becomes angry!" ),
+                   d.actor( true )->disp_name() );
+    }
+    if( topic == "TALK_MUTE" ) {
+        return _( "&You are mute and can't talk." );
+    }
+    if( topic == "TALK_MUTE_ANGRY" ) {
+        return string_format(
+                   _( "&You are mute and can't talk.  When you don't respond, %s becomes angry!" ),
+                   d.actor( true )->disp_name() );
+    }
+    if( topic == "TALK_CHURL" ) {
+        return string_format(
+                   _( "&Thou art but a lowley churl and ye know not this newe tongue.  %s seems unable to understand what you're saying." ),
+                   d.actor( true )->disp_name() );
+    }
+    if( topic == "TALK_CHURL_ANGRY" ) {
+        return string_format(
+                   _( "&Thou art but a lowley churl and ye know not this newe tongue.  Unable to understand your dialect, %s becomes angry!" ),
+                   d.actor( true )->disp_name() );
+    }
+    if( topic == "TALK_CHURL_TRADE" ) {
+        return string_format(
+                   _( "&Thou art but a lowley churl wyth litel understonding of this newe langage, yet %s can understand you and seems willing to trade!" ),
+                   d.actor( true )->disp_name() );
+    }
+    const Character *speaker = d.actor( false )->get_character();
+    if( topic == "TALK_SEDATED" && speaker && d.actor( true )->get_npc() ) {
+        return string_format( _( "%1$s is sedated and can't be moved or woken up until the "
+                                 "medication or sedation wears off.\nYou estimate it will wear "
+                                 "off in %2$s." ),
+                              d.actor( true )->disp_name(),
+                              to_string_approx( ccb::domains::character::estimate_effect_dur( *( speaker ), skill_firstaid,
+                                      effect_narcosis, 90_minutes, 60_minutes, 6,
+                                      *d.actor( true )->get_npc() ) ) );
+    }
+
+    static const std::unordered_set<std::string> mission_topics = {{
+            "TALK_MISSION_DESCRIBE", "TALK_MISSION_DESCRIBE_URGENT",
+            "TALK_MISSION_OFFER", "TALK_MISSION_ACCEPTED",
+            "TALK_MISSION_REJECTED", "TALK_MISSION_ADVICE", "TALK_MISSION_INQUIRE",
+            "TALK_MISSION_SUCCESS", "TALK_MISSION_SUCCESS_LIE", "TALK_MISSION_FAILURE"
+        }
+    };
+    if( mission_topics.count( topic ) > 0 ) {
+        mission *miss = d.actor( true )->selected_mission();
+        if( miss == nullptr ) {
+            return "mission_selected == nullptr; BUG!  (npctalk.cpp:dynamic_line)";
+        }
+        const mission_type &type = miss->get_type();
+        const std::string &ret = miss->dialogue_for_topic( topic );
+        if( ret.empty() ) {
+            debugmsg( "Bug in npctalk.cpp:dynamic_line.  Wrong mission_id(%s) or topic(%s)",
+                      type.id.c_str(), topic.c_str() );
+            return "";
+        }
+        if( topic == "TALK_MISSION_SUCCESS" && miss->has_follow_up() ) {
+            switch( rng( 1, 3 ) ) {
+                case 1:
+                    return ret + _( "  And I have more I'd like you to do." );
+                case 2:
+                    return ret + _( "  I could use a hand with something else if you are interested." );
+                case 3:
+                    return ret + _( "  If you are interested, I have another job for you." );
+            }
+        }
+        return ret;
+    }
+
+    if( topic == "TALK_NONE" || topic == "TALK_DONE" ) {
+        return bye_message( d.actor( true )->get_npc() );
+    }
+    if( topic == "TALK_TRAIN" ) {
+        if( speaker && !speaker->mind().backlog.empty() &&
+            speaker->mind().backlog.front().id() == ACT_TRAIN ) {
+            return _( "Shall we resume?" );
+        }
+        if( !d.actor( false )->can_see() ) {
+            return _( "Sorry, I'm not sure how to teach the blind." );
+        }
+        if( d.actor( true )->skills_offered_to( *d.actor( false ) ).empty() &&
+            d.actor( true )->styles_offered_to( *d.actor( false ) ).empty() &&
+            d.actor( true )->spells_offered_to( *d.actor( false ) ).empty() &&
+            d.actor( true )->proficiencies_offered_to( *d.actor( false ) ).empty() ) {
+            return _( "Sorry, but it doesn't seem I have anything to teach you." );
+        }
+        return _( "Here's what I can teach you…" );
+    }
+    if( topic == "TALK_TRAIN_NPC" ) {
+        if( d.actor( false )->skills_offered_to( *d.actor( true ) ).empty() &&
+            d.actor( false )->styles_offered_to( *d.actor( true ) ).empty() &&
+            d.actor( false )->spells_offered_to( *d.actor( true ) ).empty() &&
+            d.actor( false )->proficiencies_offered_to( *d.actor( true ) ).empty() ) {
+            return _( "Sorry, there's nothing I can learn from you." );
+        }
+        return _( "Sure, I'm all ears." );
+    }
+    if( topic == "TALK_TRAIN_SEMINAR" ) {
+        return _( "What do you want me to teach?" );
+    }
+    if( topic == "TALK_HOW_MUCH_FURTHER" ) {
+        return d.actor( true )->distance_to_goal();
+    }
+    if( topic == "TALK_DESCRIBE_MISSION" ) {
+        return d.actor( true )->get_job_description();
+    }
+    if( topic == "TALK_SHOUT" ) {
+        if( d.actor( false )->is_deaf() ) {
+            return _( "&You yell, but can't hear yourself." );
+        }
+        return d.actor( false )->is_mute() ? _( "&You yell, but can't form words." ) : _( "&You yell." );
+    }
+    if( topic == "TALK_SIZE_UP" ) {
+        return d.actor( true )->evaluation_by( *d.actor( false ) );
+    }
+    if( topic == "TALK_ASSESS_PERSON" ) {
+        return d.actor( true )->view_personality_traits();
+    }
+    if( topic == "TALK_LOOK_AT" ) {
+        return d.actor( false )->can_see() ? "&" + d.actor( true )->short_description() :
+               string_format( _( "&You're blind and can't look at %s." ), d.actor( true )->disp_name() );
+    }
+    if( topic == "TALK_OPINION" ) {
+        return "&" + d.actor( true )->opinion_text();
+    }
+    if( topic == "TALK_MIND_CONTROL" ) {
+        return _( "YES, MASTER!" );
+    }
+
+    debugmsg( "I don't know what to say for %s. (BUG (npctalk.cpp:dynamic_line))", topic );
+    return "";
+}
+
+template<typename AddResp, typename AddNone>
+void gen_training_offer_responses( talker &teacher, talker &student,
+                                   const std::string &start_topic,
+                                   AddResp &&add_resp, AddNone &&add_none )
+{
+    for( const spell_id &sp : teacher.spells_offered_to( student ) ) {
+        const std::string &text =
+            string_format( "%s: %s", _( "Spell" ), teacher.spell_training_text( student, sp ) );
+        if( !text.empty() ) {
+            add_resp( text, start_topic, sp );
+        }
+    }
+    for( const matype_id &ma : teacher.styles_offered_to( student ) ) {
+        const std::string &text =
+            string_format( "%s: %s", _( "Style" ), teacher.style_training_text( student, ma ) );
+        if( !text.empty() ) {
+            add_resp( text, start_topic, ma.obj() );
+        }
+    }
+    for( const skill_id &sk : teacher.skills_offered_to( student ) ) {
+        const std::string &text =
+            string_format( "%s: %s", _( "Skill" ), teacher.skill_training_text( student, sk ) );
+        if( !text.empty() && !sk->obsolete() ) {
+            add_resp( text, start_topic, sk );
+        }
+    }
+    for( const proficiency_id &pr : teacher.proficiencies_offered_to( student ) ) {
+        const std::string &text =
+            string_format( "%s: %s", _( "Proficiency" ),
+                           teacher.proficiency_training_text( student, pr ) );
+        if( !text.empty() ) {
+            add_resp( text, start_topic, pr );
+        }
+    }
+    add_none( _( "Eh, never mind." ) );
+}
+
+template<typename AddResp, typename AddNone>
+bool gen_seminar_responses( talker &beta, AddResp &&add_resp, AddNone &&add_none )
+{
+    const std::vector<skill_id> &sklist = beta.skills_teacheable();
+    const std::vector<proficiency_id> &prlist = beta.proficiencies_teacheable();
+    const std::vector<matype_id> &malist = beta.styles_teacheable();
+    const std::vector<spell_id> &splist = beta.spells_teacheable();
+    if( sklist.empty() && prlist.empty() && malist.empty() && splist.empty() ) {
+        add_none( _( "Oh, okay." ) );
+        return false;
+    }
+    for( const skill_id &sk : sklist ) {
+        if( !sk->obsolete() ) {
+            add_resp( string_format( "%s: %s", _( "Skill" ), beta.skill_seminar_text( sk ) ),
+                      "TALK_TRAIN_SEMINAR_START", sk );
+        }
+    }
+    for( const proficiency_id &pr : prlist ) {
+        add_resp( string_format( "%s: %s", _( "Proficiency" ), beta.proficiency_seminar_text( pr ) ),
+                  "TALK_TRAIN_SEMINAR_START", pr );
+    }
+    for( const matype_id &ma : malist ) {
+        add_resp( string_format( "%s: %s", _( "Style" ), beta.style_seminar_text( ma ) ),
+                  "TALK_TRAIN_SEMINAR_START", ma.obj() );
+    }
+    for( const spell_id &sp : splist ) {
+        add_resp( string_format( "%s: %s", _( "Spell" ), beta.spell_seminar_text( sp ) ),
+                  "TALK_TRAIN_SEMINAR_START", sp );
+    }
+    add_none( _( "Eh, never mind." ) );
+    return true;
+}
+
+template<typename AddResp>
+void add_resume_training_response( talker &beta, Character *player_character, AddResp &&add_resp )
+{
+    if( !player_character || player_character->mind().backlog.empty() ||
+        player_character->mind().backlog.front().id() != ACT_TRAIN ||
+        player_character->mind().backlog.front().index != beta.getID().get_value() ) {
+        return;
+    }
+    player_activity &backlog = player_character->mind().backlog.front();
+    const skill_id skillt( backlog.name );
+    if( skillt.is_valid() ) {
+        add_resp( string_format( _( "Yes, let's resume training %s" ), skillt->name() ),
+                  "TALK_TRAIN_START", skillt );
+        return;
+    }
+    const matype_id styleid( backlog.name );
+    if( styleid.is_valid() ) {
+        const martialart &style = styleid.obj();
+        add_resp( string_format( _( "Yes, let's resume training %s" ), style.name ),
+                  "TALK_TRAIN_START", style );
+        return;
+    }
+    const proficiency_id profid( backlog.name );
+    if( profid.is_valid() ) {
+        add_resp( string_format( _( "Yes, let's resume training %s" ), profid->name() ),
+                  "TALK_TRAIN_START", profid );
+        return;
+    }
+    const spell_id sp_id( backlog.name );
+    if( beta.knows_spell( sp_id ) ) {
+        add_resp( string_format( _( "Yes, let's resume training %s" ), sp_id->name ),
+                  "TALK_TRAIN_START", sp_id );
+    }
+}
+
+} // namespace
+
 std::string dialogue::make_dynamic_line( const talk_topic &the_topic, bool &native_line )
 {
     native_line = false;
@@ -26,9 +282,8 @@ std::string dialogue::make_dynamic_line( const talk_topic &the_topic, bool &nati
         cur_item = the_topic.item_type;
     }
 
-    // For compatibility
     const std::string &topic = the_topic.id;
-    if( std::optional < std::string > lua_line =
+    if( std::optional<std::string> lua_line =
             cata::lua_platform::dialogue_dynamic_line( *this, the_topic ) ) {
         return *lua_line;
     }
@@ -48,145 +303,7 @@ std::string dialogue::make_dynamic_line( const talk_topic &the_topic, bool &nati
     }
 
     native_line = true;
-    if( topic == "TALK_NPC_NOFACE" ) {
-        return string_format( _( "&%s stays silent." ), actor( true )->disp_name() );
-    }
-
-    if( topic == "TALK_NOFACE" ) {
-        return _( "&You can't talk without your face." );
-    } else if( topic == "TALK_DEAF" ) {
-        return _( "&You are deaf and can't talk." );
-
-    } else if( topic == "TALK_DEAF_ANGRY" ) {
-        return string_format(
-                   _( "&You are deaf and can't talk.  When you don't respond, %s becomes angry!" ),
-                   actor( true )->disp_name() );
-    } else if( topic == "TALK_MUTE" ) {
-        return _( "&You are mute and can't talk." );
-
-    } else if( topic == "TALK_MUTE_ANGRY" ) {
-        return string_format(
-                   _( "&You are mute and can't talk.  When you don't respond, %s becomes angry!" ),
-                   actor( true )->disp_name() );
-    } else if( topic == "TALK_CHURL" ) {
-        return string_format(
-                   _( "&Thou art but a lowley churl and ye know not this newe tongue.  %s seems unable to understand what you're saying." ),
-                   actor( true )->disp_name() );
-
-    } else if( topic == "TALK_CHURL_ANGRY" ) {
-        return string_format(
-                   _( "&Thou art but a lowley churl and ye know not this newe tongue.  Unable to understand your dialect, %s becomes angry!" ),
-                   actor( true )->disp_name() );
-    } else if( topic == "TALK_CHURL_TRADE" ) {
-        return string_format(
-                   _( "&Thou art but a lowley churl wyth litel understonding of this newe langage, yet %s can understand you and seems willing to trade!" ),
-                   actor( true )->disp_name() );
-    }
-    const Character *speaker = actor( false )->get_character();
-    if( topic == "TALK_SEDATED" && speaker && actor( true )->get_npc() ) {
-        return string_format( _( "%1$s is sedated and can't be moved or woken up until the "
-                                 "medication or sedation wears off.\nYou estimate it will wear "
-                                 "off in %2$s." ),
-                              actor( true )->disp_name(),
-                              to_string_approx( ccb::domains::character::estimate_effect_dur( *(speaker),  skill_firstaid,
-                                      effect_narcosis, 90_minutes, 60_minutes, 6,
-                                      *actor( true )->get_npc() ) ) );
-    }
-
-    // Those topics are handled by the mission system, see there.
-    static const std::unordered_set < std::string > mission_topics = { {
-            "TALK_MISSION_DESCRIBE", "TALK_MISSION_DESCRIBE_URGENT",
-            "TALK_MISSION_OFFER", "TALK_MISSION_ACCEPTED",
-            "TALK_MISSION_REJECTED", "TALK_MISSION_ADVICE", "TALK_MISSION_INQUIRE",
-            "TALK_MISSION_SUCCESS", "TALK_MISSION_SUCCESS_LIE", "TALK_MISSION_FAILURE"
-        }
-    };
-    if( mission_topics.count( topic ) > 0 ) {
-        mission *miss = actor( true )->selected_mission();
-        if( miss == nullptr ) {
-            return "mission_selected == nullptr; BUG!  (npctalk.cpp:dynamic_line)";
-        }
-        const mission_type &type = miss->get_type();
-        // TODO: make it a member of the mission class, maybe at mission instance specific data
-        const std::string &ret = miss->dialogue_for_topic( topic );
-        if( ret.empty() ) {
-            debugmsg( "Bug in npctalk.cpp:dynamic_line.  Wrong mission_id(%s) or topic(%s)",
-                      type.id.c_str(), topic.c_str() );
-            return "";
-        }
-
-        if( topic == "TALK_MISSION_SUCCESS" && miss->has_follow_up() ) {
-            switch( rng( 1, 3 ) ) {
-                case 1:
-                    return ret + _( "  And I have more I'd like you to do." );
-                case 2:
-                    return ret + _( "  I could use a hand with something else if you are interested." );
-                case 3:
-                    return ret + _( "  If you are interested, I have another job for you." );
-            }
-        }
-
-        return ret;
-    }
-
-    if( topic == "TALK_NONE" || topic == "TALK_DONE" ) {
-        return bye_message( actor( true )->get_npc() );
-    } else if( topic == "TALK_TRAIN" ) {
-        if( speaker && !speaker->mind().backlog.empty() && speaker->mind().backlog.front().id() == ACT_TRAIN ) {
-            return _( "Shall we resume?" );
-        } else if( !actor( false )->can_see() ) {
-            return _( "Sorry, I'm not sure how to teach the blind." );
-        } else if( actor( true )->skills_offered_to( *actor( false ) ).empty() &&
-                   actor( true )->styles_offered_to( *actor( false ) ).empty() &&
-                   actor( true )->spells_offered_to( *actor( false ) ).empty() &&
-                   actor( true )->proficiencies_offered_to( *actor( false ) ).empty() ) {
-            return _( "Sorry, but it doesn't seem I have anything to teach you." );
-        } else {
-            return _( "Here's what I can teach you…" );
-        }
-    } else if( topic == "TALK_TRAIN_NPC" ) {
-        if( actor( false )->skills_offered_to( *actor( true ) ).empty() &&
-            actor( false )->styles_offered_to( *actor( true ) ).empty() &&
-            actor( false )->spells_offered_to( *actor( true ) ).empty() &&
-            actor( false )->proficiencies_offered_to( *actor( true ) ).empty() ) {
-            return _( "Sorry, there's nothing I can learn from you." );
-        } else {
-            return _( "Sure, I'm all ears." );
-        }
-    } else if( topic == "TALK_TRAIN_SEMINAR" ) {
-        return _( "What do you want me to teach?" );
-    } else if( topic == "TALK_HOW_MUCH_FURTHER" ) {
-        return actor( true )->distance_to_goal();
-    } else if( topic == "TALK_DESCRIBE_MISSION" ) {
-        return actor( true )->get_job_description();
-    } else if( topic == "TALK_SHOUT" ) {
-        if( actor( false )->is_deaf() ) {
-            return _( "&You yell, but can't hear yourself." );
-        } else {
-            if( actor( false )->is_mute() ) {
-                return _( "&You yell, but can't form words." );
-            } else {
-                return _( "&You yell." );
-            }
-        }
-    } else if( topic == "TALK_SIZE_UP" ) {
-        return actor( true )->evaluation_by( *actor( false ) );
-    } else if( topic == "TALK_ASSESS_PERSON" ) {
-        return actor( true )->view_personality_traits();
-    } else if( topic == "TALK_LOOK_AT" ) {
-        if( actor( false )->can_see() ) {
-            return "&" + actor( true )->short_description();
-        } else {
-            return string_format( _( "&You're blind and can't look at %s." ), actor( true )->disp_name() );
-        }
-    } else if( topic == "TALK_OPINION" ) {
-        return "&" + actor( true )->opinion_text();
-    } else if( topic == "TALK_MIND_CONTROL" ) {
-        return _( "YES, MASTER!" );
-    }
-
-    debugmsg( "I don't know what to say for %s. (BUG (npctalk.cpp:dynamic_line))", topic );
-    return "";
+    return make_native_dynamic_line( *this, topic );
 }
 
 void dialogue::apply_speaker_effects( const talk_topic &the_topic )
@@ -369,6 +486,14 @@ void dialogue::gen_responses( const talk_topic &the_topic )
         return;
     }
 
+    const auto add_resp = [this]( const std::string & txt, const std::string & r,
+    const auto & payload ) {
+        add_response( txt, r, payload );
+    };
+    const auto add_none = [this]( const std::string & txt ) {
+        add_response_none( txt );
+    };
+
     Character *player_character = actor( false )->get_character();
     if( the_topic.id == "TALK_MISSION_LIST" ) {
         if( actor( true )->available_missions().size() == 1 ) {
@@ -388,12 +513,10 @@ void dialogue::gen_responses( const talk_topic &the_topic )
             }
         }
     } else if( the_topic.id == "TALK_TRAIN_NPC" ) {
-        const std::vector < matype_id > &styles = actor( false )->styles_offered_to( *actor( true ) );
-        const std::vector < skill_id > &skills = actor( false )->skills_offered_to( *actor( true ) );
-        const std::vector < spell_id > &spells = actor( false )->spells_offered_to( *actor( true ) );
-        const std::vector < proficiency_id > &profs =
-            actor( false )->proficiencies_offered_to( *actor( true ) );
-        if( skills.empty() && styles.empty() && spells.empty() && profs.empty() ) {
+        if( actor( false )->skills_offered_to( *actor( true ) ).empty() &&
+            actor( false )->styles_offered_to( *actor( true ) ).empty() &&
+            actor( false )->spells_offered_to( *actor( true ) ).empty() &&
+            actor( false )->proficiencies_offered_to( *actor( true ) ).empty() ) {
             add_response_none( _( "Oh, okay." ) );
             return;
         }
@@ -401,148 +524,27 @@ void dialogue::gen_responses( const talk_topic &the_topic )
             add_response_none( _( "You're not sure how to teach them while blind." ) );
             return;
         }
-        for( const spell_id &sp : spells ) {
-            const std::string &text =
-                string_format( "%s: %s", _( "Spell" ), actor( false )->spell_training_text( *actor( true ), sp ) );
-            if( !text.empty() ) {
-                add_response( text, "TALK_TRAIN_NPC_START", sp );
-            }
-        }
-        for( const matype_id &ma : styles ) {
-            const std::string &text =
-                string_format( "%s: %s", _( "Style" ), actor( false )->style_training_text( *actor( true ), ma ) );
-            if( !text.empty() ) {
-                add_response( text, "TALK_TRAIN_NPC_START", ma.obj() );
-            }
-        }
-        for( const skill_id &sk : skills ) {
-            const std::string &text =
-                string_format( "%s: %s", _( "Skill" ), actor( false )->skill_training_text( *actor( true ), sk ) );
-            if( !text.empty() && !sk->obsolete() ) {
-                add_response( text, "TALK_TRAIN_NPC_START", sk );
-            }
-        }
-        for( const proficiency_id &pr : profs ) {
-            const std::string &text =
-                string_format( "%s: %s", _( "Proficiency" ),
-                               actor( false )->proficiency_training_text( *actor( true ), pr ) );
-            if( !text.empty() ) {
-                add_response( text, "TALK_TRAIN_NPC_START", pr );
-            }
-        }
-        add_response_none( _( "Eh, never mind." ) );
+        gen_training_offer_responses( *actor( false ), *actor( true ), "TALK_TRAIN_NPC_START",
+                                      add_resp, add_none );
     } else if( the_topic.id == "TALK_TRAIN_SEMINAR" ) {
-        const std::vector < skill_id > &sklist = actor( true )->skills_teacheable();
-        const std::vector < proficiency_id > &prlist = actor( true )->proficiencies_teacheable();
-        const std::vector < matype_id > &malist = actor( true )->styles_teacheable();
-        const std::vector < spell_id > &splist = actor( true )->spells_teacheable();
-        if( sklist.empty() && prlist.empty() && malist.empty() && splist.empty() ) {
-            add_response_none( _( "Oh, okay." ) );
+        if( !gen_seminar_responses( *actor( true ), add_resp, add_none ) ) {
             return;
         }
-        for( const skill_id &sk : sklist ) {
-            if( sk->obsolete() ) {
-                continue;
-            }
-            const std::string &text =
-                string_format( "%s: %s", _( "Skill" ), actor( true )->skill_seminar_text( sk ) );
-            add_response( text, "TALK_TRAIN_SEMINAR_START", sk );
-        }
-        for( const proficiency_id &pr : prlist ) {
-            const std::string &text =
-                string_format( "%s: %s", _( "Proficiency" ), actor( true )->proficiency_seminar_text( pr ) );
-            add_response( text, "TALK_TRAIN_SEMINAR_START", pr );
-        }
-        for( const matype_id &ma : malist ) {
-            const std::string &text =
-                string_format( "%s: %s", _( "Style" ), actor( true )->style_seminar_text( ma ) );
-            add_response( text, "TALK_TRAIN_SEMINAR_START", ma.obj() );
-        }
-        for( const spell_id &sp : splist ) {
-            const std::string &text =
-                string_format( "%s: %s", _( "Spell" ), actor( true )->spell_seminar_text( sp ) );
-            add_response( text, "TALK_TRAIN_SEMINAR_START", sp );
-        }
-        add_response_none( _( "Eh, never mind." ) );
     } else if( the_topic.id == "TALK_TRAIN" ) {
-        if( player_character && !player_character->mind().backlog.empty() &&
-            player_character->mind().backlog.front().id() == ACT_TRAIN &&
-            player_character->mind().backlog.front().index == actor( true )->getID().get_value() ) {
-            player_activity &backlog = player_character->mind().backlog.front();
-            const skill_id skillt( backlog.name );
-            // TODO: This is potentially dangerous. A skill and a martial art
-            // could have the same ident!
-            if( !skillt.is_valid() ) {
-                const matype_id styleid = matype_id( backlog.name );
-                if( !styleid.is_valid() ) {
-                    const proficiency_id profid = proficiency_id( backlog.name );
-                    if( !profid.is_valid() ) {
-                        const spell_id &sp_id = spell_id( backlog.name );
-                        if( actor( true )->knows_spell( sp_id ) ) {
-                            add_response( string_format( _( "Yes, let's resume training %s" ),
-                                                         sp_id->name ), "TALK_TRAIN_START", sp_id );
-                        }
-                    } else {
-                        add_response( string_format( _( "Yes, let's resume training %s" ),
-                                                     profid->name() ), "TALK_TRAIN_START", profid );
-                    }
-                } else {
-                    const martialart &style = styleid.obj();
-                    add_response( string_format( _( "Yes, let's resume training %s" ),
-                                                 style.name ), "TALK_TRAIN_START", style );
-                }
-            } else {
-                add_response( string_format( _( "Yes, let's resume training %s" ), skillt->name() ),
-                              "TALK_TRAIN_START", skillt );
-            }
-        }
-
+        add_resume_training_response( *actor( true ), player_character, add_resp );
         if( !actor( false )->can_see() ) {
             add_response_none( _( "Oh, okay." ) );
             return;
         }
-        const std::vector < matype_id > &styles = actor( true )->styles_offered_to( *actor( false ) );
-        const std::vector < skill_id > &trainable = actor( true )->skills_offered_to( *actor( false ) );
-        const std::vector < spell_id > &teachable = actor( true )->spells_offered_to( *actor( false ) );
-        const std::vector < proficiency_id > &proficiencies = actor( true )->proficiencies_offered_to(
-                *actor(
-                    false ) );
-        if( trainable.empty() && styles.empty() && teachable.empty() && proficiencies.empty() ) {
+        if( actor( true )->skills_offered_to( *actor( false ) ).empty() &&
+            actor( true )->styles_offered_to( *actor( false ) ).empty() &&
+            actor( true )->spells_offered_to( *actor( false ) ).empty() &&
+            actor( true )->proficiencies_offered_to( *actor( false ) ).empty() ) {
             add_response_none( _( "Oh, okay." ) );
             return;
         }
-        for( const spell_id &sp : teachable ) {
-            const std::string &text =
-                string_format( "%s: %s", _( "Spell" ), actor( true )->spell_training_text( *actor( false ), sp ) );
-            if( !text.empty() ) {
-                add_response( text, "TALK_TRAIN_START", sp );
-            }
-        }
-        for( const matype_id &style_id : styles ) {
-            const std::string &text =
-                string_format( "%s: %s", _( "Style" ),
-                               actor( true )->style_training_text( *actor( false ), style_id ) );
-            if( !text.empty() ) {
-                add_response( text, "TALK_TRAIN_START", style_id.obj() );
-            }
-        }
-        for( const skill_id &trained : trainable ) {
-            const std::string &text =
-                string_format( "%s: %s", _( "Skill" ),
-                               actor( true )->skill_training_text( *actor( false ), trained ) );
-            if( !text.empty() && !trained->obsolete() ) {
-                add_response( text, "TALK_TRAIN_START", trained );
-            }
-        }
-        for( const proficiency_id &trained : proficiencies ) {
-            const std::string &text =
-                string_format( "%s: %s", _( "Proficiency" ),
-                               actor( true )->proficiency_training_text( *actor( false ), trained ) );
-            if( !text.empty() ) {
-                add_response( text, "TALK_TRAIN_START", trained );
-            }
-        }
-        add_response_none( _( "Eh, never mind." ) );
+        gen_training_offer_responses( *actor( true ), *actor( false ), "TALK_TRAIN_START",
+                                      add_resp, add_none );
     } else if( the_topic.id == "TALK_HOW_MUCH_FURTHER" ) {
         add_response_none( _( "Okay, thanks." ) );
         add_response_done( _( "Let's keep moving." ) );

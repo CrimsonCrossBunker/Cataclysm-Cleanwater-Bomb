@@ -120,6 +120,12 @@ add_executable(ai_planner_test
 target_include_directories(ai_planner_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME ai_planner COMMAND ai_planner_test)
 
+add_executable(behavior_primitives_test
+    behavior_primitives_test.cpp
+    "${CCB_ROOT}/src/sim/behaviors/behavior_primitives.cpp")
+target_include_directories(behavior_primitives_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME behavior_primitives COMMAND behavior_primitives_test)
+
 add_executable(sim_world_act_test
     sim_world_act_test.cpp
     "${CCB_ROOT}/src/sim/map/tile_ops.cpp"

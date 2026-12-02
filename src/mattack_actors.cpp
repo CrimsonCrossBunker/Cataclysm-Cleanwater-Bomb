@@ -642,30 +642,299 @@ Creature *melee_actor::find_target( monster &z ) const
     return target;
 }
 
+namespace
+{
+
+void pump_grab_animation_frame()
+{
+    ccb::sim::session::invalidate_main_ui();
+    ccb::sim::session::pump_input_events();
+    ccb::sim::prompts::redraw_invalidated_gameplay_ui();
+    ccb::sim::session::refresh_display();
+}
+
+int execute_grab_pull_phase( map &here, monster &z, Creature *target, Character *foe,
+                             const grab &grab_data, const int range,
+                             const game_message_type msg_type, const std::string &mon_name,
+                             const bool animate, tripoint_bub_ms &monster_pos,
+                             tripoint_bub_ms &target_pos )
+{
+    if( grab_data.pull_chance <= -1 ) {
+        return 1;
+    }
+    if( !x_in_y( grab_data.pull_chance, 100 ) ) {
+        add_msg_debug( debugmode::DF_MATTACK, "Pull chance roll failed.", grab_data.pull_chance );
+        return -1;
+    }
+    add_msg_debug( debugmode::DF_MATTACK, "Pull chance roll succeeded" );
+    int pull_range = std::min( range, rl_dist( monster_pos, target_pos ) + 1 );
+    tripoint_bub_ms pt = target_pos;
+    while( pull_range > 0 ) {
+        const units::angle dir = coord_to_angle( target_pos, monster_pos );
+        tileray tdir( dir );
+        tdir.advance();
+        pt.x() = target_pos.x() + tdir.dx();
+        pt.y() = target_pos.y() + tdir.dy();
+        if( !here.inbounds( pt ) || !g->is_empty( pt ) ) {
+            break;
+        }
+        if( foe != nullptr && foe->body_state().in_vehicle ) {
+            ccb::domains::maps::unboard_vehicle( here, target_pos );
+        }
+        target->setpos( here, pt, false );
+        target_pos = pt;
+        pull_range--;
+        if( animate ) {
+            pump_grab_animation_frame();
+        }
+    }
+    if( foe != nullptr && !foe->body_state().in_vehicle &&
+        here.veh_at( pt ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+        ccb::domains::maps::board_vehicle( here, pt, foe );
+    }
+    target->gravity_check();
+    if( target->capabilities().requires_prompts ) {
+        g->update_map( *foe );
+    }
+    monster_pos = z.pos_bub( here );
+    target_pos = target->pos_bub( here );
+    ccb::domains::maps::creature_on_trap( here, *target );
+    target->add_msg_player_or_npc( msg_type, grab_data.pull_msg_u, grab_data.pull_msg_npc, mon_name,
+                                   target->disp_name() );
+    return 1;
+}
+
+int execute_grab_drag_phase( map &here, monster &z, Creature *target, Character *foe,
+                             const grab &grab_data, const bool animate,
+                             tripoint_bub_ms &monster_pos, tripoint_bub_ms &target_pos )
+{
+    int distance = grab_data.drag_distance;
+    while( distance > 0 ) {
+        const tripoint_bub_ms opposite_square = monster_pos - ( target_pos - monster_pos );
+        std::set<tripoint_bub_ms> neighbors;
+        for( const tripoint_bub_ms &trp : here.points_in_radius( monster_pos, 1 ) ) {
+            if( trp != monster_pos && trp != target_pos ) {
+                neighbors.insert( trp );
+            }
+        }
+        std::set<tripoint_bub_ms> candidates;
+        for( const tripoint_bub_ms &trp : here.points_in_radius( opposite_square,
+                grab_data.drag_deviation ) ) {
+            if( trp != monster_pos && trp != target_pos ) {
+                candidates.insert( trp );
+            }
+        }
+        std::set<tripoint_bub_ms> intersect;
+        std::set_intersection( neighbors.begin(), neighbors.end(), candidates.begin(), candidates.end(),
+                               std::inserter( intersect, intersect.begin() ) );
+        const tripoint_bub_ms target_square = random_entry<std::set<tripoint_bub_ms>>( intersect );
+        if( intersect.empty() || !z.can_move_to( target_square ) ) {
+            target->add_msg_player_or_npc( m_good, _( "You resist the %s as it tries to drag you!" ),
+                                           _( "<npcname> resist the %s as it tries to drag them!" ), z.name() );
+            return 0;
+        }
+        tripoint_bub_ms zpt = monster_pos;
+        z.move_to( target_square, false, false, grab_data.drag_movecost_mod );
+        monster_pos = target_square;
+        if( !g->is_empty( zpt ) ) {
+            return 0;
+        }
+        if( target->capabilities().requires_prompts && ( zpt.x() < HALF_MAPSIZE_X ||
+                zpt.y() < HALF_MAPSIZE_Y ||
+                zpt.x() >= HALF_MAPSIZE_X + SEEX || zpt.y() >= HALF_MAPSIZE_Y + SEEY ) ) {
+            g->update_map( zpt.x(), zpt.y() );
+            monster_pos = z.pos_bub();
+            target_pos = target->pos_bub( here );
+            zpt = target_pos;
+        }
+        if( foe != nullptr ) {
+            if( foe->body_state().in_vehicle ) {
+                ccb::domains::maps::unboard_vehicle( here, target_pos );
+            }
+            foe->setpos( here, zpt );
+            target_pos = zpt;
+            if( !foe->body_state().in_vehicle && here.veh_at( zpt ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+                ccb::domains::maps::board_vehicle( here, zpt, foe );
+            }
+        } else {
+            target->setpos( here, zpt );
+            target_pos = zpt;
+        }
+        target->add_msg_player_or_npc( m_bad, _( "You are dragged behind the %s!" ),
+                                       _( "<npcname> gets dragged behind the %s!" ), z.name() );
+        if( animate ) {
+            pump_grab_animation_frame();
+        }
+        distance--;
+        if( grab_data.drag_grab_break_distance > 0 && foe ) {
+            if( ( grab_data.drag_distance - distance ) % grab_data.drag_grab_break_distance == 0 ) {
+                if( ccb::domains::character::try_remove_grab( *( foe ) ) ) {
+                    return 1;
+                }
+                target->set_moves( 0 );
+            }
+        }
+    }
+    return 1;
+}
+
+// Returns: 1 = proceed to grab, 0 = blocked (return true from call), -1 = fail silently (return false)
+int prepare_grab_bodypart( monster &z, Creature *target, const melee_actor &actor,
+                           const game_message_type msg_type, const std::string &mon_name,
+                           bodypart_id &bp_id, bool &switched_to_another_bp )
+{
+    const int eff_grab_strength = actor.grab_data.grab_strength == -1 ? z.get_grab_strength() :
+                                  actor.grab_data.grab_strength;
+    add_msg_debug( debugmode::DF_MATTACK,
+                   "Grab attack targeting bp %s, grab strength %d, pull chance %d", bp_id->name,
+                   eff_grab_strength, actor.grab_data.pull_chance );
+
+    if( target->has_effect_with_flag( json_flag_GRAB ) && actor.grab_data.exclusive_grab ) {
+        add_msg_debug( debugmode::DF_MATTACK, "Exclusive grab, begin filtering" );
+        map &here = get_map();
+        const tripoint_range<tripoint_bub_ms> &surrounding = here.points_in_radius( target->pos_bub(), 1, 0 );
+        creature_tracker &creatures = get_creature_tracker();
+        for( const effect &eff : target->get_effects_with_flag( json_flag_GRAB ) ) {
+            monster *grabber = nullptr;
+            for( const tripoint_bub_ms loc : surrounding ) {
+                monster *mon = creatures.creature_at<monster>( loc );
+                if( mon && mon->has_effect_with_flag( json_flag_GRAB_FILTER ) &&
+                    mon->attack_target() == target && target->grab_effect_matches_grabber( *mon, eff ) ) {
+                    grabber = mon;
+                    break;
+                }
+            }
+            if( grabber == &z ) {
+                add_msg_debug( debugmode::DF_MATTACK, "Grabber %s is the attacker, continue grab filtering",
+                               grabber->name() );
+                continue;
+            }
+            if( !x_in_y( eff_grab_strength / 2.0f, eff.get_intensity() ) ) {
+                target->add_msg_player_or_npc( msg_type,
+                                               _( "%1s tries to drag you, but something holds you in place!" ),
+                                               _( "%1s tries to drag <npcname>, but something holds them in place!" ),
+                                               z.disp_name( false, true ) );
+                return 0;
+            }
+            target->remove_effect( eff.get_id(), eff.get_bp() );
+        }
+    }
+
+    if( target->rejects_additional_grab() && target->has_effect_with_flag( json_flag_GRAB ) ) {
+        add_msg_debug( debugmode::DF_MATTACK, "Target monster already grabbed, attack failed silently" );
+        return -1;
+    }
+
+    if( target->has_effect_with_flag( json_flag_GRAB, bp_id ) &&
+        actor.grab_data.grab_effect != effect_null ) {
+        add_msg_debug( debugmode::DF_MATTACK, "Target bodypart %s already grabbed", bp_id->name );
+        for( const bodypart_id bp : target->get_all_eligable_parts( actor.hitsize_min, actor.hitsize_max,
+                actor.attack_upper ) ) {
+            if( target->has_effect_with_flag( json_flag_GRAB, bp ) ) {
+                add_msg_debug( debugmode::DF_MATTACK, "Alternative target bodypart %s already grabbed", bp->name );
+                continue;
+            }
+            bp_id = bp;
+            switched_to_another_bp = true;
+            add_msg_debug( debugmode::DF_MATTACK, "Retargeted to ungrabbed %s", bp->name );
+        }
+        if( target->has_effect_with_flag( json_flag_GRAB, bp_id ) ) {
+            target->add_msg_player_or_npc( msg_type, actor.miss_msg_u, actor.miss_msg_npc, mon_name,
+                                           body_part_name_accusative( bp_id ) );
+            return 0;
+        }
+    }
+    return 1;
+}
+
+void apply_melee_actor_post_hit( const melee_actor &actor, monster &z, Creature *target,
+                                 const std::vector<bodypart_id> &bodyparts_hit,
+                                 const std::optional<bodypart_id> &grabbed_bp_id,
+                                 dealt_damage_instance &dealt_damage,
+                                 const game_message_type msg_type, const std::string &mon_name )
+{
+    for( const mon_effect_data &eff : actor.self_effects_onhit ) {
+        if( x_in_y( eff.chance, 100 ) ) {
+            z.add_effect( eff.id, time_duration::from_turns( rng( eff.duration.first, eff.duration.second ) ),
+                          eff.permanent, rng( eff.intensity.first, eff.intensity.second ) );
+            target->add_msg_if_player( msg_type, eff.message, mon_name );
+        }
+    }
+
+    const int damage_total = dealt_damage.total_damage();
+    add_msg_debug( debugmode::DF_MATTACK, "%s's melee_attack did %d damage", z.name(), damage_total );
+    if( damage_total > 0 ) {
+        actor.on_damage( z, *target, dealt_damage );
+    } else {
+        sfx::play_variant_sound( "mon_bite", "bite_miss", sfx::get_heard_volume( z.pos_bub() ),
+                                 sfx::get_heard_angle( z.pos_bub() ) );
+        target->add_msg_player_or_npc( msg_type, actor.no_dmg_msg_u,
+                                       get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ? actor.no_dmg_msg_npc : translation(),
+                                       mon_name, body_part_name_accusative( grabbed_bp_id.value_or( bodyparts_hit.front() ) ) );
+        if( !actor.effects_require_dmg ) {
+            for( const mon_effect_data &eff : actor.effects ) {
+                if( x_in_y( eff.chance, 100 ) ) {
+                    for( const bodypart_id &bp_id : bodyparts_hit ) {
+                        const bodypart_id affected_bp = eff.affect_hit_bp ? bp_id : eff.bp.id();
+                        if( !( actor.effects_require_organic && affected_bp->has_flag( json_flag_BIONIC_LIMB ) ) ) {
+                            target->add_effect( eff.id, time_duration::from_turns( rng( eff.duration.first,
+                                                eff.duration.second ) ), affected_bp, eff.permanent,
+                                                rng( eff.intensity.first, eff.intensity.second ) );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if( actor.throw_strength > 0 && !( target->has_flag( mon_flag_IMMOBILE ) ||
+                                       target->has_effect_with_flag( json_flag_CANNOT_MOVE ) ) ) {
+        if( g->fling_creature( target, coord_to_angle( z.pos_bub(), target->pos_bub() ),
+                               actor.throw_strength ) ) {
+            if( z.has_flag( json_flag_GRAB ) && target->has_effect_with_flag( json_flag_GRAB_FILTER ) ) {
+                for( const effect &eff : z.get_effects_with_flag( json_flag_GRAB ) ) {
+                    z.remove_effect( eff.get_id(), eff.get_bp() );
+                }
+            }
+            target->add_msg_player_or_npc( msg_type, actor.throw_msg_u,
+                                           get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ? actor.throw_msg_npc : translation(),
+                                           mon_name );
+            target->on_grab_throw_pocket_spill( z );
+        }
+    }
+
+    cata::lua_platform::invoke_monster_attack_result_handler(
+        z.type->id.str(), actor.id, actor.lua_hit_owner, actor.lua_hit_handler, z, target, damage_total );
+    const auto handler = z.type->lua_platform_attack_handlers.find( actor.id );
+    if( handler != z.type->lua_platform_attack_handlers.end() ) {
+        cata::lua_platform::invoke_monster_attack_result_handler(
+            z.type->id.str(), actor.id, z.type->lua_platform_attack_mod,
+            handler->second, z, target, damage_total );
+    }
+}
+
+} // namespace
+
 int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) const
 {
-    map &here = get_map();
-    tripoint_bub_ms monster_pos = z.pos_bub( here );
-    // Note that target has the 'aliases' of foe and zz
-    tripoint_bub_ms target_pos = target->pos_bub( here );
-
-    // Something went wrong
     if( !target ) {
         return -1;
     }
-    // Handle some messaging in-grab
-    game_message_type msg_type = target->capabilities().requires_prompts ? m_warning : m_info;
+    map &here = get_map();
+    tripoint_bub_ms monster_pos = z.pos_bub( here );
+    tripoint_bub_ms target_pos = target->pos_bub( here );
+
+    const game_message_type msg_type = target->capabilities().requires_prompts ? m_warning : m_info;
     const std::string mon_name = get_player_character().sees( here, monster_pos ) ?
                                  z.disp_name( false, true ) : _( "Something" );
     Character *foe = target->as_character();
 
-    int eff_grab_strength = grab_data.grab_strength == -1 ? z.get_grab_strength() :
-                            grab_data.grab_strength;
+    const int eff_grab_strength = grab_data.grab_strength == -1 ? z.get_grab_strength() :
+                                  grab_data.grab_strength;
     add_msg_debug( debugmode::DF_MATTACK,
                    "Grab attack targeting bp %s, grab strength %d, pull chance %d", bp_id->name,
                    eff_grab_strength, grab_data.pull_chance );
 
-    // Handle seatbelts and weight limits for pulls/drags TODO: tear you out depending on grab str?
     if( grab_data.pull_chance > -1 || grab_data.drag_distance > 0 ) {
         if( target->get_weight() > z.get_weight() * grab_data.pull_weight_ratio ) {
             target->add_msg_player_or_npc( msg_type, grab_data.pull_fail_msg_u, grab_data.pull_fail_msg_npc,
@@ -687,179 +956,37 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
                                                 z.disp_name( false, true ), vp_seatbelt->part().name( false ) );
                     add_msg_debug( debugmode::DF_MATTACK, "Target on vehicle part with seatbelt, attack failed" );
                     return 0;
-                } else {
-                    foe->add_msg_player_or_npc( msg_type, _( "%1s tears you out of your %2s!" ),
-                                                _( "%1s tears <npcname> out of their %2s!" ), z.disp_name( false, true ),
-                                                vp_seatbelt->part().name( false ) );
-                    vp_seatbelt->vehicle().mod_hp( vp_seatbelt->part(), -2 );
-                    add_msg_debug( debugmode::DF_MATTACK,
-                                   "Target on vehicle part with seatbelt, attack does not respect seatbelts" );
                 }
+                foe->add_msg_player_or_npc( msg_type, _( "%1s tears you out of your %2s!" ),
+                                            _( "%1s tears <npcname> out of their %2s!" ), z.disp_name( false, true ),
+                                            vp_seatbelt->part().name( false ) );
+                vp_seatbelt->vehicle().mod_hp( vp_seatbelt->part(), -2 );
+                add_msg_debug( debugmode::DF_MATTACK,
+                               "Target on vehicle part with seatbelt, attack does not respect seatbelts" );
             }
         }
     }
 
-    // Check if we want to animate any of this or just teleport you over
     const bool animate = get_option<bool>( "ANIMATIONS" );
-
-    // Let's see if we manage to pull if we are a pull in the first place
-    if( grab_data.pull_chance > -1 && x_in_y( grab_data.pull_chance, 100 ) ) {
-        add_msg_debug( debugmode::DF_MATTACK, "Pull chance roll succeeded" );
-
-        int pull_range = std::min( range, rl_dist( monster_pos, target_pos ) + 1 );
-        tripoint_bub_ms pt = target_pos;
-        while( pull_range > 0 ) {
-            // Recalculate the ray each step
-            // We can't depend on either the target position being constant (obviously),
-            // nor on the attacker's position staying constant.
-            const units::angle dir = coord_to_angle( target_pos, monster_pos );
-            tileray tdir( dir );
-            tdir.advance();
-            pt.x() = target_pos.x() + tdir.dx();
-            pt.y() = target_pos.y() + tdir.dy();
-            //Cancel the grab if the space is occupied by something
-            if( !here.inbounds( pt ) || !g->is_empty( pt ) ) {
-                break;
-            }
-
-            if( foe != nullptr && foe->body_state().in_vehicle ) {
-                ccb::domains::maps::unboard_vehicle( here,  target_pos );
-            }
-
-            // Don't try to fall mid pull
-            target->setpos( here, pt, false );
-            target_pos = pt;
-            pull_range--;
-            if( animate ) {
-                ccb::sim::session::invalidate_main_ui();
-                ccb::sim::session::pump_input_events();
-                ccb::sim::prompts::redraw_invalidated_gameplay_ui();
-                ccb::sim::session::refresh_display();
-            }
-        }
-        // If we're in a vehicle after being dragged, board us onto it
-        // This prevents us from being run over by our own vehicle if we're dragged out of it
-        if( foe != nullptr && !foe->body_state().in_vehicle &&
-            here.veh_at( pt ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
-            ccb::domains::maps::board_vehicle( here,  pt, foe );
-        }
-        // The monster might drag a target that's not on it's z level
-        // So if they leave them on open air, make them fall
-        target->gravity_check();
-        // update_map sets the avatar's position and checks gravity. Doing that
-        // mid-pull can cause a fall, then restore the old height while the map
-        // remains on the landing level. Finish the pull and fall first.
-        if( target->capabilities().requires_prompts ) {
-            g->update_map( *foe );
-        }
-        monster_pos = z.pos_bub( here );
-        target_pos = target->pos_bub( here );
-        ccb::domains::maps::creature_on_trap( here,  *target );
-
-        target->add_msg_player_or_npc( msg_type, grab_data.pull_msg_u, grab_data.pull_msg_npc, mon_name,
-                                       target->disp_name() );
-    } else if( grab_data.pull_chance > -1 ) {
-        // We failed the pull chance roll, return false to select a different attack
-        add_msg_debug( debugmode::DF_MATTACK, "Pull chance roll failed.", grab_data.pull_chance );
+    if( execute_grab_pull_phase( here, z, target, foe, grab_data, range, msg_type, mon_name, animate,
+                                 monster_pos, target_pos ) < 0 ) {
         return -1;
     }
 
     if( grab_data.grab_effect != effect_null ) {
         if( foe ) {
             z.add_grab( bp_id.id() );
-            add_msg_debug( debugmode::DF_MATTACK, "Added grabbing on %s",
-                           bp_id->name );
-            // Add grabbed - permanent, removal handled in try_remove_grab on move/wait
+            add_msg_debug( debugmode::DF_MATTACK, "Added grabbing on %s", bp_id->name );
             target->add_effect( grab_data.grab_effect, 1_days, bp_id, true, eff_grab_strength );
         } else {
-            // Monsters don't have limb scores, no need to target limbs
             target->add_effect( grab_data.grab_effect, 1_days, bodypart_str_id::NULL_ID().id(), true,
                                 eff_grab_strength );
             z.add_effect( effect_grabbing, 1_days, true, 1 );
         }
     }
 
-    // Drag stuff
     if( grab_data.drag_distance > 0 ) {
-        int distance = grab_data.drag_distance;
-        while( distance > 0 ) {
-            // Start with the opposite square
-            tripoint_bub_ms opposite_square = monster_pos - ( target_pos - monster_pos );
-            // Keep track of our neighbors (no leaping)
-            std::set<tripoint_bub_ms> neighbors;
-            for( const tripoint_bub_ms &trp : here.points_in_radius( monster_pos, 1 ) ) {
-                if( trp != monster_pos && trp != target_pos ) {
-                    neighbors.insert( trp );
-                }
-            }
-            // Check where we get to consider dragging
-            std::set<tripoint_bub_ms> candidates;
-            for( const tripoint_bub_ms &trp : here.points_in_radius( opposite_square,
-                    grab_data.drag_deviation ) ) {
-                if( trp != monster_pos && trp != target_pos ) {
-                    candidates.insert( trp );
-                }
-            }
-            // Select a random square from the options
-            std::set<tripoint_bub_ms> intersect;
-            std::set_intersection( neighbors.begin(), neighbors.end(), candidates.begin(), candidates.end(),
-                                   std::inserter( intersect, intersect.begin() ) );
-            tripoint_bub_ms target_square = random_entry<std::set<tripoint_bub_ms>>( intersect );
-            if( !intersect.empty() && z.can_move_to( target_square ) ) {
-                monster *zz = target->as_monster();
-                tripoint_bub_ms zpt = monster_pos;
-                z.move_to( target_square, false, false, grab_data.drag_movecost_mod );
-                monster_pos = target_square;
-                if( !g->is_empty( zpt ) ) { //Cancel the grab if the space is occupied by something
-                    return 0;
-                }
-                if( target->capabilities().requires_prompts && ( zpt.x() < HALF_MAPSIZE_X ||
-                                             zpt.y() < HALF_MAPSIZE_Y ||
-                                             zpt.x() >= HALF_MAPSIZE_X + SEEX || zpt.y() >= HALF_MAPSIZE_Y + SEEY ) ) {
-                    g->update_map( zpt.x(), zpt.y() );
-                    // update_map invalidates bubble positions on a shift. Refetch invalidated positions.
-                    monster_pos = z.pos_bub();
-                    target_pos = target->pos_bub( here );
-                    zpt = target_pos;
-                }
-                if( foe != nullptr ) {
-                    if( foe->body_state().in_vehicle ) {
-                        ccb::domains::maps::unboard_vehicle( here,  target_pos );
-                    }
-                    foe->setpos( here, zpt );
-                    target_pos = zpt;
-                    if( !foe->body_state().in_vehicle && here.veh_at( zpt ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
-                        ccb::domains::maps::board_vehicle( here,  zpt, foe );
-                    }
-                } else {
-                    zz->setpos( here, zpt );
-                    target_pos = zpt;
-                }
-                target->add_msg_player_or_npc( m_bad, _( "You are dragged behind the %s!" ),
-                                               _( "<npcname> gets dragged behind the %s!" ), z.name() );
-                if( animate ) {
-                    ccb::sim::session::invalidate_main_ui();
-                    ccb::sim::session::pump_input_events();
-                    ccb::sim::prompts::redraw_invalidated_gameplay_ui();
-                    ccb::sim::session::refresh_display();
-                }
-            } else {
-                target->add_msg_player_or_npc( m_good, _( "You resist the %s as it tries to drag you!" ),
-                                               _( "<npcname> resist the %s as it tries to drag them!" ), z.name() );
-                return 0;
-            }
-            distance--;
-            if( grab_data.drag_grab_break_distance > 0 && foe ) {
-                // Attempt to break the drag if we stepped the appropriate amount of distance
-                if( ( grab_data.drag_distance - distance ) % grab_data.drag_grab_break_distance == 0 ) {
-                    if( ccb::domains::character::try_remove_grab( *(foe) ) ) {
-                        return 1;
-                    } else {
-                        target->set_moves( 0 );
-                    }
-                }
-            }
-        }
+        return execute_grab_drag_phase( here, z, target, foe, grab_data, animate, monster_pos, target_pos );
     }
     return 1;
 }
@@ -912,12 +1039,10 @@ bool melee_actor::call( monster &z ) const
     if( target == nullptr ) {
         return false;
     }
-
     if( z.is_underwater() && !target->is_underwater() &&
         here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_SWIM_UNDER, z.pos_bub() ) ) {
         return false;
     }
-
     if( has_condition ) {
         dialogue d( get_talker_for( &z ), get_talker_for( *target ) );
         if( !condition( d ) ) {
@@ -926,7 +1051,6 @@ bool melee_actor::call( monster &z ) const
         }
     }
 
-    // Grab attacks minimum default move cost
     int eff_cost = move_cost;
     if( is_grab && eff_cost < 100 ) {
         eff_cost = 100;
@@ -936,37 +1060,30 @@ bool melee_actor::call( monster &z ) const
     const std::string mon_name = get_player_character().sees( here, z.pos_bub( here ) ) ?
                                  z.disp_name( false, true ) : _( "Something" );
 
-    // Add always-applied self effects
     for( const mon_effect_data &eff : self_effects_always ) {
         if( x_in_y( eff.chance, 100 ) ) {
             z.add_effect( eff.id, time_duration::from_turns( rng( eff.duration.first, eff.duration.second ) ),
-                          eff.permanent,
-                          rng( eff.intensity.first, eff.intensity.second ) );
+                          eff.permanent, rng( eff.intensity.first, eff.intensity.second ) );
             target->add_msg_if_player( m_mixed, eff.message, mon_name );
         }
     }
 
-    // Dodge check
     const int acc = accuracy >= 0 ? accuracy : z.type->melee_skill;
-    int hitspread = target->deal_melee_attack( &z, melee::melee_hit_range( acc ) );
+    const int hitspread = target->deal_melee_attack( &z, melee::melee_hit_range( acc ) );
     std::vector<bodypart_id> bodyparts_hit = pick_bodyparts_hit( target, hitspread );
-
     if( bodyparts_hit.empty() ) {
         debugmsg( "Monster %s tries to attack, but fails to pick bodypart/bodyparts", z.type->id.c_str() );
         return false;
     }
 
-    game_message_type msg_type = target->capabilities().requires_prompts ? m_warning : m_info;
-
+    const game_message_type msg_type = target->capabilities().requires_prompts ? m_warning : m_info;
     add_msg_debug( debugmode::DF_MATTACK, "Accuracy %d, hitspread %d, dodgeable %s", acc, hitspread,
                    dodgeable ? "true" : "false" );
-
     if( z.has_flag( mon_flag_HIT_AND_RUN ) ) {
         z.add_effect( effect_run, 4_turns );
     }
 
     if( uncanny_dodgeable && target->uncanny_dodge() ) {
-        game_message_type msg_type = target->capabilities().requires_prompts ? m_warning : m_info;
         sfx::play_variant_sound( "mon_bite", "bite_miss", sfx::get_heard_volume( z.pos_bub() ),
                                  sfx::get_heard_angle( z.pos_bub() ) );
         target->add_msg_player_or_npc( msg_type, miss_msg_u,
@@ -974,137 +1091,51 @@ bool melee_actor::call( monster &z ) const
                                        z.name(), body_part_name_accusative( bodyparts_hit.front() ) );
         return true;
     }
-
-    if( dodgeable ) {
-        if( hitspread < 0 ) {
-            sfx::play_variant_sound( "mon_bite", "bite_miss", sfx::get_heard_volume( z.pos_bub() ),
-                                     sfx::get_heard_angle( z.pos_bub() ) );
-            target->add_msg_player_or_npc( msg_type, miss_msg_u,
-                                           get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ? miss_msg_npc : translation(),
-                                           mon_name, body_part_name_accusative( bodyparts_hit.front() ) );
-            return true;
-        }
+    if( dodgeable && hitspread < 0 ) {
+        sfx::play_variant_sound( "mon_bite", "bite_miss", sfx::get_heard_volume( z.pos_bub() ),
+                                 sfx::get_heard_angle( z.pos_bub() ) );
+        target->add_msg_player_or_npc( msg_type, miss_msg_u,
+                                       get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ? miss_msg_npc : translation(),
+                                       mon_name, body_part_name_accusative( bodyparts_hit.front() ) );
+        return true;
     }
 
-    // We need to do some calculations in the main function - we might mutate bp_hit
-    // But first we need to handle exclusive grabs etc.
     std::optional<bodypart_id> grabbed_bp_id;
     if( is_grab ) {
-        // grabs do not work with multiple attacks or spread_damage,
-        // so we just pick the first one and work with it
-        // obviously TODO
-
         if( bodyparts_hit.size() > 1 ) {
             debugmsg( "Monster %s tries to grab, but target multiple limbs.  Currently it is not supported, only limb %s will be picked.",
                       z.type->id.c_str(), bodyparts_hit.front()->id.c_str() );
         }
         bodypart_id bp_id = bodyparts_hit.front();
         bool switched_to_another_bp = false;
-
-        int eff_grab_strength = grab_data.grab_strength == -1 ? z.get_grab_strength() :
-                                grab_data.grab_strength;
-        add_msg_debug( debugmode::DF_MATTACK,
-                       "Grab attack targeting bp %s, grab strength %d, pull chance %d", bp_id->name,
-                       eff_grab_strength, grab_data.pull_chance );
-
-        // If we care iterate through grabs one by one, fail if we can't break one
-        if( target->has_effect_with_flag( json_flag_GRAB ) && grab_data.exclusive_grab ) {
-            add_msg_debug( debugmode::DF_MATTACK, "Exclusive grab, begin filtering" );
-            map &here = get_map();
-            const tripoint_range<tripoint_bub_ms> &surrounding = here.points_in_radius( target->pos_bub(), 1,
-                0 );
-            creature_tracker &creatures = get_creature_tracker();
-
-            for( const effect &eff : target->get_effects_with_flag( json_flag_GRAB ) ) {
-                monster *grabber = nullptr;
-                // Iterate through the target's surroundings to find the grabber of this grab
-                for( const tripoint_bub_ms loc : surrounding ) {
-                    monster *mon = creatures.creature_at<monster>( loc );
-                    if( mon && mon->has_effect_with_flag( json_flag_GRAB_FILTER ) && mon->attack_target() == target ) {
-                        if( target->grab_effect_matches_grabber( *mon, eff ) ) {
-                            grabber = mon;
-                            break;
-                        }
-                    }
-                }
-                // Ignore our own grab
-                if( grabber == &z ) {
-                    add_msg_debug( debugmode::DF_MATTACK, "Grabber %s is the attacker, continue grab filtering",
-                                   grabber->name() );
-                    continue;
-                }
-                // Roll to remove anybody else's grab on our target
-                if( !x_in_y( eff_grab_strength / 2.0f, eff.get_intensity() ) ) {
-                    target->add_msg_player_or_npc( msg_type,
-                                                   _( "%1s tries to drag you, but something holds you in place!" ),
-                                                   _( "%1s tries to drag <npcname>, but something holds them in place!" ),
-                                                   z.disp_name( false, true ) );
-                    return true;
-
-                } else {
-                    target->remove_effect( eff.get_id(), eff.get_bp() );
-                }
-            }
-        }
-
-        // No second grabs on monsters (exclusive grabs got rolled before this)
-        if( target->rejects_additional_grab() && target->has_effect_with_flag( json_flag_GRAB ) ) {
-            add_msg_debug( debugmode::DF_MATTACK, "Target monster already grabbed, attack failed silently" );
+        const int prep = prepare_grab_bodypart( z, target, *this, msg_type, mon_name, bp_id,
+                                                switched_to_another_bp );
+        if( prep < 0 ) {
             return false;
         }
-
-        // Filter out already-grabbed bodyparts (after attempting to remove them, in any case)
-        // Unless we're not actually trying to grab
-        if( target->has_effect_with_flag( json_flag_GRAB, bp_id ) &&
-            grab_data.grab_effect != effect_null ) {
-            // Iterate through eligable targets to look for a non-grabbed one, fail if none are found
-            add_msg_debug( debugmode::DF_MATTACK, "Target bodypart %s already grabbed",
-                           bp_id->name );
-            for( const bodypart_id bp : target->get_all_eligable_parts( hitsize_min, hitsize_max,
-                    attack_upper ) ) {
-                if( target->has_effect_with_flag( json_flag_GRAB, bp ) ) {
-                    add_msg_debug( debugmode::DF_MATTACK, "Alternative target bodypart %s already grabbed",
-                                   bp->name );
-                    continue;
-                } else {
-                    bp_id = bp;
-                    switched_to_another_bp = true;
-                    add_msg_debug( debugmode::DF_MATTACK, "Retargeted to ungrabbed %s",
-                                   bp->name );
-                }
-            }
-            // Couldn't find an eligable limb, fail loudly
-            if( target->has_effect_with_flag( json_flag_GRAB, bp_id ) ) {
-                target->add_msg_player_or_npc( msg_type, miss_msg_u, miss_msg_npc, mon_name,
-                                               body_part_name_accusative( bp_id ) );
-                return true;
-            }
+        if( prep == 0 ) {
+            return true;
         }
-        int result = do_grab( z, target, bp_id );
+        const int result = do_grab( z, target, bp_id );
         if( result < 0 ) {
             return false;
-        } else if( result == 0 ) {
+        }
+        if( result == 0 ) {
             return true;
         }
         grabbed_bp_id = bp_id;
-
         if( switched_to_another_bp ) {
             bodyparts_hit.clear();
             bodyparts_hit.emplace_back( bp_id );
         }
     }
 
-    // Damage instance calculation
     damage_instance damage = damage_max_instance;
-    double multiplier = rng_float( min_mul, max_mul );
+    const double multiplier = rng_float( min_mul, max_mul );
     add_msg_debug( debugmode::DF_MATTACK, "Damage multiplier %.1f (range %.1f - %.1f)", multiplier,
                    min_mul, max_mul );
     damage.mult_damage( multiplier );
-
-    // split the damage between all the bodyparts we gonna hit
     damage.mult_damage( 1.0 / bodyparts_hit.size() );
-
-    // Block our hit
     if( blockable ) {
         for( bodypart_id &bp_id : bodyparts_hit ) {
             target->block_hit( &z, bp_id, damage );
@@ -1113,82 +1144,13 @@ bool melee_actor::call( monster &z ) const
 
     dealt_damage_instance dealt_damage;
     for( bodypart_id &bp_id : bodyparts_hit ) {
-        // Take damage
         dealt_damage += target->deal_damage( &z, bp_id, damage );
         dealt_damage.bp_hit = bp_id;
-        // On hit effects
         target->on_hit( &here, &z, bp_id );
     }
 
-    // Apply onhit self effects
-    for( const mon_effect_data &eff : self_effects_onhit ) {
-        if( x_in_y( eff.chance, 100 ) ) {
-            z.add_effect( eff.id, time_duration::from_turns( rng( eff.duration.first, eff.duration.second ) ),
-                          eff.permanent,
-                          rng( eff.intensity.first, eff.intensity.second ) );
-            target->add_msg_if_player( msg_type, eff.message, mon_name );
-        }
-    }
-
-    // run on_damage() and apply effects
-    int damage_total = dealt_damage.total_damage();
-    add_msg_debug( debugmode::DF_MATTACK, "%s's melee_attack did %d damage", z.name(), damage_total );
-    if( damage_total > 0 ) {
-        on_damage( z, *target, dealt_damage );
-    } else {
-        sfx::play_variant_sound( "mon_bite", "bite_miss", sfx::get_heard_volume( z.pos_bub() ),
-                                 sfx::get_heard_angle( z.pos_bub() ) );
-        target->add_msg_player_or_npc( msg_type, no_dmg_msg_u,
-                                       get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ? no_dmg_msg_npc : translation(),
-                                       mon_name, body_part_name_accusative( grabbed_bp_id.value_or( bodyparts_hit.front() ) ) );
-        if( !effects_require_dmg ) {
-            for( const mon_effect_data &eff : effects ) {
-                if( x_in_y( eff.chance, 100 ) ) {
-                    for( bodypart_id &bp_id : bodyparts_hit ) {
-                        const bodypart_id affected_bp = eff.affect_hit_bp ? bp_id : eff.bp.id();
-                        if( !( effects_require_organic && affected_bp->has_flag( json_flag_BIONIC_LIMB ) ) ) {
-                            target->add_effect( eff.id, time_duration::from_turns( rng( eff.duration.first,
-                                    eff.duration.second ) ), affected_bp, eff.permanent, rng( eff.intensity.first,
-                                            eff.intensity.second ) );
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // throw
-    if( throw_strength > 0 && !( target->has_flag( mon_flag_IMMOBILE ) ||
-                                 target->has_effect_with_flag( json_flag_CANNOT_MOVE ) ) ) {
-        if( g->fling_creature( target, coord_to_angle( z.pos_bub(), target->pos_bub() ),
-                               throw_strength ) ) {
-            // If we successfully fling the target that was grabbing us, remove any grabbed effects on us
-            if( z.has_flag( json_flag_GRAB ) && target->has_effect_with_flag( json_flag_GRAB_FILTER ) ) {
-                for( const effect &eff : z.get_effects_with_flag( json_flag_GRAB ) ) {
-                    z.remove_effect( eff.get_id(), eff.get_bp() );
-                }
-            }
-
-            target->add_msg_player_or_npc( msg_type, throw_msg_u,
-                                           get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ? throw_msg_npc : translation(),
-                                           mon_name );
-
-            // Items strapped to you may fall off as you hit the ground
-            // when you break out of a grab you have a chance to lose some things from your pockets
-            // that are hanging off your character
-            target->on_grab_throw_pocket_spill( z );
-        }
-    }
-
-    cata::lua_platform::invoke_monster_attack_result_handler(
-        z.type->id.str(), id, lua_hit_owner, lua_hit_handler, z, target, damage_total );
-    const auto handler = z.type->lua_platform_attack_handlers.find( id );
-    if( handler != z.type->lua_platform_attack_handlers.end() ) {
-        cata::lua_platform::invoke_monster_attack_result_handler(
-            z.type->id.str(), id, z.type->lua_platform_attack_mod,
-            handler->second, z, target, damage_total );
-    }
-
+    apply_melee_actor_post_hit( *this, z, target, bodyparts_hit, grabbed_bp_id, dealt_damage,
+                                msg_type, mon_name );
     return true;
 }
 

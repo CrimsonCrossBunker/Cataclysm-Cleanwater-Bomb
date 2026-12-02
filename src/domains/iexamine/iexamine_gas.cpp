@@ -365,46 +365,157 @@ static void turnOnSelectedPump( const tripoint_bub_ms &p, int number,
     }
 }
 
+namespace
+{
+
+void pay_gas_choose_pump( const tripoint_bub_ms &examp, const int pumpCount,
+                          fuel_station_fuel_type &fuelType, const std::string &fuelTypeStr )
+{
+    const std::string pump_title = str_to_illiterate_str(
+                                       string_format( _( "Please choose %s pump:" ), fuelTypeStr ) );
+    std::vector<ccb::sim::prompts::PromptMenuOption> pump_options;
+    std::vector<ccb::protocol::world_coord> pumps;
+    pump_options.reserve( pumpCount );
+    pumps.reserve( pumpCount );
+    for( int i = 0; i < pumpCount; i++ ) {
+        pump_options.emplace_back(
+            i, string_format( "pump_%d", i + 1 ),
+            str_to_illiterate_str( _( "Pump " ) ) + std::to_string( i + 1 ),
+            true );
+        const tripoint_bub_ms pump_pos = iexamine::getGasPumpByNumber( examp, i ).value_or( examp );
+        pumps.push_back( { pump_pos.x(), pump_pos.y(), pump_pos.z() } );
+    }
+    ccb::sim::prompts::PromptMenuConfig pump_cfg;
+    pump_cfg.text = pump_title;
+    pump_cfg.initial_selected = uistate.ags_pay_gas_selected_pump;
+    pump_cfg.points = std::move( pumps );
+    const int choice = ccb::sim::prompts::choose_iexamine_menu(
+                           "iexamine::pay_gas_pump", pump_cfg, pump_options );
+    if( choice < 0 ) {
+        return;
+    }
+    uistate.ags_pay_gas_selected_pump = choice;
+    turnOnSelectedPump( examp, uistate.ags_pay_gas_selected_pump, fuelType );
+}
+
+void pay_gas_buy_fuel( Character &you, const tripoint_bub_ms &examp, const tripoint_bub_ms &pTank,
+                       const int tankUnits, const int pricePerUnit, const std::string &fuelTypeStr )
+{
+    int money = you.charges_of( itype_cash_card );
+    if( money < pricePerUnit ) {
+        const std::string msg = str_to_illiterate_str(
+                                    _( "Not enough money, please refill your cash card." ) );
+        ccb::sim::prompts::notify_iexamine_popup( "iexamine::pay_gas_not_enough_money", msg );
+        return;
+    }
+    const int maximum_liters = std::min( money / pricePerUnit, tankUnits / 1000 );
+    int liters = maximum_liters;
+    const std::string liters_prompt = string_format(
+                                          str_to_illiterate_str( _( "How many liters of %s to buy?  Max: %d L." ) ).c_str(),
+                                          fuelTypeStr, maximum_liters );
+    const std::optional<int> got_liters =
+        ccb::sim::prompts::prompt_iexamine_query_int(
+            "iexamine::pay_gas_liters", liters_prompt, liters, true );
+    if( !got_liters || *got_liters <= 0 ) {
+        return;
+    }
+    liters = clamp( *got_liters, 0, maximum_liters );
+
+    const std::optional<tripoint_bub_ms> pGasPump = iexamine::getGasPumpByNumber( examp,
+            uistate.ags_pay_gas_selected_pump );
+    if( !pGasPump || !iexamine::toPumpFuel( pTank, *pGasPump, liters * 1000 ) ) {
+        return;
+    }
+    sounds::sound( you.pos_bub(), 6, sounds::sound_t::activity, _( "Glug Glug Glug" ), true, "tool",
+                   "gaspump" );
+    const int cost = liters * pricePerUnit;
+    money -= cost;
+    you.use_charges( itype_cash_card, cost );
+    add_msg( m_info, _( "Your cash cards now hold %s." ), format_money( money ) );
+    you.mod_moves( -to_moves<int>( 5_seconds ) );
+}
+
+void pay_gas_refund_fuel( Character &you, const tripoint_bub_ms &examp,
+                          const tripoint_bub_ms &pTank )
+{
+    std::vector<item_location> cash_cards = ccb::domains::character::cache_get_items_with( you,
+                                            "is_cash_card", &item::is_cash_card );
+    if( cash_cards.empty() ) {
+        ccb::sim::prompts::notify_iexamine_popup(
+            "iexamine::pay_gas_no_card", _( "You do not have a cash card to refund money!" ) );
+        return;
+    }
+    const std::optional<tripoint_bub_ms> pGasPump = iexamine::getGasPumpByNumber( examp,
+            uistate.ags_pay_gas_selected_pump );
+    const int amount_fuel = pGasPump ? fromPumpFuel( pTank, *pGasPump ) : -1;
+    if( amount_fuel < 0 ) {
+        ccb::sim::prompts::notify_iexamine_popup(
+            "iexamine::pay_gas_no_fuel_refund", _( "Unable to refund, no fuel in pump." ) );
+        return;
+    }
+    sounds::sound( you.pos_bub(), 6, sounds::sound_t::activity, _( "Glug Glug Glug" ), true, "tool",
+                   "gaspump" );
+    int amount_money = amount_fuel * getGasPricePerLiter( 3 ) / 1000.0f;
+    std::sort( cash_cards.begin(), cash_cards.end(), []( item_location & l, const item_location & r ) {
+        return l->ammo_remaining() > r->ammo_remaining();
+    } );
+    for( item_location &cc : cash_cards ) {
+        if( amount_money == 0 ) {
+            break;
+        }
+        const int transfer = std::min( amount_money, ccb::domains::items::remaining_ammo_capacity( *( cc ) ) );
+        cc->ammo_set( cc->ammo_default(), transfer + cc->ammo_remaining() );
+        amount_money -= transfer;
+    }
+    if( amount_money ) {
+        add_msg( m_info, _( "All cash cards at maximum capacity." ) );
+    }
+    add_msg( m_info, _( "Your cash cards now hold %s." ),
+             format_money( you.charges_of( itype_cash_card ) ) );
+    you.mod_moves( -to_moves<int>( 5_seconds ) );
+}
+
+} // namespace
+
 void iexamine::pay_gas( Character &you, const tripoint_bub_ms &examp )
 {
-    int choice = -1;
     const int buy_gas = 1;
     const int choose_pump = 2;
     const int hack = 3;
     const int refund = 4;
 
     if( you.has_trait( trait_ILLITERATE ) ) {
-        const std::string msg = _( "You can't make sense of the text on the screen." );
-        ccb::sim::prompts::notify_iexamine_popup( "iexamine::pay_gas_illiterate", msg );
+        ccb::sim::prompts::notify_iexamine_popup(
+            "iexamine::pay_gas_illiterate", _( "You can't make sense of the text on the screen." ) );
     }
 
     fuel_station_fuel_type fuelType = FUEL_TYPE_NONE;
-    std::string fuelTypeStr;
-    int pumpCount = getNearPumpCount( examp, fuelType );
-    fuelTypeStr = fuelType == FUEL_TYPE_GASOLINE ? _( "gasoline" ) : fuelType == FUEL_TYPE_DIESEL ?
-                  _( "diesel" ) : "";
+    const int pumpCount = getNearPumpCount( examp, fuelType );
+    const std::string fuelTypeStr =
+        fuelType == FUEL_TYPE_GASOLINE ? _( "gasoline" ) :
+        fuelType == FUEL_TYPE_DIESEL ? _( "diesel" ) : "";
     if( pumpCount == 0 ) {
-        const std::string msg = str_to_illiterate_str(
-                                    string_format( _( "Failure!  No %s pumps found!" ), fuelTypeStr ) );
-        ccb::sim::prompts::notify_iexamine_popup( "iexamine::pay_gas_no_pumps", msg );
+        ccb::sim::prompts::notify_iexamine_popup(
+            "iexamine::pay_gas_no_pumps",
+            str_to_illiterate_str( string_format( _( "Failure!  No %s pumps found!" ), fuelTypeStr ) ) );
         return;
     }
 
     int tankUnits;
     const std::optional<tripoint_bub_ms> pTank_ = getNearFilledGasTank( examp, tankUnits, fuelType );
     if( !pTank_ ) {
-        const std::string msg = str_to_illiterate_str(
-                                    string_format( _( "Failure!  No %s tank found!" ), fuelTypeStr ) );
-        ccb::sim::prompts::notify_iexamine_popup( "iexamine::pay_gas_no_tank", msg );
+        ccb::sim::prompts::notify_iexamine_popup(
+            "iexamine::pay_gas_no_tank",
+            str_to_illiterate_str( string_format( _( "Failure!  No %s tank found!" ), fuelTypeStr ) ) );
         return;
     }
     const tripoint_bub_ms pTank = *pTank_;
-
     if( tankUnits == 0 ) {
-        const std::string msg = str_to_illiterate_str(
-                                    string_format( _( "This station is out of %s.  We apologize for the inconvenience." ),
-                                        fuelTypeStr ) );
-        ccb::sim::prompts::notify_iexamine_popup( "iexamine::pay_gas_empty", msg );
+        ccb::sim::prompts::notify_iexamine_popup(
+            "iexamine::pay_gas_empty",
+            str_to_illiterate_str( string_format(
+                                       _( "This station is out of %s.  We apologize for the inconvenience." ),
+                                       fuelTypeStr ) ) );
         return;
     }
 
@@ -412,181 +523,44 @@ void iexamine::pay_gas( Character &you, const tripoint_bub_ms &examp )
         uistate.ags_pay_gas_selected_pump = 0;
     }
 
-    int discount = findBestGasDiscount( you );
-    std::string discountName = getGasDiscountName( discount );
-
-    int pricePerUnit = getGasPricePerLiter( discount );
-
-    struct gas_menu_entry {
-        int retval = 0;
-        bool enabled = true;
-        int hotkey = -1;
-        std::string id;
-        std::string label;
-    };
-    const std::string menu_title = str_to_illiterate_str( _( "Welcome to AutoGas!" ) );
-    std::vector<gas_menu_entry> menu_entries;
-    menu_entries.push_back( {
-        0, false, -1, "info_header", str_to_illiterate_str( _( "What would you like to do?" ) )
-    } );
-    menu_entries.push_back( {
-        buy_gas, true, 'b', "buy_gas",
-        str_to_illiterate_str( string_format( _( "Buy %s." ), fuelTypeStr ) )
-    } );
-    menu_entries.push_back( {
-        refund, true, 'r', "refund", str_to_illiterate_str( _( "Refund cash." ) )
-    } );
-    std::string gaspumpselected = str_to_illiterate_str( string_format( _( "Current %s pump: " ),
-        fuelTypeStr ) + std::to_string( uistate.ags_pay_gas_selected_pump + 1 ) );
-    menu_entries.push_back( { 0, false, -1, "info_pump", gaspumpselected } );
-    menu_entries.push_back( {
-        choose_pump, true, 'p', "choose_pump",
-        str_to_illiterate_str( string_format( _( "Choose a %s pump." ), fuelTypeStr ) )
-    } );
-    menu_entries.push_back( {
-        0, false, -1, "info_discount",
-        str_to_illiterate_str( _( "Your discount: " ) ) + discountName
-    } );
-    menu_entries.push_back( {
-        0, false, -1, "info_price",
-        string_format( str_to_illiterate_str( _( "Your price per %s unit: " ) ), fuelTypeStr ) +
-        format_money( pricePerUnit )
-    } );
-    if( can_hack( you ) ) {
-        menu_entries.push_back( { hack, true, 'h', "hack", _( "Hack console." ) } );
-    }
+    const int discount = findBestGasDiscount( you );
+    const std::string discountName = getGasDiscountName( discount );
+    const int pricePerUnit = getGasPricePerLiter( discount );
 
     std::vector<ccb::sim::prompts::PromptMenuOption> options;
-    options.reserve( menu_entries.size() );
-    for( const gas_menu_entry &entry : menu_entries ) {
-        options.emplace_back( entry.retval, entry.id, entry.label, entry.enabled, entry.hotkey );
+    options.emplace_back( 0, "info_header", str_to_illiterate_str( _( "What would you like to do?" ) ),
+                          false, -1 );
+    options.emplace_back( buy_gas, "buy_gas",
+                          str_to_illiterate_str( string_format( _( "Buy %s." ), fuelTypeStr ) ), true, 'b' );
+    options.emplace_back( refund, "refund", str_to_illiterate_str( _( "Refund cash." ) ), true, 'r' );
+    options.emplace_back( 0, "info_pump",
+                          str_to_illiterate_str( string_format( _( "Current %s pump: " ), fuelTypeStr ) +
+                                  std::to_string( uistate.ags_pay_gas_selected_pump + 1 ) ), false, -1 );
+    options.emplace_back( choose_pump, "choose_pump",
+                          str_to_illiterate_str( string_format( _( "Choose a %s pump." ), fuelTypeStr ) ),
+                          true, 'p' );
+    options.emplace_back( 0, "info_discount",
+                          str_to_illiterate_str( _( "Your discount: " ) ) + discountName, false, -1 );
+    options.emplace_back( 0, "info_price",
+                          string_format( str_to_illiterate_str( _( "Your price per %s unit: " ) ), fuelTypeStr ) +
+                          format_money( pricePerUnit ), false, -1 );
+    if( can_hack( you ) ) {
+        options.emplace_back( hack, "hack", _( "Hack console." ), true, 'h' );
     }
+
     ccb::sim::prompts::PromptMenuConfig menu_cfg;
-    menu_cfg.text = menu_title;
+    menu_cfg.text = str_to_illiterate_str( _( "Welcome to AutoGas!" ) );
     menu_cfg.initial_selected = 1;
-    choice = ccb::sim::prompts::choose_iexamine_menu(
-                 "iexamine::pay_gas", menu_cfg, options );
+    const int choice = ccb::sim::prompts::choose_iexamine_menu(
+                           "iexamine::pay_gas", menu_cfg, options );
 
     if( choose_pump == choice ) {
-        const std::string pump_title = str_to_illiterate_str(
-                                           string_format( _( "Please choose %s pump:" ), fuelTypeStr ) );
-        std::vector<ccb::sim::prompts::PromptMenuOption> pump_options;
-        std::vector<ccb::protocol::world_coord> pumps;
-        pump_options.reserve( pumpCount );
-        pumps.reserve( pumpCount );
-        for( int i = 0; i < pumpCount; i++ ) {
-            pump_options.emplace_back(
-                i, string_format( "pump_%d", i + 1 ),
-                str_to_illiterate_str( _( "Pump " ) ) + std::to_string( i + 1 ),
-                true );
-            const tripoint_bub_ms pump_pos = getGasPumpByNumber( examp, i ).value_or( examp );
-            pumps.push_back( { pump_pos.x(), pump_pos.y(), pump_pos.z() } );
-        }
-        ccb::sim::prompts::PromptMenuConfig pump_cfg;
-        pump_cfg.text = pump_title;
-        pump_cfg.initial_selected = uistate.ags_pay_gas_selected_pump;
-        pump_cfg.points = std::move( pumps );
-        choice = ccb::sim::prompts::choose_iexamine_menu(
-                     "iexamine::pay_gas_pump", pump_cfg, pump_options );
-
-        if( choice < 0 ) {
-            return;
-        }
-
-        uistate.ags_pay_gas_selected_pump = choice;
-
-        turnOnSelectedPump( examp, uistate.ags_pay_gas_selected_pump, fuelType );
-
-        return;
-
-    }
-
-    if( buy_gas == choice ) {
-        int money = you.charges_of( itype_cash_card );
-
-        if( money < pricePerUnit ) {
-            const std::string msg = str_to_illiterate_str(
-                                        _( "Not enough money, please refill your cash card." ) ); //or ride on a solar car, ha ha ha
-            ccb::sim::prompts::notify_iexamine_popup( "iexamine::pay_gas_not_enough_money", msg );
-            return;
-        }
-
-        int maximum_liters = std::min( money / pricePerUnit, tankUnits / 1000 );
-
-        int liters = maximum_liters;
-        const std::string liters_prompt = string_format(
-                                              str_to_illiterate_str( _( "How many liters of %s to buy?  Max: %d L." ) ).c_str(),
-                                              fuelTypeStr, maximum_liters );
-        const std::optional<int> got_liters =
-            ccb::sim::prompts::prompt_iexamine_query_int(
-                "iexamine::pay_gas_liters", liters_prompt, liters, true );
-        if( !got_liters || *got_liters <= 0 ) {
-            return;
-        }
-        liters = clamp( *got_liters, 0, maximum_liters );
-
-        const std::optional<tripoint_bub_ms> pGasPump = getGasPumpByNumber( examp,
-            uistate.ags_pay_gas_selected_pump );
-        if( !pGasPump || !toPumpFuel( pTank, *pGasPump, liters * 1000 ) ) {
-            return;
-        }
-
-        sounds::sound( you.pos_bub(), 6, sounds::sound_t::activity, _( "Glug Glug Glug" ), true, "tool",
-                       "gaspump" );
-
-        int cost = liters * pricePerUnit;
-        money -= cost;
-        you.use_charges( itype_cash_card, cost );
-
-        add_msg( m_info, _( "Your cash cards now hold %s." ), format_money( money ) );
-        you.mod_moves( -to_moves<int>( 5_seconds ) );
-        return;
-    }
-
-    if( hack == choice ) {
+        pay_gas_choose_pump( examp, pumpCount, fuelType, fuelTypeStr );
+    } else if( buy_gas == choice ) {
+        pay_gas_buy_fuel( you, examp, pTank, tankUnits, pricePerUnit, fuelTypeStr );
+    } else if( hack == choice ) {
         try_start_hacking( you, examp );
-    }
-
-    if( refund == choice ) {
-        std::vector<item_location> cash_cards = ccb::domains::character::cache_get_items_with( you,  "is_cash_card",
-            &item::is_cash_card );
-        if( cash_cards.empty() ) {
-            const std::string msg = _( "You do not have a cash card to refund money!" );
-            ccb::sim::prompts::notify_iexamine_popup( "iexamine::pay_gas_no_card", msg );
-            return;
-        }
-
-        const std::optional<tripoint_bub_ms> pGasPump = getGasPumpByNumber( examp,
-            uistate.ags_pay_gas_selected_pump );
-        int amount_fuel = pGasPump ? fromPumpFuel( pTank, *pGasPump ) : -1;
-        if( amount_fuel < 0 ) {
-            const std::string msg = _( "Unable to refund, no fuel in pump." );
-            ccb::sim::prompts::notify_iexamine_popup( "iexamine::pay_gas_no_fuel_refund", msg );
-            return;
-        }
-        sounds::sound( you.pos_bub(), 6, sounds::sound_t::activity, _( "Glug Glug Glug" ), true, "tool",
-                       "gaspump" );
-
-        // getGasPricePerLiter( platinum_discount) min price to avoid exploit
-        int amount_money = amount_fuel * getGasPricePerLiter( 3 ) / 1000.0f;
-        std::sort( cash_cards.begin(), cash_cards.end(), []( item_location & l, const item_location & r ) {
-            return l->ammo_remaining( ) > r->ammo_remaining( );
-        } );
-        for( item_location &cc : cash_cards ) {
-            if( amount_money == 0 ) {
-                break;
-            }
-            const int transfer = std::min( amount_money, ccb::domains::items::remaining_ammo_capacity( *(cc) ) );
-            cc->ammo_set( cc->ammo_default(), transfer + cc->ammo_remaining( ) );
-            amount_money -= transfer;
-        }
-        if( amount_money ) {
-            add_msg( m_info, _( "All cash cards at maximum capacity." ) );
-            // all fuel already removed from pump, so remaining amount_money simply ignored
-        }
-        add_msg( m_info, _( "Your cash cards now hold %s." ),
-                 format_money( you.charges_of( itype_cash_card ) ) );
-        you.mod_moves( -to_moves<int>( 5_seconds ) );
-        return;
+    } else if( refund == choice ) {
+        pay_gas_refund_fuel( you, examp, pTank );
     }
 }

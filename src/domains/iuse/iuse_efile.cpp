@@ -86,7 +86,7 @@
 #include "json.h"
 #include "json_loader.h"
 #include "line.h"
-#include "lua_platform_runtime.h"
+#include "sim/behaviors/behavior_primitives.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
@@ -172,158 +172,128 @@ void ccb::domains::items::ItemExtendedPhotoDef::serialize( JsonOut &jsout ) cons
     jsout.end_object();
 }
 
-std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub_ms & )
+namespace
 {
-    //restrictions
+
+drop_locations pick_efile_devices( Character *p, const item_location &used_edevice,
+                                   const std::string &choice_id, const bool browse_equals,
+                                   const bool auto_include_used, const bool unusable_only )
+{
+    drop_locations out;
+    map &here = get_map();
+    std::vector<item_location> candidates;
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    const auto check_dev = [&]( const item_location & loc ) {
+        if( !loc || !ccb::domains::items::is_estorage( *loc ) ||
+            !loc->is_owned_by( *p, true ) || !p->sees( here, loc.pos_bub( here ) ) ) {
+            return;
+        }
+        if( !auto_include_used && loc == used_edevice ) {
+            return;
+        }
+        if( unusable_only && efile_activity_actor::edevice_has_use( loc.get_item() ) ) {
+            return;
+        }
+        if( browse_equals != ccb::domains::items::is_browsed( *loc ) ) {
+            return;
+        }
+        opts.push_back( { std::to_string( candidates.size() ), loc->tname(), true } );
+        candidates.push_back( loc );
+    };
+    for( const item_location &cand : p->all_items_loc() ) {
+        check_dev( cand );
+    }
+    for( const tripoint_bub_ms &pos : here.points_in_radius( p->pos_bub( here ), pickup_range ) ) {
+        for( item &map_it : here.i_at( pos ) ) {
+            check_dev( item_location( map_cursor( here.get_abs( pos ) ), &map_it ) );
+        }
+    }
+    if( candidates.empty() ) {
+        return out;
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_many(
+            choice_id, _( "Select storage devices:" ), std::move( opts ) ) );
+    if( ans && !ans->cancelled ) {
+        for( const int idx : ans->selected_indices ) {
+            if( idx >= 0 && static_cast<std::size_t>( idx ) < candidates.size() ) {
+                out.emplace_back( candidates[idx], 1 );
+            }
+        }
+    }
+    return out;
+}
+
+drop_locations pick_efile_items( const std::string &choice_id,
+                                 const std::vector<item_location> &sources,
+                                 const efile_action action )
+{
+    drop_locations out;
+    const bool copying = action == efile_action::EF_COPY_FROM_THIS ||
+                         action == efile_action::EF_COPY_ONTO_THIS;
+    std::vector<item_location> candidates;
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    for( item_location dev : sources ) {
+        if( !dev ) {
+            continue;
+        }
+        for( item *ef : ccb::domains::items::efiles( *dev ) ) {
+            if( ef != nullptr && ( !copying || ccb::domains::items::is_ecopiable( *ef ) ) ) {
+                opts.push_back( { std::to_string( candidates.size() ), ef->tname(), true } );
+                candidates.emplace_back( dev, ef );
+            }
+        }
+    }
+    if( candidates.empty() ) {
+        return out;
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_many(
+            choice_id, _( "Select files:" ), std::move( opts ) ) );
+    if( ans && !ans->cancelled ) {
+        for( const int idx : ans->selected_indices ) {
+            if( idx >= 0 && static_cast<std::size_t>( idx ) < candidates.size() ) {
+                out.emplace_back( candidates[idx], 1 );
+            }
+        }
+    }
+    return out;
+}
+
+void read_efile_from_device( Character *p, const item_location &used_edevice,
+                             const bool edevice_selection )
+{
+    item_location edevice = used_edevice;
     if( !p->capabilities().requires_prompts ) {
-        return std::nullopt;
+        debugmsg( "NPC attempted to read e-file; not yet supported" );
+        return;
     }
-    if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
-        return std::nullopt;
+    if( edevice_selection ) {
+        drop_locations edevices = pick_efile_devices(
+                                      p, used_edevice, "iuse::manage_efiles_read_dev", true, false, true );
+        if( edevices.empty() ) {
+            return;
+        }
+        edevice = edevices.front().first;
     }
-    if( p->cant_do_underwater() ) {
-        return std::nullopt;
+    drop_locations efiles = pick_efile_items(
+                                "iuse::manage_efiles_read_file", { edevice }, efile_action::EF_READ );
+    if( !efiles.empty() ) {
+        item_location current_efile = efiles.back().first;
+        p->use( current_efile );
+    } else {
+        add_msg( m_info, _( "This device has no files!" ) );
     }
-    if( p->has_flag( json_flag_CANNOT_USE_COMPUTERS ) ) {
-        p->add_msg_if_player( m_info,
-                              _( "You push some buttons but have no idea how to get it to work." ) );
-        return std::nullopt;
-    }
-    if( p->has_trait( trait_ILLITERATE ) ) {
-        p->add_msg_if_player( m_info, _( "You can't read a computer screen." ) );
-        return std::nullopt;
-    }
-    if( p->has_flag( json_flag_HYPEROPIC ) && !p->worn_with_flag( flag_FIX_FARSIGHT ) &&
-        !p->has_effect( effect_contacts ) && !p->has_effect( effect_transition_contacts ) &&
-        !p->has_flag( json_flag_ENHANCED_VISION ) ) {
-        p->add_msg_if_player( m_info,
-                              _( "You'll need to put on reading glasses before you can see the screen." ) );
-        return std::nullopt;
-    }
+}
 
-    item_location used_edevice( *p, it );
-    auto pick_edevices = [&p, &used_edevice]( const std::string &choice_id, bool browse_equals,
-            bool auto_include_used, bool unusable_only, efile_action /*action*/ ) -> drop_locations {
-        drop_locations out;
-        map &here = get_map();
-        std::vector<item_location> candidates;
-        std::vector<ccb::protocol::ChoiceOption> opts;
-        const auto check_dev = [&]( const item_location &loc ) {
-            if( !loc || !ccb::domains::items::is_estorage( *loc ) ||
-                !loc->is_owned_by( *p, true ) || !p->sees( here, loc.pos_bub( here ) ) ) {
-                return;
-            }
-            if( !auto_include_used && loc == used_edevice ) {
-                return;
-            }
-            if( unusable_only && efile_activity_actor::edevice_has_use( loc.get_item() ) ) {
-                return;
-            }
-            if( browse_equals != ccb::domains::items::is_browsed( *loc ) ) {
-                return;
-            }
-            opts.push_back( { std::to_string( candidates.size() ), loc->tname(), true } );
-            candidates.push_back( loc );
-        };
-        for( const item_location &cand : p->all_items_loc() ) {
-            check_dev( cand );
-        }
-        for( const tripoint_bub_ms &pos : here.points_in_radius( p->pos_bub( here ), pickup_range ) ) {
-            for( item &map_it : here.i_at( pos ) ) {
-                check_dev( item_location( map_cursor( here.get_abs( pos ) ), &map_it ) );
-            }
-        }
-        if( candidates.empty() ) {
-            return out;
-        }
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            ccb::protocol::ChoiceSpec::select_many(
-                choice_id, _( "Select storage devices:" ), std::move( opts ) ) );
-        if( ans && !ans->cancelled ) {
-            for( const int idx : ans->selected_indices ) {
-                if( idx >= 0 && static_cast<std::size_t>( idx ) < candidates.size() ) {
-                    out.emplace_back( candidates[idx], 1 );
-                }
-            }
-        }
-        return out;
-    };
-    auto pick_efiles = [&used_edevice]( const std::string &choice_id,
-            const std::vector<item_location> &sources, efile_action action ) -> drop_locations {
-        drop_locations out;
-        const bool copying = action == efile_action::EF_COPY_FROM_THIS ||
-                             action == efile_action::EF_COPY_ONTO_THIS;
-        std::vector<item_location> candidates;
-        std::vector<ccb::protocol::ChoiceOption> opts;
-        for( item_location dev : sources ) {
-            if( !dev ) {
-                continue;
-            }
-            for( item *ef : ccb::domains::items::efiles( *dev ) ) {
-                if( ef != nullptr && ( !copying || ccb::domains::items::is_ecopiable( *ef ) ) ) {
-                    opts.push_back( { std::to_string( candidates.size() ), ef->tname(), true } );
-                    candidates.emplace_back( dev, ef );
-                }
-            }
-        }
-        ( void )used_edevice;
-        if( candidates.empty() ) {
-            return out;
-        }
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            ccb::protocol::ChoiceSpec::select_many(
-                choice_id, _( "Select files:" ), std::move( opts ) ) );
-        if( ans && !ans->cancelled ) {
-            for( const int idx : ans->selected_indices ) {
-                if( idx >= 0 && static_cast<std::size_t>( idx ) < candidates.size() ) {
-                    out.emplace_back( candidates[idx], 1 );
-                }
-            }
-        }
-        return out;
-    };
+enum efile_menu_choice {
+    efd_invalid, efd_browse, efd_read_this, efd_read_external, efd_move_off_this,
+    efd_move_onto_this, efd_combo_bm, efd_copy_onto_this, efd_copy_from_this,
+    efd_wipe, efd_read_all_map_caches
+};
 
-    auto read_edevice = [&p, &used_edevice, &pick_edevices, &pick_efiles]( bool edevice_selection ) {
-        item_location edevice = used_edevice;
-        if( p->capabilities().requires_prompts ) {
-            if( edevice_selection ) {
-                drop_locations edevices = pick_edevices(
-                    "iuse::manage_efiles_read_dev", true, false, true, efile_action::EF_READ );
-                if( edevices.empty() ) {
-                    return;
-                }
-                edevice = edevices.front().first;
-            }
-            drop_locations efiles = pick_efiles(
-                "iuse::manage_efiles_read_file", { edevice }, efile_action::EF_READ );
-            if( !efiles.empty() ) {
-                item_location current_efile = efiles.back().first;
-                p->use( current_efile );
-            } else {
-                add_msg( m_info, _( "This device has no files!" ) );
-            }
-        } else {
-            debugmsg( "NPC attempted to read e-file; not yet supported" );
-        }
-    };
-
-    auto read_all_map_caches = [&p, &used_edevice]() {
-        if( p->capabilities().requires_prompts ) {
-            const std::vector<item *> efiles_snapshot = ccb::domains::items::efiles( *(used_edevice) );
-            for( item *efile : efiles_snapshot ) {
-                if( efile->typeId() == itype_efile_map && efile->get_var( "map_cache" ) != "read" ) {
-                    p->use( item_location( used_edevice, efile ) );
-                }
-            }
-        } else {
-            debugmsg( "NPC attempted to read e-file; not yet supported" );
-        }
-    };
-
-    enum {
-        efd_invalid, efd_browse, efd_read_this, efd_read_external, efd_move_off_this, efd_move_onto_this, efd_combo_bm, efd_copy_onto_this, efd_copy_from_this, efd_wipe, efd_read_all_map_caches
-    };
-
+int query_efile_operation( const item_location &used_edevice )
+{
     struct efile_menu_opt {
         int retval;
         bool enabled;
@@ -334,8 +304,8 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
         { efd_combo_bm, true, 'a', _( "Browse + move files from all devices" ) },
         { efd_browse, true, 'b', _( "Browse devices" ) },
     };
-    if( ccb::domains::items::is_browsed( *(used_edevice) ) ) {
-        const std::vector<item *> device_efiles = ccb::domains::items::efiles( *(used_edevice) );
+    if( ccb::domains::items::is_browsed( *( used_edevice ) ) ) {
+        const std::vector<const item *> device_efiles = ccb::domains::items::efiles( *( used_edevice ) );
         const bool has_files = !device_efiles.empty();
         menu_opts.push_back( { efd_read_this, has_files, 'r', _( "Read files on this device" ) } );
         menu_opts.push_back( { efd_read_external, true, 'e', _( "Read files on external devices" ) } );
@@ -363,13 +333,48 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
     const ccb::protocol::ChoiceAnswer *const op_ans = ccb::sim::ChoiceSession::query_active(
         ccb::protocol::ChoiceSpec::select_one(
             "iuse::manage_efiles", _( "Select operation:" ), std::move( efile_options ) ) );
-    int choice = -1;
     if( op_ans && !op_ans->cancelled && op_ans->selected_index && *op_ans->selected_index >= 0 &&
         static_cast<std::size_t>( *op_ans->selected_index ) < menu_opts.size() &&
         menu_opts[*op_ans->selected_index].enabled ) {
-        choice = menu_opts[*op_ans->selected_index].retval;
+        return menu_opts[*op_ans->selected_index].retval;
+    }
+    return -1;
+}
+
+} // namespace
+
+std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub_ms & )
+{
+    if( !p->capabilities().requires_prompts || ccb::domains::character::cant_do_mounted( *( p ) ) ||
+        p->cant_do_underwater() ) {
+        return std::nullopt;
+    }
+    if( p->has_flag( json_flag_CANNOT_USE_COMPUTERS ) ) {
+        p->add_msg_if_player( m_info,
+                              _( "You push some buttons but have no idea how to get it to work." ) );
+        return std::nullopt;
+    }
+    ccb::sim::behaviors::AppliancePreflightInput pf;
+    pf.illiterate = p->has_trait( trait_ILLITERATE );
+    pf.farsighted_uncorrected = p->has_flag( json_flag_HYPEROPIC ) &&
+                                !p->worn_with_flag( flag_FIX_FARSIGHT ) &&
+                                !p->has_effect( effect_contacts ) &&
+                                !p->has_effect( effect_transition_contacts ) &&
+                                !p->has_flag( json_flag_ENHANCED_VISION );
+    const ccb::sim::behaviors::ApplianceRejectReason pf_res =
+        ccb::sim::behaviors::evaluate_appliance_preflight( pf );
+    if( pf_res == ccb::sim::behaviors::ApplianceRejectReason::illiterate ) {
+        p->add_msg_if_player( m_info, _( "You can't read a computer screen." ) );
+        return std::nullopt;
+    }
+    if( pf_res == ccb::sim::behaviors::ApplianceRejectReason::vision_impaired ) {
+        p->add_msg_if_player( m_info,
+                              _( "You'll need to put on reading glasses before you can see the screen." ) );
+        return std::nullopt;
     }
 
+    item_location used_edevice( *p, it );
+    const int choice = query_efile_operation( used_edevice );
     efile_action new_action = efile_action::EF_INVALID;
     efile_combo new_combo = efile_combo::COMBO_NONE;
 
@@ -382,17 +387,22 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
             new_action = efile_action::EF_BROWSE;
             break;
         case efd_read_this:
-            read_edevice( false );
+            read_efile_from_device( p, used_edevice, false );
             return std::nullopt;
-            break;
         case efd_read_external:
-            read_edevice( true );
+            read_efile_from_device( p, used_edevice, true );
             return std::nullopt;
-            break;
         case efd_read_all_map_caches:
-            read_all_map_caches();
+            if( p->capabilities().requires_prompts ) {
+                for( item *efile : ccb::domains::items::efiles( *( used_edevice ) ) ) {
+                    if( efile->typeId() == itype_efile_map && efile->get_var( "map_cache" ) != "read" ) {
+                        p->use( item_location( used_edevice, efile ) );
+                    }
+                }
+            } else {
+                debugmsg( "NPC attempted to read e-file; not yet supported" );
+            }
             return std::nullopt;
-            break;
         case efd_move_onto_this:
             new_action = efile_action::EF_MOVE_ONTO_THIS;
             break;
@@ -410,34 +420,31 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
             break;
         default:
             return std::nullopt;
-            break;
     }
-    bool auto_include_used_device = !efile_activity_actor::efile_action_exclude_used( new_action );
-    bool not_browsing = new_action != efile_action::EF_BROWSE;
 
-    //gets nearby storage devices
-    drop_locations processed_devices = pick_edevices(
-        "iuse::manage_efiles_devs", not_browsing, auto_include_used_device, false, new_action );
+    const bool auto_include_used_device = !efile_activity_actor::efile_action_exclude_used( new_action );
+    const bool not_browsing = new_action != efile_action::EF_BROWSE;
+    drop_locations processed_devices = pick_efile_devices(
+                                           p, used_edevice, "iuse::manage_efiles_devs",
+                                           not_browsing, auto_include_used_device, false );
     if( processed_devices.empty() ) {
         return std::nullopt;
     }
 
-    //convert drop_locations to item_location
     std::vector<item_location> processed_edevices_locs;
     for( const drop_location &drop : processed_devices ) {
         for( int i = 0; i < drop.second; i++ ) {
             processed_edevices_locs.emplace_back( drop.first );
         }
     }
-    //build selected files list
+
     std::vector<item_location> selected_efiles;
-    item_location external_transfer_edevice;
     if( not_browsing ) {
         const std::vector<item_location> &file_sources =
             efile_activity_actor::efile_action_is_from( new_action )
             ? std::vector<item_location>{ used_edevice }
             : processed_edevices_locs;
-        drop_locations efiles = pick_efiles( "iuse::manage_efiles_files", file_sources, new_action );
+        drop_locations efiles = pick_efile_items( "iuse::manage_efiles_files", file_sources, new_action );
         if( efiles.empty() ) {
             return std::nullopt;
         }
@@ -446,8 +453,7 @@ std::optional<int> iuse::efiledevice( Character *p, item *it, const tripoint_bub
         }
     } else {
         for( item_location edevice : processed_edevices_locs ) {
-            std::vector<item *> efile_ptrs = ccb::domains::items::efiles( *(edevice) );
-            for( item *efile : efile_ptrs ) {
+            for( item *efile : ccb::domains::items::efiles( *( edevice ) ) ) {
                 selected_efiles.emplace_back( edevice, efile );
             }
         }

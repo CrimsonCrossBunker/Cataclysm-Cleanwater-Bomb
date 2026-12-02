@@ -294,6 +294,99 @@ void iexamine::workbench( Character &you, const tripoint_bub_ms &examp )
     }
 }
 
+namespace
+{
+
+bool can_craft_at_workbench( Character &you )
+{
+    if( you.has_active_mutation( trait_SHELL2 ) || you.has_active_mutation( trait_SHELL3 ) ) {
+        you.add_msg_if_player( m_info, _( "You can't craft while you're in your shell." ) );
+        return false;
+    }
+    if( you.has_effect( effect_incorporeal ) ) {
+        add_msg( m_info, _( "You lack the substance to affect anything." ) );
+        return false;
+    }
+    if( you.has_flag( json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS ) ) {
+        add_msg( m_info, _( "You don't have proper hands to do that." ) );
+        return false;
+    }
+    return true;
+}
+
+void workbench_work_on_craft( Character &you, std::vector<item_location> &crafts )
+{
+    std::vector<std::string> item_names;
+    std::vector<std::string> item_ids;
+    std::vector<item_location> valid_crafts;
+    for( item_location &it : crafts ) {
+        if( it ) {
+            item_names.emplace_back( it.get_item()->tname() );
+            item_ids.emplace_back( it.get_item()->typeId().str() );
+            valid_crafts.push_back( it );
+        }
+    }
+    const int amenu2_ret = ccb::sim::prompts::choose_iexamine_label(
+                               "iexamine::workbench_craft",
+                               _( "Which craft or disassembly to work on?" ),
+                               item_names, item_ids );
+    if( amenu2_ret < 0 || static_cast<size_t>( amenu2_ret ) >= valid_crafts.size() ) {
+        return;
+    }
+    item *selected_craft = valid_crafts[amenu2_ret].get_item();
+    if( !selected_craft ) {
+        return;
+    }
+    if( selected_craft->typeId() == itype_disassembly ) {
+        ccb::domains::character::disassemble( you, valid_crafts[amenu2_ret], true );
+        return;
+    }
+    craft_resolve_overdue_passive( *selected_craft, calendar::turn, valid_crafts[amenu2_ret] );
+    if( !valid_crafts[amenu2_ret] || !valid_crafts[amenu2_ret].get_item() ) {
+        return;
+    }
+    selected_craft = valid_crafts[amenu2_ret].get_item();
+    if( ccb::domains::items::is_awaiting_collection( *( selected_craft ) ) ) {
+        craft_collect_finalized( valid_crafts[amenu2_ret] );
+        return;
+    }
+    const recipe &rec = ccb::domains::items::get_making( *( selected_craft ) );
+    std::optional<std::vector<attention_plan>> chosen;
+    if( rec.has_remaining_attention_steps( ccb::domains::items::get_current_step( *( selected_craft ) ) )
+        && you.capabilities().requires_prompts ) {
+        chosen = show_craft_planning_modal( rec, you,
+                                            ccb::domains::items::get_making_batch_size( *( selected_craft ) ),
+                                            ccb::domains::items::get_current_step( *( selected_craft ) ),
+                                            ccb::domains::items::get_step_plans( *( selected_craft ) ),
+                                            selected_craft );
+        if( !chosen ) {
+            return;
+        }
+    }
+    if( !ccb::domains::character::can_continue_craft( you, *selected_craft ) ) {
+        return;
+    }
+    if( !you.has_recipe( &rec ) ) {
+        you.add_msg_player_or_npc(
+            _( "You don't know the recipe for the %s and can't continue crafting." ),
+            _( "<npcname> doesn't know the recipe for the %s and can't continue crafting." ),
+            rec.result_name() );
+        return;
+    }
+    if( chosen ) {
+        ccb::domains::items::set_step_plans( *( selected_craft ), std::move( *chosen ) );
+        ccb::domains::items::set_crafter_id( *( selected_craft ), you.getID() );
+        craft_apply_resume_replan( valid_crafts[amenu2_ret] );
+    }
+    you.add_msg_player_or_npc(
+        pgettext( "in progress craft", "You start working on the %s." ),
+        pgettext( "in progress craft", "<npcname> starts working on the %s." ),
+        selected_craft->tname() );
+    you.assign_activity( craft_activity_actor( valid_crafts[amenu2_ret], false ) );
+}
+
+} // namespace
+
 void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
                                    const std::optional<vpart_reference> &part )
 {
@@ -313,13 +406,9 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
     } else {
         const furn_t &fo = here.furn( examp ).obj();
         name = fo.name();
-        if( item::type_is_defined( fo.deployed_item ) ) {
-            is_undeployable = true;
-        }
-
+        is_undeployable = item::type_is_defined( fo.deployed_item );
         map_stack items_at_furn = here.i_at( examp );
         items_at_loc = !items_at_furn.empty();
-
         for( item &it : items_at_furn ) {
             if( it.is_craft() ) {
                 crafts.emplace_back( map_cursor( tripoint_bub_ms( examp ) ), &it );
@@ -328,17 +417,10 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
     }
 
     enum option : int {
-        start_craft = 0,
-        repeat_craft,
-        start_long_craft,
-        work_on_craft,
-        get_items,
-        undeploy,
+        start_craft = 0, repeat_craft, start_long_craft, work_on_craft, get_items, undeploy,
         cancel_menu = ccb::sim::prompts::PROMPT_CANCEL
     };
 
-    const std::string menu_title = string_format( pgettext( "furniture", "What to do at the %s?" ),
-        name );
     const bool has_get_items = !part && here.has_items( examp );
     std::vector<ccb::sim::prompts::PromptMenuOption> options;
     options.emplace_back( start_craft, "start_craft", _( "Craft items" ), true, '1' );
@@ -355,138 +437,40 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
                               't' );
     }
     ccb::sim::prompts::PromptMenuConfig menu_cfg;
-    menu_cfg.text = menu_title;
+    menu_cfg.text = string_format( pgettext( "furniture", "What to do at the %s?" ), name );
     const int amenu_ret = ccb::sim::prompts::choose_iexamine_menu(
                               "iexamine::workbench", menu_cfg, options );
     if( amenu_ret < 0 ) {
         return;
     }
 
-    const option choice = static_cast<option>( amenu_ret );
-    bool in_shell = you.has_active_mutation( trait_SHELL2 ) ||
-                    you.has_active_mutation( trait_SHELL3 );
-    bool shapeshift_handless = you.has_flag( json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS );
-    switch( choice ) {
-        case start_craft: {
-            if( in_shell ) {
-                you.add_msg_if_player( m_info, _( "You can't craft while you're in your shell." ) );
-            } else if( you.has_effect( effect_incorporeal ) ) {
-                add_msg( m_info, _( "You lack the substance to affect anything." ) );
-            } else if( shapeshift_handless ) {
-                add_msg( m_info, _( "You don't have proper hands to do that." ) );
-            } else {
-                ccb::domains::character::craft( you,  examp );
+    switch( static_cast<option>( amenu_ret ) ) {
+        case start_craft:
+            if( can_craft_at_workbench( you ) ) {
+                ccb::domains::character::craft( you, examp );
             }
             break;
-        }
-        case repeat_craft: {
-            if( in_shell ) {
-                you.add_msg_if_player( m_info, _( "You can't craft while you're in your shell." ) );
-            } else if( you.has_effect( effect_incorporeal ) ) {
-                add_msg( m_info, _( "You lack the substance to affect anything." ) );
-            } else if( shapeshift_handless ) {
-                add_msg( m_info, _( "You don't have proper hands to do that." ) );
-            } else {
-                ccb::domains::character::recraft( you,  examp );
+        case repeat_craft:
+            if( can_craft_at_workbench( you ) ) {
+                ccb::domains::character::recraft( you, examp );
             }
             break;
-        }
-        case start_long_craft: {
-            if( in_shell ) {
-                you.add_msg_if_player( m_info, _( "You can't craft while you're in your shell." ) );
-            } else if( you.has_effect( effect_incorporeal ) ) {
-                add_msg( m_info, _( "You lack the substance to affect anything." ) );
-            } else if( shapeshift_handless ) {
-                add_msg( m_info, _( "You don't have proper hands to do that." ) );
-            } else {
-                ccb::domains::character::long_craft( you,  examp );
+        case start_long_craft:
+            if( can_craft_at_workbench( you ) ) {
+                ccb::domains::character::long_craft( you, examp );
             }
             break;
-        }
-        case work_on_craft: {
-            std::vector<std::string> item_names;
-            std::vector<std::string> item_ids;
-            std::vector<item_location> valid_crafts;
-            for( item_location &it : crafts ) {
-                if( it ) {
-                    item_names.emplace_back( it.get_item()->tname() );
-                    item_ids.emplace_back( it.get_item()->typeId().str() );
-                    valid_crafts.push_back( it );
-                }
-            }
-            const std::string craft_title = _( "Which craft or disassembly to work on?" );
-            const int amenu2_ret = ccb::sim::prompts::choose_iexamine_label(
-                                       "iexamine::workbench_craft", craft_title, item_names, item_ids );
-
-            if( amenu2_ret < 0 || static_cast<size_t>( amenu2_ret ) >= valid_crafts.size() ) {
-                break;
-            }
-
-            item *selected_craft = valid_crafts[amenu2_ret].get_item();
-
-            if( !selected_craft ) {
-                break;
-            }
-
-            if( selected_craft->typeId() == itype_disassembly ) {
-                ccb::domains::character::disassemble( you,  valid_crafts[amenu2_ret], true );
-            } else {
-                craft_resolve_overdue_passive( *selected_craft, calendar::turn, valid_crafts[amenu2_ret] );
-                if( !valid_crafts[amenu2_ret] || !valid_crafts[amenu2_ret].get_item() ) {
-                    break;
-                }
-                selected_craft = valid_crafts[amenu2_ret].get_item();
-                if( ccb::domains::items::is_awaiting_collection( *(selected_craft) ) ) {
-                    craft_collect_finalized( valid_crafts[amenu2_ret] );
-                    break;
-                }
-                const recipe &rec = ccb::domains::items::get_making( *(selected_craft) );
-                std::optional<std::vector<attention_plan>> chosen;
-                if( rec.has_remaining_attention_steps( ccb::domains::items::get_current_step( *(selected_craft) ) )
-                    && you.capabilities().requires_prompts ) {
-                    chosen = show_craft_planning_modal( rec, you,
-                                                        ccb::domains::items::get_making_batch_size( *(selected_craft) ),
-                                                        ccb::domains::items::get_current_step( *(selected_craft) ),
-                                                        ccb::domains::items::get_step_plans( *(selected_craft) ),
-                                                        selected_craft );
-                    if( !chosen ) {
-                        break;
-                    }
-                }
-                if( !ccb::domains::character::can_continue_craft( you,  *selected_craft ) ) {
-                    break;
-                }
-                if( !you.has_recipe( &rec ) ) {
-                    you.add_msg_player_or_npc(
-                        _( "You don't know the recipe for the %s and can't continue crafting." ),
-                        _( "<npcname> doesn't know the recipe for the %s and can't continue crafting." ),
-                        rec.result_name() );
-                    break;
-                }
-                if( chosen ) {
-                    ccb::domains::items::set_step_plans( *(selected_craft),  std::move( *chosen ) );
-                    ccb::domains::items::set_crafter_id( *(selected_craft),  you.getID() );
-                    craft_apply_resume_replan( valid_crafts[amenu2_ret] );
-                }
-                you.add_msg_player_or_npc(
-                    pgettext( "in progress craft", "You start working on the %s." ),
-                    pgettext( "in progress craft", "<npcname> starts working on the %s." ),
-                    selected_craft->tname() );
-                you.assign_activity( craft_activity_actor( valid_crafts[amenu2_ret], false ) );
-            }
+        case work_on_craft:
+            workbench_work_on_craft( you, crafts );
             break;
-        }
-        case get_items: {
+        case get_items:
             g->pickup( examp );
             break;
-        }
-        case undeploy: {
+        case undeploy:
             deployed_furniture( you, examp );
             break;
-        }
-        case cancel_menu: {
+        case cancel_menu:
             break;
-        }
     }
 }
 

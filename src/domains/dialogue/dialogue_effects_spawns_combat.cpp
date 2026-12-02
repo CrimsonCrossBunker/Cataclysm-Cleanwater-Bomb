@@ -333,193 +333,226 @@ talk_effect_fun_t::func f_deal_damage( const JsonObject &jo, std::string_view me
     };
 }
 
+namespace
+{
+
+struct spawn_monster_spec {
+    bool group = false;
+    bool single_target = false;
+    str_or_var monster_id;
+    dbl_or_var dov_target_range;
+    dbl_or_var dov_hallucination_count;
+    dbl_or_var dov_real_count;
+    dbl_or_var dov_min_radius;
+    dbl_or_var dov_max_radius;
+    bool summoner_is_alpha = false;
+    bool summoner_is_beta = false;
+    std::unordered_map<std::string, diag_value_or_var> set_mon_var;
+    bool outdoor_only = false;
+    bool indoor_only = false;
+    bool open_air_allowed = false;
+    bool temporary_drop_items = false;
+    bool friendly = false;
+    duration_or_var dov_lifespan;
+    std::optional<var_info> target_var;
+    translation spawn_message;
+    translation spawn_message_plural;
+    std::vector<effect_on_condition_id> true_eocs;
+    std::vector<effect_on_condition_id> false_eocs;
+    bool is_npc = false;
+};
+
+bool resolve_spawn_monster_targets( const spawn_monster_spec &spec, dialogue &d,
+                                    mtype_id &target_mtype, std::vector<mtype_id> &target_mtypes,
+                                    mongroup_id &target_mongroup, bool &use_target_monster )
+{
+    use_target_monster = spec.single_target;
+    const std::string eval_id = spec.monster_id.evaluate( d );
+    if( spec.group ) {
+        if( eval_id.empty() ) {
+            debugmsg( "Cannot use group without a valid monstergroup.  %s", d.get_callstack() );
+        }
+        if( spec.single_target ) {
+            target_mtype = MonsterGroupManager::GetRandomMonsterFromGroup( mongroup_id( eval_id ) );
+        } else {
+            target_mongroup = mongroup_id( eval_id );
+        }
+        return true;
+    }
+    if( eval_id.empty() ) {
+        const int target_range = spec.dov_target_range.evaluate( d );
+        const auto is_hostile_target = [target_range]( const Creature & critter ) -> bool {
+            const bool not_self = get_player_character().pos_bub() != critter.pos_bub();
+            const bool in_range = std::round( rl_dist_exact( get_player_character().pos_bub(),
+                                              critter.pos_bub() ) ) <= target_range;
+            return not_self && in_range &&
+                   get_player_character().attitude_to( critter ) == Creature::Attitude::HOSTILE;
+        };
+        std::vector<Creature *> candidates;
+        if( spec.single_target ) {
+            if( Creature *copy = g->get_creature_if( is_hostile_target ) ) {
+                candidates.push_back( copy );
+            }
+        } else {
+            candidates = g->get_creatures_if( is_hostile_target );
+        }
+        for( Creature *copy : candidates ) {
+            if( const monster *mon = copy->as_monster() ) {
+                target_mtypes.push_back( mon->type->id );
+            }
+        }
+        if( target_mtypes.empty() ) {
+            return false;
+        }
+        if( target_mtypes.size() == 1 ) {
+            target_mtype = target_mtypes.front();
+            use_target_monster = true;
+        }
+        return true;
+    }
+    if( spec.single_target ) {
+        debugmsg( "single_target doesn't need to be defined for a singlular monster_id.  %s",
+                  d.get_callstack() );
+    }
+    target_mtype = mtype_id( eval_id );
+    use_target_monster = true;
+    return true;
+}
+
+void execute_spawn_monster_effect( const spawn_monster_spec &spec, const map &here, dialogue &d )
+{
+    mtype_id target_mtype;
+    std::vector<mtype_id> target_mtypes;
+    mongroup_id target_mongroup;
+    bool use_target_monster = false;
+    if( !resolve_spawn_monster_targets( spec, d, target_mtype, target_mtypes, target_mongroup,
+                                        use_target_monster ) ) {
+        run_eoc_vector( spec.false_eocs, d );
+        return;
+    }
+
+    const int min_radius = spec.dov_min_radius.evaluate( d );
+    const int max_radius = spec.dov_max_radius.evaluate( d );
+    const int real_count = spec.dov_real_count.evaluate( d );
+    const int hallucination_count = spec.dov_hallucination_count.evaluate( d );
+    tripoint_bub_ms target_pos = d.actor( spec.is_npc )->pos_bub( here );
+    if( spec.target_var.has_value() ) {
+        target_pos = here.get_bub( read_var_value( *spec.target_var, d ).tripoint() );
+    }
+    const auto pick_mtype = [&]() {
+        if( !use_target_monster ) {
+            target_mtype = spec.group ? MonsterGroupManager::GetRandomMonsterFromGroup( target_mongroup )
+                           : target_mtypes[rng( 0, target_mtypes.size() - 1 )];
+        }
+    };
+
+    int visible_spawns = 0;
+    int spawns = 0;
+    for( int i = 0; i < hallucination_count; i++ ) {
+        tripoint_bub_ms spawn_point;
+        pick_mtype();
+        if( g->find_nearby_spawn_point( target_pos, target_mtype, min_radius, max_radius, spawn_point,
+                                        spec.outdoor_only, spec.indoor_only, spec.open_air_allowed ) ) {
+            std::optional<time_duration> lifespan = spec.dov_lifespan.evaluate( d );
+            if( lifespan.value() == 0_seconds ) {
+                lifespan.reset();
+            }
+            if( g->spawn_hallucination( spawn_point, target_mtype, lifespan ) ) {
+                if( Creature *critter = get_creature_tracker().creature_at( spawn_point ) ) {
+                    if( spec.friendly ) {
+                        critter->as_monster()->friendly = -1;
+                    }
+                    spawns++;
+                    if( get_avatar().sees( here, *critter ) ) {
+                        visible_spawns++;
+                    }
+                }
+            }
+        }
+    }
+    for( int i = 0; i < real_count; i++ ) {
+        tripoint_bub_ms spawn_point;
+        pick_mtype();
+        if( g->find_nearby_spawn_point( target_pos, target_mtype, min_radius, max_radius, spawn_point,
+                                        spec.outdoor_only, spec.indoor_only, spec.open_air_allowed ) ) {
+            monster *spawned = g->place_critter_at( target_mtype, spawn_point );
+            if( spawned ) {
+                if( spec.friendly ) {
+                    spawned->friendly = -1;
+                }
+                if( spec.summoner_is_alpha && d.actor( false )->get_creature() != nullptr ) {
+                    spawned->set_summoner( d.actor( false )->get_creature() );
+                }
+                if( spec.summoner_is_beta && d.actor( true )->get_creature() != nullptr ) {
+                    spawned->set_summoner( d.actor( true )->get_creature() );
+                }
+                for( const auto &val : spec.set_mon_var ) {
+                    spawned->set_value( val.first, val.second.evaluate( d ) );
+                }
+                spawns++;
+                if( get_avatar().sees( here, *spawned ) ) {
+                    visible_spawns++;
+                }
+                const time_duration lifespan = spec.dov_lifespan.evaluate( d );
+                if( lifespan > 0_seconds ) {
+                    spawned->set_summon_time( lifespan );
+                    spawned->no_extra_death_drops = !spec.temporary_drop_items;
+                    spawned->no_corpse_quiet = !spec.temporary_drop_items;
+                }
+            }
+        }
+    }
+    if( visible_spawns > 1 && !spec.spawn_message_plural.empty() ) {
+        get_avatar().add_msg_if_player( m_bad, spec.spawn_message_plural );
+    } else if( visible_spawns > 0 && !spec.spawn_message.empty() ) {
+        get_avatar().add_msg_if_player( m_bad, spec.spawn_message );
+    }
+    run_eoc_vector( spawns > 0 ? spec.true_eocs : spec.false_eocs, d );
+}
+
+} // namespace
+
 talk_effect_fun_t::func f_spawn_monster( const JsonObject &jo, std::string_view member,
         std::string_view src, bool is_npc )
 {
     const map &here = get_map();
-
-    bool group = jo.get_bool( "group", false );
-    bool single_target = jo.get_bool( "single_target", false );
-    str_or_var monster_id = get_str_or_var( jo.get_member( member ), member );
-    dbl_or_var dov_target_range = get_dbl_or_var( jo, "target_range", false, 0 );
-    dbl_or_var dov_hallucination_count = get_dbl_or_var( jo, "hallucination_count", false, 0 );
-    dbl_or_var dov_real_count = get_dbl_or_var( jo, "real_count", false, 0 );
-    dbl_or_var dov_min_radius = get_dbl_or_var( jo, "min_radius", false, 1 );
-    dbl_or_var dov_max_radius = get_dbl_or_var( jo, "max_radius", false, 10 );
-    bool summoner_is_alpha = jo.get_bool( "summoner_is_alpha", false );
-    bool summoner_is_beta = jo.get_bool( "summoner_is_beta", false );
-    std::unordered_map < std::string, diag_value_or_var > set_mon_var;
+    spawn_monster_spec spec;
+    spec.group = jo.get_bool( "group", false );
+    spec.single_target = jo.get_bool( "single_target", false );
+    spec.monster_id = get_str_or_var( jo.get_member( member ), member );
+    spec.dov_target_range = get_dbl_or_var( jo, "target_range", false, 0 );
+    spec.dov_hallucination_count = get_dbl_or_var( jo, "hallucination_count", false, 0 );
+    spec.dov_real_count = get_dbl_or_var( jo, "real_count", false, 0 );
+    spec.dov_min_radius = get_dbl_or_var( jo, "min_radius", false, 1 );
+    spec.dov_max_radius = get_dbl_or_var( jo, "max_radius", false, 10 );
+    spec.summoner_is_alpha = jo.get_bool( "summoner_is_alpha", false );
+    spec.summoner_is_beta = jo.get_bool( "summoner_is_beta", false );
     if( jo.has_object( "mon_variables" ) ) {
         const JsonObject &variables = jo.get_object( "mon_variables" );
         for( const JsonMember &jv : variables ) {
             diag_value_or_var vov;
             mandatory( variables, false, jv.name(), vov );
-            set_mon_var[jv.name()] = vov;
+            spec.set_mon_var[jv.name()] = vov;
         }
     }
-
-    const bool outdoor_only = jo.get_bool( "outdoor_only", false );
-    const bool indoor_only = jo.get_bool( "indoor_only", false );
-    if( indoor_only && outdoor_only ) {
+    spec.outdoor_only = jo.get_bool( "outdoor_only", false );
+    spec.indoor_only = jo.get_bool( "indoor_only", false );
+    if( spec.indoor_only && spec.outdoor_only ) {
         jo.throw_error( "Cannot be outdoor_only and indoor_only at the same time." );
     }
-    const bool open_air_allowed = jo.get_bool( "open_air_allowed", false );
-    const bool temporary_drop_items = jo.get_bool( "temporary_drop_items", false );
-    const bool friendly = jo.get_bool( "friendly", false );
+    spec.open_air_allowed = jo.get_bool( "open_air_allowed", false );
+    spec.temporary_drop_items = jo.get_bool( "temporary_drop_items", false );
+    spec.friendly = jo.get_bool( "friendly", false );
+    spec.dov_lifespan = get_duration_or_var( jo, "lifespan", false, 0_seconds );
+    optional( jo, false, "target_var", spec.target_var );
+    jo.read( "spawn_message", spec.spawn_message );
+    jo.read( "spawn_message_plural", spec.spawn_message_plural );
+    spec.true_eocs = load_eoc_vector( jo, "true_eocs", src );
+    spec.false_eocs = load_eoc_vector( jo, "false_eocs", src );
+    spec.is_npc = is_npc;
 
-    duration_or_var dov_lifespan = get_duration_or_var( jo, "lifespan", false, 0_seconds );
-    std::optional < var_info > target_var;
-    optional( jo, false, "target_var", target_var );
-
-    translation spawn_message;
-    jo.read( "spawn_message", spawn_message );
-    translation spawn_message_plural;
-    jo.read( "spawn_message_plural", spawn_message_plural );
-    std::vector < effect_on_condition_id > true_eocs = load_eoc_vector( jo, "true_eocs", src );
-    std::vector < effect_on_condition_id > false_eocs = load_eoc_vector( jo, "false_eocs", src );
-    return [monster_id, dov_target_range, dov_hallucination_count, dov_real_count, dov_min_radius,
-            dov_max_radius, outdoor_only, indoor_only, group, single_target, dov_lifespan, target_var,
-            spawn_message, spawn_message_plural, true_eocs, false_eocs, open_air_allowed, temporary_drop_items,
-    friendly, summoner_is_alpha, summoner_is_beta, set_mon_var, is_npc, &here]( dialogue & d ) {
-        mtype_id target_mtype;
-        std::vector < mtype_id > target_mtypes;
-        mongroup_id target_mongroup;
-        bool use_target_monster = single_target;
-
-        if( group ) {
-            if( monster_id.evaluate( d ).empty() ) {
-                debugmsg( "Cannot use group without a valid monstergroup.  %s", d.get_callstack() );
-            }
-            if( single_target ) {
-                target_mtype = MonsterGroupManager::GetRandomMonsterFromGroup( mongroup_id(
-                                   monster_id.evaluate( d ) ) );
-            } else {
-                target_mongroup = mongroup_id( monster_id.evaluate( d ) );
-            }
-        } else if( monster_id.evaluate( d ).empty() ) {
-            int target_range = dov_target_range.evaluate( d );
-            std::vector<Creature *> candidates;
-            const auto is_hostile_target = [target_range]( const Creature & critter ) -> bool {
-                bool not_self = get_player_character().pos_bub() != critter.pos_bub();
-                bool in_range = std::round( rl_dist_exact( get_player_character().pos_bub(),
-                                            critter.pos_bub() ) ) <= target_range;
-                bool valid_target = get_player_character().attitude_to( critter ) == Creature::Attitude::HOSTILE;
-                return not_self && in_range && valid_target;
-            };
-            if( single_target ) {
-                // Find a hostile creature in range to be used to create a hallucination or a copy of
-                if( Creature *copy = g->get_creature_if( is_hostile_target ) ) {
-                    candidates.push_back( copy );
-                }
-            } else {
-                // Find all hostile creatures in range to be used to create hallucinations or copies of
-                candidates = g->get_creatures_if( is_hostile_target );
-            }
-            for( Creature *copy : candidates ) {
-                if( const monster *mon = copy->as_monster() ) {
-                    target_mtypes.push_back( mon->type->id );
-                }
-            }
-            if( target_mtypes.empty() ) {
-                run_eoc_vector( false_eocs, d );
-                return;
-            } else if( target_mtypes.size() == 1 ) {
-                target_mtype = target_mtypes.front();
-                use_target_monster = true;
-            }
-        } else {
-            if( single_target ) {
-                debugmsg( "single_target doesn't need to be defined for a singlular monster_id.  %s",
-                          d.get_callstack() );
-            }
-            target_mtype = mtype_id( monster_id.evaluate( d ) );
-            use_target_monster = true;
-        }
-        int min_radius = dov_min_radius.evaluate( d );
-        int max_radius = dov_max_radius.evaluate( d );
-        int real_count = dov_real_count.evaluate( d );
-        int hallucination_count = dov_hallucination_count.evaluate( d );
-        std::optional < time_duration > lifespan;
-        tripoint_bub_ms target_pos = d.actor( is_npc )->pos_bub( here );
-        if( target_var.has_value() ) {
-            target_pos = here.get_bub( read_var_value( *target_var, d ).tripoint() );
-        }
-        int visible_spawns = 0;
-        int spawns = 0;
-        for( int i = 0; i < hallucination_count; i++ ) {
-            tripoint_bub_ms spawn_point;
-            if( !use_target_monster ) {
-                target_mtype = group ? MonsterGroupManager::GetRandomMonsterFromGroup( target_mongroup )
-                               : target_mtypes[ rng( 0, target_mtypes.size() - 1 ) ];
-            }
-            if( g->find_nearby_spawn_point( target_pos, target_mtype, min_radius,
-                                            max_radius, spawn_point, outdoor_only, indoor_only, open_air_allowed ) ) {
-                lifespan = dov_lifespan.evaluate( d );
-                if( lifespan.value() == 0_seconds ) {
-                    lifespan.reset();
-                }
-                if( g->spawn_hallucination( spawn_point, target_mtype, lifespan ) ) {
-                    Creature *critter = get_creature_tracker().creature_at( spawn_point );
-                    if( critter ) {
-                        if( friendly ) {
-                            critter->as_monster()->friendly = -1;
-                        }
-                        spawns++;
-                        if( get_avatar().sees( here, *critter ) ) {
-                            visible_spawns++;
-                        }
-                    }
-                }
-            }
-        }
-        for( int i = 0; i < real_count; i++ ) {
-            tripoint_bub_ms spawn_point;
-            if( !use_target_monster ) {
-                target_mtype = group ? MonsterGroupManager::GetRandomMonsterFromGroup( target_mongroup )
-                               : target_mtypes[ rng( 0, target_mtypes.size() - 1 ) ];
-            }
-            if( g->find_nearby_spawn_point( target_pos, target_mtype, min_radius,
-                                            max_radius, spawn_point, outdoor_only, indoor_only, open_air_allowed ) ) {
-                monster *spawned = g->place_critter_at( target_mtype, spawn_point );
-                if( spawned ) {
-                    if( friendly ) {
-                        spawned->friendly = -1;
-                    }
-                    if( summoner_is_alpha && d.actor( false )->get_creature() != nullptr ) {
-                        spawned->set_summoner( d.actor( false )->get_creature() );
-                    }
-                    if( summoner_is_beta && d.actor( true )->get_creature() != nullptr ) {
-                        spawned->set_summoner( d.actor( true )->get_creature() );
-                    }
-                    if( !set_mon_var.empty() ) {
-                        for( const auto &val : set_mon_var ) {
-                            spawned->set_value( val.first, val.second.evaluate( d ) );
-                        }
-                    }
-                    spawns++;
-                    if( get_avatar().sees( here, *spawned ) ) {
-                        visible_spawns++;
-                    }
-                    lifespan = dov_lifespan.evaluate( d );
-                    if( lifespan.value() > 0_seconds ) {
-                        spawned->set_summon_time( lifespan.value() );
-                        // Temporary monsters shouldn't drop items unless told to
-                        spawned->no_extra_death_drops = !temporary_drop_items;
-                        spawned->no_corpse_quiet = !temporary_drop_items;
-                    }
-                }
-            }
-        }
-        if( visible_spawns > 1 && !spawn_message_plural.empty() ) {
-            get_avatar().add_msg_if_player( m_bad, spawn_message_plural );
-        } else if( visible_spawns > 0 && !spawn_message.empty() ) {
-            get_avatar().add_msg_if_player( m_bad, spawn_message );
-        }
-        if( spawns > 0 ) {
-            run_eoc_vector( true_eocs, d );
-        } else {
-            run_eoc_vector( false_eocs, d );
-        }
+    return [spec = std::move( spec ), &here]( dialogue & d ) {
+        execute_spawn_monster_effect( spec, here, d );
     };
 }
 

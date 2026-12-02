@@ -85,7 +85,7 @@
 #include "json.h"
 #include "json_loader.h"
 #include "line.h"
-#include "lua_platform_runtime.h"
+#include "sim/behaviors/behavior_primitives.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
@@ -226,12 +226,18 @@ std::optional<int> iuse::eyedrops( Character *p, item *it, const tripoint_bub_ms
     if( p->cant_do_underwater() ) {
         return std::nullopt;
     }
-    if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
+    ccb::sim::behaviors::ConsumableUseInput in;
+    in.blocked_underwater = false;
+    in.has_sufficient_charges = ccb::domains::items::ammo_sufficient( *( it ), p );
+    in.move_cost = to_moves<int>( 10_seconds );
+    const ccb::sim::behaviors::ConsumableUsePlan plan =
+        ccb::sim::behaviors::evaluate_consumable_plan( in );
+    if( !plan.allowed ) {
         p->add_msg_if_player( _( "You're out of %s." ), it->tname() );
         return std::nullopt;
     }
     p->add_msg_if_player( _( "You use your %s." ), it->tname() );
-    p->mod_moves( -to_moves<int>( 10_seconds ) );
+    p->mod_moves( -plan.move_cost );
     if( p->has_effect( effect_boomered ) ) {
         p->remove_effect( effect_boomered );
         p->add_msg_if_player( m_good, _( "You wash the slime from your eyes." ) );
@@ -255,7 +261,12 @@ std::optional<int> iuse::fungicide( Character *p, item *, const tripoint_bub_ms 
     const bool has_fungus = p->has_effect( effect_fungus );
     const bool has_spores = p->has_effect( effect_spores );
 
-    if( !p->capabilities().requires_prompts && !has_fungus && !has_spores ) {
+    ccb::sim::behaviors::ConsumableUseInput in;
+    in.blocked_underwater = false;
+    in.target_has_primary_condition = has_fungus || has_spores;
+    in.require_condition_when_non_interactive = true;
+    in.is_interactive_actor = p->capabilities().requires_prompts;
+    if( !ccb::sim::behaviors::evaluate_consumable_plan( in ).allowed ) {
         return std::nullopt;
     }
 

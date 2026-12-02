@@ -1,5 +1,6 @@
 #include "domains/creatures/mon_internal.h"
 
+#include "sim/behaviors/behavior_primitives.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_mutations_ops.h"
@@ -161,6 +162,124 @@ bool mattack::fungus_fortify( monster *z )
     return true;
 }
 
+namespace
+{
+
+void riotbot_attempt_arrest( monster *z, Character *foe, map &here, const tripoint_bub_ms &z_pos )
+{
+    sounds::sound( z_pos, 15, sounds::sound_t::electronic_speech,
+                   _( "Please stay in place, citizen, do not make any movements!" ), false, "speech",
+                   z->type->id.str() );
+    if( !z->is_adjacent( foe, false ) ) {
+        return;
+    }
+    if( !one_in( 10 ) ) {
+        foe->add_msg_player_or_npc( _( "The robot carefully scans you." ),
+                                    _( "The robot carefully scans <npcname>." ) );
+        return;
+    }
+
+    enum { ur_arrest, ur_resist, ur_trick };
+    ccb::sim::prompts::PromptMenuConfig cfg;
+    cfg.allow_cancel = false;
+    cfg.text = _( "The robot orders you to present your hands and be cuffed." );
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts = {
+        { ur_arrest, "arrest", _( "Allow yourself to be arrested." ), true, 'a' },
+        { ur_resist, "resist", _( "Resist arrest!" ), true, 'r' }
+    };
+    if( foe->get_int() > 12 || ( foe->get_int() > 10 && !one_in( foe->get_int() - 8 ) ) ) {
+        menu_opts.push_back( { ur_trick, "trick", _( "Feign death." ), true, 't' } );
+    }
+
+    const int choice = ccb::sim::prompts::choose_gameplay_menu(
+                           "mattack::robot_arrest", cfg, menu_opts );
+    if( choice == ur_arrest ) {
+        z->anger = 0;
+        item handcuffs( itype_e_handcuffs, calendar::turn_zero );
+        handcuffs.charges = handcuffs.type->maximum_charges();
+        handcuffs.active = true;
+        const tripoint_bub_ms foe_pos = foe->pos_bub( here );
+        handcuffs.set_var( "HANDCUFFS_X", foe_pos.x() );
+        handcuffs.set_var( "HANDCUFFS_Y", foe_pos.y() );
+
+        const bool is_uncanny = ccb::domains::character::has_active_bionic( *( foe ), bio_uncanny_dodge ) &&
+                                foe->get_power_level() > bio_uncanny_dodge.obj().power_trigger &&
+                                !one_in( 3 );
+        const bool is_dex = foe->get_dex() > 13 && !one_in( foe->get_dex() - 11 );
+        if( is_uncanny || is_dex ) {
+            if( is_uncanny ) {
+                ccb::domains::character::mod_power_level( *( foe ), -bio_uncanny_dodge->power_trigger );
+            }
+            add_msg( m_good,
+                     _( "You deftly slip out of the handcuffs just as the robot closes them.  The robot didn't seem to notice!" ) );
+            foe->i_add( handcuffs );
+        } else {
+            foe->wield( foe->i_add( handcuffs ) );
+            item_location wielded = foe->get_wielded_item();
+            if( wielded && wielded->type == handcuffs.type ) {
+                wielded->set_flag( flag_NO_UNWIELD );
+            }
+            foe->mod_moves( -to_moves<int>( 3_seconds ) );
+            add_msg( m_bad, _( "The robot puts handcuffs on you." ) );
+        }
+
+        sounds::sound( z_pos, 5, sounds::sound_t::electronic_speech,
+                       _( "You are under arrest, citizen.  You have the right to remain silent.  If you do not remain silent, anything you say may be used against you in a court of law." ),
+                       false, "speech", z->type->id.str() );
+        sounds::sound( z_pos, 5, sounds::sound_t::electronic_speech,
+                       _( "You have the right to an attorney.  If you cannot afford an attorney, one will be provided at no cost to you.  You may have your attorney present during any questioning." ) );
+        sounds::sound( z_pos, 5, sounds::sound_t::electronic_speech,
+                       _( "If you do not understand these rights, an officer will explain them in greater detail when taking you into custody." ) );
+        sounds::sound( z_pos, 5, sounds::sound_t::electronic_speech,
+                       _( "Do not attempt to flee or to remove the handcuffs, citizen.  That can be dangerous to your health." ) );
+        z->mod_moves( -to_moves<int>( 3_seconds ) );
+        return;
+    }
+
+    bool bad_trick = false;
+    if( choice == ur_trick ) {
+        if( !one_in( foe->get_int() - 10 ) ) {
+            add_msg( m_good,
+                     _( "You fall to the ground and feign a sudden convulsive attack.  Though you're obviously still alive, the robot cannot tell the difference between your 'attack' and a potentially fatal medical condition.  It backs off, signaling for medical help." ) );
+            z->mod_moves( -to_moves<int>( 3_seconds ) );
+            z->anger = -rng( 0, 50 );
+            return;
+        }
+        add_msg( m_bad, _( "Your awkward movements do not fool the robot." ) );
+        foe->mod_moves( -to_moves<int>( 1_seconds ) );
+        bad_trick = true;
+    }
+
+    if( choice == ur_resist || bad_trick ) {
+        add_msg( m_bad, _( "The robot sprays tear gas!" ) );
+        z->mod_moves( -to_moves<int>( 2_seconds ) );
+        for( const tripoint_bub_ms &dest : here.points_in_radius( z_pos, 2 ) ) {
+            if( here.passable( dest ) && here.clear_path( z_pos, dest, 3, 1, 100 ) ) {
+                here.add_field( dest, fd_tear_gas, rng( 1, 3 ) );
+            }
+        }
+    }
+}
+
+void riotbot_fire_flash( monster *z, map &here, const tripoint_bub_ms &z_pos,
+                         const tripoint_bub_ms &target_pos, const int delta )
+{
+    z->mod_moves( -to_moves<int>( 1_seconds ) * 0.5 );
+    const tripoint_bub_ms dest( target_pos.x() + rng( 0, delta ) - rng( 0, delta ),
+                                target_pos.y() + rng( 0, delta ) - rng( 0, delta ),
+                                target_pos.z() );
+    sounds::sound( z_pos, 3, sounds::sound_t::combat, _( "fzzzzzt" ), false, "misc", "flash" );
+    std::vector<tripoint_bub_ms> traj = line_to( z_pos, dest, 0, 0 );
+    for( tripoint_bub_ms &elem : traj ) {
+        if( !ccb::domains::maps::is_transparent( here, elem ) ) {
+            break;
+        }
+        here.add_field( elem, fd_dazzling, 1 );
+    }
+}
+
+} // namespace
+
 bool mattack::riotbot( monster *z )
 {
     map &here = get_map();
@@ -176,197 +295,57 @@ bool mattack::riotbot( monster *z )
 
     if( calendar::once_every( 1_minutes ) ) {
         for( const tripoint_bub_ms &dest : here.points_in_radius( z_pos, 4 ) ) {
-            if( here.passable( dest ) &&
-                here.clear_path( z_pos, dest, 3, 1, 100 ) ) {
+            if( here.passable( dest ) && here.clear_path( z_pos, dest, 3, 1, 100 ) ) {
                 here.add_field( dest, fd_relax_gas, rng( 1, 3 ) );
             }
         }
     }
 
-    // Already arrested?
-    // And yes, if the player has no hands, we are not going to arrest them.
+    ccb::sim::behaviors::RiotbotActionInput plan_in;
+    plan_in.has_target = true;
+    plan_in.target_is_character = foe != nullptr;
     if( foe != nullptr ) {
         item_location foe_weapon = foe->get_wielded_item();
+        plan_in.target_restrained_or_armless =
+            foe_weapon && ( foe_weapon->typeId() == itype_e_handcuffs ||
+                            !ccb::domains::character::has_two_arms_lifting( *( foe ) ) );
+        plan_in.target_interactive_unarmed =
+            foe->capabilities().requires_prompts && !foe->is_armed();
+    }
+    plan_in.anger = z->anger;
+    plan_in.agro = z->type->agro;
+    plan_in.dist = rl_dist( z_pos, target_pos );
+    plan_in.damaged = z->get_hp() < z->get_hp_max();
 
-        if( foe_weapon && ( foe_weapon->typeId() == itype_e_handcuffs || !ccb::domains::character::has_two_arms_lifting( *(foe) ) ) ) {
+    const ccb::sim::behaviors::RiotbotActionPlan plan =
+        ccb::sim::behaviors::evaluate_riotbot_plan( plan_in );
+    switch( plan.phase ) {
+        case ccb::sim::behaviors::RiotbotPhase::skip:
+            return false;
+        case ccb::sim::behaviors::RiotbotPhase::already_restrained:
             z->anger = 0;
-
             if( calendar::once_every( 25_turns ) ) {
                 sounds::sound( z_pos, 10, sounds::sound_t::electronic_speech,
-                               _( "Halt and submit to arrest, citizen!  The police will be here any moment." ), false, "speech",
-                               z->type->id.str() );
+                               _( "Halt and submit to arrest, citizen!  The police will be here any moment." ),
+                               false, "speech", z->type->id.str() );
             }
-
             return true;
-        }
-    }
-
-    if( z->anger < z->type->agro ) {
-        z->anger += z->type->agro / 20;
-        return true;
-    }
-
-    const int dist = rl_dist( z_pos, target_pos );
-
-    // We need empty hands to arrest
-    if( foe && foe->capabilities().requires_prompts && !foe->is_armed() ) {
-
-        sounds::sound( z_pos, 15, sounds::sound_t::electronic_speech,
-                       _( "Please stay in place, citizen, do not make any movements!" ), false, "speech",
-                       z->type->id.str() );
-
-        // We need to come closer and arrest
-        if( !z->is_adjacent( foe, false ) ) {
+        case ccb::sim::behaviors::RiotbotPhase::escalate_anger:
+            z->anger += plan.anger_delta;
             return true;
-        }
-
-        // Strain the atmosphere, forcing the player to wait. Let them feel the power of the law!
-        if( !one_in( 10 ) ) {
-            foe->add_msg_player_or_npc( _( "The robot carefully scans you." ),
-                                        _( "The robot carefully scans <npcname>." ) );
+        case ccb::sim::behaviors::RiotbotPhase::attempt_arrest:
+            riotbot_attempt_arrest( z, foe, here, z_pos );
             return true;
-        }
-
-        enum {ur_arrest, ur_resist, ur_trick};
-
-        // Arrest!
-        ccb::sim::prompts::PromptMenuConfig cfg;
-        cfg.allow_cancel = false;
-        cfg.text = _( "The robot orders you to present your hands and be cuffed." );
-        std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts = {
-            { ur_arrest, "arrest", _( "Allow yourself to be arrested." ), true, 'a' },
-            { ur_resist, "resist", _( "Resist arrest!" ), true, 'r' }
-        };
-        ///\EFFECT_INT >10 allows and increases chance whether you can feign death to avoid riot bot arrest
-        if( foe->get_int() > 12 || ( foe->get_int() > 10 && !one_in( foe->get_int() - 8 ) ) ) {
-            menu_opts.push_back( { ur_trick, "trick", _( "Feign death." ), true, 't' } );
-        }
-
-        const int choice = ccb::sim::prompts::choose_gameplay_menu(
-                               "mattack::robot_arrest", cfg, menu_opts );
-
-        if( choice == ur_arrest ) {
-            z->anger = 0;
-
-            item handcuffs( itype_e_handcuffs, calendar::turn_zero );
-            handcuffs.charges = handcuffs.type->maximum_charges();
-            handcuffs.active = true;
-            const tripoint_bub_ms foe_pos = foe->pos_bub( here );
-
-            handcuffs.set_var( "HANDCUFFS_X", foe_pos.x() );
-            handcuffs.set_var( "HANDCUFFS_Y", foe_pos.y() );
-
-            const bool is_uncanny = ccb::domains::character::has_active_bionic( *(foe),  bio_uncanny_dodge ) &&
-                                    foe->get_power_level() > bio_uncanny_dodge.obj().power_trigger &&
-                                    !one_in( 3 );
-            ///\EFFECT_DEX >13 allows and increases chance to slip out of handcuffs
-            const bool is_dex = foe->get_dex() > 13 && !one_in( foe->get_dex() - 11 );
-
-            if( is_uncanny || is_dex ) {
-
-                if( is_uncanny ) {
-                    ccb::domains::character::mod_power_level( *(foe),  -bio_uncanny_dodge->power_trigger );
-                }
-
-                add_msg( m_good,
-                         _( "You deftly slip out of the handcuffs just as the robot closes them.  The robot didn't seem to notice!" ) );
-                foe->i_add( handcuffs );
-            } else {
-                foe->wield( foe->i_add( handcuffs ) );
-                item_location wielded = foe->get_wielded_item();
-                if( wielded && wielded->type == handcuffs.type ) {
-                    wielded->set_flag( flag_NO_UNWIELD );
-                }
-                foe->mod_moves( -to_moves<int>( 3_seconds ) );
-                add_msg( m_bad, _( "The robot puts handcuffs on you." ) );
+        case ccb::sim::behaviors::RiotbotPhase::warn_or_flash:
+            if( calendar::once_every( 5_turns ) ) {
+                sounds::sound( z_pos, 25, sounds::sound_t::electronic_speech,
+                               _( "Empty your hands and hold your position, citizen!" ),
+                               false, "speech", z->type->id.str() );
             }
-
-            sounds::sound( z_pos, 5, sounds::sound_t::electronic_speech,
-                           _( "You are under arrest, citizen.  You have the right to remain silent.  If you do not remain silent, anything you say may be used against you in a court of law." ),
-                           false, "speech", z->type->id.str() );
-            sounds::sound( z_pos, 5, sounds::sound_t::electronic_speech,
-                           _( "You have the right to an attorney.  If you cannot afford an attorney, one will be provided at no cost to you.  You may have your attorney present during any questioning." ) );
-            sounds::sound( z_pos, 5, sounds::sound_t::electronic_speech,
-                           _( "If you do not understand these rights, an officer will explain them in greater detail when taking you into custody." ) );
-            sounds::sound( z_pos, 5, sounds::sound_t::electronic_speech,
-                           _( "Do not attempt to flee or to remove the handcuffs, citizen.  That can be dangerous to your health." ) );
-
-            z->mod_moves( -to_moves<int>( 3_seconds ) );
-
+            if( plan.flash_in_range && one_in( 10 ) ) {
+                riotbot_fire_flash( z, here, z_pos, target_pos, plan.flash_spread_delta );
+            }
             return true;
-        }
-
-        bool bad_trick = false;
-
-        if( choice == ur_trick ) {
-
-            ///\EFFECT_INT >10 allows and increases chance of successful feign death
-            if( !one_in( foe->get_int() - 10 ) ) {
-
-                add_msg( m_good,
-                         _( "You fall to the ground and feign a sudden convulsive attack.  Though you're obviously still alive, the robot cannot tell the difference between your 'attack' and a potentially fatal medical condition.  It backs off, signaling for medical help." ) );
-
-                z->mod_moves( -to_moves<int>( 3_seconds ) );
-                z->anger = -rng( 0, 50 );
-                return true;
-            } else {
-                add_msg( m_bad, _( "Your awkward movements do not fool the robot." ) );
-                foe->mod_moves( -to_moves<int>( 1_seconds ) );
-                bad_trick = true;
-            }
-        }
-
-        if( ( choice == ur_resist ) || bad_trick ) {
-
-            add_msg( m_bad, _( "The robot sprays tear gas!" ) );
-            z->mod_moves( -to_moves<int>( 2_seconds ) );
-
-            for( const tripoint_bub_ms &dest : here.points_in_radius( z_pos, 2 ) ) {
-                if( here.passable( dest ) &&
-                    here.clear_path( z_pos, dest, 3, 1, 100 ) ) {
-                    here.add_field( dest, fd_tear_gas, rng( 1, 3 ) );
-                }
-            }
-
-            return true;
-        }
-
-        return true;
     }
-
-    if( calendar::once_every( 5_turns ) ) {
-        sounds::sound( z_pos, 25, sounds::sound_t::electronic_speech,
-                       _( "Empty your hands and hold your position, citizen!" ), false, "speech", z->type->id.str() );
-    }
-
-    if( dist > 5 && dist < 18 && one_in( 10 ) ) {
-
-        z->mod_moves( -to_moves<int>( 1_seconds ) * 0.5 );
-
-        // Precautionary shot
-        int delta = dist / 4 + 1;
-        // Precision shot
-        if( z->get_hp() < z->get_hp_max() ) {
-            delta = 1;
-        }
-
-        tripoint_bub_ms dest( target_pos.x() + rng( 0, delta ) - rng( 0, delta ),
-                              target_pos.y() + rng( 0, delta ) - rng( 0, delta ),
-                              target_pos.z() );
-
-        //~ Sound of a riot control bot using its blinding flash
-        sounds::sound( z_pos, 3, sounds::sound_t::combat, _( "fzzzzzt" ), false, "misc", "flash" );
-
-        std::vector<tripoint_bub_ms> traj = line_to( z_pos, dest, 0, 0 );
-        for( tripoint_bub_ms &elem : traj ) {
-            if( !ccb::domains::maps::is_transparent( here,  elem ) ) {
-                break;
-            }
-            here.add_field( elem, fd_dazzling, 1 );
-        }
-        return true;
-
-    }
-
     return true;
 }

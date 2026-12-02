@@ -215,6 +215,125 @@ void mattack::taze( monster *z, Creature *target )
     target->check_dead_state( &here );
 }
 
+namespace
+{
+
+void init_searchlight_lamps( monster *z, map &here, const tripoint_bub_ms &pos,
+                             const point_bub_ms &zpos, const int max_lamp_count )
+{
+    creature_tracker &creatures = get_creature_tracker();
+    for( int i = 0; i < max_lamp_count; i++ ) {
+        item settings( itype_processor, calendar::turn_zero );
+        settings.set_var( "SL_PREFER_UP", "TRUE" );
+        settings.set_var( "SL_PREFER_DOWN", "TRUE" );
+        settings.set_var( "SL_PREFER_RIGHT", "TRUE" );
+        settings.set_var( "SL_PREFER_LEFT", "TRUE" );
+
+        for( const tripoint_bub_ms &dest : here.points_in_radius( pos, 24 ) ) {
+            const monster *const mon = creatures.creature_at<monster>( dest );
+            if( mon && mon->type->id == mon_turret_searchlight ) {
+                if( dest.x() < zpos.x() ) {
+                    settings.set_var( "SL_PREFER_LEFT", "FALSE" );
+                }
+                if( dest.x() > zpos.x() ) {
+                    settings.set_var( "SL_PREFER_RIGHT", "FALSE" );
+                }
+                if( dest.y() < zpos.y() ) {
+                    settings.set_var( "SL_PREFER_UP", "FALSE" );
+                }
+                if( dest.y() > zpos.y() ) {
+                    settings.set_var( "SL_PREFER_DOWN", "FALSE" );
+                }
+            }
+        }
+        settings.set_var( "SL_SPOT_X", 0 );
+        settings.set_var( "SL_SPOT_Y", 0 );
+        settings.set_var( "DESTROY_ITEM_ON_MON_DEATH", "TRUE" );
+        z->add_item( settings );
+    }
+}
+
+void step_searchlight_lamp( monster *z, map &here, const Character &player_character,
+                            const tripoint_bub_ms &pos, const point_bub_ms &zpos, item &settings )
+{
+    const int rng_dir = rng( 0, 7 );
+    if( one_in( 5 ) ) {
+        if( !one_in( 5 ) ) {
+            settings.set_var( "SL_DIR", rng_dir );
+        } else {
+            const int rng_pref = rng( 0, 3 );
+            static const std::array<std::string, 4> settings_names = {{
+                    "SL_PREFER_UP", "SL_PREFER_RIGHT", "SL_PREFER_DOWN", "SL_PREFER_LEFT"
+                }
+            };
+            if( settings.get_var( settings_names[rng_pref] ) == "TRUE" ) {
+                settings.set_var( "SL_DIR", rng_pref * 2 );
+            }
+        }
+    }
+
+    point_bub_ms p( zpos + point( settings.get_var( "SL_SPOT_X", 0 ),
+                                  settings.get_var( "SL_SPOT_Y", 0 ) ) );
+    const point_bub_ms preshift_p = p;
+    static constexpr std::array<point, 8> dir_offsets = {{
+            { 0, -1 }, { 1, -1 }, { 1, 0 }, { 1, 1 },
+            { 0, 1 }, { -1, 1 }, { -1, 0 }, { -1, -1 }
+        }
+    };
+    int shift = 0;
+    for( int step = 0; step < rng( 1, 2 ); step++ ) {
+        if( !z->sees( here, player_character ) ) {
+            shift = settings.get_var( "SL_DIR", shift );
+            if( shift >= 0 && shift < 8 ) {
+                p += dir_offsets[shift];
+            }
+        } else {
+            if( p.x() < pos.x() ) {
+                p.x()++;
+            }
+            if( p.x() > pos.x() ) {
+                p.x()--;
+            }
+            if( p.y() < pos.y() ) {
+                p.y()++;
+            }
+            if( p.y() > pos.y() ) {
+                p.y()--;
+            }
+        }
+        if( rl_dist( p, zpos ) > 50 ) {
+            if( p.x() > zpos.x() ) {
+                p.x()--;
+            }
+            if( p.x() < zpos.x() ) {
+                p.x()++;
+            }
+            if( p.y() > zpos.y() ) {
+                p.y()--;
+            }
+            if( p.y() < zpos.y() ) {
+                p.y()++;
+            }
+        }
+    }
+
+    tripoint_bub_ms t( p, pos.z() );
+    if( z->sees( here, t, false, 0 ) ) {
+        settings.set_var( "SL_SPOT_X", p.x() - zpos.x() );
+        settings.set_var( "SL_SPOT_Y", p.y() - zpos.y() );
+    } else {
+        t = tripoint_bub_ms( preshift_p, pos.z() );
+        if( !z->sees( here, t, false, 0 ) ) {
+            settings.set_var( "SL_SPOT_X", 0 );
+            settings.set_var( "SL_SPOT_Y", 0 );
+            t = pos;
+        }
+    }
+    here.add_field( t, field_type_id( "fd_spotlight" ), 1 );
+}
+
+} // namespace
+
 bool mattack::searchlight( monster *z )
 {
     map &here = get_map();
@@ -230,190 +349,35 @@ bool mattack::searchlight( monster *z )
     const tripoint_bub_ms pos = z->pos_bub( here );
     const point_bub_ms zpos( pos.xy() );
 
-    //this searchlight is not initialized
     if( z->inv.empty() ) {
-
-        creature_tracker &creatures = get_creature_tracker();
-        for( int i = 0; i < max_lamp_count; i++ ) {
-
-            item settings( itype_processor, calendar::turn_zero );
-
-            settings.set_var( "SL_PREFER_UP", "TRUE" );
-            settings.set_var( "SL_PREFER_DOWN", "TRUE" );
-            settings.set_var( "SL_PREFER_RIGHT", "TRUE" );
-            settings.set_var( "SL_PREFER_LEFT", "TRUE" );
-
-            for( const tripoint_bub_ms &dest : here.points_in_radius( pos, 24 ) ) {
-                const monster *const mon = creatures.creature_at<monster>( dest );
-                if( mon && mon->type->id == mon_turret_searchlight ) {
-                    if( dest.x() < zpos.x() ) {
-                        settings.set_var( "SL_PREFER_LEFT", "FALSE" );
-                    }
-                    if( dest.x() > zpos.x() ) {
-                        settings.set_var( "SL_PREFER_RIGHT", "FALSE" );
-                    }
-                    if( dest.y() < zpos.y() ) {
-                        settings.set_var( "SL_PREFER_UP", "FALSE" );
-                    }
-                    if( dest.y() > zpos.y() ) {
-                        settings.set_var( "SL_PREFER_DOWN", "FALSE" );
-                    }
-                }
-            }
-
-            settings.set_var( "SL_SPOT_X", 0 );
-            settings.set_var( "SL_SPOT_Y", 0 );
-            settings.set_var( "DESTROY_ITEM_ON_MON_DEATH", "TRUE" );
-
-            z->add_item( settings );
-        }
+        init_searchlight_lamps( z, here, pos, zpos, max_lamp_count );
     }
 
-    //battery charge from the generator is enough for some time of work
     if( calendar::once_every( 10_minutes ) ) {
-
         bool generator_ok = false;
-
         for( int x = zpos.x() - 24; x < zpos.x() + 24; x++ ) {
             for( int y = zpos.y() - 24; y < zpos.y() + 24; y++ ) {
-                tripoint_bub_ms dest( x, y, pos.z() );
-                if( here.has_flag( ter_furn_flag::TFLAG_ACTIVE_GENERATOR, dest ) ) {
+                if( here.has_flag( ter_furn_flag::TFLAG_ACTIVE_GENERATOR, tripoint_bub_ms( x, y, pos.z() ) ) ) {
                     generator_ok = true;
                 }
             }
         }
-
         if( !generator_ok ) {
             for( item &settings : z->inv ) {
                 settings.set_var( "SL_POWER", "OFF" );
             }
-
             return true;
         }
     }
 
     Character &player_character = get_player_character();
     for( int i = 0; i < max_lamp_count; i++ ) {
-
         item &settings = z->inv[i];
-
-        if( settings.get_var( "SL_POWER" )  == "OFF" ) {
+        if( settings.get_var( "SL_POWER" ) == "OFF" ) {
             return true;
         }
-
-        const int rng_dir = rng( 0, 7 );
-
-        if( one_in( 5 ) ) {
-
-            if( !one_in( 5 ) ) {
-                settings.set_var( "SL_DIR", rng_dir );
-            } else {
-                const int rng_pref = rng( 0, 3 );
-                static const std::array<std::string, 4> settings_names = {{
-                        "SL_PREFER_UP", "SL_PREFER_RIGHT", "SL_PREFER_DOWN", "SL_PREFER_LEFT"
-                    }
-                };
-                if( settings.get_var( settings_names[rng_pref] ) == "TRUE" ) {
-                    settings.set_var( "SL_DIR", rng_pref * 2 );
-                }
-            }
-        }
-
-        point_bub_ms p( zpos + point( settings.get_var( "SL_SPOT_X", 0 ), settings.get_var( "SL_SPOT_Y",
-                0 ) ) );
-        point_bub_ms preshift_p = p;
-        int shift = 0;
-
-        for( int i = 0; i < rng( 1, 2 ); i++ ) {
-
-            if( !z->sees( here,  player_character ) ) {
-                shift = settings.get_var( "SL_DIR", shift );
-
-                switch( shift ) {
-                    case 0:
-                        p.y()--;
-                        break;
-                    case 1:
-                        p.y()--;
-                        p.x()++;
-                        break;
-                    case 2:
-                        p.x()++;
-                        break;
-                    case 3:
-                        p.x()++;
-                        p.y()++;
-                        break;
-                    case 4:
-                        p.y()++;
-                        break;
-                    case 5:
-                        p.y()++;
-                        p.x()--;
-                        break;
-                    case 6:
-                        p.x()--;
-                        break;
-                    case 7:
-                        p.x()--;
-                        p.y()--;
-                        break;
-
-                    default:
-                        break;
-                }
-
-            } else {
-                if( p.x() < pos.x() ) {
-                    p.x()++;
-                }
-                if( p.x() > pos.x() ) {
-                    p.x()--;
-                }
-                if( p.y() < pos.y() ) {
-                    p.y()++;
-                }
-                if( p.y() > pos.y() ) {
-                    p.y()--;
-                }
-            }
-
-            if( rl_dist( p, zpos ) > 50 ) {
-                if( p.x() > zpos.x() ) {
-                    p.x()--;
-                }
-                if( p.x() < zpos.x() ) {
-                    p.x()++;
-                }
-                if( p.y() > zpos.y() ) {
-                    p.y()--;
-                }
-                if( p.y() < zpos.y() ) {
-                    p.y()++;
-                }
-            }
-        }
-
-        tripoint_bub_ms t = tripoint_bub_ms( p, pos.z() );
-        if( z->sees( here, t, false, 0 ) ) {
-            settings.set_var( "SL_SPOT_X", p.x() - zpos.x() );
-            settings.set_var( "SL_SPOT_Y", p.y() - zpos.y() );
-        } else {
-            // If the searchlight cannot see the location it was going to look at check if
-            // the searchlight can see the current location (a door could have closed or
-            // a window covered). If the searchlight cannot see the current location then
-            // reset the searchlight to search from itself
-            t = tripoint_bub_ms( preshift_p, pos.z() );
-            if( !z->sees( here, t, false, 0 ) ) {
-                settings.set_var( "SL_SPOT_X", 0 );
-                settings.set_var( "SL_SPOT_Y", 0 );
-                t = pos;
-            }
-        }
-
-        here.add_field( t, field_type_id( "fd_spotlight" ), 1 );
+        step_searchlight_lamp( z, here, player_character, pos, zpos, settings );
     }
-
     return true;
 }
 

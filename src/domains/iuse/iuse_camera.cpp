@@ -154,43 +154,23 @@ static const species_id species_HALLUCINATION( "HALLUCINATION" );
 
 using namespace ccb::internal::iuse_split;
 
-static item::extended_photo_def photo_def_for_camera_point( const tripoint_bub_ms &aim_point,
-        const tripoint_bub_ms &camera_pos,
-        std::vector<monster *> &monster_vec, std::vector<Character *> &character_vec )
+static void collect_camera_figures_and_env(
+    map &here, const tripoint_bub_ms &aim_point, const tripoint_bub_ms &camera_pos,
+    const units::volume min_visible_volume,
+    std::vector<monster *> &monster_vec, std::vector<Character *> &character_vec,
+    std::unordered_set<tripoint_bub_ms> &ignored_points,
+    std::unordered_set<const vehicle *> &vehicles_recorded,
+    std::unordered_map<std::string, std::string> &description_figures_appearance,
+    std::vector<std::pair<std::string, std::string>> &description_figures_status,
+    bool &need_store_weather, int &outside_tiles_num, int &total_tiles_num )
 {
-    // look for big items on top of stacks in the background for the selfie description
-    const units::volume min_visible_volume = 490_ml;
-
-    std::unordered_set<tripoint_bub_ms> ignored_points;
-    std::unordered_set<const vehicle *> vehicles_recorded;
-
-    std::unordered_map<std::string, std::string> description_figures_appearance;
-    std::vector<std::pair<std::string, std::string>> description_figures_status;
-
-    std::string timestamp = to_string( time_point( calendar::turn ) );
-    int dist = rl_dist( camera_pos, aim_point );
-    map &here = get_map();
+    const int dist = rl_dist( camera_pos, aim_point );
     const tripoint_range<tripoint_bub_ms> bounds = here.points_in_radius( aim_point, 2 );
-    item::extended_photo_def photo;
-    bool need_store_weather = false;
-    int outside_tiles_num = 0;
-    int total_tiles_num = 0;
-
-    const auto map_deincrement_or_erase = []( std::unordered_map<std::string, int> &obj_map,
-    const std::string & key ) {
-        if( obj_map.find( key ) != obj_map.end() ) {
-            obj_map[ key ] --;
-            if( obj_map[ key ] <= 0 ) {
-                obj_map.erase( key );
-            }
-        }
-    };
-
     creature_tracker &creatures = get_creature_tracker();
-    // first scan for critters and mark nearby furniture, vehicles and items
+
     for( const tripoint_bub_ms &current : bounds ) {
         if( !here.sees( camera_pos, current, dist + 3 ) ) {
-            continue; // disallow photos with non-visible objects
+            continue;
         }
         monster *const mon = creatures.creature_at<monster>( current, false );
         Character *guy = creatures.creature_at<Character>( current );
@@ -200,147 +180,69 @@ static item::extended_photo_def photo_def_for_camera_point( const tripoint_bub_m
             need_store_weather = true;
             outside_tiles_num++;
         }
+        if( !guy && !mon ) {
+            continue;
+        }
 
-        if( guy || mon ) {
-            std::string figure_appearance;
-            std::string figure_name;
-            std::string pose;
-            std::string pronoun_gender;
-            std::string figure_effects;
-            Creature *creature;
-            if( mon && mon->has_effect( effect_ridden ) ) {
-                // only player can ride, see monexamine::mount_pet
-                guy = &get_avatar();
-                description_figures_appearance[ mon->name() ] = "\"" + mon->type->get_description() + "\"";
+        std::string figure_appearance;
+        std::string figure_name;
+        std::string pose;
+        std::string pronoun_gender;
+        Creature *creature;
+        if( mon && mon->has_effect( effect_ridden ) ) {
+            guy = &get_avatar();
+            description_figures_appearance[mon->name()] = "\"" + mon->type->get_description() + "\"";
+        }
+        if( guy ) {
+            if( guy->is_hallucination() ) {
+                continue;
             }
+            pose = guy->is_crouching() ? _( "sits" ) : _( "stands" );
+            const std::vector<std::string> vec = ccb::domains::character::short_description_parts( *( guy ) );
+            figure_appearance = string_join( vec, "\n\n" );
+            figure_name = guy->get_name();
+            pronoun_gender = guy->identity().male ? _( "He" ) : _( "She" );
+            creature = guy;
+            character_vec.push_back( guy );
+        } else {
+            if( mon->is_hallucination() || mon->type->in_species( species_HALLUCINATION ) ) {
+                continue;
+            }
+            pose = _( "stands" );
+            figure_appearance = "\"" + mon->type->get_description() + "\"";
+            figure_name = mon->name();
+            pronoun_gender = pgettext( "Pronoun", "It" );
+            creature = mon;
+            monster_vec.push_back( mon );
+        }
 
-            if( guy ) {
-                if( guy->is_hallucination() ) {
-                    continue; // do not include hallucinations
-                }
-                if( guy->is_crouching() ) {
-                    pose = _( "sits" );
-                } else {
-                    pose = _( "stands" );
-                }
-                const std::vector<std::string> vec = ccb::domains::character::short_description_parts( *(guy) );
-                figure_appearance = string_join( vec, "\n\n" );
-                figure_name = guy->get_name();
-                pronoun_gender = guy->identity().male ? _( "He" ) : _( "She" );
-                creature = guy;
-                character_vec.push_back( guy );
-            } else {
-                if( mon->is_hallucination() || mon->type->in_species( species_HALLUCINATION ) ) {
-                    continue; // do not include hallucinations
-                }
-                pose = _( "stands" );
-                figure_appearance = "\"" + mon->type->get_description() + "\"";
-                figure_name = mon->name();
-                pronoun_gender = pgettext( "Pronoun", "It" );
-                creature = mon;
-                monster_vec.push_back( mon );
-            }
+        const std::string figure_effects = effects_description_for_creature( creature, pose, pronoun_gender );
+        description_figures_appearance[figure_name] = figure_appearance;
 
-            figure_effects = effects_description_for_creature( creature, pose, pronoun_gender );
-            description_figures_appearance[ figure_name ] = figure_appearance;
-
-            object_names_collection obj_collection = enumerate_objects_around_point( current, 1, aim_point, 2,
-                camera_pos, min_visible_volume, true,
-                ignored_points, vehicles_recorded );
-            std::string figure_text = pose + obj_collection.figure_text;
-
-            if( !figure_effects.empty() ) {
-                figure_text += " " + figure_effects;
-            }
-            if( !obj_collection.obj_nearby_text.empty() ) {
-                figure_text += " " + obj_collection.obj_nearby_text;
-            }
-            auto name_text_pair = std::pair<std::string, std::string>( figure_name, figure_text );
-            if( current == aim_point ) {
-                description_figures_status.insert( description_figures_status.begin(), name_text_pair );
-            } else {
-                description_figures_status.push_back( name_text_pair );
-            }
+        object_names_collection obj_collection = enumerate_objects_around_point( current, 1, aim_point, 2,
+                camera_pos, min_visible_volume, true, ignored_points, vehicles_recorded );
+        std::string figure_text = pose + obj_collection.figure_text;
+        if( !figure_effects.empty() ) {
+            figure_text += " " + figure_effects;
+        }
+        if( !obj_collection.obj_nearby_text.empty() ) {
+            figure_text += " " + obj_collection.obj_nearby_text;
+        }
+        auto name_text_pair = std::pair<std::string, std::string>( figure_name, figure_text );
+        if( current == aim_point ) {
+            description_figures_status.insert( description_figures_status.begin(), name_text_pair );
+        } else {
+            description_figures_status.push_back( name_text_pair );
         }
     }
+}
 
-    // scan for everything NOT near critters
-    object_names_collection obj_coll = enumerate_objects_around_point( aim_point, 2, aim_point, 2,
-        camera_pos, min_visible_volume, false,
-        ignored_points, vehicles_recorded );
-
-    std::string photo_text = _( "This is a photo of " );
-
-    bool found_item_aim_point;
-    std::string furn_desc = colorized_feature_description_at( aim_point, found_item_aim_point,
-        0_ml );
-    const item item = get_top_item_at_point( aim_point, 0_ml );
-    const std::string trap_name = colorized_trap_name_at( aim_point );
-    std::string ter_name = colorized_ter_name_flags_at( aim_point, {}, {} );
-    const std::string field_desc = colorized_field_description_at( aim_point );
-
-    bool found_vehicle_aim_point = here.veh_at( aim_point ).has_value();
-    bool found_furniture_aim_point = !furn_desc.empty();
-    // colorized_feature_description_at do not update flag if no furniture found, so need to check again
-    if( !found_furniture_aim_point ) {
-        found_item_aim_point = !item.is_null();
-    }
-
-    const ter_id &ter_aim = here.ter( aim_point );
-    const furn_id &furn_aim = here.furn( aim_point );
-
-    if( !description_figures_status.empty() ) {
-        std::string names = enumerate_as_string( description_figures_status.begin(),
-            description_figures_status.end(),
-        []( const std::pair<std::string, std::string> &it ) {
-            return colorize( it.first, c_light_blue );
-        } );
-
-        photo.name = names;
-        photo_text += names + ".";
-
-        for( const auto &figure_status : description_figures_status ) {
-            photo_text += "\n\n" + colorize( figure_status.first, c_light_blue )
-                          + " " + figure_status.second;
-        }
-    } else if( found_vehicle_aim_point ) {
-        const optional_vpart_position veh_part_pos = here.veh_at( aim_point );
-        const std::string veh_name = colorize( veh_part_pos->vehicle().disp_name(), c_light_blue );
-        photo.name = veh_name;
-        photo_text += veh_name + ".";
-        map_deincrement_or_erase( obj_coll.vehicles, veh_name );
-    } else if( found_furniture_aim_point || found_item_aim_point )  {
-        std::string item_name = colorized_item_name( item );
-        if( found_furniture_aim_point ) {
-            furn_desc = trap_name + furn_desc + field_desc;
-            photo.name = furn_desc;
-            photo_text += photo.name + ".";
-            map_deincrement_or_erase( obj_coll.furniture, furn_desc );
-        } else if( found_item_aim_point ) {
-            item_name = trap_name + item_name + field_desc;
-            photo.name = item_name;
-            photo_text += item_name + ". " + string_format( _( "It lies on the %s." ),
-                ter_name );
-            map_deincrement_or_erase( obj_coll.items, item_name );
-        }
-        if( found_furniture_aim_point && !furn_aim->description.empty() ) {
-            photo_text += "\n\n" + colorize( furn_aim->name(), c_yellow ) + ":\n" + furn_aim->description;
-        }
-        if( found_item_aim_point ) {
-            photo_text += "\n\n" + item_name + ":\n" + colorized_item_description( item );
-        }
-    } else {
-        ter_name = trap_name + ter_name + field_desc;
-        photo.name = ter_name;
-        photo_text += photo.name + ".";
-        map_deincrement_or_erase( obj_coll.terrain, ter_name );
-        map_deincrement_or_erase( obj_coll.furniture, ter_name );
-
-        if( !ter_aim->description.empty() ) {
-            photo_text += "\n\n" + photo.name + ":\n" + ter_aim->description;
-        }
-    }
-
+static void append_photo_background_and_meta(
+    map &here, const tripoint_bub_ms &aim_point, const object_names_collection &obj_coll,
+    const std::unordered_map<std::string, std::string> &description_figures_appearance,
+    const bool need_store_weather, const int outside_tiles_num, const int total_tiles_num,
+    const std::string &timestamp, std::string &photo_text )
+{
     auto num_of = []( const std::unordered_map<std::string, int> &m ) -> int {
         int ret = 0;
         for( const auto &it : m )
@@ -352,38 +254,34 @@ static item::extended_photo_def photo_def_for_camera_point( const tripoint_bub_m
 
     if( !obj_coll.items.empty() ) {
         std::string obj_list = enumerate_as_string( obj_coll.items.begin(), obj_coll.items.end(),
-            format_object_pair_article );
+                               format_object_pair_article );
         photo_text += "\n\n" + string_format( n_gettext( "There is something lying on the ground: %s.",
-            "There are some things lying on the ground: %s.", num_of( obj_coll.items ) ),
-                                              obj_list );
+                                              "There are some things lying on the ground: %s.", num_of( obj_coll.items ) ), obj_list );
     }
     if( !obj_coll.furniture.empty() ) {
         std::string obj_list = enumerate_as_string( obj_coll.furniture.begin(), obj_coll.furniture.end(),
-            format_object_pair_article );
+                               format_object_pair_article );
         photo_text += "\n\n" + string_format( n_gettext( "Something is visible in the background: %s.",
-            "Some objects are visible in the background: %s.", num_of( obj_coll.furniture ) ),
-                                              obj_list );
+                                              "Some objects are visible in the background: %s.", num_of( obj_coll.furniture ) ), obj_list );
     }
     if( !obj_coll.vehicles.empty() ) {
         std::string obj_list = enumerate_as_string( obj_coll.vehicles.begin(), obj_coll.vehicles.end(),
-            format_object_pair_no_article );
+                               format_object_pair_no_article );
         photo_text += "\n\n" + string_format( n_gettext( "There is %s parked in the background.",
-            "There are %s parked in the background.", num_of( obj_coll.vehicles ) ),
-                                              obj_list );
+                                              "There are %s parked in the background.", num_of( obj_coll.vehicles ) ), obj_list );
     }
     if( !obj_coll.terrain.empty() ) {
         std::string obj_list = enumerate_as_string( obj_coll.terrain.begin(), obj_coll.terrain.end(),
-            format_object_pair_article );
+                               format_object_pair_article );
         photo_text += "\n\n" + string_format( n_gettext( "There is %s in the background.",
-            "There are %s in the background.", num_of( obj_coll.terrain ) ),
-                                              obj_list );
+                                              "There are %s in the background.", num_of( obj_coll.terrain ) ), obj_list );
     }
 
     tripoint_abs_omt omp( coords::project_to<coords::omt>( here.get_abs( aim_point ) ) );
     const oter_id &cur_ter = overmap_buffer.ter( omp );
     om_vision_level vision = overmap_buffer.seen( omp );
     std::string overmap_desc = string_format( _( "In the background you can see a %s." ),
-        colorize( cur_ter->get_name( vision ), cur_ter->get_color( vision ) ) );
+                               colorize( cur_ter->get_name( vision ), cur_ter->get_color( vision ) ) );
     if( outside_tiles_num == total_tiles_num ) {
         photo_text += _( "\n\nThis photo was taken <color_dark_gray>outside</color>." );
     } else if( outside_tiles_num == 0 ) {
@@ -393,7 +291,7 @@ static item::extended_photo_def photo_def_for_camera_point( const tripoint_bub_m
         photo_text += _( "\n\nThis photo was taken mostly <color_dark_gray>inside</color>,"
                          " but <color_dark_gray>outside</color> can be seen." );
         overmap_desc += _( " interior" );
-    } else if( outside_tiles_num >= total_tiles_num / 2.0 ) {
+    } else {
         photo_text += _( "\n\nThis photo was taken mostly <color_dark_gray>outside</color>,"
                          " but <color_dark_gray>inside</color> can be seen." );
     }
@@ -411,19 +309,121 @@ static item::extended_photo_def photo_def_for_camera_point( const tripoint_bub_m
             photo_text += _( "It is day. " );
         }
         photo_text += string_format( _( "The weather is %s." ), colorize( get_weather().weather_id->name,
-            get_weather().weather_id->color ) );
+                                     get_weather().weather_id->color ) );
     }
 
     for( const auto &figure : description_figures_appearance ) {
         photo_text += "\n\n" + string_format( _( "%s appearance:" ),
                                               colorize( figure.first, c_light_blue ) ) + "\n" + figure.second;
     }
-
     photo_text += "\n\n" + string_format( pgettext( "Date", "The photo was taken on %s." ),
                                           colorize( timestamp, c_light_blue ) );
+}
 
+static item::extended_photo_def photo_def_for_camera_point( const tripoint_bub_ms &aim_point,
+        const tripoint_bub_ms &camera_pos,
+        std::vector<monster *> &monster_vec, std::vector<Character *> &character_vec )
+{
+    const units::volume min_visible_volume = 490_ml;
+    std::unordered_set<tripoint_bub_ms> ignored_points;
+    std::unordered_set<const vehicle *> vehicles_recorded;
+    std::unordered_map<std::string, std::string> description_figures_appearance;
+    std::vector<std::pair<std::string, std::string>> description_figures_status;
+
+    const std::string timestamp = to_string( time_point( calendar::turn ) );
+    map &here = get_map();
+    item::extended_photo_def photo;
+    bool need_store_weather = false;
+    int outside_tiles_num = 0;
+    int total_tiles_num = 0;
+
+    collect_camera_figures_and_env( here, aim_point, camera_pos, min_visible_volume,
+                                    monster_vec, character_vec, ignored_points, vehicles_recorded,
+                                    description_figures_appearance, description_figures_status,
+                                    need_store_weather, outside_tiles_num, total_tiles_num );
+
+    object_names_collection obj_coll = enumerate_objects_around_point( aim_point, 2, aim_point, 2,
+                                       camera_pos, min_visible_volume, false, ignored_points, vehicles_recorded );
+
+    const auto map_deincrement_or_erase = []( std::unordered_map<std::string, int> &obj_map,
+    const std::string & key ) {
+        if( obj_map.find( key ) != obj_map.end() ) {
+            obj_map[key]--;
+            if( obj_map[key] <= 0 ) {
+                obj_map.erase( key );
+            }
+        }
+    };
+
+    std::string photo_text = _( "This is a photo of " );
+    bool found_item_aim_point;
+    std::string furn_desc = colorized_feature_description_at( aim_point, found_item_aim_point, 0_ml );
+    const item item = get_top_item_at_point( aim_point, 0_ml );
+    const std::string trap_name = colorized_trap_name_at( aim_point );
+    std::string ter_name = colorized_ter_name_flags_at( aim_point, {}, {} );
+    const std::string field_desc = colorized_field_description_at( aim_point );
+
+    const bool found_vehicle_aim_point = here.veh_at( aim_point ).has_value();
+    const bool found_furniture_aim_point = !furn_desc.empty();
+    if( !found_furniture_aim_point ) {
+        found_item_aim_point = !item.is_null();
+    }
+
+    const ter_id &ter_aim = here.ter( aim_point );
+    const furn_id &furn_aim = here.furn( aim_point );
+
+    if( !description_figures_status.empty() ) {
+        std::string names = enumerate_as_string( description_figures_status.begin(),
+            description_figures_status.end(),
+        []( const std::pair<std::string, std::string> &it ) {
+            return colorize( it.first, c_light_blue );
+        } );
+        photo.name = names;
+        photo_text += names + ".";
+        for( const auto &figure_status : description_figures_status ) {
+            photo_text += "\n\n" + colorize( figure_status.first, c_light_blue )
+                          + " " + figure_status.second;
+        }
+    } else if( found_vehicle_aim_point ) {
+        const optional_vpart_position veh_part_pos = here.veh_at( aim_point );
+        const std::string veh_name = colorize( veh_part_pos->vehicle().disp_name(), c_light_blue );
+        photo.name = veh_name;
+        photo_text += veh_name + ".";
+        map_deincrement_or_erase( obj_coll.vehicles, veh_name );
+    } else if( found_furniture_aim_point || found_item_aim_point ) {
+        std::string item_name = colorized_item_name( item );
+        if( found_furniture_aim_point ) {
+            furn_desc = trap_name + furn_desc + field_desc;
+            photo.name = furn_desc;
+            photo_text += photo.name + ".";
+            map_deincrement_or_erase( obj_coll.furniture, furn_desc );
+        } else if( found_item_aim_point ) {
+            item_name = trap_name + item_name + field_desc;
+            photo.name = item_name;
+            photo_text += item_name + ". " + string_format( _( "It lies on the %s." ), ter_name );
+            map_deincrement_or_erase( obj_coll.items, item_name );
+        }
+        if( found_furniture_aim_point && !furn_aim->description.empty() ) {
+            photo_text += "\n\n" + colorize( furn_aim->name(), c_yellow ) + ":\n" + furn_aim->description;
+        }
+        if( found_item_aim_point ) {
+            photo_text += "\n\n" + item_name + ":\n" + colorized_item_description( item );
+        }
+    } else {
+        ter_name = trap_name + ter_name + field_desc;
+        photo.name = ter_name;
+        photo_text += photo.name + ".";
+        map_deincrement_or_erase( obj_coll.terrain, ter_name );
+        map_deincrement_or_erase( obj_coll.furniture, ter_name );
+        if( !ter_aim->description.empty() ) {
+            photo_text += "\n\n" + photo.name + ":\n" + ter_aim->description;
+        }
+    }
+
+    append_photo_background_and_meta( here, aim_point, obj_coll, description_figures_appearance,
+                                      need_store_weather, outside_tiles_num, total_tiles_num,
+                                      timestamp, photo_text );
     photo.description = photo_text;
-
     return photo;
 }
 
@@ -475,23 +475,175 @@ static void item_save_monsters( Character &p, item &it, const std::vector<monste
     it.set_var( "CAMERA_MONSTER_PHOTOS", monster_photos );
 }
 
+static void finalize_camera_photo_shot( Character *p, item *edevice_photos,
+                                        const tripoint_bub_ms &trajectory_point,
+                                        const int dist, const int photo_quality )
+{
+    std::vector<item::extended_photo_def> extended_photos;
+    std::vector<monster *> monster_vec;
+    std::vector<Character *> character_vec;
+    item::extended_photo_def photo = photo_def_for_camera_point( trajectory_point, p->pos_bub(),
+                                     monster_vec, character_vec );
+    photo.quality = photo_quality;
+
+    try {
+        ccb::domains::items::read_extended_photos( *( edevice_photos ), extended_photos,
+                "CAMERA_EXTENDED_PHOTOS", false );
+        extended_photos.push_back( photo );
+        ccb::domains::items::write_extended_photos( *( edevice_photos ), extended_photos,
+                "CAMERA_EXTENDED_PHOTOS" );
+    } catch( const JsonError &e ) {
+        debugmsg( "Error when adding new photo (loaded photos = %i): %s", extended_photos.size(),
+                  e.c_str() );
+    }
+
+    const bool selfie = std::find( character_vec.begin(), character_vec.end(), p ) != character_vec.end();
+    if( selfie ) {
+        p->add_msg_if_player( _( "You took a selfie." ) );
+    } else {
+        if( p->is_blind() ) {
+            p->add_msg_if_player( _( "You took a photo of %s." ), photo.name );
+        } else {
+            p->add_msg_if_player( _( "You took a photo of %1$s. It is %2$s." ), photo.name,
+                                  photo_quality_name( photo_quality ) );
+        }
+        std::vector<std::string> blinded_names;
+        for( monster *const &monster_p : monster_vec ) {
+            if( dist < 4 && one_in( dist + 2 ) && monster_p->has_flag( mon_flag_SEES ) ) {
+                monster_p->add_effect( effect_blind, rng( 5_turns, 10_turns ) );
+                blinded_names.push_back( monster_p->name() );
+            }
+        }
+        for( Character *const &character_p : character_vec ) {
+            if( dist < 4 && one_in( dist + 2 ) && !character_p->is_blind() ) {
+                character_p->add_effect( effect_blind, rng( 5_turns, 10_turns ) );
+                blinded_names.push_back( character_p->get_name() );
+            }
+        }
+        if( !blinded_names.empty() ) {
+            p->add_msg_if_player( _( "%s looks blinded." ), enumerate_as_string( blinded_names.begin(),
+            blinded_names.end(), []( const std::string & it ) {
+                return colorize( it, c_light_blue );
+            } ) );
+        }
+    }
+    if( !monster_vec.empty() ) {
+        item_save_monsters( *p, *edevice_photos, monster_vec, photo_quality );
+    }
+}
+
+static std::optional<int> take_camera_photo( Character *p, item *it, item *edevice_photos,
+        const bool room_for_photo )
+{
+    if( edevice_photos == nullptr && !room_for_photo ) {
+        p->add_msg_if_player( _( "Your camera cannot hold any more photos." ) );
+        return std::nullopt;
+    }
+    const ccb::protocol::ChoiceAnswer *const aim_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::target_coord( "iuse::camera_aim", _( "Aim camera where?" ) ) );
+    if( !aim_ans || aim_ans->cancelled || !aim_ans->target_coord ) {
+        p->add_msg_if_player( _( "Never mind." ) );
+        return std::nullopt;
+    }
+    if( edevice_photos == nullptr ) {
+        item new_photos( itype_efile_photos );
+        it->get_contents().insert_item( new_photos, pocket_type::E_FILE_STORAGE );
+        edevice_photos = ccb::domains::items::get_photo_gallery( *( it ) );
+    }
+
+    map &here = get_map();
+    creature_tracker &creatures = get_creature_tracker();
+    tripoint_bub_ms aim_point = here.get_bub( tripoint_abs_ms(
+                                    aim_ans->target_coord->x, aim_ans->target_coord->y, aim_ans->target_coord->z ) );
+    bool incorrect_focus = false;
+    tripoint_range<tripoint_bub_ms> aim_bounds = here.points_in_radius( aim_point, 2 );
+    std::vector<tripoint_bub_ms> trajectory = line_to( p->pos_bub(), aim_point, 0, 0 );
+    trajectory.push_back( aim_point );
+
+    if( !ccb::domains::items::activation_success( *( it ) ) ) {
+        p->add_msg_if_player( _( "You press the trigger on you %s, but nothing happens." ), it->tname() );
+        return std::nullopt;
+    }
+
+    p->mod_moves( -to_moves<int>( 1_seconds ) * 0.5 );
+    sounds::sound( p->pos_bub(), 8, sounds::sound_t::activity, _( "Click." ), true, "tool",
+                   "camera_shutter" );
+
+    for( std::vector<tripoint_bub_ms>::iterator point_it = trajectory.begin();
+         point_it != trajectory.end(); ++point_it ) {
+        const tripoint_bub_ms trajectory_point = *point_it;
+        if( point_it != trajectory.end() ) {
+            const tripoint_bub_ms next_point = *( point_it + 1 );
+            if( !here.sees( p->pos_bub(), next_point, rl_dist( p->pos_bub(), next_point ) + 3 ) ) {
+                p->add_msg_if_player( _( "You have the wrong camera focus." ) );
+                incorrect_focus = true;
+                aim_point = trajectory_point;
+                aim_bounds = here.points_in_radius( trajectory_point, 2 );
+            }
+        }
+
+        monster *const mon = creatures.creature_at<monster>( trajectory_point, true );
+        Character *const guy = creatures.creature_at<Character>( trajectory_point );
+        if( !mon && !guy && trajectory_point != aim_point ) {
+            continue;
+        }
+
+        const int dist = rl_dist( p->pos_bub(), trajectory_point );
+        const int camera_bonus = it->has_flag( flag_CAMERA_PRO ) ? 10 : 0;
+        int photo_quality = std::clamp( 20 - rng( dist, dist * 2 ) * 2 +
+                                        rng( camera_bonus / 2, camera_bonus ), 0, 5 );
+        if( p->is_blind() ) {
+            photo_quality /= 2;
+        }
+
+        if( mon ) {
+            monster &z = *mon;
+            if( trajectory_point != aim_point && ( z.type->size <= creature_size::small ||
+                                                   z.is_hallucination() ||
+                                                   z.type->in_species( species_HALLUCINATION ) ) ) {
+                continue;
+            }
+            if( !aim_bounds.is_point_inside( trajectory_point ) ) {
+                p->add_msg_if_player( m_warning, _( "A %s got in the way of your photo." ), z.name() );
+                incorrect_focus = true;
+            } else if( trajectory_point != aim_point ) {
+                continue;
+            }
+            if( trajectory_point == aim_point && ( z.is_hallucination() ||
+                                                   z.type->in_species( species_HALLUCINATION ) ) ) {
+                p->add_msg_if_player( _( "Strange… there's nothing in the center of this picture?" ) );
+            }
+        } else if( guy ) {
+            if( trajectory_point == aim_point && guy->is_hallucination() ) {
+                p->add_msg_if_player( _( "Strange… %s isn't visible on the picture?" ), guy->get_name() );
+            } else if( !aim_bounds.is_point_inside( trajectory_point ) ) {
+                p->add_msg_if_player( m_warning, _( "%s got in the way of your photo." ), guy->get_name() );
+                incorrect_focus = true;
+            } else if( trajectory_point != aim_point ) {
+                continue;
+            }
+        }
+        if( incorrect_focus ) {
+            photo_quality = photo_quality == 0 ? 0 : photo_quality - 1;
+        }
+        finalize_camera_photo_shot( p, edevice_photos, trajectory_point, dist, photo_quality );
+        return 1;
+    }
+    return 1;
+}
+
 std::optional<int> iuse::camera( Character *p, item *it, const tripoint_bub_ms & )
 {
-
-    enum {c_shot, c_view};
-
-    // From item processing
+    enum { c_shot, c_view };
     if( !p ) {
         debugmsg( "%s called action camera that requires character but no character is present",
                   it->typeId().str() );
         return std::nullopt;
     }
 
-    bool room_for_photo = ccb::domains::items::remaining_ememory( *(it) ) >= itype_efile_photos->ememory_size;
-
-    //find photo gallery file, add if doesn't exist
-    item *edevice_photos = ccb::domains::items::get_photo_gallery( *(it) );
-
+    const bool room_for_photo = ccb::domains::items::remaining_ememory( *( it ) ) >=
+                                itype_efile_photos->ememory_size;
+    item *edevice_photos = ccb::domains::items::get_photo_gallery( *( it ) );
     const bool has_photos = edevice_photos != nullptr;
     const std::string view_label = has_photos ? _( "View photos" ) : _( "No photos in memory" );
     std::vector<ccb::protocol::ChoiceOption> cam_options = {
@@ -506,169 +658,11 @@ std::optional<int> iuse::camera( Character *p, item *it, const tripoint_bub_ms &
     if( choice != c_shot && !( choice == c_view && has_photos ) ) {
         choice = -1;
     }
-
     if( choice < 0 ) {
         return std::nullopt;
     }
-
-    map &here = get_map();
-    creature_tracker &creatures = get_creature_tracker();
     if( c_shot == choice ) {
-        if( edevice_photos == nullptr && !room_for_photo ) {
-            p->add_msg_if_player( _( "Your camera cannot hold any more photos." ) );
-            return std::nullopt;
-        }
-        const ccb::protocol::ChoiceAnswer *const aim_ans = ccb::sim::ChoiceSession::query_active(
-            ccb::protocol::ChoiceSpec::target_coord( "iuse::camera_aim", _( "Aim camera where?" ) ) );
-        if( !aim_ans || aim_ans->cancelled || !aim_ans->target_coord ) {
-            p->add_msg_if_player( _( "Never mind." ) );
-            return std::nullopt;
-        }
-        if( edevice_photos == nullptr ) {
-            item new_photos( itype_efile_photos );
-            it->get_contents().insert_item( new_photos, pocket_type::E_FILE_STORAGE );
-            edevice_photos = ccb::domains::items::get_photo_gallery( *( it ) );
-        }
-        tripoint_bub_ms aim_point = here.get_bub( tripoint_abs_ms(
-            aim_ans->target_coord->x, aim_ans->target_coord->y, aim_ans->target_coord->z ) );
-        bool incorrect_focus = false;
-        tripoint_range<tripoint_bub_ms> aim_bounds = here.points_in_radius( aim_point, 2 );
-
-        std::vector<tripoint_bub_ms> trajectory = line_to( p->pos_bub(), aim_point, 0, 0 );
-        trajectory.push_back( aim_point );
-
-        if( !ccb::domains::items::activation_success( *(it) ) ) {
-            p->add_msg_if_player( _( "You press the trigger on you %s, but nothing happens." ), it->tname() );
-            return std::nullopt;
-        }
-
-        p->mod_moves( -to_moves<int>( 1_seconds ) * 0.5 );
-        sounds::sound( p->pos_bub(), 8, sounds::sound_t::activity, _( "Click." ), true, "tool",
-                       "camera_shutter" );
-
-        for( std::vector<tripoint_bub_ms>::iterator point_it = trajectory.begin();
-             point_it != trajectory.end();
-             ++point_it ) {
-            const tripoint_bub_ms trajectory_point = *point_it;
-            if( point_it != trajectory.end() ) {
-                const tripoint_bub_ms next_point = *( point_it + 1 ); // Trajectory ends on last visible tile
-                if( !here.sees( p->pos_bub(), next_point, rl_dist( p->pos_bub(), next_point ) + 3 ) ) {
-                    p->add_msg_if_player( _( "You have the wrong camera focus." ) );
-                    incorrect_focus = true;
-                    // recalculate target point
-                    aim_point = trajectory_point;
-                    aim_bounds = here.points_in_radius( trajectory_point, 2 );
-                }
-            }
-
-            monster *const mon = creatures.creature_at<monster>( trajectory_point, true );
-            Character *const guy = creatures.creature_at<Character>( trajectory_point );
-            if( mon || guy || trajectory_point == aim_point ) {
-                int dist = rl_dist( p->pos_bub(), trajectory_point );
-
-                int camera_bonus = it->has_flag( flag_CAMERA_PRO ) ? 10 : 0;
-                int photo_quality = 20 - rng( dist, dist * 2 ) * 2 + rng( camera_bonus / 2, camera_bonus );
-                if( photo_quality > 5 ) {
-                    photo_quality = 5;
-                }
-                if( photo_quality < 0 ) {
-                    photo_quality = 0;
-                }
-                if( p->is_blind() ) {
-                    photo_quality /= 2;
-                }
-
-                if( mon ) {
-                    monster &z = *mon;
-
-                    // shoot past small monsters and hallucinations
-                    if( trajectory_point != aim_point && ( z.type->size <= creature_size::small ||
-                                                           z.is_hallucination() ||
-                                                           z.type->in_species( species_HALLUCINATION ) ) ) {
-                        continue;
-                    }
-                    if( !aim_bounds.is_point_inside( trajectory_point ) ) {
-                        // take a photo of the monster that's in the way
-                        p->add_msg_if_player( m_warning, _( "A %s got in the way of your photo." ), z.name() );
-                        incorrect_focus = true;
-                    } else if( trajectory_point != aim_point ) { // shoot past mon that will be in photo anyway
-                        continue;
-                    }
-                    // get a special message if the target is a hallucination
-                    if( trajectory_point == aim_point && ( z.is_hallucination() ||
-                                                           z.type->in_species( species_HALLUCINATION ) ) ) {
-                        p->add_msg_if_player( _( "Strange… there's nothing in the center of this picture?" ) );
-                    }
-                } else if( guy ) {
-                    if( trajectory_point == aim_point && guy->is_hallucination() ) {
-                        p->add_msg_if_player( _( "Strange… %s isn't visible on the picture?" ), guy->get_name() );
-                    } else if( !aim_bounds.is_point_inside( trajectory_point ) ) {
-                        // take a photo of the monster that's in the way
-                        p->add_msg_if_player( m_warning, _( "%s got in the way of your photo." ), guy->get_name() );
-                        incorrect_focus = true;
-                    } else if( trajectory_point != aim_point ) {  // shoot past guy that will be in photo anyway
-                        continue;
-                    }
-                }
-                if( incorrect_focus ) {
-                    photo_quality = photo_quality == 0 ? 0 : photo_quality - 1;
-                }
-
-                std::vector<item::extended_photo_def> extended_photos;
-                std::vector<monster *> monster_vec;
-                std::vector<Character *> character_vec;
-                item::extended_photo_def photo = photo_def_for_camera_point( trajectory_point, p->pos_bub(),
-                    monster_vec, character_vec );
-                photo.quality = photo_quality;
-
-                try {
-                    ccb::domains::items::read_extended_photos( *(edevice_photos),  extended_photos, "CAMERA_EXTENDED_PHOTOS", false );
-                    extended_photos.push_back( photo );
-                    ccb::domains::items::write_extended_photos( *(edevice_photos),  extended_photos, "CAMERA_EXTENDED_PHOTOS" );
-                } catch( const JsonError &e ) {
-                    debugmsg( "Error when adding new photo (loaded photos = %i): %s", extended_photos.size(),
-                              e.c_str() );
-                }
-
-                const bool selfie = std::find( character_vec.begin(), character_vec.end(),
-                                               p ) != character_vec.end();
-
-                if( selfie ) {
-                    p->add_msg_if_player( _( "You took a selfie." ) );
-                } else {
-                    if( p->is_blind() ) {
-                        p->add_msg_if_player( _( "You took a photo of %s." ), photo.name );
-                    } else {
-                        p->add_msg_if_player( _( "You took a photo of %1$s. It is %2$s." ), photo.name,
-                                              photo_quality_name( photo_quality ) );
-                    }
-                    std::vector<std::string> blinded_names;
-                    for( monster * const &monster_p : monster_vec ) {
-                        if( dist < 4 && one_in( dist + 2 ) && monster_p->has_flag( mon_flag_SEES ) ) {
-                            monster_p->add_effect( effect_blind, rng( 5_turns, 10_turns ) );
-                            blinded_names.push_back( monster_p->name() );
-                        }
-                    }
-                    for( Character * const &character_p : character_vec ) {
-                        if( dist < 4 && one_in( dist + 2 ) && !character_p->is_blind() ) {
-                            character_p->add_effect( effect_blind, rng( 5_turns, 10_turns ) );
-                            blinded_names.push_back( character_p->get_name() );
-                        }
-                    }
-                    if( !blinded_names.empty() ) {
-                        p->add_msg_if_player( _( "%s looks blinded." ), enumerate_as_string( blinded_names.begin(),
-                        blinded_names.end(), []( const std::string & it ) {
-                            return colorize( it, c_light_blue );
-                        } ) );
-                    }
-                }
-                if( !monster_vec.empty() ) {
-                    item_save_monsters( *p, *edevice_photos, monster_vec, photo_quality );
-                }
-                return 1;
-            }
-        }
-        return 1;
+        return take_camera_photo( p, it, edevice_photos, room_for_photo );
     }
     if( c_view == choice ) {
         view_photos( p, edevice_photos, p->pos_bub() );

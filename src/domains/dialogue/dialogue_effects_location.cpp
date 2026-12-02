@@ -4,6 +4,100 @@
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {
 
+namespace
+{
+
+bool search_location_variable_target( map &here, const tripoint_abs_ms &abs_ms,
+                                      const tripoint_abs_ms &talker_pos,
+                                      const std::string &search_type_val,
+                                      const std::string &cur_search_target,
+                                      const int min_target_dist, const int max_target_dist,
+                                      tripoint_abs_ms &target_pos )
+{
+    if( search_type_val == "monster" && !here.inbounds( abs_ms ) ) {
+        here.spawn_monsters( true, true );
+    }
+    bool found = false;
+    const tripoint_range<tripoint_bub_ms> points = here.points_in_radius( here.get_bub( abs_ms ),
+            static_cast<size_t>( max_target_dist ), static_cast<size_t>( 0 ) );
+    for( const tripoint_bub_ms &search_loc : points ) {
+        if( rl_dist( here.get_bub( talker_pos ), search_loc ) <= min_target_dist ) {
+            continue;
+        }
+        if( search_type_val == "terrain" ) {
+            if( here.ter( search_loc ).id().c_str() == cur_search_target ) {
+                target_pos = here.get_abs( search_loc );
+                found = true;
+                break;
+            }
+        } else if( search_type_val == "furniture" ) {
+            const furn_str_id &fi = here.furn( search_loc ).id();
+            if( fi.c_str() == cur_search_target || ( !fi.is_null() && cur_search_target.empty() ) ) {
+                target_pos = here.get_abs( search_loc );
+                found = true;
+                break;
+            }
+        } else if( search_type_val == "field" ) {
+            if( here.field_at( search_loc ).find_field( field_type_id( cur_search_target ) ) ||
+                cur_search_target.empty() ) {
+                target_pos = here.get_abs( search_loc );
+                found = true;
+                break;
+            }
+        } else if( search_type_val == "trap" ) {
+            const trap &tr = here.tr_at( search_loc );
+            if( tr.id.c_str() == cur_search_target || ( !tr.is_null() && cur_search_target.empty() ) ) {
+                target_pos = here.get_abs( search_loc );
+                found = true;
+                break;
+            }
+        } else if( search_type_val == "monster" ) {
+            Creature *tmp_critter = get_creature_tracker().creature_at( here.get_abs( search_loc ) );
+            if( const monster *mon = tmp_critter ? tmp_critter->as_monster() : nullptr;
+                mon != nullptr && ( mon->type->id.c_str() == cur_search_target ||
+                                    cur_search_target.empty() ) ) {
+                target_pos = here.get_abs( search_loc );
+                found = true;
+                g->despawn_nonlocal_monsters();
+                break;
+            }
+        } else if( search_type_val == "species" ) {
+            Creature *tmp_critter = get_creature_tracker().creature_at( here.get_abs( search_loc ) );
+            const species_id species_target( cur_search_target );
+            if( tmp_critter != nullptr && tmp_critter->capabilities().is_monster_archetype() &&
+                ( tmp_critter->in_species( species_target ) || cur_search_target.empty() ) ) {
+                target_pos = here.get_abs( search_loc );
+                found = true;
+                g->despawn_nonlocal_monsters();
+                break;
+            }
+        } else if( search_type_val == "npc" ) {
+            for( shared_ptr_fast<npc> &person :
+                 overmap_buffer.get_npcs_near( project_to<coords::sm>( abs_ms ), 1 ) ) {
+                if( person->pos_bub() == search_loc && ( person->myclass.c_str() == cur_search_target ||
+                        cur_search_target.empty() ) ) {
+                    target_pos = here.get_abs( search_loc );
+                    found = true;
+                    break;
+                }
+            }
+        } else if( search_type_val == "zone" ) {
+            if( zone_manager::get_manager().get_zone_at( here.get_abs( search_loc ),
+                    zone_type_id( cur_search_target ) ) ) {
+                target_pos = here.get_abs( search_loc );
+                found = true;
+                break;
+            }
+        }
+    }
+    if( search_type_val == "monster" ) {
+        g->despawn_nonlocal_monsters();
+    }
+    return found;
+}
+
+} // namespace
+
 talk_effect_fun_t::func f_location_variable( const JsonObject &jo, std::string_view member,
         std::string_view src, bool is_npc )
 {
@@ -12,51 +106,25 @@ talk_effect_fun_t::func f_location_variable( const JsonObject &jo, std::string_v
     dbl_or_var dov_z_adjust = get_dbl_or_var( jo, "z_adjust", false, 0 );
     dbl_or_var dov_x_adjust = get_dbl_or_var( jo, "x_adjust", false, 0 );
     dbl_or_var dov_y_adjust = get_dbl_or_var( jo, "y_adjust", false, 0 );
-    bool z_override = jo.get_bool( "z_override", false );
+    const bool z_override = jo.get_bool( "z_override", false );
     const bool outdoor_only = jo.get_bool( "outdoor_only", false );
     const bool passable_only = jo.get_bool( "passable_only", false );
-    std::optional < mission_target_params > target_params;
+    std::optional<mission_target_params> target_params;
     if( jo.has_object( "target_params" ) ) {
         JsonObject target_obj = jo.get_object( "target_params" );
         target_params = mission_util::parse_mission_om_target( target_obj );
     }
 
-    std::optional < str_or_var > search_target;
-    std::optional < std::string > search_type;
+    std::optional<str_or_var> search_target;
+    std::optional<std::string> search_type;
     dbl_or_var dov_target_min_radius = get_dbl_or_var( jo, "target_min_radius", false, 0 );
     dbl_or_var dov_target_max_radius = get_dbl_or_var( jo, "target_max_radius", false, 0 );
     int target_types = 0;
-    if( jo.has_member( "terrain" ) ) {
-        target_types++;
-        search_type = "terrain";
-    }
-    if( jo.has_member( "furniture" ) ) {
-        target_types++;
-        search_type = "furniture";
-    }
-    if( jo.has_member( "field" ) ) {
-        target_types++;
-        search_type = "field";
-    }
-    if( jo.has_member( "monster" ) ) {
-        target_types++;
-        search_type = "monster";
-    }
-    if( jo.has_member( "npc" ) ) {
-        target_types++;
-        search_type = "npc";
-    }
-    if( jo.has_member( "species" ) ) {
-        target_types++;
-        search_type = "species";
-    }
-    if( jo.has_member( "trap" ) ) {
-        target_types++;
-        search_type = "trap";
-    }
-    if( jo.has_member( "zone" ) ) {
-        target_types++;
-        search_type = "zone";
+    for( const char *key : { "terrain", "furniture", "field", "monster", "npc", "species", "trap", "zone" } ) {
+        if( jo.has_member( key ) ) {
+            target_types++;
+            search_type = key;
+        }
     }
     if( target_types == 1 ) {
         search_target = get_str_or_var( jo.get_member( search_type.value() ), search_type.value(), true );
@@ -64,12 +132,11 @@ talk_effect_fun_t::func f_location_variable( const JsonObject &jo, std::string_v
         jo.throw_error( "Can only have one of terrain, furniture, field, monster, species, trap, zone, or npc." );
     }
 
-    var_info var = read_var_info( jo.get_object( member ) );
-    var_type type = var.type;
-    std::string var_name = var.name;
-
-    std::vector < effect_on_condition_id > true_eocs = load_eoc_vector( jo, "true_eocs", src );
-    std::vector < effect_on_condition_id > false_eocs = load_eoc_vector( jo, "false_eocs", src );
+    const var_info var = read_var_info( jo.get_object( member ) );
+    const var_type type = var.type;
+    const std::string var_name = var.name;
+    const std::vector<effect_on_condition_id> true_eocs = load_eoc_vector( jo, "true_eocs", src );
+    const std::vector<effect_on_condition_id> false_eocs = load_eoc_vector( jo, "false_eocs", src );
 
     return [dov_min_radius, dov_max_radius, var_name, outdoor_only, passable_only, target_params,
             is_npc, type, dov_x_adjust, dov_y_adjust, dov_z_adjust, z_override, true_eocs, false_eocs,
@@ -79,120 +146,38 @@ talk_effect_fun_t::func f_location_variable( const JsonObject &jo, std::string_v
         tripoint_abs_ms target_pos = talker_pos;
         if( target_params.has_value() ) {
             const tripoint_abs_omt omt_pos = mission_util::get_om_terrain_pos( target_params.value(), d );
-            target_pos = tripoint_abs_ms( project_to < coords::ms > ( omt_pos ).x(),
-                                          project_to < coords::ms > ( omt_pos ).y(),
-                                          project_to < coords::ms > ( omt_pos ).z() );
+            target_pos = tripoint_abs_ms( project_to<coords::ms>( omt_pos ).x(),
+                                          project_to<coords::ms>( omt_pos ).y(),
+                                          project_to<coords::ms>( omt_pos ).z() );
         }
         const tripoint_abs_ms abs_ms( target_pos );
         map *here_ptr = &get_map();
-        std::unique_ptr < map > distant_map = std::make_unique < map > ();
+        std::unique_ptr<map> distant_map = std::make_unique<map>();
         if( !here_ptr->inbounds( abs_ms ) ) {
-            distant_map->load( project_to < coords::sm > ( abs_ms ), false );
+            distant_map->load( project_to<coords::sm>( abs_ms ), false );
             here_ptr = distant_map.get();
         }
         map &here = *here_ptr;
         if( search_target.has_value() ) {
-            if( search_type.value() == "monster" && !here.inbounds( abs_ms ) ) {
-                here.spawn_monsters( true, true );
-            }
-            int min_target_dist = dov_target_min_radius.evaluate( d );
-            std::string cur_search_target = search_target.value().evaluate( d );
-            bool found = false;
-            tripoint_range < tripoint_bub_ms > points = here.points_in_radius( here.get_bub( abs_ms ),
-                size_t( dov_target_max_radius.evaluate( d ) ), size_t( 0 ) );
-            for( const tripoint_bub_ms &search_loc : points ) {
-                if( rl_dist( here.get_bub( talker_pos ), search_loc ) <= min_target_dist ) {
-                    continue;
-                }
-                if( search_type.value() == "terrain" ) {
-                    if( here.ter( search_loc ).id().c_str() == cur_search_target ) {
-                        target_pos = here.get_abs( search_loc );
-                        found = true;
-                        break;
-                    }
-                } else if( search_type.value() == "furniture" ) {
-                    const furn_str_id &fi = here.furn( search_loc ).id();
-                    if( fi.c_str() == cur_search_target ||
-                        ( !fi.is_null() && cur_search_target.empty() ) ) {
-                        target_pos = here.get_abs( search_loc );
-                        found = true;
-                        break;
-                    }
-                } else if( search_type.value() == "field" ) {
-                    field &fields_here = here.field_at( search_loc );
-                    if( fields_here.find_field( field_type_id( cur_search_target ) ) || cur_search_target.empty() ) {
-                        target_pos = here.get_abs( search_loc );
-                        found = true;
-                        break;
-                    }
-                } else if( search_type.value() == "trap" ) {
-                    const trap &tr = here.tr_at( search_loc );
-                    if( tr.id.c_str() == cur_search_target ||
-                        ( !tr.is_null() &&
-                          cur_search_target.empty() ) ) {
-                        target_pos = here.get_abs( search_loc );
-                        found = true;
-                        break;
-                    }
-                } else if( search_type.value() == "monster" ) {
-                    Creature *tmp_critter = get_creature_tracker().creature_at( here.get_abs( search_loc ) );
-                    if( tmp_critter != nullptr && tmp_critter->capabilities().is_monster_archetype() &&
-                        ( tmp_critter->as_monster()->type->id.c_str() == cur_search_target ||
-                          cur_search_target.empty() ) ) {
-                        target_pos = here.get_abs( search_loc );
-                        found = true;
-                        g->despawn_nonlocal_monsters();
-                        break;
-                    }
-                } else if( search_type.value() == "species" ) {
-                    Creature *tmp_critter = get_creature_tracker().creature_at( here.get_abs( search_loc ) );
-                    const species_id species_target( cur_search_target );
-                    if( tmp_critter != nullptr && tmp_critter->capabilities().is_monster_archetype() &&
-                        ( tmp_critter->in_species( species_target ) ||
-                          cur_search_target.empty() ) ) {
-                        target_pos = here.get_abs( search_loc );
-                        found = true;
-                        g->despawn_nonlocal_monsters();
-                        break;
-                    }
-                } else if( search_type.value() == "npc" ) {
-                    for( shared_ptr_fast < npc > &person : overmap_buffer.get_npcs_near( project_to < coords::sm >
-                            ( abs_ms ),
-                            1 ) ) {
-                        if( person->pos_bub() == search_loc && ( person->myclass.c_str() == cur_search_target ||
-                                cur_search_target.empty() ) ) {
-                            target_pos = here.get_abs( search_loc );
-                            found = true;
-                            break;
-                        }
-                    }
-                } else if( search_type.value() == "zone" ) {
-                    zone_manager &mgr = zone_manager::get_manager();
-                    if( mgr.get_zone_at( here.get_abs( search_loc ), zone_type_id( cur_search_target ) ) ) {
-                        target_pos = here.get_abs( search_loc );
-                        found = true;
-                        break;
-                    }
-                }
-            }
+            const bool found = search_location_variable_target(
+                                   here, abs_ms, talker_pos, search_type.value(),
+                                   search_target.value().evaluate( d ),
+                                   dov_target_min_radius.evaluate( d ),
+                                   dov_target_max_radius.evaluate( d ), target_pos );
             talker_pos = target_pos;
-            if( search_type.value() == "monster" ) {
-                g->despawn_nonlocal_monsters();
-            }
             if( !found ) {
                 run_eoc_vector( false_eocs, d );
                 return;
             }
         }
 
-        int max_radius = dov_max_radius.evaluate( d );
+        const int max_radius = dov_max_radius.evaluate( d );
         if( max_radius > 0 ) {
             bool found = false;
-            int min_radius = dov_min_radius.evaluate( d );
+            const int min_radius = dov_min_radius.evaluate( d );
             for( int attempts = 0; attempts < 25; attempts++ ) {
-                target_pos = talker_pos + tripoint_rel_ms( rng( -max_radius, max_radius ), rng( -max_radius,
-                    max_radius ),
-                    0 );
+                target_pos = talker_pos + tripoint_rel_ms( rng( -max_radius, max_radius ),
+                             rng( -max_radius, max_radius ), 0 );
                 if( ( !outdoor_only || here.is_outside( here.get_bub( target_pos ) ) ) &&
                     ( !passable_only || here.passable_through( here.get_bub( target_pos ) ) ) &&
                     rl_dist( target_pos, talker_pos ) >= min_radius ) {
@@ -206,16 +191,11 @@ talk_effect_fun_t::func f_location_variable( const JsonObject &jo, std::string_v
             }
         }
 
-        // move the found value by the adjusts
         target_pos = target_pos + tripoint( dov_x_adjust.evaluate( d ), dov_y_adjust.evaluate( d ), 0 );
-
         if( z_override ) {
-            target_pos = { target_pos.xy(),
-                           dov_z_adjust.evaluate( d )
-                         };
+            target_pos = { target_pos.xy(), dov_z_adjust.evaluate( d ) };
         } else {
-            target_pos = target_pos + tripoint( 0, 0,
-                                                dov_z_adjust.evaluate( d ) );
+            target_pos = target_pos + tripoint( 0, 0, dov_z_adjust.evaluate( d ) );
         }
         write_var_value( type, var_name, &d, target_pos );
         run_eoc_vector( true_eocs, d );

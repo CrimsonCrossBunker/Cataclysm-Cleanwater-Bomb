@@ -581,6 +581,84 @@ void execute_vehicle_part_remove_service( map &here, npc &p, avatar &player_char
     return;
 }
 
+static bool checkout_vehicle_part_service_payment(
+    npc &p, const std::vector<vehicle_part_install_candidate> &candidates, const int total_cost )
+{
+    std::vector<item *> protected_trade_items;
+    std::unordered_set<item *> protected_trade_item_set;
+    const auto protect_item = [&]( item * protected_item ) {
+        if( protected_trade_item_set.insert( protected_item ).second &&
+            !protected_item->has_var( VAR_TRADE_IGNORE ) ) {
+            protected_item->set_var( VAR_TRADE_IGNORE, 1 );
+            protected_trade_items.push_back( protected_item );
+        }
+    };
+    const auto protect_location_tree = [&]( item_location protected_location ) {
+        while( protected_location ) {
+            protect_item( &*protected_location );
+            for( item *contained : ccb::domains::items::all_items_ptr( *( protected_location ) ) ) {
+                protect_item( contained );
+            }
+            if( protected_location.where() != item_location::type::container ) {
+                break;
+            }
+            protected_location = protected_location.parent_item();
+        }
+    };
+    for( const vehicle_part_install_candidate &candidate : candidates ) {
+        protect_location_tree( candidate.location );
+    }
+    const bool paid = total_cost <= 0 || npc_trading::pay_npc( p, total_cost );
+    for( item *protected_item : protected_trade_items ) {
+        protected_item->erase_var( VAR_TRADE_IGNORE );
+    }
+    if( !paid ) {
+        p.set_value( vehicle_part_service_status, "payment_cancelled" );
+    }
+    return paid;
+}
+
+static bool confirm_vehicle_part_install_warnings(
+    Character &player_character, const vehicle &veh, const vpart_info &part,
+    const std::vector<vehicle_part_install_candidate> &candidates,
+    const std::vector<vehicle_part_install_service_entry> &entries,
+    const bool batch, const int total_cost, const time_duration total_time,
+    bool &disable_flyable )
+{
+    if( ccb::domains::vehicles::topology::is_foldable( veh ) && !part.folded_volume ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm(
+                "npctalk_funcs::install_vehicle_part_unfoldable",
+                _( "Installing this part will make the vehicle unfoldable.  Continue?" ) ) );
+        if( !ans || ans->cancelled || !ans->confirmed ) {
+            return false;
+        }
+    }
+    disable_flyable = ccb::domains::vehicles::kinematics::would_install_prevent_flyable(
+                          veh, part, player_character );
+    if( disable_flyable ) {
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm(
+                "npctalk_funcs::install_vehicle_part_flyable",
+                _( "Installing this part will make the vehicle no longer flightworthy.  Continue?" ) ) );
+        if( !ans || ans->cancelled || !ans->confirmed ) {
+            return false;
+        }
+    }
+    const std::string confirmation =
+        batch ?
+        string_format( _( "Install %1$d copies of %2$s in the selected area of the %3$s "
+                          "for %4$s?  Estimated total time: %5$s." ),
+                       entries.size(), part.name(), veh.name, format_money( total_cost ),
+                       to_string_approx( total_time ) ) :
+        string_format( _( "Install %1$s into the %2$s for %3$s?  Estimated time: %4$s." ),
+                       candidates.front().location->tname(), veh.name, format_money( total_cost ),
+                       to_string_approx( total_time ) );
+    const ccb::protocol::ChoiceAnswer *const install_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::confirm( "npctalk_funcs::install_vehicle_part", confirmation ) );
+    return install_ans && !install_ans->cancelled && install_ans->confirmed;
+}
+
 void execute_vehicle_part_install_service( map &here, npc &p, avatar &player_character,
         vehicle &veh, const std::string &vehicle_snapshot,
         const trade_item_locations &trade_items, const vpart_id &part_id, bool batch,
@@ -594,7 +672,7 @@ void execute_vehicle_part_install_service( map &here, npc &p, avatar &player_cha
         return;
     }
     const std::vector<vehicle_part_install_candidate> sources = vehicle_part_sources(
-            player_character, p, part, install_time, trade_items );
+                player_character, p, part, install_time, trade_items );
     std::vector<vehicle_part_install_candidate> candidates;
     if( batch ) {
         candidates = choose_vehicle_part_batch_sources_prompt( sources, mounts.size() );
@@ -644,68 +722,12 @@ void execute_vehicle_part_install_service( map &here, npc &p, avatar &player_cha
     if( !direction ) {
         return;
     }
-    if( ccb::domains::vehicles::topology::is_foldable( veh ) && !part.folded_volume ) {
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            ccb::protocol::ChoiceSpec::confirm(
-                "npctalk_funcs::install_vehicle_part_unfoldable",
-                _( "Installing this part will make the vehicle unfoldable.  Continue?" ) ) );
-        if( !ans || ans->cancelled || !ans->confirmed ) {
-            return;
-        }
-    }
-    const bool disable_flyable = ccb::domains::vehicles::kinematics::would_install_prevent_flyable( veh,  part, player_character );
-    if( disable_flyable ) {
-        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
-            ccb::protocol::ChoiceSpec::confirm(
-                "npctalk_funcs::install_vehicle_part_flyable",
-                _( "Installing this part will make the vehicle no longer flightworthy.  Continue?" ) ) );
-        if( !ans || ans->cancelled || !ans->confirmed ) {
-            return;
-        }
-    }
-    const std::string confirmation = batch ?
-                                     string_format( _( "Install %1$d copies of %2$s in the selected area of the %3$s "
-                      "for %4$s?  Estimated total time: %5$s." ),
-                                         entries.size(), part.name(), veh.name, format_money( total_cost ),
-                                         to_string_approx( total_time ) ) :
-                                     string_format( _( "Install %1$s into the %2$s for %3$s?  Estimated time: %4$s." ),
-                                         candidates.front().location->tname(), veh.name, format_money( total_cost ),
-                                         to_string_approx( total_time ) );
-    const ccb::protocol::ChoiceAnswer *const install_ans = ccb::sim::ChoiceSession::query_active(
-        ccb::protocol::ChoiceSpec::confirm( "npctalk_funcs::install_vehicle_part", confirmation ) );
-    if( !install_ans || install_ans->cancelled || !install_ans->confirmed ) {
+    bool disable_flyable = false;
+    if( !confirm_vehicle_part_install_warnings( player_character, veh, part, candidates, entries,
+            batch, total_cost, total_time, disable_flyable ) ) {
         return;
     }
-    std::vector<item *> protected_trade_items;
-    std::unordered_set<item *> protected_trade_item_set;
-    const auto protect_item = [&]( item * protected_item ) {
-        if( protected_trade_item_set.insert( protected_item ).second &&
-            !protected_item->has_var( VAR_TRADE_IGNORE ) ) {
-            protected_item->set_var( VAR_TRADE_IGNORE, 1 );
-            protected_trade_items.push_back( protected_item );
-        }
-    };
-    const auto protect_location_tree = [&]( item_location protected_location ) {
-        while( protected_location ) {
-            protect_item( &*protected_location );
-            for( item *contained : ccb::domains::items::all_items_ptr( *(protected_location) ) ) {
-                protect_item( contained );
-            }
-            if( protected_location.where() != item_location::type::container ) {
-                break;
-            }
-            protected_location = protected_location.parent_item();
-        }
-    };
-    for( const vehicle_part_install_candidate &candidate : candidates ) {
-        protect_location_tree( candidate.location );
-    }
-    const bool paid = total_cost <= 0 || npc_trading::pay_npc( p, total_cost );
-    for( item *protected_item : protected_trade_items ) {
-        protected_item->erase_var( VAR_TRADE_IGNORE );
-    }
-    if( !paid ) {
-        p.set_value( vehicle_part_service_status, "payment_cancelled" );
+    if( !checkout_vehicle_part_service_payment( p, candidates, total_cost ) ) {
         return;
     }
 

@@ -316,18 +316,52 @@ bool mattack::pull_metal_weapon( monster *z )
     return true;
 }
 
+namespace
+{
+
+void revive_selected_corpse( monster *z, map &here, Character &player_character,
+                             const bool sees_necromancer,
+                             const std::pair<tripoint_bub_ms, item *> &raised )
+{
+    cata_assert( raised.second );
+    // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
+    const float corpse_damage = raised.second->damage_level();
+    creature_tracker &creatures = get_creature_tracker();
+    if( !g->revive_corpse( raised.first, *raised.second ) ) {
+        return;
+    }
+    here.i_rem( raised.first, raised.second );
+    if( here.tr_at( raised.first ) == trap_id( "tr_dormant_corpse" ) ) {
+        here.remove_trap( raised.first );
+    }
+    if( sees_necromancer ) {
+        add_msg( m_info, _( "You feel a strange pulse of energy from the %s." ), z->name() );
+    }
+    z->remove_effect( effect_raising );
+    z->mod_moves( -z->type->speed );
+    const float speed_penalty = 0.1 + ( corpse_damage * 0.1 );
+    z->set_speed_base( z->get_speed_base() - speed_penalty * z->type->speed );
+    monster *const zed = creatures.creature_at<monster>( raised.first );
+    if( !zed ) {
+        debugmsg( "Misplaced or failed to revive a zombie corpse" );
+        return;
+    }
+    zed->make_ally( *z );
+    if( player_character.sees( here, *zed ) ) {
+        add_msg( m_warning, _( "A nearby %s rises from the dead!" ), zed->name() );
+    } else if( sees_necromancer ) {
+        add_msg( m_info, _( "But nothing seems to happen." ) );
+    }
+}
+
+} // namespace
+
 bool mattack::resurrect( monster *z )
 {
     map &here = get_map();
 
-    // Chance to recover some of our missing speed (yes this will regain
-    // loses from being revived ourselves as well).
-    // Multiplying by (current base speed / max speed) means that the
-    // rate of speed regaining is unaffected by what our current speed is, i.e.
-    // we will regain the same amount per minute at speed 50 as speed 200.
-    if( one_in( static_cast<int>( 15 * static_cast<double>( z->get_speed_base() ) / static_cast<double>
-                                  ( z->type->speed ) ) ) ) {
-        // Restore 10% of our current speed, capping at our type maximum
+    if( one_in( static_cast<int>( 15 * static_cast<double>( z->get_speed_base() ) /
+                                  static_cast<double>( z->type->speed ) ) ) ) {
         z->set_speed_base( std::min( z->type->speed,
                                      static_cast<int>( z->get_speed_base() + .1 * z->type->speed ) ) );
     }
@@ -338,13 +372,11 @@ bool mattack::resurrect( monster *z )
     }
 
     Character &player_character = get_player_character();
-    bool sees_necromancer = player_character.sees( here, *z );
+    const bool sees_necromancer = player_character.sees( here, *z );
     std::vector<std::pair<tripoint_bub_ms, item *>> corpses;
-    // Find all corpses that we can see within 10 tiles.
-    int range = 10;
+    const int range = 10;
     bool found_eligible_corpse = false;
     int lowest_raise_score = INT_MAX;
-    // Cache map stats.
     std::unordered_map<tripoint_bub_ms, bool> sees_and_is_empty_cache;
     auto sees_and_is_empty = [&sees_and_is_empty_cache, &z, &here]( const tripoint_bub_ms & T ) {
         auto iter = sees_and_is_empty_cache.find( T );
@@ -354,8 +386,9 @@ bool mattack::resurrect( monster *z )
         sees_and_is_empty_cache[T] = here.sees( z->pos_bub(), T, -1 ) && g->is_empty( T );
         return sees_and_is_empty_cache[T];
     };
-    for( item_location &location : ccb::domains::maps::get_active_items_in_radius( here,  z->pos_bub(), range,
-            special_item_type::corpse ) ) {
+
+    for( item_location &location : ccb::domains::maps::get_active_items_in_radius( here, z->pos_bub(),
+            range, special_item_type::corpse ) ) {
         const tripoint_bub_ms &p = location.pos_bub( here );
         item &i = *location;
         const mtype *mt = ccb::domains::items::get_mtype( i );
@@ -366,10 +399,8 @@ bool mattack::resurrect( monster *z )
         if( here.get_field_intensity( p, fd_fire ) > 1 || !sees_and_is_empty( p ) ) {
             continue;
         }
-
         found_eligible_corpse = true;
         if( raising_level == 0 ) {
-            // Since we have a target, start charging to raise it.
             if( sees_necromancer ) {
                 add_msg( m_info, _( "The %s throws its arms wide." ), z->name() );
             }
@@ -379,16 +410,15 @@ bool mattack::resurrect( monster *z )
             }
             return false;
         }
-        int raise_score = ( i.damage_level() + 1 ) * mt->hp + i.burnt;
+        const int raise_score = ( i.damage_level() + 1 ) * mt->hp + i.burnt;
         lowest_raise_score = std::min( lowest_raise_score, raise_score );
         if( raise_score <= raising_level ) {
             corpses.emplace_back( p.raw(), &i );
         }
     }
 
-    if( corpses.empty() ) { // No nearby corpses
+    if( corpses.empty() ) {
         if( found_eligible_corpse ) {
-            // There was a corpse, but we haven't charged enough.
             if( sees_necromancer && x_in_y( 1, std::sqrt( lowest_raise_score / 30.0 ) ) ) {
                 add_msg( m_info, _( "The %s gesticulates wildly." ), z->name() );
             }
@@ -400,72 +430,23 @@ bool mattack::resurrect( monster *z )
         } else if( raising_level != 0 ) {
             z->remove_effect( effect_raising );
         }
-        // Check to see if there are any nearby living zombies to see if we should get angry
         const bool allies = g->get_creature_if( [&]( const Creature & critter ) {
             const monster *const zed = dynamic_cast<const monster *>( &critter );
             return zed && zed != z && zed->type->has_flag( mon_flag_REVIVES ) &&
                    zed->type->in_species( species_ZOMBIE ) &&
-                   z->attitude_to( *zed ) == Creature::Attitude::FRIENDLY  &&
+                   z->attitude_to( *zed ) == Creature::Attitude::FRIENDLY &&
                    ccb::internal::mon_split::within_target_range( z, zed, 10 );
         } );
-        if( !allies ) {
-            // Nobody around who we could revive, get angry
-            z->anger = 100;
-        } else {
-            // Someone is around who might die and we could revive,
-            // calm down.
-            z->anger = 5;
-        }
+        z->anger = allies ? 5 : 100;
         return false;
-    } else {
-        // We're reviving someone/could revive someone, calm down.
-        z->anger = 5;
     }
 
+    z->anger = 5;
     if( z->get_speed_base() <= z->type->speed / 2 ) {
-        // We can only resurrect so many times in a time period
-        // and we're currently out
         return false;
     }
 
-    std::pair<tripoint_bub_ms, item *> raised = random_entry( corpses );
-    // To appease static analysis
-    cata_assert( raised.second );
-    // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
-    float corpse_damage = raised.second->damage_level();
-    creature_tracker &creatures = get_creature_tracker();
-    // Did we successfully raise something?
-    if( g->revive_corpse( raised.first, *raised.second ) ) {
-        here.i_rem( raised.first, raised.second );
-        // check to ensure that we destroy any dormant zombie traps in the same tile.
-        if( here.tr_at( raised.first ) == trap_id( "tr_dormant_corpse" ) ) {
-            here.remove_trap( raised.first );
-        }
-        if( sees_necromancer ) {
-            add_msg( m_info, _( "You feel a strange pulse of energy from the %s." ), z->name() );
-        }
-        z->remove_effect( effect_raising );
-        // Takes one turn
-        // Note: Moves will already be 0 when raised, this purposefully incurs a move deficit.
-        z->mod_moves( -z->type->speed );
-        // Penalize speed by between 10% and 50% based on how damaged the corpse is.
-        float speed_penalty = 0.1 + ( corpse_damage * 0.1 );
-        z->set_speed_base( z->get_speed_base() - speed_penalty * z->type->speed );
-        monster *const zed = creatures.creature_at<monster>( raised.first );
-        if( !zed ) {
-            debugmsg( "Misplaced or failed to revive a zombie corpse" );
-            return true;
-        }
-
-        zed->make_ally( *z );
-        if( player_character.sees( here, *zed ) ) {
-            add_msg( m_warning, _( "A nearby %s rises from the dead!" ), zed->name() );
-        } else if( sees_necromancer ) {
-            // We saw the necromancer but not the revival
-            add_msg( m_info, _( "But nothing seems to happen." ) );
-        }
-    }
-
+    revive_selected_corpse( z, here, player_character, sees_necromancer, random_entry( corpses ) );
     return true;
 }
 

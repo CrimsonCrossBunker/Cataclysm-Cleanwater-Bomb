@@ -82,8 +82,7 @@
 #include "iuse_actor.h"
 #include "keg.h"
 #include "liquid_transfer.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
+#include "sim/behaviors/behavior_primitives.h"
 #include "magic_teleporter_list.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
@@ -164,63 +163,48 @@ using ccb::internal::iexamine_split::cyborg_on_couch;
 using ccb::internal::iexamine_split::operator_present;
 using ccb::internal::iexamine_split::player_on_couch;
 
-void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
+namespace
 {
-    map &here = get_map();
 
-    bool adjacent_couch = false;
-    static avatar null_player;
-    tripoint_bub_ms couch_pos;
-    Character &patient = player_on_couch( you, examp, null_player, adjacent_couch, couch_pos );
-    Character &Operator = operator_present( you, examp, null_player );
-
-    static item null_cyborg;
-    item &cyborg = cyborg_on_couch( couch_pos, null_cyborg );
-
-    ccb::domains::iexamine::autodoc_context ctx;
-    ctx.adjacent_couch = adjacent_couch;
-    ctx.has_patient = &patient != &null_player;
-    ctx.has_cyborg = &cyborg != &null_cyborg;
-    if( ctx.has_cyborg ) {
-        ctx.cyborg_is_dead_corpse = cyborg.typeId() == itype_corpse && !cyborg.active;
-        ctx.cyborg_is_full_cyborg = !ctx.cyborg_is_dead_corpse &&
-                                    ( cyborg.typeId() == itype_bot_broken_cyborg ||
-                                      cyborg.typeId() == itype_corpse );
+void populate_autodoc_patient_context( map &here, Character &you, const tripoint_bub_ms &examp,
+                                       Character &patient, Character &Operator,
+                                       const Character &null_player,
+                                       ccb::domains::iexamine::autodoc_context &ctx,
+                                       std::vector<item> &arm_splints,
+                                       std::vector<item> &leg_splints,
+                                       std::vector<bionic_id> &bio_list,
+                                       std::vector<const bionic *> &bionics )
+{
+    ctx.patient_busy = patient.mind().activity.id() == ACT_OPERATION;
+    if( ctx.patient_busy ) {
+        ctx.busy_remaining = to_string( time_duration::from_moves( patient.mind().activity.moves_left ) );
+        return;
     }
-
-    std::vector<item> arm_splints;
-    std::vector<item> leg_splints;
-    std::vector<bionic_id> bio_list;
-    std::vector<const bionic *> bionics;
-
-    if( ctx.has_patient ) {
-        ctx.patient_busy = patient.mind().activity.id() == ACT_OPERATION;
-        if( ctx.patient_busy ) {
-            ctx.busy_remaining = to_string( time_duration::from_moves( patient.mind().activity.moves_left ) );
-        } else {
-            ctx.unsafe_usage = &Operator == &null_player || ( &Operator == &you && &patient == &you );
-            for( const item &supplies : here.i_at( examp ) ) {
-                if( supplies.typeId() == itype_arm_splint ) {
-                    arm_splints.push_back( supplies );
-                }
-                if( supplies.typeId() == itype_leg_splint ) {
-                    leg_splints.push_back( supplies );
-                }
-            }
-            ctx.arm_splint_count = static_cast<int>( arm_splints.size() );
-            ctx.leg_splint_count = static_cast<int>( leg_splints.size() );
-            ctx.patient_is_avatar = patient.capabilities().requires_prompts;
-            ctx.patient_disp_name = patient.disp_name();
-            for( const bionic &bio : *patient.body_state().my_bionics ) {
-                if( item::type_is_defined( bio.info().itype() ) ) {
-                    bio_list.emplace_back( bio.id );
-                    bionics.push_back( &bio );
-                    ctx.patient_bionics.push_back( { bio.id.str(), bio.info().name.translated() } );
-                }
-            }
+    ctx.unsafe_usage = &Operator == &null_player || ( &Operator == &you && &patient == &you );
+    for( const item &supplies : here.i_at( examp ) ) {
+        if( supplies.typeId() == itype_arm_splint ) {
+            arm_splints.push_back( supplies );
+        }
+        if( supplies.typeId() == itype_leg_splint ) {
+            leg_splints.push_back( supplies );
         }
     }
+    ctx.arm_splint_count = static_cast<int>( arm_splints.size() );
+    ctx.leg_splint_count = static_cast<int>( leg_splints.size() );
+    ctx.patient_is_avatar = patient.capabilities().requires_prompts;
+    ctx.patient_disp_name = patient.disp_name();
+    for( const bionic &bio : *patient.body_state().my_bionics ) {
+        if( item::type_is_defined( bio.info().itype() ) ) {
+            bio_list.emplace_back( bio.id );
+            bionics.push_back( &bio );
+            ctx.patient_bionics.push_back( { bio.id.str(), bio.info().name.translated() } );
+        }
+    }
+}
 
+ccb::domains::iexamine::autodoc_step_result run_autodoc_fsm_prompts(
+    const ccb::domains::iexamine::autodoc_context &ctx )
+{
     ccb::domains::iexamine::autodoc_state fsm_state;
     ccb::domains::iexamine::autodoc_step_result step =
         ccb::domains::iexamine::step_autodoc( fsm_state, ctx );
@@ -257,7 +241,290 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
         }
         step = ccb::domains::iexamine::step_autodoc( fsm_state, ctx, chosen );
     }
+    return step;
+}
 
+void autodoc_execute_install_cbm( Character &you, Character &patient, Character &null_player,
+                                  const bool needs_anesthesia )
+{
+    item_location bionic;
+    ccb::sim::prompts::inv_install_bionic_into( you, you, patient, false, bionic );
+    if( !bionic ) {
+        return;
+    }
+
+    const itype *itemtype = bionic.get_item()->type;
+    Character &installer = best_installer( you, null_player, itemtype->bionic->difficulty );
+    if( &installer == &null_player ) {
+        return;
+    }
+
+    std::vector<item_comp> progs;
+    bool has_install_program = false;
+    std::vector<const item *> install_programs = you.crafting_inventory().items_with( [itemtype](
+            const item & it ) -> bool { return it.typeId() == itemtype->bionic->installation_data; } );
+    if( !install_programs.empty() ) {
+        has_install_program = true;
+        progs.emplace_back( install_programs[0]->typeId(), 1 );
+    }
+
+    ccb::sim::behaviors::AnesthesiaPlanInput anesth_in;
+    anesth_in.is_bionic_surgery = true;
+    anesth_in.pain_immune = !needs_anesthesia;
+    anesth_in.bionic_difficulty = itemtype->bionic->difficulty;
+    anesth_in.patient_weight_kg = units::to_kilogram( ccb::domains::character::bodyweight( patient ) );
+    const ccb::sim::behaviors::AnesthesiaPlan anesth_plan =
+        ccb::sim::behaviors::evaluate_anesthesia_plan( anesth_in );
+    const requirement_data req_anesth = *requirement_data_anesthetic * anesth_plan.install_req_multiplier;
+
+    if( ccb::domains::character::can_install_bionics( patient, ( *itemtype ), installer, true,
+            has_install_program ? 10 : -1 ) ) {
+        const time_duration duration = time_duration::from_minutes( anesth_plan.duration_minutes );
+        ccb::domains::character::introduce_into_anesthesia( patient, duration, installer,
+                needs_anesthesia );
+        std::optional<item> source_item = *bionic.get_item();
+        bionic.remove_item();
+        if( needs_anesthesia ) {
+            for( const auto &e : req_anesth.get_components() ) {
+                you.consume_items( e, 1, is_crafting_component );
+            }
+            for( const auto &e : req_anesth.get_tools() ) {
+                ccb::domains::character::consume_tools( you, e );
+            }
+            you.invalidate_crafting_inventory();
+        }
+        installer.mod_moves( -to_moves<int>( 1_minutes ) );
+        patient.install_bionics( ( *itemtype ), installer, true, has_install_program ? 10 : -1,
+                                 source_item );
+        if( has_install_program ) {
+            you.consume_items( progs );
+        }
+    }
+}
+
+void autodoc_execute_uninstall_cbm( Character &you, Character &patient, Character &null_player,
+                                    const int bionic_index,
+                                    const std::vector<bionic_id> &bio_list,
+                                    const std::vector<const bionic *> &bionics,
+                                    const bool needs_anesthesia,
+                                    const std::vector<tool_comp> &anesth_kit )
+{
+    if( bionic_index < 0 || static_cast<size_t>( bionic_index ) >= bio_list.size() ) {
+        return;
+    }
+
+    const bionic_id &bid = bio_list[bionic_index];
+    const int difficulty = bid->itype()->bionic->difficulty;
+    ccb::sim::behaviors::AnesthesiaPlanInput anesth_in;
+    anesth_in.is_bionic_surgery = true;
+    anesth_in.pain_immune = !needs_anesthesia;
+    anesth_in.bionic_difficulty = difficulty;
+    const ccb::sim::behaviors::AnesthesiaPlan anesth_plan =
+        ccb::sim::behaviors::evaluate_anesthesia_plan( anesth_in );
+
+    Character &installer = best_installer( you, null_player, difficulty );
+    if( &installer == &null_player ) {
+        return;
+    }
+
+    if( ccb::domains::character::can_uninstall_bionic( patient, *bionics[bionic_index], installer,
+            true ) ) {
+        const time_duration duration = time_duration::from_minutes( anesth_plan.duration_minutes );
+        ccb::domains::character::introduce_into_anesthesia( patient, duration, installer,
+                needs_anesthesia );
+        if( needs_anesthesia ) {
+            ccb::domains::character::consume_tools( you, anesth_kit,
+                                                    static_cast<float>( anesth_plan.uninstall_volume_ml ) );
+        }
+        installer.mod_moves( -to_moves<int>( 1_minutes ) );
+        ccb::domains::character::uninstall_bionic( patient, *bionics[bionic_index], installer, true );
+    }
+}
+
+void autodoc_execute_bonesetting( map &here, Character &patient, const tripoint_bub_ms &examp,
+                                  const std::vector<item> &arm_splints,
+                                  const std::vector<item> &leg_splints )
+{
+    int broken_limbs_count = 0;
+    for( const bodypart_id &part :
+         patient.get_all_body_parts( get_body_part_flags::only_main ) ) {
+        const bool broken = patient.is_limb_broken( part );
+        effect &existing_effect = patient.get_effect( effect_mending, part );
+        if( !broken || ( !existing_effect.is_null() &&
+                         existing_effect.get_duration() >
+                         existing_effect.get_max_duration() - 5_days - 1_turns ) ) {
+            continue;
+        }
+        broken_limbs_count++;
+        patient.mod_moves( -to_moves<int>( 5_seconds ) );
+        int quantity = 1;
+        if( part == bodypart_id( "arm_l" ) || part == bodypart_id( "arm_r" ) ) {
+            if( !arm_splints.empty() ) {
+                for( const item &it : here.use_amount( examp, 1, itype_arm_splint, quantity ) ) {
+                    patient.wear_item( it, false );
+                }
+            } else {
+                ccb::sim::prompts::notify_iexamine_popup(
+                    "iexamine::autodoc_no_arm_splints",
+                    _( "Internal supply of arm splints exhausted.  Splinting broken arms impossible.  Exiting." ) );
+                continue;
+            }
+        } else if( part == bodypart_id( "leg_l" ) || part == bodypart_id( "leg_r" ) ) {
+            if( !leg_splints.empty() ) {
+                for( const item &it : here.use_amount( examp, 1, itype_leg_splint, quantity ) ) {
+                    patient.wear_item( it, false );
+                }
+            } else {
+                ccb::sim::prompts::notify_iexamine_popup(
+                    "iexamine::autodoc_no_leg_splints",
+                    _( "Internal supply of leg splints exhausted.  Splinting broken legs impossible.  Exiting." ) );
+                continue;
+            }
+        }
+
+        if( patient.worn_with_flag( flag_SPLINT, part ) ) {
+            patient.add_msg_player_or_npc( m_good, _( "The machine rapidly sets and splints your broken %s." ),
+                                           _( "The machine rapidly sets and splints <npcname>'s broken %s." ),
+                                           body_part_name( part ) );
+            patient.add_effect( effect_mending, 0_turns, part, true );
+            effect &mending_effect = patient.get_effect( effect_mending, part );
+            mending_effect.set_duration( mending_effect.get_max_duration() - 5_days );
+        }
+    }
+    if( broken_limbs_count == 0 ) {
+        const std::string notice = patient.capabilities().requires_prompts
+                                   ? _( "You have no limbs that require splinting." )
+                                   : patient.replace_with_npc_name( _( "<npcname> doesn't have limbs that require splinting." ) );
+        ccb::sim::prompts::notify_iexamine_popup( "iexamine::autodoc_notice", notice );
+    }
+}
+
+void autodoc_execute_treat_wounds( Character &you, Character &patient )
+{
+    if( !patient.has_effect( effect_bleed ) && !patient.has_effect( effect_infected ) &&
+        !patient.has_effect( effect_bite ) ) {
+        you.add_msg_player_or_npc( m_info, _( "You don't have any wounds that need treatment." ),
+                                   _( "<npcname> doesn't have any wounds that need treatment." ) );
+        return;
+    }
+
+    if( patient.has_effect( effect_infected ) || patient.has_effect( effect_tetanus ) ) {
+        if( patient.has_effect( effect_strong_antibiotic ) ||
+            patient.has_effect( effect_antibiotic ) ||
+            patient.has_effect( effect_weak_antibiotic ) ) {
+            patient.add_msg_player_or_npc( m_info,
+                                           _( "The Autodoc detected a bacterial infection in your body, but as it also detected you've already taken antibiotics, it decided not to apply another dose right now." ),
+                                           _( "The Autodoc detected a bacterial infection in <npcname>'s body, but as it also detected they've already taken antibiotics, it decided not to apply another dose right now." ) );
+        } else {
+            patient.add_effect( effect_strong_antibiotic, 12_hours );
+            patient.add_effect( effect_strong_antibiotic_visible, rng( 9_hours, 15_hours ) );
+            patient.mod_pain( 3 );
+            patient.add_msg_player_or_npc( m_good,
+                                           _( "The Autodoc detected a bacterial infection in your body and injected antibiotics to treat it." ),
+                                           _( "The Autodoc detected a bacterial infection in <npcname>'s body and injected antibiotics to treat it." ) );
+
+            if( patient.has_effect( effect_tetanus ) ) {
+                if( one_in( 3 ) ) {
+                    patient.remove_effect( effect_tetanus );
+                    patient.add_msg_if_player( m_good, _( "The muscle spasms start to go away." ) );
+                } else {
+                    patient.add_msg_if_player( m_warning, _( "The medication does nothing to help the spasms." ) );
+                }
+            }
+        }
+    }
+
+    for( const bodypart_id &bp_healed :
+         patient.get_all_body_parts( get_body_part_flags::only_main ) ) {
+        if( patient.has_effect( effect_bleed, bp_healed.id() ) ) {
+            patient.remove_effect( effect_bleed, bp_healed );
+            patient.add_msg_player_or_npc( m_good,
+                                           _( "The Autodoc detected ongoing blood loss from your %s and administered you hemostatic drugs to stop it." ),
+                                           _( "The Autodoc detected ongoing blood loss from <npcname>'s %s and administered them hemostatic drugs to stop it." ),
+                                           body_part_name( bp_healed ) );
+        }
+
+        if( patient.has_effect( effect_bite, bp_healed.id() ) ) {
+            patient.remove_effect( effect_bite, bp_healed );
+            patient.add_msg_player_or_npc( m_good,
+                                           _( "The Autodoc detected an open wound on your %s and applied disinfectant to sterilize it." ),
+                                           _( "The Autodoc detected an open wound on <npcname>'s %s and applied disinfectant to sterilize it." ),
+                                           body_part_name( bp_healed ) );
+
+            const int disinfectant_intensity = 14;
+            patient.add_effect( effect_disinfected, 1_turns, bp_healed );
+            effect &e = patient.get_effect( effect_disinfected, bp_healed );
+            e.set_duration( e.get_int_dur_factor() * disinfectant_intensity );
+            patient.set_part_damage_disinfected( bp_healed,
+                                                 patient.get_part_hp_max( bp_healed ) - patient.get_part_hp_cur( bp_healed ) );
+        }
+    }
+    patient.mod_moves( -to_moves<int>( 5_seconds ) );
+}
+
+void autodoc_execute_rad_away( Character &patient )
+{
+    patient.mod_moves( -to_moves<int>( 5_seconds ) );
+    patient.add_msg_player_or_npc( m_info,
+                                   _( "The Autodoc scanned you and detected a radiation level of %d mSv." ),
+                                   _( "The Autodoc scanned <npcname> and detected a radiation level of %d mSv." ),
+                                   patient.get_rad() );
+    if( patient.get_rad() ) {
+        if( patient.has_effect( effect_pblue ) ) {
+            patient.add_msg_player_or_npc( m_info,
+                                           _( "The Autodoc detected an anti-radiation drug in your bloodstream, so it decided not to administer you another dose right now." ),
+                                           _( "The Autodoc detected an anti-radiation drug in <npcname>'s bloodstream, so it decided not to administer them another dose right now." ) );
+        } else {
+            add_msg( m_good,
+                     _( "The Autodoc administered an anti-radiation drug to treat radiation poisoning." ) );
+            patient.mod_pain( 3 );
+            patient.add_effect( effect_pblue, 1_hours );
+        }
+    }
+    if( static_cast<int>( ccb::domains::character::get_leak_level( patient ) ) ) {
+        const std::string msg = string_format(
+                                    _( "Warning!  Autodoc detected a radiation leak of %d mSv from items in patient's possession.  Urgent decontamination procedures highly recommended." ),
+                                    static_cast<int>( ccb::domains::character::get_leak_level( patient ) ) );
+        ccb::sim::prompts::notify_iexamine_popup( "iexamine::autodoc_rad_leak", msg, false, true );
+    }
+}
+
+} // namespace
+
+void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
+{
+    map &here = get_map();
+
+    bool adjacent_couch = false;
+    static avatar null_player;
+    tripoint_bub_ms couch_pos;
+    Character &patient = player_on_couch( you, examp, null_player, adjacent_couch, couch_pos );
+    Character &Operator = operator_present( you, examp, null_player );
+
+    static item null_cyborg;
+    item &cyborg = cyborg_on_couch( couch_pos, null_cyborg );
+
+    ccb::domains::iexamine::autodoc_context ctx;
+    ctx.adjacent_couch = adjacent_couch;
+    ctx.has_patient = &patient != &null_player;
+    ctx.has_cyborg = &cyborg != &null_cyborg;
+    if( ctx.has_cyborg ) {
+        ctx.cyborg_is_dead_corpse = cyborg.typeId() == itype_corpse && !cyborg.active;
+        ctx.cyborg_is_full_cyborg = !ctx.cyborg_is_dead_corpse &&
+                                    ( cyborg.typeId() == itype_bot_broken_cyborg ||
+                                      cyborg.typeId() == itype_corpse );
+    }
+
+    std::vector<item> arm_splints;
+    std::vector<item> leg_splints;
+    std::vector<bionic_id> bio_list;
+    std::vector<const bionic *> bionics;
+    if( ctx.has_patient ) {
+        populate_autodoc_patient_context( here, you, examp, patient, Operator, null_player, ctx,
+                                          arm_splints, leg_splints, bio_list, bionics );
+    }
+
+    const ccb::domains::iexamine::autodoc_step_result step = run_autodoc_fsm_prompts( ctx );
     if( step.kind == ccb::domains::iexamine::autodoc_step_kind::notify_and_exit ) {
         ccb::sim::prompts::notify_iexamine_popup( step.source_id.c_str(), step.text );
         if( step.log_busy ) {
@@ -268,19 +535,22 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
     if( step.kind != ccb::domains::iexamine::autodoc_step_kind::execute_action ) {
         return;
     }
-
     if( step.action == ccb::domains::iexamine::autodoc_action::save_cyborg ) {
         g->save_cyborg( &cyborg, couch_pos, you );
         return;
     }
 
-    bool needs_anesthesia = true;
+    ccb::sim::behaviors::AnesthesiaPlanInput anesth_in;
+    anesth_in.pain_immune = patient.has_flag( json_flag_PAIN_IMMUNE );
+    anesth_in.has_painkiller_bionic = patient.has_bionic( bio_painkiller );
+    anesth_in.is_bionic_surgery =
+        step.action == ccb::domains::iexamine::autodoc_action::install_cbm ||
+        step.action == ccb::domains::iexamine::autodoc_action::uninstall_cbm;
+    const bool needs_anesthesia =
+        ccb::sim::behaviors::evaluate_anesthesia_plan( anesth_in ).needs_anesthesia;
+
     std::vector<tool_comp> anesth_kit;
-    if( patient.has_flag( json_flag_PAIN_IMMUNE ) || patient.has_bionic( bio_painkiller ) ||
-        ( step.action != ccb::domains::iexamine::autodoc_action::install_cbm &&
-          step.action != ccb::domains::iexamine::autodoc_action::uninstall_cbm ) ) {
-        needs_anesthesia = false;
-    } else {
+    if( needs_anesthesia ) {
         const temp_crafting_inventory &crafting_inv = you.crafting_inventory();
         std::vector<const item *> a_filter = crafting_inv.items_with( []( const item & it ) {
             return it.has_quality( qual_ANESTHESIA );
@@ -293,248 +563,29 @@ void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
     }
 
     switch( step.action ) {
-        case ccb::domains::iexamine::autodoc_action::install_cbm: {
-            item_location bionic;
-            ccb::sim::prompts::inv_install_bionic_into( you, you, patient, false, bionic );
-
-            if( !bionic ) {
-                return;
-            }
-
-            const itype *itemtype = bionic.get_item()->type;
-
-            Character &installer = best_installer( you, null_player, itemtype->bionic->difficulty );
-            if( &installer == &null_player ) {
-                return;
-            }
-
-            std::vector<item_comp> progs;
-            bool has_install_program = false;
-
-            std::vector<const item *> install_programs = you.crafting_inventory().items_with( [itemtype](
-                    const item & it ) -> bool { return it.typeId() == itemtype->bionic->installation_data; } );
-
-            if( !install_programs.empty() ) {
-                has_install_program = true;
-                progs.emplace_back( install_programs[0]->typeId(), 1 );
-            }
-
-            const int weight = units::to_kilogram( ccb::domains::character::bodyweight( patient ) ) / 10;
-            const int surgery_duration = itemtype->bionic->difficulty * 2;
-            const requirement_data req_anesth = *requirement_data_anesthetic *
-                                                surgery_duration * weight;
-
-            if( ccb::domains::character::can_install_bionics( patient,  ( *itemtype ), installer, true, has_install_program ? 10 : -1 ) ) {
-                const time_duration duration = itemtype->bionic->difficulty * 20_minutes;
-                ccb::domains::character::introduce_into_anesthesia( patient,  duration, installer, needs_anesthesia );
-                std::optional<item> source_item = *bionic.get_item();
-                bionic.remove_item();
-                if( needs_anesthesia ) {
-                    for( const auto &e : req_anesth.get_components() ) {
-                        you.consume_items( e, 1, is_crafting_component );
-                    }
-                    for( const auto &e : req_anesth.get_tools() ) {
-                        ccb::domains::character::consume_tools( you,  e );
-                    }
-                    you.invalidate_crafting_inventory();
-                }
-                installer.mod_moves( -to_moves<int>( 1_minutes ) );
-
-                patient.install_bionics( ( *itemtype ), installer, true, has_install_program ? 10 : -1,
-                                         source_item );
-
-                if( has_install_program ) {
-                    you.consume_items( progs );
-                }
-            }
+        case ccb::domains::iexamine::autodoc_action::install_cbm:
+            autodoc_execute_install_cbm( you, patient, null_player, needs_anesthesia );
             break;
-        }
-
-        case ccb::domains::iexamine::autodoc_action::uninstall_cbm: {
-            const int bionic_index = step.selected_index;
-            if( bionic_index < 0 || static_cast<size_t>( bionic_index ) >= bio_list.size() ) {
-                return;
-            }
-
-            const bionic_id &bid = bio_list[bionic_index];
-            const int difficulty = bid->itype()->bionic->difficulty;
-            const float volume_anesth = difficulty * 20 * 2; // 2ml/min
-
-            Character &installer = best_installer( you, null_player, difficulty );
-            if( &installer == &null_player ) {
-                return;
-            }
-
-            if( ccb::domains::character::can_uninstall_bionic( patient,  *bionics[bionic_index], installer, true ) ) {
-                const time_duration duration = difficulty * 20_minutes;
-                ccb::domains::character::introduce_into_anesthesia( patient,  duration, installer, needs_anesthesia );
-                if( needs_anesthesia ) {
-                    ccb::domains::character::consume_tools( you,  anesth_kit, volume_anesth );
-                }
-                installer.mod_moves( -to_moves<int>( 1_minutes ) );
-                ccb::domains::character::uninstall_bionic( patient,  *bionics[bionic_index], installer, true );
-            }
+        case ccb::domains::iexamine::autodoc_action::uninstall_cbm:
+            autodoc_execute_uninstall_cbm( you, patient, null_player, step.selected_index,
+                                           bio_list, bionics, needs_anesthesia, anesth_kit );
             break;
-        }
-
-        case ccb::domains::iexamine::autodoc_action::bonesetting: {
-            int broken_limbs_count = 0;
-            for( const bodypart_id &part :
-                 patient.get_all_body_parts( get_body_part_flags::only_main ) ) {
-                const bool broken = patient.is_limb_broken( part );
-                effect &existing_effect = patient.get_effect( effect_mending, part );
-                // Skip part if not broken or already healed 50%
-                if( !broken || ( !existing_effect.is_null() &&
-                                 existing_effect.get_duration() >
-                                 existing_effect.get_max_duration() - 5_days - 1_turns ) ) {
-                    continue;
-                }
-                broken_limbs_count++;
-                patient.mod_moves( -to_moves<int>( 5_seconds ) );
-                // TODO: fail here if unable to perform the action, i.e. can't wear more, trait mismatch.
-                int quantity = 1;
-                if( part == bodypart_id( "arm_l" ) || part == bodypart_id( "arm_r" ) ) {
-                    if( !arm_splints.empty() ) {
-                        for( const item &it : here.use_amount( examp, 1, itype_arm_splint, quantity ) ) {
-                            patient.wear_item( it, false );
-                        }
-                    } else {
-                        ccb::sim::prompts::notify_iexamine_popup(
-                            "iexamine::autodoc_no_arm_splints",
-                            _( "Internal supply of arm splints exhausted.  Splinting broken arms impossible.  Exiting." ) );
-                        continue;
-                    }
-                } else if( part == bodypart_id( "leg_l" ) || part == bodypart_id( "leg_r" ) ) {
-                    if( !leg_splints.empty() ) {
-                        for( const item &it : here.use_amount( examp, 1, itype_leg_splint, quantity ) ) {
-                            patient.wear_item( it, false );
-                        }
-                    } else {
-                        ccb::sim::prompts::notify_iexamine_popup(
-                            "iexamine::autodoc_no_leg_splints",
-                            _( "Internal supply of leg splints exhausted.  Splinting broken legs impossible.  Exiting." ) );
-                        continue;
-                    }
-                }
-
-                if( patient.worn_with_flag( flag_SPLINT, part ) ) {
-                    patient.add_msg_player_or_npc( m_good, _( "The machine rapidly sets and splints your broken %s." ),
-                                                   _( "The machine rapidly sets and splints <npcname>'s broken %s." ),
-                                                   body_part_name( part ) );
-                    patient.add_effect( effect_mending, 0_turns, part, true );
-                    effect &mending_effect = patient.get_effect( effect_mending, part );
-                    mending_effect.set_duration( mending_effect.get_max_duration() - 5_days );
-                }
-            }
-            if( broken_limbs_count == 0 ) {
-                const std::string notice = patient.capabilities().requires_prompts
-                                           ? _( "You have no limbs that require splinting." )
-                                           : patient.replace_with_npc_name( _( "<npcname> doesn't have limbs that require splinting." ) );
-                ccb::sim::prompts::notify_iexamine_popup( "iexamine::autodoc_notice", notice );
-            }
+        case ccb::domains::iexamine::autodoc_action::bonesetting:
+            autodoc_execute_bonesetting( here, patient, examp, arm_splints, leg_splints );
             break;
-        }
-
-        case ccb::domains::iexamine::autodoc_action::treat_wounds: {
-            if( !patient.has_effect( effect_bleed ) && !patient.has_effect( effect_infected ) &&
-                !patient.has_effect( effect_bite ) ) {
-                you.add_msg_player_or_npc( m_info, _( "You don't have any wounds that need treatment." ),
-                                           _( "<npcname> doesn't have any wounds that need treatment." ) );
-                return;
-            }
-
-            if( patient.has_effect( effect_infected ) || patient.has_effect( effect_tetanus ) ) {
-                if( patient.has_effect( effect_strong_antibiotic ) ||
-                    patient.has_effect( effect_antibiotic ) ||
-                    patient.has_effect( effect_weak_antibiotic ) ) {
-                    patient.add_msg_player_or_npc( m_info,
-                                                   _( "The Autodoc detected a bacterial infection in your body, but as it also detected you've already taken antibiotics, it decided not to apply another dose right now." ),
-                                                   _( "The Autodoc detected a bacterial infection in <npcname>'s body, but as it also detected they've already taken antibiotics, it decided not to apply another dose right now." ) );
-                } else {
-                    patient.add_effect( effect_strong_antibiotic, 12_hours );
-                    patient.add_effect( effect_strong_antibiotic_visible, rng( 9_hours, 15_hours ) );
-                    patient.mod_pain( 3 );
-                    patient.add_msg_player_or_npc( m_good,
-                                                   _( "The Autodoc detected a bacterial infection in your body and injected antibiotics to treat it." ),
-                                                   _( "The Autodoc detected a bacterial infection in <npcname>'s body and injected antibiotics to treat it." ) );
-
-                    if( patient.has_effect( effect_tetanus ) ) {
-                        if( one_in( 3 ) ) {
-                            patient.remove_effect( effect_tetanus );
-                            patient.add_msg_if_player( m_good, _( "The muscle spasms start to go away." ) );
-                        } else {
-                            patient.add_msg_if_player( m_warning, _( "The medication does nothing to help the spasms." ) );
-                        }
-                    }
-                }
-            }
-
-            for( const bodypart_id &bp_healed :
-                 patient.get_all_body_parts( get_body_part_flags::only_main ) ) {
-                if( patient.has_effect( effect_bleed, bp_healed.id() ) ) {
-                    patient.remove_effect( effect_bleed, bp_healed );
-                    patient.add_msg_player_or_npc( m_good,
-                                                   _( "The Autodoc detected ongoing blood loss from your %s and administered you hemostatic drugs to stop it." ),
-                                                   _( "The Autodoc detected ongoing blood loss from <npcname>'s %s and administered them hemostatic drugs to stop it." ),
-                                                   body_part_name( bp_healed ) );
-                }
-
-                if( patient.has_effect( effect_bite, bp_healed.id() ) ) {
-                    patient.remove_effect( effect_bite, bp_healed );
-                    patient.add_msg_player_or_npc( m_good,
-                                                   _( "The Autodoc detected an open wound on your %s and applied disinfectant to sterilize it." ),
-                                                   _( "The Autodoc detected an open wound on <npcname>'s %s and applied disinfectant to sterilize it." ),
-                                                   body_part_name( bp_healed ) );
-
-                    // Fixed disinfectant intensity of 4 disinfectant_power + 10 first aid skill level of Autodoc.
-                    const int disinfectant_intensity = 14;
-                    patient.add_effect( effect_disinfected, 1_turns, bp_healed );
-                    effect &e = patient.get_effect( effect_disinfected, bp_healed );
-                    e.set_duration( e.get_int_dur_factor() * disinfectant_intensity );
-                    patient.set_part_damage_disinfected( bp_healed,
-                                                         patient.get_part_hp_max( bp_healed ) - patient.get_part_hp_cur( bp_healed ) );
-                }
-            }
-            patient.mod_moves( -to_moves<int>( 5_seconds ) );
+        case ccb::domains::iexamine::autodoc_action::treat_wounds:
+            autodoc_execute_treat_wounds( you, patient );
             break;
-        }
-
-        case ccb::domains::iexamine::autodoc_action::rad_away: {
-            patient.mod_moves( -to_moves<int>( 5_seconds ) );
-            patient.add_msg_player_or_npc( m_info,
-                                           _( "The Autodoc scanned you and detected a radiation level of %d mSv." ),
-                                           _( "The Autodoc scanned <npcname> and detected a radiation level of %d mSv." ),
-                                           patient.get_rad() );
-            if( patient.get_rad() ) {
-                if( patient.has_effect( effect_pblue ) ) {
-                    patient.add_msg_player_or_npc( m_info,
-                                                   _( "The Autodoc detected an anti-radiation drug in your bloodstream, so it decided not to administer you another dose right now." ),
-                                                   _( "The Autodoc detected an anti-radiation drug in <npcname>'s bloodstream, so it decided not to administer them another dose right now." ) );
-                } else {
-                    add_msg( m_good,
-                             _( "The Autodoc administered an anti-radiation drug to treat radiation poisoning." ) );
-                    patient.mod_pain( 3 );
-                    patient.add_effect( effect_pblue, 1_hours );
-                }
-            }
-            if( static_cast<int>( ccb::domains::character::get_leak_level( patient ) ) ) {
-                const std::string msg = string_format(
-                                            _( "Warning!  Autodoc detected a radiation leak of %d mSv from items in patient's possession.  Urgent decontamination procedures highly recommended." ),
-                                            static_cast<int>( ccb::domains::character::get_leak_level( patient ) ) );
-                ccb::sim::prompts::notify_iexamine_popup( "iexamine::autodoc_rad_leak", msg, false, true );
-            }
+        case ccb::domains::iexamine::autodoc_action::rad_away:
+            autodoc_execute_rad_away( patient );
             break;
-        }
-
-        case ccb::domains::iexamine::autodoc_action::blood_analysis: {
+        case ccb::domains::iexamine::autodoc_action::blood_analysis:
             patient.mod_moves( -to_moves<int>( 5_seconds ) );
             patient.conduct_blood_analysis();
             patient.add_msg_player_or_npc( m_info,
                                            _( "The Autodoc analyzed your blood." ),
                                            _( "The Autodoc analyzed <npcname>'s blood." ) );
             break;
-        }
-
         default:
             return;
     }
