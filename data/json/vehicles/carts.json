@@ -185,7 +185,7 @@
     ],
     "parts": [
       { "x": 0, "y": 0, "parts": [ "xlframe_small#vertical_2", "wheel_caster_large", "basketlg#cart" ] },
-      { "x": -5, "y": 0, "parts": [ "cart_handle" ] }
+      { "x": -4, "y": 0, "parts": [ "cart_handle" ] }
     ],
     "items": [ { "x": 0, "y": 0, "chance": 35, "item_groups": [ "SUS_trash_floor_light" ] } ]
   },
