@@ -22,7 +22,7 @@
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
 #include "lang_stats.h"
-#include "lua_platform_content.h"
+#include "sim/scripting/domain_content_registries.h"
 #include "mapsharing.h"
 #include "output.h"
 #include "path_info.h"
@@ -549,13 +549,13 @@ generic_factory<option_slider> option_slider_factory( "option slider" );
 
 } // namespace
 
-generic_factory<option_slider> &cata::lua_platform::detail::option_slider_registry()
+generic_factory<option_slider> &ccb::domains::registries::option_slider_registry()
 {
     return option_slider_factory;
 }
 
-option_slider cata::lua_platform::detail::make_option_slider_native(
-    const option_slider_native_definition &definition )
+option_slider ccb::domains::registries::make_option_slider_native(
+    const ccb::domains::registries::OptionSliderNativeDefinition &definition )
 {
     option_slider result;
     result.id = option_slider_id( definition.id );
@@ -563,13 +563,13 @@ option_slider cata::lua_platform::detail::make_option_slider_native(
     result._context = definition.context;
     result._default_level = static_cast<int>( definition.default_level );
     result._levels.reserve( definition.levels.size() );
-    for( const option_slider_native_level &source_level : definition.levels ) {
+    for( const ccb::domains::registries::OptionSliderNativeLevel &source_level : definition.levels ) {
         result._levels.emplace_back(
             to_translation( source_level.name ),
             to_translation( source_level.description ),
             static_cast<int>( source_level.level ) );
         option_slider::option_slider_level &native_level = result._levels.back();
-        for( const option_slider_native_option &source_option : source_level.options ) {
+        for( const ccb::domains::registries::OptionSliderNativeOption &source_option : source_level.options ) {
             native_level.add( source_option.option, source_option.type, source_option.value );
         }
     }

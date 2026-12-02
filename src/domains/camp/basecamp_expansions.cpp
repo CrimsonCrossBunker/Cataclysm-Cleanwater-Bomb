@@ -28,7 +28,7 @@
 #include "translations.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    #include "lua_platform_handle.h"
+#include "sim/scripting/domain_script_port.h"
 #endif
 
 using namespace ccb::internal::camp_split;
@@ -137,7 +137,7 @@ void basecamp::define_camp( const tripoint_abs_omt &p, std::string_view camp_typ
             return;
         }
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-        cata::lua_platform::retire_camp_handle_identity( *this );
+        ccb::sim::scripting::domain_script_port().retire_camp_handle_identity( *this );
 #endif
     }
     omt_pos = p;

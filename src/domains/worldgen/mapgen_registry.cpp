@@ -17,7 +17,7 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "generic_factory.h"
-#include "lua_platform_hooks.h"
+#include "sim/scripting/domain_script_port.h"
 #include "map_extras.h"
 #include "mapgen_functions.h"
 #include "omdata.h"
@@ -128,7 +128,7 @@ class mapgen_factory
             }
             const std::vector<std::string> candidates( result.begin(), result.end() );
             const std::vector<std::string> script_usages =
-                cata::lua_platform::collect_native_mapgen_factory_usages( candidates );
+                ccb::sim::scripting::domain_script_port().collect_native_mapgen_factory_usages( candidates );
             result.insert( script_usages.begin(), script_usages.end() );
             return result;
         }

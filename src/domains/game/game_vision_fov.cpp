@@ -52,8 +52,6 @@
 #include "json.h"
 #include "level_cache.h"
 #include "lightmap.h"
-#include "lua_platform_loader.h"
-#include "lua_platform_runtime.h"
 #include "magic.h"
 #include "map.h"
 #include "map_selector.h"

@@ -58,9 +58,7 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "level_cache.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_loader.h"
-#include "lua_platform_runtime.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
@@ -308,7 +306,7 @@ void game::create_starting_npcs()
     //One random starting NPC mission
     tmp->add_new_mission( mission::reserve_random( ORIGIN_OPENER_NPC, tmp->pos_abs_omt(),
             tmp->getID() ) );
-    cata::lua_platform::dispatch_native_npc_spawn( *tmp, "starting" );
+    ccb::sim::scripting::domain_script_port().dispatch_native_npc_spawn( *tmp, "starting" );
 }
 npc *game::find_npc( character_id id )
 {
@@ -494,7 +492,7 @@ bool game::spawn_npc( const tripoint_bub_ms &p, const string_id<npc_template> &n
             tmp->set_summon_time( lifespan.value() );
         }
         load_npcs();
-        cata::lua_platform::dispatch_native_npc_spawn(
+        ccb::sim::scripting::domain_script_port().dispatch_native_npc_spawn(
             *tmp, "summon" );
         return true;
     } else {
@@ -637,5 +635,5 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
             tmp->getID() ) );
     // This will make the new NPC active- if its nearby to the player
     load_npcs();
-    cata::lua_platform::dispatch_native_npc_spawn( *tmp, "random" );
+    ccb::sim::scripting::domain_script_port().dispatch_native_npc_spawn( *tmp, "random" );
 }

@@ -1,4 +1,5 @@
 #include "domains/worldgen/overmap_internal.h"
+#include "sim/scripting/domain_content_registries.h"
 
 void overmap::populate( overmap_special_batch &enabled_specials )
 {
@@ -67,20 +68,20 @@ void overmap::load_oter_id_migration( const JsonObject &jo )
     }
 }
 
-void cata::lua_platform::detail::insert_platform_oter_migration(
-    const platform_migration_data &value )
+void ccb::domains::registries::insert_platform_oter_migration(
+    const ccb::domains::registries::PlatformMigrationData &value )
 {
     oter_id_migrations.insert_or_assign( value.from_id, value.to_id );
 }
 
-void cata::lua_platform::detail::erase_platform_oter_migration(
-    const platform_migration_data &value )
+void ccb::domains::registries::erase_platform_oter_migration(
+    const ccb::domains::registries::PlatformMigrationData &value )
 {
     oter_id_migrations.erase( value.from_id );
 }
 
 std::vector<std::pair<std::string, std::string>>
-cata::lua_platform::detail::oter_migration_snapshot()
+ccb::domains::registries::oter_migration_snapshot()
 {
     std::vector<std::pair<std::string, std::string>> result;
     result.reserve( oter_id_migrations.size() );

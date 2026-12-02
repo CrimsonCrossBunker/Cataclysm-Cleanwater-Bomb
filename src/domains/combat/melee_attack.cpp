@@ -61,8 +61,7 @@
 #include "item_location.h"
 #include "itype.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
@@ -596,7 +595,7 @@ void finalize_melee_attack_costs_and_events(
         ccb::sim::combat::default_combat_event_bus().publish( ev );
     }
 
-    cata::lua_platform::dispatch_native_hook(
+    ccb::sim::scripting::domain_script_port().dispatch_native_hook(
     "on_creature_melee_attacked", {
         { "attacker", static_cast<const Character *>( &char_self ) },
         { "target", static_cast<const Creature *>( &t ) },

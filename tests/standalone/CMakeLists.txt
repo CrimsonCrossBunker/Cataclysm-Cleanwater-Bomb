@@ -126,6 +126,12 @@ add_executable(behavior_primitives_test
 target_include_directories(behavior_primitives_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME behavior_primitives COMMAND behavior_primitives_test)
 
+add_executable(domain_script_port_test
+    domain_script_port_test.cpp
+    "${CCB_ROOT}/src/sim/scripting/domain_script_port.cpp")
+target_include_directories(domain_script_port_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME domain_script_port COMMAND domain_script_port_test)
+
 add_executable(sim_world_act_test
     sim_world_act_test.cpp
     "${CCB_ROOT}/src/sim/map/tile_ops.cpp"

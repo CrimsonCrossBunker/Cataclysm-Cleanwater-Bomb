@@ -52,7 +52,7 @@
 #include "item_transformation.h"
 #include "itype.h"
 #include "iuse_actor.h"
-#include "lua_platform_content.h"
+#include "sim/scripting/domain_content_registries.h"
 #include "mapdata.h"
 #include "material.h"
 #include "math_parser_diag_value.h"
@@ -304,13 +304,13 @@ void Item_factory::load_item_blacklist( const JsonObject &json )
             tmp_blacklist );
 }
 
-std::size_t cata::lua_platform::detail::platform_item_blacklist_count()
+std::size_t ccb::domains::registries::platform_item_blacklist_count()
 {
     return ccb::internal::item_core_split::shared_item_blacklist().sub_blacklist.size();
 }
 
-void cata::lua_platform::detail::insert_platform_item_blacklist(
-    const platform_blacklist_data &value )
+void ccb::domains::registries::insert_platform_item_blacklist(
+    const ccb::domains::registries::PlatformBlacklistData &value )
 {
     std::set<itype_id> entries;
     for( const std::string &entry : value.entries ) {
@@ -320,7 +320,7 @@ void cata::lua_platform::detail::insert_platform_item_blacklist(
             entries );
 }
 
-void cata::lua_platform::detail::truncate_platform_item_blacklist(
+void ccb::domains::registries::truncate_platform_item_blacklist(
     const std::size_t count )
 {
     if( count > ccb::internal::item_core_split::shared_item_blacklist().sub_blacklist.size() ) {

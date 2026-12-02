@@ -66,9 +66,7 @@
 #include "itype.h"
 #include "iuse.h"
 #include "line.h"
-#include "lua_platform_content.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
+#include "sim/scripting/domain_content_registries.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "magic_type.h"
@@ -398,7 +396,7 @@ std::string get_cat_unprefixed( std::string_view prefixed_name )
 
 } // namespace
 
-generic_factory<crafting_category> &cata::lua_platform::detail::crafting_category_registry()
+generic_factory<crafting_category> &ccb::domains::registries::crafting_category_registry()
 {
     return craft_cat_list;
 }

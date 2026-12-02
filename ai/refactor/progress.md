@@ -759,3 +759,13 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - Libclang `function_metrics.py` across all 26 WP5.5 files: `functions_ge_300 = 0` (**-2 F1**), `functions_ge_150 = 0` (**-29 F2**), `u1 = 0`, `u5 = 0`, max CC = 105.
   - Static & contract gates: `check_arch_boundaries --strict-target` 0 errors / 0 warnings, `check_ui_blocking` 0 errors, `check_project_metadata` VALID, `check_rename_evasion --wp-base 89881598e62` `R1 = 0` PASS, `B0 = 5` (`external_ui_lib = 0`), `lua-contract` **96/96 PASS (11 skipped)**, `json-eoc-contract` **17/17 PASS**.
   - Dev build (`RELEASE=0 NOOPT=1 DEBUGSYMS=`) PASS; runtime `smoke_e2e.py --binary ./cataclysm` **18/18 PASS**, `scenario_regression.py --binary ./cataclysm --verify-determinism` **8/8 x 2 PASS**.
+
+## WP5.6a Invert ALL `src/domains/` `lua_platform*` Includes & Calls (`[R5.6a]`)
+- **§0.0 Capability advanced**: Capability 1 (Standalone L1 Engine) — eliminated ALL 288 upward `#include "lua_platform*.h"` directives and ALL 194 direct `cata::lua_platform::*` calls across 176 files in `src/domains/`, routing all domain-to-scripting callbacks through the pure L1 inversion boundary `src/sim/scripting/domain_script_port.{h,cpp}` (`IDomainScriptPort` + `NullDomainScriptPort`) and pure L1 registry declarations `src/sim/scripting/domain_content_registries.h` (mounted by L2 `src/scripting/lua_platform/lua_script_hook_adapter.cpp`). Moved `character_script_state` declarations into `src/domains/character/script_persistent_state.h` and removed `cata::lua_platform::detail` from `src/options.h`.
+- **Demonstration**:
+  - New standalone test `tests/standalone/domain_script_port_test.cpp` verifies `IDomainScriptPort` default null behavior with zero Lua linked and live L2 adapter mounting/unmounting; `ctest` **29/29 PASS** (1.26s, including `domain_script_port` and `sim_link_probe`).
+  - `rg '^\s*#\s*include\s*[<"][^">]*lua_platform' src/domains/` = **0** (down from 288); `rg 'lua_platform::' src/domains/` = **0** (down from 194).
+- **Metrics & Verification (new caliber)**:
+  - `domains_lua_platform_includes`: `288 -> 0` (Phase 5 threshold `0` met!).
+  - Static gates: `check_arch_boundaries --strict-target` **0 errors / 0 warnings**, `check_ui_blocking` **0 errors**, `check_project_metadata` **PASS**, `check_rename_evasion --wp-base 3771265b5de` **R1 = 0 PASS**, `check_sim_link_wall` **B0 = 5 (`external_ui_lib = 0`)**.
+  - Contracts & Runtime: `lua-contract` **96/96 PASS (11 skipped)**, dev `cataclysm` build PASS, `smoke_e2e.py` **18/18 PASS**, `scenario_regression.py --verify-determinism` **8/8 x 2 PASS**.

@@ -48,9 +48,8 @@
 #include "inventory.h"
 #include "json.h"
 #include "localized_comparator.h"
-#include "lua_platform_content.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
+#include "sim/scripting/domain_content_registries.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
 #include "math_parser_jmath.h"
@@ -290,7 +289,7 @@ namespace
 generic_factory<spell_type> spell_factory( "spell" );
 } // namespace
 
-generic_factory<spell_type> &cata::lua_platform::detail::spell_registry()
+generic_factory<spell_type> &ccb::domains::registries::spell_registry()
 {
     return spell_factory;
 }
@@ -399,8 +398,8 @@ void spell_type::load( const JsonObject &jo, std::string_view src )
         effect_name = "lua";
         effect = [owner = std::string( src ), handler = callbacks.get_string( "impact" )](
         const spell & cast_spell, Creature & caster, const tripoint_bub_ms & target ) {
-            cata::lua_platform::detail::invoke_spell_impact_handler( owner, handler, cast_spell, caster,
-                target );
+            ccb::sim::scripting::domain_script_port().invoke_spell_impact_handler(
+                owner, handler, cast_spell, caster, ccb::sim::scripting::to_domain_point3( target ) );
         };
     }
 #endif
@@ -452,7 +451,7 @@ void spell_type::load( const JsonObject &jo, std::string_view src )
         if( callbacks.has_string( phase ) ) {
             condition = [owner = std::string( src ), spell_name = id.str(), phase,
                          handler = callbacks.get_string( phase )]( const const_dialogue & d ) {
-                return cata::lua_platform::detail::invoke_spell_condition_handler(
+                return ccb::sim::scripting::domain_script_port().invoke_spell_condition_handler(
                            owner, spell_name, phase, handler, d ).value_or( false );
             };
             present = true;
@@ -471,7 +470,7 @@ void spell_type::load( const JsonObject &jo, std::string_view src )
                 [owner = std::string( src ), spell_name = id.str(), name,
                  handler = stat_handlers.get_string( name ), fallback]( const const_dialogue & d )
                 {
-                    return cata::lua_platform::detail::invoke_spell_stat_handler(
+                    return ccb::sim::scripting::domain_script_port().invoke_spell_stat_handler(
                         owner, spell_name, name, handler, d ).value_or( fallback );
                 }
             };

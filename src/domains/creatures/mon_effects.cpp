@@ -1,5 +1,6 @@
 #include "mon_internal.h"
 #include "domains/character/char_health_ops.h"
+#include "sim/scripting/domain_script_port.h"
 
 static const damage_type_id damage_heat( "heat" );
 static const efftype_id effect_beartrap( "beartrap" );
@@ -338,15 +339,15 @@ void monster::process_one_effect( effect &it, bool is_new )
     const std::string body_part =
         it.get_bp() == bodypart_str_id::NULL_ID() ?
         std::string() : it.get_bp().id().str();
-    const cata::lua_platform::native_callback_arguments payload = {
+    const ccb::sim::scripting::DomainCallbackArgs payload = {
         { "monster", static_cast<const Creature *>( this ) },
         {
-            "effect", cata::lua_platform::native_callback_id {
+            "effect", ccb::sim::scripting::DomainCallbackId {
                 "effect", it.get_id().str()
             }
         },
         {
-            "body_part", cata::lua_platform::native_callback_id {
+            "body_part", ccb::sim::scripting::DomainCallbackId {
                 "body_part", body_part
             }
         },
@@ -354,16 +355,16 @@ void monster::process_one_effect( effect &it, bool is_new )
     };
     const bool dispatch_added =
         it.has_flag( flag_EFFECT_LUA_ON_ADDED ) &&
-        cata::lua_platform::has_native_hook( "on_mon_effect_added" );
+        ccb::sim::scripting::domain_script_port().has_native_hook( "on_mon_effect_added" );
     const bool dispatch_tick =
         it.has_flag( flag_EFFECT_LUA_ON_TICK ) &&
-        cata::lua_platform::has_native_hook( "on_mon_effect" );
+        ccb::sim::scripting::domain_script_port().has_native_hook( "on_mon_effect" );
     if( dispatch_added ) {
-        cata::lua_platform::dispatch_native_hook(
+        ccb::sim::scripting::domain_script_port().dispatch_native_hook(
             "on_mon_effect_added", payload );
     }
     if( dispatch_tick ) {
-        cata::lua_platform::dispatch_native_hook(
+        ccb::sim::scripting::domain_script_port().dispatch_native_hook(
             "on_mon_effect", payload );
     }
 }
@@ -466,7 +467,7 @@ void monster::process_effects()
         std::string body_part;
         int intensity;
     };
-    const bool has_lua_effect_hook = cata::lua_platform::has_native_hook( "on_mon_effect" );
+    const bool has_lua_effect_hook = ccb::sim::scripting::domain_script_port().has_native_hook( "on_mon_effect" );
     std::vector<lua_effect_tick> lua_effect_ticks;
     for( auto &elem : *effects ) {
         for( auto &_effect_it : elem.second ) {
@@ -482,11 +483,11 @@ void monster::process_effects()
         }
     }
     for( const lua_effect_tick &tick : lua_effect_ticks ) {
-        cata::lua_platform::dispatch_native_hook(
+        ccb::sim::scripting::domain_script_port().dispatch_native_hook(
         "on_mon_effect", {
             { "monster", static_cast<const Creature *>( this ) },
-            { "effect", cata::lua_platform::native_callback_id{ "effect", tick.effect } },
-            { "body_part", cata::lua_platform::native_callback_id{ "body_part", tick.body_part } },
+            { "effect", ccb::sim::scripting::DomainCallbackId{ "effect", tick.effect } },
+            { "body_part", ccb::sim::scripting::DomainCallbackId{ "body_part", tick.body_part } },
             { "intensity", std::int64_t{ tick.intensity } }
         } );
     }

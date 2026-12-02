@@ -53,8 +53,6 @@
 #include "iuse_actor.h"
 #include "json.h"
 #include "level_cache.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "map_selector.h"

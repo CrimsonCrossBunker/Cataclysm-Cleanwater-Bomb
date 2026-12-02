@@ -58,9 +58,7 @@
 #include "iuse_actor.h"
 #include "json.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_loader.h"
-#include "lua_platform_runtime.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "map_selector.h"
@@ -133,7 +131,7 @@ static const skill_id skill_firstaid( "firstaid" );
 
 bool game::npc_menu( npc &who )
 {
-    if( !cata::lua_platform::begin_native_npc_interaction(
+    if( !ccb::sim::scripting::domain_script_port().begin_native_npc_interaction(
             sim_world().u, who ) ) {
         return false;
     }

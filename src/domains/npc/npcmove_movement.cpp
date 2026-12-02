@@ -3,6 +3,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/scripting/domain_script_port.h"
 
 static const efftype_id effect_bouldering( "bouldering" );
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
@@ -83,17 +84,17 @@ bool npc::can_move_to( const tripoint_bub_ms &p, bool no_bashing ) const
 static bool dispatch_npc_try_move_hooks( const npc &who, const tripoint_bub_ms &pos,
         const tripoint_bub_ms &p )
 {
-    const bool has_npc_try_move = cata::lua_platform::has_native_hook( "on_npc_try_move" );
+    const bool has_npc_try_move = ccb::sim::scripting::domain_script_port().has_native_hook( "on_npc_try_move" );
     const bool has_character_try_move =
-        cata::lua_platform::has_native_hook( "on_character_try_move" );
+        ccb::sim::scripting::domain_script_port().has_native_hook( "on_character_try_move" );
     if( !has_npc_try_move && !has_character_try_move ) {
         return true;
     }
     const monster *const mount = who.is_mounted() ? who.body_state().mounted_creature.get() : nullptr;
-    cata::lua_platform::native_callback_arguments payload = {
+    ccb::sim::scripting::DomainCallbackArgs payload = {
         { "npc", static_cast<const Character *>( &who ) },
-        { "from", cata::lua_platform::native_callback_point { "bub_ms", tripoint_rel_ms( pos.x(), pos.y(), pos.z() ) } },
-        { "to", cata::lua_platform::native_callback_point { "bub_ms", tripoint_rel_ms( p.x(), p.y(), p.z() ) } },
+        { "from", ccb::sim::scripting::DomainCallbackPoint { "bub_ms", tripoint_rel_ms( pos.x(), pos.y(), pos.z() ) } },
+        { "to", ccb::sim::scripting::DomainCallbackPoint { "bub_ms", tripoint_rel_ms( p.x(), p.y(), p.z() ) } },
         { "movement_mode", who.current_movement_mode().str() },
         { "via_ramp", false },
         { "mounted", mount != nullptr },
@@ -101,11 +102,11 @@ static bool dispatch_npc_try_move_hooks( const npc &who, const tripoint_bub_ms &
     };
     bool allowed = true;
     if( has_npc_try_move ) {
-        allowed = cata::lua_platform::dispatch_native_hook( "on_npc_try_move", payload ) && allowed;
+        allowed = ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_npc_try_move", payload ) && allowed;
     }
     if( has_character_try_move ) {
         payload.front().name = "character";
-        allowed = cata::lua_platform::dispatch_native_hook( "on_character_try_move", payload ) &&
+        allowed = ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_character_try_move", payload ) &&
                   allowed;
     }
     return allowed;

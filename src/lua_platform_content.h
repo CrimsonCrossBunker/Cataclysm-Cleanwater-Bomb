@@ -634,6 +634,7 @@ struct option_slider_native_definition {
     std::vector<option_slider_native_level> levels;
     bool registered = false;
 };
+option_slider make_option_slider_native( const option_slider_native_definition &definition );
 
 struct dimension_native_definition {
     std::string id;

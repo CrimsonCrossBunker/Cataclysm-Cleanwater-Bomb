@@ -44,7 +44,6 @@
 #include "iuse_actor.h"
 #include "json.h"
 #include "sim/prompts/item_prompt_port.h"
-#include "lua_platform_runtime.h"
 #include "magic_enchantment.h"
 #include "map_selector.h"
 #include "map_viewpoint.h"

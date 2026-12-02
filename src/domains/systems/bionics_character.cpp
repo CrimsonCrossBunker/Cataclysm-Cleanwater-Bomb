@@ -63,8 +63,6 @@
 #include "item_location.h"
 #include "itype.h"
 #include "json.h"
-#include "lua_platform_content.h"
-#include "lua_platform_hooks.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
 #include "mapdata.h"

@@ -49,9 +49,7 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/movement_prompt_port.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_loader.h"
-#include "lua_platform_runtime.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
@@ -711,14 +709,14 @@ void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const 
         if( !lifetime ) {
             return;
         }
-        cata::lua_platform::invoke_overmap_terrain_handler(
-            *past_ter, "exit", old_abs_omt, new_abs_omt, who );
+        ccb::sim::scripting::domain_script_port().invoke_overmap_terrain_handler(
+            *past_ter, "exit", ccb::sim::scripting::to_domain_point3( old_abs_omt ), ccb::sim::scripting::to_domain_point3( new_abs_omt ), who );
 
         if( !lifetime ) {
             return;
         }
-        cata::lua_platform::invoke_overmap_terrain_handler(
-            *cur_ter, "entry", old_abs_omt, new_abs_omt, who );
+        ccb::sim::scripting::domain_script_port().invoke_overmap_terrain_handler(
+            *cur_ter, "entry", ccb::sim::scripting::to_domain_point3( old_abs_omt ), ccb::sim::scripting::to_domain_point3( new_abs_omt ), who );
 
     }
 }

@@ -63,8 +63,6 @@
 #include "itype.h"
 #include "iuse.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "magic_type.h"

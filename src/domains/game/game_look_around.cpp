@@ -56,7 +56,6 @@
 #include "level_cache.h"
 #include "line.h"
 #include "loading_ui.h"
-#include "lua_platform_runtime.h"
 #include "magic_enchantment.h"
 #include "map.h"
 #include "map_iterator.h"

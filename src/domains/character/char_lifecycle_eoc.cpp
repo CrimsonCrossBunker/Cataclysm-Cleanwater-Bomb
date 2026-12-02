@@ -11,7 +11,7 @@
 #include <grab.h>
 #include <item_source.h>
 #include <kill_statistics.h>
-#include <lua_platform_state.h>
+#include "sim/scripting/domain_script_port.h"
 #include <memory_fast.h>
 #include <pimpl.h>
 #include <player_activity.h>
@@ -90,8 +90,6 @@
 #include "itype.h"
 #include "iuse_actor.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
@@ -199,21 +197,21 @@ void ccb::domains::character::init_new_character( Character &char_self )
 {
     const scenario *scen = get_scenario();
     if( scen && scen->has_platform_start_handler() ) {
-        cata::lua_platform::invoke_character_start_handler(
+        ccb::sim::scripting::domain_script_port().invoke_character_start_handler(
             "scenario", scen->ident().str(), scen->platform_start_mod(),
             scen->platform_start_handler(), char_self );
     }
 
     const profession *prof = char_self.get_profession();
     if( prof && prof->has_platform_start_handler() ) {
-        cata::lua_platform::invoke_character_start_handler(
+        ccb::sim::scripting::domain_script_port().invoke_character_start_handler(
             "profession", prof->ident().str(), prof->platform_start_mod(),
             prof->platform_start_handler(), char_self );
     }
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     const character_action_guard lifetime( char_self );
-    cata::lua_platform::notify_character_ready( char_self, true );
+    ccb::sim::scripting::domain_script_port().notify_character_ready( char_self, true );
     if( !lifetime ) {
         return;
     }
@@ -224,14 +222,14 @@ void ccb::domains::character::init_new_character( Character &char_self )
 void ccb::domains::character::init_existing_character( Character &char_self )
 {
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    cata::lua_platform::notify_character_ready( char_self, false );
+    ccb::sim::scripting::domain_script_port().notify_character_ready( char_self, false );
 #endif
 }
 
 void ccb::domains::character::notify_conditions_changed( Character &char_self )
 {
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    cata::lua_platform::notify_character_conditions_changed( char_self );
+    ccb::sim::scripting::domain_script_port().notify_character_conditions_changed( char_self );
 #endif
 }
 
@@ -261,7 +259,7 @@ void ccb::domains::character::process_turn_tasks( Character &char_self )
         }
     }
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    cata::lua_platform::process_character_turn_tasks( char_self );
+    ccb::sim::scripting::domain_script_port().process_character_turn_tasks( char_self );
 #endif
 }
 
@@ -269,7 +267,7 @@ void ccb::domains::character::clear_turn_tasks( Character &char_self )
 {
     char_self.metabolism().queued_effects.clear();
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    cata::lua_platform::clear_character_turn_tasks( char_self );
+    ccb::sim::scripting::domain_script_port().clear_character_turn_tasks( char_self );
 #endif
 }
 
@@ -602,9 +600,9 @@ void Character::reset_stats()
         mod_dodge_bonus( 1 );   // Bonus if we're small
     }
 
-    if( cata::lua_platform::has_native_hook(
+    if( ccb::sim::scripting::domain_script_port().has_native_hook(
             "on_character_reset_stats" ) ) {
-        cata::lua_platform::dispatch_native_hook(
+        ccb::sim::scripting::domain_script_port().dispatch_native_hook(
         "on_character_reset_stats", {
             {
                 "character",

@@ -11,7 +11,7 @@
 #include <grab.h>
 #include <item_source.h>
 #include <kill_statistics.h>
-#include <lua_platform_state.h>
+#include "sim/scripting/domain_script_port.h"
 #include <memory_fast.h>
 #include <pimpl.h>
 #include <player_activity.h>
@@ -91,8 +91,6 @@
 #include "itype.h"
 #include "iuse_actor.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
@@ -357,19 +355,19 @@ static void dispatch_new_character_effect_lua_hooks( const Character &ch, const 
 {
     const std::string body_part =
         it.get_bp() == bodypart_str_id::NULL_ID() ? std::string() : it.get_bp().id().str();
-    const cata::lua_platform::native_callback_arguments payload = {
+    const ccb::sim::scripting::DomainCallbackArgs payload = {
         { "character", static_cast<const Character *>( &ch ) },
-        { "effect", cata::lua_platform::native_callback_id{ "effect", it.get_id().str() } },
-        { "body_part", cata::lua_platform::native_callback_id{ "body_part", body_part } },
+        { "effect", ccb::sim::scripting::DomainCallbackId{ "effect", it.get_id().str() } },
+        { "body_part", ccb::sim::scripting::DomainCallbackId{ "body_part", body_part } },
         { "intensity", std::int64_t{ it.get_intensity() } }
     };
     if( it.has_flag( flag_EFFECT_LUA_ON_ADDED ) &&
-        cata::lua_platform::has_native_hook( "on_character_effect_added" ) ) {
-        cata::lua_platform::dispatch_native_hook( "on_character_effect_added", payload );
+        ccb::sim::scripting::domain_script_port().has_native_hook( "on_character_effect_added" ) ) {
+        ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_character_effect_added", payload );
     }
     if( it.has_flag( flag_EFFECT_LUA_ON_TICK ) &&
-        cata::lua_platform::has_native_hook( "on_character_effect" ) ) {
-        cata::lua_platform::dispatch_native_hook( "on_character_effect", payload );
+        ccb::sim::scripting::domain_script_port().has_native_hook( "on_character_effect" ) ) {
+        ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_character_effect", payload );
     }
 }
 
@@ -457,7 +455,7 @@ void Character::process_effects()
         int intensity;
     };
     const bool has_lua_effect_hook =
-        cata::lua_platform::has_native_hook( "on_character_effect" );
+        ccb::sim::scripting::domain_script_port().has_native_hook( "on_character_effect" );
     std::vector < lua_effect_tick > lua_effect_ticks;
     //Human only effects
     for( std::pair < const efftype_id, std::map < bodypart_id, effect>> &elem : *effects ) {
@@ -478,19 +476,19 @@ void Character::process_effects()
         }
     }
     for( const lua_effect_tick &tick : lua_effect_ticks ) {
-        cata::lua_platform::dispatch_native_hook(
+        ccb::sim::scripting::domain_script_port().dispatch_native_hook(
         "on_character_effect", {
             {
                 "character",
                 static_cast < const Character * >( this )
             },
             {
-                "effect", cata::lua_platform::native_callback_id {
+                "effect", ccb::sim::scripting::DomainCallbackId {
                     "effect", tick.effect
                 }
             },
             {
-                "body_part", cata::lua_platform::native_callback_id {
+                "body_part", ccb::sim::scripting::DomainCallbackId {
                     "body_part", tick.body_part
                 }
             },

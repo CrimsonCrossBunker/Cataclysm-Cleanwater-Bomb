@@ -1,4 +1,5 @@
 #include "domains/worldgen/overmap_internal.h"
+#include "sim/scripting/domain_script_port.h"
 
 void overmap::insert_npc( const shared_ptr_fast<npc> &who )
 {
@@ -21,7 +22,7 @@ void overmap::insert_npc( const shared_ptr_fast<npc> &who )
             camp.platform_retire_tasks_for_worker( *replaced );
         } );
         overmap_buffer.platform_unregister_npc( replaced );
-        cata::lua_platform::retire_npc_handle_identity( *replaced );
+        ccb::sim::scripting::domain_script_port().retire_npc_handle_identity( *replaced );
         entry = who;
         overmap_buffer.platform_register_npc( who );
         g->set_npcs_dirty();
@@ -355,7 +356,7 @@ void overmap::add_camp( const point_abs_omt &p, const basecamp &camp )
 {
     const auto inserted = camps.emplace( p, camp );
     if( inserted.second ) {
-        cata::lua_platform::register_camp_handle_identity( inserted.first->second );
+        ccb::sim::scripting::domain_script_port().register_camp_handle_identity( inserted.first->second );
         return;
     }
     if( inserted.first->second.platform_id() == camp.platform_id() ) {
@@ -368,9 +369,9 @@ void overmap::add_camp( const point_abs_omt &p, const basecamp &camp )
     if( !inserted.first->second.platform_retire_tasks_for_camp() ) {
         return;
     }
-    cata::lua_platform::retire_camp_handle_identity( inserted.first->second );
+    ccb::sim::scripting::domain_script_port().retire_camp_handle_identity( inserted.first->second );
     inserted.first->second = camp;
-    cata::lua_platform::register_camp_handle_identity( inserted.first->second );
+    ccb::sim::scripting::domain_script_port().register_camp_handle_identity( inserted.first->second );
 }
 
 std::optional<basecamp *> overmap::find_camp( const point_abs_omt &p )
@@ -393,7 +394,7 @@ void overmap::remove_camp( const point_abs_omt &p )
         if( !it->second.platform_retire_tasks_for_camp() ) {
             return;
         }
-        cata::lua_platform::retire_camp_handle_identity( it->second );
+        ccb::sim::scripting::domain_script_port().retire_camp_handle_identity( it->second );
         camps.erase( it );
     }
 }

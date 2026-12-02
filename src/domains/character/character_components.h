@@ -31,11 +31,11 @@
 #include "grab.h"
 #include "item_location.h"
 #include "kill_statistics.h"
-#include "lua_platform_state.h"
 #include "memory_fast.h"
 #include "pimpl.h"
 #include "player_activity.h"
 #include "sim/creatures/body/creature_body_port.h"
+#include "domains/character/script_persistent_state.h"
 #include "sim/stats/modifier_stack.h"
 #include "sleep.h"
 #include "stomach.h"
@@ -144,7 +144,7 @@ struct CharacterIdentity {
     int kill_xp = 0;
     kill_statistics kill_statistics_;
     std::vector<effect_on_condition_id> death_eocs;
-    cata::lua_platform::character_script_state lua_character_state;
+    ccb::sim::scripting::character_script_state lua_character_state;
     std::string lua_platform_death_mod;
     std::string lua_platform_death_handler;
     std::vector<lua_turn_task> lua_turn_tasks;

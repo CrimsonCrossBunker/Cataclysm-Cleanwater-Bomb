@@ -82,8 +82,6 @@
 #include "iuse_actor.h"
 #include "keg.h"
 #include "liquid_transfer.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
 #include "magic_teleporter_list.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"

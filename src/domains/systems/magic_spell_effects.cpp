@@ -47,9 +47,7 @@
 #include "inventory.h"
 #include "json.h"
 #include "localized_comparator.h"
-#include "lua_platform_content.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
 #include "math_parser_jmath.h"
@@ -172,7 +170,7 @@ float spell::spell_fail( const Character &guy ) const
         }
     }
     const std::optional<double> platform_fail_chance = type->magic_type ?
-        cata::lua_platform::invoke_magic_type_number_handler(
+        ccb::sim::scripting::domain_script_port().invoke_magic_type_number_handler(
             type->magic_type->str(), "failure_chance", id().str(), &guy ) :
         std::nullopt;
     bool has_type_fail_chance = platform_fail_chance.has_value() ||

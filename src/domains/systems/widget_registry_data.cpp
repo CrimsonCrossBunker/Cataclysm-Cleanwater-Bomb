@@ -24,8 +24,8 @@
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
 #include "init.h"
-#include "lua_platform_content.h"
-#include "lua_platform_runtime_internal.h"
+#include "sim/scripting/domain_content_registries.h"
+#include "sim/scripting/domain_script_port.h"
 #include "map.h"
 #include "math_parser_diag_value.h"
 #include "overmap.h"
@@ -51,7 +51,7 @@ std::map<widget_id, std::vector<bodypart_str_id>> deferred_widget_bps;
 
 } // namespace
 
-generic_factory<widget> &cata::lua_platform::detail::widget_registry()
+generic_factory<widget> &ccb::domains::registries::widget_registry()
 {
     return widget_factory;
 }
@@ -384,7 +384,7 @@ widget::reading widget::make_reading( const std::string &name,
 void widget::set_platform_custom_handler( const std::string &owner, const std::string &handler )
 {
     const auto read = [owner, name = id.str(), handler]( const avatar & subject ) {
-        return cata::lua_platform::detail::invoke_widget_custom_handler( owner, name, handler, subject );
+        return ccb::sim::scripting::domain_script_port().invoke_widget_custom_handler( owner, name, handler, subject );
     };
     platform_custom_value = [read]( const avatar & subject ) {
         const auto result = read( subject );

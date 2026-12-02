@@ -63,8 +63,7 @@
 #include "item_location.h"
 #include "itype.h"
 #include "json.h"
-#include "lua_platform_content.h"
-#include "lua_platform_hooks.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
 #include "mapdata.h"
@@ -512,9 +511,9 @@ void Character::process_bionic( bionic &initial_bio )
     }
     const bionic_id processed_bionic_id = ( **before_callbacks ).id;
     const units::energy overtime_cost = ( **before_callbacks ).info().power_over_time;
-    cata::lua_platform::dispatch_native_hook( "on_bionic_processed", {
+    ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_bionic_processed", {
         { "character", this },
-        { "bionic", cata::lua_platform::native_callback_id{ "bionic", processed_bionic_id.str() } },
+        { "bionic", ccb::sim::scripting::DomainCallbackId{ "bionic", processed_bionic_id.str() } },
         { "bionic_uid", static_cast<std::int64_t>( processed_uid ) },
         {
             "over_time_energy_millijoules",

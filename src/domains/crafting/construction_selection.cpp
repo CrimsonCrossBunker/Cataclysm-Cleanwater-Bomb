@@ -43,7 +43,6 @@
 #include "iteminfo_query.h"
 #include "iuse.h"
 #include "sim/world/choice_session.h"
-#include "lua_platform_content.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "mapdata.h"

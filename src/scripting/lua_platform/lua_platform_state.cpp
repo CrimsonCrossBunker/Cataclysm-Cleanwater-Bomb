@@ -16,7 +16,7 @@
 #include "json.h"
 #include "point.h"
 
-namespace cata::lua_platform
+namespace ccb::sim::scripting
 {
 
 void script_null_value::serialize( JsonOut &json ) const
@@ -378,4 +378,4 @@ void character_script_state::deserialize( const JsonObject &json )
     mods_ = std::move( candidate );
 }
 
-} // namespace cata::lua_platform
+} // namespace ccb::sim::scripting

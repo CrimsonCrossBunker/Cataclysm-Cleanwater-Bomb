@@ -20,7 +20,7 @@
 #include "enum_conversions.h"
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
-#include "lua_platform_runtime_internal.h"
+#include "sim/scripting/domain_script_port.h"
 #include "talker.h"
 #include "translation.h"
 #include "type_id.h"
@@ -307,7 +307,7 @@ void widget_clause::load( const JsonObject &jo, const std::string_view source,
         if( when->test_string() ) {
             condition = [owner = std::string( source ), widget_name = widget_name.str(), clause = id,
                          handler = when->get_string()]( const const_dialogue & d ) {
-                return cata::lua_platform::detail::invoke_widget_condition_handler(
+                return ccb::sim::scripting::domain_script_port().invoke_widget_condition_handler(
                            owner, widget_name, clause, handler, d.reason ).value_or( false );
             };
         } else {

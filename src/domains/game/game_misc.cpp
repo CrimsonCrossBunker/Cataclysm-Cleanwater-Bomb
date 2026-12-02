@@ -50,8 +50,6 @@
 #include "level_cache.h"
 #include "lightmap.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "map_selector.h"

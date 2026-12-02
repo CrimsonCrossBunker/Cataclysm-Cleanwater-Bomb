@@ -14,7 +14,7 @@
 #include "debug.h"
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
-#include "lua_platform_content.h"
+#include "sim/scripting/domain_content_registries.h"
 #include "output.h"
 #include "string_formatter.h"
 #include "subbodypart.h"
@@ -37,7 +37,7 @@ generic_factory<bodygraph> bodygraph_factory( "bodygraph" );
 
 } // namespace
 
-generic_factory<bodygraph> &cata::lua_platform::detail::bodygraph_registry()
+generic_factory<bodygraph> &ccb::domains::registries::bodygraph_registry()
 {
     return bodygraph_factory;
 }

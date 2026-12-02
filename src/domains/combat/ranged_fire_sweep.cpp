@@ -60,7 +60,7 @@
 #include "item_tname.h"
 #include "itype.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "magic_type.h"
@@ -605,12 +605,12 @@ void finalize_fire_gun_burst( Character &char_self, map &here, item &gun,
     char_self.practice( gun_skill, ( practice_units + 1 ) * 5 );
 
     if( curshot > 0 ) {
-        cata::lua_platform::dispatch_native_hook(
+        ccb::sim::scripting::domain_script_port().dispatch_native_hook(
         "on_shoot", {
             { "character", static_cast<const Character *>( &char_self ) },
             { "weapon", static_cast<const item *>( &gun ) },
             {
-                "target", cata::lua_platform::native_callback_point {
+                "target", ccb::sim::scripting::DomainCallbackPoint {
                     "bub_ms", tripoint_rel_ms( target.x(), target.y(), target.z() )
                 }
             },

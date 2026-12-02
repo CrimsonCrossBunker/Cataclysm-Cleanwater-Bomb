@@ -1,5 +1,5 @@
 #include "domains/savegame/savegame_internal.h"
-#include "lua_platform_content.h"
+#include "sim/scripting/domain_content_registries.h"
 
 #include <algorithm>
 #include <set>
@@ -36,8 +36,8 @@ void load_temperature_removal_blacklist( const JsonObject &jo, std::string_view/
             new_blacklist.end() );
 }
 
-void cata::lua_platform::detail::insert_platform_savegame_blacklist(
-    const platform_blacklist_data &value )
+void ccb::domains::registries::insert_platform_savegame_blacklist(
+    const ccb::domains::registries::PlatformBlacklistData &value )
 {
     if( value.kind == "charge_removal" ) {
         for( const std::string &entry : value.entries ) {
@@ -50,8 +50,8 @@ void cata::lua_platform::detail::insert_platform_savegame_blacklist(
     }
 }
 
-void cata::lua_platform::detail::erase_platform_savegame_blacklist(
-    const platform_blacklist_data &value )
+void ccb::domains::registries::erase_platform_savegame_blacklist(
+    const ccb::domains::registries::PlatformBlacklistData &value )
 {
     if( value.kind == "charge_removal" ) {
         for( const std::string &entry : value.entries ) {
@@ -141,8 +141,8 @@ void trap_migrations::check()
     }
 }
 
-void cata::lua_platform::detail::insert_platform_savegame_migration(
-    const platform_migration_data &value )
+void ccb::domains::registries::insert_platform_savegame_migration(
+    const ccb::domains::registries::PlatformMigrationData &value )
 {
     if( value.kind == "trap" ) {
         ccb::internal::savegame_split::tr_migrations()[trap_str_id( value.from_id )] = trap_str_id(
@@ -159,8 +159,8 @@ void cata::lua_platform::detail::insert_platform_savegame_migration(
     }
 }
 
-void cata::lua_platform::detail::erase_platform_savegame_migration(
-    const platform_migration_data &value )
+void ccb::domains::registries::erase_platform_savegame_migration(
+    const ccb::domains::registries::PlatformMigrationData &value )
 {
     if( value.kind == "trap" ) {
         ccb::internal::savegame_split::tr_migrations().erase( trap_str_id( value.from_id ) );
@@ -174,7 +174,7 @@ void cata::lua_platform::detail::erase_platform_savegame_migration(
 }
 
 std::vector<std::pair<std::string, std::string>>
-cata::lua_platform::detail::terrain_migration_snapshot()
+ccb::domains::registries::terrain_migration_snapshot()
 {
     std::vector<std::pair<std::string, std::string>> result;
     result.reserve( ccb::internal::savegame_split::ter_migrations().size() );
@@ -186,7 +186,7 @@ cata::lua_platform::detail::terrain_migration_snapshot()
 }
 
 std::vector<std::pair<std::string, std::string>>
-cata::lua_platform::detail::furniture_migration_snapshot()
+ccb::domains::registries::furniture_migration_snapshot()
 {
     std::vector<std::pair<std::string, std::string>> result;
     result.reserve( ccb::internal::savegame_split::furn_migrations().size() );
@@ -198,7 +198,7 @@ cata::lua_platform::detail::furniture_migration_snapshot()
 }
 
 std::vector<std::pair<std::string, std::string>>
-cata::lua_platform::detail::trap_migration_snapshot()
+ccb::domains::registries::trap_migration_snapshot()
 {
     std::vector<std::pair<std::string, std::string>> result;
     result.reserve( ccb::internal::savegame_split::tr_migrations().size() );
@@ -210,7 +210,7 @@ cata::lua_platform::detail::trap_migration_snapshot()
 }
 
 std::vector<std::string>
-cata::lua_platform::detail::charge_removal_blacklist_snapshot()
+ccb::domains::registries::charge_removal_blacklist_snapshot()
 {
     std::vector<std::string> result;
     result.reserve( ccb::internal::savegame_split::charge_removal_blacklist().size() );
@@ -222,7 +222,7 @@ cata::lua_platform::detail::charge_removal_blacklist_snapshot()
 }
 
 std::vector<std::string>
-cata::lua_platform::detail::temperature_removal_blacklist_snapshot()
+ccb::domains::registries::temperature_removal_blacklist_snapshot()
 {
     std::vector<std::string> result;
     result.reserve( ccb::internal::savegame_split::temperature_removal_blacklist().size() );

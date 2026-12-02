@@ -43,7 +43,7 @@
 #include "item_group.h"
 #include "iteminfo_query.h"
 #include "iuse.h"
-#include "lua_platform_content.h"
+#include "sim/scripting/domain_content_registries.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "mapdata.h"
@@ -87,7 +87,7 @@ namespace
 generic_factory<construction> construction_factory( "construction" );
 } // namespace
 
-generic_factory<construction> &cata::lua_platform::detail::construction_registry()
+generic_factory<construction> &ccb::domains::registries::construction_registry()
 {
     return construction_factory;
 }

@@ -6,6 +6,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "lua_platform_runtime.h"
 
 using namespace ccb::internal::item_sub_split;
 

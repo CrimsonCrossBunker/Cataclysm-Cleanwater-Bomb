@@ -4,6 +4,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/scripting/domain_script_port.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_blind( "blind" );
@@ -363,9 +364,9 @@ void monster::die( map *here, Creature *nkiller )
         }
     }
 
-    cata::lua_platform::invoke_monster_death_handler(
+    ccb::sim::scripting::domain_script_port().invoke_monster_death_handler(
         type->id.str(), type->mdeath_effect.lua_platform_mod,
-        type->mdeath_effect.lua_platform_handler, *this, killer, pos_abs() );
+        type->mdeath_effect.lua_platform_handler, *this, killer, ccb::sim::scripting::to_domain_point3( pos_abs() ) );
 
     if( nkiller ) {
         set_hp( nkiller->modify_overkill_damage( get_hp() ) );
@@ -395,7 +396,7 @@ void monster::die( map *here, Creature *nkiller )
     populate_monster_corpse_drops( *this, here, corpse );
     notify_nearby_friends_of_monster_death( *this, nkiller );
 
-    cata::lua_platform::dispatch_native_hook(
+    ccb::sim::scripting::domain_script_port().dispatch_native_hook(
     "on_mon_death", {
         { "monster", static_cast<const Creature *>( this ) },
         { "killer", static_cast<const Creature *>( get_killer() ) }

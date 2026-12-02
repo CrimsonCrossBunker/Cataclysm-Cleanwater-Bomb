@@ -3,6 +3,7 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/scripting/domain_script_port.h"
 
 static const efftype_id effect_docile( "docile" );
 static const efftype_id effect_pet( "pet" );
@@ -461,11 +462,11 @@ void monster::make_pet()
 void monster::make_pet( Character &actor )
 {
     make_pet();
-    const cata::lua_platform::native_callback_arguments payload = {
+    const ccb::sim::scripting::DomainCallbackArgs payload = {
         { "character", static_cast<const Character *>( &actor ) },
         { "monster", static_cast<const Creature *>( this ) }
     };
-    cata::lua_platform::dispatch_native_hook(
+    ccb::sim::scripting::domain_script_port().dispatch_native_hook(
         "on_monster_tame", payload );
 }
 

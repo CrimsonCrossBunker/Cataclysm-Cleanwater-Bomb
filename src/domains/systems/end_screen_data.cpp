@@ -8,7 +8,7 @@
 #include "dialogue.h"
 #include "flexbuffer_json.h"
 #include "generic_factory.h"
-#include "lua_platform_content.h"
+#include "sim/scripting/domain_content_registries.h"
 #include "type_id.h"
 
 namespace
@@ -16,7 +16,7 @@ namespace
 generic_factory<end_screen> end_screen_factory( "end_screen" );
 } // namespace
 
-generic_factory<end_screen> &cata::lua_platform::detail::end_screen_registry()
+generic_factory<end_screen> &ccb::domains::registries::end_screen_registry()
 {
     return end_screen_factory;
 }

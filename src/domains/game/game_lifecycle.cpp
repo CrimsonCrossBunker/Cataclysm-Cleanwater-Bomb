@@ -63,9 +63,7 @@
 #include "kill_tracker.h"
 #include "line.h"
 #include "loading_ui.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_loader.h"
-#include "lua_platform_runtime.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic.h"
 #include "map.h"
 #include "map_selector.h"
@@ -190,7 +188,7 @@ bool game::setup()
     // A full world setup replaces every finalized registry.  Retire the
     // previous world's Platform states while their world and native content
     // are still valid, before load_core_data() unloads those registries.
-    cata::lua_platform::shutdown();
+    ccb::sim::scripting::domain_script_port().shutdown();
     ccb::sim::prompts::with_gameplay_static_popup(
         _( "Please wait while the world data loads…\nLoading core data" ),
     [&]() {
@@ -409,12 +407,12 @@ bool game::is_game_over()
     }
     // is_dead_state() already checks hp_torso && hp_head, no need to for loop it
     if( sim_world().u.is_dead_state() ) {
-        cata::lua_platform::dispatch_avatar_fatal( sim_world().u, sim_world().u.get_killer() );
+        ccb::sim::scripting::domain_script_port().dispatch_avatar_fatal( sim_world().u, sim_world().u.get_killer() );
         if( !sim_world().u.is_dead_state() ) {
             return false;
         }
         bury_screen();
-        cata::lua_platform::notify_avatar_death( sim_world().u );
+        ccb::sim::scripting::domain_script_port().notify_avatar_death( sim_world().u );
         Messages::deactivate();
         if( get_option<std::string>( "DEATHCAM" ) == "always" ) {
             sim_world().uquit = QUIT_WATCH;

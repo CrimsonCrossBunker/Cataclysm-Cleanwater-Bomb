@@ -59,8 +59,7 @@
 #include "item_location.h"
 #include "itype.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
@@ -464,7 +463,7 @@ static void apply_technique_damage_and_effects( Character &attacker, Creature &t
             t.add_effect( effect_stunned, rng( 1_turns, time_duration::from_turns( technique.stun_dur ) ) );
         }
 
-        cata::lua_platform::invoke_technique_application_handler(
+        ccb::sim::scripting::domain_script_port().invoke_technique_application_handler(
             technique.id.str(), technique.lua_platform_apply_mod,
             technique.lua_platform_apply_handler, attacker, t, i + 1, rep,
             di.total_damage(), cur_weapon ? cur_weapon.get_item()->typeId().str() : std::string() );
@@ -633,12 +632,12 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
     apply_technique_knockback( *this, here, pos, t_pos, t, target_char, technique );
     apply_technique_disarm_and_aoe( *this, here, t, target_char, technique );
 
-    cata::lua_platform::dispatch_native_hook(
+    ccb::sim::scripting::domain_script_port().dispatch_native_hook(
     "on_creature_performed_technique", {
         { "creature", static_cast<const Character *>( this ) },
         { "target", static_cast<const Creature *>( &t ) },
         {
-            "technique", cata::lua_platform::native_callback_id {
+            "technique", ccb::sim::scripting::DomainCallbackId {
                 "martial_art_technique", technique.id.str()
             }
         },

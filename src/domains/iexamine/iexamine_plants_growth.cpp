@@ -79,8 +79,7 @@
 #include "iuse_actor.h"
 #include "keg.h"
 #include "liquid_transfer.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic_teleporter_list.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
@@ -643,7 +642,7 @@ void iexamine::run_plant_lifecycle_event(
     if( !lifetime || !context ) {
         return;
     }
-    cata::lua_platform::invoke_plant_lifecycle_handlers(
-        phase, alpha, here, plant_pos, seed_id, old_stage, new_stage,
+    ccb::sim::scripting::domain_script_port().invoke_plant_lifecycle_handlers(
+        phase, alpha, here, ccb::sim::scripting::to_domain_point3( plant_pos ), seed_id, old_stage, new_stage,
         effective_growth_turns, water, strings, num_context );
 }

@@ -4,6 +4,7 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "sim/scripting/domain_script_port.h"
 
 static const anatomy_id anatomy_default_anatomy( "default_anatomy" );
 static const efftype_id effect_has_bag( "has_bag" );
@@ -531,18 +532,18 @@ void monster::on_unload()
 void monster::on_load()
 {
     const auto dispatch_lua_loaded_hooks = [this]() {
-        const cata::lua_platform::native_callback_arguments payload = {
+        const ccb::sim::scripting::DomainCallbackArgs payload = {
             { "creature", static_cast<const Creature *>( this ) },
             { "monster", static_cast<const Creature *>( this ) }
         };
-        if( cata::lua_platform::has_native_hook(
+        if( ccb::sim::scripting::domain_script_port().has_native_hook(
                 "on_creature_loaded" ) ) {
-            cata::lua_platform::dispatch_native_hook(
+            ccb::sim::scripting::domain_script_port().dispatch_native_hook(
                 "on_creature_loaded", payload );
         }
-        if( cata::lua_platform::has_native_hook(
+        if( ccb::sim::scripting::domain_script_port().has_native_hook(
                 "on_monster_loaded" ) ) {
-            cata::lua_platform::dispatch_native_hook(
+            ccb::sim::scripting::domain_script_port().dispatch_native_hook(
                 "on_monster_loaded", payload );
         }
     };

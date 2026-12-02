@@ -45,7 +45,7 @@
 #include "sim/prompts/gameplay_prompt_port.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    #include "lua_platform_handle.h"
+#include "sim/scripting/domain_script_port.h"
 #endif
 
 static const efftype_id effect_HACK_camp_vision_for_npc( "HACK_camp_vision_for_npc" );
@@ -391,7 +391,7 @@ void basecamp::remove_camp( bool remove_from_overmap )
         return;
     }
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    cata::lua_platform::retire_camp_handle_identity( *this );
+    ccb::sim::scripting::domain_script_port().retire_camp_handle_identity( *this );
 #endif
     std::set<tripoint_abs_omt> &known_camps = get_player_character().identity().camps;
     known_camps.erase( omt_pos );

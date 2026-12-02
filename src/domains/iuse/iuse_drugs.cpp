@@ -85,7 +85,7 @@
 #include "json.h"
 #include "json_loader.h"
 #include "line.h"
-#include "lua_platform_runtime.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
@@ -217,7 +217,7 @@ static std::optional<int> activate_legacy_marloss( Character *person, item *food
         return std::nullopt;
     }
     const int charges = food->type->charges_to_use();
-    cata::lua_platform::invoke_item_consumption_handler( food->typeId().str(), "ccb",
+    ccb::sim::scripting::domain_script_port().invoke_item_consumption_handler( food->typeId().str(), "ccb",
             handler, *person, *food );
     return charges;
 }

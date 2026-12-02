@@ -24,7 +24,7 @@
 #include "game_constants.h"
 #include "gates.h"
 #include "iexamine.h"
-#include "lua_platform_hooks.h"
+#include "sim/scripting/domain_script_port.h"
 #include "map.h"
 #include "mapdata.h"
 #include "monster.h"
@@ -184,16 +184,16 @@ bool dispatch_lua_try_move_hooks( Character &who, const tripoint_bub_ms &pos,
                                   const tripoint_bub_ms &dest_loc, const bool via_ramp,
                                   const std::function<bool()> &still_at_origin )
 {
-    const bool has_player = cata::lua_platform::has_native_hook( "on_player_try_move" );
-    const bool has_char = cata::lua_platform::has_native_hook( "on_character_try_move" );
+    const bool has_player = ccb::sim::scripting::domain_script_port().has_native_hook( "on_player_try_move" );
+    const bool has_char = ccb::sim::scripting::domain_script_port().has_native_hook( "on_character_try_move" );
     if( !has_player && !has_char ) {
         return true;
     }
     const auto mount = who.is_mounted() ? who.body_state().mounted_creature : shared_ptr_fast<monster>();
-    cata::lua_platform::native_callback_arguments payload = {
+    ccb::sim::scripting::DomainCallbackArgs payload = {
         { "player", static_cast<const Character *>( &who ) },
-        { "from", cata::lua_platform::native_callback_point{ "bub_ms", tripoint_rel_ms( pos.x(), pos.y(), pos.z() ) } },
-        { "to", cata::lua_platform::native_callback_point{ "bub_ms", tripoint_rel_ms( dest_loc.x(), dest_loc.y(), dest_loc.z() ) } },
+        { "from", ccb::sim::scripting::DomainCallbackPoint{ "bub_ms", tripoint_rel_ms( pos.x(), pos.y(), pos.z() ) } },
+        { "to", ccb::sim::scripting::DomainCallbackPoint{ "bub_ms", tripoint_rel_ms( dest_loc.x(), dest_loc.y(), dest_loc.z() ) } },
         { "movement_mode", who.current_movement_mode().str() },
         { "via_ramp", via_ramp },
         { "mounted", mount != nullptr },
@@ -201,14 +201,14 @@ bool dispatch_lua_try_move_hooks( Character &who, const tripoint_bub_ms &pos,
     };
     bool allowed = true;
     if( has_player ) {
-        allowed = cata::lua_platform::dispatch_native_hook( "on_player_try_move", payload ) && allowed;
+        allowed = ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_player_try_move", payload ) && allowed;
     }
     if( !still_at_origin() || who.body_state().mounted_creature != mount ) {
         return false;
     }
     if( has_char ) {
         payload.front().name = "character";
-        allowed = cata::lua_platform::dispatch_native_hook( "on_character_try_move", payload ) && allowed;
+        allowed = ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_character_try_move", payload ) && allowed;
     }
     return allowed && still_at_origin() && who.body_state().mounted_creature == mount;
 }

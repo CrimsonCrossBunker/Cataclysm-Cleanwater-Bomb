@@ -12,7 +12,7 @@
 #include <grab.h>
 #include <item_source.h>
 #include <kill_statistics.h>
-#include <lua_platform_state.h>
+#include "sim/scripting/domain_script_port.h"
 #include <memory_fast.h>
 #include <pimpl.h>
 #include <player_activity.h>
@@ -94,8 +94,6 @@
 #include "itype.h"
 #include "iuse_actor.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
@@ -368,12 +366,12 @@ bool Character::invoke_item( item *used, const tripoint_bub_ms &pt,
 {
     const character_action_guard lifetime( *this );
     if( !lifetime || used == nullptr ||
-        !cata::lua_platform::has_platform_item_use_handler( used->typeId().str() ) ) {
+        !ccb::sim::scripting::domain_script_port().has_platform_item_use_handler( used->typeId().str() ) ) {
         return false;
     }
     const std::optional < int > result =
-        cata::lua_platform::invoke_platform_item_use_handler(
-            this, *used, &get_map(), pt );
+        ccb::sim::scripting::domain_script_port().invoke_platform_item_use_handler(
+            this, *used, &get_map(), ccb::sim::scripting::to_domain_point3( pt ) );
     if( !lifetime ) {
         return false;
     }

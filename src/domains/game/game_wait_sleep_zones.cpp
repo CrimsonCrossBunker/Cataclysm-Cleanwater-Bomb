@@ -58,8 +58,6 @@
 #include "sim/prompts/movement_prompt_port.h"
 #include "line.h"
 #include "loading_ui.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
 #include "map_selector.h"

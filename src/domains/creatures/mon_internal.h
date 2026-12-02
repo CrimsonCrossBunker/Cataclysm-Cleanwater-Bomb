@@ -76,8 +76,6 @@
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "map.h"

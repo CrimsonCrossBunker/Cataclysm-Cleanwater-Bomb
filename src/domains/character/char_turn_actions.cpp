@@ -12,7 +12,7 @@
 #include <grab.h>
 #include <item_source.h>
 #include <kill_statistics.h>
-#include <lua_platform_state.h>
+#include "sim/scripting/domain_script_port.h"
 #include <memory_fast.h>
 #include <pimpl.h>
 #include <player_activity.h>
@@ -91,8 +91,6 @@
 #include "itype.h"
 #include "iuse_actor.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
@@ -350,7 +348,7 @@ void Character::process_turn()
     }
     ccb::domains::character::process_turn_tasks( *this );
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    cata::lua_platform::runtime_process_character_recurring( *this );
+    ccb::sim::scripting::domain_script_port().runtime_process_character_recurring( *this );
 #endif
 }
 

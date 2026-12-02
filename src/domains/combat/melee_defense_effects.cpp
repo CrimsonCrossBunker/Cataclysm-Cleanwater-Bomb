@@ -58,8 +58,7 @@
 #include "item_location.h"
 #include "itype.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
@@ -243,7 +242,7 @@ static void finalize_block_hit_effects( Character &defender, Creature *source,
     add_msg_debug( debugmode::DF_MELEE, "Blocking stamina cost %.1f", block_stamina_cost );
 
     ma_data.ma_onblock_effects( defender );
-    cata::lua_platform::dispatch_native_hook(
+    ccb::sim::scripting::domain_script_port().dispatch_native_hook(
     "on_creature_blocked", {
         { "creature", static_cast<const Character *>( &defender ) },
         { "source", static_cast<const Creature *>( source ) },

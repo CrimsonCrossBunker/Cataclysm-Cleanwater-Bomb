@@ -49,7 +49,6 @@
 #include "json.h"
 #include "json_loader.h"
 #include "kill_tracker.h"
-#include "lua_platform_content.h"
 #include "magic.h"
 #include "map_memory.h"
 #include "mission.h"

@@ -64,9 +64,7 @@
 #include "json.h"
 #include "level_cache.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_loader.h"
-#include "lua_platform_runtime.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "map_selector.h"
@@ -459,8 +457,8 @@ bool game::start_game()
     }
 
     bind_local_player_control();
-    if constexpr( cata::lua_platform::is_enabled() ) {
-        cata::lua_platform::on_world_ready( true );
+    if( ccb::sim::scripting::domain_script_port().is_enabled() ) {
+        ccb::sim::scripting::domain_script_port().on_world_ready( true );
     }
     get_event_bus().send<event_type::game_start>( getVersionString() );
     get_event_bus().send<event_type::game_avatar_new>( /*is_new_game=*/true, /*is_debug=*/false,

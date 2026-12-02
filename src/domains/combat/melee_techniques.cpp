@@ -59,8 +59,7 @@
 #include "item_location.h"
 #include "itype.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
@@ -325,13 +324,13 @@ static bool validate_grapple_target_and_state( Character &attacker, Creature &ta
 
 static bool build_grapple_plan( Character &attacker, Creature &target,
                                 const ma_technique &technique,
-                                cata::lua_platform::grapple_plan &plan )
+                                ccb::sim::scripting::GrapplePlan &plan )
 {
     const int size_difference = static_cast<int>( target.get_size() ) -
                                 static_cast<int>( attacker.get_size() );
     if( !technique.lua_platform_grapple_handler.empty() ) {
-        const std::optional<cata::lua_platform::grapple_plan> scripted =
-            cata::lua_platform::invoke_technique_grapple_handler(
+        const std::optional<ccb::sim::scripting::GrapplePlan> scripted =
+            ccb::sim::scripting::domain_script_port().invoke_technique_grapple_handler(
                 technique.id.str(), technique.lua_platform_mod, technique.lua_platform_grapple_handler,
                 attacker, target, technique.grapple_power, technique.grapple_stamina );
         if( !scripted ) {
@@ -417,7 +416,7 @@ static bool check_grapple_space_and_restraints( Character &attacker, Creature &t
 
 static void execute_grapple_action( Character &attacker, Creature &target,
                                     const ma_technique &technique,
-                                    const cata::lua_platform::grapple_plan &plan,
+                                    const ccb::sim::scripting::GrapplePlan &plan,
                                     map &here, const tripoint_bub_ms &retreat,
                                     const tripoint_abs_ms &previous_absolute )
 {
@@ -477,7 +476,7 @@ static bool use_grapple_technique( Character &attacker, Creature &target,
     if( !validate_grapple_target_and_state( attacker, target, technique, creature, person ) ) {
         return false;
     }
-    cata::lua_platform::grapple_plan plan;
+    ccb::sim::scripting::GrapplePlan plan;
     if( !build_grapple_plan( attacker, target, technique, plan ) ) {
         return false;
     }
@@ -495,7 +494,7 @@ static bool use_grapple_technique( Character &attacker, Creature &target,
 
 
 
-static std::optional<cata::lua_platform::technique_position_plan> prepare_position_technique(
+static std::optional<ccb::sim::scripting::TechniquePositionPlan> prepare_position_technique(
     const Character &actor, const tripoint_bub_ms &position, const matec_id &technique,
     const std::string_view phase )
 {
@@ -517,9 +516,9 @@ static std::optional<cata::lua_platform::technique_position_plan> prepare_positi
         !actor.progression().martial_arts_data->choose_attack_vector( actor, technique ) ) {
         return std::nullopt;
     }
-    const auto plan = cata::lua_platform::invoke_technique_position_handler(
+    const auto plan = ccb::sim::scripting::domain_script_port().invoke_technique_position_handler(
                           technique.str(), technique->lua_platform_mod,
-                          technique->lua_platform_apply_handler, actor, position, phase );
+                          technique->lua_platform_apply_handler, actor, ccb::sim::scripting::to_domain_point3( position ), phase );
     if( !plan || !plan->allowed || plan->stamina_cost > actor.get_stamina() ||
         creatures.creature_at( position, true ) || here.veh_at( position ) ||
         rl_dist( actor.pos_bub(), position ) != 1 || actor.pos_bub().z() != position.z() ) {

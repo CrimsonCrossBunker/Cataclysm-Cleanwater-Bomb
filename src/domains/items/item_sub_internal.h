@@ -81,7 +81,6 @@
 #include "json.h"
 #include "json_loader.h"
 #include "localized_comparator.h"
-#include "lua_platform_runtime.h"
 #include "magic_enchantment.h"
 #include "map.h"
 #include "martialarts.h"

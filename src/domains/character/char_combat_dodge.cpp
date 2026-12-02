@@ -11,7 +11,7 @@
 #include <grab.h>
 #include <item_source.h>
 #include <kill_statistics.h>
-#include <lua_platform_state.h>
+#include "sim/scripting/domain_script_port.h"
 #include <memory_fast.h>
 #include <pimpl.h>
 #include <player_activity.h>
@@ -90,8 +90,6 @@
 #include "itype.h"
 #include "iuse_actor.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
@@ -325,7 +323,7 @@ void Character::on_dodge( Creature *source, float difficulty, float training_lev
             }
         }
     }
-    cata::lua_platform::dispatch_native_hook(
+    ccb::sim::scripting::domain_script_port().dispatch_native_hook(
     "on_creature_dodged", {
         { "creature", static_cast<const Character *>( this ) },
         { "source", static_cast<const Creature *>( source ) },

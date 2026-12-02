@@ -52,7 +52,6 @@
 #include "item_transformation.h"
 #include "itype.h"
 #include "iuse_actor.h"
-#include "lua_platform_content.h"
 #include "mapdata.h"
 #include "material.h"
 #include "math_parser_diag_value.h"

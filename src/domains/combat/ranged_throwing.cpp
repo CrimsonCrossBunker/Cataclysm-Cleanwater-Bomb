@@ -59,7 +59,7 @@
 #include "item_tname.h"
 #include "itype.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "magic_type.h"
@@ -598,17 +598,17 @@ dealt_projectile_attack Character::throw_item( const tripoint_bub_ms &target, co
     mind_.last_target_pos = std::nullopt;
     body_state_.recoil = MAX_RECOIL;
 
-    cata::lua_platform::dispatch_native_hook(
+    ccb::sim::scripting::domain_script_port().dispatch_native_hook(
     "on_throw", {
         { "character", static_cast<const Character *>( this ) },
         { "item", static_cast<const item *>( &to_throw ) },
         {
-            "target", cata::lua_platform::native_callback_point {
+            "target", ccb::sim::scripting::DomainCallbackPoint {
                 "bub_ms", tripoint_rel_ms( target.x(), target.y(), target.z() )
             }
         },
         {
-            "origin", cata::lua_platform::native_callback_point {
+            "origin", ccb::sim::scripting::DomainCallbackPoint {
                 "bub_ms", tripoint_rel_ms( throw_from.x(), throw_from.y(), throw_from.z() )
             }
         }

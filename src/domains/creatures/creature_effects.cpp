@@ -19,7 +19,7 @@
 #include "event.h"
 #include "event_bus.h"
 #include "flag.h"
-#include "lua_platform_hooks.h"
+#include "sim/scripting/domain_script_port.h"
 #include "map.h"
 #include "messages.h"
 #include "monster.h"
@@ -529,34 +529,34 @@ void Character::on_effect_removed_events( const efftype_id &eff_id, const bodypa
 
 bool Character::has_effect_removed_lua_hook() const
 {
-    return cata::lua_platform::has_native_hook( "on_character_effect_removed" );
+    return ccb::sim::scripting::domain_script_port().has_native_hook( "on_character_effect_removed" );
 }
 
 void Character::dispatch_effect_removed_lua_hook( const efftype_id &eff_id,
         const std::string &body_part ) const
 {
-    cata::lua_platform::native_callback_arguments payload = {
-        { "effect", cata::lua_platform::native_callback_id { "effect", eff_id.str() } },
-        { "body_part", cata::lua_platform::native_callback_id { "body_part", body_part } },
+    ccb::sim::scripting::DomainCallbackArgs payload = {
+        { "effect", ccb::sim::scripting::DomainCallbackId { "effect", eff_id.str() } },
+        { "body_part", ccb::sim::scripting::DomainCallbackId { "body_part", body_part } },
         { "character", this }
     };
-    cata::lua_platform::dispatch_native_hook( "on_character_effect_removed", payload );
+    ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_character_effect_removed", payload );
 }
 
 bool monster::has_effect_removed_lua_hook() const
 {
-    return cata::lua_platform::has_native_hook( "on_mon_effect_removed" );
+    return ccb::sim::scripting::domain_script_port().has_native_hook( "on_mon_effect_removed" );
 }
 
 void monster::dispatch_effect_removed_lua_hook( const efftype_id &eff_id,
         const std::string &body_part ) const
 {
-    cata::lua_platform::native_callback_arguments payload = {
-        { "effect", cata::lua_platform::native_callback_id { "effect", eff_id.str() } },
-        { "body_part", cata::lua_platform::native_callback_id { "body_part", body_part } },
+    ccb::sim::scripting::DomainCallbackArgs payload = {
+        { "effect", ccb::sim::scripting::DomainCallbackId { "effect", eff_id.str() } },
+        { "body_part", ccb::sim::scripting::DomainCallbackId { "body_part", body_part } },
         { "monster", static_cast<const Creature *>( this ) }
     };
-    cata::lua_platform::dispatch_native_hook( "on_mon_effect_removed", payload );
+    ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_mon_effect_removed", payload );
 }
 
 bool Creature::effect_kill_roll( const effect &e, const bool reduced ) const

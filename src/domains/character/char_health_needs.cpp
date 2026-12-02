@@ -26,7 +26,6 @@
 #include "cata_utility.h"
 #include "character.h"
 #include "game.h"
-#include "lua_platform_hooks.h"
 #include "character_attire.h"
 #include "character_action_guard.h"
 #include "color.h"

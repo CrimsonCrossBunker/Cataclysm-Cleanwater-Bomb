@@ -92,7 +92,6 @@
 #include "kill_statistics.h"
 #include "line.h"
 #include "localized_comparator.h"
-#include "lua_platform_hooks.h"
 #include "magic.h"
 #include "magic_teleporter_list.h"
 #include "map.h"

@@ -84,7 +84,6 @@
 #include "json.h"
 #include "json_loader.h"
 #include "line.h"
-#include "lua_platform_runtime.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"

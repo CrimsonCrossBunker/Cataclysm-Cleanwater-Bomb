@@ -63,8 +63,7 @@
 #include "item_location.h"
 #include "itype.h"
 #include "json.h"
-#include "lua_platform_content.h"
-#include "lua_platform_hooks.h"
+#include "sim/scripting/domain_content_registries.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
 #include "mapdata.h"
@@ -108,12 +107,12 @@ generic_factory<bionic_data> bionic_factory( "bionic" );
 std::vector<bionic_id> faulty_bionics;
 } //namespace
 
-generic_factory<bionic_data> &cata::lua_platform::detail::bionic_registry()
+generic_factory<bionic_data> &ccb::domains::registries::bionic_registry()
 {
     return bionic_factory;
 }
 
-void cata::lua_platform::detail::refresh_bionic_registry_cache()
+void ccb::domains::registries::refresh_bionic_registry_cache()
 {
     faulty_bionics.clear();
     for( const bionic_data &value : bionic_factory.get_all() ) {
@@ -341,15 +340,15 @@ void bionic_data::load_bionic_migration( const JsonObject &jo, std::string_view 
     }
 }
 
-void cata::lua_platform::detail::insert_platform_bionic_migration(
-    const platform_migration_data &value )
+void ccb::domains::registries::insert_platform_bionic_migration(
+    const ccb::domains::registries::PlatformMigrationData &value )
 {
     bionic_data::migrations[bionic_id( value.from_id )] =
         bionic_id( value.to_id );
 }
 
-void cata::lua_platform::detail::erase_platform_bionic_migration(
-    const platform_migration_data &value )
+void ccb::domains::registries::erase_platform_bionic_migration(
+    const ccb::domains::registries::PlatformMigrationData &value )
 {
     bionic_data::migrations.erase( bionic_id( value.from_id ) );
 }

@@ -80,8 +80,7 @@
 #include "iuse_actor.h"
 #include "keg.h"
 #include "liquid_transfer.h"
-#include "lua_platform_hooks.h"
-#include "lua_platform_runtime.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic_teleporter_list.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
@@ -479,13 +478,13 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
     }
 
     tripoint_abs_omt const that_omt( this_omt.xy(), movez );
-    const cata::lua_platform::native_callback_point elevator_position = {
+    const ccb::sim::scripting::DomainCallbackPoint elevator_position = {
         "bub_ms", tripoint_rel_ms( examp.x(), examp.y(), examp.z() )
     };
-    const cata::lua_platform::native_callback_point elevator_destination = {
+    const ccb::sim::scripting::DomainCallbackPoint elevator_destination = {
         "abs_omt", tripoint_rel_ms( that_omt.x(), that_omt.y(), that_omt.z() )
     };
-    if( !cata::lua_platform::allow_native_elevator_use(
+    if( !ccb::sim::scripting::domain_script_port().allow_native_elevator_use(
             you, elevator_position, elevator_destination ) ) {
         return;
     }

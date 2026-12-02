@@ -48,9 +48,7 @@
 #include "inventory.h"
 #include "json.h"
 #include "localized_comparator.h"
-#include "lua_platform_content.h"
-#include "lua_platform_runtime.h"
-#include "lua_platform_runtime_internal.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic_enchantment.h"
 #include "map.h"
 #include "map_iterator.h"
@@ -184,7 +182,7 @@ double spell::get_failure_cost_percent( Creature &caster ) const
 {
     if( type->magic_type.has_value() ) {
         if( const std::optional<double> value =
-                cata::lua_platform::invoke_magic_type_number_handler(
+                ccb::sim::scripting::domain_script_port().invoke_magic_type_number_handler(
                     type->magic_type->str(), "failure_cost", id().str(), &caster ) ) {
             return *value;
         }
@@ -199,7 +197,7 @@ double spell::get_failure_exp_percent( Creature &caster ) const
 {
     if( type->magic_type.has_value() ) {
         if( const std::optional<double> value =
-                cata::lua_platform::invoke_magic_type_number_handler(
+                ccb::sim::scripting::domain_script_port().invoke_magic_type_number_handler(
                     type->magic_type->str(), "failure_experience", id().str(), &caster ) ) {
             return *value;
         }
@@ -250,7 +248,7 @@ std::vector<effect_on_condition_id> spell::get_failure_eoc_ids() const
 void spell::invoke_magic_type_failure( Character &caster ) const
 {
     if( type->magic_type ) {
-        cata::lua_platform::invoke_magic_type_failure_handler(
+        ccb::sim::scripting::domain_script_port().invoke_magic_type_failure_handler(
             type->magic_type->str(), id().str(), caster );
     }
 }
@@ -264,7 +262,7 @@ int spell_type::get_level( int experience ) const
 {
     if( magic_type ) {
         if( const std::optional<double> value =
-                cata::lua_platform::invoke_magic_type_number_handler(
+                ccb::sim::scripting::domain_script_port().invoke_magic_type_number_handler(
                     magic_type->str(), "level_for_experience", id.str(), nullptr,
                     static_cast<double>( experience ) ) ) {
             return std::max( static_cast<int>( std::floor( *value ) ), 0 );
@@ -362,7 +360,7 @@ int spell_type::exp_for_level( int level ) const
     }
     if( magic_type ) {
         if( const std::optional<double> value =
-                cata::lua_platform::invoke_magic_type_number_handler(
+                ccb::sim::scripting::domain_script_port().invoke_magic_type_number_handler(
                     magic_type->str(), "experience_for_level", id.str(), nullptr,
                     static_cast<double>( level ) ) ) {
             // The handler validates that its result is finite and in the native int range.
@@ -413,7 +411,7 @@ int spell::casting_exp( const Character &guy ) const
 {
     if( type->magic_type ) {
         if( const std::optional<double> value =
-                cata::lua_platform::invoke_magic_type_number_handler(
+                ccb::sim::scripting::domain_script_port().invoke_magic_type_number_handler(
                     type->magic_type->str(), "casting_experience", id().str(), &guy ) ) {
             return static_cast<int>( std::round( *value ) );
         }

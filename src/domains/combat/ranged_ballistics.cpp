@@ -59,7 +59,6 @@
 #include "item_tname.h"
 #include "itype.h"
 #include "line.h"
-#include "lua_platform_hooks.h"
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "magic_type.h"

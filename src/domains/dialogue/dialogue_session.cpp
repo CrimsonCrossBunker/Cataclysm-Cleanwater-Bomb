@@ -1,5 +1,6 @@
 #include "dialogue_internal.h"
 #include "sim/world/choice_session.h"
+#include "sim/scripting/domain_script_port.h"
 
 static const activity_id ACT_AIM( "ACT_AIM" );
 static const activity_id ACT_SOCIALIZE( "ACT_SOCIALIZE" );
@@ -53,11 +54,11 @@ dialogue_start_result dialogue::begin_conversation( const bool radio_contact,
     if( topic_stack.empty() || !mission_dialogue::participants_live( *this ) ) {
         return dialogue_start_result::not_started;
     }
-    cata::lua_platform::begin_dialogue_session( *this );
+    ccb::sim::scripting::domain_script_port().begin_dialogue_session( *this );
     conversation_active_ = true;
     last_topic_ = topic_stack.back().id;
-    const cata::lua_platform::native_hook_result hook =
-        cata::lua_platform::dispatch_native_dialogue_hook(
+    const ccb::sim::scripting::DomainHookResult hook =
+        ccb::sim::scripting::domain_script_port().dispatch_native_dialogue_hook(
             "on_dialogue_start", *actor( false ), *actor( true ), last_topic_,
             std::nullopt, by_radio,
             reason.empty() ? std::nullopt : std::optional < std::string_view > ( reason ) );
@@ -185,9 +186,9 @@ bool dialogue::advance_conversation( talk_topic next )
     conversation_step_in_progress_ = true;
     topic_prepared_ = false;
     responses_pending_ = false;
-    cata::lua_platform::clear_dialogue_response_callbacks( *this );
-    const cata::lua_platform::native_hook_result hook =
-        cata::lua_platform::dispatch_native_dialogue_hook(
+    ccb::sim::scripting::domain_script_port().clear_dialogue_response_callbacks( *this );
+    const ccb::sim::scripting::DomainHookResult hook =
+        ccb::sim::scripting::domain_script_port().dispatch_native_dialogue_hook(
             "on_dialogue_option", *actor( false ), *actor( true ), last_topic_, next.id,
             by_radio, reason.empty() ? std::nullopt : std::optional < std::string_view > ( reason ) );
     if( !mission_dialogue::participants_live( *this ) ) {
@@ -230,10 +231,10 @@ void dialogue::finish_conversation()
     remote_request_.reset();
     done = true;
     const on_out_of_scope end_session( [&]() {
-        cata::lua_platform::end_dialogue_session( *this );
+        ccb::sim::scripting::domain_script_port().end_dialogue_session( *this );
     } );
     if( mission_dialogue::participants_live( *this ) ) {
-        cata::lua_platform::dispatch_native_dialogue_hook(
+        ccb::sim::scripting::domain_script_port().dispatch_native_dialogue_hook(
             "on_dialogue_end", *actor( false ), *actor( true ), last_topic_, std::nullopt,
             by_radio, reason.empty() ? std::nullopt : std::optional < std::string_view > ( reason ) );
     }
@@ -515,7 +516,7 @@ dialogue::dialogue( const dialogue &d )
 
 dialogue::~dialogue() noexcept
 {
-    cata::lua_platform::end_dialogue_session( *this );
+    ccb::sim::scripting::domain_script_port().end_dialogue_session( *this );
 }
 
 dialogue::dialogue( dialogue &&d ) noexcept
@@ -529,8 +530,8 @@ dialogue &dialogue::operator=( dialogue &&d ) noexcept
         return *this;
     }
 
-    cata::lua_platform::end_dialogue_session( *this );
-    cata::lua_platform::end_dialogue_session( d );
+    ccb::sim::scripting::domain_script_port().end_dialogue_session( *this );
+    ccb::sim::scripting::domain_script_port().end_dialogue_session( d );
     responses_pending_ = false;
     d.responses_pending_ = false;
     conversation_active_ = false;

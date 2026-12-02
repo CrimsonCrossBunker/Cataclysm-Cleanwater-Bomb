@@ -63,8 +63,7 @@
 #include "item_location.h"
 #include "itype.h"
 #include "json.h"
-#include "lua_platform_content.h"
-#include "lua_platform_hooks.h"
+#include "sim/scripting/domain_script_port.h"
 #include "magic_enchantment.h"
 #include "map_iterator.h"
 #include "mapdata.h"
@@ -311,9 +310,9 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
     const bionic_uid deactivation_uid = initial_bio.get_uid();
     const bionic_id deactivated_bionic_id = initial_bio.id;
     const units::energy deactivation_cost = initial_bio.info().power_deactivate;
-    cata::lua_platform::dispatch_native_hook( "on_bionic_deactivated", {
+    ccb::sim::scripting::domain_script_port().dispatch_native_hook( "on_bionic_deactivated", {
         { "character", this },
-        { "bionic", cata::lua_platform::native_callback_id{ "bionic", deactivated_bionic_id.str() } },
+        { "bionic", ccb::sim::scripting::DomainCallbackId{ "bionic", deactivated_bionic_id.str() } },
         { "bionic_uid", static_cast<std::int64_t>( deactivation_uid ) },
         {
             "deactivation_cost_millijoules",
