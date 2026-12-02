@@ -3218,7 +3218,7 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
             }
         } else {
             std::optional<std::vector<tripoint_bub_ms>> route =
-            safe_route_to( u, target_3d, 0, []( const std::string & ) {} );
+            safe_route_to( u, target_3d, 0, []( std::string_view ) {} );
             if( !route || route->empty() ) {
                 route = safe_route_to( u, target_3d, 1, []( const std::string & msg ) {
                     add_msg( msg );
@@ -7191,11 +7191,10 @@ look_around_result game::look_around(
 
             if( !is_moving_zone && !fast_scroll && vec->xy() != point_rel_ms::zero ) {
                 if( sub_pos ) {
-                    const int gx = lx * 8 + sub_pos->x + vec->x();
-                    const int gy = ly * 8 + sub_pos->y + vec->y();
-                    const tripoint_bub_ms next_lp( divide_round_down( gx, 8 ),
-                                                   divide_round_down( gy, 8 ), lz );
-                    const point next_sub( gx - next_lp.x() * 8, gy - next_lp.y() * 8 );
+                    const point global_sub = lp.xy().raw() * 8 + *sub_pos + vec->xy().raw();
+                    const tripoint_bub_ms next_lp( divide_round_down( global_sub.x, 8 ),
+                                                   divide_round_down( global_sub.y, 8 ), lz );
+                    const point next_sub = global_sub - next_lp.xy().raw() * 8;
                     const point_rel_ms tile_delta = next_lp.xy() - lp.xy();
                     lp = next_lp;
                     center.x() += tile_delta.x();

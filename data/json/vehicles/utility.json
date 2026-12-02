@@ -61,6 +61,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "excavator",
     "color_palette": "construction_standard",
     "type": "vehicle",
@@ -125,6 +128,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "road_roller",
     "color_palette": "construction_standard",
     "type": "vehicle",
@@ -230,6 +236,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "forklift_diesel",
     "color_palette": "construction_standard",
     "type": "vehicle",
@@ -275,8 +284,9 @@
         "x": -3,
         "y": 0,
         "parts": [ "hdframe#cross", "hdhood#cover", "diesel_engine_inline4", "alternator_car", "battery_car" ]
-      }
-    , { "x": -3, "y": 0, "parts": [ "transmission_de_at6" ] }],
+      },
+      { "x": -3, "y": 0, "parts": [ "transmission_de_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": 0, "chance": 5, "items": [ "hat_hard" ] },
       { "x": 0, "y": 0, "chance": 8, "items": [ "vest" ] },
@@ -285,6 +295,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "trencher",
     "color_palette": "construction_standard",
     "type": "vehicle",

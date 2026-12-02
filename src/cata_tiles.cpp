@@ -22,6 +22,7 @@
 #include <cstring>
 #include <filesystem>
 #include <functional>
+#include <initializer_list>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -197,7 +198,10 @@ const tile_type *find_direct_vpart_tile( const tileset &ts, const std::string &p
     if( !variant.empty() ) {
         std::string chunk = variant;
         while( !chunk.empty() ) {
-            if( const tile_type *tt = ts.find_tile_type( prefix_id + "_" + chunk ) ) {
+            std::string id = prefix_id;
+            id += '_';
+            id += chunk;
+            if( const tile_type *tt = ts.find_tile_type( id ) ) {
                 return tt;
             }
             const size_t underscore = chunk.rfind( '_' );
@@ -227,7 +231,9 @@ std::optional<std::string> find_direct_vpart_subtile( const tileset &ts,
     };
     std::string chunk = variant;
     while( !chunk.empty() ) {
-        const std::string id = prefix_id + "_" + chunk;
+        std::string id = prefix_id;
+        id += '_';
+        id += chunk;
         if( matches( id ) ) {
             return id;
         }
@@ -932,10 +938,9 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                 if( !temp.has_value() ) {
                     continue;
                 }
-                const int x = temp->x;
-                const int y = temp->y;
-                const bool outside_view = y < min_visible.y || y > max_visible.y ||
-                                          x < min_visible.x || x > max_visible.x;
+                const point map_pos = *temp;
+                const bool outside_view = map_pos.y < min_visible.y || map_pos.y > max_visible.y ||
+                                          map_pos.x < min_visible.x || map_pos.x > max_visible.x;
                 for( int zlevel = center.z(); zlevel >= draw_min_z; --zlevel ) {
                     const tripoint_bub_ms pos( point_bub_ms( *temp ), zlevel );
                     const bool is_center_z = zlevel == center.z();
@@ -963,7 +968,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             break;
                         }
                     } else {
-                        ll = ch2.visibility_cache[x][y];
+                        ll = ch2.visibility_cache[map_pos.x][map_pos.y];
                     }
 
                     if( is_center_z ) {
@@ -972,7 +977,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                         if( g->display_overlay_state( ACTION_DISPLAY_SCENT ) && !invisible[0] ) {
                             const int scent_value = get_scent().get( pos );
                             if( scent_value > 0 ) {
-                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( x, y ) ) + half_tile,
+                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ) + half_tile,
                                                                 formatted_text( std::to_string( scent_value ),
                                                                         8 + catacurses::yellow, direction::NORTH ) );
                             }
@@ -983,7 +988,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                         if( g->display_overlay_state( ACTION_DISPLAY_SCENT_TYPE ) && !invisible[0] ) {
                             const scenttype_id scent_type = get_scent().get_type( pos );
                             if( !scent_type.is_empty() ) {
-                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( x, y ) ) + half_tile,
+                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ) + half_tile,
                                                                 formatted_text( scent_type.c_str(),
                                                                         8 + catacurses::yellow, direction::NORTH ) );
                             }
@@ -1001,7 +1006,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                 } else {
                                     col = catacurses::cyan;
                                 }
-                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( x, y ) ) + half_tile,
+                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ) + half_tile,
                                                                 formatted_text( std::to_string( rad_value ),
                                                                         8 + col, direction::NORTH ) );
                             }
@@ -1018,7 +1023,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                 } else {
                                     color = catacurses::white;
                                 }
-                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( x, y ) ) + half_tile,
+                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ) + half_tile,
                                                                 formatted_text( std::to_string( val ), color,
                                                                         direction::NORTH ) );
                             }
@@ -1053,7 +1058,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             } else {
                                 temp_str = string_format( "%.0f", units::to_fahrenheit( temp_value ) );
                             }
-                            overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( x, y ) ),
+                            overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ),
                                                             formatted_text( temp_str, color,
                                                                     text_alignment::left ) );
                         }
@@ -1078,7 +1083,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             }
 
                             std::string snow_str = string_format( "%.0f", snow_mm );
-                            overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( x, y ) ),
+                            overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ),
                                                             formatted_text( snow_str, color,
                                                                     text_alignment::left ) );
                         }
@@ -1092,11 +1097,11 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                                     SDL_Color{ 192, 192, 192, 255 };
                             block_color.a = 100;
                             color_blocks_cache_.first = SDL_BLENDMODE_BLEND;
-                            color_blocks_cache_.second.emplace( player_to_screen( point_bub_ms( x, y ) ), block_color );
+                            color_blocks_cache_.second.emplace( player_to_screen( point_bub_ms( map_pos ) ), block_color );
 
                             // overlay string
                             std::string visibility_str = visibility ? "+" : "-";
-                            overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( x, y ) ) + quarter_tile,
+                            overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ) + quarter_tile,
                                                             formatted_text( visibility_str, catacurses::black,
                                                                     direction::NORTH ) );
                         }
@@ -1109,7 +1114,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                 SDL_Color blue = { 0, 0, 255, 255 };
                                 lighting_colors = color_linear_interpolate( white, blue, 9 );
                             }
-                            point tile_pos = player_to_screen( point_bub_ms( x, y ) );
+                            point tile_pos = player_to_screen( point_bub_ms( map_pos ) );
 
                             // color overlay
                             SDL_Color color = lighting_colors[std::min( std::max( 0, color_hue ), 10 )];
@@ -1125,7 +1130,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
 
                         if( g->display_overlay_state( ACTION_DISPLAY_LIGHTING ) ) {
                             if( g->displaying_lighting_condition == 0 ) {
-                                const float light = here.ambient_light_at( {x, y, center.z()} );
+                                const float light = here.ambient_light_at( tripoint_bub_ms( point_bub_ms( map_pos ), center.z() ) );
                                 // note: lighting will be constrained in the [1.0, 11.0] range.
                                 int intensity =
                                     static_cast<int>( std::max( 1.0, LIGHT_AMBIENT_LIT - light + 1.0 ) ) - 1;
@@ -1134,7 +1139,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                         }
 
                         if( g->display_overlay_state( ACTION_DISPLAY_TRANSPARENCY ) ) {
-                            const float tr = here.light_transparency( tripoint_bub_ms{x, y, center.z()} );
+                            const float tr = here.light_transparency( tripoint_bub_ms( point_bub_ms( map_pos ), center.z() ) );
                             int intensity =  tr <= LIGHT_TRANSPARENCY_SOLID ? 10 :  static_cast<int>
                                              ( ( tr - LIGHT_TRANSPARENCY_OPEN_AIR ) * 8 );
                             draw_debug_tile( intensity, string_format( "%.2f", tr ) );
@@ -2211,7 +2216,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                 for( const deferred_subtile_tile &dt : m_deferred_subtile_tiles ) {
                     const tile_render_info::sprite &cap =
                         std::get<tile_render_info::sprite>( dt.tile->var );
-                    for( const auto &entry : cap.subtile_vparts ) {
+                    for( const tile_render_info::sprite::subtile_vpart_entry &entry : cap.subtile_vparts ) {
                         if( entry.is_roof ) {
                             roof_items.push_back( { &dt, &entry } );
                         } else {
@@ -2230,17 +2235,39 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                 std::stable_sort( roof_items.begin(), roof_items.end(), sort_vparts );
 
                 std::map<tripoint_bub_ms, int> subtile_heights;
-                for( const deferred_subtile_item &it : non_roof_items ) {
-                    m_cur_tile = it.src->tile;
-                    const tripoint_bub_ms &pos = it.src->tile->view.pos;
-                    int h3d = it.src->height_3d;
-                    if( draw_subtile_vpart_entry( *it.entry, pos, it.src->ll, h3d ) ) {
-                        auto [iter, inserted] = subtile_heights.emplace( pos, h3d );
-                        if( !inserted ) {
-                            iter->second = std::max( iter->second, h3d );
+                const auto draw_vpart_layers = [this, &subtile_heights](
+                const std::vector<deferred_subtile_item> &items, bool roof ) {
+                    for( size_t first = 0; first < items.size(); ) {
+                        size_t last = first + 1;
+                        while( last < items.size() && items[last].entry->z_order == items[first].entry->z_order ) {
+                            ++last;
                         }
+                        // Background pads stay below every foreground on their own layer.
+                        for( const auto pass : {
+                                 subtile_vpart_pass::background, subtile_vpart_pass::foreground
+                             } ) {
+                            for( size_t i = first; i < last; ++i ) {
+                                const deferred_subtile_item &it = items[i];
+                                m_cur_tile = it.src->tile;
+                                const tripoint_bub_ms &pos = it.src->tile->view.pos;
+                                int h3d = it.src->height_3d;
+                                const auto hit = subtile_heights.find( pos );
+                                if( roof && hit != subtile_heights.end() ) {
+                                    h3d = std::max( h3d, hit->second );
+                                }
+                                if( draw_subtile_vpart_entry( *it.entry, pos, it.src->ll, h3d, pass ) &&
+                                    !roof && pass == subtile_vpart_pass::foreground ) {
+                                    auto [iter, inserted] = subtile_heights.emplace( pos, h3d );
+                                    if( !inserted ) {
+                                        iter->second = std::max( iter->second, h3d );
+                                    }
+                                }
+                            }
+                        }
+                        first = last;
                     }
-                }
+                };
+                draw_vpart_layers( non_roof_items, false );
                 std::stable_sort( m_deferred_subtile_critters.begin(),
                                   m_deferred_subtile_critters.end(),
                 []( const deferred_subtile_critter & a, const deferred_subtile_critter & b ) {
@@ -2257,16 +2284,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                         draw_critter_at( c.pos, c.ll, h3d, c.invisible );
                     }
                 }
-                for( const deferred_subtile_item &it : roof_items ) {
-                    m_cur_tile = it.src->tile;
-                    const tripoint_bub_ms &pos = it.src->tile->view.pos;
-                    int h3d = it.src->height_3d;
-                    const auto hit = subtile_heights.find( pos );
-                    if( hit != subtile_heights.end() ) {
-                        h3d = std::max( h3d, hit->second );
-                    }
-                    draw_subtile_vpart_entry( *it.entry, pos, it.src->ll, h3d );
-                }
+                draw_vpart_layers( roof_items, true );
                 m_cur_tile = nullptr;
                 for( deferred_subtile_critter &c : m_deferred_subtile_critters ) {
                     if( !c.inside_subtile ) {
@@ -3361,11 +3379,11 @@ std::pair<point_bub_ms, point> cata_tiles::screen_to_player_subtile(
                                   center - point_rel_ms( win_size.x / tile_size.x / 2,
                                           win_size.y / tile_size.y / 2 ),
                                   base_tile, iso ).value();
-        const int rem_x = scr_pos.x - colrow.x * tile_size.x;
-        const int rem_y = scr_pos.y - colrow.y * tile_size.y;
-        const int sx = std::clamp( rem_x * 8 / tile_size.x, 0, 7 );
-        const int sy = std::clamp( rem_y * 8 / tile_size.y, 0, 7 );
-        return { tile, point( sx, sy ) };
+        const point remainder( scr_pos.x - colrow.x * tile_size.x,
+                               scr_pos.y - colrow.y * tile_size.y );
+        const point subtile( std::clamp( remainder.x * 8 / tile_size.x, 0, 7 ),
+                             std::clamp( remainder.y * 8 / tile_size.y, 0, 7 ) );
+        return { tile, subtile };
     }
 }
 
@@ -4328,9 +4346,11 @@ bool cata_tiles::draw_sprite_at(
     geometry_input.rotation = rota;
     geometry_input.isometric = is_isometric();
     geometry_input.allow_diagonal_rotation = allow_diagonal_rota;
+    geometry_input.anchor_to_tile_center = !is_isometric() &&
+                                           pending_part_exact_angle_deg_.has_value();
     if( !is_isometric() && pending_part_exact_angle_deg_ ) {
         if( spritelist.size() <= 1 ) {
-            geometry_input.exact_angle_deg = *pending_part_exact_angle_deg_;
+            geometry_input.exact_angle_deg = pending_part_exact_angle_deg_;
         } else if( rotate_sprite ) {
             double snapped = 0.0;
             if( spritelist.size() == 2 ) {
@@ -4462,10 +4482,14 @@ bool cata_tiles::draw_tile_at(
     const point &offset, bool allow_diagonal_rota )
 {
     int fake_int = height_3d;
-    draw_sprite_at( tile, tile.bg, p, loc_rand, /*fg:*/ false, rota, rp,
-                    retract, fake_int, offset, allow_diagonal_rota );
-    draw_sprite_at( tile, tile.fg, p, loc_rand, /*fg:*/ true, rota, rp,
-                    retract, height_3d, offset, allow_diagonal_rota );
+    if( pending_subtile_vpart_pass_ != subtile_vpart_pass::foreground ) {
+        draw_sprite_at( tile, tile.bg, p, loc_rand, /*fg:*/ false, rota, rp,
+                        retract, fake_int, offset, allow_diagonal_rota );
+    }
+    if( pending_subtile_vpart_pass_ != subtile_vpart_pass::background ) {
+        draw_sprite_at( tile, tile.fg, p, loc_rand, /*fg:*/ true, rota, rp,
+                        retract, height_3d, offset, allow_diagonal_rota );
+    }
     return true;
 }
 
@@ -4931,7 +4955,7 @@ bool cata_tiles::draw_vpart_roof( const tripoint_bub_ms &p, lit_level ll, int &h
 
 bool cata_tiles::draw_subtile_vpart_entry(
     const tile_render_info::sprite::subtile_vpart_entry &entry,
-    const tripoint_bub_ms &p, const lit_level ll, int &height_3d )
+    const tripoint_bub_ms &p, const lit_level ll, int &height_3d, const subtile_vpart_pass pass )
 {
     if( !entry.id.is_valid() ) {
         return false;
@@ -4993,6 +5017,8 @@ bool cata_tiles::draw_subtile_vpart_entry(
     restore_on_out_of_scope restore_off( pending_part_offset_ );
     restore_on_out_of_scope restore_sx( pending_part_scale_x_ );
     restore_on_out_of_scope restore_sy( pending_part_scale_y_ );
+    restore_on_out_of_scope restore_pass( pending_subtile_vpart_pass_ );
+    pending_subtile_vpart_pass_ = pass;
     pending_part_tint_ = entry.tint;
     pending_part_exact_angle_deg_ = entry.exact_angle_deg;
     pending_part_offset_ = point( static_cast<int>( std::lround( entry.offset_x * tw ) ),
@@ -5005,7 +5031,8 @@ bool cata_tiles::draw_subtile_vpart_entry(
                          entry.subtile, entry.rotation, ll,
                          nv_goggles_activated, local_height, 0,
                          variant );
-    if( ret ) {
+    if( ret && pass != subtile_vpart_pass::background ) {
+        pending_subtile_vpart_pass_ = subtile_vpart_pass::all;
         pending_part_exact_angle_deg_.reset();
         pending_part_scale_x_ = 1.0f;
         pending_part_scale_y_ = 1.0f;
@@ -5217,17 +5244,17 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
             }
             const vpart_info &vpi = vp.info();
             const point_rel_ms q_sub = ( vp.mount + cursor_vp_mount ).rotate( 3 );
-            const int cell_x = divide_round_down( q_sub.x(), subtile_step );
-            const int cell_y = divide_round_down( q_sub.y(), subtile_step );
-            const tripoint_bub_ms screen_tile( tripoint( cell_x, cell_y, 0 ) );
-            const int rem_x = q_sub.x() - cell_x * subtile_step;
-            const int rem_y = q_sub.y() - cell_y * subtile_step;
+            const point cell( divide_round_down( q_sub.x(), subtile_step ),
+                              divide_round_down( q_sub.y(), subtile_step ) );
+            const tripoint_bub_ms screen_tile( tripoint( cell, 0 ) );
+            const point remainder = q_sub.raw() - cell * subtile_step;
             restore_on_out_of_scope restore_tint( pending_part_tint_ );
             restore_on_out_of_scope restore_off( pending_part_offset_ );
             restore_on_out_of_scope restore_sx( pending_part_scale_x_ );
             restore_on_out_of_scope restore_sy( pending_part_scale_y_ );
-            pending_part_offset_ = point( rem_x * tw / subtile_step, rem_y * th / subtile_step );
-            const point eff_sz = veh.effective_sub_size( vp );
+            pending_part_offset_ = point( remainder.x * tw / subtile_step, remainder.y * th / subtile_step );
+            const point eff_sz = vpi.has_flag( "SELECTABLE_ORIENTATION" ) ? vpi.sub_size :
+                                 veh.effective_sub_size( vp );
             pending_part_scale_x_ = std::clamp( static_cast<float>( eff_sz.y ) / 4.0f, 0.25f, 2.5f );
             pending_part_scale_y_ = std::clamp( static_cast<float>( eff_sz.x ) / 4.0f, 0.25f, 2.5f );
             if( get_option<bool>( "VEHICLE_PART_COLOR" ) ) {
@@ -5238,7 +5265,8 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
                                 : ( vp.is_broken() ? broken : 0 );
             int height_3d = 0;
             draw_from_id_string( "vp_" + vpi.id.str(), TILE_CATEGORY::VEHICLE_PART, empty_string,
-                                 screen_tile, subtile, 0, lit_level::LIT, false, height_3d, 0,
+                                 screen_tile, subtile, vpi.has_flag( "SELECTABLE_ORIENTATION" ) ?
+                                 angle_to_dir4( vp.direction ) : 0, lit_level::LIT, false, height_3d, 0,
                                  vp.variant );
             if( vpi.has_flag( VPFLAG_CARGO ) && !veh.get_items( vp ).empty() ) {
                 draw_item_highlight( screen_tile, height_3d );
@@ -7078,9 +7106,9 @@ void cata_tiles::draw_cursor()
             const point tl = player_to_screen( p.xy() );
             const int sw = std::max( 6, tile_width / 8 );
             const int sh = std::max( 6, tile_height / 8 );
-            const int cx = tl.x + sub_it->second.x * tile_width / 8 + tile_width / 16;
-            const int cy = tl.y + sub_it->second.y * tile_height / 8 + tile_height / 16;
-            const SDL_Rect sub_rect{ cx - sw / 2, cy - sh / 2, sw, sh };
+            const point center_px( tl.x + sub_it->second.x * tile_width / 8 + tile_width / 16,
+                                   tl.y + sub_it->second.y * tile_height / 8 + tile_height / 16 );
+            const SDL_Rect sub_rect{ center_px.x - sw / 2, center_px.y - sh / 2, sw, sh };
             SDL_BlendMode saved_blend = SDL_BLENDMODE_NONE;
             GetRenderDrawBlendMode( renderer, saved_blend );
             SDL_Color saved_color{ 0, 0, 0, 255 };
@@ -7100,10 +7128,10 @@ void cata_tiles::draw_cursor()
             RenderDrawRect( renderer, &sub_rect );
             const int arm = std::max( 3, tile_width / 10 );
             const SDL_Color tick_col{ 64, 255, 110, 220 };
-            geometry->rect( renderer, SDL_Rect{ sub_rect.x - arm, cy, arm, 1 }, tick_col );
-            geometry->rect( renderer, SDL_Rect{ sub_rect.x + sub_rect.w, cy, arm, 1 }, tick_col );
-            geometry->rect( renderer, SDL_Rect{ cx, sub_rect.y - arm, 1, arm }, tick_col );
-            geometry->rect( renderer, SDL_Rect{ cx, sub_rect.y + sub_rect.h, 1, arm }, tick_col );
+            geometry->rect( renderer, SDL_Rect{ sub_rect.x - arm, center_px.y, arm, 1 }, tick_col );
+            geometry->rect( renderer, SDL_Rect{ sub_rect.x + sub_rect.w, center_px.y, arm, 1 }, tick_col );
+            geometry->rect( renderer, SDL_Rect{ center_px.x, sub_rect.y - arm, 1, arm }, tick_col );
+            geometry->rect( renderer, SDL_Rect{ center_px.x, sub_rect.y + sub_rect.h, 1, arm }, tick_col );
         }
     }
 }

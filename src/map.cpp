@@ -1220,7 +1220,8 @@ std::unique_ptr<vehicle> map::detach_vehicle( vehicle *veh )
     }
 
     // Unboard all passengers before detaching
-    for( const vpart_reference &part : veh->get_avail_parts( VPFLAG_BOARDABLE ) ) {
+    for( const int idx : veh->boarded_parts() ) {
+        const vpart_reference part( *veh, idx );
         Character *passenger = part.get_passenger();
         if( passenger ) {
             unboard_vehicle( part, passenger );
@@ -2414,8 +2415,8 @@ void map::board_vehicle_part( vehicle &veh, const int part_idx, Character *p )
         return;
     }
     vehicle_part &part = veh.part( part_idx );
-    if( part.removed || part.is_broken() || !part.info().has_flag( VPFLAG_BOARDABLE ) ) {
-        debugmsg( "map::board_vehicle_part: part %d is not an available BOARDABLE part", part_idx );
+    if( !veh.can_stand_on_part( part_idx ) ) {
+        debugmsg( "map::board_vehicle_part: part %d is not an available standing support", part_idx );
         return;
     }
     const tripoint_bub_ms part_pos = veh.bub_part_pos( *this, part_idx );
@@ -2472,17 +2473,17 @@ void map::board_vehicle( const tripoint_bub_ms &pos, Character *p )
             return;
         }
         int best_idx = -1;
+        int best_score = -1;
         for( const int idx : veh.parts_at_world_tile( veh.part( ovp->part_index() ).precalc[0] ) ) {
             const vehicle_part &cand = veh.part( idx );
-            if( cand.removed || cand.is_broken() || !cand.info().has_flag( VPFLAG_BOARDABLE ) ) {
+            if( !veh.can_stand_on_part( idx ) ) {
                 continue;
             }
-            if( !cand.has_flag( vp_flag::passenger_flag ) ) {
+            const int score = ( cand.info().has_flag( VPFLAG_BOARDABLE ) ? 1 : 0 ) +
+                              ( cand.has_flag( vp_flag::passenger_flag ) ? 0 : 2 );
+            if( score > best_score ) {
                 best_idx = idx;
-                break;
-            }
-            if( best_idx < 0 ) {
-                best_idx = idx;
+                best_score = score;
             }
         }
         if( best_idx >= 0 ) {
@@ -4664,7 +4665,7 @@ bool map::has_floor_or_support( const tripoint_bub_ms &p ) const
 
 bool map::has_vehicle_floor( const tripoint_bub_ms &p ) const
 {
-    return veh_at( p ).part_with_feature( "BOARDABLE", false ) ||
+    return veh_at( p ).standing_part() || veh_at( p ).part_with_feature( "BOARDABLE", false ) ||
            veh_at( p ).part_with_feature( "OBSTACLE", false );
 }
 
@@ -13501,7 +13502,8 @@ static void vehicle_caching_internal( level_cache &zch, const vpart_reference &v
         outside_cache[part_pos.x()][part_pos.y()] = false;
     }
 
-    if( vp.has_feature( VPFLAG_BOARDABLE ) && !vp.part().is_broken() ) {
+    if( ( vp.has_feature( VPFLAG_BOARDABLE ) && !vp.part().is_broken() ) ||
+        ( v.is_subtile() && v.can_stand_on_part( static_cast<int>( vp.part_index() ) ) ) ) {
         if( v.is_subtile() ) {
             zch.vehicle_roof_cache[part_pos.x()][part_pos.y()] = true;
         } else {

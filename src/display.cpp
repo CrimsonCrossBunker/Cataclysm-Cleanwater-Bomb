@@ -1,10 +1,13 @@
 #include "display.h"
 
+#include <veh_type.h>
+#include <vpart_range.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <memory>
 #include <optional>
+#include <set>
 #include <tuple>
 #include <type_traits>
 #include <vector>
@@ -27,8 +30,8 @@
 #include "map.h"
 #include "mood_face.h"
 #include "move_mode.h"
-#include "north_america_elevation.h"
 #include "mtype.h"
+#include "north_america_elevation.h"
 #include "npc.h"
 #include "omdata.h"
 #include "options.h"
@@ -1050,7 +1053,14 @@ std::pair<std::string, nc_color> display::vehicle_cruise_text_color( const Chara
                     rpm = std::max( rpm, static_cast<int>( veh->engine_rpm( vp.part() ) ) );
                 }
             }
-            vel_text += string_format( " %s%s %d rpm", veh->transmission().type, gear, rpm );
+            std::string transmission_type = veh->transmission().type;
+            if( transmission_type == "AMT" ) {
+                transmission_type += veh->is_manual_transmission() ? "-M" : "-A";
+            }
+            vel_text += string_format( " %s%s %d rpm", transmission_type, gear, rpm );
+        }
+        if( veh->tags.count( "DRIVELINE_REQUIRED" ) ) {
+            vel_text += " " + veh->drive_layout();
         }
 
         const float strain = veh->strain( here );

@@ -84,7 +84,20 @@
     "id": "military_fighter",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "wing", "propeller", "windshield", "door", "roof", "trunk_flat", "trunk_carbon_flat", "hatch" ],
+        "fuzzy_ids": [
+          "board",
+          "hood",
+          "frunk",
+          "shell_",
+          "wing",
+          "propeller",
+          "windshield",
+          "door",
+          "roof",
+          "trunk_flat",
+          "trunk_carbon_flat",
+          "hatch"
+        ],
         "colors": [
           { "color": "Telegrey 1", "weight": 20, "//": "Federal Standard 36176" },
           { "color": "Pastel turquoise", "weight": 10 },
@@ -262,7 +275,20 @@
     "id": "aircraft_standard",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "wing", "rotor", "propeller", "windshield", "door", "roof", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [
+          "board",
+          "hood",
+          "frunk",
+          "shell_",
+          "wing",
+          "rotor",
+          "propeller",
+          "windshield",
+          "door",
+          "roof",
+          "trunk_flat",
+          "hatch"
+        ],
         "colors": [
           { "color": "Pigeon Blue", "weight": 10 },
           { "color": "Black grey", "weight": 5 },
@@ -281,7 +307,20 @@
     "id": "aircraft_commercial",
     "palette": [
       {
-        "fuzzy_ids": [ "board", "hood", "frunk", "shell_", "wing", "rotor", "propeller", "windshield", "door", "roof", "trunk_flat", "hatch" ],
+        "fuzzy_ids": [
+          "board",
+          "hood",
+          "frunk",
+          "shell_",
+          "wing",
+          "rotor",
+          "propeller",
+          "windshield",
+          "door",
+          "roof",
+          "trunk_flat",
+          "hatch"
+        ],
         "colors": [
           { "color": "White aluminium", "weight": 15 },
           { "color": "Gentian blue", "weight": 10 },

@@ -14927,7 +14927,6 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
                 break;
             }
             ::vehicle_part &vp_new = veh.part( partnum );
-            here.add_vehicle_to_cache( &veh );
             const point_rel_ms q = veh.coord_translate( d );
             if( owned_work ) {
                 if( !owned_work->variant.empty() ) {
@@ -14941,10 +14940,14 @@ void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &
                     veh_shape( here, veh ).change_part_shape( vpart_reference( veh, partnum ) );
                 }
                 if( vpinfo.has_flag( VPFLAG_CONE_LIGHT ) || vpinfo.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ||
-                    vpinfo.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
+                    vpinfo.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ||
+                    vpinfo.has_flag( "SELECTABLE_ORIENTATION" ) ) {
                     orient_part( here, &veh, vpinfo, partnum, q );
                 }
             }
+
+            veh.refresh();
+            here.add_vehicle_to_cache( &veh );
 
             const tripoint_bub_ms vehp = veh.bub_part_pos( here, partnum );
             // TODO: allow boarding for non-players as well.

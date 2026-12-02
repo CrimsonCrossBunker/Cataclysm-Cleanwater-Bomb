@@ -298,35 +298,17 @@
       {
         "x": -54,
         "y": -6,
-        "parts": [
-          "frame_wood#cross",
-          "wood box",
-          "roof_wood",
-          { "part": "fuel_bunker", "fuel": "coal_lump" },
-          "airship_balloon"
-        ]
+        "parts": [ "frame_wood#cross", "wood box", "roof_wood", { "part": "fuel_bunker", "fuel": "coal_lump" }, "airship_balloon" ]
       },
       {
         "x": -54,
         "y": 0,
-        "parts": [
-          "frame_wood#cross",
-          "wood box",
-          "roof_wood",
-          { "part": "fuel_bunker", "fuel": "coal_lump" },
-          "airship_balloon"
-        ]
+        "parts": [ "frame_wood#cross", "wood box", "roof_wood", { "part": "fuel_bunker", "fuel": "coal_lump" }, "airship_balloon" ]
       },
       {
         "x": -54,
         "y": 6,
-        "parts": [
-          "frame_wood#cross",
-          "wood box",
-          "roof_wood",
-          { "part": "fuel_bunker", "fuel": "coal_lump" },
-          "airship_balloon"
-        ]
+        "parts": [ "frame_wood#cross", "wood box", "roof_wood", { "part": "fuel_bunker", "fuel": "coal_lump" }, "airship_balloon" ]
       },
       { "x": -54, "y": 12, "parts": [ "frame_wood#nw", "woodboard#nw", "plating_wood", "airship_balloon" ] },
       { "x": -54, "y": 18, "parts": [ "frame_wood#se", "woodboard#se", "plating_wood", "airship_balloon" ] },
@@ -351,13 +333,7 @@
       {
         "x": -60,
         "y": 0,
-        "parts": [
-          "frame_wood#horizontal",
-          "woodboard#horizontal",
-          "engine_steam_small",
-          "plating_wood",
-          "airship_balloon"
-        ]
+        "parts": [ "frame_wood#horizontal", "woodboard#horizontal", "engine_steam_small", "plating_wood", "airship_balloon" ]
       },
       { "x": -65, "y": 6, "parts": [ "airship_balloon_external" ] },
       { "x": -64, "y": 6, "parts": [ "airship_balloon_external" ] },
@@ -478,23 +454,13 @@
       {
         "x": -12,
         "y": -6,
-        "parts": [
-          "frame_wood#cross",
-          "wood box",
-          { "part": "fuel_bunker", "fuel": "coal_lump" },
-          "airship_balloon"
-        ]
+        "parts": [ "frame_wood#cross", "wood box", { "part": "fuel_bunker", "fuel": "coal_lump" }, "airship_balloon" ]
       },
       { "x": -12, "y": 0, "parts": [ "frame_wood#cross", "wooden_aisle#horizontal", "airship_balloon", "ladder_3" ] },
       {
         "x": -12,
         "y": 6,
-        "parts": [
-          "frame_wood#cross",
-          "wood box",
-          { "part": "fuel_bunker", "fuel": "coal_lump" },
-          "airship_balloon"
-        ]
+        "parts": [ "frame_wood#cross", "wood box", { "part": "fuel_bunker", "fuel": "coal_lump" }, "airship_balloon" ]
       },
       {
         "x": -12,
@@ -516,13 +482,7 @@
       {
         "x": -18,
         "y": 0,
-        "parts": [
-          "frame_wood#horizontal",
-          "woodhalfboard#horizontal",
-          "engine_steam_small",
-          "plating_wood",
-          "airship_balloon"
-        ]
+        "parts": [ "frame_wood#horizontal", "woodhalfboard#horizontal", "engine_steam_small", "plating_wood", "airship_balloon" ]
       },
       { "x": -23, "y": 6, "parts": [ "airship_balloon_external" ] },
       { "x": -22, "y": 6, "parts": [ "airship_balloon_external" ] },

@@ -38,10 +38,7 @@
       { "item": "splinter", "count": [ 12, 24 ] },
       { "item": "string_36", "count": [ 5, 10 ] }
     ],
-    "requirements": {
-      "install": { "skills": [ [ "mechanics", 3 ], [ "launcher", 1 ] ] },
-      "removal": { "skills": [ [ "mechanics", 1 ] ] }
-    },
+    "requirements": { "install": { "skills": [ [ "mechanics", 3 ], [ "launcher", 1 ] ] }, "removal": { "skills": [ [ "mechanics", 1 ] ] } },
     "sub_size": [ 5, 4 ],
     "hardness": 18
   },

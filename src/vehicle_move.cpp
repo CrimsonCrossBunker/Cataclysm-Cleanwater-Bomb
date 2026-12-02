@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <ostream>
@@ -34,6 +35,7 @@
 #include "map_iterator.h"
 #include "mapdata.h"
 #include "material.h"
+#include "math_defines.h"
 #include "messages.h"
 #include "monster.h"
 #include "north_america_elevation.h"
@@ -535,7 +537,7 @@ void vehicle::thrust( map &here, int thd, int z )
         smart_controller_handle_turn( here, traction );
     }
 
-    update_transmission( thrusting );
+    update_transmission( here, thrusting );
     const int gearbox = transmission_part();
     if( thrusting && engine_on && uses_road_transmission() &&
         ( ( gearbox < 0 && tags.count( "TRANSMISSION_REQUIRED" ) ) ||
@@ -549,6 +551,19 @@ void vehicle::thrust( map &here, int thd, int z )
     }
     if( uses_road_transmission() && transmission_gear == 0 && thrusting ) {
         return;
+    }
+    if( thrusting && engine_on && tags.count( "DRIVELINE_REQUIRED" ) && driven_wheels().empty() ) {
+        if( operator_character ) {
+            operator_character->add_msg_if_player( m_warning,
+                                                   _( "The driveline is disconnected.  Check the axle differentials, propeller shaft and transfer case." ) );
+        }
+        cruise_velocity = 0;
+        return;
+    }
+    if( thrusting && engine_on && uses_road_transmission() && !has_gear_selector() &&
+        operator_character && calendar::once_every( 10_seconds ) ) {
+        operator_character->add_msg_if_player( m_warning,
+                                               _( "The gear selector is missing or broken; the transmission cannot change gear." ) );
     }
 
     int accel = ( is_aircraft( here ) && ( z != 0 || is_flying )
@@ -567,21 +582,21 @@ void vehicle::thrust( map &here, int thd, int z )
             const vehicle_part &vp = part( p );
             if( is_engine_on( vp ) && is_engine_type_combustion( vp ) ) {
                 lugging = std::max( lugging, std::clamp( 1.0 - coupled_rpm /
-                                   ( vp.info().engine_info->idle_rpm * 0.9 ), 0.0, 1.0 ) );
+                                    ( vp.info().engine_info->idle_rpm * 0.9 ), 0.0, 1.0 ) );
             }
         }
         // Taller gearing and less wheel force per mass make assisted clutch engagement harder.
         // Slipping tyres transmit less load to the engine.
         const double gearing_loss = 1.0 - ratio / box.ratios.front();
         const double launch_load = std::clamp( static_cast<double>( mps_to_vmiph( 1.0 ) ) *
-                                             traction / accel,
-                                             0.1, 1.0 );
+                                               traction / accel,
+                                               0.1, 1.0 );
         if( x_in_y( lugging * gearing_loss * launch_load * std::clamp( traction, 0.0f, 1.0f ),
                     1.0 ) ) {
             if( operator_character ) {
                 operator_character->add_msg_if_player( m_warning,
                                                        _( "The %s's engine shudders and stalls: gear %d is too high to pull away.  "
-                                                          "Select a lower gear and restart the engine." ),
+                                                               "Select a lower gear and restart the engine." ),
                                                        name, transmission_gear );
             }
             engine_load = 0;
@@ -633,18 +648,8 @@ void vehicle::thrust( map &here, int thd, int z )
         }
     }
     const int max_vel = traction * max_velocity( here );
-    // maximum braking is 20 mph/s, assumes high friction tires; reduce on thick ice
-    bool on_thick_ice = false;
-    for( const int wheel_idx : wheelcache ) {
-        const vehicle_part &wp = part( wheel_idx );
-        const tripoint_bub_ms pwp = bub_part_pos( here, wp );
-        if( here.ter( pwp ).obj().has_flag( ter_furn_flag::TFLAG_THICK_ICE ) ) {
-            on_thick_ice = true;
-            break;
-        }
-    }
-    const float ICE_BRAKE_FACTOR = 0.25f;
-    const int max_brake = static_cast<int>( 20 * 100 * ( on_thick_ice ? ICE_BRAKE_FACTOR : 1.0f ) );
+    const int max_brake = !wheelcache.empty() && !is_flying && !is_watercraft() ?
+                          mps_to_vmiph( 9.81 * tire_grip( here, false ) ) : 2000;
     //pos or neg if accelerator or brake
     int vel_inc = ( accel + ( thrusting ? 0 : max_brake ) ) * thd;
     // Reverse is only 60% acceleration, unless an electric motor is in use
@@ -709,6 +714,14 @@ void vehicle::thrust( map &here, int thd, int z )
         requested_z_change = z;
     }
 
+    if( thrusting && engine_on && uses_road_transmission() ) {
+        const double available = units::to_watt( wheel_power( here ) );
+        if( available > 0 ) {
+            const double road_load = propulsion_power_w( here, std::abs( vmiph_to_mps( velocity ) ),
+                                     false, false ) / available;
+            load = std::max( load, static_cast<int>( std::clamp( road_load, 0.0, 1.0 ) * 1000 ) );
+        }
+    }
     engine_load = thrusting ? std::clamp( load / 1000.0, 0.0, 1.0 ) : 0.0;
 
     // only consume resources if engine accelerating
@@ -2354,7 +2367,7 @@ vehicle *vehicle::move_atlas_aircraft( map &here, tripoint_rel_ms dp, const tile
             if( !here.inbounds( tile ) ) {
                 return false;
             }
-            const auto other = here.veh_at( tile );
+            const optional_vpart_position other = here.veh_at( tile );
             const Creature *creature = get_creature_tracker().creature_at( tile );
             return here.passable_ter_furn( tile ) &&
                    !here.get_impassable_field_at( tile ) && ( !other || &other->vehicle() == this ) &&

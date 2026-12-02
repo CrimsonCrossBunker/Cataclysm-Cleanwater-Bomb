@@ -170,9 +170,7 @@
     "item": "sheet",
     "folded_volume": "1000 ml",
     "location": "on_frame",
-    "requirements": {
-      "repair": { "skills": [ [ "tailor", 2 ] ], "time": "200 s", "using": [ [ "sewing_standard", 4 ] ] }
-    },
+    "requirements": { "repair": { "skills": [ [ "tailor", 2 ] ], "time": "200 s", "using": [ [ "sewing_standard", 4 ] ] } },
     "breaks_into": [ { "item": "cotton_patchwork", "count": [ 1, 6 ] } ],
     "sub_size": [ 4, 4 ],
     "hardness": 7,

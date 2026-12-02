@@ -14,14 +14,17 @@
     "name": "Food Vendor Cart",
     "grid_scale": 8,
     "curb_mass": "120 kg",
-    "blueprint": [ [ "&" ], [ "H" ] ],
+    "blueprint": [
+      [ "&" ],
+      [ "H" ]
+    ],
     "parts": [
-      { "x": 0, "y": 0, "parts": [ "xlframe#cross", "wheel_10", "big_portable_fridge", "controls_electronic" ] },
+      { "x": 0, "y": 0, "parts": [ "xlframe_small#cross", "wheel_10", "big_portable_fridge", "controls_electronic" ] },
       {
         "x": -5,
         "y": 0,
         "parts": [
-          "xlframe#cross",
+          "xlframe_small#cross",
           "wheel_10",
           "small_storage_battery",
           { "part": "veh_tools_kitchen", "tools": [ "hotplate", "pan", "pot" ] }
@@ -34,18 +37,20 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "golf_cart",
     "type": "vehicle",
     "name": "Golf Cart",
     "grid_scale": 8,
     "curb_mass": "420 kg",
-    "blueprint": [ [ "o|o" ], [ "o|o" ] ],
+    "blueprint": [
+      [ "o|o" ],
+      [ "o|o" ]
+    ],
     "parts": [
-      {
-        "x": 0,
-        "y": -3,
-        "parts": [ "frame#vertical_T_left", "seat_back#left", "controls", "roof", "engine_electric" ]
-      },
+      { "x": 0, "y": -3, "parts": [ "frame#vertical_T_left", "seat_back#left", "controls", "roof", "engine_electric" ] },
       { "x": 0, "y": 3, "parts": [ "frame#vertical_T_right", "seat_back#right", "roof", "storage_battery" ] },
       { "x": 6, "y": -3, "parts": [ "frame#nw", "halfboard#nw", "wheel_mount_light_steerable", "wheel_small" ] },
       { "x": 6, "y": 3, "parts": [ "frame#ne", "halfboard#ne", "wheel_mount_light_steerable", "wheel_small" ] },
@@ -58,18 +63,20 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "golf_cart_4seat",
     "type": "vehicle",
     "name": "Golf Cart",
     "grid_scale": 8,
     "curb_mass": "540 kg",
-    "blueprint": [ [ "o|o" ], [ "o|o" ] ],
+    "blueprint": [
+      [ "o|o" ],
+      [ "o|o" ]
+    ],
     "parts": [
-      {
-        "x": 0,
-        "y": -3,
-        "parts": [ "frame#vertical_T_left", "seat_back#left", "controls", "roof", "engine_electric" ]
-      },
+      { "x": 0, "y": -3, "parts": [ "frame#vertical_T_left", "seat_back#left", "controls", "roof", "engine_electric" ] },
       { "x": 0, "y": 3, "parts": [ "frame#vertical_T_right", "seat_back#right", "roof", "storage_battery" ] },
       { "x": 6, "y": -3, "parts": [ "frame#nw", "halfboard#nw", "wheel_mount_light_steerable", "wheel_small" ] },
       { "x": 6, "y": 3, "parts": [ "frame#ne", "halfboard#ne", "wheel_mount_light_steerable", "wheel_small" ] },
@@ -99,7 +106,7 @@
     "grid_scale": 8,
     "curb_mass": "15 kg",
     "blueprint": [ "L" ],
-    "parts": [ { "x": 0, "y": 0, "parts": [ "foldxlframe", "wheel_10", "nose_plate" ] } ]
+    "parts": [ { "x": 0, "y": 0, "parts": [ "foldxlframe_small", "wheel_10", "nose_plate" ] } ]
   },
   {
     "id": "ice_cream_cart",
@@ -112,13 +119,7 @@
       {
         "x": 0,
         "y": 0,
-        "parts": [
-          "xlframe#vertical_2",
-          "wheel_10",
-          "small_storage_battery",
-          "chest_minifreezer",
-          "controls_electronic"
-        ]
+        "parts": [ "xlframe_small#vertical_2", "wheel_10", "small_storage_battery", "chest_minifreezer", "controls_electronic" ]
       }
     ]
   },
@@ -129,7 +130,7 @@
     "grid_scale": 8,
     "curb_mass": "26 kg",
     "blueprint": [ "H" ],
-    "parts": [ { "x": 0, "y": 0, "parts": [ "xlframe#vertical_2", "wheel_caster", "trunk" ] } ],
+    "parts": [ { "x": 0, "y": 0, "parts": [ "xlframe_small#vertical_2", "wheel_caster", "trunk" ] } ],
     "items": [
       {
         "x": 0,
@@ -141,15 +142,7 @@
         "x": 0,
         "y": 0,
         "chance": 6,
-        "item_groups": [
-          "bags_trip",
-          "beauty",
-          "dresses",
-          "dresses",
-          "female_underwear_bottom",
-          "female_underwear_top",
-          "female_underwear"
-        ]
+        "item_groups": [ "bags_trip", "beauty", "dresses", "dresses", "female_underwear_bottom", "female_underwear_top", "female_underwear" ]
       },
       { "x": 0, "y": 0, "chance": 3, "item_groups": [ "bags_trip", "jackets", "shirts", "child_items", "underwear" ] },
       {
@@ -167,7 +160,7 @@
     "grid_scale": 8,
     "curb_mass": "22 kg",
     "blueprint": [ "o" ],
-    "parts": [ { "x": 0, "y": 0, "parts": [ "xlframe#vertical_2", "wheel_caster_large", "basketlg#cart" ] } ],
+    "parts": [ { "x": 0, "y": 0, "parts": [ "xlframe_small#vertical_2", "wheel_caster_large", "basketlg#cart" ] } ],
     "items": [ { "x": 0, "y": 0, "chance": 35, "item_groups": [ "SUS_trash_floor_light" ] } ]
   },
   {
@@ -177,7 +170,7 @@
     "grid_scale": 8,
     "curb_mass": "20 kg",
     "blueprint": [ [ "o" ] ],
-    "parts": [ { "x": 0, "y": 0, "parts": [ "xlframe", "wheel_caster_large", "integrated_trashcan" ] } ],
+    "parts": [ { "x": 0, "y": 0, "parts": [ "xlframe_small", "wheel_caster_large", "integrated_trashcan" ] } ],
     "items": [ { "x": 0, "y": 0, "chance": 100, "item_groups": [ "SUS_trash_rolling_trashcan" ] } ]
   },
   {
@@ -186,10 +179,13 @@
     "name": "Grocery Cart",
     "grid_scale": 8,
     "curb_mass": "28 kg",
-    "blueprint": [ [ "o" ], [ "-" ] ],
+    "blueprint": [
+      [ "o" ],
+      [ "-" ]
+    ],
     "parts": [
-      { "x": 0, "y": 0, "parts": [ "xlframe#vertical_2", "wheel_caster_large", "basketlg#cart" ] },
-      { "x": -5, "y": 0, "parts": [ "cart_handle" ] }
+      { "x": 0, "y": 0, "parts": [ "xlframe_small#vertical_2", "wheel_caster_large", "basketlg#cart" ] },
+      { "x": -4, "y": 0, "parts": [ "cart_handle" ] }
     ],
     "items": [ { "x": 0, "y": 0, "chance": 35, "item_groups": [ "SUS_trash_floor_light" ] } ]
   },
@@ -200,7 +196,7 @@
     "grid_scale": 8,
     "curb_mass": "14 kg",
     "blueprint": [ "#" ],
-    "parts": [ { "x": 0, "y": 0, "parts": [ "xlframe#vertical_2", "wheel_caster", "seat#swivel_chair_front" ] } ]
+    "parts": [ { "x": 0, "y": 0, "parts": [ "xlframe_small#vertical_2", "wheel_caster", "seat#swivel_chair_front" ] } ]
   },
   {
     "id": "water_cart",
@@ -214,7 +210,7 @@
         "x": 0,
         "y": 0,
         "parts": [
-          "xlframe#vertical_2",
+          "xlframe_small#vertical_2",
           "wheel_caster",
           { "part": "tank_small", "fuel": "water_clean" },
           "water_faucet",
@@ -263,7 +259,7 @@
         "x": 0,
         "y": 0,
         "parts": [
-          "xlframe#vertical_2",
+          "xlframe_small#vertical_2",
           "wheel_caster_large",
           "small_storage_battery",
           { "part": "veh_tools_workshop", "tools": [ "welder", "soldering_iron" ] }
@@ -279,9 +275,7 @@
     "grid_scale": 8,
     "curb_mass": "24 kg",
     "blueprint": [ "o" ],
-    "parts": [
-      { "x": 0, "y": 0, "parts": [ "frame_handle", "wheel_mount_light", "wheel_barrow", "box#wheelbarrow" ] }
-    ]
+    "parts": [ { "x": 0, "y": 0, "parts": [ "frame_handle", "wheel_mount_light", "wheel_barrow", "box#wheelbarrow" ] } ]
   },
   {
     "id": "wheelchair",
@@ -294,14 +288,7 @@
       {
         "x": 0,
         "y": 0,
-        "parts": [
-          "folding_frame",
-          "folding_seat",
-          "wheel_mount_light",
-          "wheel_wheelchair",
-          "hand_rims",
-          "basketsm#wheelchair"
-        ]
+        "parts": [ "folding_frame", "folding_seat", "wheel_mount_light", "wheel_wheelchair", "hand_rims", "basketsm#wheelchair" ]
       }
     ]
   },
@@ -311,10 +298,13 @@
     "name": "hospital bed",
     "grid_scale": 8,
     "curb_mass": "115 kg",
-    "blueprint": [ [ "x" ], [ "o" ] ],
+    "blueprint": [
+      [ "x" ],
+      [ "o" ]
+    ],
     "parts": [
-      { "x": 0, "y": 0, "parts": [ "xlframe#vertical_2", "wheel_10", "bed" ] },
-      { "x": -5, "y": 0, "parts": [ "xlframe#vertical_2", "wheel_10", "bed" ] }
+      { "x": 0, "y": 0, "parts": [ "xlframe_small#vertical_2", "wheel_10", "bed" ] },
+      { "x": -5, "y": 0, "parts": [ "xlframe_small#vertical_2", "wheel_10", "bed" ] }
     ],
     "items": [
       { "x": 0, "y": 0, "chance": 70, "item_groups": [ "hospital_bed" ] },
@@ -328,7 +318,7 @@
     "grid_scale": 8,
     "curb_mass": "35 kg",
     "blueprint": [ "o" ],
-    "parts": [ { "x": 0, "y": 0, "parts": [ "xlframe#vertical_2", "wheel_caster", "basketlg#cart" ] } ],
+    "parts": [ { "x": 0, "y": 0, "parts": [ "xlframe_small#vertical_2", "wheel_caster", "basketlg#cart" ] } ],
     "items": [
       { "x": 0, "y": 0, "chance": 40, "item_groups": [ "shirts" ] },
       { "x": 0, "y": 0, "chance": 40, "item_groups": [ "pants" ] },
@@ -336,12 +326,18 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "cart_livestock_stall",
     "type": "vehicle",
     "name": "Large Animal Transport Cart",
     "grid_scale": 8,
     "curb_mass": "567 kg",
-    "blueprint": [ [ "o|o" ], [ "o|o" ] ],
+    "blueprint": [
+      [ "o|o" ],
+      [ "o|o" ]
+    ],
     "parts": [
       { "x": 0, "y": -3, "parts": [ "frame#vertical_T_left", "seat", "controls", "roof", "engine_electric" ] },
       { "x": 0, "y": 3, "parts": [ "frame#vertical_T_right", "seat", "roof", "storage_battery" ] },
@@ -356,12 +352,18 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "cart_animal_compartment",
     "type": "vehicle",
     "name": "Animal Transport Cart",
     "grid_scale": 8,
     "curb_mass": "369 kg",
-    "blueprint": [ [ "o|o" ], [ "o|o" ] ],
+    "blueprint": [
+      [ "o|o" ],
+      [ "o|o" ]
+    ],
     "parts": [
       { "x": 0, "y": -3, "parts": [ "frame#vertical_T_left", "seat", "controls", "roof", "engine_electric" ] },
       { "x": 0, "y": 3, "parts": [ "frame#vertical_T_right", "seat", "roof", "storage_battery" ] },
@@ -381,7 +383,10 @@
     "name": "Cart Chassis",
     "grid_scale": 8,
     "curb_mass": "151 kg",
-    "blueprint": [ [ "o|o" ], [ "o|o" ] ],
+    "blueprint": [
+      [ "o|o" ],
+      [ "o|o" ]
+    ],
     "parts": [
       { "x": 0, "y": -3, "parts": [ "frame#vertical_left" ] },
       { "x": 0, "y": 3, "parts": [ "frame#vertical_right" ] },
@@ -397,7 +402,10 @@
     "name": "Cart Chassis",
     "grid_scale": 8,
     "curb_mass": "138 kg",
-    "blueprint": [ [ "o|o" ], [ "o|o" ] ],
+    "blueprint": [
+      [ "o|o" ],
+      [ "o|o" ]
+    ],
     "parts": [
       { "x": 0, "y": -3, "parts": [ "frame#vertical_left" ] },
       { "x": 0, "y": 3, "parts": [ "frame#vertical_right" ] },
@@ -414,7 +422,7 @@
     "grid_scale": 8,
     "curb_mass": "80 kg",
     "blueprint": [ [ "x" ] ],
-    "parts": [ { "x": 0, "y": 0, "parts": [ "xlframe#vertical_2", "wheel_10", "bed" ] } ]
+    "parts": [ { "x": 0, "y": 0, "parts": [ "xlframe_small#vertical_2", "wheel_10", "bed" ] } ]
   },
   {
     "id": "medical_cart",
@@ -423,6 +431,6 @@
     "grid_scale": 8,
     "curb_mass": "32 kg",
     "blueprint": [ "#" ],
-    "parts": [ { "x": 0, "y": 0, "parts": [ "xlframe#vertical_2", "wheel_caster", "metal_tray" ] } ]
+    "parts": [ { "x": 0, "y": 0, "parts": [ "xlframe_small#vertical_2", "wheel_caster", "metal_tray" ] } ]
   }
 ]

@@ -1,3 +1,4 @@
+#include <creature.h>
 #include <algorithm>
 #include <cstddef>
 #include <functional>
@@ -9,7 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "cata_assert.h"
 #include "character.h"
 #include "character_action_guard.h"
@@ -23,13 +23,13 @@
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "generic_factory.h"
-#include "line.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "mapgen_functions.h"
 #include "math_parser_diag_value.h"
 #include "messages.h"
 #include "mission.h"
+#include "north_america_elevation.h"
 #include "npc.h"
 #include "omdata.h"
 #include "overmap.h"
@@ -155,7 +155,7 @@ tripoint_abs_omt mission_util::random_house_in_closest_city( const Character &pl
     const tripoint_abs_sm center = player_character.pos_abs_sm();
     const city_reference cref = overmap_buffer.closest_city( center );
     if( !cref || rl_dist( player_character.pos_abs_omt(),
-                         project_to<coords::omt>( cref.abs_sm_pos ) ) > local_mission_range ) {
+                          project_to<coords::omt>( cref.abs_sm_pos ) ) > local_mission_range ) {
         debugmsg( "could not find closest city" );
         return player_character.pos_abs_omt();
     }
@@ -185,6 +185,7 @@ static std::optional<tripoint_abs_omt> find_or_create_om_terrain(
     find_params.must_see = params.must_see;
     find_params.cant_see = params.cant_see;
     find_params.existing_only = true;
+    bool atlas_salvage = false;
 
     if( params.z ) {
         find_params.min_z = find_params.max_z = origin_pos.z();
@@ -194,8 +195,14 @@ static std::optional<tripoint_abs_omt> find_or_create_om_terrain(
         const overmap_special_id special_id = static_cast<overmap_special_id>(
                 ( *params.overmap_special ).evaluate( d ) );
         find_params.om_special = special_id;
+        atlas_salvage = north_america::elevation_active() &&
+                        special_id.str() == "sunken_helicopter";
+        if( atlas_salvage ) {
+            find_params.search_range = std::min( OMAPX,
+                                                 find_params.search_range > 0 ? find_params.search_range : OMAPX );
+        }
 
-        if( overmap_buffer.contains_unique_special( special_id ) ) {
+        if( !atlas_salvage && overmap_buffer.contains_unique_special( special_id ) ) {
             target_pos = overmap_buffer.find_existing_globally_unique( origin_pos, find_params );
             if( target_pos.is_invalid() ) {
                 debugmsg( "Couldn't find placed overmap special %s???", special_id.str() );
@@ -214,6 +221,23 @@ static std::optional<tripoint_abs_omt> find_or_create_om_terrain(
     };
     const bool can_create = params.create_if_necessary && !params.must_see;
     target_pos = find_target();
+    if( atlas_salvage && target_pos.is_invalid() ) {
+        // Atlas overmaps are expensive to generate. Do not generate surrounding regions
+        // synchronously just to discover that none contains a sufficiently deep lake.
+        if( can_create && overmap_buffer.place_special( *find_params.om_special, origin_pos,
+                find_params.search_range ) ) {
+            target_pos = find_target();
+        }
+        if( target_pos.is_invalid() ) {
+            if( params.mission_pointer ) {
+                params.mission_pointer->fail();
+            }
+            add_msg( m_info,
+                     _( "No suitable deep-water wreck site could be located in the charted region.  Explore a large lake and ask the representative again." ) );
+            return std::nullopt;
+        }
+        return target_pos;
+    }
     if( target_pos.is_invalid() && find_params.om_special && can_create ) {
         if( overmap_buffer.place_special( *find_params.om_special, origin_pos,
                                           find_params.search_range ) ) {

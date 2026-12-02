@@ -1,8 +1,5 @@
 #include "vehicle.h"
 #include "vehicle_control.h" // IWYU pragma: associated
-#include "character_action_guard.h"
-#include "cata_scope_helpers.h"
-#include "mp_client_conn.h"
 #include "vpart_position.h" // IWYU pragma: associated
 #include "vpart_range.h" // IWYU pragma: associated
 
@@ -21,6 +18,7 @@
 #include <tileray.h>
 #include <type_id.h>
 #include <units.h>
+#include <vehicle_turning.h>
 #include <vehicle_uid.h>
 #include <algorithm>
 #include <array>
@@ -28,6 +26,7 @@
 #include <complex>
 #include <cstdint>
 #include <cstdlib>
+#include <initializer_list>
 #include <limits>
 #include <list>
 #include <memory>
@@ -48,8 +47,10 @@
 #include "cached_options.h"
 #include "cata_assert.h"
 #include "cata_bitset.h"
+#include "cata_scope_helpers.h"
 #include "cata_utility.h"
 #include "character.h"
+#include "character_action_guard.h"
 #include "clzones.h"
 #include "colony.h"
 #include "coordinates.h"
@@ -83,7 +84,6 @@
 #include "map_scale_constants.h"
 #include "mapbuffer.h"
 #include "mapdata.h"
-#include "north_america_elevation.h"
 #include "material.h"
 #include "math_defines.h"
 #include "math_parser_diag_value.h"
@@ -91,6 +91,8 @@
 #include "mod_manager.h"
 #include "monster.h"
 #include "move_mode.h"
+#include "mp_client_conn.h"
+#include "north_america_elevation.h"
 #include "npc.h"
 #include "options.h"
 #include "output.h"
@@ -125,6 +127,7 @@ class Skill;
 namespace
 {
 struct scoped_power_graph;
+
 thread_local scoped_power_graph *current_power_graph = nullptr;
 
 struct scoped_power_graph {
@@ -198,9 +201,13 @@ static const proficiency_id proficiency_prof_driver( "prof_driver" );
 
 static const skill_id skill_swimming( "swimming" );
 
+static const vpart_id vpart_axle_differential( "axle_differential" );
 static const vpart_id vpart_door_elock( "door_elock" );
 static const vpart_id vpart_door_lock( "door_lock" );
+static const vpart_id vpart_drive_shaft( "drive_shaft" );
 static const vpart_id vpart_power_cord( "power_cord" );
+
+static const vpart_id vpart_transfer_case( "transfer_case" );
 
 static const vpart_location_id vpart_location_center( "center" );
 static const vpart_location_id vpart_location_on_roof( "on_roof" );
@@ -1346,7 +1353,8 @@ bool vehicle::has_broken_window_for_part( int part_index ) const
             return true;
         }
     }
-    if( is_subtile() && target.info().has_flag( "DOOR" ) && !target.info().has_flag( "CABIN_WINDOW" ) ) {
+    if( is_subtile() && target.info().has_flag( "DOOR" ) &&
+        !target.info().has_flag( "CABIN_WINDOW" ) ) {
         for( const int elem : parts_at_world_tile( target.precalc[0] ) ) {
             const vehicle_part &vp = parts[elem];
             if( !vp.removed && vp.mount_level == target.mount_level &&
@@ -1691,8 +1699,7 @@ void vehicle::add_chat_topic( const std::string &topic )
 }
 
 static constexpr std::array<tripoint, 6> vehicle_structure_neighbors = {{
-        tripoint( 1, 0, 0 ), tripoint( -1, 0, 0 ), tripoint( 0, 1, 0 ),
-        tripoint( 0, -1, 0 ), tripoint::above, tripoint::below
+        tripoint::east, tripoint::west, tripoint::south, tripoint::north, tripoint::above, tripoint::below
     }
 };
 
@@ -1731,6 +1738,20 @@ bool vehicle::is_structural_part_removed() const
 
 ret_val<void> vehicle::can_mount( const tripoint_rel_ms &dp, const vpart_info &vpi ) const
 {
+    if( vpi.has_flag( "DRIVE_DIFFERENTIAL" ) &&
+    std::none_of( parts.begin(), parts.end(), [&]( const vehicle_part & wheel ) {
+    return !wheel.removed && !wheel.is_fake && !wheel.has_flag( vp_flag::carried_flag ) &&
+               wheel.info().has_flag( VPFLAG_WHEEL ) && wheel.mount.x() == dp.x() &&
+               wheel.mount_level == dp.z();
+    } ) ) {
+        return ret_val<void>::make_failure(
+                   _( "Mount the differential on the same axle line as the wheels." ) );
+    }
+    if( dp.z() != 0 && ( vpi.has_flag( "DRIVE_DIFFERENTIAL" ) ||
+                         vpi.has_flag( "DRIVE_SHAFT" ) || vpi.has_flag( "TRANSFER_CASE" ) ) ) {
+        return ret_val<void>::make_failure(
+                   _( "Driveline components must be mounted on the chassis deck." ) );
+    }
     if( vpi.transmission_info && transmission_part() >= 0 ) {
         return ret_val<void>::make_failure( _( "This vehicle already has a transmission." ) );
     }
@@ -2268,6 +2289,14 @@ int vehicle::install_part( map &here, const tripoint_rel_ms &dp, vehicle_part &&
     vehicle_part &vp_installed = parts.emplace_back( std::move( vp ) );
     if( vpi.transmission_info ) {
         tags.insert( "TRANSMISSION_REQUIRED" );
+        tags.erase( "AMT_MANUAL" );
+    }
+    if( vpi.has_flag( "DRIVE_DIFFERENTIAL" ) || vpi.has_flag( "DRIVE_SHAFT" ) ||
+        vpi.has_flag( "TRANSFER_CASE" ) ) {
+        tags.insert( "DRIVELINE_REQUIRED" );
+    }
+    if( vpi.has_flag( "EXHAUST_PIPE" ) ) {
+        tags.insert( "EXHAUST_REQUIRED" );
     }
     vp_installed.enabled = enable;
     vp_installed.mount = dp.xy();
@@ -2627,7 +2656,7 @@ bool vehicle::merge_appliance_into_grid( map *here, vehicle &veh_target )
         if( who.get_grab_type() != object_type::VEHICLE ) {
             return;
         }
-        const auto grabbed = here->veh_at( who.pos_bub( *here ) + who.grab_point );
+        const optional_vpart_position grabbed = here->veh_at( who.pos_bub( *here ) + who.grab_point );
         if( grabbed && ( &grabbed->vehicle() == this || &grabbed->vehicle() == &veh_target ) ) {
             who.add_msg_if_player( _( "You release the %s." ), grabbed->vehicle().name );
             who.grab( object_type::NONE );
@@ -2799,8 +2828,8 @@ bool vehicle::remove_part( vehicle_part &vp, RemovePartHandler &handler )
                   name, type.str(), pos.to_string(), sm_pos.to_string() );
     }
 
-    // Unboard any entities standing on removed boardable parts
-    if( vpi.has_flag( "BOARDABLE" ) && vp.has_flag( vp_flag::passenger_flag ) ) {
+    // Standing passengers may be anchored to a bare sub-tile frame.
+    if( vp.has_flag( vp_flag::passenger_flag ) ) {
         handler.unboard( &handler.get_map_ref(), part_loc );
     }
 
@@ -2845,7 +2874,8 @@ bool vehicle::remove_part( vehicle_part &vp, RemovePartHandler &handler )
         handler.set_floor_cache_dirty( part_loc.z() + 1 );
     }
 
-    if( vpi.has_flag( VPFLAG_BOARDABLE ) ) {
+    if( vpi.has_flag( VPFLAG_BOARDABLE ) ||
+        ( is_subtile() && vpi.has_flag( "MOUNTABLE" ) ) ) {
         handler.set_floor_cache_dirty( part_loc.z() );
     }
     handler.get_map_ref().set_pathfinding_cache_dirty( part_loc );
@@ -3312,7 +3342,7 @@ bool vehicle::split_vehicles( map &here,
 
             Character *passenger = nullptr;
             // Unboard any entities standing on any transferred part
-            if( vpi_mov.has_flag( VPFLAG_BOARDABLE ) ) {
+            if( vpi_mov.has_flag( VPFLAG_BOARDABLE ) || vp_mov.has_flag( vp_flag::passenger_flag ) ) {
                 passenger = get_passenger( mov_part );
                 if( passenger ) {
                     passengers.push_back( passenger );
@@ -3465,7 +3495,7 @@ std::optional<vpart_reference> vpart_position::obstacle_at_part() const
         if( vp.removed || vp.is_broken() ) {
             continue;
         }
-        if( vp.info().has_flag( VPFLAG_BOARDABLE ) ) {
+        if( vp.info().has_flag( VPFLAG_BOARDABLE ) || veh.can_stand_on_part( idx ) ) {
             has_boardable = true;
         }
         if( !vp.info().has_flag( VPFLAG_CARGO_PASSABLE_BY_STORED ) ) {
@@ -3486,7 +3516,7 @@ std::optional<vpart_reference> vpart_position::obstacle_at_part() const
 
     if( veh.is_subtile() ) {
         // On a 0.125-tile vehicle, thin perimeter doors/boards/windows/shells alongside a
-        // boardable seat or aisle act as directional edge boundaries (checked in walk_move),
+        // seat, aisle or bare frame act as directional edge boundaries (checked in walk_move),
         // rather than making the interior cabin tile itself impassable.
         int fallback_obstacle = -1;
         for( const int idx : candidates ) {
@@ -3527,6 +3557,27 @@ std::optional<vpart_reference> vpart_position::obstacle_at_part() const
     }
 
     return part;
+}
+
+std::optional<vpart_reference> vpart_position::standing_part() const
+{
+    ::vehicle &veh = vehicle();
+    if( !veh.is_subtile() ) {
+        return part_with_feature( VPFLAG_BOARDABLE, true );
+    }
+    int frame = -1;
+    for( const int idx : veh.parts_at_world_tile( veh.part( part_index() ).precalc[0] ) ) {
+        if( !veh.can_stand_on_part( idx ) ) {
+            continue;
+        }
+        if( veh.part( idx ).info().has_flag( VPFLAG_BOARDABLE ) ) {
+            return vpart_reference( veh, idx );
+        }
+        if( frame < 0 ) {
+            frame = idx;
+        }
+    }
+    return frame >= 0 ? std::make_optional( vpart_reference( veh, frame ) ) : std::nullopt;
 }
 
 int vpart_position::get_movecost() const
@@ -3811,6 +3862,11 @@ std::optional<vpart_reference> optional_vpart_position::avail_part_with_feature(
 std::optional<vpart_reference> optional_vpart_position::obstacle_at_part() const
 {
     return has_value() ? value().obstacle_at_part() : std::nullopt;
+}
+
+std::optional<vpart_reference> optional_vpart_position::standing_part() const
+{
+    return has_value() ? value().standing_part() : std::nullopt;
 }
 
 std::optional<vpart_reference> optional_vpart_position::part_displayed() const
@@ -4559,6 +4615,13 @@ point vehicle::effective_sub_size( const point_rel_ms &mount, const vpart_info &
 
 point vehicle::effective_sub_size( const vehicle_part &vp ) const
 {
+    if( vp.info().has_flag( "SELECTABLE_ORIENTATION" ) ) {
+        point size = vp.info().sub_size;
+        if( std::abs( units::sin( vp.direction ) ) > 0.5 ) {
+            std::swap( size.x, size.y );
+        }
+        return size;
+    }
     return effective_sub_size( vp.mount, vp.info(), vp.variant, vp.mount_level );
 }
 
@@ -4692,9 +4755,11 @@ void vehicle::precalc_mounts( int idir, const units::angle &dir,
 std::vector<int> vehicle::boarded_parts() const
 {
     std::vector<int> res;
-    for( const vpart_reference &vp : get_avail_parts( VPFLAG_BOARDABLE ) ) {
-        if( vp.part().has_flag( vp_flag::passenger_flag ) ) {
-            res.push_back( static_cast<int>( vp.part_index() ) );
+    for( int idx = 0; idx < static_cast<int>( parts.size() ); ++idx ) {
+        const vehicle_part &vp = parts[idx];
+        if( !vp.removed && !vp.is_fake && vp.is_available() &&
+            vp.has_flag( vp_flag::passenger_flag ) ) {
+            res.push_back( idx );
         }
     }
     return res;
@@ -4704,12 +4769,10 @@ std::vector<rider_data> vehicle::get_riders() const
 {
     std::vector<rider_data> res;
     std::unordered_set<const Creature *> seen_riders;
-    for( const vpart_reference &vp : get_avail_parts( VPFLAG_BOARDABLE ) ) {
-        if( vp.part().has_flag( vp_flag::passenger_flag ) ) {
-            Character *psg = g->critter_by_id<Character>( vp.part().passenger_id );
-            if( psg != nullptr && seen_riders.insert( psg ).second ) {
-                res.push_back( { psg, static_cast<int>( vp.part_index() ) } );
-            }
+    for( const int idx : boarded_parts() ) {
+        Character *psg = get_passenger( idx );
+        if( psg != nullptr && seen_riders.insert( psg ).second ) {
+            res.push_back( { psg, idx } );
         }
     }
     creature_tracker &creatures = get_creature_tracker();
@@ -4738,6 +4801,10 @@ bool vehicle::is_passenger( Character &c ) const
 
 Character *vehicle::get_passenger( int you ) const
 {
+    if( you >= 0 && you < static_cast<int>( parts.size() ) &&
+        !parts[you].removed && parts[you].has_flag( vp_flag::passenger_flag ) ) {
+        return g->critter_by_id<Character>( parts[you].passenger_id );
+    }
     you = part_with_feature( you, VPFLAG_BOARDABLE, false );
     if( you >= 0 && parts[you].has_flag( vp_flag::passenger_flag ) ) {
         return g->critter_by_id<Character>( parts[you].passenger_id );
@@ -4912,7 +4979,7 @@ double vehicle::metric_length() const
             continue;
         }
         const double cx = static_cast<double>( vp.mount.x() ) * inv_scale;
-        const double hx = is_subtile() ? static_cast<double>( vp.info().sub_size.x ) / 16.0 : 0.5;
+        const double hx = is_subtile() ? static_cast<double>( effective_sub_size( vp ).x ) / 16.0 : 0.5;
         min_x = std::min( min_x, cx - hx );
         max_x = std::max( max_x, cx + hx );
     }
@@ -4932,7 +4999,7 @@ double vehicle::metric_width() const
             continue;
         }
         const double cy = static_cast<double>( vp.mount.y() ) * inv_scale;
-        const double hy = is_subtile() ? static_cast<double>( vp.info().sub_size.y ) / 16.0 : 0.5;
+        const double hy = is_subtile() ? static_cast<double>( effective_sub_size( vp ).y ) / 16.0 : 0.5;
         min_y = std::min( min_y, cy - hy );
         max_y = std::max( max_y, cy + hy );
     }
@@ -5182,12 +5249,12 @@ static bool subtile_boxes_touch_2x( const point_rel_ms &ma, const point &sa, con
     const int bx2 = 2 * mb.x() + sb.x;
     const int by1 = 2 * mb.y() - sb.y;
     const int by2 = 2 * mb.y() + sb.y;
-    const int ox = std::min( ax2, bx2 ) - std::max( ax1, bx1 );
-    const int oy = std::min( ay2, by2 ) - std::max( ay1, by1 );
+    const point overlap( std::min( ax2, bx2 ) - std::max( ax1, bx1 ),
+                         std::min( ay2, by2 ) - std::max( ay1, by1 ) );
     if( za != zb ) {
-        return ox > 0 && oy > 0;
+        return overlap.x > 0 && overlap.y > 0;
     }
-    return ( ox > 0 && oy >= -1 ) || ( oy > 0 && ox >= -1 );
+    return ( overlap.x > 0 && overlap.y >= -1 ) || ( overlap.y > 0 && overlap.x >= -1 );
 }
 
 bool vehicle::sub_footprints_touch( const vehicle_part &a, const vehicle_part &b ) const
@@ -5484,6 +5551,44 @@ bool vehicle::subtile_overlaps_vehicle( const vehicle &other, const tripoint_rel
     return false;
 }
 
+bool vehicle::can_stand_on_part( const int part_idx ) const
+{
+    if( part_idx < 0 || part_idx >= static_cast<int>( parts.size() ) ) {
+        return false;
+    }
+    const vehicle_part &vp = parts[part_idx];
+    if( vp.removed || vp.is_fake || !vp.is_available() ) {
+        return false;
+    }
+    const vpart_info &vpi = vp.info();
+    if( vpi.has_flag( VPFLAG_BOARDABLE ) ) {
+        return true;
+    }
+    if( !is_subtile() || vpi.location != vpart_location_structure ||
+        !vpi.has_flag( "MOUNTABLE" ) || vpi.has_flag( "PROTRUSION" ) ||
+        vpi.has_flag( VPFLAG_OBSTACLE ) ) {
+        return false;
+    }
+    for( const int idx : parts_at_relative( vp.mount_pos3(), true ) ) {
+        if( idx == part_idx ) {
+            continue;
+        }
+        const vehicle_part &other = parts[idx];
+        if( other.removed || other.is_fake || !other.is_available() ) {
+            continue;
+        }
+        const vpart_info &opi = other.info();
+        // Keep seats as the passenger anchor, and never stand inside a wall or hood.
+        if( opi.has_flag( VPFLAG_BOARDABLE ) ||
+            ( opi.has_flag( VPFLAG_OBSTACLE ) &&
+              !( opi.has_flag( VPFLAG_OPENABLE ) && other.open &&
+                 !opi.has_flag( "ENGINE_HOOD" ) ) ) ) {
+            return false;
+        }
+    }
+    return true;
+}
+
 int vehicle::find_passenger_part( const Character &who ) const
 {
     for( int i = 0; i < static_cast<int>( parts.size() ); ++i ) {
@@ -5494,14 +5599,20 @@ int vehicle::find_passenger_part( const Character &who ) const
         }
     }
     const tripoint_abs_ms who_pos = who.pos_abs();
+    int frame = -1;
     for( int i = 0; i < static_cast<int>( parts.size() ); ++i ) {
         const vehicle_part &vp = parts[i];
-        if( !vp.removed && !vp.is_fake && vp.is_available() &&
-            vp.info().has_flag( VPFLAG_BOARDABLE ) && abs_part_pos( vp ) == who_pos ) {
-            return i;
+        if( can_stand_on_part( i ) && abs_part_pos( vp ) == who_pos &&
+            ( !vp.has_flag( vp_flag::passenger_flag ) || vp.passenger_id == who.getID() ) ) {
+            if( vp.info().has_flag( VPFLAG_BOARDABLE ) ) {
+                return i;
+            }
+            if( frame < 0 ) {
+                frame = i;
+            }
         }
     }
-    return -1;
+    return frame;
 }
 
 static bool segment_hits_subtile_box( const double ax, const double ay,
@@ -5595,6 +5706,7 @@ std::vector<int> vehicle::cabin_windows_on_ray( const map &here, const Character
     }
     std::sort( hits.begin(), hits.end() );
     std::vector<int> result;
+    result.reserve( hits.size() );
     for( const auto &hit : hits ) {
         result.push_back( hit.second );
     }
@@ -5641,7 +5753,7 @@ int vehicle::find_interior_move_target( int from_part, const point_rel_ms &world
             continue;
         }
         const vpart_info &vpi = cand.info();
-        if( !vpi.has_flag( VPFLAG_BOARDABLE ) ) {
+        if( !can_stand_on_part( idx ) ) {
             continue;
         }
         const bool is_openable_door = is_openable_door_part( vpi );
@@ -5846,7 +5958,7 @@ int vehicle::find_entry_seat_and_door( const tripoint_bub_ms &from_outside, cons
             continue;
         }
         const vpart_info &vpi = cand.info();
-        if( !vpi.has_flag( VPFLAG_BOARDABLE ) ) {
+        if( !can_stand_on_part( idx ) ) {
             continue;
         }
         const bool is_openable_door = is_openable_door_part( vpi );
@@ -6292,10 +6404,25 @@ units::power vehicle::total_power_at_altitude( map &here, bool fueled, bool safe
     }
     pwr = std::max( 0_W, pwr );
 
-    if( count > 1 ) {
+    if( count > 1 && !uses_road_transmission() && !tags.count( "DRIVELINE_REQUIRED" ) ) {
         pwr = pwr * 4 / ( 4 + count - 1 );
     }
     return pwr;
+}
+
+units::power vehicle::wheel_power( map &here, bool fueled, bool safe ) const
+{
+    if( tags.count( "DRIVELINE_REQUIRED" ) && driven_wheels().empty() ) {
+        return 0_W;
+    }
+    const int gearbox_part = transmission_part();
+    if( uses_road_transmission() &&
+        ( ( gearbox_part < 0 && tags.count( "TRANSMISSION_REQUIRED" ) ) ||
+          ( gearbox_part >= 0 && !parts[gearbox_part].is_available() ) ) ) {
+        return 0_W;
+    }
+    const double gearbox = uses_road_transmission() ? transmission().efficiency : 1.0;
+    return total_power( here, fueled, safe ) * gearbox * driveline_efficiency();
 }
 
 bool vehicle::is_moving() const
@@ -6355,18 +6482,422 @@ bool vehicle::uses_road_transmission() const
     return false;
 }
 
+bool vehicle::has_gear_selector() const
+{
+    return std::any_of( parts.begin(), parts.end(), []( const vehicle_part & p ) {
+        return !p.removed && !p.is_fake && !p.has_flag( vp_flag::carried_flag ) &&
+               p.is_available() && p.info().has_flag( "GEAR_SELECTOR" );
+    } );
+}
+
+void vehicle::configure_driveline( map &here, const std::string &layout,
+                                   const std::string &orientation, const std::string &selector )
+{
+    if( wheelcache.empty() || engines.empty() || is_watercraft() || is_aircraft( here ) ) {
+        return;
+    }
+    int front = std::numeric_limits<int>::min();
+    std::map<int, point_rel_ms> axles;
+    for( const int p : wheelcache ) {
+        const vehicle_part &wheel = parts[p];
+        front = std::max( front, wheel.mount.x() );
+        axles.emplace( wheel.mount.x(), wheel.mount );
+    }
+    const point_rel_ms power_mount = parts[engines.front()].mount;
+    std::set<int> local_axles;
+    for( const int engine : engines ) {
+        int local_axle = axles.begin()->first;
+        for( const auto &axle : axles ) {
+            if( std::abs( axle.first - parts[engine].mount.x() ) <
+                std::abs( local_axle - parts[engine].mount.x() ) ) {
+                local_axle = axle.first;
+            }
+        }
+        local_axles.insert( local_axle );
+    }
+    for( const int p : engines ) {
+        if( !orientation.empty() && parts[p].info().has_flag( "SELECTABLE_ORIENTATION" ) ) {
+            parts[p].direction = orientation == "transverse" ? 90_degrees : 0_degrees;
+        }
+    }
+    bool remote = false;
+    for( const auto &axle : axles ) {
+        const bool selected = axles.size() == 1 || layout == "AWD" ||
+                              ( layout == "FWD" && axle.first == front ) ||
+                              ( layout == "RWD" && axle.first != front );
+        if( selected ) {
+            remote = remote || !local_axles.count( axle.first );
+            const int installed = install_part( here, tripoint_rel_ms( axle.second, 0 ),
+                                                vpart_axle_differential );
+            if( installed < 0 ) {
+                debugmsg( "Cannot install differential in prototype %s at %d,%d", name,
+                          axle.second.x(), axle.second.y() );
+            }
+        }
+    }
+    if( remote ) {
+        if( install_part( here, tripoint_rel_ms( power_mount, 0 ), vpart_drive_shaft ) < 0 ) {
+            debugmsg( "Cannot install propeller shaft in prototype %s", name );
+        }
+        const vehicle_part &power_unit = parts[engines.front()];
+        const bool transverse = power_unit.info().has_flag( "SELECTABLE_ORIENTATION" ) &&
+                                std::abs( units::sin( power_unit.direction ) ) > 0.5;
+        if( layout == "AWD" || transverse ) {
+            if( install_part( here, tripoint_rel_ms( power_mount, 0 ),
+                              vpart_transfer_case ) < 0 ) {
+                debugmsg( "Cannot install transfer case in prototype %s", name );
+            }
+        }
+    }
+    point_rel_ms control_mount;
+    bool found_controls = false;
+    for( const vehicle_part &p : parts ) {
+        if( !p.removed && p.info().has_flag( "CONTROLS" ) ) {
+            control_mount = p.mount;
+            found_controls = true;
+            break;
+        }
+    }
+    if( found_controls && !has_gear_selector() ) {
+        if( install_part( here, tripoint_rel_ms( control_mount, 0 ),
+                          vpart_id( selector == "column" ? "gear_shifter_column" : "gear_shifter" ) ) < 0 ) {
+            debugmsg( "Cannot install gear selector in prototype %s", name );
+        }
+    }
+    refresh();
+}
+
+void vehicle::configure_exhaust( map &here )
+{
+    if( wheelcache.empty() || is_aircraft( here ) || is_watercraft() || has_part( "EXHAUST_PIPE" ) ) {
+        return;
+    }
+    std::vector<int> sources;
+    for( const int engine : engines ) {
+        if( parts[engine].mount_level == 0 && is_engine_type_combustion( parts[engine] ) &&
+            !parts[engine].is_fake && !parts[engine].has_flag( vp_flag::carried_flag ) ) {
+            sources.push_back( engine );
+        }
+    }
+    if( sources.empty() ) {
+        return;
+    }
+    std::vector<int> frames;
+    for( int i = 0; i < part_count(); ++i ) {
+        const vehicle_part &vp = parts[i];
+        if( !vp.removed && !vp.is_fake && vp.mount_level == 0 &&
+            !vp.has_flag( vp_flag::carried_flag ) && !vp.info().has_flag( "PROTRUSION" ) &&
+            vp.info().location == vpart_location_structure ) {
+            frames.push_back( i );
+        }
+    }
+    if( frames.empty() ) {
+        return;
+    }
+    const bool motorcycle = wheelcache.size() == 2 &&
+                            parts[wheelcache.front()].mount.y() == parts[wheelcache.back()].mount.y();
+    std::vector<int> outlets;
+    for( const int muffler : mufflers ) {
+        if( parts[muffler].mount_level == 0 && !parts[muffler].is_fake ) {
+            outlets.push_back( muffler );
+        }
+    }
+    if( outlets.empty() ) {
+        const int engine_y = parts[sources.front()].mount.y();
+        const int rear = *std::min_element( frames.begin(), frames.end(), [&]( int a, int b ) {
+            const point_rel_ms &pa = parts[a].mount;
+            const point_rel_ms &pb = parts[b].mount;
+            return pa.x() != pb.x() ? pa.x() < pb.x() :
+                   std::abs( pa.y() - engine_y ) < std::abs( pb.y() - engine_y );
+        } );
+        const int installed = install_part( here, parts[rear].mount_pos3(),
+                                            vpart_id( motorcycle ? "muffler_motorcycle" : "muffler" ) );
+        if( installed < 0 ) {
+            debugmsg( "Cannot install exhaust outlet in prototype %s", name );
+            return;
+        }
+        outlets.push_back( installed );
+    }
+    std::vector<std::vector<int>> neighbors( frames.size() );
+    for( size_t a = 0; a < frames.size(); ++a ) {
+        for( size_t b = a + 1; b < frames.size(); ++b ) {
+            const point_rel_ms delta = parts[frames[a]].mount - parts[frames[b]].mount;
+            if( sub_footprints_touch( parts[frames[a]], parts[frames[b]] ) &&
+                std::abs( delta.x() ) + std::abs( delta.y() ) <= ( is_subtile() ? 6 : 1 ) ) {
+                neighbors[a].push_back( static_cast<int>( b ) );
+                neighbors[b].push_back( static_cast<int>( a ) );
+            }
+        }
+    }
+    std::set<int> route;
+    std::map<int, int> onward;
+    bool short_sections = motorcycle;
+    for( const int engine : sources ) {
+        int start = -1;
+        for( size_t i = 0; i < frames.size(); ++i ) {
+            if( parts[frames[i]].mount == parts[engine].mount ) {
+                start = static_cast<int>( i );
+                break;
+            }
+        }
+        if( start < 0 ) {
+            continue;
+        }
+        std::vector<int> parent( frames.size(), -1 );
+        std::queue<int> pending;
+        parent[start] = start;
+        pending.push( start );
+        while( !pending.empty() ) {
+            const int current = pending.front();
+            pending.pop();
+            for( const int next : neighbors[current] ) {
+                if( parent[next] < 0 ) {
+                    parent[next] = current;
+                    pending.push( next );
+                }
+            }
+        }
+        for( const int outlet : outlets ) {
+            for( size_t i = 0; i < frames.size(); ++i ) {
+                if( parts[frames[i]].mount != parts[outlet].mount || parent[i] < 0 ) {
+                    continue;
+                }
+                int current = static_cast<int>( i );
+                route.insert( current );
+                while( current != start ) {
+                    const int previous = parent[current];
+                    const point_rel_ms delta = parts[frames[current]].mount - parts[frames[previous]].mount;
+                    short_sections = short_sections &&
+                                     std::abs( delta.x() ) + std::abs( delta.y() ) <= 4;
+                    onward.emplace( previous, current );
+                    route.insert( previous );
+                    current = previous;
+                }
+                break;
+            }
+        }
+    }
+    const vpart_id pipe( short_sections ? "exhaust_pipe_short" : "exhaust_pipe" );
+    for( const int node : route ) {
+        const int frame = frames[node];
+        const int installed = install_part( here, parts[frame].mount_pos3(), pipe );
+        if( installed < 0 ) {
+            debugmsg( "Cannot install exhaust pipe in prototype %s at %d,%d", name,
+                      parts[frame].mount.x(), parts[frame].mount.y() );
+            continue;
+        }
+        const auto next = onward.find( node );
+        if( next != onward.end() &&
+            parts[frames[next->second]].mount.y() != parts[frame].mount.y() ) {
+            parts[installed].direction = 90_degrees;
+        }
+    }
+}
+
+std::vector<int> vehicle::driven_wheels() const
+{
+    std::vector<int> healthy;
+    std::set<int> axles;
+    for( const int p : wheelcache ) {
+        const vehicle_part &wheel = parts[p];
+        if( wheel.removed || wheel.is_fake || wheel.has_flag( vp_flag::carried_flag ) ) {
+            continue;
+        }
+        axles.insert( wheel.mount.x() );
+        if( wheel.is_available() ) {
+            healthy.push_back( p );
+        }
+    }
+    if( !tags.count( "DRIVELINE_REQUIRED" ) || axles.empty() ) {
+        return healthy;
+    }
+    const vehicle_part *engine = nullptr;
+    for( const int p : engines ) {
+        const vehicle_part &candidate = parts[p];
+        if( !candidate.has_flag( vp_flag::carried_flag ) && candidate.is_available() &&
+            ( !engine || candidate.info().power > engine->info().power ) ) {
+            engine = &candidate;
+        }
+    }
+    if( !engine ) {
+        return {};
+    }
+    std::set<int> local_axles;
+    for( const int p : engines ) {
+        const vehicle_part &source = parts[p];
+        if( source.has_flag( vp_flag::carried_flag ) || !source.is_available() ||
+            ( engine_on && !is_engine_on( source ) ) ) {
+            continue;
+        }
+        int local_axle = *axles.begin();
+        for( const int axle : axles ) {
+            if( std::abs( axle - source.mount.x() ) < std::abs( local_axle - source.mount.x() ) ) {
+                local_axle = axle;
+            }
+        }
+        local_axles.insert( local_axle );
+    }
+    std::set<int> differentials;
+    std::set<int> live_differentials;
+    bool shaft = false;
+    bool transfer = false;
+    bool transfer_present = false;
+    for( const vehicle_part &p : parts ) {
+        if( p.removed || p.is_fake || p.has_flag( vp_flag::carried_flag ) || p.mount_level != 0 ) {
+            continue;
+        }
+        if( p.info().has_flag( "DRIVE_DIFFERENTIAL" ) && axles.count( p.mount.x() ) ) {
+            differentials.insert( p.mount.x() );
+            if( p.is_available() ) {
+                live_differentials.insert( p.mount.x() );
+            }
+        }
+        shaft = shaft || ( p.is_available() && p.info().has_flag( "DRIVE_SHAFT" ) );
+        if( p.info().has_flag( "TRANSFER_CASE" ) ) {
+            transfer_present = true;
+            transfer = transfer || p.is_available();
+        }
+    }
+    const bool transverse = engine->info().has_flag( "SELECTABLE_ORIENTATION" ) &&
+                            std::abs( units::sin( engine->direction ) ) > 0.5;
+    const bool remote_drive = shaft &&
+                              ( ( differentials.size() <= 1 && !transverse && !transfer_present ) || transfer );
+    std::vector<int> result;
+    for( const int p : healthy ) {
+        const int axle = parts[p].mount.x();
+        if( live_differentials.count( axle ) && ( local_axles.count( axle ) || remote_drive ) ) {
+            result.push_back( p );
+        }
+    }
+    return result;
+}
+
+std::string vehicle::drive_layout() const
+{
+    const std::vector<int> driven = driven_wheels();
+    if( driven.empty() ) {
+        return "disconnected";
+    }
+    int front = std::numeric_limits<int>::min();
+    int rear = std::numeric_limits<int>::max();
+    for( const int p : wheelcache ) {
+        front = std::max( front, parts[p].mount.x() );
+        rear = std::min( rear, parts[p].mount.x() );
+    }
+    const double middle = ( static_cast<double>( front ) + rear ) / 2;
+    bool front_drive = false;
+    bool rear_drive = false;
+    for( const int p : driven ) {
+        front_drive = front_drive || parts[p].mount.x() > middle;
+        rear_drive = rear_drive || parts[p].mount.x() <= middle;
+    }
+    return front_drive && rear_drive ? "AWD" : front_drive ? "FWD" : "RWD";
+}
+
+double vehicle::driveline_efficiency() const
+{
+    if( !tags.count( "DRIVELINE_REQUIRED" ) ) {
+        return 1.0;
+    }
+    bool shaft = false;
+    bool transfer = false;
+    for( const vehicle_part &p : parts ) {
+        if( p.removed || p.is_fake || p.has_flag( vp_flag::carried_flag ) ||
+            p.mount_level != 0 || !p.is_available() ) {
+            continue;
+        }
+        shaft = shaft || p.info().has_flag( "DRIVE_SHAFT" );
+        transfer = transfer || p.info().has_flag( "TRANSFER_CASE" );
+    }
+    return 0.97 * ( shaft ? 0.98 : 1.0 ) * ( transfer ? 0.97 : 1.0 );
+}
+
+double vehicle::driven_axle_load( map &here, double acceleration ) const
+{
+    if( !tags.count( "DRIVELINE_REQUIRED" ) || wheelcache.empty() ) {
+        return 1.0;
+    }
+    int front = std::numeric_limits<int>::min();
+    int rear = std::numeric_limits<int>::max();
+    for( const int p : wheelcache ) {
+        front = std::max( front, parts[p].mount.x() );
+        rear = std::min( rear, parts[p].mount.x() );
+    }
+    if( front == rear ) {
+        return driven_wheels().empty() ? 0.0 : 1.0;
+    }
+    const double span = static_cast<double>( front ) - rear;
+    const double wheelbase = span / ( is_subtile() ? 8.0 : 1.0 );
+    const double static_front = std::clamp( ( local_center_of_mass( here ).x() - rear ) / span,
+                                            0.05, 0.95 );
+    const double direction = velocity < 0 || ( velocity == 0 && cruise_velocity < 0 ) ? -1 : 1;
+    // A representative road-car centre-of-gravity height; axle loads sum to total weight.
+    const double transfer = direction * acceleration * 0.55 / ( 9.81 * wheelbase );
+    const double front_load = std::clamp( static_front - transfer, 0.05, 0.95 );
+    const double middle = ( static_cast<double>( front ) + rear ) / 2;
+    int front_wheels = 0;
+    int rear_wheels = 0;
+    int driven_front = 0;
+    int driven_rear = 0;
+    for( const int p : wheelcache ) {
+        parts[p].mount.x() > middle ? ++front_wheels : ++rear_wheels;
+    }
+    for( const int p : driven_wheels() ) {
+        parts[p].mount.x() > middle ? ++driven_front : ++driven_rear;
+    }
+    return front_load * driven_front / std::max( 1, front_wheels ) +
+           ( 1 - front_load ) * driven_rear / std::max( 1, rear_wheels );
+}
+
 double vehicle::driven_wheel_radius() const
 {
     double radius = 0;
     int count = 0;
-    for( int p : wheelcache ) {
+    const std::vector<int> driven = driven_wheels();
+    for( int p : driven.empty() ? wheelcache : driven ) {
         const vehicle_part &wheel = parts[p];
         if( wheel.is_available() && wheel.get_base().type->wheel ) {
-            radius += wheel.get_base().type->wheel->diameter * 0.0254 / 2.0;
+            const auto &data = wheel.info().wheel_info;
+            radius += data && data->tire ? data->tire->diameter_m() / 2.0 :
+                      wheel.get_base().type->wheel->diameter * 0.0254 / 2.0;
             ++count;
         }
     }
     return count > 0 ? std::max( 0.1, radius / count ) : 0.3;
+}
+
+double vehicle::tire_grip( map &here, bool driven_only ) const
+{
+    const std::vector<int> wheels = driven_only ? driven_wheels() : wheelcache;
+    double grip = 0;
+    int count = 0;
+    for( const int index : wheels ) {
+        const vehicle_part &wheel = parts[index];
+        if( !wheel.is_available() || wheel.is_fake || wheel.has_flag( vp_flag::carried_flag ) ) {
+            continue;
+        }
+        const tripoint_bub_ms position = bub_part_pos( here, wheel );
+        const bool ice = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_THICK_ICE, position ) ||
+                         here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_THIN_ICE, position );
+        double coefficient = ice ? 0.85 * 0.25 : 0.85;
+        if( wheel.info().wheel_info && wheel.info().wheel_info->tire ) {
+            const vpslot_tire &tire = *wheel.info().wheel_info->tire;
+            if( ice ) {
+                coefficient = tire.ice_grip;
+            } else if( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_DIGGABLE, position ) ||
+                       !here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FLAT, position ) ) {
+                coefficient = tire.offroad_grip;
+            } else if( here.is_outside( position ) && get_weather().weather_id->rains &&
+                       get_weather().weather_id->precip != precip_class::none ) {
+                coefficient = tire.wet_grip;
+            } else {
+                coefficient = tire.dry_grip;
+            }
+        }
+        grip += coefficient;
+        ++count;
+    }
+    return count > 0 ? grip / count : 0.0;
 }
 
 int vehicle::engine_redline( const vehicle_part &vp ) const
@@ -6399,7 +6930,7 @@ double vehicle::engine_rpm( const vehicle_part &vp, double speed_mps, int gear )
     if( velocity < 0 ) {
         ratio = box.reverse_ratio;
     } else if( box.type == "CVT" ) {
-        const double target = engine.idle_rpm + ( engine_redline( vp ) * 0.9 - engine.idle_rpm ) *
+        const double target = engine.idle_rpm + ( engine.rated_rpm - engine.idle_rpm ) *
                               std::clamp( engine_load, 0.15, 1.0 );
         ratio = std::clamp( target / std::max( 1.0, wheel_rpm * box.final_drive ),
                             box.cvt_min_ratio, box.cvt_max_ratio );
@@ -6411,14 +6942,23 @@ double vehicle::engine_rpm( const vehicle_part &vp, double speed_mps, int gear )
     return std::max( launch_rpm, wheel_rpm * ratio * box.final_drive );
 }
 
-double vehicle::wheel_drive_force( map &here, double speed_mps, bool fueled ) const
+double vehicle::wheel_drive_force( map &here, double speed_mps, bool fueled, int gear,
+                                   bool safe ) const
 {
-    const double available_power = units::to_watt( total_power( here, fueled ) );
+    if( tags.count( "DRIVELINE_REQUIRED" ) && driven_wheels().empty() ) {
+        return 0;
+    }
+    const double available_power = units::to_watt( total_power( here, fueled, safe ) );
+    const bool explicit_gear = gear >= 0;
+    const bool reverse = !explicit_gear && velocity < 0;
+    gear = explicit_gear ? gear : transmission_gear;
+    const double radius = driven_wheel_radius();
     if( !uses_road_transmission() ) {
-        return std::max( 0.0, available_power ) / std::max( 2.5, speed_mps );
+        return std::max( 0.0, available_power ) * driveline_efficiency() /
+               std::max( 2.5, speed_mps );
     }
     const int index = transmission_part();
-    if( transmission_gear == 0 || ( index >= 0 && !parts[index].is_available() ) ||
+    if( gear == 0 || ( index >= 0 && !parts[index].is_available() ) ||
         ( index < 0 && tags.count( "TRANSMISSION_REQUIRED" ) ) ) {
         return 0;
     }
@@ -6438,8 +6978,20 @@ double vehicle::wheel_drive_force( map &here, double speed_mps, bool fueled ) co
         }
         const vpslot_engine &engine = *vp.info().engine_info;
         const double redline = engine_redline( vp );
-        const double coupled_rpm = engine_rpm( vp, speed_mps );
-        if( coupled_rpm >= redline ) {
+        double ratio = reverse ? box.reverse_ratio :
+                       box.ratios[std::clamp( gear, 1, static_cast<int>( box.ratios.size() ) ) - 1];
+        const double wheel_rpm = speed_mps * 60.0 / ( 2.0 * M_PI * radius );
+        const double continuous = engine.continuous_rpm > 0 ? engine.continuous_rpm : redline * 0.9;
+        if( !reverse && box.type == "CVT" ) {
+            const double target = safe ? continuous : explicit_gear ? engine.rated_rpm :
+                                  engine.idle_rpm + ( engine.rated_rpm - engine.idle_rpm ) *
+                                  std::clamp( engine_load, 0.15, 1.0 );
+            ratio = std::clamp( target / std::max( 1.0, wheel_rpm * box.final_drive ),
+                                box.cvt_min_ratio, box.cvt_max_ratio );
+        }
+        const double coupled_rpm = std::max( static_cast<double>( engine.idle_rpm ),
+                                             wheel_rpm * ratio * box.final_drive );
+        if( coupled_rpm >= ( safe ? continuous : redline ) ) {
             continue; // The ignition/fuel limiter cuts drive, rather than destroying the engine.
         }
         const double peak_at = engine.peak_torque_rpm > 0 ? engine.peak_torque_rpm :
@@ -6462,21 +7014,13 @@ double vehicle::wheel_drive_force( map &here, double speed_mps, bool fueled ) co
             torque = rated_torque * ( 1.0 - 0.12 * ( rpm - engine.rated_rpm ) /
                                       std::max( 1.0, redline - engine.rated_rpm ) );
         }
-        double ratio = box.ratios[std::clamp( transmission_gear, 1,
-                                              static_cast<int>( box.ratios.size() ) ) - 1];
-        if( velocity < 0 ) {
-            ratio = box.reverse_ratio;
-        } else if( box.type == "CVT" ) {
-            const double wheel_rpm = speed_mps * 60.0 / ( 2.0 * M_PI * driven_wheel_radius() );
-            ratio = std::clamp( rpm / std::max( 1.0, wheel_rpm * box.final_drive ),
-                                box.cvt_min_ratio, box.cvt_max_ratio );
-        }
-        const double wheel_force = torque * ratio * box.final_drive / driven_wheel_radius();
+        const double wheel_force = torque * ratio * box.final_drive / radius;
         force += std::min( wheel_force, power / std::max( 0.5, speed_mps ) );
     }
     const double condition = rated_power > 0 ? std::clamp( available_power / rated_power, 0.0,
                              1.0 ) : 0;
-    return force * condition * box.efficiency * ( 1.0 - transmission_shift_loss );
+    return force * condition * box.efficiency * driveline_efficiency() *
+           ( explicit_gear ? 1.0 : 1.0 - transmission_shift_loss );
 }
 
 double vehicle::transmission_speed_limit( bool safe ) const
@@ -6501,7 +7045,22 @@ double vehicle::transmission_speed_limit( bool safe ) const
     return limit;
 }
 
-void vehicle::update_transmission( bool accelerating )
+bool vehicle::is_manual_transmission() const
+{
+    return transmission().type == "MT" ||
+           ( transmission().type == "AMT" && tags.count( "AMT_MANUAL" ) );
+}
+
+void vehicle::set_transmission_manual_mode( bool manual )
+{
+    if( manual && transmission().type == "AMT" ) {
+        tags.insert( "AMT_MANUAL" );
+    } else {
+        tags.erase( "AMT_MANUAL" );
+    }
+}
+
+void vehicle::update_transmission( map &here, bool accelerating )
 {
     engine_load = accelerating ? std::clamp( std::abs( cruise_velocity - velocity ) / 1200.0,
                   0.15, 1.0 ) : 0.0;
@@ -6511,8 +7070,19 @@ void vehicle::update_transmission( bool accelerating )
         return;
     }
     const vpslot_transmission &box = transmission();
+    if( accelerating ) {
+        const double speed = std::abs( vmiph_to_mps( velocity ) );
+        const double available = units::to_watt( wheel_power( here ) );
+        if( available > 0 ) {
+            engine_load = std::clamp( engine_load +
+                                      propulsion_power_w( here, speed, false, false ) / available, 0.0, 1.0 );
+        }
+    }
     transmission_gear = std::clamp( transmission_gear, 0, static_cast<int>( box.ratios.size() ) );
-    if( box.type == "MT" && !is_autodriving ) {
+    if( !has_gear_selector() ) {
+        return;
+    }
+    if( is_manual_transmission() && !is_autodriving ) {
         return;
     }
     if( box.type == "CVT" ) {
@@ -6523,6 +7093,22 @@ void vehicle::update_transmission( bool accelerating )
         return;
     }
     int selected = std::max( 1, transmission_gear );
+    const double speed = std::abs( vmiph_to_mps( velocity ) );
+    const double resistance = coeff_air_drag() * speed * speed +
+                              coeff_rolling_drag( here ) * ( speed + vehicles::rolling_constant_to_variable );
+    const double current_force = wheel_drive_force( here, speed, true, selected );
+    const bool power_shift = accelerating && velocity >= 0 &&
+                             ( engine_load > 0.65 || current_force < resistance * 1.10 );
+    if( power_shift ) {
+        double best_force = current_force;
+        for( int candidate = 1; candidate <= static_cast<int>( box.ratios.size() ); ++candidate ) {
+            const double force = wheel_drive_force( here, speed, true, candidate );
+            if( force > best_force * 1.03 ) {
+                best_force = force;
+                selected = candidate;
+            }
+        }
+    }
     for( int p : engines ) {
         const vehicle_part &vp = parts[p];
         if( !is_engine_on( vp ) || !is_engine_type_combustion( vp ) ) {
@@ -6530,8 +7116,9 @@ void vehicle::update_transmission( bool accelerating )
         }
         const double speed = std::abs( vmiph_to_mps( velocity ) );
         const double redline = engine_redline( vp );
-        const double up = redline * ( accelerating && engine_load > 0.65 ? 0.94 : 0.45 );
-        const double down = redline * ( accelerating && engine_load > 0.65 ? 0.5 : 0.22 );
+        // Power-limited gears can produce equal force; still shift before the rev limiter.
+        const double up = redline * ( power_shift ? 0.94 : 0.45 );
+        const double down = redline * ( power_shift ? 0.5 : 0.22 );
         while( selected < static_cast<int>( box.ratios.size() ) &&
                engine_rpm( vp, speed, selected ) > up ) {
             ++selected;
@@ -6551,8 +7138,13 @@ void vehicle::update_transmission( bool accelerating )
 
 bool vehicle::shift_transmission( Character &driver, int direction )
 {
-    if( !uses_road_transmission() || transmission().type != "MT" ||
+    if( !uses_road_transmission() || !is_manual_transmission() ||
         ( direction != -1 && direction != 1 ) ) {
+        return false;
+    }
+    if( !has_gear_selector() ) {
+        driver.add_msg_if_player( m_warning,
+                                  _( "There is no working gear selector.  Install a floor or column shifter before changing gear." ) );
         return false;
     }
     const int next = std::clamp( transmission_gear + direction, 0,
@@ -6608,14 +7200,20 @@ int vehicle::ground_acceleration( map &here, const bool fueled, int at_vel_in_vm
     if( !( engine_on || skidding ) ) {
         return 0;
     }
-    if( uses_road_transmission() ) {
+    if( uses_road_transmission() || tags.count( "DRIVELINE_REQUIRED" ) ) {
         const double speed = std::abs( vmiph_to_mps( at_vel_in_vmi >= 0 ? at_vel_in_vmi : velocity ) );
         const double own_mass = std::max( 1.0, static_cast<double>( to_kilogram( total_mass( here ) ) ) );
         double mass = own_mass;
         if( is_towing() && tow_data.get_towed() ) {
             mass += to_kilogram( tow_data.get_towed()->total_mass( here ) );
         }
-        const double force = std::min( wheel_drive_force( here, speed, fueled ), own_mass * 9.81 * 0.85 );
+        const double drive = wheel_drive_force( here, speed, fueled );
+        const double tire_friction = tire_grip( here );
+        double force = std::min( drive, own_mass * 9.81 * tire_friction );
+        for( int iteration = 0; iteration < 6; ++iteration ) {
+            const double grip = own_mass * 9.81 * tire_friction * driven_axle_load( here, force / mass );
+            force = ( force + std::min( drive, grip ) ) / 2;
+        }
         return mps_to_vmiph( force / mass );
     }
     int target_vmiph = std::max( { at_vel_in_vmi, 1000, max_velocity( here, fueled ) / 4 } );
@@ -6746,23 +7344,41 @@ int vehicle::current_acceleration( map &here, const bool fueled ) const
 // c_air_drag * v^3 + c_rolling_drag * v^2 + c_rolling_drag * 33.3 * v - engine power = 0
 // solve for v with the simplified cubic equation solver
 // got it? quiz on Wednesday.
+double vehicle::road_speed_limit( map &here, bool fueled, bool safe ) const
+{
+    const double power = units::to_watt( wheel_power( here, fueled, safe ) );
+    if( power <= 0 ) {
+        return 0;
+    }
+    const double air = coeff_air_drag();
+    const double rolling = coeff_rolling_drag( here );
+    double upper = simple_cubic_solution( air, rolling,
+                                          rolling * vehicles::rolling_constant_to_variable, -power );
+    if( !uses_road_transmission() ) {
+        return std::max( 0.0, upper );
+    }
+    upper = std::min( upper, transmission_speed_limit( safe ) );
+    double lower = 0;
+    for( int iteration = 0; iteration < 28; ++iteration ) {
+        const double speed = ( lower + upper ) / 2.0;
+        const double resistance = air * speed * speed +
+                                  rolling * ( speed + vehicles::rolling_constant_to_variable );
+        double force = 0;
+        for( int gear = 1; gear <= static_cast<int>( transmission().ratios.size() ); ++gear ) {
+            force = std::max( force, wheel_drive_force( here, speed, fueled, gear, safe ) );
+        }
+        if( force >= resistance ) {
+            lower = speed;
+        } else {
+            upper = speed;
+        }
+    }
+    return lower;
+}
+
 int vehicle::max_ground_velocity( map &here, const bool fueled ) const
 {
-    int total_engine_w = units::to_watt( total_power( here, fueled ) );
-    if( uses_road_transmission() ) {
-        total_engine_w *= transmission().efficiency;
-    }
-    double c_rolling_drag = coeff_rolling_drag( here );
-    double max_in_mps = simple_cubic_solution( coeff_air_drag(), c_rolling_drag,
-                        c_rolling_drag * vehicles::rolling_constant_to_variable,
-                        -total_engine_w );
-    add_msg_debug( debugmode::DF_VEHICLE,
-                   "%s: power %d, c_air %3.2f, c_rolling %3.2f, max_in_mps %3.2f",
-                   name, total_engine_w, coeff_air_drag(), c_rolling_drag, max_in_mps );
-    if( uses_road_transmission() ) {
-        max_in_mps = std::min( max_in_mps, transmission_speed_limit() );
-    }
-    return mps_to_vmiph( max_in_mps );
+    return mps_to_vmiph( road_speed_limit( here, fueled, false ) );
 }
 
 // the same physics as ground velocity, but there's no rolling resistance so the math is easy
@@ -6832,15 +7448,7 @@ int vehicle::max_reverse_velocity( map &here, const bool fueled ) const
 // the same physics as max_ground_velocity, but with a smaller engine power
 int vehicle::safe_ground_velocity( map &here, const bool fueled ) const
 {
-    int effective_engine_w = units::to_watt( total_power( here, fueled, true ) );
-    if( uses_road_transmission() ) {
-        effective_engine_w *= transmission().efficiency;
-    }
-    double c_rolling_drag = coeff_rolling_drag( here );
-    double safe_in_mps = simple_cubic_solution( coeff_air_drag(), c_rolling_drag,
-                         c_rolling_drag * vehicles::rolling_constant_to_variable,
-                         -effective_engine_w );
-    return mps_to_vmiph( std::min( safe_in_mps, transmission_speed_limit( true ) ) );
+    return mps_to_vmiph( road_speed_limit( here, fueled, true ) );
 }
 
 int vehicle::safe_rotor_velocity( map &here, const bool fueled ) const
@@ -6923,12 +7531,7 @@ void vehicle::noise_and_smoke( map &here, int load, time_duration time )
     };
     const std::string heli_noise = translate_marker( "WUMPWUMPWUMP!" );
     double noise = 0.0;
-    double mufflesmoke = 0.0;
-    double muffle;
-    int exhaust_part;
-    std::tie( exhaust_part, muffle ) = get_exhaust_part();
-
-    bool bad_filter = false;
+    std::map<int, std::pair<double, bool>> exhaust_smoke;
     bool combustion = false;
 
     this->vehicle_noise = 0; // reset noise, in case all combustion engines are dead
@@ -6947,6 +7550,7 @@ void vehicle::noise_and_smoke( map &here, int load, time_duration time )
 
             if( is_engine_type_combustion( vp ) ) {
                 combustion = true;
+                const auto [exhaust_part, muffle] = get_exhaust_part( p );
                 double health = vp.health_percent();
                 if( vp.has_fault_flag( "ENG_BACKFIRE" ) ) {
                     health = 0.0;
@@ -6956,15 +7560,22 @@ void vehicle::noise_and_smoke( map &here, int load, time_duration time )
                 }
                 double j = cur_stress * to_turns<int>( time ) * muffle * 1000;
 
-                if( vp.has_fault_flag( "EXTRA_EXHAUST" ) ) {
-                    bad_filter = true;
+                const bool bad_filter = vp.has_fault_flag( "EXTRA_EXHAUST" );
+                if( bad_filter ) {
                     j *= j;
                 }
 
-                if( ( exhaust_part == -1 ) && engine_on ) {
-                    spew_field( here, j, p, fd_smoke, bad_filter ? fd_smoke->get_max_intensity() : 1 );
-                } else {
-                    mufflesmoke += j;
+                auto &emission = exhaust_smoke[exhaust_part < 0 ? p : exhaust_part];
+                emission.first += j;
+                emission.second = emission.second || bad_filter;
+                if( tags.count( "EXHAUST_REQUIRED" ) &&
+                    ( exhaust_part < 0 || !parts[exhaust_part].info().has_flag( "MUFFLER" ) ) &&
+                    calendar::once_every( 30_seconds ) ) {
+                    if( Character *driver = vehicle_operator( *this, here ) ) {
+                        driver->add_msg_if_player( m_warning,
+                                                   _( "The %s's exhaust is leaking near the engine or under the body.  "
+                                                      "Repair its exhaust pipes and muffler." ), name );
+                    }
                 }
                 part_noise = ( part_noise + max_stress * 3 + 5 ) * muffle;
             }
@@ -6976,9 +7587,9 @@ void vehicle::noise_and_smoke( map &here, int load, time_duration time )
     }
     /// TODO: handle other engine types: muscle / animal / wind / coal / ...
 
-    if( exhaust_part != -1 && engine_on ) {
-        spew_field( here, mufflesmoke, exhaust_part, fd_smoke,
-                    bad_filter ? fd_smoke->get_max_intensity() : 1 );
+    for( const auto &emission : exhaust_smoke ) {
+        spew_field( here, emission.second.first, emission.first, fd_smoke,
+                    emission.second.second ? fd_smoke->get_max_intensity() : 1 );
     }
     if( is_rotorcraft( here ) ) {
         noise *= 2;
@@ -7352,7 +7963,16 @@ double vehicle::coeff_rolling_drag( map &here ) const
     } else {
         // should really sum each wheel's c_rolling_resistance * its share of vehicle mass
         for( int wheel : wheelcache ) {
-            wheel_factor += parts[wheel].rolling_resistance();
+            const vehicle_part &part = parts[wheel];
+            const auto &data = part.info().wheel_info;
+            if( data && data->tire ) {
+                const double reference = sae_ratio * ( vehicles::rolling_constant_to_variable + 22.22 );
+                const double base = data->rolling_resistance;
+                const double faults = base > 0 ? part.rolling_resistance() / base : 1.0;
+                wheel_factor += faults * data->tire->rolling_coefficient / reference;
+            } else {
+                wheel_factor += part.rolling_resistance();
+            }
         }
         // mildly increasing rolling resistance for vehicles with more than 4 wheels and mildly
         // decrease it for vehicles with less
@@ -8125,13 +8745,25 @@ float vehicle::steering_effectiveness( map &here ) const
         total_steering_capacity += ( 1.0f / steering.size() ) * part_steer_capacity;
     }
 
+    if( !wheelcache.empty() && !is_flying && !is_watercraft() ) {
+        total_steering_capacity = std::clamp( total_steering_capacity *
+                                              static_cast<float>( tire_grip( here, false ) / 0.85 ), 0.0f, 1.0f );
+    }
+    if( tags.count( "DRIVELINE_REQUIRED" ) && engine_on && engine_load > 0.5 &&
+        drive_layout() == "FWD" ) {
+        // Front tyres share their friction budget between driving and steering.
+        total_steering_capacity *= 1.0 - 0.2 * engine_load *
+                                   ( 1.0 - driven_axle_load( here, 2.0 ) );
+    }
     return total_steering_capacity;
 }
 
 float vehicle::handling_difficulty( map &here ) const
 {
     const float steer = std::max( 0.0f, steering_effectiveness( here ) );
-    const float ktraction = k_traction( here, here.vehicle_wheel_traction( *this ) );
+    const float tire_traction = wheelcache.empty() || is_flying || is_watercraft() ? 1.0f :
+                                std::min( 1.0f, static_cast<float>( tire_grip( here, false ) / 0.85 ) );
+    const float ktraction = k_traction( here, here.vehicle_wheel_traction( *this ) ) * tire_traction;
     const float aligned = std::max( 0.0f, 1.0f - ( face_vec() - dir_vec() ).magnitude() );
 
     // TestVehicle: perfect steering, moving on road at 100 mph (25 tiles per turn) = 0.0
@@ -8139,7 +8771,11 @@ float vehicle::handling_difficulty( map &here ) const
     // TestVehicle but with bad steering (0.5 steer) = 5
     // TestVehicle but on fungal bed (0.5 friction) and bad steering = 10
     // TestVehicle but turned 90 degrees during this turn (0 align) = 10
-    const float diff_mod = ( 1.0f - steer ) + ( 1.0f - ktraction ) + ( 1.0f - aligned );
+    const float rear_slip = tags.count( "DRIVELINE_REQUIRED" ) && engine_on &&
+                            drive_layout() == "RWD" ?
+                            std::max( 0.0, engine_load - 0.5 ) * ( 1.0f - aligned ) *
+                            ( 1.0f - ktraction ) : 0.0;
+    const float diff_mod = ( 1.0f - steer ) + ( 1.0f - ktraction ) + ( 1.0f - aligned ) + rear_slip;
     return enchantment_cache.modify_value( enchant_vals::mod::TURNING_DIFFICULTY,
                                            velocity * diff_mod / vehicles::vmiph_per_tile );
 }
@@ -8207,7 +8843,7 @@ constexpr double combined_road_cycle( double city, double highway )
 
 double uncalibrated_liquid_fuel_input_w( const vpart_info &data, double shaft_w, double speed_mps )
 {
-    const auto &engine = *data.engine_info;
+    const vpslot_engine &engine = *data.engine_info;
     const double rated = std::max( 1.0, static_cast<double>( units::to_watt( data.power ) ) );
     const double pressure = std::clamp( shaft_w / rated, 0.0, 1.0 );
     const bool diesel = data.has_flag( "E_DIESEL_FUEL" );
@@ -9314,23 +9950,23 @@ void vehicle::do_engine_damage( map &here, vehicle_part &vp, int strain )
             if( damage > 0 ) {
                 if( driver ) {
                     driver->add_msg_if_player( m_bad,
-                                              _( "Mechanical over-revving is damaging the %s's engine!  "
-                                                 "Shift up or slow down." ), name );
+                                               _( "Mechanical over-revving is damaging the %s's engine!  "
+                                                  "Shift up or slow down." ), name );
                 }
                 damage_direct( here, vp, damage );
             }
         } else if( engine_load > 0.95 && rpm > continuous && one_in( 3600 ) ) {
             if( driver ) {
                 driver->add_msg_if_player( m_warning,
-                                          _( "Sustained high RPM and load are wearing the %s's engine.  "
-                                             "Shift up or ease off the accelerator." ), name );
+                                           _( "Sustained high RPM and load are wearing the %s's engine.  "
+                                              "Shift up or ease off the accelerator." ), name );
             }
             damage_direct( here, vp, 1 );
-        } else if( driver && transmission().type == "MT" && transmission_gear > 0 &&
+        } else if( driver && is_manual_transmission() && transmission_gear > 0 &&
                    rpm > continuous && calendar::once_every( 10_seconds ) ) {
             driver->add_msg_if_player( m_warning,
-                                      _( "The %s's engine is running too fast for sustained driving in this gear.  "
-                                         "Shift up or slow down." ), name );
+                                       _( "The %s's engine is running too fast for sustained driving in this gear.  "
+                                          "Shift up or slow down." ), name );
         }
         return;
     }
@@ -10929,8 +11565,8 @@ bool vehicle::enclosed_at( map *here, const tripoint_bub_ms &pos )
 bool vehicle::enclosed_at( const tripoint_abs_ms &pos )
 {
     refresh_insides();
-    for( const vehicle_part *vp : get_parts_at( pos, "BOARDABLE", part_status_flag::working ) ) {
-        if( vp->inside ) {
+    for( const vehicle_part *vp : get_parts_at( pos, "", part_status_flag::working ) ) {
+        if( vp->inside && can_stand_on_part( index_of_part( vp ) ) ) {
             return true;
         }
     }
@@ -11094,8 +11730,7 @@ bool vpart_position::is_inside() const
     if( veh.is_subtile() ) {
         for( const int idx : veh.parts_at_world_tile( veh.part( part_index() ).precalc[0] ) ) {
             const vehicle_part &vp = veh.part( idx );
-            if( !vp.removed && !vp.is_fake && vp.is_available() &&
-                vp.info().has_flag( VPFLAG_BOARDABLE ) && vp.inside ) {
+            if( vp.inside && veh.can_stand_on_part( idx ) ) {
                 return true;
             }
         }
@@ -12379,7 +13014,7 @@ void vehicle::calc_mass_center( map &here, bool use_precalc ) const
         }
         m_part += m_part_items;
 
-        if( vp.has_feature( VPFLAG_BOARDABLE ) ) {
+        if( vp.has_feature( VPFLAG_BOARDABLE ) || vp.part().has_flag( vp_flag::passenger_flag ) ) {
             const Character *p = get_passenger( i );
             const monster *z = get_monster( here,  i );
             // Sometimes flag is wrongly set, don't crash!
@@ -12684,8 +13319,64 @@ bool vehicle::refresh_zones()
     return false;
 }
 
-std::pair < int, double > vehicle::get_exhaust_part() const
+std::pair < int, double > vehicle::get_exhaust_part( int engine ) const
 {
+    if( engine >= 0 && engine < part_count() && tags.count( "EXHAUST_REQUIRED" ) ) {
+        std::vector<int> pipes;
+        std::set<int> visited;
+        std::queue<int> pending;
+        for( int i = 0; i < part_count(); ++i ) {
+            const vehicle_part &vp = parts[i];
+            if( !vp.removed && !vp.is_fake && !vp.has_flag( vp_flag::carried_flag ) && vp.is_available() &&
+                vp.mount_level == parts[engine].mount_level && vp.info().has_flag( "EXHAUST_PIPE" ) ) {
+                pipes.push_back( i );
+                if( vp.mount == parts[engine].mount ) {
+                    visited.insert( i );
+                    pending.push( i );
+                }
+            }
+        }
+        int outlet = -1;
+        double attenuation = 1.0;
+        int leak = -1;
+        int leak_distance = -1;
+        while( !pending.empty() ) {
+            const int current = pending.front();
+            pending.pop();
+            const vehicle_part &vp = parts[current];
+            const point_rel_ms from_engine = vp.mount - parts[engine].mount;
+            const int distance = std::abs( from_engine.x() ) + std::abs( from_engine.y() );
+            if( distance > leak_distance ) {
+                leak_distance = distance;
+                leak = current;
+            }
+            for( const int muffler : mufflers ) {
+                const vehicle_part &silencer = parts[muffler];
+                if( !silencer.removed && !silencer.is_fake && !silencer.has_flag( vp_flag::carried_flag ) &&
+                    silencer.is_available() && silencer.mount_pos3() == vp.mount_pos3() ) {
+                    const double m = 1.0 - ( 1.0 - silencer.info().bonus / 100.0 ) * silencer.health_percent();
+                    if( outlet < 0 || m < attenuation ) {
+                        outlet = muffler;
+                        attenuation = m;
+                    }
+                }
+            }
+            for( const int next : pipes ) {
+                if( visited.count( next ) ) {
+                    continue;
+                }
+                const point_rel_ms delta = parts[next].mount - vp.mount;
+                const point a = vp.info().sub_size;
+                const point b = parts[next].info().sub_size;
+                const int reach = is_subtile() ? ( std::max( a.x, a.y ) + std::max( b.x, b.y ) ) / 2 : 1;
+                if( std::abs( delta.x() ) + std::abs( delta.y() ) <= reach ) {
+                    visited.insert( next );
+                    pending.push( next );
+                }
+            }
+        }
+        return outlet >= 0 ? std::make_pair( outlet, attenuation ) : std::make_pair( leak, 1.0 );
+    }
     double muffle = 1.0;
     double m = 0.0;
     int exhaust_part = -1;
@@ -12702,6 +13393,11 @@ std::pair < int, double > vehicle::get_exhaust_part() const
 
 tripoint_bub_ms vehicle::exhaust_dest( map *here, int part ) const
 {
+    if( tags.count( "EXHAUST_REQUIRED" ) &&
+        ( parts[part].info().has_flag( "EXHAUST_PIPE" ) ||
+          ( parts[part].is_engine() && is_engine_type_combustion( parts[part] ) ) ) ) {
+        return bub_part_pos( *here, parts[part] );
+    }
     point_rel_ms p = parts[part].mount;
     if( is_subtile() ) {
         const int step = ( velocity < 0 ? 1 : -1 ) * std::max( 1, grid_scale );

@@ -1,53 +1,103 @@
 [
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_sedan_i4_15t",
     "copy-from": "car_sedan",
     "type": "vehicle",
     "name": "1.5 L Turbo Sedan",
-    "curb_mass": "1480 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_15t_road" }, { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" } ]
+    "curb_mass": "1339 kg",
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_i4_15t_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_h4_20t",
     "copy-from": "car_sedan",
     "type": "vehicle",
     "name": "2.0 L Turbo Sedan",
-    "curb_mass": "1480 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_h4_20t_road" }, { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" } ]
+    "curb_mass": "1515 kg",
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_h4_20t_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "suv_h4_24t",
     "copy-from": "suv",
     "type": "vehicle",
     "name": "2.4 L Turbo SUV",
-    "curb_mass": "2180 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_h4_24t_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_cvt_heavy" } ]
+    "curb_mass": "1790 kg",
+    "replace_parts": [
+      { "from": "engine_v6", "to": "engine_h4_24t_road" },
+      { "from": "transmission_us_at6", "to": "transmission_jp_cvt_heavy" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_sedan_i4_25",
     "copy-from": "car_sedan",
     "type": "vehicle",
     "name": "2.5 L Sedan",
-    "curb_mass": "1480 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_25_road" }, { "from": "transmission_jp_at4", "to": "transmission_jp_at8" } ]
+    "curb_mass": "1554 kg",
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_i4_25_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_jp_at8" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_sports_v6_v6_25",
     "copy-from": "car_coupe_sports_v6",
     "type": "vehicle",
     "name": "2.5 L V6 Coupe",
-    "curb_mass": "1540 kg",
+    "curb_mass": "1730 kg",
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_25_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_at6" } ]
   },
   {
+    "front_tire": "wheel_235_45r17_performance",
+    "rear_tire": "wheel_255_40r17_performance",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_sports_v12_i6_30tt",
     "copy-from": "car_coupe_sports_v12",
     "type": "vehicle",
     "name": "3.0 L Twin-Turbo Sports Coupe",
-    "curb_mass": "1640 kg",
-    "replace_parts": [ { "from": "engine_v12", "to": "engine_i6_30tt_road" }, { "from": "transmission_it_amt6", "to": "transmission_jp_mt6" } ]
+    "curb_mass": "1579 kg",
+    "replace_parts": [
+      { "from": "engine_v12", "to": "engine_i6_30tt_road" },
+      { "from": "transmission_it_amt6", "to": "transmission_jp_mt6" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "suv_v6_35",
     "copy-from": "suv",
     "type": "vehicle",
@@ -56,22 +106,41 @@
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_at8" } ]
   },
   {
+    "front_tire": "wheel_225_50r18_summer",
+    "rear_tire": "wheel_245_45r18_summer",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_sports_v6_v6_37",
     "copy-from": "car_coupe_sports_v6",
     "type": "vehicle",
     "name": "3.7 L V6 Sports Coupe",
-    "curb_mass": "1540 kg",
+    "curb_mass": "1496 kg",
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_37_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_mt6" } ]
   },
   {
+    "front_tire": "wheel_255_35r19_performance",
+    "rear_tire": "wheel_275_35r19_performance",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_v8_v8_50",
     "copy-from": "car_sedan_v8",
     "type": "vehicle",
     "name": "5.0 L V8 Sports Sedan",
-    "curb_mass": "1710 kg",
-    "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_50_road" }, { "from": "tank", "to": "tank_large" }, { "from": "transmission_us_at6", "to": "transmission_jp_at8" } ]
+    "curb_mass": "1830 kg",
+    "replace_parts": [
+      { "from": "engine_v8", "to": "engine_v8_50_road" },
+      { "from": "tank", "to": "tank_large" },
+      { "from": "transmission_us_at6", "to": "transmission_jp_at8" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_sports_v6_v6_35",
     "copy-from": "car_sedan_sports_v6",
     "type": "vehicle",
@@ -80,6 +149,11 @@
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_at8" } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_sports_v6_v6_37",
     "copy-from": "car_sedan_sports_v6",
     "type": "vehicle",
@@ -88,46 +162,85 @@
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_37_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_mt6" } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_luxury_v6_v6_25",
     "copy-from": "car_sedan_luxury_v6",
     "type": "vehicle",
     "name": "2.5 L V6 Luxury Sedan",
-    "curb_mass": "1840 kg",
+    "curb_mass": "1555 kg",
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_25_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_at6" } ]
   },
   {
+    "front_tire": "wheel_235_40r18_performance",
+    "rear_tire": "wheel_235_40r18_performance",
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_hatch_i4_15t",
     "copy-from": "car_hatch",
     "type": "vehicle",
     "name": "1.5 L Turbo Hatchback",
-    "curb_mass": "1340 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_15t_road" }, { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" } ]
+    "curb_mass": "1377 kg",
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_i4_15t_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" }
+    ]
   },
   {
+    "front_tire": "wheel_205_55r16_all_season",
+    "rear_tire": "wheel_205_55r16_all_season",
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_hatch_h4_20t",
     "copy-from": "car_hatch",
     "type": "vehicle",
     "name": "2.0 L Turbo Hatchback",
     "curb_mass": "1340 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_h4_20t_road" }, { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" } ]
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_h4_20t_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_coupe_i4_25",
     "copy-from": "car_coupe",
     "type": "vehicle",
     "name": "2.5 L Coupe",
     "curb_mass": "1460 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_25_road" }, { "from": "transmission_jp_at4", "to": "transmission_jp_at8" } ]
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_i4_25_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_jp_at8" }
+    ]
   },
   {
+    "front_tire": "wheel_225_50r18_summer",
+    "rear_tire": "wheel_245_45r18_summer",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sports_v6_37",
     "copy-from": "car_sports",
     "type": "vehicle",
     "name": "3.7 L V6 Sports Car",
-    "curb_mass": "1380 kg",
+    "curb_mass": "1496 kg",
     "replace_parts": [ { "from": "engine_v12", "to": "engine_v6_37_road" }, { "from": "transmission_it_amt6", "to": "transmission_jp_mt6" } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_shootingbrake_v8_i6_30tt",
     "copy-from": "car_shootingbrake_v8",
     "type": "vehicle",
@@ -136,14 +249,27 @@
     "replace_parts": [ { "from": "engine_v8", "to": "engine_i6_30tt_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_mt6" } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_shootingbrake_long_v8_h4_24t",
     "copy-from": "car_shootingbrake_long_v8",
     "type": "vehicle",
     "name": "2.4 L Turbo Long Shooting Brake",
-    "curb_mass": "1860 kg",
-    "replace_parts": [ { "from": "engine_v8", "to": "engine_h4_24t_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_cvt_heavy" } ]
+    "curb_mass": "1790 kg",
+    "replace_parts": [
+      { "from": "engine_v8", "to": "engine_h4_24t_road" },
+      { "from": "transmission_us_at6", "to": "transmission_jp_cvt_heavy" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "4seat_pickup_v6_35",
     "copy-from": "4seat_pickup",
     "type": "vehicle",
@@ -152,46 +278,91 @@
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_at8" } ]
   },
   {
+    "front_tire": "wheel_225_40r18_performance",
+    "rear_tire": "wheel_225_40r18_performance",
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_hatch_i4_20t",
     "copy-from": "car_hatch",
     "type": "vehicle",
     "name": "2.0 L Turbo I4 Hatchback",
     "curb_mass": "1420 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_20t_road" }, { "from": "transmission_jp_at4", "to": "transmission_de_dct7" } ]
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_i4_20t_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_de_dct7" }
+    ]
   },
   {
+    "front_tire": "wheel_205_55r16_all_season",
+    "rear_tire": "wheel_205_55r16_all_season",
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_hatch_i4_20td",
     "copy-from": "car_hatch_diesel",
     "type": "vehicle",
     "name": "2.0 L Turbo Diesel I4 Hatchback",
     "curb_mass": "1460 kg",
-    "replace_parts": [ { "from": "diesel_engine_inline4", "to": "engine_i4_20td_road" }, { "from": "transmission_de_at6", "to": "transmission_de_at8" } ]
+    "replace_parts": [
+      { "from": "diesel_engine_inline4", "to": "engine_i4_20td_road" },
+      { "from": "transmission_de_at6", "to": "transmission_de_at8" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_sedan_i4_20t",
     "copy-from": "car_sedan",
     "type": "vehicle",
     "name": "2.0 L Turbo I4 Sedan",
     "curb_mass": "1550 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_20t_road" }, { "from": "transmission_jp_at4", "to": "transmission_de_dct7" } ]
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_i4_20t_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_de_dct7" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_i4_23t",
     "copy-from": "car_sedan",
     "type": "vehicle",
     "name": "2.3 L Turbo I4 Sedan",
     "curb_mass": "1620 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_23t_road" }, { "from": "transmission_jp_at4", "to": "transmission_us_at10" } ]
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_i4_23t_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_us_at10" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_sedan_i4_20td",
     "copy-from": "car_sedan_diesel_i4",
     "type": "vehicle",
     "name": "2.0 L Turbo Diesel I4 Sedan",
     "curb_mass": "1600 kg",
-    "replace_parts": [ { "from": "diesel_engine_inline4", "to": "engine_i4_20td_road" }, { "from": "transmission_de_at6", "to": "transmission_de_at8" } ]
+    "replace_parts": [
+      { "from": "diesel_engine_inline4", "to": "engine_i4_20td_road" },
+      { "from": "transmission_de_at6", "to": "transmission_de_at8" }
+    ]
   },
   {
+    "front_tire": "wheel_225_40r19_performance",
+    "rear_tire": "wheel_255_35r19_performance",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_i6_30t",
     "copy-from": "car_sedan_sports_v6",
     "type": "vehicle",
@@ -200,14 +371,27 @@
     "replace_parts": [ { "from": "engine_v6", "to": "engine_i6_30t_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_i6_30td",
     "copy-from": "car_sedan_diesel_v6",
     "type": "vehicle",
     "name": "3.0 L Turbo Diesel I6 Sedan",
-    "curb_mass": "1790 kg",
-    "replace_parts": [ { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
+    "curb_mass": "1590 kg",
+    "replace_parts": [
+      { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" },
+      { "from": "transmission_us_at6", "to": "transmission_de_at8" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_v8_46",
     "copy-from": "car_sedan_v8",
     "type": "vehicle",
@@ -216,6 +400,11 @@
     "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_46_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at4" } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_luxury_v8_40tt",
     "copy-from": "car_sedan_luxury_v6",
     "type": "vehicle",
@@ -224,110 +413,213 @@
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_40tt_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sedan_luxury_i6_30td",
     "copy-from": "car_town_diesel",
     "type": "vehicle",
     "name": "3.0 L Turbo Diesel I6 Luxury Sedan",
-    "curb_mass": "1980 kg",
-    "replace_parts": [ { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
+    "curb_mass": "1640 kg",
+    "replace_parts": [
+      { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" },
+      { "from": "transmission_us_at6", "to": "transmission_de_at8" }
+    ]
   },
   {
+    "front_tire": "wheel_235_55r17_all_season",
+    "rear_tire": "wheel_235_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_i4_23t",
     "copy-from": "car_coupe",
     "type": "vehicle",
     "name": "2.3 L Turbo I4 Coupe",
-    "curb_mass": "1650 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_23t_road" }, { "from": "transmission_jp_at4", "to": "transmission_us_at10" } ]
+    "curb_mass": "1673 kg",
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_i4_23t_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_us_at10" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_v8_62_ohv",
     "copy-from": "car_coupe_muscle",
     "type": "vehicle",
     "name": "6.2 L OHV V8 Muscle Coupe",
-    "curb_mass": "1700 kg",
-    "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_62_ohv_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at8" } ]
+    "curb_mass": "1671 kg",
+    "replace_parts": [
+      { "from": "engine_v8", "to": "engine_v8_62_ohv_road" },
+      { "from": "transmission_us_at6", "to": "transmission_us_at8" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_coupe_v8_62sc",
     "copy-from": "car_coupe_muscle",
     "type": "vehicle",
     "name": "6.2 L Supercharged V8 Muscle Coupe",
-    "curb_mass": "1850 kg",
+    "curb_mass": "1789 kg",
     "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_62sc_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at8" } ]
   },
   {
+    "front_tire": "wheel_255_35r19_performance",
+    "rear_tire": "wheel_275_35r19_performance",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sports_i6_30t",
     "copy-from": "car_sports",
     "type": "vehicle",
     "name": "3.0 L Turbo I6 Sports Car",
-    "curb_mass": "1530 kg",
-    "replace_parts": [ { "from": "engine_v12", "to": "engine_i6_30t_road" }, { "from": "transmission_it_amt6", "to": "transmission_de_at8" } ]
+    "curb_mass": "1542 kg",
+    "replace_parts": [
+      { "from": "engine_v12", "to": "engine_i6_30t_road" },
+      { "from": "transmission_it_amt6", "to": "transmission_de_at8" }
+    ]
   },
   {
+    "front_tire": "wheel_255_35r19_performance",
+    "rear_tire": "wheel_275_35r19_performance",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sports_v8_62_ohv",
     "copy-from": "car_sports",
     "type": "vehicle",
     "name": "6.2 L OHV V8 Sports Car",
-    "curb_mass": "1550 kg",
-    "replace_parts": [ { "from": "engine_v12", "to": "engine_v8_62_ohv_road" }, { "from": "transmission_it_amt6", "to": "transmission_us_at8" } ]
+    "curb_mass": "1592 kg",
+    "replace_parts": [
+      { "from": "engine_v12", "to": "engine_v8_62_ohv_road" },
+      { "from": "transmission_it_amt6", "to": "transmission_us_at8" }
+    ]
   },
   {
+    "front_tire": "wheel_255_35r19_performance",
+    "rear_tire": "wheel_275_35r19_performance",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_sports_v8_62sc",
     "copy-from": "car_sports",
     "type": "vehicle",
     "name": "6.2 L Supercharged V8 Sports Car",
-    "curb_mass": "1650 kg",
-    "replace_parts": [ { "from": "engine_v12", "to": "engine_v8_62sc_road" }, { "from": "transmission_it_amt6", "to": "transmission_us_at8" } ]
+    "curb_mass": "1659 kg",
+    "replace_parts": [
+      { "from": "engine_v12", "to": "engine_v8_62sc_road" },
+      { "from": "transmission_it_amt6", "to": "transmission_us_at8" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "suv_v6_35tt",
     "copy-from": "suv",
     "type": "vehicle",
     "name": "3.5 L Twin-Turbo V6 SUV",
     "curb_mass": "2600 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35tt_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at10" } ]
+    "replace_parts": [
+      { "from": "engine_v6", "to": "engine_v6_35tt_road" },
+      { "from": "transmission_us_at6", "to": "transmission_us_at10" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "suv_v8_40tt",
     "copy-from": "suv",
     "type": "vehicle",
     "name": "4.0 L Twin-Turbo V8 SUV",
-    "curb_mass": "2220 kg",
+    "curb_mass": "2145 kg",
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_40tt_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
   },
   {
+    "front_tire": "wheel_265_70r17_all_terrain",
+    "rear_tire": "wheel_265_70r17_all_terrain",
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "suv_i6_30td",
     "copy-from": "4x4_car_diesel",
     "type": "vehicle",
     "name": "3.0 L Turbo Diesel I6 SUV",
-    "curb_mass": "2350 kg",
-    "replace_parts": [ { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
+    "curb_mass": "2110 kg",
+    "replace_parts": [
+      { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" },
+      { "from": "transmission_us_at6", "to": "transmission_de_at8" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "suv_v8_62_ohv",
     "copy-from": "suv",
     "type": "vehicle",
     "name": "6.2 L OHV V8 SUV",
     "curb_mass": "2650 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_62_ohv_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at8" } ]
+    "replace_parts": [
+      { "from": "engine_v6", "to": "engine_v8_62_ohv_road" },
+      { "from": "transmission_us_at6", "to": "transmission_us_at8" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_i4_20t",
     "copy-from": "car",
     "type": "vehicle",
     "name": "2.0 L Turbo I4 Station Wagon",
     "curb_mass": "1640 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_20t_road" }, { "from": "transmission_jp_at4", "to": "transmission_de_dct7" } ]
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_i4_20t_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_de_dct7" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "FWD",
+    "engine_orientation": "transverse",
+    "gear_selector": "floor",
     "id": "car_i4_20td",
     "copy-from": "car_diesel",
     "type": "vehicle",
     "name": "2.0 L Turbo Diesel I4 Station Wagon",
     "curb_mass": "1690 kg",
-    "replace_parts": [ { "from": "diesel_engine_inline4", "to": "engine_i4_20td_road" }, { "from": "transmission_de_at6", "to": "transmission_de_at8" } ]
+    "replace_parts": [
+      { "from": "diesel_engine_inline4", "to": "engine_i4_20td_road" },
+      { "from": "transmission_de_at6", "to": "transmission_de_at8" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_town_v8_46",
     "copy-from": "car_town",
     "type": "vehicle",
@@ -336,6 +628,11 @@
     "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_46_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at4" } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_shootingbrake_i6_30t",
     "copy-from": "car_shootingbrake_v8",
     "type": "vehicle",
@@ -344,6 +641,11 @@
     "replace_parts": [ { "from": "engine_v8", "to": "engine_i6_30t_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_shootingbrake_v8_40tt",
     "copy-from": "car_shootingbrake_v8",
     "type": "vehicle",
@@ -352,43 +654,80 @@
     "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_40tt_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "pickup_v6_35tt",
     "copy-from": "pickup",
     "type": "vehicle",
     "name": "3.5 L Twin-Turbo V6 Pickup",
     "curb_mass": "2350 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35tt_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at10" } ]
+    "replace_parts": [
+      { "from": "engine_v6", "to": "engine_v6_35tt_road" },
+      { "from": "transmission_us_at6", "to": "transmission_us_at10" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "pickup_v8_62_ohv",
     "copy-from": "pickup",
     "type": "vehicle",
     "name": "6.2 L OHV V8 Pickup",
     "curb_mass": "2450 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_62_ohv_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at8" } ]
+    "replace_parts": [
+      { "from": "engine_v6", "to": "engine_v8_62_ohv_road" },
+      { "from": "transmission_us_at6", "to": "transmission_us_at8" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "4seat_pickup_v6_35tt",
     "copy-from": "4seat_pickup",
     "type": "vehicle",
     "name": "3.5 L Twin-Turbo V6 Crew Cab Pickup",
     "curb_mass": "2550 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35tt_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at10" } ]
+    "replace_parts": [
+      { "from": "engine_v6", "to": "engine_v6_35tt_road" },
+      { "from": "transmission_us_at6", "to": "transmission_us_at10" }
+    ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "4seat_pickup_v8_62_ohv",
     "copy-from": "4seat_pickup",
     "type": "vehicle",
     "name": "6.2 L OHV V8 Crew Cab Pickup",
     "curb_mass": "2600 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_62_ohv_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at8" } ]
+    "replace_parts": [
+      { "from": "engine_v6", "to": "engine_v8_62_ohv_road" },
+      { "from": "transmission_us_at6", "to": "transmission_us_at8" }
+    ]
   },
   {
+    "front_tire": "wheel_245_35r19_performance",
+    "rear_tire": "wheel_345_35r19_performance",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_super_v12_60",
     "copy-from": "car_super_v12",
     "type": "vehicle",
     "name": "6.0 L High-Revving V12 Supercar",
-    "curb_mass": "1520 kg",
+    "curb_mass": "1365 kg",
     "replace_parts": [ { "from": "engine_v12", "to": "engine_v12_60_road" } ]
   }
 ]

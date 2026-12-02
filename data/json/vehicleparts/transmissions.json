@@ -10,40 +10,14 @@
     "broken_color": "dark_gray",
     "flags": [ "TRANSMISSION" ],
     "sub_size": [ 4, 3 ],
-    "variants": [
-      {
-        "symbols": "*",
-        "symbols_broken": "#"
-      }
-    ],
+    "variants": [ { "symbols": "*", "symbols_broken": "#" } ],
     "requirements": {
-      "install": {
-        "skills": [
-          [ "mechanics", 3 ]
-        ],
-        "time": "90 m",
-        "using": [
-          [ "vehicle_wrench_2", 1 ]
-        ]
-      },
-      "removal": {
-        "skills": [
-          [ "mechanics", 2 ]
-        ],
-        "time": "60 m",
-        "using": [
-          [ "vehicle_wrench_2", 1 ]
-        ]
-      },
+      "install": { "skills": [ [ "mechanics", 3 ] ], "time": "90 m", "using": [ [ "vehicle_wrench_2", 1 ] ] },
+      "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "60 m", "using": [ [ "vehicle_wrench_2", 1 ] ] },
       "repair": {
-        "skills": [
-          [ "mechanics", 4 ]
-        ],
+        "skills": [ [ "mechanics", 4 ] ],
         "time": "90 m",
-        "using": [
-          [ "repair_welding_standard", 3 ],
-          [ "vehicle_wrench_2", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 3 ], [ "vehicle_wrench_2", 1 ] ]
       }
     }
   },

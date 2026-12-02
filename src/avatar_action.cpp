@@ -794,7 +794,7 @@ bool avatar_action::move( Character &you, map &m, const tripoint_rel_ms &d,
                     }
                     return true;
                 }
-                if( veh1 == veh0 && vp1.part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+                if( veh1 == veh0 && vp1.standing_part() ) {
                     you.add_msg_if_player( m_info, _( "Something is blocking your movement inside the %s." ),
                                            veh0->name );
                     return false;
@@ -896,7 +896,7 @@ bool avatar_action::move( Character &you, map &m, const tripoint_rel_ms &d,
                 }
                 return true;
             }
-            if( entry_seat < 0 && blocked_solid && vp1.part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+            if( entry_seat < 0 && blocked_solid && vp1.standing_part() ) {
                 you.add_msg_if_player( m_info, _( "There is no open door on this side of the %s." ),
                                        veh1->name );
                 return false;
@@ -916,7 +916,7 @@ bool avatar_action::move( Character &you, map &m, const tripoint_rel_ms &d,
         } else if( veh1 != veh0 ) {
             you.add_msg_if_player( m_info, _( "There is another vehicle in the way." ) );
             return false;
-        } else if( !vp1.part_with_feature( "BOARDABLE", true ) ) {
+        } else if( !vp1.standing_part() ) {
             you.add_msg_if_player( m_info, _( "That part of the vehicle is currently unsafe." ) );
             return false;
         }
@@ -1208,11 +1208,11 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
     if( you.in_vehicle ) {
         m.unboard_vehicle( you.pos_bub() );
     }
-    if( you.is_mounted() && m.veh_at( you.pos_bub() ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+    if( you.is_mounted() && m.veh_at( you.pos_bub() ).standing_part() ) {
         you.add_msg_if_player( m_warning, _( "You cannot board a vehicle while mounted." ) );
         return;
     }
-    if( const auto vp = m.veh_at( p ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+    if( const auto vp = m.veh_at( p ).standing_part() ) {
         if( choices && vp->vehicle().has_owner() && !vp->vehicle().is_owned_by( you ) &&
             !choices->permits_theft( vp->vehicle() ) ) {
             return;
@@ -1238,7 +1238,7 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
         return;
     }
 
-    if( m.veh_at( you.pos_bub() ).part_with_feature( VPFLAG_BOARDABLE, true ) ) {
+    if( m.veh_at( you.pos_bub() ).standing_part() ) {
         m.board_vehicle( you.pos_bub(), &you );
     }
     you.mod_moves( -( ( movecost > 200 ? 200 : movecost ) * ( trigdist && diagonal ? M_SQRT2 : 1 ) ) );

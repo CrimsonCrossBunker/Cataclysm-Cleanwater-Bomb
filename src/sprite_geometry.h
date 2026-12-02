@@ -3,11 +3,13 @@
 #define CATA_SRC_SPRITE_GEOMETRY_H
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 
 #include "point.h"
 #include "cata_utility.h"
 #include "cata_compiler_support.h"
+#include "math_defines.h"
 
 // Screen/source pixel coordinates, independent of a graphics backend.
 struct sprite_rectangle {
@@ -37,6 +39,7 @@ struct sprite_geometry_input {
     std::optional<double> exact_angle_deg;
     float scale_x = 1.0f;
     float scale_y = 1.0f;
+    bool anchor_to_tile_center = false;
 };
 
 struct sprite_geometry_result {
@@ -60,11 +63,11 @@ CATA_FORCEINLINE sprite_geometry_result prepare_sprite_geometry( const sprite_ge
     const point tile_offset = input.retract <= 0 ? input.offset :
                               input.retract >= 100 ? input.offset_retracted :
                               input.offset + ( input.offset_retracted - input.offset ) * input.retract / 100;
-    result.destination.origin = input.screen_position + point(
-                                    divide_round_down( ( tile_offset.x + input.extra_offset.x ) * input.screen_tile_size.x,
-                                            input.tileset_tile_size.x ),
-                                    divide_round_down( ( tile_offset.y + input.extra_offset.y - input.stacked_height ) *
-                                            input.screen_tile_size.x, input.tileset_tile_size.x ) );
+    const point unscaled_origin = input.screen_position + point(
+                                      divide_round_down( ( tile_offset.x + input.extra_offset.x ) * input.screen_tile_size.x,
+                                              input.tileset_tile_size.x ),
+                                      divide_round_down( ( tile_offset.y + input.extra_offset.y - input.stacked_height ) *
+                                              input.screen_tile_size.x, input.tileset_tile_size.x ) );
     const point raw_size(
         input.sprite_size.x * input.screen_tile_size.x * input.pixelscale / input.tileset_tile_size.x,
         input.sprite_size.y * input.screen_tile_size.y * input.pixelscale / input.tileset_tile_size.y );
@@ -74,8 +77,8 @@ CATA_FORCEINLINE sprite_geometry_result prepare_sprite_geometry( const sprite_ge
     const int scaled_h = input.scale_y == 1.0f
                          ? raw_size.y
                          : std::max( 1, static_cast<int>( raw_size.y * input.scale_y + 0.5f ) );
-    result.destination.origin += point( ( raw_size.x - scaled_w ) / 2,
-                                        ( raw_size.y - scaled_h ) / 2 );
+    result.destination.origin = unscaled_origin + point( ( raw_size.x - scaled_w ) / 2,
+                                ( raw_size.y - scaled_h ) / 2 );
     result.destination.size = point( scaled_w, scaled_h );
 
     if( input.rotate_sprite ) {
@@ -115,6 +118,25 @@ CATA_FORCEINLINE sprite_geometry_result prepare_sprite_geometry( const sprite_ge
                 }
             }
         }
+    }
+
+    if( input.anchor_to_tile_center && !input.isometric ) {
+        // Oversized vehicle art must keep its ground anchor through scale and rotation.
+        const double anchor_x = input.screen_position.x + input.screen_tile_size.x / 2.0 +
+                                static_cast<double>( input.extra_offset.x ) * input.screen_tile_size.x /
+                                input.tileset_tile_size.x;
+        const double anchor_y = input.screen_position.y + input.screen_tile_size.y / 2.0 +
+                                static_cast<double>( input.extra_offset.y - input.stacked_height ) *
+                                input.screen_tile_size.x / input.tileset_tile_size.x;
+        const double center_x = ( unscaled_origin.x + raw_size.x / 2.0 - anchor_x ) * input.scale_x;
+        const double center_y = ( unscaled_origin.y + raw_size.y / 2.0 - anchor_y ) * input.scale_y;
+        const double radians = result.angle * M_PI / 180.0;
+        const double cosine = std::cos( radians );
+        const double sine = std::sin( radians );
+        result.destination.origin = point(
+                                        static_cast<int>( std::lround( anchor_x + center_x * cosine - center_y * sine - scaled_w / 2.0 ) ),
+                                        static_cast<int>( std::lround( anchor_y + center_x * sine + center_y * cosine - scaled_h /
+                                                2.0 ) ) );
     }
 
     if( input.calculate_opaque_bounds && input.source_opaque_bounds.size.x > 0 &&

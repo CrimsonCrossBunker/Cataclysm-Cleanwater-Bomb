@@ -1306,8 +1306,23 @@ void vehicle::open_or_close( map &here, const int part_index, const bool opening
     const tripoint_abs_ms part_location = abs_part_pos( part_index );
     const int dist = rl_dist( get_player_character().pos_abs(), part_location );
     if( dist < 20 ) {
-        sfx::play_variant_sound( opening ? "vehicle_open" : "vehicle_close",
-                                 parts[ part_index ].info().id.str(), 100 - dist * 3 );
+        const std::string sound_id = opening ? "vehicle_open" : "vehicle_close";
+        std::string variant = parts[part_index].info().id.str();
+        if( ( variant == "frunk" || variant == "hdfrunk" || variant == "xlfrunk" ) &&
+            !sfx::has_exact_variant_sound( sound_id, variant ) ) {
+            const std::array<std::string, 3> fallbacks = {
+                variant == "hdfrunk" ? "hddoor_trunk" : "door_trunk",
+                "door_trunk", "hatchback_trunk"
+            };
+            variant = "door_trunk";
+            for( const std::string &fallback : fallbacks ) {
+                if( sfx::has_exact_variant_sound( sound_id, fallback ) ) {
+                    variant = fallback;
+                    break;
+                }
+            }
+        }
+        sfx::play_variant_sound( sound_id, variant, 100 - dist * 3 );
     }
     for( const std::vector<int> &vec : find_lines_of_parts( part_index, "OPENABLE" ) ) {
         for( const int &partID : vec ) {
@@ -2271,6 +2286,13 @@ void vehicle::build_interact_menu( veh_menu &menu, map *here, const tripoint_bub
             .hotkey( "CONTROL_ENGINES" )
             .on_submit( [control_action] { control_action( "engines" ); } );
         }
+    }
+
+    if( transmission().type == "AMT" && ( controls_here || remote ) ) {
+        menu.add( _( "AMT shift mode" ) )
+        .enable( has_gear_selector() )
+        .skip_theft_check()
+        .on_submit( [control_action] { control_action( "transmission_mode" ); } );
     }
 
     if( controls_here && has_part( "AUTOPILOT" ) && has_electronic_controls ) {

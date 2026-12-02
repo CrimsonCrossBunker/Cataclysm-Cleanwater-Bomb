@@ -2215,6 +2215,7 @@ void host_broadcast_vehicle_step()
                          + ",\"vel\":" + std::to_string( v->velocity )
                          + ",\"cruise\":" + std::to_string( v->cruise_velocity )
                          + ",\"gear\":" + std::to_string( v->transmission_gear )
+                         + ",\"manual_shift\":" + ( v->is_manual_transmission() ? "true" : "false" )
                          + ",\"engine_load\":" + std::to_string( v->engine_load )
                          + ",\"last_shift\":" + std::to_string( to_turn<int>( v->last_transmission_shift ) ) + "}";
     }
@@ -7969,6 +7970,9 @@ static void apply_vehicle_sync( JsonObject &jo )
         found->velocity = vel;
         found->cruise_velocity = cruise;
         found->transmission_gear = std::clamp( vo.get_int( "gear", found->transmission_gear ), 0, 18 );
+        if( vo.has_bool( "manual_shift" ) ) {
+            found->set_transmission_manual_mode( vo.get_bool( "manual_shift" ) );
+        }
         found->engine_load = std::clamp( vo.get_float( "engine_load", found->engine_load ), 0.0, 1.0 );
         if( vo.has_int( "last_shift" ) ) {
             found->last_transmission_shift = time_point::from_turn( vo.get_int( "last_shift" ) );
@@ -9264,6 +9268,7 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
                              + ",\"vel\":" + std::to_string( v->velocity )
                              + ",\"cruise\":" + std::to_string( v->cruise_velocity )
                              + ",\"gear\":" + std::to_string( v->transmission_gear )
+                             + ",\"manual_shift\":" + ( v->is_manual_transmission() ? "true" : "false" )
                              + ",\"engine_load\":" + std::to_string( v->engine_load )
                              + ",\"last_shift\":" + std::to_string( to_turn<int>( v->last_transmission_shift ) );
             vehicles_json += R"(,"name":")";

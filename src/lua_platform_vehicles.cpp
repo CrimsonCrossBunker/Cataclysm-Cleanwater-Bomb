@@ -401,6 +401,11 @@ sol::table snapshot_motion(
     result["transmission_gear"] = entry.transmission_gear;
     result["transmission_type"] = entry.transmission().type;
     result["engine_load"] = entry.engine_load;
+    result["drive_layout"] = entry.drive_layout();
+    result["shaft_power_watts"] = units::to_watt( entry.total_power( here ) );
+    result["wheel_power_watts"] = units::to_watt( entry.wheel_power( here ) );
+    result["driveline_efficiency"] = entry.driveline_efficiency() *
+                                     ( entry.uses_road_transmission() ? entry.transmission().efficiency : 1.0 );
     result["moving"] = entry.is_moving();
     result["skidding"] = entry.skidding;
     result["facing"] = script_unit_value::from(
@@ -674,6 +679,7 @@ sol::table snapshot_live_part(
             coords::scale::map_square,
             position.raw() );
     result["variant"] = part.variant;
+    result["direction_degrees"] = units::to_degrees( part.direction );
     result["hp"] = part.hp();
     result["durability"] =
         definition.durability;
@@ -703,9 +709,25 @@ sol::table snapshot_live_part(
     features["seat"] = part.is_seat();
     features["wheel"] = part.is_wheel();
     result["features"] = std::move( features );
+    if( definition.wheel_info && definition.wheel_info->tire ) {
+        const vpslot_tire &spec = *definition.wheel_info->tire;
+        sol::table tire = lua.create_table();
+        tire["width_mm"] = spec.width_mm;
+        tire["aspect_ratio"] = spec.aspect_ratio;
+        tire["rim_diameter_in"] = spec.rim_diameter_in;
+        tire["type"] = spec.type;
+        tire["overall_diameter_m"] = spec.diameter_m();
+        tire["rolling_coefficient"] = spec.rolling_coefficient;
+        tire["dry_grip"] = spec.dry_grip;
+        tire["wet_grip"] = spec.wet_grip;
+        tire["offroad_grip"] = spec.offroad_grip;
+        tire["ice_grip"] = spec.ice_grip;
+        result["tire"] = std::move( tire );
+    }
     if( definition.engine_info ) {
         const vpslot_engine &spec = *definition.engine_info;
         sol::table engine = lua.create_table();
+        engine["rated_shaft_power_watts"] = units::to_watt( definition.power );
         engine["displacement_ml"] = spec.displacement_ml;
         engine["rated_rpm"] = spec.rated_rpm;
         engine["idle_rpm"] = spec.idle_rpm;

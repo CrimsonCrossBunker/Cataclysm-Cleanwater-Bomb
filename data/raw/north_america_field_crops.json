@@ -176,7 +176,11 @@
       [ "seed_red_winter_wheat", 5, 1020, 625, { "planting_year_offset": -1 } ]
     ],
     "US-HI": [ [ "seed_corn", 54, 205, 722 ], [ "seed_potato_raw", 21, 205, 728 ], [ "seed_beans", 25, 304, 802 ] ],
-    "US-IA": [ [ "seed_corn", 52, 425, 1115 ], [ "soybean_seed", 43, 505, 1105 ], [ "seed_red_winter_wheat", 5, 925, 725, { "planting_year_offset": -1 } ] ],
+    "US-IA": [
+      [ "seed_corn", 52, 425, 1115 ],
+      [ "soybean_seed", 43, 505, 1105 ],
+      [ "seed_red_winter_wheat", 5, 925, 725, { "planting_year_offset": -1 } ]
+    ],
     "US-ID": [
       [ "seed_potato_raw", 35, 422, 1025 ],
       [ "seed_red_winter_wheat", 32, 915, 827, { "planting_year_offset": -1 } ],
@@ -185,15 +189,27 @@
       [ "seed_canola_winter", 3, 815, 731, { "planting_year_offset": -1 } ],
       [ "seed_canola_hardy", 2, 415, 915 ]
     ],
-    "US-IL": [ [ "seed_corn", 52, 421, 1115 ], [ "soybean_seed", 43, 505, 1105 ], [ "seed_red_winter_wheat", 5, 925, 725, { "planting_year_offset": -1 } ] ],
-    "US-IN": [ [ "seed_corn", 52, 501, 1115 ], [ "soybean_seed", 43, 505, 1105 ], [ "seed_red_winter_wheat", 5, 925, 725, { "planting_year_offset": -1 } ] ],
+    "US-IL": [
+      [ "seed_corn", 52, 421, 1115 ],
+      [ "soybean_seed", 43, 505, 1105 ],
+      [ "seed_red_winter_wheat", 5, 925, 725, { "planting_year_offset": -1 } ]
+    ],
+    "US-IN": [
+      [ "seed_corn", 52, 501, 1115 ],
+      [ "soybean_seed", 43, 505, 1105 ],
+      [ "seed_red_winter_wheat", 5, 925, 725, { "planting_year_offset": -1 } ]
+    ],
     "US-KS": [
       [ "seed_red_winter_wheat", 58, 925, 715, { "planting_year_offset": -1 } ],
       [ "seed_corn", 22, 415, 1025 ],
       [ "soybean_seed", 16, 515, 1105 ],
       [ "seed_canola_winter", 4, 901, 630, { "planting_year_offset": -1 } ]
     ],
-    "US-KY": [ [ "soybean_seed", 52, 512, 1115 ], [ "seed_corn", 38, 420, 1104 ], [ "seed_red_winter_wheat", 10, 1006, 714, { "planting_year_offset": -1 } ] ],
+    "US-KY": [
+      [ "soybean_seed", 52, 512, 1115 ],
+      [ "seed_corn", 38, 420, 1104 ],
+      [ "seed_red_winter_wheat", 10, 1006, 714, { "planting_year_offset": -1 } ]
+    ],
     "US-LA": [
       [ "soybean_seed", 58, 423, 1031 ],
       [ "seed_corn", 23, 319, 912 ],
@@ -226,7 +242,11 @@
       [ "seed_oats", 7, 425, 907 ],
       [ "seed_canola_hardy", 3, 501, 920 ]
     ],
-    "US-MO": [ [ "soybean_seed", 52, 512, 1115 ], [ "seed_corn", 38, 411, 1104 ], [ "seed_red_winter_wheat", 10, 1006, 714, { "planting_year_offset": -1 } ] ],
+    "US-MO": [
+      [ "soybean_seed", 52, 512, 1115 ],
+      [ "seed_corn", 38, 411, 1104 ],
+      [ "seed_red_winter_wheat", 10, 1006, 714, { "planting_year_offset": -1 } ]
+    ],
     "US-MS": [
       [ "soybean_seed", 58, 423, 1031 ],
       [ "seed_corn", 23, 319, 912 ],
@@ -266,7 +286,11 @@
       [ "seed_red_winter_wheat", 15, 1017, 720, { "planting_year_offset": -1 } ],
       [ "seed_potato_raw", 4, 420, 915 ]
     ],
-    "US-NM": [ [ "seed_red_winter_wheat", 48, 921, 718, { "planting_year_offset": -1 } ], [ "seed_corn", 27, 425, 1023 ], [ "seed_cotton_boll", 25, 420, 1103 ] ],
+    "US-NM": [
+      [ "seed_red_winter_wheat", 48, 921, 718, { "planting_year_offset": -1 } ],
+      [ "seed_corn", 27, 425, 1023 ],
+      [ "seed_cotton_boll", 25, 420, 1103 ]
+    ],
     "US-NV": [
       [ "seed_red_winter_wheat", 47, 915, 825, { "planting_year_offset": -1 } ],
       [ "seed_barley", 28, 410, 830 ],
@@ -279,7 +303,11 @@
       [ "seed_red_winter_wheat", 15, 922, 805, { "planting_year_offset": -1 } ],
       [ "seed_potato_raw", 10, 424, 1028 ]
     ],
-    "US-OH": [ [ "seed_corn", 52, 424, 1115 ], [ "soybean_seed", 43, 505, 1105 ], [ "seed_red_winter_wheat", 5, 925, 725, { "planting_year_offset": -1 } ] ],
+    "US-OH": [
+      [ "seed_corn", 52, 424, 1115 ],
+      [ "soybean_seed", 43, 505, 1105 ],
+      [ "seed_red_winter_wheat", 5, 925, 725, { "planting_year_offset": -1 } ]
+    ],
     "US-OK": [
       [ "seed_red_winter_wheat", 56, 925, 715, { "planting_year_offset": -1 } ],
       [ "seed_corn", 22, 415, 1025 ],
@@ -313,7 +341,11 @@
       [ "seed_red_winter_wheat", 12, 909, 727, { "planting_year_offset": -1 } ],
       [ "seed_wheat", 6, 420, 902 ]
     ],
-    "US-TN": [ [ "soybean_seed", 52, 512, 1115 ], [ "seed_corn", 38, 420, 1104 ], [ "seed_red_winter_wheat", 10, 1006, 714, { "planting_year_offset": -1 } ] ],
+    "US-TN": [
+      [ "soybean_seed", 52, 512, 1115 ],
+      [ "seed_corn", 38, 420, 1104 ],
+      [ "seed_red_winter_wheat", 10, 1006, 714, { "planting_year_offset": -1 } ]
+    ],
     "US-TX": [
       [ "seed_cotton_boll", 42, 420, 1214 ],
       [ "seed_red_winter_wheat", 35, 1001, 710, { "planting_year_offset": -1 } ],

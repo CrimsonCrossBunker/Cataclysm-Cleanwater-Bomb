@@ -194,14 +194,7 @@
     "sub_size": [ 5, 5 ],
     "hardness": 24,
     "extend": {
-      "allowed_tools": [
-        "circsaw_off",
-        "cordless_impact_wrench",
-        "reciprocating_saw",
-        "welder",
-        "welder_crude",
-        "welding_kit"
-      ]
+      "allowed_tools": [ "circsaw_off", "cordless_impact_wrench", "reciprocating_saw", "welder", "welder_crude", "welding_kit" ]
     }
   }
 ]

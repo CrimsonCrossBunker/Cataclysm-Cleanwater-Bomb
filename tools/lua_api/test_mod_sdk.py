@@ -100,7 +100,7 @@ class ModSdkTest(unittest.TestCase):
 
     def test_initialize_refuses_existing_config_and_cleans_partial_sdk(self):
         with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
+            root = Path(directory).resolve()
             source = root / "target.d.lua"
             source.write_text(DECLARATIONS, encoding="utf-8")
             mod = root / "existing"

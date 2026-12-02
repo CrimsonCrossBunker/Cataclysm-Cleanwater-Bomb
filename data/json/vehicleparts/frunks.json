@@ -8,7 +8,8 @@
     "description": "An enclosed front luggage compartment with a hinged lid.  It uses the same locks and cargo access as a rear trunk, with a hood-shaped exterior.",
     "categories": [ "cargo", "hull" ],
     "size": "75 L",
-    "extend": { "flags": [ "CARGO", "LOCKABLE_CARGO", "COVERED" ] }
+    "extend": { "flags": [ "CARGO", "LOCKABLE_CARGO", "COVERED" ] },
+    "delete": { "flags": [ "ENGINE_HOOD" ] }
   },
   {
     "id": "hdfrunk",
@@ -19,7 +20,8 @@
     "description": "An enclosed front luggage compartment with a reinforced hinged lid.  It uses the same locks and cargo access as a rear trunk, with a hood-shaped exterior.",
     "categories": [ "cargo", "hull" ],
     "size": "75 L",
-    "extend": { "flags": [ "CARGO", "LOCKABLE_CARGO", "COVERED" ] }
+    "extend": { "flags": [ "CARGO", "LOCKABLE_CARGO", "COVERED" ] },
+    "delete": { "flags": [ "ENGINE_HOOD" ] }
   },
   {
     "id": "xlfrunk",
@@ -30,6 +32,7 @@
     "description": "An enclosed front luggage compartment with a lightweight hinged lid.  It uses the same locks and cargo access as a rear trunk, with a hood-shaped exterior.",
     "categories": [ "cargo", "hull" ],
     "size": "50 L",
-    "extend": { "flags": [ "CARGO", "LOCKABLE_CARGO", "COVERED" ] }
+    "extend": { "flags": [ "CARGO", "LOCKABLE_CARGO", "COVERED" ] },
+    "delete": { "flags": [ "ENGINE_HOOD" ] }
   }
 ]

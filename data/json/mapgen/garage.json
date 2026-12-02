@@ -11,8 +11,8 @@
         "     EEEEEE    EEEEEE   ",
         "    eEEEEEE   eEEEEEE,,,",
         " ####======####======##,",
-        " #S§eMGMMGM...eMGMMGM§#,",
-        " #S..MGMMGM....MGMMGM.#,",
+        " #R§eMGMMGM...eMGMMGM§#,",
+        " #R..MGMMGM....MGMMGM.#,",
         " #c..MGMMGM....MGMMGM.#,",
         " #c..MGMMGM....MGMMGM.#,",
         " #c..MGMMGM....MGMMGM.#,",
@@ -66,13 +66,15 @@
         "t": "f_toilet",
         "x": "f_utility_shelf",
         "h": "f_chair",
-        "U": [ "f_dumpster", "f_recycle_bin" ]
+        "U": [ "f_dumpster", "f_recycle_bin" ],
+        "R": "f_rack"
       },
       "items": {
         "L": { "item": "clothing_work_set", "chance": 55 },
         "c": { "item": "mechanics", "chance": 60 },
         "S": { "item": "mechanics", "chance": 80, "repeat": [ 1, 6 ] },
-        "x": { "item": "SUS_welding_gear", "chance": 80, "repeat": [ 1, 2 ] }
+        "x": { "item": "SUS_welding_gear", "chance": 80, "repeat": [ 1, 2 ] },
+        "R": { "item": "automotive_tires_stock", "chance": 85, "repeat": [ 2, 4 ] }
       },
       "place_vehicles": [
         { "vehicle": "garage", "x": [ 8, 8 ], "y": [ 9, 10 ], "chance": 25, "rotation": 90 },
@@ -146,8 +148,8 @@
         " ^______~~~~~~~~~~~ zzW ",
         " wwwwww_~~~~~~~~~wwCCww ",
         " wxxxPw_~~~~~~~~~wdh.Lw ",
-        " wSx..w_~~~~~~~~_wd..Lw ",
-        " wS..xD_~~~~~~~~_+....+ ",
+        " wRx..w_~~~~~~~~_wd..Lw ",
+        " wR..xD_~~~~~~~~_+....+ ",
         " wS.x.w_~~~~~~~~_ww+www ",
         " wccccw4________4ws..tw ",
         " wwwwwwUUUUUUUUUUwwwwww ",
@@ -183,13 +185,15 @@
         "P": "f_hydraulic_press",
         "d": "f_desk",
         "C": "f_counter",
-        "z": [ "f_wreckage", "f_machinery_old", "f_dumpster", "f_region_flower" ]
+        "z": [ "f_wreckage", "f_machinery_old", "f_dumpster", "f_region_flower" ],
+        "R": "f_rack"
       },
       "items": {
         "L": { "item": "clothing_work_set", "chance": 55 },
         "c": { "item": "mechanics", "chance": 60 },
         "S": { "item": "mechanics", "chance": 80, "repeat": [ 1, 6 ] },
-        "x": { "item": "mechanics", "chance": 80, "repeat": [ 1, 3 ] }
+        "x": { "item": "mechanics", "chance": 80, "repeat": [ 1, 3 ] },
+        "R": { "item": "automotive_tires_stock", "chance": 85, "repeat": [ 2, 4 ] }
       },
       "place_vehicles": [
         { "vehicle": "garage", "x": [ 8, 8 ], "y": [ 9, 10 ], "chance": 25, "rotation": 90 },
@@ -260,7 +264,7 @@
         " #c.xx..xx.p|xx.+T|<..OX",
         " #l.xx..xx.c|x..|######X",
         " #w.........O.§xx#4UUXXX",
-        " #ScccccccwS######UXXXXX",
+        " #RcccccccwR######UXXXXX",
         " ############WWWWWWWWWWW",
         "                        "
       ],
@@ -306,7 +310,8 @@
         "f": "f_filing_cabinet",
         "h": "f_chair",
         "U": [ "f_dumpster", "f_recycle_bin" ],
-        "y": [ "f_indoor_plant", "f_indoor_plant_y" ]
+        "y": [ "f_indoor_plant", "f_indoor_plant_y" ],
+        "R": "f_rack"
       },
       "items": {
         "L": { "item": "clothing_work_set", "chance": 55 },
@@ -317,7 +322,8 @@
         "f": { "item": "SUS_office_filing_cabinet", "chance": 70, "repeat": [ 1, 2 ] },
         "d": { "item": "SUS_office_desk", "chance": 80 },
         "&": { "item": "SUS_toilet", "chance": 50 },
-        "T": { "item": "cleaning", "chance": 70, "repeat": [ 1, 6 ] }
+        "T": { "item": "cleaning", "chance": 70, "repeat": [ 1, 6 ] },
+        "R": { "item": "automotive_tires_stock", "chance": 85, "repeat": [ 2, 4 ] }
       },
       "place_vehicles": [ { "vehicle": "garage", "x": [ 8, 8 ], "y": [ 9, 10 ], "chance": 95, "rotation": 90 } ],
       "nested": { "§": { "chunks": [ "fire_extinguisher" ] } }

@@ -12,11 +12,7 @@
     "epower": "-1500 W",
     "flags": [ "APPLIANCE", "ENABLED_DRAINS_EPOWER", "SPLIT_HVAC_INDOOR" ],
     "requirements": {
-      "install": {
-        "skills": [ [ "mechanics", 1 ], [ "electronics", 1 ] ],
-        "time": "15 m",
-        "using": [ [ "vehicle_screw", 1 ] ]
-      },
+      "install": { "skills": [ [ "mechanics", 1 ], [ "electronics", 1 ] ], "time": "15 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "time": "6 m", "using": [ [ "vehicle_screw", 1 ] ] }
     },
     "breaks_into": [ { "item": "scrap", "count": [ 2, 4 ] }, { "item": "cable", "count": [ 2, 5 ] } ],
@@ -38,11 +34,7 @@
     "epower": "-1500 W",
     "flags": [ "APPLIANCE", "ENABLED_DRAINS_EPOWER", "SPLIT_HVAC_OUTDOOR" ],
     "requirements": {
-      "install": {
-        "skills": [ [ "mechanics", 1 ], [ "electronics", 1 ] ],
-        "time": "15 m",
-        "using": [ [ "vehicle_screw", 1 ] ]
-      },
+      "install": { "skills": [ [ "mechanics", 1 ], [ "electronics", 1 ] ], "time": "15 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "time": "6 m", "using": [ [ "vehicle_screw", 1 ] ] }
     },
     "breaks_into": [ { "item": "scrap", "count": [ 2, 4 ] }, { "item": "cable", "count": [ 2, 5 ] } ],
@@ -62,11 +54,7 @@
     "durability": 150,
     "flags": [ "APPLIANCE", "HYDRONIC_BOILER" ],
     "requirements": {
-      "install": {
-        "skills": [ [ "mechanics", 1 ], [ "electronics", 1 ] ],
-        "time": "15 m",
-        "using": [ [ "vehicle_screw", 1 ] ]
-      },
+      "install": { "skills": [ [ "mechanics", 1 ], [ "electronics", 1 ] ], "time": "15 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "time": "6 m", "using": [ [ "vehicle_screw", 1 ] ] }
     },
     "breaks_into": [ { "item": "scrap", "count": [ 2, 4 ] }, { "item": "cable", "count": [ 2, 5 ] } ],
@@ -120,11 +108,7 @@
     "durability": 150,
     "flags": [ "APPLIANCE", "HYDRONIC_RADIATOR", "NO_POWER_CONNECTION" ],
     "requirements": {
-      "install": {
-        "skills": [ [ "mechanics", 1 ], [ "electronics", 1 ] ],
-        "time": "15 m",
-        "using": [ [ "vehicle_screw", 1 ] ]
-      },
+      "install": { "skills": [ [ "mechanics", 1 ], [ "electronics", 1 ] ], "time": "15 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "time": "6 m", "using": [ [ "vehicle_screw", 1 ] ] }
     },
     "breaks_into": [ { "item": "scrap", "count": [ 2, 4 ] }, { "item": "cable", "count": [ 2, 5 ] } ],
@@ -144,11 +128,7 @@
     "durability": 150,
     "flags": [ "CABIN_HVAC" ],
     "requirements": {
-      "install": {
-        "skills": [ [ "mechanics", 1 ], [ "electronics", 1 ] ],
-        "time": "15 m",
-        "using": [ [ "vehicle_screw", 1 ] ]
-      },
+      "install": { "skills": [ [ "mechanics", 1 ], [ "electronics", 1 ] ], "time": "15 m", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "time": "6 m", "using": [ [ "vehicle_screw", 1 ] ] }
     },
     "breaks_into": [ { "item": "scrap", "count": [ 2, 4 ] }, { "item": "cable", "count": [ 2, 5 ] } ],

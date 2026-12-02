@@ -18,18 +18,48 @@
     "hardness": 30,
     "variants": [
       { "id": "horizontal", "label": "Horizontal", "symbols": "──│───│─", "symbols_broken": "#" },
-      { "id": "horizontal_front", "label": "Front Horizontal", "symbols": "──│───│─", "symbols_broken": "#" },
-      { "id": "horizontal_rear", "label": "Rear Horizontal", "symbols": "──│───│─", "symbols_broken": "#" },
-      { "id": "horizontal_2", "label": "Thick Horizontal", "symbols": "━━┃━━━┃━", "symbols_broken": "#" },
-      { "id": "horizontal_2_front", "label": "Front Thick Horizontal", "symbols": "━━┃━━━┃━", "symbols_broken": "#" },
+      {
+        "id": "horizontal_front",
+        "label": "Front Horizontal",
+        "symbols": "──│───│─",
+        "symbols_broken": "#"
+      },
+      {
+        "id": "horizontal_rear",
+        "label": "Rear Horizontal",
+        "symbols": "──│───│─",
+        "symbols_broken": "#"
+      },
+      {
+        "id": "horizontal_2",
+        "label": "Thick Horizontal",
+        "symbols": "━━┃━━━┃━",
+        "symbols_broken": "#"
+      },
+      {
+        "id": "horizontal_2_front",
+        "label": "Front Thick Horizontal",
+        "symbols": "━━┃━━━┃━",
+        "symbols_broken": "#"
+      },
       { "id": "vertical", "label": "Vertical", "symbols": "│\\─/│\\─/", "symbols_broken": "#" },
       { "id": "vertical_left", "label": "Left Vertical", "symbols": "│\\─/│\\─/", "symbols_broken": "#" },
       { "id": "vertical_right", "label": "Right Vertical", "symbols": "│\\─/│\\─/", "symbols_broken": "#" },
       { "id": "vertical_T_left", "label": "Left T Joint", "symbols": "│\\─/│\\─/", "symbols_broken": "#" },
       { "id": "vertical_T_right", "label": "Right T Joint", "symbols": "│\\─/│\\─/", "symbols_broken": "#" },
       { "id": "vertical_2", "label": "Thick Vertical", "symbols": "┃┃━┃┃┃━┃", "symbols_broken": "#" },
-      { "id": "vertical_2_left", "label": "Left Thick Vertical", "symbols": "┃┃━┃┃┃━┃", "symbols_broken": "#" },
-      { "id": "vertical_2_right", "label": "Right Thick Vertical", "symbols": "┃┃━┃┃┃━┃", "symbols_broken": "#" },
+      {
+        "id": "vertical_2_left",
+        "label": "Left Thick Vertical",
+        "symbols": "┃┃━┃┃┃━┃",
+        "symbols_broken": "#"
+      },
+      {
+        "id": "vertical_2_right",
+        "label": "Right Thick Vertical",
+        "symbols": "┃┃━┃┃┃━┃",
+        "symbols_broken": "#"
+      },
       { "id": "cover", "label": "Cover", "symbols": "^^<vvv>^", "symbols_broken": "#" },
       { "id": "cross", "label": "Cross", "symbols": "┼X┼X┼X┼X", "symbols_broken": "#" },
       { "id": "ne", "label": "Front Right", "symbols": "┐┐┌└└└┘┐", "symbols_broken": "#" },
@@ -215,10 +245,7 @@
     "item": "xlframe",
     "durability": 150,
     "description": "A small, lightweight frame made from pipework.  Other vehicle components can be mounted on it, and it can be attached to other frames to increase the vehicle's size.",
-    "breaks_into": [
-      { "item": "material_aluminium_ingot", "count": [ 1, 4 ] },
-      { "item": "scrap_aluminum", "count": [ 3, 10 ] }
-    ],
+    "breaks_into": [ { "item": "material_aluminium_ingot", "count": [ 1, 4 ] }, { "item": "scrap_aluminum", "count": [ 3, 10 ] } ],
     "//": "assuming about 50 cm square for a frame's welds",
     "requirements": {
       "install": {
@@ -246,10 +273,7 @@
     "durability": 150,
     "description": "A small, lightweight frame made from pipework.  Other vehicle components can be mounted on it, and it can be attached to other frames to increase the vehicle's size.  If all the frames and components of a vehicle are foldable, the vehicle can be folding into a small package and picked up as a normal item.",
     "folded_volume": "2500 ml",
-    "breaks_into": [
-      { "item": "material_aluminium_ingot", "count": [ 1, 4 ] },
-      { "item": "scrap_aluminum", "count": [ 3, 10 ] }
-    ],
+    "breaks_into": [ { "item": "material_aluminium_ingot", "count": [ 1, 4 ] }, { "item": "scrap_aluminum", "count": [ 3, 10 ] } ],
     "//": "assuming about 50 cm square for a frame's welds",
     "requirements": {
       "install": {
@@ -280,5 +304,32 @@
     "hardness": 42,
     "extend": { "flags": [ "NO_INSTALL_HIDDEN", "CABLE_PORTS" ] },
     "damage_reduction": { "all": 7 }
+  },
+  {
+    "id": "xlframe_narrow",
+    "type": "vehicle_part",
+    "copy-from": "xlframe",
+    "name": { "str": "narrow extra-light frame" },
+    "description": "A narrow pipework frame for bicycles, scooters and other slim vehicles.",
+    "looks_like": "xlframe",
+    "sub_size": [ 5, 1 ]
+  },
+  {
+    "id": "xlframe_small",
+    "type": "vehicle_part",
+    "copy-from": "xlframe",
+    "name": { "str": "small extra-light frame" },
+    "description": "A compact pipework base for shopping carts, hand trucks and other small wheeled equipment.",
+    "looks_like": "xlframe",
+    "sub_size": [ 5, 4 ]
+  },
+  {
+    "id": "foldxlframe_small",
+    "type": "vehicle_part",
+    "copy-from": "foldxlframe",
+    "name": { "str": "small foldable extra-light frame" },
+    "description": "A compact folding pipework base for small wheeled equipment.",
+    "looks_like": "foldxlframe",
+    "sub_size": [ 5, 4 ]
   }
 ]

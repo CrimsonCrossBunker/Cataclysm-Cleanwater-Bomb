@@ -1583,8 +1583,11 @@ class cata_tiles
         std::vector<deferred_subtile_critter> m_deferred_subtile_critters;
         bool m_deferring_subtile_pass = false;
 
+        enum class subtile_vpart_pass { all, background, foreground };
+        subtile_vpart_pass pending_subtile_vpart_pass_ = subtile_vpart_pass::all;
         bool draw_subtile_vpart_entry( const tile_render_info::sprite::subtile_vpart_entry &entry,
-                                       const tripoint_bub_ms &p, lit_level ll, int &height_3d );
+                                       const tripoint_bub_ms &p, lit_level ll, int &height_3d,
+                                       subtile_vpart_pass pass = subtile_vpart_pass::all );
 
         // Scratch render target for the ortho silhouette mask tint path. Sized
         // to fit the largest batched sprite region; reused across tiles/frames.

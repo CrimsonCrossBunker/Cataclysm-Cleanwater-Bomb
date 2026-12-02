@@ -1,5 +1,8 @@
 [
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "ambulance",
     "color_palette": "ems_standard",
     "type": "vehicle",
@@ -91,8 +94,9 @@
         "y": 5,
         "parts": [ "frame#horizontal_rear", "board#horizontal_rear", "roof", "beeper", "light_blue" ]
       },
-      { "x": -30, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -30, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": -12, "y": -5, "chance": 15, "item_groups": [ "ambulance_drugs" ] },
       { "x": -18, "y": -5, "chance": 15, "item_groups": [ "ambulance_drugs" ] },
@@ -101,6 +105,11 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "car_fbi",
     "color_palette": "swat_standard",
     "type": "vehicle",
@@ -170,14 +179,18 @@
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "engine_v8", "alternator_truck", "hood#horizontal_front" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": -12, "y": 4, "chance": 75, "magazine": 100, "ammo": 50, "item_groups": [ "longguns_cop_loaded" ] },
       { "x": -12, "y": 4, "chance": 100, "item_groups": [ "spare_tire_kit_small_jack" ] }
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "fire_engine",
     "color_palette": "firetruck_standard",
     "type": "vehicle",
@@ -323,8 +336,9 @@
         "x": 10,
         "y": 0,
         "parts": [ "hdframe#horizontal_front", "hood#horizontal_front", "engine_v8", "alternator_truck" ]
-      }
-    , { "x": 10, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 10, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": -24, "y": -5, "chance": 40, "items": [ "firehelmet" ] },
       { "x": -24, "y": -5, "chance": 20, "item_groups": [ "fireman_mask" ] },
@@ -380,6 +394,9 @@
     ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "fire_truck",
     "color_palette": "firetruck_standard",
     "type": "vehicle",
@@ -489,8 +506,9 @@
       { "x": -42, "y": 0, "parts": [ "hdframe#horizontal_rear", "door_opaque#rear", "roof" ] },
       { "x": -42, "y": 5, "parts": [ "hdframe#horizontal_rear", "board#horizontal_rear", "roof", "beeper" ] },
       { "x": -42, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] },
-      { "x": -12, "y": -9, "parts": [ "frame_narrow#vertical", "door_subtile#full_left", "atlas_roll_down_window" ] }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -12, "y": -9, "parts": [ "frame_narrow#vertical", "door_subtile#full_left", "atlas_roll_down_window" ] },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": 0, "chance": 1, "items": [ "roadmap" ] },
       { "x": -6, "y": 0, "chance": 8, "items": [ "smoxygen_tank" ] },
@@ -535,6 +553,11 @@
     ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "policecar",
     "color_palette": "police_standard",
     "type": "vehicle",
@@ -608,8 +631,9 @@
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "engine_v8", "alternator_truck", "hood#horizontal_front" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": -12, "y": -4, "chance": 5, "item_groups": [ "tools_entry" ] },
       { "x": -12, "y": -4, "chance": 5, "item_groups": [ "full_1st_aid" ] },
@@ -621,6 +645,11 @@
     "replace_parts": [ { "from": "transmission_us_at6", "to": "transmission_us_at4" } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "policecar_k9",
     "color_palette": "police_standard",
     "type": "vehicle",
@@ -694,8 +723,9 @@
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "engine_v8", "alternator_truck", "hood#horizontal_front" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": 4, "chance": 8, "items": [ "dog_whistle" ] },
       { "x": -12, "y": -4, "chance": 6, "item_groups": [ "cop_gear" ] },
@@ -706,6 +736,11 @@
     "replace_parts": [ { "from": "transmission_us_at6", "to": "transmission_us_at4" } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "policesuv",
     "color_palette": "police_standard",
     "type": "vehicle",
@@ -776,8 +811,8 @@
         "parts": [ "frame_narrow#vertical", "halfboard#wheel_right", "wheel_mount_medium", "wheel" ]
       },
       { "x": -24, "y": -6, "parts": [ "frame_narrow#vertical" ] },
-      { "x": -24, "y": -4, "parts": [ "frame#horizontal_rear", "door_trunk" ] },
-      { "x": -24, "y": 4, "parts": [ "frame#horizontal_rear", "door_trunk" ] },
+      { "x": -24, "y": -4, "parts": [ "frame#horizontal_rear", "door_trunk_glass" ] },
+      { "x": -24, "y": 4, "parts": [ "frame#horizontal_rear", "door_trunk_glass" ] },
       { "x": -24, "y": 6, "parts": [ "frame_narrow#vertical" ] },
       { "x": -24, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -18, "y": 0, "parts": [ "frame_narrow#vertical" ] },
@@ -788,8 +823,9 @@
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "engine_v8", "alternator_truck", "hood#horizontal_front" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": -12, "y": -4, "chance": 5, "item_groups": [ "cop_gear" ] },
       { "x": -12, "y": 4, "chance": 3, "magazine": 100, "ammo": 50, "item_groups": [ "cop_weapons" ] },
@@ -800,6 +836,11 @@
     "replace_parts": [ { "from": "transmission_us_at6", "to": "transmission_us_at4" } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "AWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "policesuv_k9",
     "color_palette": "police_standard",
     "type": "vehicle",
@@ -870,8 +911,8 @@
         "parts": [ "frame_narrow#vertical", "halfboard#wheel_right", "wheel_mount_medium", "wheel" ]
       },
       { "x": -24, "y": -6, "parts": [ "frame_narrow#vertical" ] },
-      { "x": -24, "y": -4, "parts": [ "frame#horizontal_rear", "door_trunk" ] },
-      { "x": -24, "y": 4, "parts": [ "frame#horizontal_rear", "door_trunk" ] },
+      { "x": -24, "y": -4, "parts": [ "frame#horizontal_rear", "door_trunk_glass" ] },
+      { "x": -24, "y": 4, "parts": [ "frame#horizontal_rear", "door_trunk_glass" ] },
       { "x": -24, "y": 6, "parts": [ "frame_narrow#vertical" ] },
       { "x": -24, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -18, "y": 0, "parts": [ "frame_narrow#vertical" ] },
@@ -882,8 +923,9 @@
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "engine_v8", "alternator_truck", "hood#horizontal_front" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": 4, "chance": 8, "items": [ "dog_whistle" ] },
       { "x": -12, "y": -4, "chance": 3, "item_groups": [ "tools_entry" ] },
@@ -896,6 +938,11 @@
     "replace_parts": [ { "from": "transmission_us_at6", "to": "transmission_us_at4" } ]
   },
   {
+    "front_tire": "wheel_225_55r17_all_season",
+    "rear_tire": "wheel_225_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "police_k9tpt",
     "color_palette": "police_standard",
     "type": "vehicle",
@@ -982,8 +1029,9 @@
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "engine_v8", "alternator_truck", "hood#horizontal_front" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": 4, "chance": 14, "items": [ "dog_whistle" ] },
       { "x": -12, "y": -4, "chance": 7, "item_groups": [ "cop_gear" ] },
@@ -995,6 +1043,9 @@
     "replace_parts": [ { "from": "transmission_us_at6", "to": "transmission_us_at4" } ]
   },
   {
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "floor",
     "id": "truck_swat",
     "color_palette": "swat_standard",
     "type": "vehicle",
@@ -1129,8 +1180,9 @@
         "x": -30,
         "y": 7,
         "parts": [ "frame_narrow#vertical", "hdboard#se", "plating_steel", "wheel_mount_medium", "wheel_wide" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": -12, "y": -5, "chance": 50, "item_groups": [ "swat_gear" ] },
       { "x": -12, "y": 5, "chance": 50, "magazine": 100, "ammo": 50, "item_groups": [ "guns_swat" ] },
@@ -1144,13 +1196,23 @@
     ]
   },
   {
+    "front_tire": "wheel_235_55r17_all_season",
+    "rear_tire": "wheel_235_55r17_all_season",
+    "drive_layout": "RWD",
+    "engine_orientation": "longitudinal",
+    "gear_selector": "column",
     "id": "policecar_old",
     "color_palette": "police_standard",
     "type": "vehicle",
     "name": "Old-Style Police Car",
     "grid_scale": 8,
     "curb_mass": "1900 kg",
-    "blueprint": [ [ "-o++o-" ], [ "+=##'|" ], [ "+=##'|" ], [ "-o++o-" ] ],
+    "blueprint": [
+      [ "-o++o-" ],
+      [ "+=##'|" ],
+      [ "+=##'|" ],
+      [ "-o++o-" ]
+    ],
     "parts": [
       { "x": 0, "y": 0, "parts": [ "frame_narrow#vertical", "shifter_console" ] },
       {
@@ -1217,8 +1279,9 @@
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "engine_v8_46_road", "alternator_truck", "hood#horizontal_front" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at4" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at4" ] }
+    ],
     "items": [
       { "x": -18, "y": -4, "chance": 5, "item_groups": [ "tools_entry" ] },
       { "x": -18, "y": -4, "chance": 5, "item_groups": [ "full_1st_aid" ] },

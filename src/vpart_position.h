@@ -102,6 +102,8 @@ class vpart_position
          * Broken parts are also never obstacles.
          */
         std::optional<vpart_reference> obstacle_at_part() const;
+        // Prefer a seat or aisle, with bare sub-tile frames as standing supports.
+        std::optional<vpart_reference> standing_part() const;
         /**
          * Returns the part displayed at this point of the vehicle.
          */
@@ -160,6 +162,7 @@ class optional_vpart_position : public std::optional<vpart_position>
         std::optional<vpart_reference> avail_part_with_feature( const std::string &f ) const;
         std::optional<vpart_reference> avail_part_with_feature( vpart_bitflags f ) const;
         std::optional<vpart_reference> obstacle_at_part() const;
+        std::optional<vpart_reference> standing_part() const;
         std::optional<vpart_reference> part_displayed() const;
         std::optional<vpart_reference> part_with_tool( map &here, const itype_id &tool_type ) const;
         std::optional<vpart_reference> part_with_unreserved_tool( map &here,

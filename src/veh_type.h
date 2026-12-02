@@ -210,6 +210,22 @@ struct veh_ter_mod {
     }
 };
 
+struct vpslot_tire {
+    int width_mm = 225;
+    int aspect_ratio = 55;
+    int rim_diameter_in = 17;
+    std::string type = "all_season";
+    float rolling_coefficient = 0.012f;
+    float dry_grip = 0.95f;
+    float wet_grip = 0.75f;
+    float offroad_grip = 0.55f;
+    float ice_grip = 0.12f;
+
+    bool is_valid() const;
+    double diameter_m() const;
+    void deserialize( const JsonObject &jo );
+};
+
 struct vpslot_wheel {
     bool was_loaded = false;
 
@@ -217,6 +233,7 @@ struct vpslot_wheel {
     int contact_area = 1;
     std::vector<veh_ter_mod> terrain_modifiers;
     float offroad_rating = 0.5f;
+    std::optional<vpslot_tire> tire;
 
     void deserialize( const JsonObject &jo );
 };
@@ -653,10 +670,11 @@ struct vehicle_prototype {
             std::pair<int, int> ammo_qty = { -1, -1 };
             itype_id fuel = itype_id::NULL_ID();
             std::vector<itype_id> tools;
+            double direction = 0;
 
             bool operator==( const part_def &other ) const {
                 return pos == other.pos && mount_level == other.mount_level && part == other.part &&
-                       variant == other.variant &&
+                       variant == other.variant && direction == other.direction &&
                        with_ammo == other.with_ammo && ammo_types == other.ammo_types && ammo_qty == other.ammo_qty &&
                        fuel == other.fuel && tools == other.tools;
             }
@@ -690,6 +708,11 @@ struct vehicle_prototype {
         /** Built during finalization: part-id string -> palette color-group index. */
         std::map<std::string, int> color_match;
 
+        std::string drive_layout;
+        std::string engine_orientation;
+        std::string gear_selector;
+        std::string front_tire;
+        std::string rear_tire;
         shared_ptr_fast<vehicle> blueprint;
 
         void load( const JsonObject &jo, std::string_view src );
