@@ -1,6 +1,5 @@
 #include "dialogue_internal.h"
-#include "sim/prompts/inventory_prompt_port.h"
-#include "game_inventory.h"
+#include "sim/world/choice_session.h"
 #include "domains/character/char_bionics_ops.h"
 
 static const efftype_id effect_asked_for_item( "asked_for_item" );
@@ -185,8 +184,46 @@ void talk_function::do_disassembly( npc &p )
 
 static void bionic_install_common( npc &p, Character &patron, Character &patient )
 {
-    item_location bionic;
-    ccb::sim::prompts::inv_install_bionic_into( p, patron, patient, true, bionic );
+    std::vector<item_location> candidates;
+    std::unordered_set<const item *> seen;
+    const auto collect_cbm = [&]( const item_location &loc ) {
+        if( loc && loc->type != nullptr && loc->type->bionic && seen.insert( loc.get_item() ).second ) {
+            candidates.push_back( loc );
+        }
+    };
+    for( const item_location &loc : patron.all_items_loc() ) {
+        collect_cbm( loc );
+    }
+    for( const item_location &loc : p.all_items_loc() ) {
+        collect_cbm( loc );
+    }
+    map &here = get_map();
+    for( const tripoint_bub_ms &pos : here.points_in_radius( patron.pos_bub( here ), 5 ) ) {
+        for( item &it : here.i_at( pos ) ) {
+            collect_cbm( item_location( map_cursor( here.get_abs( pos ) ), &it ) );
+        }
+    }
+    if( candidates.empty() ) {
+        return;
+    }
+    std::vector<ccb::protocol::ChoiceOption> options;
+    options.reserve( candidates.size() );
+    for( std::size_t idx = 0; idx < candidates.size(); ++idx ) {
+        const signed int price = npc_trading::bionic_install_price( p, patient, candidates[idx] );
+        options.push_back( {
+            std::to_string( idx ),
+            candidates[idx]->tname() + " - " + format_money( price ),
+            true
+        } );
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "dialogue::install_bionic", _( "Install which bionic?" ), std::move( options ) ) );
+    if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+        static_cast<std::size_t>( *ans->selected_index ) >= candidates.size() ) {
+        return;
+    }
+    item_location bionic = candidates[*ans->selected_index];
 
     if( !bionic ) {
         return;

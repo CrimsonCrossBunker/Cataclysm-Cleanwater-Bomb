@@ -1,6 +1,6 @@
 #include "dialogue_internal.h"
 #include "domains/items/item_pockets_ops.h"
-#include "sim/prompts/session_prompt_port.h"
+#include "sim/world/choice_session.h"
 
 static const activity_id ACT_GENERIC_GAME( "ACT_GENERIC_GAME" );
 static const activity_id ACT_TARGET_PRACTICE( "ACT_TARGET_PRACTICE" );
@@ -62,7 +62,28 @@ talk_effect_fun_t::func f_add_debt( const JsonObject &jo, std::string_view membe
 talk_effect_fun_t::func f_npc_rules_menu()
 {
     return []( dialogue const & d ) {
-        ccb::sim::prompts::show_follower_rules_ui( d.actor( true )->get_npc() );
+        npc *const guy = d.actor( true )->get_npc();
+        if( guy == nullptr ) {
+            return;
+        }
+        std::vector<std::string> rule_keys;
+        std::vector<ccb::protocol::ChoiceOption> options;
+        for( const auto &entry : ally_rule_strs ) {
+            const bool active = guy->rules.has_flag( entry.second.rule );
+            rule_keys.push_back( entry.first );
+            options.push_back( {
+                entry.first,
+                string_format( "[%s] %s", active ? "X" : " ", entry.first ),
+                true
+            } );
+        }
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "dialogue::follower_rules", _( "Toggle follower rule:" ), std::move( options ) ) );
+        if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+            static_cast<std::size_t>( *ans->selected_index ) < rule_keys.size() ) {
+            d.actor( true )->toggle_ai_rule( "ally_rule", rule_keys[*ans->selected_index] );
+        }
     };
 }
 

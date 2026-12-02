@@ -2,9 +2,7 @@
 
 #include "domains/dialogue/dialogue_internal.h"
 
-#include "sim/prompts/dialogue_prompt_port.h"
-#include "sim/prompts/prompt_port_registry.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "domains/vehicles/vehicle_work_types.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -24,9 +22,21 @@ using ccb::internal::dialogue_split::vehicle_part_repair_is_selectable;
 
 namespace
 {
-void notify_or_popup( const std::string &source, const std::string &msg )
+void notify_or_popup( const std::string &/*source*/, const std::string &msg )
 {
-    ccb::sim::prompts::notify_dialogue_popup( source.c_str(), msg );
+    add_msg( m_info, "%s", msg );
+}
+
+std::optional<int> query_option_index( const std::string &choice_id, const std::string &/*key*/,
+                                       const std::string &prompt,
+                                       std::vector<ccb::protocol::ChoiceOption> options )
+{
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one( choice_id, prompt, std::move( options ) ) );
+    if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ) {
+        return std::nullopt;
+    }
+    return *ans->selected_index;
 }
 
 } // namespace
@@ -37,20 +47,19 @@ static std::optional<std::string> choose_vehicle_part_variant( const vpart_info 
         return part.variant_default;
     }
     std::vector<std::string> variants;
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     for( const std::pair<const std::string, vpart_variant> &entry : part.variants ) {
-        const int idx = static_cast<int>( variants.size() );
         variants.push_back( entry.first );
-        options.emplace_back( idx, entry.first, entry.second.get_label(), true );
+        options.push_back( { entry.first, entry.second.get_label(), true } );
     }
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.text = _( "Choose cosmetic variant:" );
-    const int chosen_ret = ccb::sim::prompts::choose_dialogue_menu(
-                               "npctalk_funcs::choose_vehicle_part_variant", cfg, options );
-    if( chosen_ret < 0 || chosen_ret >= static_cast<int>( variants.size() ) ) {
+    const std::optional<int> idx = query_option_index(
+                                       "npctalk_funcs::choose_vehicle_part_variant",
+                                       "vehicle_part_variant", _( "Choose cosmetic variant:" ),
+                                       std::move( options ) );
+    if( !idx || static_cast<std::size_t>( *idx ) >= variants.size() ) {
         return std::nullopt;
     }
-    return variants[chosen_ret];
+    return variants[*idx];
 }
 
 static std::optional<int> choose_vehicle_part_direction( map &here, vehicle &veh,
@@ -65,22 +74,24 @@ static std::optional<int> choose_vehicle_part_direction( map &here, vehicle &veh
                                     _( "Choose a facing direction for the new %s and confirm, or cancel the installation." ),
                                     part.name() );
 
-    avatar &player_character = get_avatar();
-    const tripoint_rel_ms old_view_offset = player_character.mind().view_offset;
-    const tripoint_bub_ms origin = ccb::domains::vehicles::topology::mount_to_tripoint( veh,  &here, mount );
-    player_character.mind().view_offset = origin - player_character.pos_bub( here );
-    notify_or_popup( "npctalk_funcs::choose_vehicle_part_direction", dir_msg );
-    const std::optional<ccb::protocol::world_coord> chosen_wc =
-        ccb::sim::prompts::prompt_dialogue_look_around(
-            true, { origin.x(), origin.y(), origin.z() }, false );
-    const std::optional<tripoint_bub_ms> chosen = chosen_wc ?
-        std::optional<tripoint_bub_ms>( tripoint_bub_ms( chosen_wc->x, chosen_wc->y, chosen_wc->z ) ) :
-        std::nullopt;
-    player_character.mind().view_offset = old_view_offset;
-    if( !chosen || ( *chosen - origin ).xy() == point_rel_ms::zero ) {
+    const tripoint_bub_ms origin = ccb::domains::vehicles::topology::mount_to_tripoint( veh, &here, mount );
+    const tripoint_abs_ms origin_abs = here.get_abs( origin );
+    ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
+                                         "npctalk_funcs::choose_vehicle_part_direction", dir_msg );
+    spec.suggested_target = ccb::protocol::world_coord{
+        origin_abs.x(), origin_abs.y(), origin_abs.z()
+    };
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        std::move( spec ) );
+    if( !ans || ans->cancelled || !ans->target_coord ) {
         return std::nullopt;
     }
-    const point_rel_ms delta = ( *chosen - origin ).xy();
+    const tripoint_bub_ms chosen = here.get_bub( tripoint_abs_ms(
+                                       ans->target_coord->x, ans->target_coord->y, ans->target_coord->z ) );
+    if( ( chosen - origin ).xy() == point_rel_ms::zero ) {
+        return std::nullopt;
+    }
+    const point_rel_ms delta = ( chosen - origin ).xy();
     const units::angle direction = normalize( atan2( delta.raw() ) - veh.face.dir() );
     return static_cast<int>( std::lround( units::to_degrees( direction ) ) );
 }
@@ -96,7 +107,7 @@ static std::optional<vehicle_part_install_candidate> choose_vehicle_part_source(
         return candidates.front();
     }
 
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( candidates.size() );
     for( size_t index = 0; index < candidates.size(); ++index ) {
         const vehicle_part_install_candidate &candidate = candidates[index];
@@ -107,22 +118,23 @@ static std::optional<vehicle_part_install_candidate> choose_vehicle_part_source(
                                       format_money( candidate.labor_cost ),
                                       format_money( candidate.total_cost ) ) :
                                   string_format( _( "labor %s" ), format_money( candidate.labor_cost ) );
-        options.emplace_back(
-            static_cast<int>( index ), std::to_string( index ),
+        options.push_back( {
+            std::to_string( index ),
             string_format( _( "%1$s: %2$s — %3$s; %4$s" ), source,
-            candidate.location->tname(), price,
-            to_string_approx( install_time ) ),
+                           candidate.location->tname(), price,
+                           to_string_approx( install_time ) ),
             true
-        );
+        } );
     }
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.text = _( "Choose the exact part and supplier:" );
-    const int chosen_ret = ccb::sim::prompts::choose_dialogue_menu(
-                               "npctalk_funcs::choose_vehicle_part_source", cfg, options );
-    if( chosen_ret < 0 || chosen_ret >= static_cast<int>( candidates.size() ) ) {
+    const std::optional<int> idx = query_option_index(
+                                       "npctalk_funcs::choose_vehicle_part_source",
+                                       "vehicle_part_source",
+                                       _( "Choose the exact part and supplier:" ),
+                                       std::move( options ) );
+    if( !idx || static_cast<std::size_t>( *idx ) >= candidates.size() ) {
         return std::nullopt;
     }
-    return candidates[chosen_ret];
+    return candidates[*idx];
 }
 
 static std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sources(
@@ -159,20 +171,20 @@ static std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sou
                                                 _( "This area needs %1$d parts, but only %2$d are available between you and "
                                                     "the mechanic.  Installing these would leave %3$d compatible tiles unchanged." ),
                                                 count, install_count, count - install_count );
-        const std::vector<ccb::sim::prompts::PromptMenuOption> shortage_options = {
-            { 0, "cancel", _( "Cancel installation" ), true },
-            { 1, "install", string_format( _( "Install as many as possible (%d parts)" ), install_count ), true }
+        std::vector<ccb::protocol::ChoiceOption> shortage_options = {
+            { "cancel", _( "Cancel installation" ), true },
+            { "install", string_format( _( "Install as many as possible (%d parts)" ), install_count ), true }
         };
-        ccb::sim::prompts::PromptMenuConfig cfg;
-        cfg.text = shortage_prompt;
-        const int shortage_ret = ccb::sim::prompts::choose_dialogue_menu(
-                                     "npctalk_funcs::vehicle_part_shortage", cfg, shortage_options );
-        if( shortage_ret != 1 ) {
+        const std::optional<int> shortage_ret = query_option_index(
+                                                    "npctalk_funcs::vehicle_part_shortage",
+                                                    "vehicle_part_shortage", shortage_prompt,
+                                                    std::move( shortage_options ) );
+        if( !shortage_ret || *shortage_ret != 1 ) {
             return {};
         }
     }
 
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     std::vector<std::vector<vehicle_part_install_candidate>> orders;
     for( const bool shop_first : {
              false, true
@@ -194,24 +206,24 @@ static std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sou
             shop_count += source.supplied_by_mechanic ? 1 : 0;
         }
         const bool valid_cost = total_cost <= std::numeric_limits<int>::max();
-        const int idx = static_cast<int>( orders.size() );
         const std::string label = valid_cost ?
                                   string_format( _( "%1$s: %2$d yours, %3$d from mechanic; total %4$s" ),
                                       shop_first ? _( "Buy from mechanic first" ) : _( "Use your parts first" ),
                                       install_count - shop_count, shop_count,
                                       format_money( static_cast<int>( total_cost ) ) ) :
                                   _( "The total price is too high.  Choose a smaller area." );
-        options.emplace_back( idx, shop_first ? "shop_first" : "yours_first", label, valid_cost );
+        options.push_back( { shop_first ? "shop_first" : "yours_first", label, valid_cost } );
         orders.push_back( std::move( order ) );
     }
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.text = _( "Choose supplies for the batch installation (one part per position):" );
-    const int chosen_ret = ccb::sim::prompts::choose_dialogue_menu(
-                               "npctalk_funcs::choose_vehicle_part_batch_sources", cfg, options );
-    if( chosen_ret < 0 || chosen_ret >= static_cast<int>( orders.size() ) ) {
+    const std::optional<int> idx = query_option_index(
+                                       "npctalk_funcs::choose_vehicle_part_batch_sources",
+                                       "vehicle_part_batch_sources",
+                                       _( "Choose supplies for the batch installation (one part per position):" ),
+                                       std::move( options ) );
+    if( !idx || static_cast<std::size_t>( *idx ) >= orders.size() ) {
         return {};
     }
-    return orders[chosen_ret];
+    return orders[*idx];
 }
 
 namespace ccb::internal::dialogue_split
@@ -271,30 +283,46 @@ void talk_function::select_vehicle_part_service( npc &p )
     p.shop_restock();
     ccb::domains::character::drop_invalid_inventory( p );
     const trade_item_locations trade_items = npc_trading::get_trade_item_locations( player_character, p );
-    std::set<itype_id> available_base_items;
-    for( const item_location &location : trade_items.you ) {
-        if( location ) {
-            available_base_items.insert( location->typeId() );
+
+    std::vector<vehicle_service_selection> selections;
+    std::vector<ccb::protocol::ChoiceOption> options;
+    for( int part_idx = 0; part_idx < veh->part_count(); ++part_idx ) {
+        const vehicle_part &part = veh->part( part_idx );
+        if( vehicle_part_repair_is_selectable( part ) ) {
+            vehicle_service_selection sel;
+            sel.action = vehicle_service_action::repair;
+            sel.part_index = part_idx;
+            options.push_back( {
+                "repair:" + std::to_string( part_idx ),
+                string_format( _( "Repair %s" ), part.name() ),
+                true
+            } );
+            selections.push_back( sel );
+        }
+        if( !vehicle_service_removal_denial( *veh, part_idx ) ) {
+            vehicle_service_selection sel;
+            sel.action = vehicle_service_action::remove;
+            sel.part_index = part_idx;
+            options.push_back( {
+                "remove:" + std::to_string( part_idx ),
+                string_format( _( "Remove %s" ), part.name() ),
+                true
+            } );
+            selections.push_back( sel );
         }
     }
-    for( const item_location &location : trade_items.trader ) {
-        if( location ) {
-            available_base_items.insert( location->typeId() );
-        }
-    }
-    std::vector<std::string> base_item_ids;
-    base_item_ids.reserve( available_base_items.size() );
-    for( const itype_id &id : available_base_items ) {
-        base_item_ids.push_back( id.str() );
-    }
-    vehicle_service_selection selection;
-    if( !ccb::sim::prompts::select_vehicle_service_action(
-            here, *veh, base_item_ids,
-    []( const map &, const vehicle_part & part ) {
-        return vehicle_part_repair_is_selectable( part );
-    }, selection ) ) {
+    if( options.empty() ) {
         return;
     }
+    const std::optional<int> picked_idx = query_option_index(
+                                              "npctalk_funcs::select_vehicle_part_service",
+                                              "vehicle_part_service",
+                                              _( "Select vehicle service action:" ),
+                                              std::move( options ) );
+    if( !picked_idx || static_cast<std::size_t>( *picked_idx ) >= selections.size() ) {
+        return;
+    }
+    const vehicle_service_selection &selection = selections[*picked_idx];
 
     const std::string vehicle_snapshot = vehicle_service_state_snapshot( *veh );
     if( selection.action == vehicle_service_action::repair ) {
@@ -315,7 +343,6 @@ void talk_function::select_vehicle_part_service( npc &p )
 
 void talk_function::goto_location( npc &p )
 {
-    int i = 0;
     std::vector<basecamp *> camps;
     tripoint_abs_omt destination;
     Character &player_character = get_player_character();
@@ -330,68 +357,68 @@ void talk_function::goto_location( npc &p )
         if( !camp ) {
             continue;
         }
-        basecamp *temp_camp = *camp;
-        camps.push_back( temp_camp );
+        camps.push_back( *camp );
     }
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
-    for( const basecamp *iter : camps ) {
-        const int idx = i++;
+    std::vector<ccb::protocol::ChoiceOption> options;
+    for( std::size_t idx = 0; idx < camps.size(); ++idx ) {
         //~ %1$s: camp name, %2$s: coordinates of the camp
-        options.emplace_back(
-            idx, std::to_string( idx ),
+        options.push_back( {
+            std::to_string( idx ),
             string_format( pgettext( "camp", "%1$s at %2$s" ),
-            iter->camp_name(), iter->camp_omt_pos().to_string() ),
+                           camps[idx]->camp_name(), camps[idx]->camp_omt_pos().to_string() ),
             true
-        );
+        } );
     }
-    options.emplace_back(
-        i++, "current_location", _( "My current location" ),
+    const int cur_loc_idx = static_cast<int>( options.size() );
+    options.push_back( {
+        "current_location", _( "My current location" ),
         p.pos_abs_omt() != player_character.pos_abs_omt()
-    );
-    options.emplace_back(
-        i++, "my_destination", _( "My destination" ),
+    } );
+    const int my_dest_idx = static_cast<int>( options.size() );
+    options.push_back( {
+        "my_destination", _( "My destination" ),
         !player_character.mind().omt_path.empty()
-    );
-    options.emplace_back( i, "cancel", _( "Cancel" ), true );
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.text = _( "Select a destination" );
-    const int index = ccb::sim::prompts::choose_dialogue_menu(
-                          "npctalk_funcs::goto_location", cfg, options );
-    if( index < 0 || index >= i ) {
+    } );
+    const int cancel_idx = static_cast<int>( options.size() );
+    options.push_back( { "cancel", _( "Cancel" ), true } );
+    const std::optional<int> index = query_option_index(
+                                         "npctalk_funcs::goto_location", "goto_location",
+                                         _( "Select a destination" ), std::move( options ) );
+    if( !index || *index >= cancel_idx ) {
         return;
     }
-    if( index == static_cast<int>( camps.size() ) ) {
+    if( *index == cur_loc_idx ) {
         destination = player_character.pos_abs_omt();
-    } else if( index == static_cast<int>( camps.size() ) + 1 ) {
-        // This looks nuts, but omt_path is emplaced in reverse order. So the front of the vector is our destination
+    } else if( *index == my_dest_idx ) {
+        // omt_path is emplaced in reverse order. So the front of the vector is our destination
         destination = player_character.mind().omt_path.front();
     } else {
-        const basecamp *selected_camp = camps[index];
-        destination = selected_camp->camp_omt_pos();
+        destination = camps[*index]->camp_omt_pos();
     }
-    p.goal = destination;
-    p.mind().omt_path = overmap_buffer.get_travel_path( p.pos_abs_omt(), p.goal,
-        overmap_path_params::for_npc() ).points;
-    if( destination == tripoint_abs_omt::zero || destination.is_invalid() ||
-        p.mind().omt_path.empty() ) {
+    const std::vector<tripoint_abs_omt> path = overmap_buffer.get_travel_path(
+                p.pos_abs_omt(), destination, overmap_path_params::for_npc() ).points;
+    if( destination == tripoint_abs_omt::zero || destination.is_invalid() || path.empty() ) {
         p.goal = npc::no_goal_point;
         p.mind().omt_path.clear();
         add_msg( m_info, _( "That is not a valid destination for %s." ), p.disp_name() );
         return;
     }
-    ccb::sim::prompts::show_dialogue_npc_om_path( p );
-    int tiles_to_travel = p.mind().omt_path.size();
+    const int tiles_to_travel = path.size();
     time_duration ETA = time_between_npc_OM_moves * tiles_to_travel;
     ETA = ETA * rng_float( 0.8, 1.2 ); // Add +-20% variance in our estimate
-    if( !ccb::sim::prompts::confirm_dialogue_yn(
+    const ccb::protocol::ChoiceAnswer *const confirm_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::confirm(
             "npctalk_funcs::goto_location_confirm",
             string_format(
                 _( "Estimated time to arrival: %1$s  \nTiles to travel: %2$d  \nIs this path and destination acceptable?" ),
-                to_string_approx( ETA ), tiles_to_travel ) ) ) {
+                to_string_approx( ETA ), tiles_to_travel ) ) );
+    if( !confirm_ans || confirm_ans->cancelled || !confirm_ans->confirmed ) {
         p.goal = npc::no_goal_point;
         p.mind().omt_path.clear();
         return;
     }
+    p.goal = destination;
+    p.mind().omt_path = path;
     p.set_mission( NPC_MISSION_TRAVELLING );
     p.chatbin.first_topic = p.chatbin.talk_friend_guard;
     p.guard_pos = std::nullopt;
@@ -416,7 +443,7 @@ static void bionic_remove_common( npc &p, Character &patient )
             bionic_types.push_back( bio_itype );
             if( item::type_is_defined( bio_itype ) ) {
                 item tmp = item( bio_itype, calendar::turn_zero );
-                bionic_names.push_back( tmp.tname() + " - " + format_money( 5000 + ( ccb::domains::items::price( tmp,  true ) / 4 ) ) );
+                bionic_names.push_back( tmp.tname() + " - " + format_money( 5000 + ( ccb::domains::items::price( tmp, true ) / 4 ) ) );
             } else {
                 bionic_names.push_back( bio.id.str() + " - " + format_money( 5000 ) );
             }
@@ -424,25 +451,24 @@ static void bionic_remove_common( npc &p, Character &patient )
         }
     }
     // Choose bionic if applicable
-    std::vector<ccb::sim::prompts::PromptMenuOption> bio_options;
+    std::vector<ccb::protocol::ChoiceOption> bio_options;
     bio_options.reserve( bionic_names.size() );
     for( size_t idx = 0; idx < bionic_names.size(); ++idx ) {
-        bio_options.emplace_back(
-            static_cast<int>( idx ), bionic_types[idx].str(), bionic_names[idx], true );
+        bio_options.push_back( { bionic_types[idx].str(), bionic_names[idx], true } );
     }
-    ccb::sim::prompts::PromptMenuConfig bio_cfg;
-    bio_cfg.text = _( "Which bionic do you wish to uninstall?" );
-    const int bionic_index = ccb::sim::prompts::choose_dialogue_menu(
-                                 "npctalk_funcs::bionic_remove", bio_cfg, bio_options );
+    const std::optional<int> bionic_index = query_option_index(
+                                                "npctalk_funcs::bionic_remove", "bionic_remove",
+                                                _( "Which bionic do you wish to uninstall?" ),
+                                                std::move( bio_options ) );
     // Did we cancel?
-    if( bionic_index < 0 || static_cast<size_t>( bionic_index ) >= bionics.size() ) {
+    if( !bionic_index || static_cast<size_t>( *bionic_index ) >= bionics.size() ) {
         notify_or_popup( "npctalk_funcs::bionic_remove", _( "You decide to hold off…" ) );
         return;
     }
 
     signed int price;
-    if( item::type_is_defined( bionic_types[bionic_index] ) ) {
-        price = 5000 + ( ccb::domains::items::price( item( bionic_types[bionic_index], calendar::turn_zero ),  true ) / 4 );
+    if( item::type_is_defined( bionic_types[*bionic_index] ) ) {
+        price = 5000 + ( ccb::domains::items::price( item( bionic_types[*bionic_index], calendar::turn_zero ), true ) / 4 );
     } else {
         price = 5000;
     }
@@ -451,8 +477,8 @@ static void bionic_remove_common( npc &p, Character &patient )
     }
 
     //Makes the doctor awesome at uninstalling but not perfect
-    if( ccb::domains::character::can_uninstall_bionic( patient,  *bionics[bionic_index], p, false, 20 ) ) {
-        ccb::domains::character::uninstall_bionic( patient,  *bionics[bionic_index], p, false, 20 );
+    if( ccb::domains::character::can_uninstall_bionic( patient, *bionics[*bionic_index], p, false, 20 ) ) {
+        ccb::domains::character::uninstall_bionic( patient, *bionics[*bionic_index], p, false, 20 );
     }
 }
 
@@ -483,30 +509,27 @@ static void generic_barber( const std::string &mut_type )
     } else if( mut_type == "facial_hair" ) {
         menu_text = _( "Choose a new facial hair style" );
     }
-    int index = 0;
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
-    options.emplace_back( index, "cancel", _( "Actually…  I've changed my mind." ), true, 'q' );
+    std::vector<ccb::protocol::ChoiceOption> options;
+    options.push_back( { "cancel", _( "Actually…  I've changed my mind." ), true } );
     std::vector<trait_and_var> hair_muts = mutations_var_in_type( mut_type );
     Character &player_character = get_player_character();
     trait_and_var cur_hair;
     for( const trait_and_var &elem : hair_muts ) {
-        if( ccb::domains::character::has_trait_variant( player_character,  elem ) ) {
+        if( ccb::domains::character::has_trait_variant( player_character, elem ) ) {
             cur_hair = elem;
         }
-        index += 1;
-        options.emplace_back( index, elem.variant, elem.name(), true );
+        options.push_back( { elem.variant, elem.name(), true } );
     }
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.text = menu_text;
-    const int choice = ccb::sim::prompts::choose_dialogue_menu(
-                           "npctalk_funcs::generic_barber", cfg, options );
-    if( choice <= 0 || static_cast<std::size_t>( choice ) > hair_muts.size() ) {
+    const std::optional<int> choice = query_option_index(
+                                          "npctalk_funcs::generic_barber", "generic_barber",
+                                          menu_text, std::move( options ) );
+    if( !choice || *choice <= 0 || static_cast<std::size_t>( *choice ) > hair_muts.size() ) {
         return;
     }
     if( player_character.has_trait( cur_hair.trait ) ) {
-        ccb::domains::character::remove_mutation( player_character,  cur_hair.trait, true );
+        ccb::domains::character::remove_mutation( player_character, cur_hair.trait, true );
     }
-    const trait_and_var &chosen = hair_muts[choice - 1];
+    const trait_and_var &chosen = hair_muts[*choice - 1];
     player_character.set_mutation( chosen.trait, chosen.trait->variant( chosen.variant ) );
     add_msg( m_info, _( "You get a trendy new cut!" ) );
 }
@@ -526,34 +549,27 @@ npc *pick_follower()
     const map &here = get_map();
 
     std::vector<npc *> followers;
-    std::vector<ccb::protocol::world_coord> locations;
-
     for( npc &guy : g->all_npcs() ) {
         if( guy.is_player_ally() && get_player_view().sees( here, guy ) ) {
             followers.push_back( &guy );
-            const tripoint_bub_ms gp = guy.pos_bub();
-            locations.push_back( { gp.x(), gp.y(), gp.z() } );
         }
     }
 
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( followers.size() );
-    for( size_t i = 0; i < followers.size(); ++i ) {
-        options.emplace_back(
-            static_cast<int>( i ),
-            std::to_string( followers[i]->getID().get_value() ),
-            followers[i]->get_name(),
+    for( const npc *follower : followers ) {
+        options.push_back( {
+            std::to_string( follower->getID().get_value() ),
+            follower->get_name(),
             true
-        );
+        } );
     }
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.text = _( "Select a follower" );
-    cfg.points = std::move( locations );
-    const int chosen_ret = ccb::sim::prompts::choose_dialogue_menu(
-                               "npctalk_funcs::pick_follower", cfg, options );
-    if( chosen_ret < 0 || static_cast<size_t>( chosen_ret ) >= followers.size() ) {
+    const std::optional<int> idx = query_option_index(
+                                       "npctalk_funcs::pick_follower", "pick_follower",
+                                       _( "Select a follower" ), std::move( options ) );
+    if( !idx || static_cast<size_t>( *idx ) >= followers.size() ) {
         return nullptr;
     }
 
-    return followers[ chosen_ret ];
+    return followers[*idx];
 }

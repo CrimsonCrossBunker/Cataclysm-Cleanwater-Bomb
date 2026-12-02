@@ -1,5 +1,5 @@
 #include "dialogue_internal.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/world/choice_session.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {
@@ -388,16 +388,51 @@ talk_effect_fun_t::func f_choose_adjacent_highlight( const JsonObject &jo, std::
             return cond( d );
         };
 
-        const std::optional<ccb::protocol::world_coord> picked_coord =
-            ccb::sim::prompts::choose_adjacent_highlight_from_pred(
-                here, { target_pos.x(), target_pos.y(), target_pos.z() },
-                message.evaluate( d ).translated(), failure_message.evaluate( d ).translated(),
-                [&f]( const ccb::protocol::world_coord c ) { return f( tripoint_bub_ms( c.x, c.y, c.z ) ); },
-                allow_vertical, allow_autoselect );
+        std::vector<tripoint_abs_ms> valid_abs;
+        const int z_delta = allow_vertical ? 1 : 0;
+        for( int dz = -z_delta; dz <= z_delta; ++dz ) {
+            for( int dy = -1; dy <= 1; ++dy ) {
+                for( int dx = -1; dx <= 1; ++dx ) {
+                    const tripoint_bub_ms cand = target_pos + tripoint_rel_ms( dx, dy, dz );
+                    if( here.inbounds( cand ) && f( cand ) ) {
+                        valid_abs.push_back( here.get_abs( cand ) );
+                    }
+                }
+            }
+        }
+        std::optional<tripoint_abs_ms> picked_abs;
+        if( valid_abs.empty() ) {
+            const std::string fail_msg = failure_message.evaluate( d ).translated();
+            if( !fail_msg.empty() ) {
+                add_msg( m_info, "%s", fail_msg );
+            }
+        } else if( valid_abs.size() == 1 && allow_autoselect ) {
+            picked_abs = valid_abs.front();
+        } else {
+            std::vector<ccb::protocol::ChoiceOption> options;
+            options.reserve( valid_abs.size() );
+            for( const tripoint_abs_ms &p_abs : valid_abs ) {
+                const std::string coord_id = string_format( "%d,%d,%d", p_abs.x(), p_abs.y(), p_abs.z() );
+                options.push_back( { coord_id, coord_id, true } );
+            }
+            const tripoint_abs_ms center_abs = here.get_abs( target_pos );
+            ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
+                                                 "dialogue::choose_adjacent",
+                                                 message.evaluate( d ).translated(),
+                                                 std::move( options ) );
+            spec.suggested_target = ccb::protocol::world_coord{
+                center_abs.x(), center_abs.y(), center_abs.z()
+            };
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                std::move( spec ) );
+            if( ans && !ans->cancelled && ans->target_coord ) {
+                picked_abs = tripoint_abs_ms(
+                    ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );
+            }
+        }
 
-        if( picked_coord.has_value() ) {
-            write_var_value( output_var.type, output_var.name, &d,
-                             here.get_abs( tripoint_bub_ms( picked_coord->x, picked_coord->y, picked_coord->z ) ) );
+        if( picked_abs.has_value() ) {
+            write_var_value( output_var.type, output_var.name, &d, *picked_abs );
         } else {
             run_eoc_vector( false_eocs, d );
         }

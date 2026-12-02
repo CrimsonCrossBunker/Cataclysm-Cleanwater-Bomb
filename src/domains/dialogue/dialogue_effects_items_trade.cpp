@@ -1,7 +1,5 @@
 #include "dialogue_internal.h"
-#include "sim/prompts/inventory_prompt_port.h"
-#include "sim/prompts/dialogue_prompt_port.h"
-#include "game_inventory.h"
+#include "sim/world/choice_session.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
@@ -339,7 +337,9 @@ talk_effect_fun_t::func f_bulk_trade_accept( const JsonObject &jo, std::string_v
                     break; // bulk donate has a variable number to transfer but bulk trade always takes everything
                 }
             }
-            if( !ccb::sim::prompts::confirm_dialogue_yn( "npctalk::bulk_trade_confirm", warning ) ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::confirm( "npctalk::bulk_trade_confirm", warning ) );
+            if( !ans || ans->cancelled || !ans->confirmed ) {
                 return;
             }
         }
@@ -581,9 +581,33 @@ talk_effect_fun_t::func f_pickup_items( const JsonObject &jo, std::string_view m
         Character *c = d.actor( is_npc )->get_character();
         Pickup::pick_info info = Pickup::pick_info( extra_moves_per_item, max_volume, max_mass );
         if( c ) {
-            drop_locations picked;
-            ccb::sim::prompts::inv_pickup_into( { { target_pos.x(), target_pos.y(), target_pos.z() } }, {}, &info, [&picked]( const item_location & loc, const int qty ) { picked.emplace_back( loc, qty ); } );
-            ( *c ).pick_up( picked );
+            map &here = get_map();
+            std::vector<item_location> candidates;
+            std::vector<ccb::protocol::ChoiceOption> options;
+            for( item &it : here.i_at( target_pos ) ) {
+                if( ( info.max_volume >= 0_ml && it.volume() > info.max_volume ) ||
+                    ( info.max_mass >= 0_gram && it.weight() > info.max_mass ) ) {
+                    continue;
+                }
+                options.push_back( { std::to_string( candidates.size() ), it.tname(), true } );
+                candidates.emplace_back( map_cursor( target_pos_abs ), &it );
+            }
+            if( !candidates.empty() ) {
+                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    ccb::protocol::ChoiceSpec::select_many(
+                        "dialogue::pickup_items", _( "Pick up items:" ), std::move( options ) ) );
+                if( ans && !ans->cancelled ) {
+                    drop_locations picked;
+                    for( const int idx : ans->selected_indices ) {
+                        if( idx >= 0 && static_cast<std::size_t>( idx ) < candidates.size() ) {
+                            picked.emplace_back( candidates[idx], candidates[idx]->count() );
+                        }
+                    }
+                    if( !picked.empty() ) {
+                        ( *c ).pick_up( picked );
+                    }
+                }
+            }
         }
     };
 }

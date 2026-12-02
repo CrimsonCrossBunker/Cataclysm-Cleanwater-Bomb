@@ -1,5 +1,5 @@
 #include "dialogue_internal.h"
-#include "sim/prompts/session_prompt_port.h"
+#include "sim/world/choice_session.h"
 
 static const activity_id ACT_AIM( "ACT_AIM" );
 static const activity_id ACT_SOCIALIZE( "ACT_SOCIALIZE" );
@@ -270,11 +270,36 @@ avatar_talk_to_result avatar::talk_to( std::unique_ptr < talker > talk_with,
         return started == dialogue_start_result::rejected ?
                avatar_talk_to_result::rejected : avatar_talk_to_result::not_started;
     }
-    ccb::sim::prompts::DialogueSessionUiConfig ui_cfg;
-    ui_cfg.is_computer = is_computer;
-    ui_cfg.is_not_conversation = is_not_conversation;
-    ui_cfg.remote_name = remote_name;
-    ccb::sim::prompts::run_dialogue_conversation_loop( d, ui_cfg );
+    int step = 0;
+    while( !d.done && d.prepare_topic() ) {
+        std::vector<ccb::protocol::ChoiceOption> options;
+        options.reserve( d.responses.size() );
+        for( std::size_t idx = 0; idx < d.responses.size(); ++idx ) {
+            const dialogue_option_line line =
+                d.responses[idx].create_option_line( d, std::to_string( idx + 1 ), is_computer );
+            const bool enabled = d.responses[idx].truefalse_condition( d );
+            options.push_back( { std::to_string( idx ), line.text, enabled } );
+        }
+        const std::string speaker = d.speaker_name( is_not_conversation, remote_name );
+        const std::string prompt = speaker.empty()
+                                   ? d.prepared_challenge()
+                                   : string_format( "%s: %s", speaker, d.prepared_challenge() );
+        const std::optional<ccb::protocol::ChoiceAnswer> ans =
+            ccb::sim::ChoiceSession::consume_active(
+                ccb::protocol::ChoiceSpec::select_one(
+                    "dialogue::topic::" + d.topic_stack.back().id + "::" + std::to_string( step++ ),
+                    prompt, std::move( options ) ) );
+        if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+            static_cast<std::size_t>( *ans->selected_index ) >= d.responses.size() ) {
+            break;
+        }
+        const std::optional<talk_topic> next =
+            d.select_response( static_cast<std::size_t>( *ans->selected_index ),
+                               d.response_revision(), false );
+        if( !next || !d.advance_conversation( *next ) ) {
+            break;
+        }
+    }
     d.finish_conversation();
     if( !mission_dialogue::participants_live( d ) ) {
         return avatar_talk_to_result::completed;

@@ -430,7 +430,9 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
 #ifdef MP_ENABLED
             const int pre_chat_moves = player_character.get_moves();
 #endif
-            chat( mouse_target );
+            ccb::legacy_frontends::menus::run_with_interactive_choices( [&]() {
+                chat( mouse_target );
+            } );
 #ifdef MP_ENABLED
             cata_mp::mp_client_post_action( pre_chat_moves );
 #endif

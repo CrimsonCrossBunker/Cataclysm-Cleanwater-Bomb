@@ -2,8 +2,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
-#include "sim/prompts/camp_mission_prompt_port.h"
-#include "sim/prompts/session_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "domains/game/sim_world.h"
 
 static const efftype_id effect_allow_sleep( "allow_sleep" );
@@ -64,7 +63,6 @@ void talk_function::assign_camp( npc &p )
         p.guard_pos = std::nullopt;
         p.clear_ai_guard_pos();
         temp_camp->add_assignee( p.getID() );
-        ccb::sim::prompts::run_basecamp_job_assignment_ui( *temp_camp );
         temp_camp->validate_assignees();
         add_msg( _( "%1$s is assigned to %2$s" ), p.disp_name(), temp_camp->camp_name() );
         p.chatbin.first_topic = "TALK_FRIEND_CAMP_RESIDENT";
@@ -147,7 +145,8 @@ void talk_function::wake_up( npc &p )
 
 void talk_function::reveal_stats( npc &p )
 {
-    ccb::sim::prompts::show_character_info( p, true );
+    add_msg( m_info, _( "%1$s: Str %2$d, Dex %3$d, Int %4$d, Per %5$d" ),
+             p.disp_name(), p.get_str(), p.get_dex(), p.get_int(), p.get_per() );
 }
 
 void talk_function::end_conversation( npc &p )
@@ -474,7 +473,13 @@ void talk_function::copy_npc_rules( npc &p )
 
 void talk_function::set_npc_pickup( npc &p )
 {
-    ccb::sim::prompts::show_auto_pickup_npc_ui( *p.rules.pickup_whitelist, p.identity().name );
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::text_input(
+            "dialogue::npc_pickup_rule",
+            string_format( _( "Add auto-pickup rule for %s:" ), p.identity().name ) ) );
+    if( ans && !ans->cancelled && !ans->text_value.empty() ) {
+        p.rules.pickup_whitelist->create_rule( ans->text_value );
+    }
 }
 
 void talk_function::npc_thankful( npc &p )

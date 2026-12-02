@@ -1,6 +1,5 @@
 #include "dialogue_internal.h"
-#include "sim/prompts/inventory_prompt_port.h"
-#include "game_inventory.h"
+#include "sim/world/choice_session.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {
@@ -110,13 +109,51 @@ talk_effect_fun_t::func f_run_inv_eocs( const JsonObject &jo,
         Character *guy = d.actor( is_npc )->get_character();
         if( guy ) {
             const auto f = [d, guy, title]( const item_location_filter & filter ) {
-                item_location selected;
-                ccb::sim::prompts::inv_titled_filter_loc_into( filter, *guy, title.evaluate( d ).translated(), -1, {}, selected );
-                return selected;
+                std::vector<item_location> candidates;
+                std::vector<ccb::protocol::ChoiceOption> options;
+                for( const item_location &loc : guy->all_items_loc() ) {
+                    if( loc && filter( loc ) ) {
+                        options.push_back( { std::to_string( candidates.size() ), loc->tname(), true } );
+                        candidates.push_back( loc );
+                    }
+                }
+                if( candidates.empty() ) {
+                    return item_location{};
+                }
+                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "dialogue::run_inv_eoc_single",
+                        title.evaluate( d ).translated(), std::move( options ) ) );
+                if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+                    static_cast<std::size_t>( *ans->selected_index ) >= candidates.size() ) {
+                    return item_location{};
+                }
+                return candidates[*ans->selected_index];
             };
             const auto f_mul = [d, guy, title]( const item_location_filter & filter ) {
                 drop_locations selected;
-                ccb::sim::prompts::inv_titled_multi_filter_into( filter, *guy, title.evaluate( d ).translated(), -1, {}, [&selected]( const item_location & loc, const int qty ) { selected.emplace_back( loc, qty ); } );
+                std::vector<item_location> candidates;
+                std::vector<ccb::protocol::ChoiceOption> options;
+                for( const item_location &loc : guy->all_items_loc() ) {
+                    if( loc && filter( loc ) ) {
+                        options.push_back( { std::to_string( candidates.size() ), loc->tname(), true } );
+                        candidates.push_back( loc );
+                    }
+                }
+                if( candidates.empty() ) {
+                    return selected;
+                }
+                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    ccb::protocol::ChoiceSpec::select_many(
+                        "dialogue::run_inv_eoc_multi",
+                        title.evaluate( d ).translated(), std::move( options ) ) );
+                if( ans && !ans->cancelled ) {
+                    for( const int idx : ans->selected_indices ) {
+                        if( idx >= 0 && static_cast<std::size_t>( idx ) < candidates.size() ) {
+                            selected.emplace_back( candidates[idx], candidates[idx]->count() );
+                        }
+                    }
+                }
                 return selected;
             };
             run_item_eocs( d, is_npc, guy->all_items_loc(), option.evaluate( d ), true_eocs, false_eocs, data,
