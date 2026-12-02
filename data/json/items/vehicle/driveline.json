@@ -25,7 +25,7 @@
     "id": "axle_differential",
     "copy-from": "road_transmission",
     "type": "ITEM",
-    "name": { "str": "axle differential and half-shafts" },
+    "name": { "str": "axle differential and half-shafts", "str_pl": "axle differentials and half-shafts" },
     "description": "A differential and axle shafts connecting both wheels on one axle.  Mount it on the same fore-aft line as the wheels.",
     "weight": "28 kg",
     "volume": "12 L",
