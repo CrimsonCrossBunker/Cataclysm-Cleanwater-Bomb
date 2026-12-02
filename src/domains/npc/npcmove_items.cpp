@@ -31,6 +31,126 @@ void npc::see_item_say_smth( const itype_id &object, const std::string &smth )
     }
 }
 
+struct npc_find_item_scan {
+    npc &who;
+    map &here;
+    npc_short_term_cache &ai_cache;
+    const Character *leader = nullptr;
+    units::volume volume_allowed = 0_ml;
+    double best_value = 0.0;
+    std::string wanted_name;
+    bool declined_dynamically = false;
+    std::function<bool( const tripoint_bub_ms & )> sees_danger_fn;
+};
+
+static bool consider_npc_pickup_item( npc_find_item_scan &scan, const item &it,
+                                      const tripoint_bub_ms &p )
+{
+    if( craft_reservation::contains_reserved( it ) ||
+        craft_reservation::contains_live_craft( it ) ) {
+        scan.declined_dynamically = true;
+        return false;
+    }
+    const auto failed = scan.who.autonomy.failed_loot.find( scan.here.get_abs( p ) );
+    if( scan.who.is_player_ally() && failed != scan.who.autonomy.failed_loot.end() &&
+        calendar::turn < failed->second ) {
+        scan.declined_dynamically = true;
+        return false;
+    }
+    if( scan.who.is_player_ally() &&
+        ( scan.who.autonomous_target_reserved( it ) || scan.sees_danger_fn( p ) ||
+          ( scan.who.get_attitude() == NPCATT_FOLLOW &&
+            ( !scan.leader || rl_dist( p, scan.leader->pos_bub() ) > 4 ) ) ) ) {
+        scan.declined_dynamically = true;
+        return false;
+    }
+    if( !::good_for_pickup( it, scan.who, p ) ) {
+        return false;
+    }
+    const double score = scan.who.has_item_whitelist() ? 1000 :
+                         scan.who.is_player_ally()
+                         ? scan.who.autonomous_item_score( it ) - rl_dist( scan.who.pos_bub(), p ) * 3.0
+                         : scan.who.value( it );
+    if( score <= scan.best_value ) {
+        return false;
+    }
+    scan.who.wanted_item_pos = p;
+    scan.best_value = score;
+    return true;
+}
+
+static void scan_npc_pickup_tile( npc_find_item_scan &scan, const tripoint_bub_ms &p )
+{
+    if( scan.who.is_player_ally() && g->check_zone( zone_type_NO_NPC_PICKUP, p ) ) {
+        add_msg_debug( debugmode::DF_NPC_ITEMAI,
+                       "%s didn't pick up an item because it's in a no-pickup zone.",
+                       scan.who.identity().name );
+        return;
+    }
+    const tripoint_abs_ms abs_p = scan.who.pos_abs() + ( p - scan.who.pos_bub() );
+    const int prev_num_items = scan.ai_cache.searched_tiles.get( abs_p, -1 );
+    map_stack m_stack = scan.here.i_at( p );
+    int num_items = m_stack.size();
+    const optional_vpart_position vp = scan.here.veh_at( p );
+    if( vp ) {
+        if( const std::optional<vpart_reference> vp_cargo = vp.cargo() ) {
+            num_items += vp_cargo->items().size();
+        }
+    }
+    if( !scan.who.is_player_ally() && prev_num_items == num_items ) {
+        return;
+    }
+    scan.declined_dynamically = false;
+    const auto cache_tile = [&]() {
+        if( scan.who.wanted_item.get_item() == nullptr && !scan.declined_dynamically ) {
+            scan.ai_cache.searched_tiles.insert( 1000, abs_p, num_items );
+        }
+    };
+    bool can_see = false;
+    if( ccb::domains::maps::sees_some_items( scan.here, p, scan.who ) && scan.who.sees( scan.here, p ) ) {
+        can_see = true;
+        for( item &it : m_stack ) {
+            if( consider_npc_pickup_item( scan, it, p ) ) {
+                scan.who.wanted_item = item_location{ map_cursor{ tripoint_bub_ms( p ) }, &it };
+            }
+        }
+    }
+    if( can_see || scan.who.sees( scan.here, p ) ) {
+        can_see = true;
+        if( scan.who.has_item_whitelist() && scan.who.wanted_item.get_item() == nullptr &&
+            scan.wanted_name.empty() && scan.volume_allowed >= 250_ml ) {
+            for( const auto &entry : ccb::domains::maps::get_harvest_names( scan.here, p ) ) {
+                if( scan.who.item_name_whitelisted( entry ) ) {
+                    scan.wanted_name = entry;
+                    scan.who.wanted_item_pos = p;
+                    break;
+                }
+            }
+        }
+    }
+    if( !vp || vp->vehicle().is_moving() || !( can_see || scan.who.sees( scan.here, p ) ) ) {
+        cache_tile();
+        return;
+    }
+    const std::optional<vpart_reference> cargo = vp.cargo();
+    static const std::string locked_string( "LOCKED" );
+    static const std::string cargo_locking_string( "CARGO_LOCKING" );
+    if( !cargo || cargo->has_feature( locked_string ) ||
+        vp.part_with_feature( cargo_locking_string, true ) ) {
+        cache_tile();
+        return;
+    }
+    for( item &it : cargo->items() ) {
+        if( consider_npc_pickup_item( scan, it, p ) ) {
+            scan.who.wanted_item = {
+                vehicle_cursor{ cargo->vehicle(), static_cast<ptrdiff_t>( cargo->part_index() ) },
+                &it
+            };
+        }
+    }
+    cache_tile();
+}
+
 void npc::find_item()
 {
     if( is_hallucination() ) {
@@ -38,9 +158,7 @@ void npc::find_item()
         see_item_say_smth( itype_lsd, chat_snippets().snip_yes_to_lsd.translated() );
         return;
     }
-
     if( is_player_ally() && !rules.has_flag( ally_rule::allow_pick_up ) ) {
-        // Grabbing stuff not allowed by our "owner"
         add_msg_debug( debugmode::DF_NPC_ITEMAI,
                        "%s considered picking something up but player said not to.", identity_.name );
         return;
@@ -54,177 +172,44 @@ void npc::find_item()
         }
         refresh_autonomous_inventory();
     }
-    double best_value = is_player_ally() ? 0.0 : minimum_item_value();
-    // Not perfect, but has to mirror pickup code
-    units::volume volume_allowed = ccb::domains::character::free_space( *this );
-    units::mass   weight_allowed = weight_capacity() - weight_carried();
-    // For some reason range limiting by vision doesn't work properly
-    const int range = 6;
-    //int range = sight_range( g->light_level( posz() ) );
-    //range = std::max( 1, std::min( 12, range ) );
-
+    const units::volume volume_allowed = ccb::domains::character::free_space( *this );
+    const units::mass weight_allowed = weight_capacity() - weight_carried();
     if( volume_allowed <= 0_ml || weight_allowed <= 0_gram ) {
         add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s considered picking something up, but no storage left.",
                        identity_.name );
         return;
     }
 
-    bool declined_dynamically = false;
-    const Character *leader = attitude == NPCATT_FOLLOW ? follower_leader() : nullptr;
-    const auto consider_item =
-        [&best_value, this, &declined_dynamically, leader]
-    ( const item & it, const tripoint_bub_ms & p ) {
-        // Targets whole stack entries, so an exact-uid test would send the NPC after a
-        // container holding a reserved provider.
-        if( craft_reservation::contains_reserved( it ) ||
-            craft_reservation::contains_live_craft( it ) ) {
-            declined_dynamically = true;
-            return false;
-        }
-        const auto failed = autonomy.failed_loot.find( get_map().get_abs( p ) );
-        if( is_player_ally() && failed != autonomy.failed_loot.end() && calendar::turn < failed->second ) {
-            declined_dynamically = true;
-            return false;
-        }
-        if( is_player_ally() && ( autonomous_target_reserved( it ) ||
-                                  sees_dangerous_field( p ) || ( attitude == NPCATT_FOLLOW &&
-                                          ( !leader || rl_dist( p, leader->pos_bub() ) > 4 ) ) ) ) {
-            declined_dynamically = true;
-            return false;
-        }
-        if( ::good_for_pickup( it, *this, p ) ) {
-            const double score = has_item_whitelist() ? 1000 :
-                                 is_player_ally() ? autonomous_item_score( it ) -
-                                 rl_dist( pos_bub(), p ) * 3.0 : value( it );
-            if( score <= best_value ) {
-                return false;
-            }
-            wanted_item_pos = p;
-            best_value = score;
-            return true;
-        } else {
-            return false;
-        }
-    };
-
     map &here = get_map();
-    // Harvest item doesn't exist, so we'll be checking by its name
-    std::string wanted_name;
-    const auto consider_terrain =
-    [ this, volume_allowed, &wanted_name, &here ]( const tripoint_bub_ms & p ) {
-        // We only want to pick plants when there are no items to pick
-        if( !has_item_whitelist() || wanted_item.get_item() != nullptr || !wanted_name.empty() ||
-            volume_allowed < 250_ml ) {
-            return;
-        }
-
-        const auto &harvest = ccb::domains::maps::get_harvest_names( here,  p );
-        for( const auto &entry : harvest ) {
-            if( item_name_whitelisted( entry ) ) {
-                wanted_name = entry;
-                wanted_item_pos = p;
-                break;
-            }
+    npc_find_item_scan scan{
+        *this, here, ai_cache, attitude == NPCATT_FOLLOW ? follower_leader() : nullptr,
+        volume_allowed, is_player_ally() ? 0.0 : minimum_item_value(), {}, false,
+        [this]( const tripoint_bub_ms &p ) {
+            return sees_dangerous_field( p );
         }
     };
-
-    for( const tripoint_bub_ms &p : closest_points_first( pos_bub(), range ) ) {
-        // TODO: Make this sight check not overdraw nearby tiles
-        // TODO: Optimize that zone check
-        if( is_player_ally() && g->check_zone( zone_type_NO_NPC_PICKUP, p ) ) {
-            add_msg_debug( debugmode::DF_NPC_ITEMAI,
-                           "%s didn't pick up an item because it's in a no-pickup zone.", identity_.name );
-            continue;
-        }
-
-        const tripoint_abs_ms abs_p = pos_abs() + ( p - pos_bub() );
-        const int prev_num_items = ai_cache.searched_tiles.get( abs_p, -1 );
-        // Prefetch the number of items present so we can bail out if we already checked here.
-        map_stack m_stack = here.i_at( p );
-        int num_items = m_stack.size();
-        const optional_vpart_position vp = here.veh_at( p );
-        if( vp ) {
-            if( const std::optional<vpart_reference> vp_cargo = vp.cargo() ) {
-                num_items += vp_cargo->items().size();
-            }
-        }
-        if( !is_player_ally() && prev_num_items == num_items ) {
-            continue;
-        }
-        // Both reservation release and craft completion don't change item count, so a
-        // tile declined for either reason shouldn't be remembered as empty.
-        declined_dynamically = false;
-        auto cache_tile = [this, &abs_p, num_items, &declined_dynamically]() {
-            if( wanted_item.get_item() == nullptr && !declined_dynamically ) {
-                ai_cache.searched_tiles.insert( 1000, abs_p, num_items );
-            }
-        };
-        bool can_see = false;
-        if( ccb::domains::maps::sees_some_items( here,  p, *this ) && sees( here, p ) ) {
-            can_see = true;
-            for( item &it : m_stack ) {
-                if( consider_item( it, p ) ) {
-                    wanted_item = item_location{ map_cursor{tripoint_bub_ms( p )}, &it };
-                }
-            }
-        }
-
-        // Not cached because it gets checked once and isn't expected to change.
-        if( can_see || sees( here, p ) ) {
-            can_see = true;
-            consider_terrain( p );
-        }
-
-        if( !vp || vp->vehicle().is_moving() || !( can_see || sees( here, p ) ) ) {
-            cache_tile();
-            continue;
-        }
-        const std::optional<vpart_reference> cargo = vp.cargo();
-        static const std::string locked_string( "LOCKED" );
-        // TODO: Let player know what parts are safe from NPC thieves
-        if( !cargo || cargo->has_feature( locked_string ) ) {
-            cache_tile();
-            continue;
-        }
-
-        static const std::string cargo_locking_string( "CARGO_LOCKING" );
-        if( vp.part_with_feature( cargo_locking_string, true ) ) {
-            cache_tile();
-            continue;
-        }
-
-        for( item &it : cargo->items() ) {
-            if( consider_item( it, p ) ) {
-                wanted_item = {  vehicle_cursor{ cargo->vehicle(), static_cast<ptrdiff_t>( cargo->part_index() ) }, &it };
-            }
-        }
-        cache_tile();
+    for( const tripoint_bub_ms &p : closest_points_first( pos_bub(), 6 ) ) {
+        scan_npc_pickup_tile( scan, p );
     }
 
     if( wanted_item.get_item() != nullptr ) {
-        wanted_name = wanted_item->tname();
+        scan.wanted_name = wanted_item->tname();
     }
-
-    if( wanted_name.empty() ) {
+    if( scan.wanted_name.empty() ) {
         return;
     }
 
     fetching_item = true;
-
-    // TODO: Move that check above, make it multi-target pathing and use it
-    // to limit tiles available for choice of items
     const int dist_to_item = rl_dist( wanted_item_pos, pos_bub() );
-    if( const std::optional<tripoint_bub_ms> dest = ccb::internal::npc_split::nearest_passable(
-            wanted_item_pos, pos_bub() ) ) {
+    if( const std::optional<tripoint_bub_ms> dest =
+            ccb::internal::npc_split::nearest_passable( wanted_item_pos, pos_bub() ) ) {
         if( !update_path( *dest ) && dist_to_item > 1 ) {
             path.clear();
         }
     } else if( dist_to_item > 1 ) {
         path.clear();
     }
-
     if( path.empty() && dist_to_item > 1 ) {
-        // Do not reacquire the same unreachable supply every maintenance cycle.
         if( is_player_ally() ) {
             if( autonomy.failed_loot.size() >= 8 ) {
                 autonomy.failed_loot.erase( autonomy.failed_loot.begin() );
@@ -234,9 +219,8 @@ void npc::find_item()
         fetching_item = false;
         wanted_item = {};
     }
-
     if( fetching_item && rl_dist( wanted_item_pos, pos_bub() ) > 1 && is_walking_with() ) {
-        say( _( "Hold on, I want to pick up that %s." ), wanted_name );
+        say( _( "Hold on, I want to pick up that %s." ), scan.wanted_name );
     }
 }
 

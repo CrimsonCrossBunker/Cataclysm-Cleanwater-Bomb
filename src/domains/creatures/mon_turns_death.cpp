@@ -202,16 +202,130 @@ void monster::process_turn()
     Creature::process_turn();
 }
 
+static void release_dying_monster_grabs( monster &mon, map *here )
+{
+    if( !mon.has_effect_with_flag( json_flag_GRAB_FILTER ) ) {
+        return;
+    }
+    creature_tracker &creatures = get_creature_tracker();
+    for( const tripoint_bub_ms &player_pos : here->points_in_radius( mon.pos_bub( *here ), 1, 0 ) ) {
+        Creature *you = creatures.creature_at( here->get_abs( player_pos ) );
+        if( !you || !you->has_effect_with_flag( json_flag_GRAB ) ) {
+            continue;
+        }
+        bool grabbed = false;
+        for( const tripoint_bub_ms &mon_pos : here->points_in_radius( player_pos, 1, 0 ) ) {
+            const monster *const other = creatures.creature_at<monster>( here->get_abs( mon_pos ) );
+            if( other && other->has_effect_with_flag( json_flag_GRAB_FILTER ) && other != &mon ) {
+                grabbed = true;
+                break;
+            }
+        }
+        if( !grabbed ) {
+            you->add_msg_player_or_npc( m_good, _( "The last enemy holding you collapses!" ),
+                                        _( "The last enemy holding <npcname> collapses!" ) );
+            for( const effect &grab : you->get_effects_with_flag( json_flag_GRAB ) ) {
+                you->remove_effect( grab.get_id() );
+            }
+            continue;
+        }
+        for( const effect &grab : you->get_effects_with_flag( json_flag_GRAB ) ) {
+            if( mon.is_grabbing( grab.get_bp().id() ) ) {
+                you->remove_effect( grab.get_effect_type()->id, grab.get_bp() );
+            }
+        }
+    }
+}
+
+static void populate_monster_corpse_drops( monster &mon, map *here, item_location &corpse )
+{
+    if( mon.death_drops ) {
+        mon.move_special_item_to_inv( mon.tack_item );
+        mon.move_special_item_to_inv( mon.armor_item );
+        mon.move_special_item_to_inv( mon.storage_item );
+        mon.move_special_item_to_inv( mon.tied_item );
+        for( auto &[slot, equipment] : mon.custom_pet_equipment ) {
+            mon.move_special_item_to_inv( equipment );
+        }
+        mon.custom_pet_equipment.clear();
+        if( mon.has_effect( effect_heavysnare ) ) {
+            mon.add_item( item( itype_rope_6, calendar::turn_zero ) );
+            mon.add_item( item( itype_snare_trigger, calendar::turn_zero ) );
+        }
+        if( mon.has_effect( effect_beartrap ) ) {
+            mon.add_item( item( itype_beartrap, calendar::turn_zero ) );
+        }
+        if( !mon.no_extra_death_drops ) {
+            mon.drop_items_on_death( here, corpse.get_item() );
+        }
+        mon.spawn_dissectables_on_death( corpse.get_item() );
+    }
+    if( mon.death_drops && !mon.is_hallucination() ) {
+        for( const item &it : mon.inv ) {
+            if( it.has_var( "DESTROY_ITEM_ON_MON_DEATH" ) ) {
+                continue;
+            }
+            if( corpse ) {
+                ccb::domains::items::force_insert_item( *( corpse ), it, pocket_type::CONTAINER );
+            } else {
+                here->add_item_or_charges( mon.pos_bub( *here ), it );
+            }
+        }
+        for( const item &it : mon.dissectable_inv ) {
+            if( corpse ) {
+                corpse->put_in( it, pocket_type::CORPSE );
+            } else {
+                here->add_item( mon.pos_bub( *here ), it );
+            }
+        }
+    }
+    if( corpse ) {
+        ccb::domains::items::process( *( corpse ), *here, nullptr, corpse.pos_bub( *here ) );
+        if( reality_bubble().inbounds( mon.pos_abs() ) ) {
+            corpse.make_active();
+        }
+    }
+}
+
+static void notify_nearby_friends_of_monster_death( const monster &mon, const Creature *nkiller )
+{
+    const bool trigger = mon.type->has_anger_trigger( mon_trigger::FRIEND_DIED ) ||
+                         mon.type->has_fear_trigger( mon_trigger::FRIEND_DIED ) ||
+                         mon.type->has_placate_trigger( mon_trigger::FRIEND_DIED );
+    if( !trigger ) {
+        return;
+    }
+    const int light = g->light_level( mon.posz() );
+    map &here = get_map();
+    for( monster &critter : g->all_monsters() ) {
+        if( critter.faction->attitude( mon.faction ) != MFA_FRIENDLY ) {
+            continue;
+        }
+        if( here.sees( critter.pos_bub(), mon.pos_bub(), light ) ) {
+            if( critter.type->has_anger_trigger( mon_trigger::FRIEND_DIED ) ) {
+                critter.anger += 15;
+                if( nkiller != nullptr && nkiller->triggers_monster_character_aggro() ) {
+                    add_msg_debug( debugmode::DF_MONSTER,
+                                   "%s's character aggro triggered by killing a friendly %s",
+                                   critter.name(), mon.name() );
+                    critter.aggro_character = true;
+                }
+            } else if( critter.type->has_fear_trigger( mon_trigger::FRIEND_DIED ) ) {
+                critter.morale -= 15;
+            } else if( critter.type->has_placate_trigger( mon_trigger::FRIEND_DIED ) ) {
+                critter.anger -= 15;
+            }
+        }
+    }
+}
+
 void monster::die( map *here, Creature *nkiller )
 {
     if( dead ) {
-        // We are already dead, don't die again, note that monster::dead is
-        // *only* set to true in this function!
         return;
     }
-    // We were carrying a creature, deposit the rider
     if( has_effect( effect_ridden ) && mounted_player ) {
-        ccb::domains::character::forced_dismount( *(mounted_player) );
+        ccb::domains::character::forced_dismount( *( mounted_player ) );
     }
     g->set_critter_died();
     dead = true;
@@ -219,50 +333,10 @@ void monster::die( map *here, Creature *nkiller )
     if( Creature *killer = get_killer(); killer != nullptr && !is_hallucination() ) {
         killer->credit_monster_kill_event( *this, compute_kill_xp( type->id ) );
     }
-    creature_tracker &creatures = get_creature_tracker();
-    if( has_effect_with_flag( json_flag_GRAB_FILTER ) ) {
-        // Need to filter out which limb we were grabbing before death
-        for( const tripoint_bub_ms &player_pos : here->points_in_radius( pos_bub( *here ), 1,
-                0 ) ) {
-            Creature *you = creatures.creature_at( here->get_abs( player_pos ) );
-            if( !you || !you->has_effect_with_flag( json_flag_GRAB ) ) {
-                continue;
-            }
-            // ...but if there are no grabbers around we can just skip to the end
-            bool grabbed = false;
-            for( const tripoint_bub_ms &mon_pos : here->points_in_radius( player_pos, 1, 0 ) ) {
-                const monster *const mon = creatures.creature_at<monster>( here->get_abs( mon_pos ) );
-                // No persisting our grabs from beyond the grave, but we also don't get to remove the effect early
-                if( mon && mon->has_effect_with_flag( json_flag_GRAB_FILTER ) && mon != this ) {
-                    grabbed = true;
-                    break;
-                }
-            }
-            if( !grabbed ) {
-                you->add_msg_player_or_npc( m_good, _( "The last enemy holding you collapses!" ),
-                                            _( "The last enemy holding <npcname> collapses!" ) );
-                // A loop for safety
-                for( const effect &grab : you->get_effects_with_flag( json_flag_GRAB ) ) {
-                    you->remove_effect( grab.get_id() );
-                }
-                continue;
-            }
-            // Iterate through all your grabs to figure out which one this critter held
-            for( const effect &grab : you->get_effects_with_flag( json_flag_GRAB ) ) {
-                if( is_grabbing( grab.get_bp().id() ) ) {
-                    const effect_type effid = *grab.get_effect_type();
-                    you->remove_effect( effid.id, grab.get_bp() );
-                }
-            }
-        }
-    }
+    release_dying_monster_grabs( *this, here );
 
-    // If we're a queen, make nearby groups of our type start to die out
     if( !is_hallucination() && has_flag( mon_flag_QUEEN ) ) {
-        // The submap coordinates of this monster, monster groups coordinates are
-        // submap coordinates.
         const tripoint_abs_sm abssub = coords::project_to<coords::sm>( pos_abs() );
-        // Do it for overmap above/below too
         for( const tripoint_abs_sm &p : points_in_radius( abssub, HALF_MAPSIZE, 1 ) ) {
             for( mongroup *&mgp : overmap_buffer.groups_at( p ) ) {
                 if( MonsterGroupManager::IsMonsterInGroup( mgp->type, type->id ) ) {
@@ -273,25 +347,19 @@ void monster::die( map *here, Creature *nkiller )
     }
     mission::on_creature_death( *this );
 
-    // Hallucinations always just disappear
     if( is_hallucination() ) {
         mdeath::disappear( *this );
         return;
     }
 
     add_msg_if_player_sees( *this, m_good, type->mdeath_effect.death_message.translated(), name() );
-
     if( type->mdeath_effect.has_effect ) {
-        //Not a hallucination, go process the death effects.
         spell death_spell = type->mdeath_effect.sp.get_spell( *this );
         if( killer != nullptr && !type->mdeath_effect.sp.self &&
-            // TODO: Get the death_spell stuff to work on any map.
-            death_spell.is_target_in_range( *this,
-                                            killer->pos_bub() ) ) { // The operation called uses reality bubble internally
-            death_spell.cast_all_effects( *this,
-                                          killer->pos_bub() );      // ditto, so we should feed them pos_bub().
+            death_spell.is_target_in_range( *this, killer->pos_bub() ) ) {
+            death_spell.cast_all_effects( *this, killer->pos_bub() );
         } else if( type->mdeath_effect.sp.self ) {
-            death_spell.cast_all_effects( *this, pos_bub() );              // ditto.
+            death_spell.cast_all_effects( *this, pos_bub() );
         }
     }
 
@@ -299,28 +367,19 @@ void monster::die( map *here, Creature *nkiller )
         type->id.str(), type->mdeath_effect.lua_platform_mod,
         type->mdeath_effect.lua_platform_handler, *this, killer, pos_abs() );
 
-    // scale overkill damage by enchantments
     if( nkiller ) {
         set_hp( nkiller->modify_overkill_damage( get_hp() ) );
     }
 
     item_location corpse;
-
-    // If this monster dies underwater in swim-under terrain and is aquatic (fish),
-    // do not create a corpse on the tile (prevent corpse drop).
-    bool suppress_corpse = false;
-    if( here != nullptr ) {
-        const tripoint_bub_ms death_pos = pos_bub( *here );
-        if( here->has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, death_pos ) && is_underwater() &&
-            ( swims() || has_flag( mon_flag_AQUATIC ) ) ) {
-            suppress_corpse = true;
-        }
-    }
-    // drop a corpse, or not - this needs to happen after the spell, for e.g. revivification effects
+    const bool suppress_corpse =
+        here != nullptr &&
+        here->has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, pos_bub( *here ) ) &&
+        is_underwater() && ( swims() || has_flag( mon_flag_AQUATIC ) );
     if( !suppress_corpse ) {
         switch( type->mdeath_effect.corpse_type ) {
             case mdeath_type::NORMAL:
-                corpse =  mdeath::normal( here, *this );
+                corpse = mdeath::normal( here, *this );
                 break;
             case mdeath_type::BROKEN:
                 mdeath::broken( here, *this );
@@ -333,99 +392,13 @@ void monster::die( map *here, Creature *nkiller )
         }
     }
 
-    if( death_drops ) {
-        // Drop items stored in optionals
-        move_special_item_to_inv( tack_item );
-        move_special_item_to_inv( armor_item );
-        move_special_item_to_inv( storage_item );
-        move_special_item_to_inv( tied_item );
-        for( auto &[slot, equipment] : custom_pet_equipment ) {
-            move_special_item_to_inv( equipment );
-        }
-        custom_pet_equipment.clear();
-
-        if( has_effect( effect_heavysnare ) ) {
-            add_item( item( itype_rope_6, calendar::turn_zero ) );
-            add_item( item( itype_snare_trigger, calendar::turn_zero ) );
-        }
-        if( has_effect( effect_beartrap ) ) {
-            add_item( item( itype_beartrap, calendar::turn_zero ) );
-        }
-    }
-
-    if( death_drops ) {
-        if( !no_extra_death_drops ) {
-            drop_items_on_death( here, corpse.get_item() );
-        }
-        spawn_dissectables_on_death( corpse.get_item() );
-    }
-    if( death_drops && !is_hallucination() ) {
-        for( const item &it : inv ) {
-            if( it.has_var( "DESTROY_ITEM_ON_MON_DEATH" ) ) {
-                continue;
-            }
-            if( corpse ) {
-                ccb::domains::items::force_insert_item( *(corpse),  it, pocket_type::CONTAINER );
-            } else {
-                here->add_item_or_charges( pos_bub( *here ), it );
-            }
-        }
-        for( const item &it : dissectable_inv ) {
-            if( corpse ) {
-                corpse->put_in( it, pocket_type::CORPSE );
-            } else {
-                here->add_item( pos_bub( *here ), it );
-            }
-        }
-    }
-    if( corpse ) {
-        ccb::domains::items::process( *(corpse),  *here, nullptr, corpse.pos_bub( *here ) );
-        if( reality_bubble().inbounds( pos_abs() ) ) {
-            corpse.make_active();
-        }
-    }
-
-    // Adjust anger/morale of nearby monsters, if they have the appropriate trigger and are friendly
-    // Keep filtering on the dying monsters' triggers to preserve current functionality
-    bool trigger = type->has_anger_trigger( mon_trigger::FRIEND_DIED ) ||
-                   type->has_fear_trigger( mon_trigger::FRIEND_DIED ) ||
-                   type->has_placate_trigger( mon_trigger::FRIEND_DIED );
-
-    if( trigger ) {
-        int light = g->light_level( posz() );
-        map &here = get_map();
-        for( monster &critter : g->all_monsters() ) {
-            // Do we actually care about this faction?
-            if( critter.faction->attitude( faction ) != MFA_FRIENDLY ) {
-                continue;
-            }
-
-            if( here.sees( critter.pos_bub(), pos_bub(), light ) ) {
-                // Anger trumps fear trumps ennui
-                if( critter.type->has_anger_trigger( mon_trigger::FRIEND_DIED ) ) {
-                    critter.anger += 15;
-                    if( nkiller != nullptr && nkiller->triggers_monster_character_aggro() ) {
-                        // A character killed our friend
-                        add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by killing a friendly %s",
-                                       critter.name(), name() );
-                        critter.aggro_character = true;
-                    }
-                } else if( critter.type->has_fear_trigger( mon_trigger::FRIEND_DIED ) ) {
-                    critter.morale -= 15;
-                } else if( critter.type->has_placate_trigger( mon_trigger::FRIEND_DIED ) ) {
-                    critter.anger -= 15;
-                }
-            }
-        }
-    }
+    populate_monster_corpse_drops( *this, here, corpse );
+    notify_nearby_friends_of_monster_death( *this, nkiller );
 
     cata::lua_platform::dispatch_native_hook(
     "on_mon_death", {
         { "monster", static_cast<const Creature *>( this ) },
-        {
-            "killer",
-            static_cast<const Creature *>( get_killer() )
-        }
+        { "killer", static_cast<const Creature *>( get_killer() ) }
     } );
 }
 

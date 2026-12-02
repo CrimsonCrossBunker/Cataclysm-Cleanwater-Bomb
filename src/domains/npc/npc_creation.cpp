@@ -22,10 +22,48 @@ static void starting_clothes( npc &who, const npc_class_id &type, bool male );
 static void starting_inv( npc &who, const npc_class_id &type );
 static void starting_inv_ammo( npc &who, std::list<item> &res, int multiplier );
 
+static void apply_npc_class_traits_and_abilities( npc &who )
+{
+    ccb::domains::character::clear_mutations( who );
+    for( const trait_and_var &cur : trait_group::traits_from( who.myclass->traits ) ) {
+        who.set_mutation( cur.trait, cur.trait->variant( cur.variant ) );
+    }
+    who.generate_personality_traits();
+    for( const auto &mr : who.myclass->mutation_rounds ) {
+        const int rounds = mr.second.roll();
+        for( int i = 0; i < rounds; ++i ) {
+            who.mutate_category( mr.first );
+        }
+    }
+    for( const auto &bl : who.myclass->bionic_list ) {
+        if( rng( 0, 100 ) <= bl.second ) {
+            who.add_bionic( bl.first );
+        }
+    }
+    for( const proficiency_id &prof : who.myclass->_starting_proficiencies ) {
+        who.add_proficiency( prof, false, true );
+    }
+    if( who.myclass->is_common() ) {
+        ccb::domains::character::add_default_background( who );
+        ccb::domains::character::set_skills_from_hobbies( who, true );
+        ccb::domains::character::set_proficiencies_from_hobbies( who );
+        ccb::domains::character::set_recipes_from_hobbies( who );
+        ccb::domains::character::set_bionics_from_hobbies( who );
+    }
+    who.learn_ma_styles_from_traits();
+    for( const std::pair<const spell_id, int> &spell_pair : who.myclass->_starting_spells ) {
+        who.progression().magic->learn_spell( spell_pair.first, who, true );
+        spell &sp = who.progression().magic->get_spell( spell_pair.first );
+        while( sp.get_level() < spell_pair.second && !sp.is_max_level( who ) ) {
+            sp.gain_level( who );
+        }
+    }
+}
+
 void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
 {
     if( !getID().is_valid() ) {
-        ccb::domains::character::setID( *this,  g->assign_npc_id() );
+        ccb::domains::character::setID( *this, g->assign_npc_id() );
     }
     if( type.is_null() || type == NC_NONE ) {
         Character::randomize( false );
@@ -41,7 +79,7 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
     identity_.male = one_in( 2 );
     ccb::domains::character::pick_name( *this );
     ccb::domains::character::randomize_height( *this );
-    ccb::domains::character::set_base_age( *this,  rng( NPC_RAND_AGE_MIN, NPC_RAND_AGE_MAX ) );
+    ccb::domains::character::set_base_age( *this, rng( NPC_RAND_AGE_MIN, NPC_RAND_AGE_MAX ) );
     int str_base = dice( 4, 3 );
     int dex_base = dice( 4, 3 );
     int int_base = dice( 4, 3 );
@@ -50,28 +88,17 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
     if( tem_id.is_valid() ) {
         const npc_template &tem = tem_id.obj();
         if( tem.personality.has_value() ) {
-            personality.aggression = tem.personality->aggression;
-            personality.bravery = tem.personality->bravery;
-            personality.collector = tem.personality->collector;
-            personality.altruism = tem.personality->altruism;
+            personality = *tem.personality;
         }
-        if( tem.str.has_value() ) {
-            str_base = tem.str.value();
-        }
-        if( tem.dex.has_value() ) {
-            dex_base = tem.dex.value();
-        }
-        if( tem.intl.has_value() ) {
-            int_base = tem.intl.value();
-        }
-        if( tem.per.has_value() ) {
-            per_base = tem.per.value();
-        }
+        str_base = tem.str.value_or( str_base );
+        dex_base = tem.dex.value_or( dex_base );
+        int_base = tem.intl.value_or( int_base );
+        per_base = tem.per.value_or( per_base );
         if( tem.height.has_value() ) {
-            set_base_height( tem.height.value() );
+            set_base_height( *tem.height );
         }
         if( tem.age.has_value() ) {
-            ccb::domains::character::set_base_age( *this,  tem.age.value() );
+            ccb::domains::character::set_base_age( *this, *tem.age );
         }
     }
 
@@ -86,91 +113,35 @@ void npc::randomize( const npc_class_id &type, const npc_template_id &tem_id )
     set_dex_base( dex_base + myclass->roll_dexterity() );
     set_int_base( int_base + myclass->roll_intelligence() );
     set_per_base( per_base + myclass->roll_perception() );
-
-    personality.aggression += myclass->roll_aggression();
-    personality.bravery += myclass->roll_bravery();
-    personality.collector += myclass->roll_collector();
-    personality.altruism += myclass->roll_altruism();
-
-    personality.aggression = std::clamp<int8_t>( personality.aggression,
-        NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX );
-    personality.bravery = std::clamp<int8_t>( personality.bravery,
-        NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX );
-    personality.collector = std::clamp<int8_t>( personality.collector,
-        NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX );
-    personality.altruism = std::clamp<int8_t>( personality.altruism,
-        NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX );
+    personality.aggression = std::clamp<int8_t>( personality.aggression + myclass->roll_aggression(),
+                             NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX );
+    personality.bravery = std::clamp<int8_t>( personality.bravery + myclass->roll_bravery(),
+                          NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX );
+    personality.collector = std::clamp<int8_t>( personality.collector + myclass->roll_collector(),
+                            NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX );
+    personality.altruism = std::clamp<int8_t>( personality.altruism + myclass->roll_altruism(),
+                           NPC_PERSONALITY_MIN, NPC_PERSONALITY_MAX );
 
     for( Skill &skill : Skill::skills ) {
-        int level = myclass->roll_skill( skill.ident() );
-
-        set_skill_level( skill.ident(), level );
+        set_skill_level( skill.ident(), myclass->roll_skill( skill.ident() ) );
     }
 
     catchup_skills();
     set_body();
     ccb::domains::character::recalc_hp( *this );
-    int days_since_cata = to_days<int>( calendar::turn - calendar::start_of_cataclysm );
-    double time_influence = days_since_cata >= 180 ? 3.0 : 6.0 - 3.0 * days_since_cata / 180.0;
-    double weight_percent = std::clamp<double>( chi_squared_roll( time_influence ) / 5.0,
-        0.2, 5.0 );
-    set_stored_kcal( weight_percent * get_healthy_kcal() );
-    if( !ccb::domains::character::needs_food( *this ) ) {
-        set_stored_kcal( get_healthy_kcal() );
-    }
+    const int days_since_cata = to_days<int>( calendar::turn - calendar::start_of_cataclysm );
+    const double time_influence =
+        days_since_cata >= 180 ? 3.0 : 6.0 - 3.0 * days_since_cata / 180.0;
+    const double weight_percent = std::clamp<double>( chi_squared_roll( time_influence ) / 5.0,
+                                  0.2, 5.0 );
+    set_stored_kcal( ccb::domains::character::needs_food( *this )
+                     ? weight_percent * get_healthy_kcal()
+                     : get_healthy_kcal() );
     starting_weapon( myclass );
     starting_clothes( *this, myclass, identity_.male );
     starting_inv( *this, myclass );
     has_new_items = true;
-    ccb::domains::character::clear_mutations( *this );
-
-    // Add fixed traits
-    for( const trait_and_var &cur : trait_group::traits_from( myclass->traits ) ) {
-        const trait_id &tid = cur.trait;
-        const std::string &var = cur.variant;
-        set_mutation( tid, tid->variant( var ) );
-    }
-
-    // Add personality traits
-    generate_personality_traits();
-
-    // Run mutation rounds
-    for( const auto &mr : myclass->mutation_rounds ) {
-        int rounds = mr.second.roll();
-        for( int i = 0; i < rounds; ++i ) {
-            mutate_category( mr.first );
-        }
-    }
-    // Add bionics
-    for( const auto &bl : myclass->bionic_list ) {
-        int chance = bl.second;
-        if( rng( 0, 100 ) <= chance ) {
-            add_bionic( bl.first );
-        }
-    }
-    // Add proficiencies
-    for( const proficiency_id &prof : myclass->_starting_proficiencies ) {
-        add_proficiency( prof, false, true );
-    }
-    if( myclass->is_common() ) {
-        ccb::domains::character::add_default_background( *this );
-        ccb::domains::character::set_skills_from_hobbies( *this,  true ); // Only trains skills that are still at 0 at this point
-        ccb::domains::character::set_proficiencies_from_hobbies( *this );
-        ccb::domains::character::set_recipes_from_hobbies( *this );
-        ccb::domains::character::set_bionics_from_hobbies( *this ); // Just in case, for mods
-    }
-
-    // Add martial arts
-    learn_ma_styles_from_traits();
-    // Add spells for magiclysm mod
-    for( const std::pair<const spell_id, int> &spell_pair : myclass->_starting_spells ) {
-        this->progression().magic->learn_spell( spell_pair.first, *this, true );
-        spell &sp = this->progression().magic->get_spell( spell_pair.first );
-        while( sp.get_level() < spell_pair.second && !sp.is_max_level( *this ) ) {
-            sp.gain_level( *this );
-        }
-    }
-
+    apply_npc_class_traits_and_abilities( *this );
     ccb::domains::character::init_new_character( *this );
 }
 

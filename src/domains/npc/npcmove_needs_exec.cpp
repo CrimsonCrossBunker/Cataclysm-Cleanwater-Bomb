@@ -1,4 +1,5 @@
 #include "npc_internal.h"
+#include "sim/creatures/ai_planner.h"
 #include "domains/map/map_fields_scent_ops.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
@@ -131,62 +132,143 @@ std::optional<tripoint_bub_ms> npc::find_fire_spot()
     return best_flammable ? best_flammable : fallback;
 }
 
+static npc::need_result record_warmth_progress( npc &who, npc::need_plan &plan,
+        std::set<tripoint_abs_ms> &failed, int &indoor_hold_turns )
+{
+    plan.last_result = npc::need_result::progressed;
+    plan.no_progress_turns = 0;
+    behavior::character_oracle_t oracle( &who );
+    if( oracle.needs_warmth_badly( "" ) != behavior::status_t::running ) {
+        plan.clear();
+        failed.clear();
+        indoor_hold_turns = 0;
+        return npc::need_result::satisfied;
+    }
+    return npc::need_result::progressed;
+}
+
+static npc::need_result execute_warmth_fire_spot( npc &who, map &here,
+        const tripoint_bub_ms &target_bub, npc::need_plan &plan,
+        std::set<tripoint_abs_ms> &failed )
+{
+    item *fire_tool = nullptr;
+    const iuse_actor *actor = nullptr;
+    who.visit_items( [&who, &fire_tool, &actor]( item * it, item * ) -> VisitResponse {
+        if( !craft_reservation::usable_by_automation( *it ) ||
+            !is_usable_npc_firestarter( who, *it ) ) {
+            return VisitResponse::NEXT;
+        }
+        fire_tool = it;
+        actor = it->type->get_use( "firestarter" )->get_actor_ptr();
+        return VisitResponse::ABORT;
+    } );
+    if( !fire_tool || !actor ) {
+        plan.clear();
+        return npc::need_result::blocked;
+    }
+    if( !ccb::domains::maps::is_flammable( here, target_bub ) ) {
+        item *fuel = nullptr;
+        const item *wielded_ptr = who.get_wielded_item().get_item();
+        who.visit_items( [&fuel, wielded_ptr]( item * it, item * ) -> VisitResponse {
+            if( it == wielded_ptr ) {
+                return VisitResponse::NEXT;
+            }
+            if( craft_reservation::contains_reserved( *it ) ) {
+                return VisitResponse::SKIP;
+            }
+            if( it->has_flag( flag_FIREWOOD ) ) {
+                fuel = it;
+                return VisitResponse::ABORT;
+            }
+            return VisitResponse::NEXT;
+        } );
+        if( !fuel ) {
+            plan.clear();
+            return npc::need_result::impossible;
+        }
+        here.add_item_or_charges( target_bub, who.i_rem( fuel ) );
+    }
+    if( actor->npc_start_fire( who, *fire_tool, target_bub ) ) {
+        plan.last_result = npc::need_result::progressed;
+        plan.no_progress_turns = 0;
+        return npc::need_result::progressed;
+    }
+    plan.no_progress_turns++;
+    if( plan.no_progress_turns >= 5 ) {
+        failed.insert( plan.target );
+        plan.clear();
+        plan.last_result = npc::need_result::impossible;
+        return npc::need_result::impossible;
+    }
+    plan.last_result = npc::need_result::blocked;
+    return npc::need_result::blocked;
+}
+
+static std::optional<npc::need_result> execute_warmth_plan_step( npc &who, map &here,
+        const bool low_danger, npc::need_plan &plan, std::set<tripoint_abs_ms> &failed,
+        int &indoor_hold_turns )
+{
+    using need_source = npc_short_term_cache::need_source;
+    const tripoint_bub_ms target_bub = here.get_bub( plan.target );
+
+    if( plan.source_kind == need_source::ground_clothing ) {
+        if( square_dist( who.pos_bub(), target_bub ) <= 1 ) {
+            for( npc::scored_item &c : who.find_nearby_warm_clothing() ) {
+                if( here.get_abs( c.loc.pos_bub( here ) ) == plan.target && who.wear_item_at( c.loc ) ) {
+                    return record_warmth_progress( who, plan, failed, indoor_hold_turns );
+                }
+            }
+        } else if( low_danger && who.move_to_and_verify( target_bub, true ) ) {
+            plan.last_result = npc::need_result::progressed;
+            plan.no_progress_turns = 0;
+            return npc::need_result::progressed;
+        }
+    } else if( plan.source_kind == need_source::shelter ) {
+        if( !low_danger ) {
+            plan.last_result = npc::need_result::deferred;
+            return npc::need_result::deferred;
+        }
+        if( square_dist( who.pos_bub(), target_bub ) <= 1 ) {
+            who.move_to( target_bub );
+            if( who.pos_bub() == target_bub ) {
+                return record_warmth_progress( who, plan, failed, indoor_hold_turns );
+            }
+        } else if( who.move_to_and_verify( target_bub, true ) ) {
+            plan.last_result = npc::need_result::progressed;
+            plan.no_progress_turns = 0;
+            return npc::need_result::progressed;
+        }
+    } else if( plan.source_kind == need_source::fire_spot ) {
+        return execute_warmth_fire_spot( who, here, target_bub, plan, failed );
+    }
+    return std::nullopt;
+}
+
 npc::need_result npc::execute_seek_warmth()
 {
     const bool low_danger = ai_cache.danger <= NPC_DANGER_VERY_LOW;
-
     need_plan &plan = ai_cache.warmth_plan;
     std::set<tripoint_abs_ms> &failed = ai_cache.warmth_failed_targets;
     map &here = get_map();
 
-    // Helper: check if warmth need is resolved after an action.
     const auto warmth_resolved = [this]() -> bool {
         behavior::character_oracle_t oracle( this );
         return oracle.needs_warmth_badly( "" ) != behavior::status_t::running;
     };
 
-    // 1. Immediate responses (no danger gate):
-    //    inventory wear, then adjacent ground clothing.
-    //    These return progressed (not satisfied) because wearing one
-    //    item may not resolve the cold. Only return satisfied when
-    //    the warmth predicate clears.
     if( wear_warmest_item() ) {
-        // Reset plan state so stale impossible / accumulated no_progress
-        // from a prior target do not poison the commitment or timeout.
-        plan.last_result = need_result::progressed;
-        plan.no_progress_turns = 0;
-        if( warmth_resolved() ) {
-            plan.clear();
-            failed.clear();
-            ai_cache.warmth_indoor_hold_turns = 0;
-            return need_result::satisfied;
-        }
-        return need_result::progressed;
+        return record_warmth_progress( *this, plan, failed, ai_cache.warmth_indoor_hold_turns );
     }
     for( scored_item &c : find_nearby_warm_clothing() ) {
-        if( square_dist( pos_bub(), c.loc.pos_bub( here ) ) <= 1 ) {
-            if( wear_item_at( c.loc ) ) {
-                plan.last_result = need_result::progressed;
-                plan.no_progress_turns = 0;
-                if( warmth_resolved() ) {
-                    plan.clear();
-                    failed.clear();
-                    ai_cache.warmth_indoor_hold_turns = 0;
-                    return need_result::satisfied;
-                }
-                return need_result::progressed;
-            }
+        if( square_dist( pos_bub(), c.loc.pos_bub( here ) ) <= 1 && wear_item_at( c.loc ) ) {
+            return record_warmth_progress( *this, plan, failed, ai_cache.warmth_indoor_hold_turns );
         }
     }
-
-    // 1b. Active fire-starting activity: let it continue.
     if( mind_.activity && mind_.activity.id() == ACT_START_FIRE ) {
         plan.last_result = need_result::progressed;
         plan.no_progress_turns = 0;
         return need_result::progressed;
     }
-
-    // 1c. Adjacent fire exists: hold for warmth recovery.
     if( has_adjacent_fire() ) {
         if( warmth_resolved() ) {
             plan.clear();
@@ -198,25 +280,16 @@ npc::need_result npc::execute_seek_warmth()
         return need_result::holding;
     }
 
-    using need_source = npc_short_term_cache::need_source;
-
     const auto candidates = find_warmth_candidates();
-
-    // 2. Validate existing target against the candidate scan.
     if( plan.active() ) {
-        bool still_valid = false;
-        for( const need_candidate &c : candidates ) {
-            if( c.target == plan.target && c.source_kind == plan.source_kind ) {
-                still_valid = true;
-                break;
-            }
-        }
+        const bool still_valid = std::any_of( candidates.begin(), candidates.end(),
+        [&plan]( const need_candidate & c ) {
+            return c.target == plan.target && c.source_kind == plan.source_kind;
+        } );
         if( !still_valid ) {
             plan.clear();
         }
     }
-
-    // 3. Acquire target from scored candidates, skipping failed targets.
     if( !plan.active() && !candidates.empty() ) {
         for( const need_candidate &c : candidates ) {
             if( failed.count( c.target ) == 0 ) {
@@ -234,11 +307,7 @@ npc::need_result npc::execute_seek_warmth()
         }
     }
     if( !plan.active() ) {
-        // Indoors but still cold: hold position with timeout.
-        // After the threshold, return impossible so the BT can assign
-        // follow/duty instead of suppressing them forever.
-        if( here.has_flag( ter_furn_flag::TFLAG_INDOORS, pos_bub() ) &&
-            !warmth_resolved() ) {
+        if( here.has_flag( ter_furn_flag::TFLAG_INDOORS, pos_bub() ) && !warmth_resolved() ) {
             ai_cache.warmth_indoor_hold_turns++;
             if( ai_cache.warmth_indoor_hold_turns >= 60 ) {
                 return need_result::impossible;
@@ -251,132 +320,25 @@ npc::need_result npc::execute_seek_warmth()
         return need_result::impossible;
     }
 
-    // 4. Execute based on source kind. All movement is behind the danger gate.
-    const tripoint_bub_ms target_bub = here.get_bub( plan.target );
+    if( const std::optional<need_result> res = execute_warmth_plan_step(
+                *this, here, low_danger, plan, failed, ai_cache.warmth_indoor_hold_turns ) ) {
+        return *res;
+    }
 
-    if( plan.source_kind == need_source::ground_clothing ) {
-        if( square_dist( pos_bub(), target_bub ) <= 1 ) {
-            for( scored_item &c : find_nearby_warm_clothing() ) {
-                if( here.get_abs( c.loc.pos_bub( here ) ) == plan.target &&
-                    wear_item_at( c.loc ) ) {
-                    plan.last_result = need_result::progressed;
-                    plan.no_progress_turns = 0;
-                    if( warmth_resolved() ) {
-                        plan.clear();
-                        failed.clear();
-                        ai_cache.warmth_indoor_hold_turns = 0;
-                        return need_result::satisfied;
-                    }
-                    return need_result::progressed;
-                }
-            }
-        } else if( low_danger && move_to_and_verify( target_bub, true ) ) {
-            plan.last_result = need_result::progressed;
-            plan.no_progress_turns = 0;
-            return need_result::progressed;
-        }
-    } else if( plan.source_kind == need_source::shelter ) {
-        if( low_danger ) {
-            if( square_dist( pos_bub(), target_bub ) <= 1 ) {
-                move_to( target_bub );
-                if( pos_bub() == target_bub ) {
-                    plan.last_result = need_result::progressed;
-                    plan.no_progress_turns = 0;
-                    if( warmth_resolved() ) {
-                        plan.clear();
-                        failed.clear();
-                        ai_cache.warmth_indoor_hold_turns = 0;
-                        return need_result::satisfied;
-                    }
-                    return need_result::progressed;
-                }
-            } else if( move_to_and_verify( target_bub, true ) ) {
-                plan.last_result = need_result::progressed;
-                plan.no_progress_turns = 0;
-                return need_result::progressed;
-            }
-        } else {
-            // Danger blocked movement. Don't blacklist; defer.
+    const tripoint_bub_ms target_bub = here.get_bub( plan.target );
+    switch( ccb::sim::creatures::evaluate_need_no_progress(
+                low_danger, square_dist( pos_bub(), target_bub ), plan.no_progress_turns ) ) {
+        case ccb::sim::creatures::NeedTimeoutOutcome::deferred:
             plan.last_result = need_result::deferred;
             return need_result::deferred;
-        }
-    } else if( plan.source_kind == need_source::fire_spot ) {
-        // Fire spot is always adjacent. Find a usable tool via the
-        // shared helper, then call the real firestarter hook.
-        item *fire_tool = nullptr;
-        const iuse_actor *actor = nullptr;
-        visit_items( [this, &fire_tool, &actor]( item * it, item * ) -> VisitResponse {
-            if( !craft_reservation::usable_by_automation( *it ) ||
-            !is_usable_npc_firestarter( *this, *it ) )
-        {
-            return VisitResponse::NEXT;
-        }
-        const use_function *usef = it->type->get_use( "firestarter" );
-        const iuse_actor *a = usef->get_actor_ptr();
-        fire_tool = it;
-        actor = a;
-        return VisitResponse::ABORT;
-    } );
-        if( !fire_tool || !actor ) {
-            plan.clear();
-            return need_result::blocked;
-        }
-        // Ensure the target tile is flammable; drop safe fuel if needed.
-        // Skip the wielded weapon so the NPC doesn't burn its own weapon.
-        if( !ccb::domains::maps::is_flammable( here,  target_bub ) ) {
-            item *fuel = nullptr;
-            const item *wielded_ptr = get_wielded_item().get_item();
-            visit_items( [&fuel, wielded_ptr]( item * it, item * ) -> VisitResponse {
-                if( it == wielded_ptr )
-                {
-                    return VisitResponse::NEXT;
-                }
-                if( craft_reservation::contains_reserved( *it ) )
-                {
-                    return VisitResponse::SKIP;
-                }
-                if( it->has_flag( flag_FIREWOOD ) )
-                {
-                    fuel = it;
-                    return VisitResponse::ABORT;
-                }
-                return VisitResponse::NEXT;
-            } );
-            if( !fuel ) {
-                plan.clear();
-                return need_result::impossible;
-            }
-            here.add_item_or_charges( target_bub, i_rem( fuel ) );
-        }
-        if( actor->npc_start_fire( *this, *fire_tool, target_bub ) ) {
-            plan.last_result = need_result::progressed;
-            plan.no_progress_turns = 0;
-            return need_result::progressed;
-        }
-        // npc_start_fire failed (e.g., empty lighter, bad conditions).
-        // Count toward no-progress so the plan eventually becomes impossible.
-        plan.no_progress_turns++;
-        if( plan.no_progress_turns >= 5 ) {
+        case ccb::sim::creatures::NeedTimeoutOutcome::impossible:
             failed.insert( plan.target );
             plan.clear();
             plan.last_result = need_result::impossible;
             return need_result::impossible;
-        }
-        plan.last_result = need_result::blocked;
-        return need_result::blocked;
-    }
-
-    // 5. No progress this turn.
-    if( !low_danger && square_dist( pos_bub(), target_bub ) > 1 ) {
-        plan.last_result = need_result::deferred;
-        return need_result::deferred;
-    }
-    plan.no_progress_turns++;
-    if( plan.no_progress_turns >= 5 ) {
-        failed.insert( plan.target );
-        plan.clear();
-        plan.last_result = need_result::impossible;
-        return need_result::impossible;
+        case ccb::sim::creatures::NeedTimeoutOutcome::blocked:
+            plan.last_result = need_result::blocked;
+            return need_result::blocked;
     }
     plan.last_result = need_result::blocked;
     return need_result::blocked;

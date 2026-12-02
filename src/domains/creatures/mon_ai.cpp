@@ -199,13 +199,93 @@ Creature::Attitude monster::attitude_to( const Creature &other ) const
     return Attitude::NEUTRAL;
 }
 
+static std::optional<monster_attitude> apply_character_attitude_modifiers(
+    const monster &mon, const Character &u, int &effective_anger, int &effective_morale )
+{
+    if( mon.faction == monfaction_bee ) {
+        if( u.has_trait( trait_BEE ) ) {
+            return MATT_FRIEND;
+        }
+        if( u.has_trait( trait_FLOWERS ) ) {
+            effective_anger -= 10;
+        }
+    }
+    if( auto *u_fac = u.get_faction(); u_fac && u_fac->mon_faction &&
+        mon.faction == u_fac->mon_faction ) {
+        return MATT_FRIEND;
+    }
+    if( mon.type->in_species( species_FUNGUS ) &&
+        ( u.has_trait( trait_THRESH_MYCUS ) || u.has_trait( trait_MYCUS_FRIEND ) ) ) {
+        return MATT_FRIEND;
+    }
+    if( effective_anger >= 10 && mon.type->in_species( species_MAMMAL ) &&
+        u.has_trait( trait_PHEROMONE_MAMMAL ) ) {
+        effective_anger -= 20;
+    }
+    if( effective_anger >= 10 && mon.type->in_species( species_AMPHIBIAN ) &&
+        u.has_trait( trait_PHEROMONE_AMPHIBIAN ) ) {
+        effective_anger -= 20;
+    }
+    if( ( mon.faction == monfaction_acid_ant || mon.faction == monfaction_ant ||
+          mon.faction == monfaction_bee || mon.faction == monfaction_wasp ) &&
+        effective_anger >= 10 && u.has_trait( trait_PHEROMONE_INSECT ) ) {
+        effective_anger -= 20;
+    }
+    if( u.has_trait( trait_TERRIFYING ) ) {
+        effective_morale -= 10;
+    }
+
+    if( mon.has_flag( mon_flag_ANIMAL ) ) {
+        if( u.has_flag( json_flag_ANIMALDISCORD ) ) {
+            if( effective_anger >= 10 ) {
+                effective_anger += 10;
+            }
+            if( effective_anger < 10 ) {
+                effective_morale -= 5;
+            }
+        } else if( u.has_flag( json_flag_ANIMALDISCORD2 ) ) {
+            if( effective_anger >= 20 ) {
+                effective_anger += 20;
+            }
+            if( effective_anger < 20 ) {
+                effective_morale -= 5;
+            }
+        } else if( u.has_flag( json_flag_ANIMALEMPATH ) ) {
+            effective_anger -= 10;
+            if( effective_anger < 10 ) {
+                effective_morale += 55;
+            }
+        } else if( u.has_flag( json_flag_ANIMALEMPATH2 ) ) {
+            effective_anger -= 20;
+            if( effective_anger < 20 ) {
+                effective_morale += 80;
+            }
+        }
+    }
+
+    for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( u ) ) {
+        const mutation_branch &branch = *mut;
+        if( branch.ignored_by.empty() && branch.anger_relations.empty() ) {
+            continue;
+        }
+        for( const species_id &spe : branch.ignored_by ) {
+            if( mon.type->in_species( spe ) ) {
+                return MATT_IGNORE;
+            }
+        }
+        for( const std::pair<const species_id, int> &elem : branch.anger_relations ) {
+            if( mon.type->in_species( elem.first ) ) {
+                effective_anger += elem.second;
+            }
+        }
+    }
+    return std::nullopt;
+}
+
 monster_attitude monster::attitude( const Character *u ) const
 {
-    // override for the Personal Portal Storms Mod
-    // if the monster is a nether portal monster and the character is an NPC then ignore
-    if( u != nullptr && faction == monfaction_nether_player_hate && !u->capabilities().requires_prompts &&
-        get_option<bool>( "PORTAL_STORM_IGNORE_NPC" ) ) {
-        // portal storm creatures ignore NPCs no matter what with this mod on
+    if( u != nullptr && faction == monfaction_nether_player_hate &&
+        !u->capabilities().requires_prompts && get_option<bool>( "PORTAL_STORM_IGNORE_NPC" ) ) {
         return MATT_FPASSIVE;
     }
 
@@ -217,14 +297,11 @@ monster_attitude monster::attitude( const Character *u ) const
             if( u->capabilities().requires_prompts ) {
                 return MATT_FRIEND;
             }
-            if( !u->capabilities().requires_prompts ) {
-                // Zombies don't understand not attacking NPCs, but dogs and bots should.
-                if( u->get_attitude() != NPCATT_KILL && !type->in_species( species_ZOMBIE ) ) {
-                    return MATT_FRIEND;
-                }
-                if( u->is_hallucination() ) {
-                    return MATT_IGNORE;
-                }
+            if( u->get_attitude() != NPCATT_KILL && !type->in_species( species_ZOMBIE ) ) {
+                return MATT_FRIEND;
+            }
+            if( u->is_hallucination() ) {
+                return MATT_IGNORE;
             }
         }
     }
@@ -233,12 +310,10 @@ monster_attitude monster::attitude( const Character *u ) const
         return MATT_FLEE;
     }
 
-    // CHECK FOR ANGER RELATIONS **HERE**
     bool target_has_anger_relation = false;
     if( u != nullptr ) {
-        for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *(u) ) ) {
-            const mutation_branch &branch = *mut;
-            for( const std::pair<const species_id, int> &elem : branch.anger_relations ) {
+        for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *u ) ) {
+            for( const std::pair<const species_id, int> &elem : mut->anger_relations ) {
                 if( type->in_species( elem.first ) ) {
                     target_has_anger_relation = true;
                     break;
@@ -249,124 +324,33 @@ monster_attitude monster::attitude( const Character *u ) const
             }
         }
     }
-    // ONLY IGNORE IF NEITHER AGGRO NOR ANGER-RELATION
-    if( u != nullptr && !aggro_character && !u->capabilities().is_monster_archetype() && !target_has_anger_relation ) {
+    if( u != nullptr && !aggro_character && !target_has_anger_relation ) {
         return MATT_IGNORE;
     }
 
-    // Now proceed to calculate anger/morale
-    int effective_anger  = anger;
+    int effective_anger = anger;
     int effective_morale = morale;
-
     if( u != nullptr ) {
-        if( faction == monfaction_bee ) {
-            if( u->has_trait( trait_BEE ) ) {
-                return MATT_FRIEND;
-            } else if( u->has_trait( trait_FLOWERS ) ) {
-                effective_anger -= 10;
-            }
-        }
-        auto *u_fac = u->get_faction();
-        if( u_fac && u_fac->mon_faction && faction == u_fac->mon_faction ) {
-            return MATT_FRIEND;
-        }
-
-        if( type->in_species( species_FUNGUS ) && ( u->has_trait( trait_THRESH_MYCUS ) ||
-                u->has_trait( trait_MYCUS_FRIEND ) ) ) {
-            return MATT_FRIEND;
-        }
-
-        if( effective_anger >= 10 &&
-            type->in_species( species_MAMMAL ) && u->has_trait( trait_PHEROMONE_MAMMAL ) ) {
-            effective_anger -= 20;
-        }
-
-        if( effective_anger >= 10 &&
-            type->in_species( species_AMPHIBIAN ) && u->has_trait( trait_PHEROMONE_AMPHIBIAN ) ) {
-            effective_anger -= 20;
-        }
-
-        if( ( faction == monfaction_acid_ant || faction == monfaction_ant || faction == monfaction_bee ||
-              faction == monfaction_wasp ) && effective_anger >= 10 && u->has_trait( trait_PHEROMONE_INSECT ) ) {
-            effective_anger -= 20;
-        }
-
-        if( u->has_trait( trait_TERRIFYING ) ) {
-            effective_morale -= 10;
-        }
-
-        // Animal Discord/Empathy
-        // Check for Discord first so we can apply temporary effects that make animals hate you
-        if( has_flag( mon_flag_ANIMAL ) ) {
-            if( u->has_flag( json_flag_ANIMALDISCORD ) ) {
-                if( effective_anger >= 10 ) {
-                    effective_anger += 10;
-                }
-                if( effective_anger < 10 ) {
-                    effective_morale -= 5;
-                }
-            } else if( u->has_flag( json_flag_ANIMALDISCORD2 ) ) {
-                if( effective_anger >= 20 ) {
-                    effective_anger += 20;
-                }
-                if( effective_anger < 20 ) {
-                    effective_morale -= 5;
-                }
-            } else if( u->has_flag( json_flag_ANIMALEMPATH ) ) {
-                effective_anger -= 10;
-                if( effective_anger < 10 ) {
-                    effective_morale += 55;
-                }
-            } else if( u->has_flag( json_flag_ANIMALEMPATH2 ) ) {
-                effective_anger -= 20;
-                if( effective_anger < 20 ) {
-                    effective_morale += 80;
-                }
-            }
-        }
-
-        for( const trait_id &mut : ccb::domains::character::get_functioning_mutations( *(u) ) ) {
-            const mutation_branch &branch = *mut;
-            if( branch.ignored_by.empty() && branch.anger_relations.empty() ) {
-                continue;
-            }
-            for( const species_id &spe : branch.ignored_by ) {
-                if( type->in_species( spe ) ) {
-                    return MATT_IGNORE;
-                }
-            }
-            for( const std::pair<const species_id, int> &elem : branch.anger_relations ) {
-                if( type->in_species( elem.first ) ) {
-                    effective_anger += elem.second;
-                }
-            }
+        if( const std::optional<monster_attitude> override_att =
+                apply_character_attitude_modifiers( *this, *u, effective_anger, effective_morale ) ) {
+            return *override_att;
         }
     }
 
     if( effective_morale < 0 ) {
-        if( effective_morale + effective_anger > 0 && get_hp() > get_hp_max() / 3 ) {
-            return MATT_FOLLOW;
-        }
-        return MATT_FLEE;
+        return ( effective_morale + effective_anger > 0 && get_hp() > get_hp_max() / 3 )
+               ? MATT_FOLLOW : MATT_FLEE;
     }
-
     if( effective_anger <= 0 ) {
-        if( get_hp() <= 0.6 * get_hp_max() ) {
-            return MATT_FLEE;
-        } else {
-            return MATT_IGNORE;
-        }
+        return get_hp() <= 0.6 * get_hp_max() ? MATT_FLEE : MATT_IGNORE;
     }
-
     if( effective_anger < 10 ) {
         return MATT_FOLLOW;
     }
-
     if( has_flag( mon_flag_KEEP_DISTANCE ) &&
         rl_dist( pos_abs(), get_dest() ) < type->tracking_distance ) {
         return MATT_FLEE;
     }
-
     return MATT_ATTACK;
 }
 

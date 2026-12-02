@@ -83,6 +83,7 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "sim/creatures/ai_planner.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -580,101 +581,17 @@ bool monster::mating_angry() const
     return mating_angry;
 }
 
-void monster::plan()
+static void plan_monster_npc_targets( monster &mon, const std::bitset<OVERMAP_LAYERS> &seen_levels,
+                                      monster_plan &mon_plan, int &valid_targets )
 {
-    CATA_PROFILE_SCOPE();
-    monster_plan mon_plan( *this );
-
-    map &here = get_map();
-    const auto follow_goal = [&]( Creature & target ) {
-        monster_destination_plan goal( *this, target, here );
-        return goal.commit( propose_monster_destination( goal.view() ), here );
-    };
-    const auto point_goal = [&]( const tripoint_abs_ms & destination, monster_point_goal kind ) {
-        monster_destination_plan goal( *this, here, destination, kind );
-        return goal.commit( propose_monster_destination( goal.view() ), here );
-    };
-    std::bitset<OVERMAP_LAYERS> seen_levels = ccb::domains::maps::get_inter_level_visibility( here,  posz() );
-    monster_attitude mood = attitude();
-    Character &player_character = get_player_character();
-    // If this monster locks on via LoS, refresh the locked-on tracking effect
-    if( has_flag( mon_flag_LOCKS_ON ) &&
-        sees( here, player_character.pos_bub( here ), true ) ) {
-        add_effect( effect_monster_locked_on, 2_minutes );
-    }
-    // If we can see the player, move toward them or flee.
-    if( friendly == 0 && seen_levels.test( player_character.posz() + OVERMAP_DEPTH ) &&
-        sees( here, player_character ) ) {
-        mon_plan.dist = rate_target_impl( player_character, mon_plan.dist, mon_plan.smart_planning, true );
-        mon_plan.fleeing = mon_plan.fleeing || is_fleeing( player_character );
-        mon_plan.target = &player_character;
-        const monster_planning_values seen_reaction = react_to_seen_hostile( { anger, morale },
-                mon_plan.angers_hostile_seen, 0, mon_plan.fleeing, true );
-        anger = seen_reaction.anger;
-
-        anger_hostile_seen( mon_plan );
-
-        if( mon_plan.dist <= 5 ) {
-            const monster_planning_reaction near_reaction = react_to_near_hostile( { anger, morale },
-                    mon_plan.angers_hostile_near, mon_plan.fears_hostile_near );
-            anger = near_reaction.values.anger;
-            if( near_reaction.draw_aggro && x_in_y( anger, near_reaction.denominator ) ) {
-                add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by proximity", name() );
-                aggro_character = true;
-            }
-            morale = near_reaction.values.morale;
-            anger_mating_season( mon_plan );
-        }
-        anger_cub_threatened( mon_plan );
-    } else if( friendly != 0 && !mon_plan.docile ) {
-        const auto consider = [&]( monster & tmp ) {
-            if( tmp.friendly == 0 && tmp.attitude_to( *this ) == Attitude::HOSTILE &&
-                seen_levels.test( tmp.posz() + OVERMAP_DEPTH ) ) {
-                float rating = rate_target( tmp, mon_plan.dist, mon_plan.smart_planning );
-                const monster_target_selection selection( { mon_plan.dist, 0, mon_plan.fleeing },
-                        monster_target_kind::friendly_monster, rating );
-                const monster_target_choice choice = selection.result();
-                if( choice.selected ) {
-                    mon_plan.target = &tmp;
-                }
-                mon_plan.dist = choice.state.best;
-            }
-        };
-        std::vector<shared_ptr_fast<monster>> candidates;
-        if( get_creature_tracker().nearby_monster_targets(
-                here.get_abs( ccb::domains::maps::observer_position( here,  *this ) ), candidates ) ) {
-            for( const auto &candidate : candidates ) {
-                if( !candidate->is_dead() ) {
-                    consider( *candidate );
-                }
-            }
-        } else {
-            for( monster &tmp : g->all_monsters() ) {
-                consider( tmp );
-            }
-        }
-    }
-
-    if( mon_plan.docile ) {
-        if( friendly != 0 && mon_plan.target != nullptr ) {
-            follow_goal( *mon_plan.target );
-        }
-
-        return;
-    }
-
-    int valid_targets = ( mon_plan.target == nullptr ) ? 0 : 1;
     for( npc &who : g->all_npcs() ) {
-        mf_attitude faction_att = faction.obj().attitude( who.get_monster_faction() );
-        if( faction_att == MFA_NEUTRAL || faction_att == MFA_FRIENDLY ) {
+        const mf_attitude faction_att = mon.faction.obj().attitude( who.get_monster_faction() );
+        if( faction_att == MFA_NEUTRAL || faction_att == MFA_FRIENDLY ||
+            !seen_levels.test( who.posz() + OVERMAP_DEPTH ) ) {
             continue;
         }
-        if( !seen_levels.test( who.posz() + OVERMAP_DEPTH ) ) {
-            continue;
-        }
-
-        float rating = rate_target( who, mon_plan.dist, mon_plan.smart_planning );
-        bool fleeing_from = is_fleeing( who );
+        const float rating = mon.rate_target( who, mon_plan.dist, mon_plan.smart_planning );
+        const bool fleeing_from = mon.is_fleeing( who );
         monster_target_selection selection( { mon_plan.dist, valid_targets, mon_plan.fleeing },
                                             monster_target_kind::npc, rating, fleeing_from, faction_att == MFA_HATE );
         while( selection.request() != monster_target_request::none ) {
@@ -682,10 +599,10 @@ void monster::plan()
             switch( selection.request() ) {
                 case monster_target_request::tie_attack:
                 case monster_target_request::replacement_attack:
-                    accepted = attitude( &who ) == MATT_ATTACK;
+                    accepted = mon.attitude( &who ) == MATT_ATTACK;
                     break;
                 case monster_target_request::tie_follow:
-                    accepted = attitude( &who ) == MATT_FOLLOW;
+                    accepted = mon.attitude( &who ) == MATT_FOLLOW;
                     break;
                 case monster_target_request::tie_draw:
                     accepted = one_in( selection.tie_chance() );
@@ -703,42 +620,44 @@ void monster::plan()
         valid_targets = choice.state.valid_targets;
         mon_plan.fleeing = choice.state.fleeing;
         if( rating <= 5 ) {
-            const monster_planning_reaction near_reaction = react_to_near_hostile( { anger, morale },
+            const monster_planning_reaction near_reaction = react_to_near_hostile( { mon.anger, mon.morale },
                     mon_plan.angers_hostile_near, mon_plan.fears_hostile_near );
-            anger = near_reaction.values.anger;
-            if( near_reaction.draw_aggro && x_in_y( anger, near_reaction.denominator ) ) {
-                add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by proximity to %s", name(),
-                               who.identity().name );
-                aggro_character = true;
+            mon.anger = near_reaction.values.anger;
+            if( near_reaction.draw_aggro && x_in_y( mon.anger, near_reaction.denominator ) ) {
+                add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by proximity to %s",
+                               mon.name(), who.identity().name );
+                mon.aggro_character = true;
             }
-            morale = near_reaction.values.morale;
-            anger_mating_season( mon_plan );
+            mon.morale = near_reaction.values.morale;
+            mon.anger_mating_season( mon_plan );
         }
-        const monster_planning_values seen_reaction = react_to_seen_hostile( { anger, morale },
+        const monster_planning_values seen_reaction = react_to_seen_hostile( { mon.anger, mon.morale },
                 mon_plan.angers_hostile_seen, mon_plan.fears_hostile_seen, mon_plan.fleeing,
                 valid_targets != 0 );
-        anger = seen_reaction.anger;
+        mon.anger = seen_reaction.anger;
         if( !mon_plan.fleeing && valid_targets != 0 ) {
-            morale = seen_reaction.morale;
-            anger_hostile_seen( mon_plan );
+            mon.morale = seen_reaction.morale;
+            mon.anger_hostile_seen( mon_plan );
         }
     }
+}
 
-    mon_plan.fleeing = mon_plan.fleeing || ( mood == MATT_FLEE );
-    // Throttle monster thinking, if there are no apparent threats, stop paying attention.
+static void plan_monster_reachable_and_swarm( monster &mon, map &here,
+        const std::bitset<OVERMAP_LAYERS> &seen_levels, monster_plan &mon_plan,
+        int &valid_targets, int &turns_since_target )
+{
     constexpr int max_turns_for_rate_limiting = 1800;
     constexpr double max_turns_to_skip = 600.0;
-    // Outputs a range from 0.0 - 1.0.
-    float rate_limiting_factor = 1.0 - logarithmic_range( 0, max_turns_for_rate_limiting,
-                                 turns_since_target );
-    int turns_to_skip = max_turns_to_skip * rate_limiting_factor;
+    const float rate_limiting_factor =
+        1.0 - logarithmic_range( 0, max_turns_for_rate_limiting, turns_since_target );
+    const int turns_to_skip = max_turns_to_skip * rate_limiting_factor;
     creature_tracker &tracker = get_creature_tracker();
-    if( friendly == 0 && ( turns_to_skip == 0 || turns_since_target % turns_to_skip == 0 ) ) {
-        tracker.for_each_reachable( *this, [this]( const mfaction_id & other ) {
-            const mf_attitude faction_att = faction->attitude( other );
+    if( mon.friendly == 0 && ( turns_to_skip == 0 || turns_since_target % turns_to_skip == 0 ) ) {
+        tracker.for_each_reachable( mon, [&mon]( const mfaction_id & other ) {
+            const mf_attitude faction_att = mon.faction->attitude( other );
             return !( faction_att == MFA_NEUTRAL || faction_att == MFA_FRIENDLY );
         },
-        [this, &seen_levels, &mon_plan, &valid_targets]( Creature * other ) {
+        [&mon, &seen_levels, &mon_plan, &valid_targets]( Creature * other ) {
             if( !seen_levels.test( other->posz() + OVERMAP_DEPTH ) ) {
                 return;
             }
@@ -746,8 +665,7 @@ void monster::plan()
             if( mon_ptr == nullptr ) {
                 return;
             }
-            monster &mon = *mon_ptr;
-            float rating = rate_target( mon, mon_plan.dist, mon_plan.smart_planning );
+            const float rating = mon.rate_target( *mon_ptr, mon_plan.dist, mon_plan.smart_planning );
             monster_target_selection selection( { mon_plan.dist, valid_targets, mon_plan.fleeing },
                                                 monster_target_kind::reachable_monster, rating );
             if( selection.request() == monster_target_request::tie_draw ) {
@@ -755,63 +673,51 @@ void monster::plan()
             }
             const monster_target_choice choice = selection.result();
             if( choice.selected ) {
-                mon_plan.target = &mon;
+                mon_plan.target = mon_ptr;
             }
             mon_plan.dist = choice.state.best;
             valid_targets = choice.state.valid_targets;
             if( rating <= 5 ) {
-                const monster_planning_reaction near_reaction = react_to_near_hostile( { anger, morale },
+                const monster_planning_reaction near_reaction = react_to_near_hostile( { mon.anger, mon.morale },
                         mon_plan.angers_hostile_near, mon_plan.fears_hostile_near );
-                anger = near_reaction.values.anger;
-                morale = near_reaction.values.morale;
+                mon.anger = near_reaction.values.anger;
+                mon.morale = near_reaction.values.morale;
             }
-            const monster_planning_values seen_reaction = react_to_seen_hostile( { anger, morale },
+            const monster_planning_values seen_reaction = react_to_seen_hostile( { mon.anger, mon.morale },
                     mon_plan.angers_hostile_seen, mon_plan.fears_hostile_seen, mon_plan.fleeing,
                     valid_targets != 0 );
-            anger = seen_reaction.anger;
+            mon.anger = seen_reaction.anger;
             if( !mon_plan.fleeing && valid_targets != 0 ) {
-                morale = seen_reaction.morale;
+                mon.morale = seen_reaction.morale;
             }
         } );
     }
 
     if( !mon_plan.target ) {
-        // No other valid targets found, maybe there's a vehicle!
-        std::set<tripoint_bub_ms> target_vehicles =
-            ccb::domains::maps::get_moving_vehicle_targets( here,  *this, MAX_VIEW_DISTANCE );
-        const bool will_throw_self_at_vehicle = !get_pathfinding_settings().avoid_dangerous_fields;
-        if( !target_vehicles.empty() && will_throw_self_at_vehicle ) {
-            tripoint_bub_ms target_pt = random_entry( target_vehicles );
+        const std::set<tripoint_bub_ms> target_vehicles =
+            ccb::domains::maps::get_moving_vehicle_targets( here, mon, MAX_VIEW_DISTANCE );
+        if( !target_vehicles.empty() && !mon.get_pathfinding_settings().avoid_dangerous_fields ) {
+            const tripoint_bub_ms target_pt = random_entry( target_vehicles );
             const optional_vpart_position vp = here.veh_at( target_pt );
-            // target_pt comes from the moving-vehicle part list, but veh_at() can still
-            // return an empty optional for it (out-of-bounds, inactive z-level cache, or a
-            // part-list/cache position mismatch). operator-> would then build a vehicle&
-            // from uninitialized storage and crash in get_driver(); guard the optional.
             Character *driver = vp ? vp->vehicle().get_driver( here ) : nullptr;
-            // NOTE: no hostility check here, we already filtered for that when deciding vehicle targets.
             if( driver ) {
                 mon_plan.target = driver;
-                mon_plan.dist = rate_target( *driver, mon_plan.dist, mon_plan.smart_planning );
+                mon_plan.dist = mon.rate_target( *driver, mon_plan.dist, mon_plan.smart_planning );
             }
         }
     }
 
-    if( mon_plan.target == nullptr ) {
-        // Just avoiding overflow.
-        turns_since_target = std::min( turns_since_target + 1, max_turns_for_rate_limiting );
-    } else {
-        turns_since_target = 0;
-    }
+    turns_since_target = mon_plan.target == nullptr
+                         ? std::min( turns_since_target + 1, max_turns_for_rate_limiting )
+                         : 0;
 
-    // Friendly monsters here
-    // Avoid for hordes of same-faction stuff or it could get expensive
-    const mfaction_id actual_faction = friendly == 0 ? faction : monfaction_player;
-    mon_plan.swarms = mon_plan.swarms && mon_plan.target == nullptr; // Only swarm if we have no target
+    const mfaction_id actual_faction = mon.friendly == 0 ? mon.faction : monfaction_player;
+    mon_plan.swarms = mon_plan.swarms && mon_plan.target == nullptr;
     if( mon_plan.group_morale || mon_plan.swarms ) {
-        tracker.for_each_reachable( *this, [actual_faction]( const mfaction_id & other ) {
+        tracker.for_each_reachable( mon, [actual_faction]( const mfaction_id & other ) {
             return actual_faction == other;
         },
-        [this, &seen_levels, &mon_plan]( Creature * other ) {
+        [&mon, &seen_levels, &mon_plan]( Creature * other ) {
             if( !seen_levels.test( other->posz() + OVERMAP_DEPTH ) ) {
                 return;
             }
@@ -819,130 +725,197 @@ void monster::plan()
             if( mon_ptr == nullptr ) {
                 return;
             }
-            monster &mon = *mon_ptr;
-            float rating = rate_target( mon, mon_plan.dist, mon_plan.smart_planning );
-            morale = morale_after_group_observation( morale, rating, mon_plan.group_morale );
+            const float rating = mon.rate_target( *mon_ptr, mon_plan.dist, mon_plan.smart_planning );
+            mon.morale = morale_after_group_observation( mon.morale, rating, mon_plan.group_morale );
             const monster_swarm_action swarm_action = choose_monster_swarm_action( rating,
-                    mon_plan.dist, wandf, mon_plan.swarms );
+                    mon_plan.dist, mon.wandf, mon_plan.swarms );
             if( mon_plan.swarms ) {
-                if( swarm_action == monster_swarm_action::disperse ) { // Too crowded here
-                    wander_pos = pos_abs();
-                    while( wander_pos == pos_abs() ) {
-                        wander_pos += point( rng( -3, 3 ), rng( -3, 3 ) );
+                if( swarm_action == monster_swarm_action::disperse ) {
+                    mon.wander_pos = mon.pos_abs();
+                    while( mon.wander_pos == mon.pos_abs() ) {
+                        mon.wander_pos += point( rng( -3, 3 ), rng( -3, 3 ) );
                     }
-                    wandf = 2;
+                    mon.wandf = 2;
                     mon_plan.target = nullptr;
-                    // Swarm to the furthest ally you can see
                 } else if( swarm_action == monster_swarm_action::follow_ally ) {
-                    mon_plan.target = &mon;
+                    mon_plan.target = mon_ptr;
                     mon_plan.dist = rating;
                 }
             }
         } );
     }
+}
 
-    // Operating monster keep you safe while they operate, how nice....
-    if( type->has_special_attack( "OPERATE" ) ) {
-        if( has_effect( effect_operating ) ) {
-            friendly = 100;
-            for( Creature *critter : ccb::domains::maps::get_creatures_in_radius( here,  pos_bub(), 6 ) ) {
-                if( critter->capabilities().is_monster_archetype() &&
-                    critter->in_species( species_ZOMBIE ) ) {
-                    anger = 100;
-                } else {
-                    anger = 0;
-                }
-            }
-        }
-    }
+static void commit_monster_plan_goal( monster &mon, map &here, Character &player_character,
+                                      const monster_plan &mon_plan,
+                                      const std::vector<tripoint_abs_ms> &patrol_route,
+                                      int &next_patrol_point )
+{
+    const auto follow_goal = [&]( Creature & target ) {
+        monster_destination_plan goal( mon, target, here );
+        return goal.commit( propose_monster_destination( goal.view() ), here );
+    };
+    const auto point_goal = [&]( const tripoint_abs_ms & destination, monster_point_goal kind ) {
+        monster_destination_plan goal( mon, here, destination, kind );
+        return goal.commit( propose_monster_destination( goal.view() ), here );
+    };
 
-    if( has_effect( effect_dragging ) ) {
-
-        if( type->has_special_attack( "OPERATE" ) ) {
-
+    if( mon.has_effect( effect_dragging ) ) {
+        if( mon.type->has_special_attack( "OPERATE" ) ) {
             bool found_path_to_couch = false;
-            tripoint_bub_ms tmp( pos_bub() + point( 12, 12 ) );
+            tripoint_bub_ms tmp( mon.pos_bub() + point( 12, 12 ) );
             tripoint_bub_ms couch_loc;
-            for( const tripoint_bub_ms &couch_pos : ccb::domains::maps::find_furnitures_with_flag_in_radius( here,  pos_bub(), 10,
-                    ter_furn_flag::TFLAG_AUTODOC_COUCH ) ) {
-                if( here.clear_path( pos_bub(), couch_pos, 10, 0, 100 ) ) {
-                    if( rl_dist( pos_bub(), couch_pos ) < rl_dist( pos_bub(), tmp ) ) {
-                        tmp = couch_pos;
-                        found_path_to_couch = true;
-                        couch_loc = couch_pos;
-                    }
+            for( const tripoint_bub_ms &couch_pos :
+                 ccb::domains::maps::find_furnitures_with_flag_in_radius(
+                     here, mon.pos_bub(), 10, ter_furn_flag::TFLAG_AUTODOC_COUCH ) ) {
+                if( here.clear_path( mon.pos_bub(), couch_pos, 10, 0, 100 ) &&
+                    rl_dist( mon.pos_bub(), couch_pos ) < rl_dist( mon.pos_bub(), tmp ) ) {
+                    tmp = couch_pos;
+                    found_path_to_couch = true;
+                    couch_loc = couch_pos;
                 }
             }
-
             if( !found_path_to_couch ) {
-                anger = 0;
-                remove_effect( effect_dragging );
+                mon.anger = 0;
+                mon.remove_effect( effect_dragging );
             } else {
-                if( !point_goal( here.get_abs( couch_loc ), monster_point_goal::furniture ) ) {
-                    return;
-                }
+                point_goal( here.get_abs( couch_loc ), monster_point_goal::furniture );
             }
         }
-
     } else if( mon_plan.target != nullptr ) {
-
-        const Creature::Attitude att_to_target = attitude_to( *mon_plan.target );
-        monster_destination_plan destination_plan( *this, *mon_plan.target, here,
-                att_to_target == Attitude::HOSTILE, mon_plan.fleeing );
+        const Creature::Attitude att_to_target = mon.attitude_to( *mon_plan.target );
+        monster_destination_plan destination_plan( mon, *mon_plan.target, here,
+                att_to_target == Creature::Attitude::HOSTILE, mon_plan.fleeing );
         const auto destination = propose_monster_destination( destination_plan.view() );
         if( !destination_plan.commit( destination, here ) ) {
-            return; // Discard an invalid receipt; the owner will plan again.
+            return;
         }
         if( ( mon_plan.angers_hostile_weak || mon_plan.fears_hostile_weak ||
               mon_plan.placate_hostile_weak ) &&
-            att_to_target != Attitude::FRIENDLY ) {
-            int hp_per = mon_plan.target->hp_percentage();
-            const monster_planning_reaction reaction = react_to_weak_target( { anger, morale }, hp_per,
-                    mon_plan.angers_hostile_weak, mon_plan.fears_hostile_weak, mon_plan.placate_hostile_weak );
-            anger = reaction.values.anger;
-            morale = reaction.values.morale;
-            if( reaction.draw_aggro && x_in_y( anger, reaction.denominator ) ) {
-                add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by %s's weakness", name(),
-                               mon_plan.target->disp_name() );
-                aggro_character = true;
+            att_to_target != Creature::Attitude::FRIENDLY ) {
+            const int hp_per = mon_plan.target->hp_percentage();
+            const monster_planning_reaction reaction = react_to_weak_target( { mon.anger, mon.morale },
+                    hp_per, mon_plan.angers_hostile_weak, mon_plan.fears_hostile_weak,
+                    mon_plan.placate_hostile_weak );
+            mon.anger = reaction.values.anger;
+            mon.morale = reaction.values.morale;
+            if( reaction.draw_aggro && x_in_y( mon.anger, reaction.denominator ) ) {
+                add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by %s's weakness",
+                               mon.name(), mon_plan.target->disp_name() );
+                mon.aggro_character = true;
             }
         }
     } else if( !patrol_route.empty() ) {
-        // If we have a patrol route and no target, find the current step on the route
         tripoint_abs_ms next_stop = patrol_route.at( next_patrol_point );
-
-        // if there is more than one patrol point, advance to the next one if we're almost there
-        // this handles impassable obstacles but patrollers can still get stuck
-        if( ( patrol_route.size() > 1 ) && rl_dist( next_stop, pos_abs() ) < 2 ) {
+        if( patrol_route.size() > 1 && rl_dist( next_stop, mon.pos_abs() ) < 2 ) {
             next_patrol_point = choose_monster_patrol_index( next_patrol_point, patrol_route.size(), true );
             next_stop = patrol_route.at( next_patrol_point );
         }
-        if( !point_goal( next_stop, monster_point_goal::patrol ) ) {
-            return;
-        }
-    } else if( friendly != 0 && has_effect( effect_led_by_leash ) &&
-               pos_abs().z() == get_dest().z() ) {
-        // visibility doesn't matter, we're getting pulled by a leash
-        // To use stairs smoothly, if the destination is on a different Z-level, move there first.
+        point_goal( next_stop, monster_point_goal::patrol );
+    } else if( mon.friendly != 0 && mon.has_effect( effect_led_by_leash ) &&
+               mon.pos_abs().z() == mon.get_dest().z() ) {
         if( !follow_goal( player_character ) ) {
             return;
         }
-        if( friendly > 0 && one_in( 3 ) ) {
-            // Grow restless with no targets
-            friendly--;
+        if( mon.friendly > 0 && one_in( 3 ) ) {
+            mon.friendly--;
         }
-    } else if( friendly > 0 && one_in( 3 ) ) {
-        // Grow restless with no targets
-        friendly--;
-    } else if( is_pet_follow() && sees( here, player_character ) &&
-               ( pos_abs().z() == player_character.pos_abs().z() ||
-                 pos_abs().z() == get_dest().z() ) ) {
-        // Simpleminded animals are too dumb to follow the player.
-        // To use stairs smoothly, if the destination is on a different Z-level, move there first.
-        if( !follow_goal( player_character ) ) {
-            return;
+    } else if( mon.friendly > 0 && one_in( 3 ) ) {
+        mon.friendly--;
+    } else if( mon.is_pet_follow() && mon.sees( here, player_character ) &&
+               ( mon.pos_abs().z() == player_character.pos_abs().z() ||
+                 mon.pos_abs().z() == mon.get_dest().z() ) ) {
+        follow_goal( player_character );
+    }
+}
+
+void monster::plan()
+{
+    CATA_PROFILE_SCOPE();
+    monster_plan mon_plan( *this );
+
+    map &here = get_map();
+    const std::bitset<OVERMAP_LAYERS> seen_levels =
+        ccb::domains::maps::get_inter_level_visibility( here, posz() );
+    const monster_attitude mood = attitude();
+    Character &player_character = get_player_character();
+    if( has_flag( mon_flag_LOCKS_ON ) &&
+        sees( here, player_character.pos_bub( here ), true ) ) {
+        add_effect( effect_monster_locked_on, 2_minutes );
+    }
+
+    if( friendly == 0 && seen_levels.test( player_character.posz() + OVERMAP_DEPTH ) &&
+        sees( here, player_character ) ) {
+        mon_plan.dist = rate_target_impl( player_character, mon_plan.dist, mon_plan.smart_planning, true );
+        mon_plan.fleeing = mon_plan.fleeing || is_fleeing( player_character );
+        mon_plan.target = &player_character;
+        anger = react_to_seen_hostile( { anger, morale }, mon_plan.angers_hostile_seen, 0,
+                                       mon_plan.fleeing, true ).anger;
+        anger_hostile_seen( mon_plan );
+        if( mon_plan.dist <= 5 ) {
+            const monster_planning_reaction near_reaction = react_to_near_hostile( { anger, morale },
+                    mon_plan.angers_hostile_near, mon_plan.fears_hostile_near );
+            anger = near_reaction.values.anger;
+            if( near_reaction.draw_aggro && x_in_y( anger, near_reaction.denominator ) ) {
+                add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by proximity", name() );
+                aggro_character = true;
+            }
+            morale = near_reaction.values.morale;
+            anger_mating_season( mon_plan );
+        }
+        anger_cub_threatened( mon_plan );
+    } else if( friendly != 0 && !mon_plan.docile ) {
+        const auto consider = [&]( monster & tmp ) {
+            if( tmp.friendly == 0 && tmp.attitude_to( *this ) == Attitude::HOSTILE &&
+                seen_levels.test( tmp.posz() + OVERMAP_DEPTH ) ) {
+                const float rating = rate_target( tmp, mon_plan.dist, mon_plan.smart_planning );
+                const monster_target_choice choice = monster_target_selection(
+                    { mon_plan.dist, 0, mon_plan.fleeing },
+                    monster_target_kind::friendly_monster, rating ).result();
+                if( choice.selected ) {
+                    mon_plan.target = &tmp;
+                }
+                mon_plan.dist = choice.state.best;
+            }
+        };
+        std::vector<shared_ptr_fast<monster>> candidates;
+        if( get_creature_tracker().nearby_monster_targets(
+                here.get_abs( ccb::domains::maps::observer_position( here, *this ) ), candidates ) ) {
+            for( const auto &candidate : candidates ) {
+                if( !candidate->is_dead() ) {
+                    consider( *candidate );
+                }
+            }
+        } else {
+            for( monster &tmp : g->all_monsters() ) {
+                consider( tmp );
+            }
         }
     }
+
+    if( mon_plan.docile ) {
+        if( friendly != 0 && mon_plan.target != nullptr ) {
+            monster_destination_plan goal_plan( *this, *mon_plan.target, here );
+            goal_plan.commit( propose_monster_destination( goal_plan.view() ), here );
+        }
+        return;
+    }
+
+    int valid_targets = ( mon_plan.target == nullptr ) ? 0 : 1;
+    plan_monster_npc_targets( *this, seen_levels, mon_plan, valid_targets );
+    mon_plan.fleeing = mon_plan.fleeing || ( mood == MATT_FLEE );
+    plan_monster_reachable_and_swarm( *this, here, seen_levels, mon_plan, valid_targets,
+                                      turns_since_target );
+
+    if( type->has_special_attack( "OPERATE" ) && has_effect( effect_operating ) ) {
+        friendly = 100;
+        for( Creature *critter : ccb::domains::maps::get_creatures_in_radius( here, pos_bub(), 6 ) ) {
+            anger = ( critter->capabilities().is_monster_archetype() &&
+                      critter->in_species( species_ZOMBIE ) ) ? 100 : 0;
+        }
+    }
+
+    commit_monster_plan_goal( *this, here, player_character, mon_plan, patrol_route, next_patrol_point );
 }
 
 /**
@@ -975,467 +948,415 @@ bool monster::die_if_drowning( const tripoint_bub_ms &at_pos, const int chance )
 // 2) Sight-based tracking
 // 3) Scent-based tracking
 // 4) Sound-based tracking
+static bool resolve_monster_move_destination( monster &mon, map &here,
+        std::vector<tripoint_bub_ms> &path, const std::function<bool()> &can_pf,
+        const std::function<void()> &reset_pf_cd, const std::function<void()> &inc_pf_cd,
+        tripoint_bub_ms &destination, bool &pathed )
+{
+    bool moved = false;
+    bool try_to_move = false;
+    creature_tracker &creatures = get_creature_tracker();
+    for( const tripoint_bub_ms &dest : here.points_in_radius( mon.pos_bub(), 1, 1 ) ) {
+        if( dest != mon.pos_bub() && mon.can_move_to( dest ) &&
+            creatures.creature_at( dest, true ) == nullptr ) {
+            try_to_move = true;
+            break;
+        }
+    }
+
+    tripoint_bub_ms local_dest = here.get_bub( mon.get_dest() );
+    if( try_to_move ) {
+        bool move_without_target = false;
+        if( mon.is_wandering() && mon.has_intelligence() && mon.can_see() ) {
+            if( mon.has_flag( mon_flag_SMELLS ) ) {
+                mon.unset_dest();
+                const tripoint_bub_ms tmp = tripoint_bub_ms( mon.scent_move() );
+                if( tmp.x() != -1 ) {
+                    local_dest = tmp;
+                    move_without_target = true;
+                }
+            }
+            if( !move_without_target && mon.wandf > 0 && mon.friendly == 0 ) {
+                mon.unset_dest();
+                if( mon.wander_pos != mon.pos_abs() ) {
+                    local_dest = here.get_bub( mon.wander_pos );
+                    move_without_target = true;
+                }
+            }
+        }
+        if( !mon.is_wandering() || move_without_target ) {
+            while( !path.empty() && path.front() == mon.pos_bub() ) {
+                path.erase( path.begin() );
+            }
+            const pathfinding_settings &pf_settings = mon.get_pathfinding_settings();
+            if( pf_settings.max_dist >= rl_dist( mon.pos_abs(), mon.get_dest() ) &&
+                ( path.empty() || rl_dist( mon.pos_bub(), path.front() ) >= 2 || path.back() != local_dest ) ) {
+                if( can_pf() ) {
+                    path = ccb::domains::maps::route( here, mon, pathfinding_target::point( local_dest ) );
+                    if( path.empty() ) {
+                        inc_pf_cd();
+                    }
+                } else {
+                    path = ccb::domains::maps::straight_route( here, mon.pos_bub(), local_dest );
+                    if( !path.empty() && std::any_of( path.begin(), path.end(), mon.get_path_avoid() ) ) {
+                        path.clear();
+                    }
+                }
+                if( !path.empty() ) {
+                    reset_pf_cd();
+                }
+            }
+            if( !path.empty() && path.back() == local_dest ) {
+                destination = path.front();
+                moved = true;
+                pathed = true;
+            } else {
+                destination = local_dest;
+                moved = true;
+            }
+        }
+    }
+    if( !moved && mon.has_flag( mon_flag_SMELLS ) ) {
+        mon.unset_dest();
+        const tripoint_bub_ms tmp = tripoint_bub_ms( mon.scent_move() );
+        if( tmp.x() != -1 ) {
+            destination = tmp;
+            moved = true;
+        }
+    }
+    if( mon.wandf > 0 && !moved && mon.friendly == 0 ) {
+        mon.unset_dest();
+        if( mon.wander_pos != mon.pos_abs() ) {
+            destination = here.get_bub( mon.wander_pos );
+            moved = true;
+        }
+    }
+    return moved;
+}
+
+static bool can_monster_z_step( const monster &mon, const map &here,
+                                const tripoint_bub_ms &candidate, const bool via_ramp )
+{
+    bool can_z_move = ccb::domains::maps::valid_move( here, mon.pos_bub(), candidate, false, true,
+                      via_ramp );
+    if( candidate.z() > mon.pos_abs().z() && !( via_ramp || mon.flies() ) &&
+        !( here.has_flag( ter_furn_flag::TFLAG_GOES_UP, mon.pos_bub() ) &&
+           !here.has_flag( ter_furn_flag::TFLAG_DIFFICULT_Z, mon.pos_bub() ) ) ) {
+        if( !mon.can_climb() || !ccb::domains::maps::has_floor_or_support( here, candidate ) ) {
+            if( !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, mon.pos_bub() ) ||
+                !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, candidate ) ) {
+                can_z_move = false;
+            }
+        }
+    }
+    if( !can_z_move &&
+        mon.pos_bub().x() / ( SEEX * 2 ) == candidate.x() / ( SEEX * 2 ) &&
+        mon.pos_bub().y() / ( SEEY * 2 ) == candidate.y() / ( SEEY * 2 ) ) {
+        const tripoint_bub_ms upper = candidate.z() > mon.pos_abs().z() ? candidate : mon.pos_bub();
+        const tripoint_bub_ms lower = candidate.z() > mon.pos_abs().z() ? mon.pos_bub() : candidate;
+        if( here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, upper ) &&
+            here.has_flag( ter_furn_flag::TFLAG_GOES_UP, lower ) ) {
+            can_z_move = true;
+        }
+    }
+    return can_z_move;
+}
+
+static monster_step_selection select_monster_move_step( monster &mon, map &here,
+        const tripoint_bub_ms &destination, const bool pathed, const bool can_open_doors )
+{
+    monster_step_selection selection;
+    const bool staggers = mon.has_flag( mon_flag_STUMBLES );
+    const bool can_bash = !mon.type->bash_skill.empty();
+    creature_tracker &creatures = get_creature_tracker();
+    const auto consider = [&]( const monster_step_candidate & candidate ) {
+        const monster_step_proposal proposal =
+            propose_monster_step( selection, candidate, staggers, pathed );
+        const bool selected = proposal.select_without_draw ||
+                              ( proposal.needs_draw &&
+                                x_in_y( proposal.numerator, proposal.next.switch_chance ) );
+        selection = resolve_monster_step( proposal, selected );
+        return selected && proposal.stop_if_selected;
+    };
+
+    const float distance_to_target = trig_dist( mon.pos_bub(), destination );
+    const tripoint_bub_ms loc = mon.pos_bub();
+    std::vector<tripoint_bub_ms> options = squares_closer_to( loc, destination );
+    if( destination.z() < loc.z() ) {
+        options.insert( options.begin(), tripoint_bub_ms( loc.x(), loc.y(), loc.z() - 1 ) );
+    }
+    for( tripoint_bub_ms &candidate : options ) {
+        if( !here.inbounds( candidate ) ) {
+            continue;
+        }
+        bool via_ramp = false;
+        int ramp_pos = 0;
+        if( here.has_flag( ter_furn_flag::TFLAG_RAMP_UP, candidate ) ) {
+            via_ramp = true;
+            ramp_pos -= 1;
+            candidate += tripoint_rel_ms::above;
+        } else if( here.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, candidate ) ) {
+            via_ramp = true;
+            ramp_pos += 1;
+            candidate += tripoint_rel_ms::below;
+        }
+        const tripoint_abs_ms candidate_abs = here.get_abs( candidate );
+        const bool is_z_move = candidate.z() != mon.pos_abs().z();
+        if( is_z_move && !can_monster_z_step( mon, here, candidate, via_ramp ) ) {
+            continue;
+        }
+
+        bool bad_choice = false;
+        const Creature *target = creatures.creature_at( candidate, mon.is_hallucination() );
+        if( target != nullptr ) {
+            if( mon.is_hallucination() != target->is_hallucination() &&
+                !target->capabilities().requires_prompts ) {
+                continue;
+            }
+            const Creature::Attitude att = mon.attitude_to( *target );
+            if( att == Creature::Attitude::HOSTILE &&
+                ( !is_z_move || here.on_matching_stairs( mon.pos_bub(), candidate ) ) ) {
+                consider( { candidate_abs, monster_step_kind::attack } );
+                break;
+            }
+            if( att == Creature::Attitude::FRIENDLY &&
+                ( target->capabilities().is_character_archetype() ||
+                  target->has_flag( mon_flag_QUEEN ) ) ) {
+                continue;
+            }
+            if( !mon.has_flag( mon_flag_ATTACKMON ) && !mon.has_flag( mon_flag_PUSH_MON ) ) {
+                continue;
+            }
+            bad_choice = true;
+        }
+
+        if( can_open_doors &&
+            ccb::domains::movement::default_movement_system().probe_monster_door(
+                mon, here, candidate ) != ccb::domains::movement::monster_door_probe::none ) {
+            consider( { candidate_abs, monster_step_kind::door } );
+            continue;
+        }
+        mon.shove_vehicle( destination, tripoint_bub_ms( candidate ) );
+        if( !pathed && !mon.can_move_to( candidate ) ) {
+            if( !can_bash || mon.has_flag( json_flag_CANNOT_ATTACK ) ) {
+                continue;
+            }
+            if( !mon.provocative_sound && mon.is_wandering() &&
+                destination == here.get_bub( mon.wander_pos ) ) {
+                continue;
+            }
+            const int estimate = ccb::domains::maps::bash_rating( here, mon.bash_estimate(), candidate );
+            if( estimate <= 0 ) {
+                continue;
+            }
+            if( estimate < 5 ) {
+                bad_choice = true;
+            }
+        }
+        const float progress = distance_to_target -
+                               trig_dist( tripoint_bub_ms( candidate.xy(), candidate.z() + ramp_pos ),
+                                          destination );
+        if( consider( { candidate_abs, monster_step_kind::weighted, progress, bad_choice } ) ) {
+            break;
+        }
+    }
+    return selection;
+}
+
+static void run_monster_turn_specials(
+    monster &mon, std::map<std::string, mon_special_attack, std::less<>> &special_attacks,
+    const bool pacified )
+{
+    behavior::monster_oracle_t oracle( &mon );
+    behavior::tree goals;
+    goals.add( mon.type->get_goals() );
+    const std::string action = goals.tick( &oracle );
+    const auto attack = mon.type->special_attacks.find( action );
+    if( attack != mon.type->special_attacks.end() && attack->second->call( mon ) &&
+        special_attacks.count( action ) != 0 ) {
+        mon.reset_special( action );
+    }
+
+    if( mon.has_flag( json_flag_CANNOT_ATTACK ) ) {
+        return;
+    }
+    for( const auto &sp_type : mon.type->special_attacks ) {
+        const auto local_iter = special_attacks.find( sp_type.first );
+        if( local_iter == special_attacks.end() || !local_iter->second.enabled ) {
+            continue;
+        }
+        if( local_iter->second.cooldown == 0 && !pacified && !mon.is_hallucination() &&
+            sp_type.second->call( mon ) && special_attacks.count( sp_type.first ) != 0 ) {
+            mon.reset_special( sp_type.first );
+        }
+    }
+}
+
+static void populate_monster_idle_attitude_snapshot(
+    const monster &mon, const map &here, const Character &player_character,
+    const std::vector<tripoint_abs_ms> &patrol_route,
+    ccb::sim::creatures::MonsterPerceptionSnapshot &snap )
+{
+    monster_attitude current_attitude = mon.attitude( nullptr );
+    if( !mon.is_wandering() ) {
+        if( mon.get_dest() == player_character.pos_abs() ) {
+            current_attitude = mon.attitude( &player_character );
+        } else {
+            for( const npc &guy : g->all_npcs() ) {
+                if( mon.get_dest() == guy.pos_abs() ) {
+                    current_attitude = mon.attitude( &guy );
+                }
+            }
+        }
+    }
+    if( mon.is_pet_follow() || ( mon.friendly != 0 && mon.has_effect( effect_led_by_leash ) ) ) {
+        const int dist = rl_dist( mon.pos_abs(), mon.get_dest() );
+        snap.pet_or_leashed_close_to_player =
+            ( dist <= 1 || ( dist <= 2 && !mon.has_effect( effect_led_by_leash ) &&
+                             mon.sees( here, player_character ) ) ) &&
+            mon.get_dest() == player_character.pos_abs() &&
+            mon.pos_abs().z() == player_character.pos_abs().z();
+    } else {
+        snap.idle_attitude_or_within_tracking =
+            ( current_attitude == MATT_IGNORE && patrol_route.empty() ) ||
+            ( ( current_attitude == MATT_FOLLOW ||
+                ( mon.has_flag( mon_flag_KEEP_DISTANCE ) && current_attitude != MATT_FLEE ) ) &&
+              rl_dist( mon.pos_abs(), mon.get_dest() ) <= mon.type->tracking_distance );
+    }
+}
+
+static void update_monster_move_facing( monster &mon, const tripoint_bub_ms &destination )
+{
+    const point_rel_ms new_d( destination.xy() - mon.pos_bub().xy() );
+    if( !ccb::sim::session::is_tileset_isometric() ) {
+        if( new_d.x() < 0 ) {
+            mon.facing = FacingDirection::LEFT;
+        } else if( new_d.x() > 0 ) {
+            mon.facing = FacingDirection::RIGHT;
+        }
+        return;
+    }
+    if( new_d.y() <= 0 && new_d.x() <= 0 ) {
+        mon.facing = FacingDirection::LEFT;
+    }
+    if( new_d.x() >= 0 && new_d.y() >= 0 ) {
+        mon.facing = FacingDirection::RIGHT;
+    }
+}
+
 void monster::move()
 {
     map &here = get_map();
-
     add_msg_debug( debugmode::DF_MONMOVE, "Monster %s starting monmove::move, remaining moves %d",
                    name(), moves );
-    // We decrement wandf no matter what.  We'll save our wander_to plans until
-    // after we finish out set_dest plans, UNLESS they time out first.
     if( wandf > 0 ) {
         wandf--;
     }
-
-    //Hallucinations have a chance of disappearing each turn
     if( is_hallucination() && one_in( 25 ) ) {
         die( &here, nullptr );
         return;
     }
     Character &player_character = get_player_character();
-
-    behavior::monster_oracle_t oracle( this );
-    behavior::tree goals;
-    goals.add( type->get_goals() );
-    std::string action = goals.tick( &oracle );
-    //The monster can consume objects it stands on. Check if there are any.
-    //If there are. Consume them.
-    // TODO: Stick this in a map and dispatch to it via the action string.
-    // TODO: Create a special attacks whitelist unordered map instead of an if chain.
-    std::map<std::string, mtype_special_attack>::const_iterator attack =
-        type->special_attacks.find( action );
-    if( attack != type->special_attacks.end() && attack->second->call( *this ) ) {
-        if( special_attacks.count( action ) != 0 ) {
-            reset_special( action );
-        }
-    }
-    // record position before moving to put the player there if we're dragging
-    tripoint_abs_ms drag_to = pos_abs();
-
+    const tripoint_abs_ms drag_to = pos_abs();
     const bool pacified = has_effect( effect_pacified );
 
-    // First, use the special attack, if we can!
-    // The attack may change `monster::special_attacks` (e.g. by transforming
-    // this into another monster type). Therefore we can not iterate over it
-    // directly and instead iterate over the map from the monster type
-    // (properties of monster types should never change).
-    if( !has_flag( json_flag_CANNOT_ATTACK ) ) {
-        for( const auto &sp_type : type->special_attacks ) {
-            const std::string &special_name = sp_type.first;
-            const auto local_iter = special_attacks.find( special_name );
-            if( local_iter == special_attacks.end() ) {
-                continue;
-            }
-            mon_special_attack &local_attack_data = local_iter->second;
-            if( !local_attack_data.enabled ) {
-                continue;
-            }
+    run_monster_turn_specials( *this, special_attacks, pacified );
 
-            add_msg_debug( debugmode::DF_MATTACK, "%s attempting a special attack %s, cooldown %d", name(),
-                           sp_type.first, local_attack_data.cooldown );
-
-            // Cooldowns are decremented in monster::process_turn
-
-            if( local_attack_data.cooldown == 0 && !pacified && !is_hallucination() ) {
-                if( !sp_type.second->call( *this ) ) {
-                    add_msg_debug( debugmode::DF_MATTACK, "Attack failed" );
-                    continue;
-                }
-
-                // `special_attacks` might have changed at this point. Sadly `reset_special`
-                // doesn't check the attack name, so we need to do it here.
-                if( special_attacks.count( special_name ) == 0 ) {
-                    continue;
-                }
-                reset_special( special_name );
-            }
-        }
-    }
-
-    // Check if they're dragging a foe and find their hapless victim
     Character *dragged_foe = find_dragged_foe();
-
-    // Give nursebots a chance to do surgery.
     nursebot_operate( dragged_foe );
-
-    // The monster can sometimes hang in air due to last fall being blocked
     gravity_check();
-    if( is_dead() ) {
+    if( is_dead() || die_if_drowning( pos_bub(), 10 ) || moves < 0 ) {
         return;
     }
 
-    // if the monster is in a deep water tile, it has a chance to drown
-    if( die_if_drowning( pos_bub(), 10 ) ) {
-        return;
-    }
+    ccb::sim::creatures::MonsterPerceptionSnapshot snap;
+    snap.monster_uid = static_cast<std::uint64_t>( std::max<int64_t>( 0, uid().get_value() ) );
+    snap.self_pos = { pos_abs().x(), pos_abs().y(), pos_abs().z() };
+    snap.moves = moves;
+    snap.dead = is_dead();
+    snap.move_effects_ok = move_effects( false );
+    snap.immobile_or_cannot_move = has_flag( mon_flag_IMMOBILE ) ||
+                                   has_flag( mon_flag_RIDEABLE_MECH ) ||
+                                   has_flag( json_flag_CANNOT_MOVE );
+    snap.immobilized_effect = has_effect( effect_immobilization );
+    snap.stunned = has_effect( effect_stunned ) || has_effect( effect_psi_stunned );
 
-    if( moves < 0 ) {
-        return;
-    }
-
-    // TODO: Move this to attack_at/move_to/etc. functions
-    bool attacking = false;
-    if( !move_effects( attacking ) ) {
+    auto gate = ccb::sim::creatures::plan_monster_turn_gate( snap );
+    if( gate.directive == ccb::sim::creatures::MonsterPlanDirective::wait_zero_moves ) {
         moves = 0;
         return;
     }
-    if( has_flag( mon_flag_IMMOBILE ) || has_flag( mon_flag_RIDEABLE_MECH ) ||
-        has_flag( json_flag_CANNOT_MOVE ) ) {
-        moves = 0;
-        return;
-    }
-    if( has_effect( effect_immobilization ) ) {
-        moves = 0;
-        return;
-    }
-    if( has_effect( effect_stunned ) || has_effect( effect_psi_stunned ) ) {
+    if( gate.directive == ccb::sim::creatures::MonsterPlanDirective::stumble_involuntary ) {
         stumble_involuntary();
         moves = 0;
         return;
     }
+
     if( friendly > 0 ) {
         --friendly;
     }
     const optional_vpart_position ovp = here.veh_at( pos_bub() );
     if( has_effect( effect_harnessed ) ) {
         if( !ovp.part_with_feature( "ANIMAL_CTRL", true ) ) {
-            remove_effect( effect_harnessed ); // the harness part probably broke
+            remove_effect( effect_harnessed );
         } else {
-            moves = 0;
-            return; // don't move if harnessed
+            snap.harnessed_in_vehicle = true;
         }
     }
     const std::optional<vpart_reference> vp_boardable = ovp.part_with_feature( "BOARDABLE", true );
     if( vp_boardable && friendly != 0 ) {
         const vehicle &veh = vp_boardable->vehicle();
-        if( veh.is_moving() && veh.get_monster( here,  vp_boardable->part_index() ) ) {
-            moves = 0;
-            return; // don't move if friendly and passenger in a moving vehicle
+        if( veh.is_moving() && veh.get_monster( here, vp_boardable->part_index() ) ) {
+            snap.friendly_in_moving_vehicle = true;
         }
     }
-    // Set attitude to attitude to our current target
-    monster_attitude current_attitude = attitude( nullptr );
-    if( !is_wandering() ) {
-        if( get_dest() == player_character.pos_abs() ) {
-            current_attitude = attitude( &player_character );
-        } else {
-            for( const npc &guy : g->all_npcs() ) {
-                if( get_dest() == guy.pos_abs() ) {
-                    current_attitude = attitude( &guy );
-                }
-            }
+    if( snap.harnessed_in_vehicle || snap.friendly_in_moving_vehicle ) {
+        gate = ccb::sim::creatures::plan_monster_turn_gate( snap );
+        if( gate.directive == ccb::sim::creatures::MonsterPlanDirective::wait_zero_moves ) {
+            moves = 0;
+            return;
         }
     }
 
-    if( is_pet_follow() || ( friendly != 0 && has_effect( effect_led_by_leash ) ) ) {
-        const int dist = rl_dist( pos_abs(), get_dest() );
-        if( ( dist <= 1 || ( dist <= 2 && !has_effect( effect_led_by_leash ) &&
-                             sees( here, player_character ) ) ) &&
-            ( get_dest() == player_character.pos_abs() &&
-              pos_abs().z() == player_character.pos_abs().z() ) ) {
-            moves = 0;
-            stumble_voluntary();
-            return;
-        }
-    } else if( ( current_attitude == MATT_IGNORE && patrol_route.empty() ) ||
-               ( ( current_attitude == MATT_FOLLOW ||
-                   ( has_flag( mon_flag_KEEP_DISTANCE ) && !( current_attitude == MATT_FLEE ) ) )
-                 && rl_dist( pos_abs(), get_dest() ) <= type->tracking_distance ) ) {
+    populate_monster_idle_attitude_snapshot( *this, here, player_character, patrol_route, snap );
+    gate = ccb::sim::creatures::plan_monster_turn_gate( snap );
+    if( gate.directive == ccb::sim::creatures::MonsterPlanDirective::stumble_voluntary ) {
         moves = 0;
         stumble_voluntary();
         return;
     }
 
-    bool moved = false;
     tripoint_bub_ms destination;
-
-    bool try_to_move = false;
-    creature_tracker &creatures = get_creature_tracker();
-
-    // Check z-level neighbors too so creatures on stairs aren't falsely stuck
-    for( const tripoint_bub_ms &dest : here.points_in_radius( pos_bub(), 1, 1 ) ) {
-        if( dest != pos_bub() ) {
-            if( can_move_to( dest ) &&
-                creatures.creature_at( dest, true ) == nullptr ) {
-                try_to_move = true;
-                break;
-            }
-        }
-    }
-
-    // If true, don't try to greedily avoid locally bad paths
     bool pathed = false;
-    tripoint_bub_ms local_dest = here.get_bub( get_dest() );
-    if( try_to_move ) {
-        // Move using vision by follow smells and sounds
-        bool move_without_target = false;
-        if( is_wandering() && has_intelligence() && can_see() ) {
-            if( has_flag( mon_flag_SMELLS ) ) {
-                unset_dest();
-                tripoint_bub_ms tmp = tripoint_bub_ms( scent_move() );
-                if( tmp.x() != -1 ) {
-                    local_dest = tmp;
-                    move_without_target = true;
-                    add_msg_debug( debugmode::DF_MONMOVE, "%s follows smell using vision", name() );
-                }
-            }
-            if( !move_without_target && wandf > 0 && friendly == 0 ) {
-                unset_dest();
-                if( wander_pos != pos_abs() ) {
-                    local_dest = here.get_bub( wander_pos );
-                    move_without_target = true;
-                    add_msg_debug( debugmode::DF_MONMOVE, "%s follows sound using vision", name() );
-                }
-            }
-        }
+    bool moved = resolve_monster_move_destination(
+                     *this, here, path, [this]() {
+        return can_pathfind();
+    }, [this]() {
+        reset_pathfinding_cd();
+    }, [this]() {
+        increment_pathfinding_cd();
+    }, destination, pathed );
 
-        if( !is_wandering() || move_without_target ) {
-            while( !path.empty() && path.front() == pos_bub() ) {
-                path.erase( path.begin() );
-            }
-
-            const pathfinding_settings &pf_settings = get_pathfinding_settings();
-            if( pf_settings.max_dist >= rl_dist( pos_abs(), get_dest() ) &&
-                ( path.empty() || rl_dist( pos_bub(), path.front() ) >= 2 || path.back() != local_dest ) ) {
-                // We need a new path
-                if( can_pathfind() ) {
-                    path = ccb::domains::maps::route( here,  *this, pathfinding_target::point( local_dest ) );
-                    if( path.empty() ) {
-                        increment_pathfinding_cd();
-                    }
-                } else {
-                    path = ccb::domains::maps::straight_route( here,  pos_bub(), local_dest );
-                    if( !path.empty() ) {
-                        if( std::any_of( path.begin(), path.end(), get_path_avoid() ) ) {
-                            path.clear();
-                        }
-                    }
-                }
-                if( !path.empty() ) {
-                    reset_pathfinding_cd();
-                }
-            }
-
-            // Try to respect old paths, even if we can't pathfind at the moment
-            if( !path.empty() && path.back() == local_dest ) {
-                destination = path.front();
-                moved = true;
-                pathed = true;
-            } else {
-                // Straight line forward, probably because we can't pathfind (well enough)
-                destination = local_dest;
-                moved = true;
-            }
-        }
-    }
-    if( !moved && has_flag( mon_flag_SMELLS ) ) {
-        // No sight... or our plans are invalid (e.g. moving through a transparent, but
-        //  solid, square of terrain).  Fall back to smell if we have it.
-        unset_dest();
-        tripoint_bub_ms tmp = tripoint_bub_ms( scent_move() );
-        if( tmp.x() != -1 ) {
-            destination = tmp;
-            moved = true;
-            add_msg_debug( debugmode::DF_MONMOVE, "%s follows smell to not use vision", name() );
-        }
-    }
-    if( wandf > 0 && !moved && friendly == 0 ) { // No LOS, no scent, so as a fall-back follow sound
-        unset_dest();
-        if( wander_pos != pos_abs() ) {
-            destination = here.get_bub( wander_pos );
-            moved = true;
-            add_msg_debug( debugmode::DF_MONMOVE, "%s follows sound to not use vision", name() );
-        }
-    }
-
-    point_rel_ms new_d( destination.xy() - pos_bub().xy() );
-
-    // toggle facing direction for sdl flip
-    if( !ccb::sim::session::is_tileset_isometric() ) {
-        if( new_d.x() < 0 ) {
-            facing = FacingDirection::LEFT;
-        } else if( new_d.x() > 0 ) {
-            facing = FacingDirection::RIGHT;
-        }
-    } else {
-        if( new_d.y() <= 0 && new_d.x() <= 0 ) {
-            facing = FacingDirection::LEFT;
-        }
-        if( new_d.x() >= 0 && new_d.y() >= 0 ) {
-            facing = FacingDirection::RIGHT;
-        }
-    }
+    update_monster_move_facing( *this, destination );
 
     tripoint_abs_ms next_step;
     const bool can_open_doors = has_flag( mon_flag_CAN_OPEN_DOORS ) && !is_hallucination();
-    const bool staggers = has_flag( mon_flag_STUMBLES );
     if( moved ) {
-        // Implement both avoiding obstacles and staggering.
-        moved = false;
-        monster_step_selection selection;
-        // Resolve only the RNG request made by this value proposal, before the
-        // next owner query/effect. Eagerly scanning candidates changes gameplay.
-        const auto consider = [&]( const monster_step_candidate & candidate ) {
-            const monster_step_proposal proposal = propose_monster_step( selection, candidate,
-                                                   staggers, pathed );
-            const bool selected = proposal.select_without_draw ||
-                                  ( proposal.needs_draw && x_in_y( proposal.numerator,
-                                          proposal.next.switch_chance ) );
-            selection = resolve_monster_step( proposal, selected );
-            return selected && proposal.stop_if_selected;
-        };
-        const bool can_bash = !type->bash_skill.empty();
-        // This is a float and using trig_dist() because that Does the Right Thing(tm)
-        // in both circular and roguelike distance modes.
-        const float distance_to_target = trig_dist( pos_bub(), destination );
-        tripoint_bub_ms loc = pos_bub();
-        std::vector<tripoint_bub_ms> options = squares_closer_to( loc, destination );
-        if( destination.z() < loc.z() )  {
-            // HACK: Consider moving straight downward (because we might be flying!)
-            tripoint_bub_ms directly_below( loc.x(), loc.y(), loc.z() - 1 );
-            // EXTRA SUPER DUPER HACK: Put it at the front so it's checked first.
-            options.insert( options.begin(), directly_below );
-        }
-        for( tripoint_bub_ms &candidate : options ) {
-            // rare scenario when monster is on the border of the map and it's goal is outside of the map
-            if( !here.inbounds( candidate ) ) {
-                continue;
-            }
-
-            bool via_ramp = false;
-            int rampPos = 0;
-            if( here.has_flag( ter_furn_flag::TFLAG_RAMP_UP, candidate ) ) {
-                via_ramp = true;
-                rampPos -= 1;
-                candidate += tripoint_rel_ms::above;
-            } else if( here.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, candidate ) ) {
-                via_ramp = true;
-                rampPos += 1;
-                candidate += tripoint_rel_ms::below;
-            }
-            const tripoint_abs_ms candidate_abs = here.get_abs( candidate );
-
-            const bool is_z_move = candidate.z() != pos_abs().z();
-            if( is_z_move ) {
-                bool can_z_move = true;
-                if( !ccb::domains::maps::valid_move( here,  pos_bub(), candidate, false, true, via_ramp ) ) {
-                    // Can't phase through floor
-                    can_z_move = false;
-                }
-
-                // If we're trying to go up but can't fly, check if we can climb. If we can't, then don't
-                // This prevents non-climb/fly enemies running up walls.
-                // Regular stairs (GOES_UP without DIFFICULT_Z) are traversable by any creature,
-                // consistent with can_reach_to(). Ladders, ropes, and scaffolding (DIFFICULT_Z)
-                // still require climbing ability.
-                if( candidate.z() > pos_abs().z() && !( via_ramp || flies() ) &&
-                    !( here.has_flag( ter_furn_flag::TFLAG_GOES_UP, pos_bub() ) &&
-                       !here.has_flag( ter_furn_flag::TFLAG_DIFFICULT_Z, pos_bub() ) ) ) {
-                    if( !can_climb() || !ccb::domains::maps::has_floor_or_support( here,  candidate ) ) {
-                        if( !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos_bub() ) ||
-                            !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, candidate ) ) {
-                            // Can't "jump" up a whole z-level
-                            can_z_move = false;
-                        }
-                    }
-                }
-
-                // Last chance - we can still do the z-level stair teleport bullshit that isn't removed yet
-                // TODO: Remove z-level stair bullshit teleport after aligning all stairs
-                if( !can_z_move &&
-                    pos_bub().x() / ( SEEX * 2 ) == candidate.x() / ( SEEX * 2 ) &&
-                    pos_bub().y() / ( SEEY * 2 ) == candidate.y() / ( SEEY * 2 ) ) {
-                    const tripoint_bub_ms upper = candidate.z() > pos_abs().z() ? candidate : pos_bub();
-                    const tripoint_bub_ms lower = candidate.z() > pos_abs().z() ? pos_bub() : candidate;
-                    if( here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, upper ) &&
-                        here.has_flag( ter_furn_flag::TFLAG_GOES_UP, lower ) ) {
-                        can_z_move = true;
-                    }
-                }
-
-                if( !can_z_move ) {
-                    continue;
-                }
-            }
-
-            // A flag to allow non-stumbling critters to stumble when the most direct choice is bad.
-            bool bad_choice = false;
-
-            const Creature *target = creatures.creature_at( candidate, is_hallucination() );
-            if( target != nullptr ) {
-                if( is_hallucination() != target->is_hallucination() && !target->capabilities().requires_prompts ) {
-                    // Hallucinations should only be capable of targeting the player or other hallucinations.
-                    continue;
-                }
-                const Attitude att = attitude_to( *target );
-                if( att == Attitude::HOSTILE &&
-                    ( !is_z_move || here.on_matching_stairs( pos_bub(), candidate ) ) ) {
-                    // When attacking an adjacent enemy, we're direct.
-                    consider( { candidate_abs, monster_step_kind::attack } );
-                    break;
-                }
-                if( att == Attitude::FRIENDLY && ( target->capabilities().is_character_archetype() ||
-                                                   target->has_flag( mon_flag_QUEEN ) ) ) {
-                    // Friendly firing the player or an NPC is illegal for gameplay reasons.
-                    // Monsters should instinctively avoid attacking queens that regenerate their own population.
-                    continue;
-                }
-                if( !has_flag( mon_flag_ATTACKMON ) && !has_flag( mon_flag_PUSH_MON ) ) {
-                    // Bail out if there's a non-hostile monster in the way and we're not pushy.
-                    continue;
-                }
-                // Friendly fire and pushing are always bad choices - they take a lot of time
-                bad_choice = true;
-            }
-
-            // is there an openable door?
-            if( can_open_doors &&
-                ccb::domains::movement::default_movement_system().probe_monster_door(
-                    *this, here, candidate ) != ccb::domains::movement::monster_door_probe::none ) {
-                consider( { candidate_abs, monster_step_kind::door } );
-                continue;
-            }
-
-            // Try to shove vehicle out of the way
-            shove_vehicle( destination, tripoint_bub_ms( candidate ) );
-            // Bail out if we can't move there and we can't bash.
-            if( !pathed && !can_move_to( candidate ) ) {
-                if( !can_bash || has_flag( json_flag_CANNOT_ATTACK ) ) {
-                    continue;
-                }
-                // Don't bash if we're just tracking a noise.
-                if( !provocative_sound && is_wandering() && destination == here.get_bub( wander_pos ) ) {
-                    continue;
-                }
-                const int estimate = ccb::domains::maps::bash_rating( here,  bash_estimate(), candidate );
-                if( estimate <= 0 ) {
-                    continue;
-                }
-
-                if( estimate < 5 ) {
-                    bad_choice = true;
-                }
-            }
-
-            const float progress = distance_to_target - trig_dist( tripoint_bub_ms( candidate.xy(),
-                                   candidate.z() + rampPos ), destination );
-            // Weighted choice is pure until the owner resolves its lazy RNG
-            // request. Stop at exactly the same accepted candidate as before.
-            if( consider( { candidate_abs, monster_step_kind::weighted, progress, bad_choice } ) ) {
-                break;
-            }
-        }
+        const monster_step_selection selection =
+            select_monster_move_step( *this, here, destination, pathed, can_open_doors );
         moved = selection.selected;
         next_step = selection.destination;
     }
-    // Finished logic section.  By this point, we should have chosen a square to
-    //  move to (moved = true).
-    if( moved ) { // Actual effects of moving to the square we've chosen
+    if( moved ) {
+        const ccb::protocol::WorldCommand move_cmd = ccb::sim::creatures::make_ai_walk_command(
+                    ccb::protocol::ActorRef::from_monster( snap.monster_uid ),
+                    snap.self_pos, { next_step.x(), next_step.y(), next_step.z() } );
+        static_cast<void>( move_cmd );
         const monster_movement_result result =
             ccb::domains::movement::default_movement_system().execute_monster_step(
-                *this, here, next_step, destination, pacified,
-                can_open_doors, drag_to, dragged_foe );
-        if( result == monster_movement_result::stale || result == monster_movement_result::cancelled ) {
+                *this, here, next_step, destination, pacified, can_open_doors, drag_to, dragged_foe );
+        if( result == monster_movement_result::stale ||
+            result == monster_movement_result::cancelled ) {
             return;
         }
     } else {
@@ -1443,12 +1364,9 @@ void monster::move()
         stumble_voluntary();
         path.clear();
     }
-    if( has_effect( effect_led_by_leash ) ) {
-        if( rl_dist( pos_abs(), player_character.pos_abs() ) > 2 ) {
-            // Either failed to keep up with the player or moved away
-            remove_effect( effect_led_by_leash );
-            add_msg( m_info, _( "You lose hold of a leash." ) );
-        }
+    if( has_effect( effect_led_by_leash ) && rl_dist( pos_abs(), player_character.pos_abs() ) > 2 ) {
+        remove_effect( effect_led_by_leash );
+        add_msg( m_info, _( "You lose hold of a leash." ) );
     }
 }
 
@@ -1709,171 +1627,136 @@ tripoint_bub_ms monster::scent_move()
     return random_entry( smoves, next );
 }
 
+static int calc_monster_filtered_fieldcost( const monster &mon, const field &fld )
+{
+    int cost = 0;
+    for( const std::pair<const int_id<field_type>, field_entry> &pair : fld ) {
+        if( !mon.is_immune_field( pair.first ) ) {
+            const int mc = pair.second.get_intensity_level().move_cost;
+            if( mc >= 0 ) {
+                cost += mc;
+            } else {
+                debugmsg( "%s cannot pass through field %s. monster::calc_movecost expects to be called with valid destination.",
+                          mon.get_name(), pair.first->get_name() );
+                return -1;
+            }
+        }
+    }
+    return cost;
+}
+
+static bool calc_monster_tile_movecost( const monster &mon, const map &here,
+                                        const tripoint_bub_ms &from, const tripoint_bub_ms &to,
+                                        const tripoint_bub_ms &where, const bool force,
+                                        int &cost )
+{
+    if( mon.flies() &&
+        !( mon.swims() && here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_SWIMMABLE, where ) ) ) {
+        cost += 2;
+        return true;
+    }
+    const furn_t &furniture = here.furn( where ).obj();
+    const ter_t &terrain = here.ter( where ).obj();
+    const field &fld = here.field_at( where );
+    const optional_vpart_position vp = here.veh_at( where );
+    vehicle *const veh = vp ? &vp->vehicle() : nullptr;
+    const int part = veh ? vp->part_index() : -1;
+
+    if( veh != nullptr && !mon.has_flag( json_flag_AQUATIC ) ) {
+        const vpart_position vpos( const_cast<vehicle &>( *veh ), part );
+        const int veh_movecost = vpos.get_movecost();
+        const int fieldcost = calc_monster_filtered_fieldcost( mon, fld );
+        if( ( veh_movecost <= 0 || fieldcost < 0 ) && where == from ) {
+            debugmsg( "%s cannot move to %s. monster::calc_movecost expects to be called with valid destination.",
+                      mon.get_name(), veh_movecost ? veh->disp_name() : fld.displayed_field_type().id().str() );
+            return false;
+        }
+        cost += veh_movecost + fieldcost;
+        return true;
+    }
+
+    if( terrain.movecost < 0 && where == to ) {
+        debugmsg( "%s cannot enter unwalkable terrain %s. monster::calc_movecost expects to be called with valid destination.",
+                  mon.get_name(), terrain.name() );
+        return false;
+    }
+    if( mon.is_aquatic_danger( where ) && where == to ) {
+        debugmsg( "%s cannot swim or move in %s. monster::calc_movecost expects to be called with valid destination.",
+                  mon.get_name(), veh ? veh->disp_name() : terrain.name() );
+        return false;
+    }
+    if( terrain.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ||
+        terrain.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER ) ) {
+        if( mon.swims() ) {
+            cost += mon.get_swim_mod();
+            return true;
+        }
+        cost += terrain.movecost;
+    } else if( mon.has_flag( mon_flag_AQUATIC ) && !force && where == to ) {
+        debugmsg( "Aquatic %s cannot enter non-swimmable %s. monster::calc_movecost expects to be called with valid destination.",
+                  mon.get_name(), veh ? veh->disp_name() : terrain.name() );
+        return false;
+    } else if( mon.digging() && terrain.has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ) {
+        cost += mon.get_dig_mod();
+        return true;
+    } else if( terrain.has_flag( ter_furn_flag::TFLAG_CLIMBABLE ) ||
+               ( from.z() != to.z() && terrain.has_flag( ter_furn_flag::TFLAG_DIFFICULT_Z ) ) ) {
+        if( mon.climbs() ) {
+            cost += terrain.movecost * mon.get_climb_mod();
+        } else if( force || where == from ) {
+            cost += terrain.movecost;
+            return true;
+        } else {
+            debugmsg( "%s cannot climb over %s. monster::calc_movecost expects to be called with valid destination.",
+                      mon.get_name(), terrain.name() );
+            return false;
+        }
+    } else {
+        cost += terrain.movecost;
+    }
+
+    if( furniture.id ) {
+        if( furniture.movecost <= 0 ) {
+            add_msg_debug( debugmode::DF_MONMOVE, "%s cannot move over furn at: (%i, %i, %i): %s, movemod:%i",
+                           mon.name(), where.x(), where.y(), where.z(), furniture.name(), furniture.movecost );
+        } else if( furniture.has_flag( ter_furn_flag::TFLAG_CLIMBABLE ) ||
+                   ( from.z() != to.z() && terrain.has_flag( ter_furn_flag::TFLAG_DIFFICULT_Z ) ) ) {
+            if( mon.climbs() || force ) {
+                cost += furniture.movecost * mon.get_climb_mod();
+            } else if( where == to ) {
+                cost += furniture.movecost;
+            } else {
+                debugmsg( "%s cannot climb over %s. monster::calc_movecost expects to be called with valid destination.",
+                          mon.get_name(), furniture.name() );
+                return false;
+            }
+        } else if( furniture.has_flag( "BRIDGE" ) ) {
+            cost = furniture.movecost + 2;
+        } else {
+            cost += furniture.movecost;
+        }
+    }
+    const int fieldcost = calc_monster_filtered_fieldcost( mon, fld );
+    if( fieldcost < 0 && !force ) {
+        return false;
+    }
+    cost += fieldcost;
+    return true;
+}
+
 int monster::calc_movecost( const map &here, const tripoint_bub_ms &from,
                             const tripoint_bub_ms &to, const bool force ) const
 {
-
-    // I'm sure you can optimize this
-    auto get_filtered_fieldcost = [&]( const field & field ) {
-        int cost = 0;
-        // filter fields whether they are ignored
-        for( const std::pair<const int_id<field_type>, field_entry> &pair : field ) {
-            if( !is_immune_field( pair.first ) ) {
-                const int mc = pair.second.get_intensity_level().move_cost;
-                if( mc >= 0 ) {
-                    cost += mc;
-                } else {
-                    debugmsg( "%s cannot pass through field %s. monster::calc_movecost expects to be called with valid destination.",
-                              get_name(), pair.first->get_name() );
-                    return -1;
-                }
-            }
-        }
-        return cost;
-    };
-
-
-
-    add_msg_debug( debugmode::DF_MONMOVE, "moveskills: swim: %i, dig: %i, climb: %i",
-                   type->move_skills.swim.value_or( -1 ), type->move_skills.dig.value_or( -1 ),
-                   type->move_skills.climb.value_or( -1 ) );
-    const vehicle *ignored_vehicle = nullptr;
-
-    std::map<tripoint_bub_ms, int> tilecosts = {{from, 0}, {to, 0}};
-
-    // modifiers that get applied to both locations
-    for( auto& [where, cost] : tilecosts ) {
-
-        add_msg_debug( debugmode::DF_MONMOVE, "%s calculating: (%i, %i, %i)", name(),
-                       where.x(), where.y(), where.z() );
-
-        // flying creatures ignore all terrain/furniture. Birds that swim prefer to swim if possible.
-        if( flies() &&
-            !( swims() && here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_SWIMMABLE, where ) ) ) {
-            cost += 2;
-            continue;
-        }
-
-        // my implementation of map::movecost
-        // TODO: maybe move to map to make same submap optimizations as map::movecost?
-        const furn_t &furniture = here.furn( where ).obj();
-        const ter_t &terrain = here.ter( where ).obj();
-        const field &field = here.field_at( where );
-        const optional_vpart_position vp = here.veh_at( where );
-        vehicle *const veh = ( !vp || &vp->vehicle() == ignored_vehicle ) ? nullptr : &vp->vehicle();
-        const int part = veh ? vp->part_index() : -1;
-        const int swimmod = get_swim_mod();
-
-        // vehicle. Aquatic monsters swim under boats, ignoring its movecost.
-        if( veh != nullptr && !has_flag( json_flag_AQUATIC ) ) {
-            // TODO: maybe make monsters with climbing be faster in vehicles?
-            const vpart_position vp( const_cast<vehicle &>( *veh ), part );
-            int veh_movecost = vp.get_movecost();
-            int fieldcost = get_filtered_fieldcost( field );
-            if( ( veh_movecost <= 0 || fieldcost < 0 ) && where == from ) {
-                debugmsg( "%s cannot move to %s. monster::calc_movecost expects to be called with valid destination.",
-                          get_name(), veh_movecost ? veh->disp_name() :  field.displayed_field_type().id().str() );
-                return 0;
-            } else {
-                cost += veh_movecost + fieldcost;
-                // vehicle movement ignores the rest
-                continue;
-            }
-        }
-
-        //terrain
-        if( terrain.movecost < 0 && where == to ) {
-            debugmsg( "%s cannot enter unwalkable terrain %s. monster::calc_movecost expects to be called with valid destination.",
-                      get_name(), terrain.name() );
-            return 0;
-        } else if( is_aquatic_danger( where ) && where == to ) {
-            debugmsg( "%s cannot swim or move in %s. monster::calc_movecost expects to be called with valid destination.",
-                      get_name(), veh ? veh->disp_name() : terrain.name() );
-            return 0;
-
-        } else if( terrain.has_flag( ter_furn_flag::TFLAG_SWIMMABLE )  ||
-                   terrain.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER ) ) {
-            if( swims() ) {
-                // swimmers dont care about terraincost/other effects.
-                // fish move as quickly as possible with a swimmod of 0.
-                cost += swimmod;
-                continue;
-
-                // walk on the bottom of the water. Monsters that cannot walk here should have been filtered out by is_aquatic_danger()
-            } else {
-                cost += terrain.movecost;
-            }
-        } else if( has_flag( mon_flag_AQUATIC ) && !force && where == to ) {
-            debugmsg( "Aquatic %s cannot enter non-swimmable %s. monster::calc_movecost expects to be called with valid destination.",
-                      get_name(), veh ? veh->disp_name() : terrain.name() );
-            return 0;
-
-            // furniture can also have DIGGABLE (most prominently plants),
-            // but I dont think you should be able to dig through it if the terrain isn't.
-        } else if( digging() && terrain.has_flag( ter_furn_flag::TFLAG_DIGGABLE ) ) {
-            cost += get_dig_mod();
-
-            // digging monsters ignore furniture/fieldeffects/vehicles
-            continue;
-
-        } else if( terrain.has_flag( ter_furn_flag::TFLAG_CLIMBABLE ) ||
-                   ( from.z() != to.z() && terrain.has_flag( ter_furn_flag::TFLAG_DIFFICULT_Z ) ) ) {
-            if( climbs() ) {
-                cost += terrain.movecost * get_climb_mod();
-            }  else if( force || where == from ) {
-                cost += terrain.movecost;
-                continue;
-            } else {
-                debugmsg( "%s cannot climb over %s. monster::calc_movecost expects to be called with valid destination.",
-                          get_name(), terrain.name() );
-                return 0;
-            }
-        } else {
-            cost += terrain.movecost;
-        }
-
-        // furniture
-        if( furniture.id ) {
-            if( furniture.movecost <= 0 ) {
-                add_msg_debug( debugmode::DF_MONMOVE, "%s cannot move over furn at: (%i, %i, %i): %s, movemod:%i",
-                               name(),
-                               where.x(), where.y(), where.z(), furniture.name(), furniture.movecost );
-            } else if( furniture.has_flag( ter_furn_flag::TFLAG_CLIMBABLE ) ||
-                       ( from.z() != to.z() && terrain.has_flag( ter_furn_flag::TFLAG_DIFFICULT_Z ) ) ) {
-                if( climbs() || force ) {
-                    cost += furniture.movecost * get_climb_mod();
-                } else if( where == to ) {
-                    cost += furniture.movecost;
-                } else {
-                    debugmsg( "%s cannot climb over %s. monster::calc_movecost expects to be called with valid destination.",
-                              get_name(), furniture.name() );
-                    return 0;               // cannot climb
-                }
-
-            } else if( furniture.has_flag( "BRIDGE" ) ) {
-                // if its a bridge, we dont care about the terrain-cost, so override
-                cost = furniture.movecost + 2;
-            } else {
-                cost += furniture.movecost;
-            }
-        }
-
-        // fields
-        int fieldcost = get_filtered_fieldcost( field );
-        if( fieldcost < 0 && !force ) {
+    std::map<tripoint_bub_ms, int> tilecosts = { { from, 0 }, { to, 0 } };
+    for( auto &[where, cost] : tilecosts ) {
+        if( !calc_monster_tile_movecost( *this, here, from, to, where, force, cost ) ) {
             return 0;
         }
-        cost += fieldcost;
-
     }
-
     int movecost = std::max( tilecosts[from] + tilecosts[to], 1 ) * 25;
     if( !has_flag( json_flag_FLIES ) && !has_flag( json_flag_SNOWWALKING ) ) {
         movecost += snow_move_penalty( get_weather().get_snow_cover( here, to ) );
     }
-
-    add_msg_debug( debugmode::DF_MONMOVE, "%s t1:%i  t2:%i movecost: %i", name(), tilecosts[from],
-                   tilecosts[to], movecost );
     return movecost;
 }
 
@@ -2125,185 +2008,37 @@ static tripoint_bub_ms find_closest_stair( const tripoint_bub_ms &near_this,
     return near_this;
 }
 
-bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critter,
-                       const float stagger_adjustment )
+static void log_monster_water_transition( const monster &mon, const map &here,
+        const tripoint_bub_ms &pos, const tripoint_bub_ms &destination,
+        const bool was_water, const bool will_be_water )
 {
-    map &here = get_map();
-    const tripoint_bub_ms pos = pos_bub( here );
-
-    if( cata::lua_platform::has_native_hook( "on_monster_try_move" ) ) {
-        const safe_reference<map> context = here.get_context_reference();
-        const cata::lua_platform::native_callback_arguments payload = {
-            { "monster", static_cast<const Creature *>( this ) },
-            {
-                "from", cata::lua_platform::native_callback_point {
-                    "bub_ms", tripoint_rel_ms( pos.x(), pos.y(), pos.z() )
-                }
-            },
-            {
-                "to", cata::lua_platform::native_callback_point {
-                    "bub_ms", tripoint_rel_ms( p.x(), p.y(), p.z() )
-                }
-            },
-            { "force", force }
-        };
-        if( !cata::lua_platform::dispatch_native_hook(
-                "on_monster_try_move", payload ) || context.get() != &here ||
-            !get_creature_tracker().is_present( this ) ) {
-            return false;
+    if( !get_option<bool>( "LOG_MONSTER_MOVEMENT" ) ) {
+        return;
+    }
+    if( was_water && mon.flies() ) {
+        if( one_in( 4 ) ) {
+            add_msg_if_player_sees( mon, m_warning, _( "A %1$s flies over the %2$s!" ),
+                                    mon.name(), here.tername( pos ) );
         }
+    } else if( was_water && !will_be_water ) {
+        add_msg_if_player_sees( mon, m_warning,
+                                pgettext( "monster movement", "A %1$s %2$s from the %3$s!" ),
+                                mon.name(), mon.swims() || mon.has_flag( mon_flag_AQUATIC )
+                                ? _( "leaps" ) : _( "emerges" ), here.tername( pos ) );
+    } else if( !was_water && will_be_water ) {
+        add_msg_if_player_sees( mon, m_warning,
+                                pgettext( "monster movement", "A %1$s %2$s into the %3$s!" ),
+                                mon.name(), mon.swims() || mon.has_flag( mon_flag_AQUATIC )
+                                ? _( "dives" ) : _( "sinks" ), here.tername( destination ) );
     }
+}
 
-    const bool on_ground = !digging() && !flies();
-
-    const bool z_move = p.z() != pos.z();
-    const bool going_up = p.z() > pos.z();
-
-    tripoint_bub_ms destination( p );
-
-    // This is stair teleportation hackery.
-    // TODO: Remove this in favor of stair alignment
-    if( going_up ) {
-        if( here.has_flag( ter_furn_flag::TFLAG_GOES_UP, pos ) ) {
-            destination = find_closest_stair( tripoint_bub_ms( p ), ter_furn_flag::TFLAG_GOES_DOWN );
-        }
-    } else if( z_move ) {
-        if( here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, pos ) ) {
-            destination = find_closest_stair( tripoint_bub_ms( p ), ter_furn_flag::TFLAG_GOES_UP );
-        }
-    }
-
-    // Allows climbing monsters to move on terrain with movecost <= 0
-    Creature *critter = get_creature_tracker().creature_at( destination, is_hallucination() );
-    const std::vector<field_type_id> impassable_field_ids = ccb::domains::maps::get_impassable_field_type_ids_at( here, 
-                destination );
-
-    // Check for permanent blockers. Includes terrain, impassable fieldeffects, traps and other.
-    if( !force && !can_move_to( destination ) ) {
-        return false;
-    }
-
-    // Check for temporary blockers
-    if( !force && critter != nullptr && !step_on_critter ) {
-        return false;
-    }
-
-    // This adjustment is to make it so that monster movement speed relative to the player
-    // is consistent even if the monster stumbles,
-    // and the same regardless of the distance measurement mode.
-    // Note: Keep this as float here or else it will cancel valid moves
-    const float cost = stagger_adjustment *
-                       static_cast<float>( calc_movecost( here, pos, destination, force ) );
-    if( cost > 0.0f ) {
-        mod_moves( -static_cast<int>( std::ceil( cost ) ) );
-    } else {
-        return false;
-    }
-
-
-    //Check for moving into/out of water
-    // Use map-based check for current location because `underwater` member
-    // always out-of-sync for monsters; was_water only affects messaging, not logic.
-    // This will remove tons of unnecessary msg.
-    bool was_water = is_likely_underwater( here );
-    bool will_be_water =
-        on_ground && (
-            // AQUATIC monsters always "swim under" the vehicles, while other swimming monsters are forced to surface
-            has_flag( mon_flag_AQUATIC ) || ( can_submerge() && !here.veh_at( destination ) ) ||
-            // If the destination terrain has SWIM_UNDER, swimmers should remain submerged there.
-            ( swims() && here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, destination ) )
-        ) && ( here.is_divable( destination ) ||
-               here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, destination ) ||
-               // AQUATIC creatures stay submerged in any swimmable terrain (including shallow water)
-               ( has_flag( mon_flag_AQUATIC ) &&
-                 here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, destination ) ) );
-
-    if( get_option<bool>( "LOG_MONSTER_MOVEMENT" ) ) {
-        //Birds and other flying creatures flying over the deep water terrain
-        if( was_water && flies() ) {
-            if( one_in( 4 ) ) {
-                add_msg_if_player_sees( *this, m_warning, _( "A %1$s flies over the %2$s!" ),
-                                        name(), here.tername( pos ) );
-            }
-        } else if( was_water && !will_be_water ) {
-            // Use more dramatic messages for swimming monsters
-            add_msg_if_player_sees( *this, m_warning,
-                                    //~ Message when a monster emerges from water
-                                    //~ %1$s: monster name, %2$s: leaps/emerges, %3$s: terrain name
-                                    pgettext( "monster movement", "A %1$s %2$s from the %3$s!" ),
-                                    name(), swims() ||
-                                    has_flag( mon_flag_AQUATIC ) ? _( "leaps" ) : _( "emerges" ), here.tername( pos ) );
-        } else if( !was_water && will_be_water ) {
-            add_msg_if_player_sees( *this, m_warning, pgettext( "monster movement",
-                                    //~ Message when a monster enters water
-                                    //~ %1$s: monster name, %2$s: dives/sinks, %3$s: terrain name
-                                    "A %1$s %2$s into the %3$s!" ),
-                                    name(), swims() ||
-                                    has_flag( mon_flag_AQUATIC ) ? _( "dives" ) : _( "sinks" ), here.tername( destination ) );
-        }
-    }
-
-    optional_vpart_position vp_orig = here.veh_at( pos_abs() );
-    if( vp_orig ) {
-        ccb::domains::vehicles::kinematics::invalidate_mass( vp_orig->vehicle() );
-    }
-
-    setpos( here, destination );
-    footsteps( destination );
-    underwater = will_be_water;
-    optional_vpart_position vp_dest = here.veh_at( destination );
-    if( vp_dest ) {
-        ccb::domains::vehicles::kinematics::invalidate_mass( vp_dest->vehicle() );
-        if( will_be_cramped_in_vehicle_tile( here, here.get_abs( p ) ) ) {
-            add_effect( effect_cramped_space, 2_turns, true );
-        }
-    }
-    if( is_hallucination() ) {
-        //Hallucinations don't do any of the stuff after this point
-        return true;
-    }
-
-    if( here.has_flag( ter_furn_flag::TFLAG_UNSTABLE, destination ) &&
-        on_ground && !ccb::domains::maps::has_vehicle_floor( here,  destination ) ) {
-        add_effect( effect_bouldering, 1_turns, true );
-    } else if( has_effect( effect_bouldering ) ) {
-        remove_effect( effect_bouldering );
-    }
-
-    if( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_NO_SIGHT, destination ) && on_ground ) {
-        add_effect( effect_no_sight, 1_turns, true );
-    } else if( has_effect( effect_no_sight ) ) {
-        remove_effect( effect_no_sight );
-    }
-
-    if( !ccb::domains::maps::has_vehicle_floor( here,  destination ) ) {
-        if( type->size != creature_size::tiny && on_ground ) {
-            const int sharp_damage = rng( 1, 10 );
-            const int rough_damage = rng( 1, 2 );
-            if( here.has_flag( ter_furn_flag::TFLAG_SHARP, pos ) && !one_in( 4 ) &&
-                get_armor_type( damage_cut, bodypart_id( "torso" ) ) < sharp_damage && get_hp() > sharp_damage ) {
-                ccb::domains::maps::bash( here,  pos, sharp_damage ); // Moving through a sharp terrain also smashes the terrain, weakly.
-                apply_damage( nullptr, bodypart_id( "torso" ), sharp_damage );
-            }
-            if( here.has_flag( ter_furn_flag::TFLAG_ROUGH, pos ) && one_in( 6 ) &&
-                get_armor_type( damage_cut, bodypart_id( "torso" ) ) < rough_damage && get_hp() > rough_damage ) {
-                apply_damage( nullptr, bodypart_id( "torso" ), rough_damage );
-            }
-        }
-        ccb::domains::maps::creature_on_trap( here,  *this );
-        if( is_dead() ) {
-            return true;
-        }
-    }
-    if( !will_be_water && ( digs() || can_dig() ) ) {
-        underwater = here.has_flag( ter_furn_flag::TFLAG_DIGGABLE, pos );
-    }
-
-    // Digging creatures leave a trail of churned earth
-    // They always leave some on their tile, and larger creatures emit some around themselves as well
-    if( digging() && here.has_flag( ter_furn_flag::TFLAG_DIGGABLE, pos ) ) {
-        int factor = 0;
-        switch( type->size ) {
+static void apply_monster_move_trails( monster &mon, map &here, const tripoint_bub_ms &pos,
+                                       const tripoint_bub_ms &destination )
+{
+    if( mon.digging() && here.has_flag( ter_furn_flag::TFLAG_DIGGABLE, pos ) ) {
+        int factor = 4;
+        switch( mon.type->size ) {
             case creature_size::medium:
                 factor = 4;
                 break;
@@ -2315,6 +2050,7 @@ bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critte
                 break;
             case creature_size::num_sizes:
                 debugmsg( "ERROR: Invalid Creature size class." );
+                factor = 0;
                 break;
             default:
                 factor = 4;
@@ -2327,20 +2063,13 @@ bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critte
             }
         }
     }
-
-    // Acid trail monsters leave... a trail of acid
-    if( has_flag( mon_flag_ACIDTRAIL ) ) {
+    if( mon.has_flag( mon_flag_ACIDTRAIL ) ) {
         here.add_field( pos, fd_acid, 3 );
     }
-
-    // Not all acid trail monsters leave as much acid. Every time this monster takes a step, there is a 1/5 chance it will drop a puddle.
-    if( has_flag( mon_flag_SHORTACIDTRAIL ) ) {
-        if( one_in( 5 ) ) {
-            here.add_field( pos, fd_acid, 3 );
-        }
+    if( mon.has_flag( mon_flag_SHORTACIDTRAIL ) && one_in( 5 ) ) {
+        here.add_field( pos, fd_acid, 3 );
     }
-
-    if( has_flag( mon_flag_SLUDGETRAIL ) ) {
+    if( mon.has_flag( mon_flag_SLUDGETRAIL ) ) {
         for( const tripoint_bub_ms &sludge_p : here.points_in_radius( pos, 1 ) ) {
             const int fstr = 3 - ( std::abs( sludge_p.x() - pos.x() ) + std::abs( sludge_p.y() - pos.y() ) );
             if( fstr >= 2 ) {
@@ -2348,34 +2077,127 @@ bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critte
             }
         }
     }
-
-    if( has_flag( mon_flag_SMALLSLUDGETRAIL ) ) {
-        if( one_in( 2 ) ) {
-            here.add_field( pos, fd_sludge, 1 );
-        }
+    if( mon.has_flag( mon_flag_SMALLSLUDGETRAIL ) && one_in( 2 ) ) {
+        here.add_field( pos, fd_sludge, 1 );
     }
-
-    // Don't leave any kind of liquids on water tiles
     if( !here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, destination ) ) {
-        if( has_flag( mon_flag_DRIPS_NAPALM ) ) {
-            if( one_in( 10 ) ) {
-                // if it has more napalm, drop some and reduce ammo in tank
-                if( ammo[itype_pressurized_tank] > 0 ) {
-                    here.add_item_or_charges( pos, item( itype_napalm, calendar::turn, 50 ) );
-                    ammo[itype_pressurized_tank] -= 50;
-                } else {
-                    // TODO: remove mon_flag_DRIPS_NAPALM flag since no more napalm in tank
-                    // Not possible for now since flag check is done on type, not individual monster
-                }
-            }
+        if( mon.has_flag( mon_flag_DRIPS_NAPALM ) && one_in( 10 ) &&
+            mon.ammo[itype_pressurized_tank] > 0 ) {
+            here.add_item_or_charges( pos, item( itype_napalm, calendar::turn, 50 ) );
+            mon.ammo[itype_pressurized_tank] -= 50;
         }
-        if( has_flag( mon_flag_DRIPS_GASOLINE ) ) {
-            if( one_in( 5 ) ) {
-                // TODO: use same idea that limits napalm dripping
-                here.add_item_or_charges( pos, item( itype_gasoline ) );
-            }
+        if( mon.has_flag( mon_flag_DRIPS_GASOLINE ) && one_in( 5 ) ) {
+            here.add_item_or_charges( pos, item( itype_gasoline ) );
         }
     }
+}
+
+bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critter,
+                       const float stagger_adjustment )
+{
+    map &here = get_map();
+    const tripoint_bub_ms pos = pos_bub( here );
+
+    if( cata::lua_platform::has_native_hook( "on_monster_try_move" ) ) {
+        const safe_reference<map> context = here.get_context_reference();
+        const cata::lua_platform::native_callback_arguments payload = {
+            { "monster", static_cast<const Creature *>( this ) },
+            { "from", cata::lua_platform::native_callback_point { "bub_ms", tripoint_rel_ms( pos.x(), pos.y(), pos.z() ) } },
+            { "to", cata::lua_platform::native_callback_point { "bub_ms", tripoint_rel_ms( p.x(), p.y(), p.z() ) } },
+            { "force", force }
+        };
+        if( !cata::lua_platform::dispatch_native_hook( "on_monster_try_move", payload ) ||
+            context.get() != &here || !get_creature_tracker().is_present( this ) ) {
+            return false;
+        }
+    }
+
+    const bool on_ground = !digging() && !flies();
+    const bool z_move = p.z() != pos.z();
+    const bool going_up = p.z() > pos.z();
+    tripoint_bub_ms destination( p );
+    if( going_up && here.has_flag( ter_furn_flag::TFLAG_GOES_UP, pos ) ) {
+        destination = find_closest_stair( tripoint_bub_ms( p ), ter_furn_flag::TFLAG_GOES_DOWN );
+    } else if( z_move && !going_up && here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, pos ) ) {
+        destination = find_closest_stair( tripoint_bub_ms( p ), ter_furn_flag::TFLAG_GOES_UP );
+    }
+
+    Creature *critter = get_creature_tracker().creature_at( destination, is_hallucination() );
+    if( !force && ( !can_move_to( destination ) || ( critter != nullptr && !step_on_critter ) ) ) {
+        return false;
+    }
+
+    const float cost = stagger_adjustment *
+                       static_cast<float>( calc_movecost( here, pos, destination, force ) );
+    if( cost <= 0.0f ) {
+        return false;
+    }
+    mod_moves( -static_cast<int>( std::ceil( cost ) ) );
+
+    const bool was_water = is_likely_underwater( here );
+    const bool will_be_water =
+        on_ground && (
+            has_flag( mon_flag_AQUATIC ) || ( can_submerge() && !here.veh_at( destination ) ) ||
+            ( swims() && here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, destination ) )
+        ) && ( here.is_divable( destination ) ||
+               here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, destination ) ||
+               ( has_flag( mon_flag_AQUATIC ) &&
+                 here.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, destination ) ) );
+    log_monster_water_transition( *this, here, pos, destination, was_water, will_be_water );
+
+    if( const optional_vpart_position vp_orig = here.veh_at( pos_abs() ) ) {
+        ccb::domains::vehicles::kinematics::invalidate_mass( vp_orig->vehicle() );
+    }
+    setpos( here, destination );
+    footsteps( destination );
+    underwater = will_be_water;
+    if( const optional_vpart_position vp_dest = here.veh_at( destination ) ) {
+        ccb::domains::vehicles::kinematics::invalidate_mass( vp_dest->vehicle() );
+        if( will_be_cramped_in_vehicle_tile( here, here.get_abs( p ) ) ) {
+            add_effect( effect_cramped_space, 2_turns, true );
+        }
+    }
+    if( is_hallucination() ) {
+        return true;
+    }
+
+    if( here.has_flag( ter_furn_flag::TFLAG_UNSTABLE, destination ) &&
+        on_ground && !ccb::domains::maps::has_vehicle_floor( here, destination ) ) {
+        add_effect( effect_bouldering, 1_turns, true );
+    } else if( has_effect( effect_bouldering ) ) {
+        remove_effect( effect_bouldering );
+    }
+    if( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_NO_SIGHT, destination ) && on_ground ) {
+        add_effect( effect_no_sight, 1_turns, true );
+    } else if( has_effect( effect_no_sight ) ) {
+        remove_effect( effect_no_sight );
+    }
+
+    if( !ccb::domains::maps::has_vehicle_floor( here, destination ) ) {
+        if( type->size != creature_size::tiny && on_ground ) {
+            const int sharp_damage = rng( 1, 10 );
+            const int rough_damage = rng( 1, 2 );
+            if( here.has_flag( ter_furn_flag::TFLAG_SHARP, pos ) && !one_in( 4 ) &&
+                get_armor_type( damage_cut, bodypart_id( "torso" ) ) < sharp_damage &&
+                get_hp() > sharp_damage ) {
+                ccb::domains::maps::bash( here, pos, sharp_damage );
+                apply_damage( nullptr, bodypart_id( "torso" ), sharp_damage );
+            }
+            if( here.has_flag( ter_furn_flag::TFLAG_ROUGH, pos ) && one_in( 6 ) &&
+                get_armor_type( damage_cut, bodypart_id( "torso" ) ) < rough_damage &&
+                get_hp() > rough_damage ) {
+                apply_damage( nullptr, bodypart_id( "torso" ), rough_damage );
+            }
+        }
+        ccb::domains::maps::creature_on_trap( here, *this );
+        if( is_dead() ) {
+            return true;
+        }
+    }
+    if( !will_be_water && ( digs() || can_dig() ) ) {
+        underwater = here.has_flag( ter_furn_flag::TFLAG_DIGGABLE, pos );
+    }
+    apply_monster_move_trails( *this, here, pos, destination );
     return true;
 }
 

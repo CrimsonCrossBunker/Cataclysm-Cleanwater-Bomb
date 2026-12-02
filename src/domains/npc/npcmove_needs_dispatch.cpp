@@ -50,12 +50,213 @@ healing_options npc::patient_assessment( const Character &c )
     return try_to_fix;
 }
 
+static npc_action address_npc_medical_and_reload( npc &who, npc_short_term_cache &ai_cache,
+        const map &here )
+{
+    if( who.is_player_ally() || one_in( 3 ) ) {
+        const healing_options try_to_fix_me = who.patient_assessment( who );
+        if( try_to_fix_me.any_true() ) {
+            if( !who.use_bionic_by_id( bio_nanobots ) ) {
+                ai_cache.can_heal = who.has_healing_options( try_to_fix_me );
+                if( ai_cache.can_heal.any_true() ) {
+                    return npc_heal;
+                }
+            }
+        } else {
+            who.deactivate_bionic_by_id( bio_nanobots );
+        }
+        if( static_cast<int>( who.get_skill_level( skill_firstaid ) ) > 0 ) {
+            const bool player_ally = who.is_player_ally();
+            if( const Character *leader = player_ally ? who.follower_leader() : nullptr ) {
+                const healing_options try_to_fix_other = who.patient_assessment( *leader );
+                if( try_to_fix_other.any_true() && !who.autonomous_patient_reserved( *leader ) ) {
+                    ai_cache.can_heal = who.has_healing_options( try_to_fix_other );
+                    if( ai_cache.can_heal.any_true() ) {
+                        ai_cache.ally = g->shared_from( *leader );
+                        return npc_heal_player;
+                    }
+                }
+            }
+            for( const npc &guy : g->all_npcs() ) {
+                if( &guy == &who || !guy.is_ally( who ) || guy.posz() != who.posz() ||
+                    ( player_ally && !who.is_autonomy_teammate( guy ) ) ||
+                    !who.sees( here, guy ) || who.autonomous_patient_reserved( guy ) ) {
+                    continue;
+                }
+                const healing_options try_to_fix_other = who.patient_assessment( guy );
+                if( try_to_fix_other.any_true() ) {
+                    ai_cache.can_heal = who.has_healing_options( try_to_fix_other );
+                    if( ai_cache.can_heal.any_true() ) {
+                        ai_cache.ally = g->shared_from( guy );
+                        return npc_heal_player;
+                    }
+                }
+            }
+        }
+    }
+
+    if( one_in( 3 ) ) {
+        if( who.get_perceived_pain() >= 15 ) {
+            if( !who.activate_bionic_by_id( bio_painkiller ) && who.has_painkiller() &&
+                !who.took_painkiller() ) {
+                return npc_use_painkiller;
+            }
+        } else {
+            who.deactivate_bionic_by_id( bio_painkiller );
+        }
+    }
+
+    if( ( who.is_player_ally() || one_in( 3 ) ) && who.can_reload_current() ) {
+        return npc_reload;
+    }
+
+    if( one_in( 3 ) ) {
+        add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s decided to look into reloading items.",
+                       who.identity().name );
+        const item_location reloadable = who.find_reloadable();
+        if( reloadable ) {
+            who.do_reload( reloadable );
+            return npc_noop;
+        }
+    }
+    return npc_undecided;
+}
+
+static npc_action scavenge_npc_food_and_water( npc &who, map &here,
+        const std::function<npc_action()> &self_activity )
+{
+    for( npc::scored_item &c : who.find_nearby_food() ) {
+        if( square_dist( who.pos_bub(), c.loc.pos_bub( here ) ) <= 1 ) {
+            if( who.consume_food_at( c.loc ) ) {
+                return npc_noop;
+            }
+        } else if( who.move_to_and_verify( c.loc.pos_bub( here ) ) ) {
+            return npc_noop;
+        }
+    }
+    for( npc::scored_water_source &ws : who.find_nearby_water_sources() ) {
+        if( square_dist( who.pos_bub(), ws.pos ) <= 1 ) {
+            if( who.drink_from_water_source( ws.pos ) ) {
+                return npc_noop;
+            }
+        } else if( who.move_to_and_verify( ws.pos ) ) {
+            return npc_noop;
+        }
+    }
+    for( const npc::scored_water_source &h : who.find_nearby_harvestable( true ) ) {
+        if( square_dist( who.pos_bub(), h.pos ) <= 1 ) {
+            ccb::domains::maps::examine( here, who, h.pos );
+            return who.mind().activity ? self_activity() : npc_noop;
+        } else if( who.move_to_and_verify( h.pos ) ) {
+            return npc_noop;
+        }
+    }
+    return npc_undecided;
+}
+
+static npc_action address_npc_urgent_warmth_and_food( npc &who, const map &here,
+        const bool needs_warmth )
+{
+    if( needs_warmth && who.wear_warmest_item() ) {
+        return npc_noop;
+    }
+    if( needs_warmth ) {
+        for( npc::scored_item &c : who.find_nearby_warm_clothing() ) {
+            if( square_dist( who.pos_bub(), c.loc.pos_bub( here ) ) <= 1 &&
+                who.wear_item_at( c.loc ) ) {
+                return npc_noop;
+            }
+        }
+    }
+    if( ccb::domains::character::needs_food( who ) &&
+        ( who.get_thirst() > 80 ||
+          who.get_stored_kcal() + who.metabolism().stomach.get_calories() <
+          who.get_healthy_kcal() * 0.75 ) ) {
+        if( who.consume_food_from_camp() || who.consume_food() ) {
+            return npc_noop;
+        }
+        for( npc::scored_item &c : who.find_nearby_food() ) {
+            if( square_dist( who.pos_bub(), c.loc.pos_bub( here ) ) <= 1 &&
+                who.consume_food_at( c.loc ) ) {
+                return npc_noop;
+            }
+        }
+        for( npc::scored_water_source &ws : who.find_nearby_water_sources() ) {
+            if( square_dist( who.pos_bub(), ws.pos ) <= 1 &&
+                who.drink_from_water_source( ws.pos ) ) {
+                return npc_noop;
+            }
+        }
+    }
+    return npc_undecided;
+}
+
+static npc_action address_npc_safe_needs( npc &who, map &here, const float danger,
+        const bool needs_warmth, const std::function<npc_action()> &self_activity )
+{
+    if( needs_warmth && who.take_shelter_nearby() ) {
+        return npc_noop;
+    }
+    if( needs_warmth ) {
+        for( npc::scored_item &c : who.find_nearby_warm_clothing() ) {
+            if( who.move_to_and_verify( c.loc.pos_bub( here ) ) ) {
+                return npc_noop;
+            }
+        }
+    }
+    if( ccb::domains::character::needs_food( who ) &&
+        ( who.get_thirst() > 80 ||
+          who.get_stored_kcal() + who.metabolism().stomach.get_calories() <
+          who.get_healthy_kcal() * 0.75 ) ) {
+        const npc_action act = scavenge_npc_food_and_water( who, here, self_activity );
+        if( act != npc_undecided ) {
+            return act;
+        }
+    }
+    if( ccb::domains::character::needs_food( who ) && one_in( 3 ) &&
+        ( who.get_thirst() > ccb::internal::npc_split::NPC_THIRST_CONSUME ||
+          who.get_hunger() > ccb::internal::npc_split::NPC_HUNGER_CONSUME ) ) {
+        if( who.consume_food_from_camp() || who.consume_food() ) {
+            return npc_noop;
+        }
+        const npc_action act = scavenge_npc_food_and_water( who, here, self_activity );
+        if( act != npc_undecided ) {
+            return act;
+        }
+    }
+    if( one_in( 3 ) && who.wants_to_recharge_cbm() && who.recharge_cbm() ) {
+        return npc_noop;
+    }
+    if( who.can_do_pulp() ) {
+        if( !who.mind().activity ) {
+            who.assign_activity( pulp_activity_actor( *who.pulp_location ) );
+        }
+        return self_activity();
+    }
+    if( who.find_corpse_to_pulp() ) {
+        who.move_to_next();
+        return npc_noop;
+    }
+    if( one_in( 3 ) && who.adjust_worn() ) {
+        return npc_noop;
+    }
+
+    const Character *sleep_leader = who.follower_leader();
+    const bool leader_sleeping = sleep_leader && sleep_leader->in_sleep_state();
+    const bool could_sleep = danger <= 0.01 &&
+                             ( who.get_sleepiness() >= sleepiness_levels::TIRED ||
+                               ( who.is_walking_with() && leader_sleeping &&
+                                 who.get_sleepiness() > ( sleepiness_levels::TIRED / 2 ) ) );
+    if( could_sleep &&
+        ( !who.is_player_ally() || who.rules.has_flag( ally_rule::allow_sleep ) ||
+          who.get_sleepiness() > sleepiness_levels::MASSIVE_SLEEPINESS || leader_sleeping ) ) {
+        return npc_sleep;
+    }
+    return npc_undecided;
+}
+
 npc_action npc::address_needs( float danger )
 {
-    // Activities assigned here are self-initiated (the NPC addressing its own
-    // needs), not player-assigned tasks. assign_activity() unconditionally sets
-    // NPCATT_ACTIVITY, which causes "completed the assigned task" spam and
-    // disrupts the BT. Save and restore around any activity we pick up.
     const npc_attitude saved_attitude = attitude;
     const npc_mission saved_mission = mission;
     const auto self_activity = [&]() -> npc_action {
@@ -64,10 +265,6 @@ npc_action npc::address_needs( float danger )
         return npc_player_activity;
     };
 
-    // Check if NPC needs warmth via the oracle predicate directly.
-    // The full BT subtree is too narrow for gating -- it only knows about
-    // inventory items and indoor tiles, not ground items. The predicate
-    // just checks bodypart temperature.
     bool needs_warmth = false;
     {
         behavior::character_oracle_t oracle( this );
@@ -80,275 +277,21 @@ npc_action npc::address_needs( float danger )
     }
 
     map &here = get_map();
-
-    // rng because NPCs are not meant to be hypervigilant hawks that notice everything
-    // and swing into action with alarming alacrity.
-    // no sometimes they are just looking the other way, sometimes they hestitate.
-    // ( also we can get huge performance boosts )
-    if( is_player_ally() || one_in( 3 ) ) {
-        healing_options try_to_fix_me = patient_assessment( *this );
-        if( try_to_fix_me.any_true() ) {
-            if( !use_bionic_by_id( bio_nanobots ) ) {
-                ai_cache.can_heal = has_healing_options( try_to_fix_me );
-                if( ai_cache.can_heal.any_true() ) {
-                    return npc_heal;
-                }
-            }
-        } else {
-            deactivate_bionic_by_id( bio_nanobots );
-        }
-        if( static_cast<int>( get_skill_level( skill_firstaid ) ) > 0 ) {
-            const bool player_ally = is_player_ally();
-            if( const Character *leader = player_ally ? follower_leader() : nullptr ) {
-                healing_options try_to_fix_other = patient_assessment( *leader );
-                if( try_to_fix_other.any_true() && !autonomous_patient_reserved( *leader ) ) {
-                    ai_cache.can_heal = has_healing_options( try_to_fix_other );
-                    if( ai_cache.can_heal.any_true() ) {
-                        ai_cache.ally = g->shared_from( *leader );
-                        return npc_heal_player;
-                    }
-                }
-            }
-            for( const npc &guy : g->all_npcs() ) {
-                if( &guy == this || !guy.is_ally( *this ) || guy.posz() != posz() ||
-                    ( player_ally && !is_autonomy_teammate( guy ) ) ||
-                    !sees( here, guy ) || autonomous_patient_reserved( guy ) ) {
-                    continue;
-                }
-                healing_options try_to_fix_other = patient_assessment( guy );
-                if( try_to_fix_other.any_true() ) {
-                    ai_cache.can_heal = has_healing_options( try_to_fix_other );
-                    if( ai_cache.can_heal.any_true() ) {
-                        ai_cache.ally = g->shared_from( guy );
-                        return npc_heal_player;
-                    }
-                }
-            }
-        }
+    if( const npc_action act = address_npc_medical_and_reload( *this, ai_cache, here );
+        act != npc_undecided ) {
+        return act;
     }
-
-    if( one_in( 3 ) ) {
-        if( get_perceived_pain() >= 15 ) {
-            if( !activate_bionic_by_id( bio_painkiller ) && has_painkiller() && !took_painkiller() ) {
-                return npc_use_painkiller;
-            }
-        } else {
-            deactivate_bionic_by_id( bio_painkiller );
-        }
+    if( const npc_action act = address_npc_urgent_warmth_and_food( *this, here, needs_warmth );
+        act != npc_undecided ) {
+        return act;
     }
-
-    if( ( is_player_ally() || one_in( 3 ) ) && can_reload_current() ) {
-        return npc_reload;
-    }
-
-    if( one_in( 3 ) ) {
-        add_msg_debug( debugmode::DF_NPC_ITEMAI, "%s decided to look into reloading items.", identity_.name );
-        item_location reloadable = find_reloadable();
-        if( reloadable ) {
-            do_reload( reloadable );
-            return npc_noop;
-        }
-    }
-
-    // TODO: remove warmth from address_needs once hold_position and idle
-    // route through the executor path.  Currently kept as a safety net for
-    // NPCs that reach address_needs through hold_position / idle dispatch.
-    // Warmth: wearing clothes costs a turn but hypothermia is life-threatening.
-    // Before danger gate, like extreme food.
-    if( needs_warmth && wear_warmest_item() ) {
-        return npc_noop;
-    }
-    // Warmth: adjacent ground clothing, instant (no movement).
-    if( needs_warmth ) {
-        for( scored_item &c : find_nearby_warm_clothing() ) {
-            if( square_dist( pos_bub(), c.loc.pos_bub( here ) ) <= 1 ) {
-                if( wear_item_at( c.loc ) ) {
-                    return npc_noop;
-                }
-            }
-        }
-    }
-
-    // Extreme thirst or hunger, bypass safety check.
-    if( ccb::domains::character::needs_food( *this ) && ( get_thirst() > 80 ||
-                          get_stored_kcal() + metabolism_.stomach.get_calories() < get_healthy_kcal() * 0.75 ) ) {
-        if( consume_food_from_camp() ) {
-            return npc_noop;
-        }
-        if( consume_food() ) {
-            return npc_noop;
-        }
-        // Adjacent ground food, instant.
-        for( scored_item &c : find_nearby_food() ) {
-            if( square_dist( pos_bub(), c.loc.pos_bub( here ) ) <= 1 ) {
-                if( consume_food_at( c.loc ) ) {
-                    return npc_noop;
-                }
-            }
-        }
-        // Adjacent water terrain, instant.
-        for( scored_water_source &ws : find_nearby_water_sources() ) {
-            if( square_dist( pos_bub(), ws.pos ) <= 1 ) {
-                if( drink_from_water_source( ws.pos ) ) {
-                    return npc_noop;
-                }
-            }
-        }
-    }
-    //Hallucinations have a chance of disappearing each turn
     if( is_hallucination() && one_in( 25 ) ) {
         die( &here, nullptr );
     }
-
     if( danger > NPC_DANGER_VERY_LOW ) {
         return npc_undecided;
     }
-
-    // Warmth: shelter requires movement, only safe at low danger.
-    if( needs_warmth && take_shelter_nearby() ) {
-        return npc_noop;
-    }
-    // Warmth: path to distant ground clothing.
-    if( needs_warmth ) {
-        for( scored_item &c : find_nearby_warm_clothing() ) {
-            if( move_to_and_verify( c.loc.pos_bub( here ) ) ) {
-                return npc_noop;
-            }
-        }
-    }
-
-    // Extreme food/water pathing: the pre-gate block only consumed adjacent
-    // resources. If extreme need persists and we passed the danger gate,
-    // path to distant ground food or water deterministically.
-    if( ccb::domains::character::needs_food( *this ) && ( get_thirst() > 80 ||
-                          get_stored_kcal() + metabolism_.stomach.get_calories() < get_healthy_kcal() * 0.75 ) ) {
-        for( scored_item &c : find_nearby_food() ) {
-            if( square_dist( pos_bub(), c.loc.pos_bub( here ) ) <= 1 ) {
-                if( consume_food_at( c.loc ) ) {
-                    return npc_noop;
-                }
-            } else {
-                if( move_to_and_verify( c.loc.pos_bub( here ) ) ) {
-                    return npc_noop;
-                }
-            }
-        }
-        for( scored_water_source &ws : find_nearby_water_sources() ) {
-            if( square_dist( pos_bub(), ws.pos ) <= 1 ) {
-                if( drink_from_water_source( ws.pos ) ) {
-                    return npc_noop;
-                }
-            } else {
-                if( move_to_and_verify( ws.pos ) ) {
-                    return npc_noop;
-                }
-            }
-        }
-        // Last resort: harvest scavenging (forage underbrush, harvest plants).
-        for( const scored_water_source &h : find_nearby_harvestable( true ) ) {
-            if( square_dist( pos_bub(), h.pos ) <= 1 ) {
-                ccb::domains::maps::examine( here,  *this, h.pos );
-                return mind_.activity ? self_activity() : npc_noop;
-            } else if( move_to_and_verify( h.pos ) ) {
-                return npc_noop;
-            }
-        }
-    }
-
-    // Normal food/drink: camp -> inventory -> ground food -> terrain water.
-    // All under the same random gate so ground never outranks camp/inventory.
-    if( ccb::domains::character::needs_food( *this ) && one_in( 3 ) && ( get_thirst() > ccb::internal::npc_split::NPC_THIRST_CONSUME ||
-                                         get_hunger() > ccb::internal::npc_split::NPC_HUNGER_CONSUME ) ) {
-        if( consume_food_from_camp() ) {
-            return npc_noop;
-        }
-        if( consume_food() ) {
-            return npc_noop;
-        }
-        for( scored_item &c : find_nearby_food() ) {
-            if( square_dist( pos_bub(), c.loc.pos_bub( here ) ) <= 1 ) {
-                if( consume_food_at( c.loc ) ) {
-                    return npc_noop;
-                }
-            } else {
-                if( move_to_and_verify( c.loc.pos_bub( here ) ) ) {
-                    return npc_noop;
-                }
-            }
-        }
-        for( scored_water_source &ws : find_nearby_water_sources() ) {
-            if( square_dist( pos_bub(), ws.pos ) <= 1 ) {
-                if( drink_from_water_source( ws.pos ) ) {
-                    return npc_noop;
-                }
-            } else {
-                if( move_to_and_verify( ws.pos ) ) {
-                    return npc_noop;
-                }
-            }
-        }
-        // Last resort: harvest scavenging (same as extreme path).
-        for( const scored_water_source &h : find_nearby_harvestable( true ) ) {
-            if( square_dist( pos_bub(), h.pos ) <= 1 ) {
-                ccb::domains::maps::examine( here,  *this, h.pos );
-                return mind_.activity ? self_activity() : npc_noop;
-            } else if( move_to_and_verify( h.pos ) ) {
-                return npc_noop;
-            }
-        }
-    }
-
-    if( one_in( 3 ) && wants_to_recharge_cbm() && recharge_cbm() ) {
-        return npc_noop;
-    }
-
-    if( can_do_pulp() ) {
-        if( !mind_.activity ) {
-            assign_activity( pulp_activity_actor( *pulp_location ) );
-        }
-        return self_activity();
-    } else if( find_corpse_to_pulp() ) {
-        move_to_next();
-        return npc_noop;
-    }
-
-    if( one_in( 3 ) && adjust_worn() ) {
-        return npc_noop;
-    }
-
-    const Character *sleep_leader = follower_leader();
-    const bool leader_sleeping = sleep_leader && sleep_leader->in_sleep_state();
-    const auto could_sleep = [&]() {
-        if( danger <= 0.01 ) {
-            if( get_sleepiness() >= sleepiness_levels::TIRED ) {
-                return true;
-            }
-            if( is_walking_with() && leader_sleeping &&
-                get_sleepiness() > ( sleepiness_levels::TIRED / 2 ) ) {
-                return true;
-            }
-        }
-        return false;
-    };
-    // TODO: More risky attempts at sleep when exhausted
-    if( could_sleep() ) {
-        if( !is_player_ally() ) {
-            return npc_sleep;
-        }
-
-        if( rules.has_flag( ally_rule::allow_sleep ) ||
-            get_sleepiness() > sleepiness_levels::MASSIVE_SLEEPINESS ) {
-            return npc_sleep;
-        }
-        if( leader_sleeping ) {
-            // TODO: "Guard me while I sleep" command
-            return npc_sleep;
-        }
-    }
-    // TODO: Mutation & trait related needs
-    // e.g. finding glasses; getting out of sunlight if we're an albino; etc.
-
-    return npc_undecided;
+    return address_npc_safe_needs( *this, here, danger, needs_warmth, self_activity );
 }
 
 npc_action npc::address_player()

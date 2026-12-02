@@ -153,81 +153,137 @@ bool Creature::is_immune_fields( const std::vector<field_type_id> &fields ) cons
     return true;
 }
 
+static bool creature_sees_through_cover( const Creature &observer, const map &here,
+        const tripoint_bub_ms &pos, const Character &ch, const tripoint_bub_ms &critter_pos,
+        const int target_range )
+{
+    if( !( ch.is_crouching() || ch.has_effect( effect_all_fours ) || ch.is_prone() ||
+           pos.z() != ch.posz() ) ) {
+        return !ch.is_invisible();
+    }
+    const int coverage = std::max( ccb::domains::maps::obstacle_coverage( here, pos, critter_pos ),
+                                   ccb::domains::maps::ledge_coverage( here, observer, critter_pos ) );
+    if( coverage < 30 ) {
+        return !ch.is_invisible();
+    }
+    float size_modifier = 1.0f;
+    switch( ch.get_size() ) {
+        case creature_size::tiny:
+            size_modifier = 2.0f;
+            break;
+        case creature_size::small:
+            size_modifier = 1.4f;
+            break;
+        case creature_size::medium:
+            break;
+        case creature_size::large:
+            size_modifier = 0.6f;
+            break;
+        case creature_size::huge:
+            size_modifier = 0.15f;
+            break;
+        case creature_size::num_sizes:
+            debugmsg( "ERROR: Creature has invalid size class." );
+            break;
+    }
+    int profile = 120 / size_modifier;
+    if( ch.is_crouching() || ch.has_effect( effect_all_fours ) ) {
+        profile *= 0.5;
+    } else if( ch.is_prone() ) {
+        profile *= 0.275;
+    }
+    if( coverage < profile ) {
+        const int vision_modifier = std::max( 30 * ( 1 - coverage / profile ), 1 );
+        return target_range <= vision_modifier && !ch.is_invisible();
+    }
+    return false;
+}
+
+static bool creature_hidden_by_environment( const Creature &observer, const map &here,
+        const tripoint_bub_ms &pos, const Creature &critter, const tripoint_bub_ms &critter_pos,
+        const int target_range )
+{
+    const bool adjacent_3d = std::abs( pos.x() - critter_pos.x() ) <= 1 &&
+                             std::abs( pos.y() - critter_pos.y() ) <= 1 &&
+                             std::abs( pos.z() - critter.posz() ) <= 1;
+    return ( target_range > 2 && critter.digging() &&
+             here.has_flag( ter_furn_flag::TFLAG_DIGGABLE, critter_pos ) ) ||
+           ( critter.has_flag( mon_flag_CAMOUFLAGE ) && target_range > observer.get_eff_per() ) ||
+           ( critter.has_flag( mon_flag_WATER_CAMOUFLAGE ) &&
+             target_range > observer.get_eff_per() &&
+             ( critter.is_likely_underwater( here ) ||
+               here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, critter_pos ) ||
+               ( here.has_flag( ter_furn_flag::TFLAG_SHALLOW_WATER, critter_pos ) &&
+                 critter.get_size() < creature_size::medium ) ) ) ||
+           ( critter.has_flag( mon_flag_NIGHT_INVISIBILITY ) &&
+             here.light_at( critter_pos ) <= lit_level::LOW ) ||
+           ( !observer.is_likely_underwater( here ) && critter.is_likely_underwater( here ) &&
+             ccb::internal::creature_split::majority_rule( critter.has_flag( mon_flag_WATER_CAMOUFLAGE ),
+                     here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, critter_pos ),
+                     pos.z() != critter.posz() ) ) ||
+           ( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_HIDE_PLACE, critter_pos ) &&
+             !adjacent_3d ) ||
+           ( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_SMALL_HIDE, critter_pos ) &&
+             critter.has_flag( mon_flag_SMALL_HIDER ) && !adjacent_3d );
+}
+
 bool Creature::sees( const map &here, const Creature &critter ) const
 {
-    const tripoint_bub_ms pos = ccb::domains::maps::observer_position( here,  *this );
+    const tripoint_bub_ms pos = ccb::domains::maps::observer_position( here, *this );
     const tripoint_bub_ms critter_pos = critter.pos_bub( here );
-
-    // Creatures always see themselves (simplifies drawing).
     if( &critter == this ) {
         return true;
     }
-
-    if( std::abs( pos.z() - critter.posz() ) > ccb::domains::maps::observer_z_range( here,  *this ) ) {
+    if( std::abs( pos.z() - critter.posz() ) > ccb::domains::maps::observer_z_range( here, *this ) ) {
         return false;
     }
-
     const int target_range = rl_dist( pos, critter_pos );
     if( target_range > MAX_VIEW_DISTANCE ) {
         return false;
     }
-
     if( critter.has_flag( mon_flag_ALWAYS_VISIBLE ) || ( ( has_flag( mon_flag_ALWAYS_SEES_YOU ) ||
             has_effect( effect_monster_locked_on ) ) && critter.capabilities().requires_prompts ) ) {
         return true;
     }
-
-    if( this->has_flag( mon_flag_ALL_SEEING ) ) {
+    if( has_flag( mon_flag_ALL_SEEING ) ) {
         const int all_seeing_range = all_seeing_vision_range();
         if( all_seeing_range >= 0 ) {
             return target_range <= all_seeing_range;
         }
     }
-
-    if( this->has_flag( mon_flag_MIND_SEEING ) ) {
-        bool char_has_mindshield = critter.has_flag( json_flag_TEEPSHIELD );
-        bool has_eff_flag_seer_protection = critter.has_effect( effect_eff_monster_immune_to_telepathy ) ||
-                                            critter.has_flag( mon_flag_TEEP_IMMUNE );
-        bool seen_by_mindseers = critter.has_mind() && !char_has_mindshield &&
-                                 !has_eff_flag_seer_protection;
-
+    if( has_flag( mon_flag_MIND_SEEING ) ) {
+        const bool seen_by_mindseers = critter.has_mind() && !critter.has_flag( json_flag_TEEPSHIELD ) &&
+                                       !critter.has_effect( effect_eff_monster_immune_to_telepathy ) &&
+                                       !critter.has_flag( mon_flag_TEEP_IMMUNE );
         if( seen_by_mindseers ) {
-            int mindsight_bonus_range = ( has_effect( effect_eff_mind_seeing_bonus_5 ) * 5 ) + ( has_effect(
-                    effect_eff_mind_seeing_bonus_10 ) * 10 ) + ( has_effect( effect_eff_mind_seeing_bonus_20 ) * 20 )
-                                        + ( has_effect( effect_eff_mind_seeing_bonus_30 ) * 30 );
-            int mindsight_vision = 5 + mindsight_bonus_range;
-            return target_range <= mindsight_vision;
+            const int mindsight_bonus_range =
+                ( has_effect( effect_eff_mind_seeing_bonus_5 ) * 5 ) +
+                ( has_effect( effect_eff_mind_seeing_bonus_10 ) * 10 ) +
+                ( has_effect( effect_eff_mind_seeing_bonus_20 ) * 20 ) +
+                ( has_effect( effect_eff_mind_seeing_bonus_30 ) * 30 );
+            return target_range <= 5 + mindsight_bonus_range;
         }
     }
-
     if( critter.is_hallucination() && !capabilities().requires_prompts ) {
-        // hallucinations are imaginations of the player character, npcs or monsters don't hallucinate.
         return false;
     }
-
-    // Check means to detect invisibility here
     if( ( has_flag( json_flag_TRUE_SEEING ) || has_flag( mon_flag_TRUESIGHT ) ) &&
         ( critter.has_flag( mon_flag_CAMOUFLAGE ) || critter.has_effect_with_flag( json_flag_INVISIBLE ) ||
           critter.has_flag( mon_flag_NIGHT_INVISIBILITY ) ||
           critter.has_flag( mon_flag_PERMANENT_INVISIBILITY ) ) ) {
         return true;
     }
-
-    // Creature has stumbled into an invisible player and is now aware of them
     if( has_effect( effect_stumbled_into_invisible ) &&
-        ccb::domains::maps::has_field_at( here,  critter_pos, field_fd_last_known ) && critter.capabilities().requires_prompts ) {
+        ccb::domains::maps::has_field_at( here, critter_pos, field_fd_last_known ) &&
+        critter.capabilities().requires_prompts ) {
         return true;
     }
-
-    // Invisibility checked after stumbling and after invisibility detection methods
     if( ( critter.has_effect_with_flag( json_flag_INVISIBLE ) ||
           critter.has_flag( mon_flag_PERMANENT_INVISIBILITY ) ) &&
         !critter.has_effect_with_flag( json_flag_SUPPRESS_INVISIBILITY ) ) {
         return false;
     }
-
-    // Creatures with infrared vision check here after invisibility
-    if( this->has_flag( mon_flag_INFRARED_VISION ) && critter.is_warm() ) {
+    if( has_flag( mon_flag_INFRARED_VISION ) && critter.is_warm() ) {
         const int ir_range = all_seeing_vision_range();
         if( ir_range >= 0 ) {
             return target_range <= ir_range && here.sees( pos, critter_pos, target_range );
@@ -235,105 +291,30 @@ bool Creature::sees( const map &here, const Creature &critter ) const
     }
 
     const Character *ch = critter.as_character();
-
-    // This check is ridiculously expensive so defer it to after everything else.
-    auto visible = []( const Character * ch ) {
-        return ch == nullptr || !ch->is_invisible();
+    const auto visible = []( const Character * c ) {
+        return c == nullptr || !c->is_invisible();
     };
-
-    // Creatures underwater beneath a solid surface (walkway, ice) are hidden
-    // from non-underwater observers. Underwater observers can still see each other.
     if( !is_likely_underwater( here ) && critter.is_underwater() &&
         here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, critter_pos ) ) {
         return false;
     }
-
-    // Can always see adjacent monsters on the same level.
-    // We also bypass lighting for vertically adjacent monsters, but still check for floors.
     if( target_range <= 1 ) {
-        return ( pos.z() == critter.posz() || here.sees( pos, critter_pos, 1 ) ) &&
-               visible( ch );
+        return ( pos.z() == critter.posz() || here.sees( pos, critter_pos, 1 ) ) && visible( ch );
     }
-
-    // If we cannot see without any of the penalties below, bail now.
     if( !sees( here, critter_pos, critter.capabilities().requires_prompts ) ) {
         return false;
     }
-
-    // Used with the Mind over Matter power Obscurity, to telepathically erase yourself from a target's perceptions
     if( has_effect( effect_telepathic_ignorance ) &&
         critter.has_effect( effect_telepathic_ignorance_self ) ) {
         return false;
     }
-
-    if( ( target_range > 2 && critter.digging() &&
-          here.has_flag( ter_furn_flag::TFLAG_DIGGABLE, critter_pos ) ) ||
-        ( critter.has_flag( mon_flag_CAMOUFLAGE ) && target_range > this->get_eff_per() ) ||
-        ( critter.has_flag( mon_flag_WATER_CAMOUFLAGE ) &&
-          target_range > this->get_eff_per() &&
-          ( critter.is_likely_underwater( here ) ||
-            here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, critter_pos ) ||
-            ( here.has_flag( ter_furn_flag::TFLAG_SHALLOW_WATER, critter_pos ) &&
-              critter.get_size() < creature_size::medium ) ) ) ||
-        ( critter.has_flag( mon_flag_NIGHT_INVISIBILITY ) &&
-          here.light_at( critter_pos ) <= lit_level::LOW ) ||
-        ( !is_likely_underwater( here ) && critter.is_likely_underwater( here ) &&
-          ccb::internal::creature_split::majority_rule( critter.has_flag( mon_flag_WATER_CAMOUFLAGE ),
-                  here.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, critter_pos ),
-                  pos.z() != critter.posz() ) ) ||
-        ( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_HIDE_PLACE, critter_pos ) &&
-          !( std::abs( pos.x() - critter_pos.x() ) <= 1 && std::abs( pos.y() - critter_pos.y() ) <= 1 &&
-             std::abs( pos.z() - critter.posz() ) <= 1 ) ) ||
-        ( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_SMALL_HIDE, critter_pos ) &&
-          critter.has_flag( mon_flag_SMALL_HIDER ) &&
-          !( std::abs( pos.x() - critter_pos.x() ) <= 1 && std::abs( pos.y() - critter_pos.y() ) <= 1 &&
-             std::abs( pos.z() - critter.posz() ) <= 1 ) ) ) {
+    if( creature_hidden_by_environment( *this, here, pos, critter, critter_pos, target_range ) ) {
         return false;
     }
     if( ch != nullptr ) {
-        if( ch->is_crouching() || ch->has_effect( effect_all_fours ) || ch->is_prone() ||
-            pos.z() != critter.posz() ) {
-            const int coverage = std::max( ccb::domains::maps::obstacle_coverage( here,  pos, critter_pos ),
-                                           ccb::domains::maps::ledge_coverage( here,  *this, critter_pos ) );
-            if( coverage < 30 ) {
-                return visible( ch );
-            }
-            float size_modifier = 1.0f;
-            switch( ch->get_size() ) {
-                case creature_size::tiny:
-                    size_modifier = 2.0f;
-                    break;
-                case creature_size::small:
-                    size_modifier = 1.4f;
-                    break;
-                case creature_size::medium:
-                    break;
-                case creature_size::large:
-                    size_modifier = 0.6f;
-                    break;
-                case creature_size::huge:
-                    size_modifier = 0.15f;
-                    break;
-                case creature_size::num_sizes:
-                    debugmsg( "ERROR: Creature has invalid size class." );
-                    break;
-            }
-
-            int profile = 120 / size_modifier;
-            if( ch->is_crouching() || ch->has_effect( effect_all_fours ) ) {
-                profile *= 0.5;
-            } else if( ch->is_prone() ) {
-                profile *= 0.275;
-            }
-
-            if( coverage < profile ) {
-                const int vision_modifier = std::max( 30 * ( 1 - coverage / profile ), 1 );
-                return target_range <= vision_modifier && visible( ch );
-            }
-            return false;
-        }
+        return creature_sees_through_cover( *this, here, pos, *ch, critter_pos, target_range );
     }
-    return visible( ch );
+    return true;
 }
 
 bool Creature::sees( const map &here, const tripoint_bub_ms &t, bool is_avatar,

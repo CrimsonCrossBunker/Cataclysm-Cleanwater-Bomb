@@ -80,6 +80,89 @@ bool npc::can_move_to( const tripoint_bub_ms &p, bool no_bashing ) const
           );
 }
 
+static bool dispatch_npc_try_move_hooks( const npc &who, const tripoint_bub_ms &pos,
+        const tripoint_bub_ms &p )
+{
+    const bool has_npc_try_move = cata::lua_platform::has_native_hook( "on_npc_try_move" );
+    const bool has_character_try_move =
+        cata::lua_platform::has_native_hook( "on_character_try_move" );
+    if( !has_npc_try_move && !has_character_try_move ) {
+        return true;
+    }
+    const monster *const mount = who.is_mounted() ? who.body_state().mounted_creature.get() : nullptr;
+    cata::lua_platform::native_callback_arguments payload = {
+        { "npc", static_cast<const Character *>( &who ) },
+        { "from", cata::lua_platform::native_callback_point { "bub_ms", tripoint_rel_ms( pos.x(), pos.y(), pos.z() ) } },
+        { "to", cata::lua_platform::native_callback_point { "bub_ms", tripoint_rel_ms( p.x(), p.y(), p.z() ) } },
+        { "movement_mode", who.current_movement_mode().str() },
+        { "via_ramp", false },
+        { "mounted", mount != nullptr },
+        { "mount", static_cast<const Creature *>( mount ) }
+    };
+    bool allowed = true;
+    if( has_npc_try_move ) {
+        allowed = cata::lua_platform::dispatch_native_hook( "on_npc_try_move", payload ) && allowed;
+    }
+    if( has_character_try_move ) {
+        payload.front().name = "character";
+        allowed = cata::lua_platform::dispatch_native_hook( "on_character_try_move", payload ) &&
+                  allowed;
+    }
+    return allowed;
+}
+
+static bool handle_npc_move_collision( npc &who, const map &here, const tripoint_bub_ms &pos,
+                                       const tripoint_bub_ms &p, Creature &critter,
+                                       const bool no_bashing, std::set<tripoint_bub_ms> *nomove )
+{
+    if( &critter == &who || who.has_flag( json_flag_CANNOT_ATTACK ) ) {
+        who.move_pause();
+        return true;
+    }
+    if( who.attitude_to( critter ) == Creature::Attitude::HOSTILE ) {
+        if( !no_bashing ) {
+            who.warn_about( "cant_flee", 5_turns + rng( 0, 5 ) * 1_turns );
+            who.melee_attack( critter, true );
+        } else {
+            who.move_pause();
+        }
+        return true;
+    }
+    if( critter.capabilities().requires_prompts ) {
+        if( who.sees( here, critter ) ) {
+            who.say( who.chat_snippets().snip_let_me_pass.translated() );
+        } else {
+            who.stumble_invis( critter );
+        }
+    }
+    if( npc *np = dynamic_cast<npc *>( &critter ); np != nullptr && !np->in_sleep_state() ) {
+        std::unique_ptr<std::set<tripoint_bub_ms>> newnomove;
+        std::set<tripoint_bub_ms> *realnomove = nomove;
+        if( realnomove == nullptr ) {
+            newnomove = std::make_unique<std::set<tripoint_bub_ms>>();
+            realnomove = newnomove.get();
+        }
+        realnomove->insert( pos );
+        who.say( who.chat_snippets().snip_let_me_pass.translated() );
+        np->move_away_from( pos, true, realnomove );
+        if( np->get_attitude() == NPCATT_ACTIVITY ) {
+            const std::vector<tripoint_bub_ms> activity_route =
+                ccb::domains::character::get_auto_move_route( *np );
+            if( !activity_route.empty() && !np->has_destination_activity() ) {
+                const tripoint_bub_ms final_destination = who.mind().destination_point
+                        ? here.get_bub( *who.mind().destination_point )
+                        : activity_route.back();
+                np->update_path( final_destination );
+            }
+        }
+    }
+    if( critter.pos_bub( here ) == p ) {
+        who.move_pause();
+        return true;
+    }
+    return false;
+}
+
 void npc::move_to( const tripoint_bub_ms &pt, bool no_bashing, std::set<tripoint_bub_ms> *nomove )
 {
     if( has_flag( json_flag_CANNOT_MOVE ) ) {
@@ -89,59 +172,13 @@ void npc::move_to( const tripoint_bub_ms &pt, bool no_bashing, std::set<tripoint
     tripoint_bub_ms p = pt;
     map &here = get_map();
     const tripoint_bub_ms pos = pos_bub( here );
-
-    const bool has_npc_try_move =
-        cata::lua_platform::has_native_hook( "on_npc_try_move" );
-    const bool has_character_try_move =
-        cata::lua_platform::has_native_hook( "on_character_try_move" );
-    if( has_npc_try_move || has_character_try_move ) {
-        const monster *const mount =
-            is_mounted() ? body_state_.mounted_creature.get() : nullptr;
-        cata::lua_platform::native_callback_arguments payload = {
-            { "npc", static_cast<const Character *>( this ) },
-            {
-                "from", cata::lua_platform::native_callback_point {
-                    "bub_ms", tripoint_rel_ms( pos.x(), pos.y(), pos.z() )
-                }
-            },
-            {
-                "to", cata::lua_platform::native_callback_point {
-                    "bub_ms", tripoint_rel_ms( p.x(), p.y(), p.z() )
-                }
-            },
-            { "movement_mode", current_movement_mode().str() },
-            { "via_ramp", false },
-            { "mounted", mount != nullptr },
-            { "mount", static_cast<const Creature *>( mount ) }
-        };
-        bool allowed = true;
-        if( has_npc_try_move ) {
-            const bool npc_allowed =
-                cata::lua_platform::dispatch_native_hook(
-                    "on_npc_try_move", payload );
-            allowed = npc_allowed && allowed;
-        }
-        if( has_character_try_move ) {
-            payload.front().name = "character";
-            const bool character_allowed =
-                cata::lua_platform::dispatch_native_hook(
-                    "on_character_try_move", payload );
-            allowed = character_allowed && allowed;
-        }
-        if( !allowed ) {
-            return;
-        }
+    if( !dispatch_npc_try_move_hooks( *this, pos, p ) ) {
+        return;
     }
 
-    if( sees_dangerous_field( p )
-        || ( nomove != nullptr && nomove->find( p ) != nomove->end() ) ) {
-        // Move to a neighbor field instead, if possible.
-        // Maybe this code already exists somewhere?
-        std::vector<tripoint_bub_ms> other_points = ccb::domains::maps::get_dir_circle( here,  pos, p );
-        for( const tripoint_bub_ms &ot : other_points ) {
-            if( could_move_onto( ot )
-                && ( nomove == nullptr || nomove->find( ot ) == nomove->end() ) ) {
-
+    if( sees_dangerous_field( p ) || ( nomove != nullptr && nomove->find( p ) != nomove->end() ) ) {
+        for( const tripoint_bub_ms &ot : ccb::domains::maps::get_dir_circle( here, pos, p ) ) {
+            if( could_move_onto( ot ) && ( nomove == nullptr || nomove->find( ot ) == nomove->end() ) ) {
                 p = ot;
                 break;
             }
@@ -149,102 +186,31 @@ void npc::move_to( const tripoint_bub_ms &pt, bool no_bashing, std::set<tripoint
     }
 
     body_state_.recoil = MAX_RECOIL;
-
     if( has_effect( effect_stunned ) || has_effect( effect_psi_stunned ) ) {
         p.x() = rng( pos.x() - 1, pos.x() + 1 );
         p.y() = rng( pos.y() - 1, pos.y() + 1 );
         p.z() = pos.z();
     }
-
-    // nomove is used to resolve recursive invocation, so reset destination no
-    // matter it was changed by stunned effect or not.
     if( nomove != nullptr && nomove->find( p ) != nomove->end() ) {
         p = pos;
     }
-
-    // "Long steps" are allowed when crossing z-levels
-    // Stairs teleport the player too
     if( rl_dist( pos, p ) > 1 && p.z() == pos.z() ) {
-        // On the same level? Not so much. Something weird happened
         path.clear();
         move_pause();
     }
+
     creature_tracker &creatures = get_creature_tracker();
-    bool attacking = false;
-    if( creatures.creature_at<monster>( p ) ) {
-        attacking = true;
-    }
+    const bool attacking = creatures.creature_at<monster>( p ) != nullptr;
     if( !move_effects( attacking ) ) {
         mod_moves( -get_speed() );
         return;
     }
 
-    Creature *critter = creatures.creature_at( p );
-    if( critter != nullptr ) {
-        if( critter == this || has_flag( json_flag_CANNOT_ATTACK ) ) { // We're just pausing!
-            move_pause();
-            return;
-        }
-        const Creature::Attitude att = attitude_to( *critter );
-        if( att == Attitude::HOSTILE ) {
-            if( !no_bashing ) {
-                warn_about( "cant_flee", 5_turns + rng( 0, 5 ) * 1_turns );
-                melee_attack( *critter, true );
-            } else {
-                move_pause();
-            }
-
-            return;
-        }
-
-        if( critter->capabilities().requires_prompts ) {
-            if( sees( here, *critter ) ) {
-                say( chat_snippets().snip_let_me_pass.translated() );
-            } else {
-                stumble_invis( *critter );
-            }
-        }
-
-        // Let NPCs push each other when non-hostile
-        // TODO: Have them attack each other when hostile
-        npc *np = dynamic_cast<npc *>( critter );
-        if( np != nullptr && !np->in_sleep_state() ) {
-            std::unique_ptr<std::set<tripoint_bub_ms>> newnomove;
-            std::set<tripoint_bub_ms> *realnomove;
-            if( nomove != nullptr ) {
-                realnomove = nomove;
-            } else {
-                // create the no-move list
-                newnomove = std::make_unique<std::set<tripoint_bub_ms>>();
-                realnomove = newnomove.get();
-            }
-            // other npcs should not try to move into this npc anymore,
-            // so infinite loop can be avoided.
-            realnomove->insert( pos );
-            say( chat_snippets().snip_let_me_pass.translated() );
-            np->move_away_from( pos, true, realnomove );
-            // if we moved NPC, readjust their path, so NPCs don't jostle each other out of their activity paths.
-            if( np->attitude == NPCATT_ACTIVITY ) {
-                std::vector<tripoint_bub_ms> activity_route = ccb::domains::character::get_auto_move_route( *(np) );
-                if( !activity_route.empty() && !np->has_destination_activity() ) {
-                    tripoint_bub_ms final_destination;
-                    if( mind_.destination_point ) {
-                        final_destination = here.get_bub( *mind_.destination_point );
-                    } else {
-                        final_destination = activity_route.back();
-                    }
-                    np->update_path( final_destination );
-                }
-            }
-        }
-
-        if( critter->pos_bub( here ) == p ) {
-            move_pause();
-            return;
-        }
+    if( Creature *critter = creatures.creature_at( p ); critter != nullptr &&
+        handle_npc_move_collision( *this, here, pos, p, *critter, no_bashing, nomove ) ) {
+        return;
     }
 
-    // Boarding moving vehicles is fine, unboarding isn't
     if( const optional_vpart_position vp = here.veh_at( pos ) ) {
         const optional_vpart_position ovp = here.veh_at( p );
         if( vp->vehicle().is_moving() &&

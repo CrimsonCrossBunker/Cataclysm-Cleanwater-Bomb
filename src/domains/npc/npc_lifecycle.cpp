@@ -503,12 +503,61 @@ void npc::npc_update_body()
     }
 }
 
+static void reconcile_npc_load_position_and_camp( npc &who, map *here )
+{
+    who.gravity_check( here );
+    if( here->has_flag( ter_furn_flag::TFLAG_UNSTABLE, who.pos_bub( *here ) ) &&
+        !ccb::domains::maps::has_vehicle_floor( *( here ), who.pos_bub( *here ) ) ) {
+        who.add_effect( effect_bouldering, 1_turns, true );
+    } else if( who.has_effect( effect_bouldering ) ) {
+        who.remove_effect( effect_bouldering );
+    }
+    if( here->veh_at( who.pos_abs() ).part_with_feature( VPFLAG_BOARDABLE, true ) &&
+        !who.body_state().in_vehicle ) {
+        ccb::domains::maps::board_vehicle( *( here ), who.pos_bub( *here ), &who );
+    }
+    if( who.has_effect( effect_riding ) && !who.body_state().mounted_creature ) {
+        if( const monster *const mon = get_creature_tracker().creature_at<monster>( who.pos_abs() ) ) {
+            who.body_state().mounted_creature = g->shared_from( *mon );
+        } else {
+            add_msg_debug( debugmode::DF_NPC,
+                           "NPC is meant to be riding, though the mount is not found when %s is loaded",
+                           who.disp_name() );
+        }
+    }
+    if( who.has_trait( trait_HALLUCINATION ) ) {
+        who.hallucination = true;
+    }
+    ccb::domains::character::init_existing_character( who );
+
+    const bool migrate_current = who.mission == NPC_MISSION_GUARD_ALLY && who.assigned_camp;
+    const bool migrate_previous = who.previous_mission == NPC_MISSION_GUARD_ALLY && who.assigned_camp;
+    if( migrate_current || migrate_previous ) {
+        if( migrate_current ) {
+            who.mission = NPC_MISSION_CAMP_RESIDENT;
+        }
+        if( migrate_previous ) {
+            who.previous_mission = NPC_MISSION_CAMP_RESIDENT;
+        }
+        who.guard_pos = std::nullopt;
+        who.clear_ai_guard_pos();
+        if( who.mission != NPC_MISSION_ACTIVITY ) {
+            who.goal = npc::no_goal_point;
+            who.mind().omt_path.clear();
+            who.path.clear();
+            who.chair_pos = std::nullopt;
+            who.wander_pos = std::nullopt;
+            ccb::domains::character::clear_destination( who );
+            who.clear_committed_goal();
+            who.chatbin.first_topic = "TALK_FRIEND_CAMP_RESIDENT";
+        }
+    }
+}
+
 void npc::on_load( map *here )
 {
     update_ai_map_origin( *here );
     autonomy = npc_autonomy_state{};
-    // Reconcile only changed traits; an unchanged personality must not
-    // repeatedly activate passive enchantments when re-entering the bubble.
     generate_personality_traits();
 
     const auto advance_effects = [&]( const time_duration & elapsed_dur ) {
@@ -517,33 +566,25 @@ void npc::on_load( map *here )
                 effect &e = _effect_it.second;
                 const time_duration &time_left = e.get_duration();
                 if( time_left > 1_turns ) {
-                    if( time_left < elapsed_dur ) {
-                        e.set_duration( 1_turns );
-                    } else {
-                        e.set_duration( time_left - elapsed_dur );
-                    }
+                    e.set_duration( time_left < elapsed_dur ? 1_turns : time_left - elapsed_dur );
                 }
             }
         }
     };
     const auto advance_focus = [this]( const int minutes ) {
-        // scale to match focus_pool magnitude
-        const int equilibrium = 1000 * ccb::domains::character::focus_equilibrium_sleepiness_cap( *this,  ccb::domains::character::calc_focus_equilibrium( *this ) );
+        const int equilibrium = 1000 * ccb::domains::character::focus_equilibrium_sleepiness_cap(
+                                    *this, ccb::domains::character::calc_focus_equilibrium( *this ) );
         const double focus_ratio = std::pow( 0.99, minutes );
-        // Approximate new focus pool, every minute focus_pool contributes 99%, the remainder comes from equilibrium
-        // This is pretty accurate as long as the equilibrium doesn't change too much during the period
-        mind_.focus_pool = static_cast<int>( focus_ratio * mind_.focus_pool + ( 1 - focus_ratio ) * equilibrium );
+        mind_.focus_pool =
+            static_cast<int>( focus_ratio * mind_.focus_pool + ( 1 - focus_ratio ) * equilibrium );
     };
 
-    // Cap at some reasonable number, say 2 days
     const time_duration dt = std::min( calendar::turn - last_updated, 2_days );
-    // TODO: Sleeping, healing etc.
     last_updated = calendar::turn;
     time_point cur = calendar::turn - dt;
     add_msg_debug( debugmode::DF_NPC, "on_load() by %s, dt=%d turns, activity=%s, has_dest=%s",
                    get_name(), to_turns<int>( dt ), mind_.activity ? "yes" : "no",
                    has_destination() ? "yes" : "no" );
-    // First update with 30 minute granularity, then 5 minutes, then turns
     for( ; cur < calendar::turn - 30_minutes; cur += 30_minutes + 1_turns ) {
         update_body( cur, cur + 30_minutes );
         advance_effects( 30_minutes );
@@ -562,86 +603,19 @@ void npc::on_load( map *here )
         }
     }
 
-    // Reconcile body temperature and wetness with current weather.
-    // The catch-up loops above ran update_body() but not update_bodytemp();
-    // one recompute at current conditions is enough since temp converges fast.
     update_bodytemp_and_wetness();
-
     if( dt > 0_turns ) {
-        // This ensures food is properly rotten at load
-        // Otherwise NPCs try to eat rotten food and fail
-        ccb::domains::character::process_items( *this,  here );
-        // give NPCs that are doing activities a pile of moves
+        ccb::domains::character::process_items( *this, here );
         if( has_destination() || mind_.activity ) {
-            add_msg_debug( debugmode::DF_NPC, "on_load: adding %d moves to %s (cur=%d)",
-                           to_moves<int>( dt ), get_name(), get_moves() );
             mod_moves( to_moves<int>( dt ) );
-            add_msg_debug( debugmode::DF_NPC, "on_load: %s now has %d moves", get_name(), get_moves() );
-        } else {
-            add_msg_debug( debugmode::DF_NPC, "on_load: %s no activity/destination, no moves added",
-                           get_name() );
         }
     }
-
-    // Not necessarily true, but it's not a bad idea to set this
     has_new_items = true;
 
-    // for spawned npcs
-    gravity_check( here );
-    if( here->has_flag( ter_furn_flag::TFLAG_UNSTABLE, pos_bub( *here ) ) &&
-        !ccb::domains::maps::has_vehicle_floor( *(here),  pos_bub( *here ) ) ) {
-        add_effect( effect_bouldering, 1_turns,  true );
-    } else if( has_effect( effect_bouldering ) ) {
-        remove_effect( effect_bouldering );
-    }
-    if( here->veh_at( pos_abs() ).part_with_feature( VPFLAG_BOARDABLE, true ) && !body_state_.in_vehicle ) {
-        ccb::domains::maps::board_vehicle( *(here),  pos_bub( *here ), this );
-    }
-    if( has_effect( effect_riding ) && !body_state_.mounted_creature ) {
-        if( const monster *const mon = get_creature_tracker().creature_at<monster>( pos_abs() ) ) {
-            body_state_.mounted_creature = g->shared_from( *mon );
-        } else {
-            add_msg_debug( debugmode::DF_NPC,
-                           "NPC is meant to be riding, though the mount is not found when %s is loaded",
-                           disp_name() );
-        }
-    }
-    if( has_trait( trait_HALLUCINATION ) ) {
-        hallucination = true;
-    }
-    ccb::domains::character::init_existing_character( *this );
-
-    // Migrate legacy camp assignees from GUARD_ALLY to CAMP_RESIDENT.
-    const bool migrate_current =
-        mission == NPC_MISSION_GUARD_ALLY && assigned_camp;
-    const bool migrate_previous =
-        previous_mission == NPC_MISSION_GUARD_ALLY && assigned_camp;
-    if( migrate_current || migrate_previous ) {
-        if( migrate_current ) {
-            mission = NPC_MISSION_CAMP_RESIDENT;
-        }
-        if( migrate_previous ) {
-            previous_mission = NPC_MISSION_CAMP_RESIDENT;
-        }
-        guard_pos = std::nullopt;
-        clear_ai_guard_pos();
-        if( mission != NPC_MISSION_ACTIVITY ) {
-            goal = no_goal_point;
-            mind_.omt_path.clear();
-            path.clear();
-            chair_pos = std::nullopt;
-            wander_pos = std::nullopt;
-            ccb::domains::character::clear_destination( *this );
-            clear_committed_goal();
-            chatbin.first_topic = "TALK_FRIEND_CAMP_RESIDENT";
-        }
-    }
-
+    reconcile_npc_load_position_and_camp( *this, here );
     reconcile_schedule_on_load();
     shop_restock();
 
-    // An unloaded NPC may retain its native address and stable id.  Register
-    // the new active lifetime before publishing any Platform load payload.
     if( !getID().is_valid() || is_dead() ) {
         return;
     }
@@ -654,11 +628,9 @@ void npc::on_load( map *here )
         { "npc", static_cast<const Character *>( this ) }
     };
     if( cata::lua_platform::has_native_hook( "on_creature_loaded" ) ) {
-        cata::lua_platform::dispatch_native_hook(
-            "on_creature_loaded", payload );
+        cata::lua_platform::dispatch_native_hook( "on_creature_loaded", payload );
     }
     if( cata::lua_platform::has_native_hook( "on_npc_loaded" ) ) {
-        cata::lua_platform::dispatch_native_hook(
-            "on_npc_loaded", payload );
+        cata::lua_platform::dispatch_native_hook( "on_npc_loaded", payload );
     }
 }

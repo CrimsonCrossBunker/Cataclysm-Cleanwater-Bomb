@@ -1,4 +1,5 @@
 #include "npc_internal.h"
+#include "sim/creatures/ai_planner.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_world_ops.h"
 
@@ -256,71 +257,94 @@ npc::need_result npc::execute_eat_food()
     return need_result::blocked;
 }
 
+static std::optional<npc::need_result> execute_drink_plan_step( npc &who, map &here,
+        const bool low_danger, const npc::consume_filter cf, npc::need_plan &plan,
+        std::set<tripoint_abs_ms> &failed )
+{
+    using need_source = npc_short_term_cache::need_source;
+    const tripoint_bub_ms target_bub = here.get_bub( plan.target );
+    if( plan.source_kind == need_source::ground_item ) {
+        if( square_dist( who.pos_bub(), target_bub ) <= 1 ) {
+            for( npc::scored_item &c : who.find_nearby_food( cf ) ) {
+                if( here.get_abs( c.loc.pos_bub( here ) ) == plan.target && who.consume_food_at( c.loc ) ) {
+                    plan.clear();
+                    failed.clear();
+                    return npc::need_result::satisfied;
+                }
+            }
+        } else if( low_danger && who.move_to_and_verify( target_bub, true ) ) {
+            plan.last_result = npc::need_result::progressed;
+            plan.no_progress_turns = 0;
+            return npc::need_result::progressed;
+        }
+    } else if( plan.source_kind == need_source::water_terrain ) {
+        if( square_dist( who.pos_bub(), target_bub ) <= 1 ) {
+            if( who.drink_from_water_source( target_bub ) ) {
+                plan.clear();
+                failed.clear();
+                return npc::need_result::satisfied;
+            }
+        } else if( low_danger && who.move_to_and_verify( target_bub, true ) ) {
+            plan.last_result = npc::need_result::progressed;
+            plan.no_progress_turns = 0;
+            return npc::need_result::progressed;
+        }
+    } else if( plan.source_kind == need_source::harvestable ) {
+        if( square_dist( who.pos_bub(), target_bub ) <= 1 ) {
+            ccb::domains::maps::examine( here, who, target_bub );
+            if( who.mind().activity ) {
+                plan.last_result = npc::need_result::progressed;
+                plan.no_progress_turns = 0;
+                return npc::need_result::progressed;
+            }
+        } else if( low_danger && who.move_to_and_verify( target_bub, true ) ) {
+            plan.last_result = npc::need_result::progressed;
+            plan.no_progress_turns = 0;
+            return npc::need_result::progressed;
+        }
+    }
+    return std::nullopt;
+}
+
 npc::need_result npc::execute_drink_water()
 {
     const bool low_danger = ai_cache.danger <= NPC_DANGER_VERY_LOW;
     const consume_filter cf = consume_filter::drink_only;
-
     need_plan &plan = ai_cache.water_plan;
     std::set<tripoint_abs_ms> &failed = ai_cache.water_failed_targets;
     map &here = get_map();
 
-    // 1. Try camp water, inventory drinks, adjacent ground drinks,
-    //    then adjacent water terrain sources.
-    if( consume_food_from_camp( cf ) ) {
+    if( consume_food_from_camp( cf ) || consume_food( cf ) ) {
         plan.clear();
         failed.clear();
         return need_result::satisfied;
     }
-    if( consume_food( cf ) ) {
-        plan.clear();
-        failed.clear();
-        return need_result::satisfied;
-    }
-    {
-        map &water_map = get_map();
-        for( scored_item &c : find_nearby_food( cf ) ) {
-            if( square_dist( pos_bub(), c.loc.pos_bub( water_map ) ) <= 1 ) {
-                if( consume_food_at( c.loc ) ) {
-                    plan.clear();
-                    failed.clear();
-                    return need_result::satisfied;
-                }
-            }
+    for( scored_item &c : find_nearby_food( cf ) ) {
+        if( square_dist( pos_bub(), c.loc.pos_bub( here ) ) <= 1 && consume_food_at( c.loc ) ) {
+            plan.clear();
+            failed.clear();
+            return need_result::satisfied;
         }
     }
     for( scored_water_source &ws : find_nearby_water_sources() ) {
-        if( square_dist( pos_bub(), ws.pos ) <= 1 ) {
-            if( drink_from_water_source( ws.pos ) ) {
-                plan.clear();
-                failed.clear();
-                return need_result::satisfied;
-            }
+        if( square_dist( pos_bub(), ws.pos ) <= 1 && drink_from_water_source( ws.pos ) ) {
+            plan.clear();
+            failed.clear();
+            return need_result::satisfied;
         }
     }
 
     using need_source = npc_short_term_cache::need_source;
-
     const auto candidates = find_water_candidates();
-
-    // 2. Validate existing target against the candidate scan.
     if( plan.active() ) {
-        bool still_valid = false;
-        for( const need_candidate &c : candidates ) {
-            if( c.target == plan.target && c.source_kind == plan.source_kind ) {
-                still_valid = true;
-                break;
-            }
-        }
+        const bool still_valid = std::any_of( candidates.begin(), candidates.end(),
+        [&plan]( const need_candidate & c ) {
+            return c.target == plan.target && c.source_kind == plan.source_kind;
+        } );
         if( !still_valid ) {
             plan.clear();
         }
     }
-
-    // 3. Acquire target from scored candidates, skipping any that
-    //    previously hit the no-progress timeout.  Camp sources are
-    //    immediate-only (handled in step 1) and must not become sticky
-    //    plan targets.
     if( !plan.active() && !candidates.empty() ) {
         for( const need_candidate &c : candidates ) {
             if( c.source_kind == need_source::camp_food ||
@@ -337,8 +361,6 @@ npc::need_result npc::execute_drink_water()
             }
         }
         if( !plan.active() ) {
-            // All candidates exhausted this generation. Clear the
-            // blacklist so the next attempt retries everything fresh.
             failed.clear();
         }
     }
@@ -348,62 +370,24 @@ npc::need_result npc::execute_drink_water()
         return need_result::impossible;
     }
 
-    // 4. Execute based on source kind.
+    if( const std::optional<need_result> res =
+            execute_drink_plan_step( *this, here, low_danger, cf, plan, failed ) ) {
+        return *res;
+    }
     const tripoint_bub_ms target_bub = here.get_bub( plan.target );
-
-    if( plan.source_kind == need_source::ground_item ) {
-        if( square_dist( pos_bub(), target_bub ) <= 1 ) {
-            for( scored_item &c : find_nearby_food( cf ) ) {
-                if( here.get_abs( c.loc.pos_bub( here ) ) == plan.target &&
-                    consume_food_at( c.loc ) ) {
-                    plan.clear();
-                    failed.clear();
-                    return need_result::satisfied;
-                }
-            }
-        } else if( low_danger && move_to_and_verify( target_bub, true ) ) {
-            plan.last_result = need_result::progressed;
-            plan.no_progress_turns = 0;
-            return need_result::progressed;
-        }
-    } else if( plan.source_kind == need_source::water_terrain ) {
-        if( square_dist( pos_bub(), target_bub ) <= 1 ) {
-            if( drink_from_water_source( target_bub ) ) {
-                plan.clear();
-                failed.clear();
-                return need_result::satisfied;
-            }
-        } else if( low_danger && move_to_and_verify( target_bub, true ) ) {
-            plan.last_result = need_result::progressed;
-            plan.no_progress_turns = 0;
-            return need_result::progressed;
-        }
-    } else if( plan.source_kind == need_source::harvestable ) {
-        if( square_dist( pos_bub(), target_bub ) <= 1 ) {
-            ccb::domains::maps::examine( here,  *this, target_bub );
-            if( mind_.activity ) {
-                plan.last_result = need_result::progressed;
-                plan.no_progress_turns = 0;
-                return need_result::progressed;
-            }
-        } else if( low_danger && move_to_and_verify( target_bub, true ) ) {
-            plan.last_result = need_result::progressed;
-            plan.no_progress_turns = 0;
-            return need_result::progressed;
-        }
-    }
-
-    // 5. No progress this turn.
-    if( !low_danger && square_dist( pos_bub(), target_bub ) > 1 ) {
-        plan.last_result = need_result::deferred;
-        return need_result::deferred;
-    }
-    plan.no_progress_turns++;
-    if( plan.no_progress_turns >= 5 ) {
-        failed.insert( plan.target );
-        plan.clear();
-        plan.last_result = need_result::impossible;
-        return need_result::impossible;
+    switch( ccb::sim::creatures::evaluate_need_no_progress(
+                low_danger, square_dist( pos_bub(), target_bub ), plan.no_progress_turns ) ) {
+        case ccb::sim::creatures::NeedTimeoutOutcome::deferred:
+            plan.last_result = need_result::deferred;
+            return need_result::deferred;
+        case ccb::sim::creatures::NeedTimeoutOutcome::impossible:
+            failed.insert( plan.target );
+            plan.clear();
+            plan.last_result = need_result::impossible;
+            return need_result::impossible;
+        case ccb::sim::creatures::NeedTimeoutOutcome::blocked:
+            plan.last_result = need_result::blocked;
+            return need_result::blocked;
     }
     plan.last_result = need_result::blocked;
     return need_result::blocked;

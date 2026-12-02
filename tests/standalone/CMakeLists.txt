@@ -113,6 +113,13 @@ add_executable(item_finalize_pipeline_test
 target_include_directories(item_finalize_pipeline_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME item_finalize_pipeline COMMAND item_finalize_pipeline_test)
 
+add_executable(ai_planner_test
+    ai_planner_test.cpp
+    "${CCB_ROOT}/src/sim/creatures/ai_planner.cpp"
+    "${CCB_ROOT}/src/protocol/command.cpp")
+target_include_directories(ai_planner_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME ai_planner COMMAND ai_planner_test)
+
 add_executable(sim_world_act_test
     sim_world_act_test.cpp
     "${CCB_ROOT}/src/sim/map/tile_ops.cpp"

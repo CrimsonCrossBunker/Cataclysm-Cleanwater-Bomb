@@ -7,6 +7,106 @@ std::map<npc_template_id, npc_template> &npc_template::get_npc_templates()
     return npc_templates;
 }
 
+static void load_npc_template_chatbin( const JsonObject &jsobj, dialogue_chatbin &chatbin )
+{
+    chatbin.first_topic = jsobj.get_string( "chat" );
+    const auto read_topic = [&]( const char *key, std::string &dst ) {
+        if( jsobj.has_string( key ) ) {
+            dst = jsobj.get_string( key );
+        }
+    };
+    read_topic( "talk_radio", chatbin.talk_radio );
+    read_topic( "talk_leader", chatbin.talk_leader );
+    read_topic( "talk_friend", chatbin.talk_friend );
+    read_topic( "talk_stole_item", chatbin.talk_stole_item );
+    read_topic( "talk_wake_up", chatbin.talk_wake_up );
+    read_topic( "talk_mug", chatbin.talk_mug );
+    read_topic( "talk_stranger_aggressive", chatbin.talk_stranger_aggressive );
+    read_topic( "talk_stranger_scared", chatbin.talk_stranger_scared );
+    read_topic( "talk_stranger_wary", chatbin.talk_stranger_wary );
+    read_topic( "talk_stranger_friendly", chatbin.talk_stranger_friendly );
+    read_topic( "talk_stranger_neutral", chatbin.talk_stranger_neutral );
+    read_topic( "talk_friend_guard", chatbin.talk_friend_guard );
+    read_topic( "talk_mission_inquire", chatbin.talk_mission_inquire );
+    read_topic( "talk_mission_describe_urgent", chatbin.talk_mission_describe_urgent );
+}
+
+static void load_npc_template_snippets( const JsonObject &jsobj,
+                                        dialogue_chatbin_snippets &snippets )
+{
+    jsobj.read( "<acknowledged>", snippets.snip_acknowledged );
+    jsobj.read( "<camp_food_thanks>", snippets.snip_camp_food_thanks );
+    jsobj.read( "<camp_larder_empty>", snippets.snip_camp_larder_empty );
+    jsobj.read( "<camp_water_thanks>", snippets.snip_camp_water_thanks );
+    jsobj.read( "<cant_flee>", snippets.snip_cant_flee );
+    jsobj.read( "<close_distance>", snippets.snip_close_distance );
+    jsobj.read( "<combat_noise_warning>", snippets.snip_combat_noise_warning );
+    jsobj.read( "<danger_close_distance>", snippets.snip_danger_close_distance );
+    jsobj.read( "<done_mugging>", snippets.snip_done_mugging );
+    jsobj.read( "<far_distance>", snippets.snip_far_distance );
+    jsobj.read( "<fire_bad>", snippets.snip_fire_bad );
+    jsobj.read( "<fire_in_the_hole_h>", snippets.snip_fire_in_the_hole_h );
+    jsobj.read( "<fire_in_the_hole>", snippets.snip_fire_in_the_hole );
+    jsobj.read( "<general_danger_h>", snippets.snip_general_danger_h );
+    jsobj.read( "<general_danger>", snippets.snip_general_danger );
+    jsobj.read( "<heal_self>", snippets.snip_heal_self );
+    jsobj.read( "<hungry>", snippets.snip_hungry );
+    jsobj.read( "<im_leaving_you>", snippets.snip_im_leaving_you );
+    jsobj.read( "<its_safe_h>", snippets.snip_its_safe_h );
+    jsobj.read( "<its_safe>", snippets.snip_its_safe );
+    jsobj.read( "<keep_up>", snippets.snip_keep_up );
+    jsobj.read( "<kill_npc_h>", snippets.snip_kill_npc_h );
+    jsobj.read( "<kill_npc>", snippets.snip_kill_npc );
+    jsobj.read( "<kill_player_h>", snippets.snip_kill_player_h );
+    jsobj.read( "<let_me_pass>", snippets.snip_let_me_pass );
+    jsobj.read( "<lets_talk>", snippets.snip_lets_talk );
+    jsobj.read( "<medium_distance>", snippets.snip_medium_distance );
+    jsobj.read( "<monster_warning_h>", snippets.snip_monster_warning_h );
+    jsobj.read( "<monster_warning>", snippets.snip_monster_warning );
+    jsobj.read( "<movement_noise_warning>", snippets.snip_movement_noise_warning );
+    jsobj.read( "<need_batteries>", snippets.snip_need_batteries );
+    jsobj.read( "<need_booze>", snippets.snip_need_booze );
+    jsobj.read( "<need_fuel>", snippets.snip_need_fuel );
+    jsobj.read( "<no_to_thorazine>", snippets.snip_no_to_thorazine );
+    jsobj.read( "<run_away>", snippets.snip_run_away );
+    jsobj.read( "<speech_warning>", snippets.snip_speech_warning );
+    jsobj.read( "<thirsty>", snippets.snip_thirsty );
+    jsobj.read( "<wait>", snippets.snip_wait );
+    jsobj.read( "<warn_sleep>", snippets.snip_warn_sleep );
+    jsobj.read( "<yawn>", snippets.snip_yawn );
+    jsobj.read( "<yes_to_lsd>", snippets.snip_yes_to_lsd );
+    jsobj.read( "snip_pulp_zombie", snippets.snip_pulp_zombie );
+    jsobj.read( "snip_heal_player", snippets.snip_heal_player );
+    jsobj.read( "snip_mug_dontmove", snippets.snip_mug_dontmove );
+    jsobj.read( "snip_wound_infected", snippets.snip_wound_infected );
+    jsobj.read( "snip_wound_bite", snippets.snip_wound_bite );
+    jsobj.read( "snip_radiation_sickness", snippets.snip_radiation_sickness );
+    jsobj.read( "snip_bleeding", snippets.snip_bleeding );
+    jsobj.read( "snip_bleeding_badly", snippets.snip_bleeding_badly );
+    jsobj.read( "snip_lost_blood", snippets.snip_lost_blood );
+    jsobj.read( "snip_bye", snippets.snip_bye );
+    jsobj.read( "snip_consume_cant_accept", snippets.snip_consume_cant_accept );
+    jsobj.read( "snip_consume_cant_consume", snippets.snip_consume_cant_consume );
+    jsobj.read( "snip_consume_rotten", snippets.snip_consume_rotten );
+    jsobj.read( "snip_consume_eat", snippets.snip_consume_eat );
+    jsobj.read( "snip_consume_need_item", snippets.snip_consume_need_item );
+    jsobj.read( "snip_consume_med", snippets.snip_consume_med );
+    jsobj.read( "snip_consume_nocharge", snippets.snip_consume_nocharge );
+    jsobj.read( "snip_consume_use_med", snippets.snip_consume_use_med );
+    jsobj.read( "snip_give_nope", snippets.snip_give_nope );
+    jsobj.read( "snip_give_to_hallucination", snippets.snip_give_to_hallucination );
+    jsobj.read( "snip_give_cancel", snippets.snip_give_cancel );
+    jsobj.read( "snip_give_dangerous", snippets.snip_give_dangerous );
+    jsobj.read( "snip_give_wield", snippets.snip_give_wield );
+    jsobj.read( "snip_give_weapon_weak", snippets.snip_give_weapon_weak );
+    jsobj.read( "snip_give_carry", snippets.snip_give_carry );
+    jsobj.read( "snip_give_carry_cant", snippets.snip_give_carry_cant );
+    jsobj.read( "snip_give_carry_cant_few_space", snippets.snip_give_carry_cant_few_space );
+    jsobj.read( "snip_give_carry_cant_no_space", snippets.snip_give_carry_cant_no_space );
+    jsobj.read( "snip_give_carry_too_heavy", snippets.snip_give_carry_too_heavy );
+    jsobj.read( "snip_wear", snippets.snip_wear );
+}
+
 void npc_template::load( const JsonObject &jsobj, std::string_view src )
 {
     npc_template tem;
@@ -16,11 +116,7 @@ void npc_template::load( const JsonObject &jsobj, std::string_view src )
     jsobj.read( "name_unique", tem.name_unique );
     jsobj.read( "name_suffix", tem.name_suffix );
     if( jsobj.has_string( "gender" ) ) {
-        if( jsobj.get_string( "gender" ) == "male" ) {
-            tem.gender_override = gender::male;
-        } else {
-            tem.gender_override = gender::female;
-        }
+        tem.gender_override = jsobj.get_string( "gender" ) == "male" ? gender::male : gender::female;
     }
     if( jsobj.has_string( "faction" ) ) {
         guy.set_fac_id( jsobj.get_string( "faction" ) );
@@ -31,17 +127,9 @@ void npc_template::load( const JsonObject &jsobj, std::string_view src )
     if( jsobj.has_string( "temp_suffix" ) ) {
         jsobj.read( "temp_suffix", tem.temp_suffix );
     }
-    std::set allowed_attitudes = {
-        NPCATT_NULL,
-        NPCATT_TALK,
-        NPCATT_FOLLOW,
-        NPCATT_LEAD,
-        NPCATT_WAIT,
-        NPCATT_MUG,
-        NPCATT_WAIT_FOR_LEAVE,
-        NPCATT_KILL,
-        NPCATT_FLEE,
-        NPCATT_HEAL
+    static const std::set<npc_attitude> allowed_attitudes = {
+        NPCATT_NULL, NPCATT_TALK, NPCATT_FOLLOW, NPCATT_LEAD, NPCATT_WAIT,
+        NPCATT_MUG, NPCATT_WAIT_FOR_LEAVE, NPCATT_KILL, NPCATT_FLEE, NPCATT_HEAL
     };
     const npc_attitude to_set = static_cast<npc_attitude>( jsobj.get_int( "attitude" ) );
     if( allowed_attitudes.count( to_set ) > 0 ) {
@@ -55,7 +143,6 @@ void npc_template::load( const JsonObject &jsobj, std::string_view src )
     if( jsobj.has_string( "mission" ) ) {
         guy.mission = io::string_to_enum<npc_mission>( jsobj.get_string( "mission" ) );
     }
-    guy.chatbin.first_topic = jsobj.get_string( "chat" );
     if( jsobj.has_string( "mission_offered" ) ) {
         guy.miss_ids.emplace_back( jsobj.get_string( "mission_offered" ) );
     } else if( jsobj.has_array( "mission_offered" ) ) {
@@ -63,119 +150,8 @@ void npc_template::load( const JsonObject &jsobj, std::string_view src )
             guy.miss_ids.emplace_back( line );
         }
     }
-    if( jsobj.has_string( "talk_radio" ) ) {
-        guy.chatbin.talk_radio = jsobj.get_string( "talk_radio" );
-    }
-    if( jsobj.has_string( "talk_leader" ) ) {
-        guy.chatbin.talk_leader = jsobj.get_string( "talk_leader" );
-    }
-    if( jsobj.has_string( "talk_friend" ) ) {
-        guy.chatbin.talk_friend = jsobj.get_string( "talk_friend" );
-    }
-    if( jsobj.has_string( "talk_stole_item" ) ) {
-        guy.chatbin.talk_stole_item = jsobj.get_string( "talk_stole_item" );
-    }
-    if( jsobj.has_string( "talk_wake_up" ) ) {
-        guy.chatbin.talk_wake_up = jsobj.get_string( "talk_wake_up" );
-    }
-    if( jsobj.has_string( "talk_mug" ) ) {
-        guy.chatbin.talk_mug = jsobj.get_string( "talk_mug" );
-    }
-    if( jsobj.has_string( "talk_stranger_aggressive" ) ) {
-        guy.chatbin.talk_stranger_aggressive = jsobj.get_string( "talk_stranger_aggressive" );
-    }
-    if( jsobj.has_string( "talk_stranger_scared" ) ) {
-        guy.chatbin.talk_stranger_scared = jsobj.get_string( "talk_stranger_scared" );
-    }
-    if( jsobj.has_string( "talk_stranger_wary" ) ) {
-        guy.chatbin.talk_stranger_wary = jsobj.get_string( "talk_stranger_wary" );
-    }
-    if( jsobj.has_string( "talk_stranger_friendly" ) ) {
-        guy.chatbin.talk_stranger_friendly = jsobj.get_string( "talk_stranger_friendly" );
-    }
-    if( jsobj.has_string( "talk_stranger_neutral" ) ) {
-        guy.chatbin.talk_stranger_neutral = jsobj.get_string( "talk_stranger_neutral" );
-    }
-    if( jsobj.has_string( "talk_friend_guard" ) ) {
-        guy.chatbin.talk_friend_guard = jsobj.get_string( "talk_friend_guard" );
-    }
-    if( jsobj.has_string( "talk_mission_inquire" ) ) {
-        guy.chatbin.talk_mission_inquire = jsobj.get_string( "talk_mission_inquire" );
-    }
-    if( jsobj.has_string( "talk_mission_describe_urgent" ) ) {
-        guy.chatbin.talk_mission_describe_urgent = jsobj.get_string( "talk_mission_describe_urgent" );
-    }
-    jsobj.read( "<acknowledged>", tem.snippets.snip_acknowledged );
-    jsobj.read( "<camp_food_thanks>", tem.snippets.snip_camp_food_thanks );
-    jsobj.read( "<camp_larder_empty>", tem.snippets.snip_camp_larder_empty );
-    jsobj.read( "<camp_water_thanks>", tem.snippets.snip_camp_water_thanks );
-    jsobj.read( "<cant_flee>", tem.snippets.snip_cant_flee );
-    jsobj.read( "<close_distance>", tem.snippets.snip_close_distance );
-    jsobj.read( "<combat_noise_warning>", tem.snippets.snip_combat_noise_warning );
-    jsobj.read( "<danger_close_distance>", tem.snippets.snip_danger_close_distance );
-    jsobj.read( "<done_mugging>", tem.snippets.snip_done_mugging );
-    jsobj.read( "<far_distance>", tem.snippets.snip_far_distance );
-    jsobj.read( "<fire_bad>", tem.snippets.snip_fire_bad );
-    jsobj.read( "<fire_in_the_hole_h>", tem.snippets.snip_fire_in_the_hole_h );
-    jsobj.read( "<fire_in_the_hole>", tem.snippets.snip_fire_in_the_hole );
-    jsobj.read( "<general_danger_h>", tem.snippets.snip_general_danger_h );
-    jsobj.read( "<general_danger>", tem.snippets.snip_general_danger );
-    jsobj.read( "<heal_self>", tem.snippets.snip_heal_self );
-    jsobj.read( "<hungry>", tem.snippets.snip_hungry );
-    jsobj.read( "<im_leaving_you>", tem.snippets.snip_im_leaving_you );
-    jsobj.read( "<its_safe_h>", tem.snippets.snip_its_safe_h );
-    jsobj.read( "<its_safe>", tem.snippets.snip_its_safe );
-    jsobj.read( "<keep_up>", tem.snippets.snip_keep_up );
-    jsobj.read( "<kill_npc_h>", tem.snippets.snip_kill_npc_h );
-    jsobj.read( "<kill_npc>", tem.snippets.snip_kill_npc );
-    jsobj.read( "<kill_player_h>", tem.snippets.snip_kill_player_h );
-    jsobj.read( "<let_me_pass>", tem.snippets.snip_let_me_pass );
-    jsobj.read( "<lets_talk>", tem.snippets.snip_lets_talk );
-    jsobj.read( "<medium_distance>", tem.snippets.snip_medium_distance );
-    jsobj.read( "<monster_warning_h>", tem.snippets.snip_monster_warning_h );
-    jsobj.read( "<monster_warning>", tem.snippets.snip_monster_warning );
-    jsobj.read( "<movement_noise_warning>", tem.snippets.snip_movement_noise_warning );
-    jsobj.read( "<need_batteries>", tem.snippets.snip_need_batteries );
-    jsobj.read( "<need_booze>", tem.snippets.snip_need_booze );
-    jsobj.read( "<need_fuel>", tem.snippets.snip_need_fuel );
-    jsobj.read( "<no_to_thorazine>", tem.snippets.snip_no_to_thorazine );
-    jsobj.read( "<run_away>", tem.snippets.snip_run_away );
-    jsobj.read( "<speech_warning>", tem.snippets.snip_speech_warning );
-    jsobj.read( "<thirsty>", tem.snippets.snip_thirsty );
-    jsobj.read( "<wait>", tem.snippets.snip_wait );
-    jsobj.read( "<warn_sleep>", tem.snippets.snip_warn_sleep );
-    jsobj.read( "<yawn>", tem.snippets.snip_yawn );
-    jsobj.read( "<yes_to_lsd>", tem.snippets.snip_yes_to_lsd );
-    jsobj.read( "snip_pulp_zombie", tem.snippets.snip_pulp_zombie );
-    jsobj.read( "snip_heal_player", tem.snippets.snip_heal_player );
-    jsobj.read( "snip_mug_dontmove", tem.snippets.snip_mug_dontmove );
-    jsobj.read( "snip_wound_infected", tem.snippets.snip_wound_infected );
-    jsobj.read( "snip_wound_bite", tem.snippets.snip_wound_bite );
-    jsobj.read( "snip_radiation_sickness", tem.snippets.snip_radiation_sickness );
-    jsobj.read( "snip_bleeding", tem.snippets.snip_bleeding );
-    jsobj.read( "snip_bleeding_badly", tem.snippets.snip_bleeding_badly );
-    jsobj.read( "snip_lost_blood", tem.snippets.snip_lost_blood );
-    jsobj.read( "snip_bye", tem.snippets.snip_bye );
-    jsobj.read( "snip_consume_cant_accept", tem.snippets.snip_consume_cant_accept );
-    jsobj.read( "snip_consume_cant_consume", tem.snippets.snip_consume_cant_consume );
-    jsobj.read( "snip_consume_rotten", tem.snippets.snip_consume_rotten );
-    jsobj.read( "snip_consume_eat", tem.snippets.snip_consume_eat );
-    jsobj.read( "snip_consume_need_item", tem.snippets.snip_consume_need_item );
-    jsobj.read( "snip_consume_med", tem.snippets.snip_consume_med );
-    jsobj.read( "snip_consume_nocharge", tem.snippets.snip_consume_nocharge );
-    jsobj.read( "snip_consume_use_med", tem.snippets.snip_consume_use_med );
-    jsobj.read( "snip_give_nope", tem.snippets.snip_give_nope );
-    jsobj.read( "snip_give_to_hallucination", tem.snippets.snip_give_to_hallucination );
-    jsobj.read( "snip_give_cancel", tem.snippets.snip_give_cancel );
-    jsobj.read( "snip_give_dangerous", tem.snippets.snip_give_dangerous );
-    jsobj.read( "snip_give_wield", tem.snippets.snip_give_wield );
-    jsobj.read( "snip_give_weapon_weak", tem.snippets.snip_give_weapon_weak );
-    jsobj.read( "snip_give_carry", tem.snippets.snip_give_carry );
-    jsobj.read( "snip_give_carry_cant", tem.snippets.snip_give_carry_cant );
-    jsobj.read( "snip_give_carry_cant_few_space", tem.snippets.snip_give_carry_cant_few_space );
-    jsobj.read( "snip_give_carry_cant_no_space", tem.snippets.snip_give_carry_cant_no_space );
-    jsobj.read( "snip_give_carry_too_heavy", tem.snippets.snip_give_carry_too_heavy );
-    jsobj.read( "snip_wear", tem.snippets.snip_wear );
+    load_npc_template_chatbin( jsobj, guy.chatbin );
+    load_npc_template_snippets( jsobj, tem.snippets );
     jsobj.read( "age", tem.age );
     jsobj.read( "height", tem.height );
     jsobj.read( "str", tem.str );

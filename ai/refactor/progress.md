@@ -738,3 +738,14 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - Libclang `function_metrics.py` across all 18 WP5.3 files: `>=300L = 0` (**-7 F1**), `>=150L = 0` (**-21 F2**).
   - `check_arch_boundaries --strict-target`: 0 errors / 0 warnings; `check_ui_blocking`: 0 errors; `check_project_metadata`: PASS.
   - `R1`: `0` (`410ee2dab45..WORKTREE`); `B0`: `5` (`external_ui_lib = 0`).
+
+## WP5.4 AI Perception -> Planning -> Command Execution Separation (`[R5.4]`)
+- **§0.0 Capability advanced**: Capability 3 (Unified Command Pipeline) & Capability 1 (Standalone L1 Engine) — separated NPC and monster AI perception snapshots from pure L1 planning and typed `protocol::WorldCommand` production (`NpcPerceptionSnapshot` -> `plan_npc_early_turn` / `plan_npc_reflex_and_threat` / `should_preempt_npc_need` / `compute_npc_danger_radii` / `evaluate_need_no_progress`; `MonsterPerceptionSnapshot` -> `plan_monster_turn_gate`; typed `make_ai_walk_command` / `make_ai_wait_command` / `make_ai_melee_command` / `make_ai_drop_command` / `make_ai_pickup_command`).
+- **Demonstration**:
+  - New pure L1 module `src/sim/creatures/ai_planner.{h,cpp}` + standalone unit test `tests/standalone/ai_planner_test.cpp` running without full world initialization; `ctest` **27/27 PASS** (including `ai_planner` and `sim_link_probe`).
+  - Wired into `src/npcmove.cpp`, `src/monmove.cpp`, `src/domains/npc/npcmove_actions.cpp`, `src/domains/npc/npcmove_danger_assess.cpp`, `src/domains/npc/npcmove_needs_exec.cpp`, and `src/domains/npc/npcmove_needs_actions.cpp`; decomposed all remaining NPC/monster/creature monoliths across 15 game files (net **-602 lines**, removed redundant T2 `is_character_archetype()` + `is_monster_archetype()` checks in `npcmove_danger_assess.cpp` and `mon_ai.cpp`).
+- **Metrics & Verification (new caliber)**:
+  - Libclang `function_metrics.py` across all 16 WP5.4 files: `functions_ge_300 = 0` (**-5 F1**), `functions_ge_150 = 0` (**-19 F2**), max CC = 51.
+  - Static gates: `check_arch_boundaries --strict-target` 0 errors / 0 warnings, `check_ui_blocking` 0 errors, `check_project_metadata` PASS, `R1 = 0` (`f4d5f52bef6..WORKTREE`), `B0 = 5` (`external_ui_lib = 0`).
+  - Runtime: `smoke_e2e.py --binary ./cataclysm` **18/18 PASS**, `scenario_regression.py --binary ./cataclysm --verify-determinism` **8/8 x 2 PASS**.
+  - Focused Catch2 `'[npc]~[.],[monster]~[.]'`: 22 pre-existing baseline failures (`catch2-baseline.json`); 3 non-baseline batch-only failures root-caused per §4.2 and verified passing in isolation (pre-existing `npc_test.cpp` `-30_C` `forced_temperature` leak into `plant_test.cpp`, pre-existing uninitialized `basecamp::dumping_spot=(0,0,0)` vs shifted submap in `camp_food_auto_test.cpp`, and pre-existing RNG miss flake in `martial_art_test.cpp:638`).
