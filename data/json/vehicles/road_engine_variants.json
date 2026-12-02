@@ -9,7 +9,7 @@
     "copy-from": "car_sedan",
     "type": "vehicle",
     "name": "1.5 L Turbo Sedan",
-    "curb_mass": "1480 kg",
+    "curb_mass": "1339 kg",
     "replace_parts": [
       { "from": "engine_inline4", "to": "engine_i4_15t_road" },
       { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" }
@@ -25,7 +25,7 @@
     "copy-from": "car_sedan",
     "type": "vehicle",
     "name": "2.0 L Turbo Sedan",
-    "curb_mass": "1480 kg",
+    "curb_mass": "1515 kg",
     "replace_parts": [
       { "from": "engine_inline4", "to": "engine_h4_20t_road" },
       { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" }
@@ -41,7 +41,7 @@
     "copy-from": "suv",
     "type": "vehicle",
     "name": "2.4 L Turbo SUV",
-    "curb_mass": "2180 kg",
+    "curb_mass": "1790 kg",
     "replace_parts": [
       { "from": "engine_v6", "to": "engine_h4_24t_road" },
       { "from": "transmission_us_at6", "to": "transmission_jp_cvt_heavy" }
@@ -57,7 +57,7 @@
     "copy-from": "car_sedan",
     "type": "vehicle",
     "name": "2.5 L Sedan",
-    "curb_mass": "1480 kg",
+    "curb_mass": "1554 kg",
     "replace_parts": [
       { "from": "engine_inline4", "to": "engine_i4_25_road" },
       { "from": "transmission_jp_at4", "to": "transmission_jp_at8" }
@@ -73,7 +73,7 @@
     "copy-from": "car_coupe_sports_v6",
     "type": "vehicle",
     "name": "2.5 L V6 Coupe",
-    "curb_mass": "1540 kg",
+    "curb_mass": "1730 kg",
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_25_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_at6" } ]
   },
   {
@@ -86,7 +86,7 @@
     "copy-from": "car_coupe_sports_v12",
     "type": "vehicle",
     "name": "3.0 L Twin-Turbo Sports Coupe",
-    "curb_mass": "1640 kg",
+    "curb_mass": "1579 kg",
     "replace_parts": [
       { "from": "engine_v12", "to": "engine_i6_30tt_road" },
       { "from": "transmission_it_amt6", "to": "transmission_jp_mt6" }
@@ -115,7 +115,7 @@
     "copy-from": "car_coupe_sports_v6",
     "type": "vehicle",
     "name": "3.7 L V6 Sports Coupe",
-    "curb_mass": "1540 kg",
+    "curb_mass": "1496 kg",
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_37_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_mt6" } ]
   },
   {
@@ -171,7 +171,7 @@
     "copy-from": "car_sedan_luxury_v6",
     "type": "vehicle",
     "name": "2.5 L V6 Luxury Sedan",
-    "curb_mass": "1840 kg",
+    "curb_mass": "1555 kg",
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_25_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_at6" } ]
   },
   {
@@ -184,7 +184,7 @@
     "copy-from": "car_hatch",
     "type": "vehicle",
     "name": "1.5 L Turbo Hatchback",
-    "curb_mass": "1340 kg",
+    "curb_mass": "1377 kg",
     "replace_parts": [
       { "from": "engine_inline4", "to": "engine_i4_15t_road" },
       { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" }
@@ -232,7 +232,7 @@
     "copy-from": "car_sports",
     "type": "vehicle",
     "name": "3.7 L V6 Sports Car",
-    "curb_mass": "1380 kg",
+    "curb_mass": "1496 kg",
     "replace_parts": [ { "from": "engine_v12", "to": "engine_v6_37_road" }, { "from": "transmission_it_amt6", "to": "transmission_jp_mt6" } ]
   },
   {
@@ -258,7 +258,7 @@
     "copy-from": "car_shootingbrake_long_v8",
     "type": "vehicle",
     "name": "2.4 L Turbo Long Shooting Brake",
-    "curb_mass": "1860 kg",
+    "curb_mass": "1790 kg",
     "replace_parts": [
       { "from": "engine_v8", "to": "engine_h4_24t_road" },
       { "from": "transmission_us_at6", "to": "transmission_jp_cvt_heavy" }
@@ -380,7 +380,7 @@
     "copy-from": "car_sedan_diesel_v6",
     "type": "vehicle",
     "name": "3.0 L Turbo Diesel I6 Sedan",
-    "curb_mass": "1790 kg",
+    "curb_mass": "1590 kg",
     "replace_parts": [
       { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" },
       { "from": "transmission_us_at6", "to": "transmission_de_at8" }
@@ -422,7 +422,7 @@
     "copy-from": "car_town_diesel",
     "type": "vehicle",
     "name": "3.0 L Turbo Diesel I6 Luxury Sedan",
-    "curb_mass": "1980 kg",
+    "curb_mass": "1640 kg",
     "replace_parts": [
       { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" },
       { "from": "transmission_us_at6", "to": "transmission_de_at8" }
@@ -438,7 +438,7 @@
     "copy-from": "car_coupe",
     "type": "vehicle",
     "name": "2.3 L Turbo I4 Coupe",
-    "curb_mass": "1650 kg",
+    "curb_mass": "1673 kg",
     "replace_parts": [
       { "from": "engine_inline4", "to": "engine_i4_23t_road" },
       { "from": "transmission_jp_at4", "to": "transmission_us_at10" }
@@ -454,7 +454,7 @@
     "copy-from": "car_coupe_muscle",
     "type": "vehicle",
     "name": "6.2 L OHV V8 Muscle Coupe",
-    "curb_mass": "1700 kg",
+    "curb_mass": "1671 kg",
     "replace_parts": [
       { "from": "engine_v8", "to": "engine_v8_62_ohv_road" },
       { "from": "transmission_us_at6", "to": "transmission_us_at8" }
@@ -470,7 +470,7 @@
     "copy-from": "car_coupe_muscle",
     "type": "vehicle",
     "name": "6.2 L Supercharged V8 Muscle Coupe",
-    "curb_mass": "1850 kg",
+    "curb_mass": "1789 kg",
     "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_62sc_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at8" } ]
   },
   {
@@ -483,7 +483,7 @@
     "copy-from": "car_sports",
     "type": "vehicle",
     "name": "3.0 L Turbo I6 Sports Car",
-    "curb_mass": "1530 kg",
+    "curb_mass": "1542 kg",
     "replace_parts": [
       { "from": "engine_v12", "to": "engine_i6_30t_road" },
       { "from": "transmission_it_amt6", "to": "transmission_de_at8" }
@@ -499,7 +499,7 @@
     "copy-from": "car_sports",
     "type": "vehicle",
     "name": "6.2 L OHV V8 Sports Car",
-    "curb_mass": "1550 kg",
+    "curb_mass": "1592 kg",
     "replace_parts": [
       { "from": "engine_v12", "to": "engine_v8_62_ohv_road" },
       { "from": "transmission_it_amt6", "to": "transmission_us_at8" }
@@ -515,7 +515,7 @@
     "copy-from": "car_sports",
     "type": "vehicle",
     "name": "6.2 L Supercharged V8 Sports Car",
-    "curb_mass": "1650 kg",
+    "curb_mass": "1659 kg",
     "replace_parts": [
       { "from": "engine_v12", "to": "engine_v8_62sc_road" },
       { "from": "transmission_it_amt6", "to": "transmission_us_at8" }
@@ -547,7 +547,7 @@
     "copy-from": "suv",
     "type": "vehicle",
     "name": "4.0 L Twin-Turbo V8 SUV",
-    "curb_mass": "2220 kg",
+    "curb_mass": "2145 kg",
     "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_40tt_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
   },
   {
@@ -560,7 +560,7 @@
     "copy-from": "4x4_car_diesel",
     "type": "vehicle",
     "name": "3.0 L Turbo Diesel I6 SUV",
-    "curb_mass": "2350 kg",
+    "curb_mass": "2110 kg",
     "replace_parts": [
       { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" },
       { "from": "transmission_us_at6", "to": "transmission_de_at8" }
@@ -727,7 +727,7 @@
     "copy-from": "car_super_v12",
     "type": "vehicle",
     "name": "6.0 L High-Revving V12 Supercar",
-    "curb_mass": "1520 kg",
+    "curb_mass": "1365 kg",
     "replace_parts": [ { "from": "engine_v12", "to": "engine_v12_60_road" } ]
   }
 ]

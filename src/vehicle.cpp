@@ -6889,17 +6889,15 @@ void vehicle::update_transmission( map &here, bool accelerating )
         }
     }
     for( int p : engines ) {
-        if( power_shift ) {
-            break;
-        }
         const vehicle_part &vp = parts[p];
         if( !is_engine_on( vp ) || !is_engine_type_combustion( vp ) ) {
             continue;
         }
         const double speed = std::abs( vmiph_to_mps( velocity ) );
         const double redline = engine_redline( vp );
-        const double up = redline * ( accelerating && engine_load > 0.65 ? 0.94 : 0.45 );
-        const double down = redline * ( accelerating && engine_load > 0.65 ? 0.5 : 0.22 );
+        // Power-limited gears can produce equal force; still shift before the rev limiter.
+        const double up = redline * ( power_shift ? 0.94 : 0.45 );
+        const double down = redline * ( power_shift ? 0.5 : 0.22 );
         while( selected < static_cast<int>( box.ratios.size() ) &&
                engine_rpm( vp, speed, selected ) > up ) {
             ++selected;

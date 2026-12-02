@@ -6,9 +6,9 @@
     "grid_scale": 8,
     "blueprint": [ "o#o" ],
     "parts": [
-      { "x": 0, "y": 0, "parts": [ "xlframe#vertical_2", "saddle#pedal", "foot_pedals", "horn_bicycle" ] },
-      { "x": 4, "y": 0, "parts": [ "xlframe#vertical", "wheel_mount_light_steerable" ] },
-      { "x": -4, "y": 0, "parts": [ "xlframe#vertical", "wheel_mount_light" ] }
+      { "x": 0, "y": 0, "parts": [ "xlframe_narrow#vertical_2", "saddle#pedal", "foot_pedals", "horn_bicycle" ] },
+      { "x": 4, "y": 0, "parts": [ "xlframe_narrow#vertical", "wheel_mount_light_steerable" ] },
+      { "x": -4, "y": 0, "parts": [ "xlframe_narrow#vertical", "wheel_mount_light" ] }
     ]
   },
   {
@@ -62,7 +62,11 @@
         ]
       },
       { "x": 4, "y": 0, "parts": [ "frame#vertical_2", "wheel_mount_light_steerable", "wheel_motorbike_or" ] },
-      { "x": -4, "y": 0, "parts": [ "xlframe#vertical", "muffler", "wheel_mount_light", "wheel_motorbike_or#rear" ] },
+      {
+        "x": -4,
+        "y": 0,
+        "parts": [ "xlframe_narrow#vertical", "muffler", "wheel_mount_light", "wheel_motorbike_or#rear" ]
+      },
       { "x": 0, "y": 0, "parts": [ "transmission_jp_amt5" ] }
     ]
   },
@@ -281,9 +285,9 @@
       {
         "x": 4,
         "y": 0,
-        "parts": [ "xlframe#vertical", "wheel_mount_light_steerable", "wheel_small#scooter_front", "motorcycle_headlight" ]
+        "parts": [ "xlframe_narrow#vertical", "wheel_mount_light_steerable", "wheel_small#scooter_front", "motorcycle_headlight" ]
       },
-      { "x": -4, "y": 0, "parts": [ "xlframe#vertical", "wheel_mount_light", "wheel_small#scooter_rear" ] }
+      { "x": -4, "y": 0, "parts": [ "xlframe_narrow#vertical", "wheel_mount_light", "wheel_small#scooter_rear" ] }
     ]
   },
   {
@@ -361,13 +365,13 @@
     "curb_mass": "19 kg",
     "blueprint": [ "o##o" ],
     "parts": [
-      { "x": 0, "y": 0, "parts": [ "xlframe#vertical_2", "saddle#motor", "foot_pedals", "horn_bicycle" ] },
-      { "x": 5, "y": 0, "parts": [ "xlframe#vertical", "wheel_mount_light_steerable", "wheel_bicycle" ] },
-      { "x": -5, "y": 0, "parts": [ "xlframe#vertical_2", "saddle#pedal" ] },
+      { "x": 0, "y": 0, "parts": [ "xlframe_narrow#vertical_2", "saddle#motor", "foot_pedals", "horn_bicycle" ] },
+      { "x": 5, "y": 0, "parts": [ "xlframe_narrow#vertical", "wheel_mount_light_steerable", "wheel_bicycle" ] },
+      { "x": -5, "y": 0, "parts": [ "xlframe_narrow#vertical_2", "saddle#pedal" ] },
       {
         "x": -10,
         "y": 0,
-        "parts": [ "xlframe#vertical", "wheel_mount_light", "wheel_bicycle#rear", "basketsm#bike_rear" ]
+        "parts": [ "xlframe_narrow#vertical", "wheel_mount_light", "wheel_bicycle#rear", "basketsm#bike_rear" ]
       }
     ]
   },
@@ -378,7 +382,7 @@
     "grid_scale": 8,
     "curb_mass": "6 kg",
     "blueprint": [ "#" ],
-    "parts": [ { "x": 0, "y": 0, "parts": [ "xlframe#vertical", "saddle#pedal", "foot_pedals", "wheel_tricycle" ] } ]
+    "parts": [ { "x": 0, "y": 0, "parts": [ "xlframe_narrow#vertical", "saddle#pedal", "foot_pedals", "wheel_tricycle" ] } ]
   },
   {
     "id": "unicycle",

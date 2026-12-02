@@ -490,5 +490,51 @@ Manual acceptance should compare engine RPM and speed with both old generic and
 new precisely sized wheels, manual/automatic/CVT gearboxes, and matched engine
 condition/altitude. Check staggered factory wheels, fitment clearing/inheritance,
 workshop installation, rain/loose-ground/ice traction and braking, and new shop
-racks. The exact reported 262 km/h case still requires a gameplay rerun; static
-source/data review is not a measured before/after top-speed result.
+racks. Compare speeds with the same door, hood and luggage-lid state: open panels
+increase drag. Static source/data review is not a measured top-speed result.
+
+## Curb-mass calibration
+
+Vehicle `curb_mass` targets the complete fueled prototype before occupants and
+cargo. Installed components remain a lower bound; ballast fills a positive gap.
+The workshop's mass display includes occupants and cargo. EU mass in running
+order can include a 75 kg driver allowance, unlike the curb/DIN figures below.
+Pound values are converted to the nearest kilogram. References represent the
+recognizable body/engine configurations; generic engine-swap combinations retain
+their class estimates. Existing saved vehicles retain their saved ballast.
+
+| Prototype ID(s) | Reference configuration | Curb mass (kg) | Source |
+| --- | --- | ---: | --- |
+| `car_sedan_i4_15t` | 2022 Civic Si, 6MT | 1339 | [Honda](https://hondanews.com/en-US/honda-automobiles/releases/release-bc2bc74408027960dba69cafec0b7e38-2022-civic-si-specifications-features) |
+| `car_sedan_h4_20t` | 2020 WRX Premium, 6MT | 1515 | [Subaru](https://s3.amazonaws.com/subarumedia.iconicweb.com/mediasite/specs/20_WRX_-Specs-FINAL.pdf) |
+| `suv_h4_24t`, `car_shootingbrake_long_v8_h4_24t` | 2023 Outback Touring XT | 1790 | [Subaru](https://www.subaru.com/content/dam/subaru/downloads/pdf/brochures/2023/outback/MY23_Outback_Brochure.pdf) |
+| `car_sedan_i4_25` | 2021 Camry XSE, FWD | 1554 | [Toyota brochure](https://s3.amazonaws.com/cdn.autoipacket.com/brochures/toyota/2021/toyota_2021_camry.pdf) |
+| `car_coupe_sports_v6_v6_25` | IS 250C | 1730 | [Lexus](https://media.lexus.co.uk/the-new-lexus-is-250c/) |
+| `car_coupe_sports_v12_i6_30tt` | 1993 Supra Turbo, measured test car | 1579 | [Instrumented test](https://www.caranddriver.com/reviews/a15142755/toyota-supra-turbo-instrumented-test/) |
+| `car_coupe_sports_v6_v6_37`, `car_sports_v6_37` | 370Z Coupe, 6MT | 1496 | [Nissan](https://www.nissan-cdn.net/content/dam/Nissan/gb/brochures/Vehicles/Nissan_370Z_Coupe.pdf) |
+| `car_sedan_v8_v8_50` | GS F, US configuration | 1830 | [Lexus](https://media.lexus.co.uk/lexus-announces-addition-f-performance-line-gs-f-saloon/) |
+| `car_sedan_luxury_v6_v6_25` | 2013 IS 250, minimum standard configuration | 1555 | [Lexus](https://media.lexus.co.uk/wp-content/uploads/sites/3/pdf/IS-Gen3-UK-Launch-pack-2013.pdf) |
+| `car_hatch_i4_15t` | 2022 Civic Sport Touring hatchback, 6MT | 1377 | [Honda](https://hondanews.com/en-US/honda-automobiles/releases/release-20c92b0d934f0bc63982bd3eee0149e9-2022-honda-civic-hatchback-press-kit) |
+| `car_sedan_i6_30td` | 330d Sedan, DIN | 1590 | [BMW](https://app.bmw.co.za/dws/VTS/servlet/VtsPdfUI?modelCode=5V92) |
+| `car_sedan_luxury_i6_30td` | 530d Sedan, RWD, DIN | 1640 | [BMW](https://www.press.bmwgroup.com/deutschland/article/attachment/T0267656DE/377422) |
+| `car_coupe_i4_23t` | 2018 Mustang EcoBoost fastback, 10AT | 1673 | [Ford](https://media.ford.com/content/dam/fordmedia/Europe/documents/productReleases/Mustang/2018Ford_Mustang_Tech_Spec_EU.pdf) |
+| `car_coupe_v8_62_ohv` | 2016 Camaro SS, automatic | 1671 | [Chevrolet brochure](https://cdn.dealereprocess.org/cdn/brochures/chevrolet/ca/2016-camaro.pdf) |
+| `car_coupe_v8_62sc` | Camaro ZL1 automatic coupe | 1789 | [Chevrolet brochure](https://d26achobqm5mrl.cloudfront.net/wp-content/uploads/2019/01/17024659/2018-Camaro-Brochure.pdf) |
+| `car_sports_i6_30t` | 2021 GR Supra 3.0 | 1542 | [Toyota](https://engage.toyota.com/static/files/ebrochures/2021_gr_supra_eBrochure.pdf) |
+| `car_sports_v8_62_ohv` | Corvette Stingray Z51 | 1592 | [Chevrolet](https://media.chevrolet.com/content/dam/Media/documents/INTL/chevrolet/2019/vehicles/corvette-stingray/Tech-Data-Chevrolet-Corvette-Stingray.pdf) |
+| `car_sports_v8_62sc` | Corvette Z06, curb rather than running-order mass | 1659 | [Chevrolet](https://media.chevrolet.com/content/dam/Media/documents/INTL/chevrolet/2019/vehicles/corvette-z06/Tech-Data-Chevrolet-Corvette-Z06.pdf) |
+| `suv_v8_40tt` | 2020 Cayenne GTS, DIN | 2145 | [Porsche](https://newsroom.porsche.com/dam/jcr:a526deab-5048-473d-9f6f-719be709a0ec/2020.06.03_PORSCHE_Infografik_Cayenne_GTS_EN_v3.pdf) |
+| `suv_i6_30td` | X5 xDrive30d, DIN | 2110 | [BMW](https://www.press.bmwgroup.com/global/article/attachment/T0281455EN/416380) |
+| `car_super_v12_60` | Enzo, kerb rather than dry mass | 1365 | [Ferrari brochure](https://asset.moto.it/pricelist/auto/1e6b33b4f088ba89c0909cb1bb4107d1/brochure-enzo-1.pdf) |
+
+## Small tubular frames
+
+`xlframe_narrow` uses a 5-by-1 subtile footprint for bicycles and scooters.
+`xlframe_small` and `foldxlframe_small` use 5-by-4 footprints for carts; the
+five-subtile length preserves the original tandem/cart mounting intervals.
+They retain the original frame items, installation requirements and directional
+variants. Artists can supply `vp_xlframe_narrow`, `vp_xlframe_small` and
+`vp_foldxlframe_small` with the usual variant suffixes; `looks_like` falls back to
+the existing extra-light frame art. Structural sprites use their physical size
+at eight subtiles per map tile, including remembered vehicle sprites. New
+prototypes install these frames; existing installed frame IDs are preserved.

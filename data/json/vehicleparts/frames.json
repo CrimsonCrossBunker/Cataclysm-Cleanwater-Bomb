@@ -304,5 +304,32 @@
     "hardness": 42,
     "extend": { "flags": [ "NO_INSTALL_HIDDEN", "CABLE_PORTS" ] },
     "damage_reduction": { "all": 7 }
+  },
+  {
+    "id": "xlframe_narrow",
+    "type": "vehicle_part",
+    "copy-from": "xlframe",
+    "name": { "str": "narrow extra-light frame" },
+    "description": "A narrow pipework frame for bicycles, scooters and other slim vehicles.",
+    "looks_like": "xlframe",
+    "sub_size": [ 5, 1 ]
+  },
+  {
+    "id": "xlframe_small",
+    "type": "vehicle_part",
+    "copy-from": "xlframe",
+    "name": { "str": "small extra-light frame" },
+    "description": "A compact pipework base for shopping carts, hand trucks and other small wheeled equipment.",
+    "looks_like": "xlframe",
+    "sub_size": [ 5, 4 ]
+  },
+  {
+    "id": "foldxlframe_small",
+    "type": "vehicle_part",
+    "copy-from": "foldxlframe",
+    "name": { "str": "small foldable extra-light frame" },
+    "description": "A compact folding pipework base for small wheeled equipment.",
+    "looks_like": "foldxlframe",
+    "sub_size": [ 5, 4 ]
   }
 ]
