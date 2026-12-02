@@ -7191,12 +7191,10 @@ look_around_result game::look_around(
 
             if( !is_moving_zone && !fast_scroll && vec->xy() != point_rel_ms::zero ) {
                 if( sub_pos ) {
-                    const point global_sub( lx * 8 + sub_pos->x + vec->x(),
-                                            ly * 8 + sub_pos->y + vec->y() );
+                    const point global_sub = lp.xy().raw() * 8 + *sub_pos + vec->xy().raw();
                     const tripoint_bub_ms next_lp( divide_round_down( global_sub.x, 8 ),
                                                    divide_round_down( global_sub.y, 8 ), lz );
-                    const point next_sub( global_sub.x - next_lp.x() * 8,
-                                          global_sub.y - next_lp.y() * 8 );
+                    const point next_sub = global_sub - next_lp.xy().raw() * 8;
                     const point_rel_ms tile_delta = next_lp.xy() - lp.xy();
                     lp = next_lp;
                     center.x() += tile_delta.x();

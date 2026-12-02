@@ -23,13 +23,13 @@
 #include "cata_path.h"
 #include "cata_utility.h"
 #include "coordinates.h"
-#include "enums.h"
 #include "flexbuffer_json.h"
 #include "line.h"
 #include "lru_cache.h"
 #include "map.h"
 #include "map_scale_constants.h"
 #include "mapbuffer.h"
+#include "mapdata.h"
 #include "mapgen.h"
 #include "mapgen_functions.h"
 #include "mapgendata.h"
@@ -45,7 +45,6 @@
 #include "regional_settings.h"
 #include "rng.h"
 #include "type_id.h"
-#include "units.h"
 
 static const furn_str_id furn_f_street_light( "f_street_light" );
 
@@ -66,9 +65,15 @@ static const oter_str_id oter_road_ns( "road_ns" );
 static const oter_type_str_id oter_type_atlas_raised_bridge_deck( "atlas_raised_bridge_deck" );
 static const oter_type_str_id oter_type_atlas_road_bridge( "atlas_road_bridge" );
 static const oter_type_str_id oter_type_bridge( "bridge" );
+static const oter_type_str_id oter_type_bridge_road( "bridge_road" );
 static const oter_type_str_id oter_type_bridgehead_ground( "bridgehead_ground" );
 static const oter_type_str_id oter_type_bridgehead_ramp( "bridgehead_ramp" );
 static const oter_type_str_id oter_type_road( "road" );
+
+static const overmap_special_id overmap_special_Gas_Station( "Gas Station" );
+static const overmap_special_id overmap_special_Rest_Area( "Rest_Area" );
+static const overmap_special_id overmap_special_Rural_Gas_Station( "Rural Gas Station" );
+static const overmap_special_id overmap_special_s_lot( "s_lot" );
 
 static const ter_str_id ter_t_atlas_bridge_white( "t_atlas_bridge_white" );
 static const ter_str_id ter_t_atlas_pavement_white( "t_atlas_pavement_white" );
@@ -441,25 +446,25 @@ void visit_road_raster( point begin, point end, point low, point high, const Vis
         visit( begin, begin );
         return;
     }
-    const int sx = ( delta.x > 0 ) - ( delta.x < 0 );
-    const int sy = ( delta.y > 0 ) - ( delta.y < 0 );
+    const point step_sign( ( delta.x > 0 ) - ( delta.x < 0 ),
+                           ( delta.y > 0 ) - ( delta.y < 0 ) );
     const bool east_west = extent.x >= extent.y;
     const int start = east_west ? begin.x : begin.y;
-    const int sign = east_west ? sx : sy;
+    const int sign = east_west ? step_sign.x : step_sign.y;
     const int minimum = east_west ? low.x : low.y;
     const int maximum = east_west ? high.x : high.y;
     const int first = std::max( 0, sign > 0 ? minimum - start : start - maximum );
     const int last = std::min( length, sign > 0 ? maximum - start : start - minimum );
-    const auto at = [begin, extent, length, sx, sy, east_west]( int step ) {
+    const auto at = [begin, extent, length, step_sign, east_west]( int step ) {
         if( extent.x == extent.y ) {
-            return begin + point( sx * step, sy * step );
+            return begin + step_sign * step;
         }
         // Preserve the native t=0 Bresenham phase when skipping distant points.
         const int minor = step == 0 ? 0 : static_cast<int>(
                               ( static_cast<std::int64_t>( std::min( extent.x,
                                       extent.y ) ) * ( step - 1 ) + length - 1 ) / length );
-        return begin + ( east_west ? point( sx * step, sy * minor ) :
-                         point( sx * minor, sy * step ) );
+        return begin + ( east_west ? point( step_sign.x * step, step_sign.y * minor ) :
+                         point( step_sign.x * minor, step_sign.y * step ) );
     };
     for( int step = first; step <= last; ++step ) {
         visit( at( std::max( 0, step - 1 ) ), at( step ) );
@@ -2479,8 +2484,8 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
             const std::uint32_t key = static_cast<std::uint32_t>( center.x ) ^
                                       street_hash( static_cast<std::uint32_t>( center.y ) );
             static const std::array<overmap_special_id, 4> buildings = {
-                overmap_special_id( "Gas Station" ), overmap_special_id( "Rural Gas Station" ),
-                overmap_special_id( "Rest_Area" ), overmap_special_id( "s_lot" )
+                overmap_special_Gas_Station, overmap_special_Rural_Gas_Station,
+                overmap_special_Rest_Area, overmap_special_s_lot
             };
             const overmap_special_id &building = buildings[( street_hash( key ) + side ) % buildings.size()];
             const bool large = building.str() == "Gas Station" || building.str() == "Rest_Area";
@@ -4015,9 +4020,8 @@ static void draw_raised_deck( mapgendata &dat )
 
 static bool draw_wide_bridge( mapgendata &dat )
 {
-    static const oter_type_str_id bridge_road( "bridge_road" );
     const oter_type_str_id type = dat.terrain_type()->get_type_id();
-    const bool bridge = type == oter_type_bridge || type == bridge_road ||
+    const bool bridge = type == oter_type_bridge || type == oter_type_bridge_road ||
                         type == oter_type_atlas_raised_bridge_deck ||
                         type == oter_type_bridgehead_ground || type == oter_type_bridgehead_ramp;
     if( !bridge || dat.zlevel() < 0 || dat.zlevel() > 1 ) {

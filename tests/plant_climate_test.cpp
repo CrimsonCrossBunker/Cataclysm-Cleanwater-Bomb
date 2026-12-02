@@ -512,7 +512,7 @@ TEST_CASE( "closed_windows_and_walls_retain_heat_longer", "[weather]" )
 TEST_CASE( "regional_field_calendar_tracks_pre_cataclysm_sowing", "[farming][weather]" )
 {
     const field_crop spring{ itype_seed_potato_raw, 116, 294, 0 };
-    const field_crop winter{ itype_seed_red_winter_wheat, 275, 200, 0 };
+    const field_crop winter{ itype_seed_red_winter_wheat, 275, 200, -1 };
     const time_duration year = calendar::year_length();
     const time_point new_year = calendar::turn_zero - calendar::turn_zero_offset();
     const time_point may = new_year + year * ( 139.0 / 365 );
