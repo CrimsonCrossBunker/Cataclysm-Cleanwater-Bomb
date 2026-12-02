@@ -326,10 +326,48 @@ void validate_builtin_dialogue_action( const std::string &name )
     }
 }
 
-void install_static_dialogue_actions( sol::state &lua, sol::table &content,
-                                      const std::string &mod_id )
+namespace
 {
-    sol::table actions = lua.create_table();
+
+static_dialogue_action make_give_equipment_dialogue_action( const sol::object &allowance )
+{
+    native_flex_writer json;
+    json.start_object();
+    json.member( "give_equipment" );
+    json.start_object();
+    json.member( "allowance" );
+    if( allowance.is<int>() ) {
+        json.write( allowance.as<int>() );
+    } else if( allowance.get_type() == sol::type::table ) {
+        const sol::table modifiers = allowance.as<sol::table>();
+        const std::size_t count = checked_dense_array_size( modifiers, "give_equipment modifiers",
+                                  std::numeric_limits<std::size_t>::max() );
+        json.start_array();
+        for( std::size_t i = 1; i <= count; ++i ) {
+            const sol::table modifier = modifiers.raw_get<sol::table>( i );
+            json.start_array();
+            json.write( modifier.get<std::string>( "score" ) );
+            json.write( modifier.get<int>( "scale" ) );
+            json.end_array();
+        }
+        json.end_array();
+    } else {
+        throw std::invalid_argument( "dialogue give_equipment allowance must be an integer or modifier array" );
+    }
+    json.end_object();
+    json.end_object();
+    const JsonObject parsed_json = json.finish().get_object();
+    talk_effect_t parsed;
+    parsed.parse_sub_effect( parsed_json, {} );
+    if( parsed.effects.size() != 1 ) {
+        throw std::invalid_argument( "dialogue give_equipment failed to parse" );
+    }
+    return static_dialogue_action{ std::move( parsed.effects.front() ) };
+}
+
+void install_dialogue_variable_and_mission_actions( sol::table &actions,
+        const std::string &mod_id )
+{
     actions.set_function( "handler", [&mod_id]( const std::string & id ) {
         if( id.empty() ) {
             throw std::invalid_argument( "dialogue action handler id must not be empty" );
@@ -384,7 +422,7 @@ void install_static_dialogue_actions( sol::state &lua, sol::table &content,
     actions.set_function( "set_string", []( const sol::table & target, const sol::table & values,
     sol::optional<bool> expand_tags ) {
         const std::size_t count = checked_dense_array_size( values, "dialogue string values",
-            std::numeric_limits<std::size_t>::max() );
+                                  std::numeric_limits<std::size_t>::max() );
         if( count == 0 ) {
             throw std::invalid_argument( "dialogue variable assignment needs at least one value" );
         }
@@ -396,7 +434,7 @@ void install_static_dialogue_actions( sol::state &lua, sol::table &content,
             const sol::table & values,
     sol::optional<bool> expand_tags ) {
         const std::size_t count = checked_dense_array_size( values, "dialogue translation values",
-            std::numeric_limits<std::size_t>::max() );
+                                  std::numeric_limits<std::size_t>::max() );
         if( count == 0 ) {
             throw std::invalid_argument( "dialogue variable assignment needs at least one translation" );
         }
@@ -435,6 +473,10 @@ void install_static_dialogue_actions( sol::state &lua, sol::table &content,
         return static_dialogue_action{ talk_effect_fun_t( dialogue_action::adjust_faction_trust(
                     dbl_or_var( amount ) ) ) };
     } );
+}
+
+void install_dialogue_actor_and_trade_actions( sol::table &actions )
+{
     actions.set_function( "add_effect", []( const std::string & role, const sol::object & id,
     const sol::table & options ) {
         const bool permanent = options.get_or( "permanent", false );
@@ -483,40 +525,17 @@ void install_static_dialogue_actions( sol::state &lua, sol::table &content,
                     read_dialogue_string_value( id ), dbl_or_var( count.value_or( 1 ) ),
                     dbl_or_var( debt.value_or( 0 ) ) ) ) };
     } );
-    actions.set_function( "give_equipment", []( const sol::object & allowance ) {
-        native_flex_writer json;
-        json.start_object();
-        json.member( "give_equipment" );
-        json.start_object();
-        json.member( "allowance" );
-        if( allowance.is<int>() ) {
-            json.write( allowance.as<int>() );
-        } else if( allowance.get_type() == sol::type::table ) {
-            const sol::table modifiers = allowance.as<sol::table>();
-            const std::size_t count = checked_dense_array_size( modifiers, "give_equipment modifiers",
-                std::numeric_limits<std::size_t>::max() );
-            json.start_array();
-            for( std::size_t i = 1; i <= count; ++i ) {
-                const sol::table modifier = modifiers.raw_get<sol::table>( i );
-                json.start_array();
-                json.write( modifier.get<std::string>( "score" ) );
-                json.write( modifier.get<int>( "scale" ) );
-                json.end_array();
-            }
-            json.end_array();
-        } else {
-            throw std::invalid_argument( "dialogue give_equipment allowance must be an integer or modifier array" );
-        }
-        json.end_object();
-        json.end_object();
-        const JsonObject parsed_json = json.finish().get_object();
-        talk_effect_t parsed;
-        parsed.parse_sub_effect( parsed_json, {} );
-        if( parsed.effects.size() != 1 ) {
-            throw std::invalid_argument( "dialogue give_equipment failed to parse" );
-        }
-        return static_dialogue_action{ std::move( parsed.effects.front() ) };
-    } );
+    actions.set_function( "give_equipment", make_give_equipment_dialogue_action );
+}
+
+} // namespace
+
+void install_static_dialogue_actions( sol::state &lua, sol::table &content,
+                                      const std::string &mod_id )
+{
+    sol::table actions = lua.create_table();
+    install_dialogue_variable_and_mission_actions( actions, mod_id );
+    install_dialogue_actor_and_trade_actions( actions );
     content["dialogue_actions"] = actions;
 }
 

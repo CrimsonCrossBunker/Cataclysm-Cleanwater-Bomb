@@ -67,98 +67,85 @@ namespace cata::lua_platform
 
 using namespace runtime_detail;
 
-void content_transaction::rollback()
+void content_transaction::impl::rollback_world_and_creatures()
 {
-    pimpl_->creatures.prepare_rollback(
-        pimpl_->item_content.has_requirement_changes() ||
-        !pimpl_->construction_requirement_undo.empty() );
-    pimpl_->world.rollback();
-    rollback_registry_undo( pimpl_->post_process_generator_undo,
+    creatures.prepare_rollback(
+        item_content.has_requirement_changes() ||
+        !construction_requirement_undo.empty() );
+    world.rollback();
+    rollback_registry_undo( post_process_generator_undo,
     detail::post_process_generator_registry(), []() {
         detail::post_process_generator_registry().finalize();
     } );
-    rollback_registry_undo( pimpl_->terrain_transform_undo,
+    rollback_registry_undo( terrain_transform_undo,
     detail::ter_furn_transform_registry(), []() {
         detail::ter_furn_transform_registry().finalize();
     } );
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::monster );
+    creatures.rollback_phase( creatures_content_rollback_phase::monster );
 
-    pimpl_->item_content.rollback_phase( items_content_rollback_phase::recipes );
+    item_content.rollback_phase( items_content_rollback_phase::recipes );
 
-    rollback_registry_undo( pimpl_->clothing_mod_undo, detail::clothing_mod_registry(), []() {
+    rollback_registry_undo( clothing_mod_undo, detail::clothing_mod_registry(), []() {
         detail::refresh_clothing_mod_registry_cache();
     } );
 
-    pimpl_->item_content.rollback_phase( items_content_rollback_phase::definitions );
+    item_content.rollback_phase( items_content_rollback_phase::definitions );
+    item_content.rollback_phase( items_content_rollback_phase::recipe_groups );
+    creatures.rollback_phase( creatures_content_rollback_phase::wound_fix );
 
-    pimpl_->item_content.rollback_phase( items_content_rollback_phase::recipe_groups );
-
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::wound_fix );
-
-    for( auto it = pimpl_->construction_requirement_undo.rbegin();
-         it != pimpl_->construction_requirement_undo.rend(); ++it ) {
+    for( auto it = construction_requirement_undo.rbegin();
+         it != construction_requirement_undo.rend(); ++it ) {
         requirement_data::registry().erase( it->first );
         if( it->second ) {
             requirement_data::registry()[it->first] = *it->second;
         }
     }
-    pimpl_->construction_requirement_undo.clear();
-    pimpl_->item_content.rollback_phase( items_content_rollback_phase::requirements );
+    construction_requirement_undo.clear();
+    item_content.rollback_phase( items_content_rollback_phase::requirements );
 
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::disease_type );
+    creatures.rollback_phase( creatures_content_rollback_phase::disease_type );
+    creatures.rollback_phase( creatures_content_rollback_phase::morale_type );
+    creatures.rollback_phase( creatures_content_rollback_phase::weakpoint_set );
+    creatures.rollback_phase( creatures_content_rollback_phase::monster_attack );
+    creatures.rollback_phase( creatures_content_rollback_phase::field_type );
+    creatures.rollback_phase( creatures_content_rollback_phase::body_graph );
+    creatures.rollback_phase( creatures_content_rollback_phase::anatomy );
 
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::morale_type );
-
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::weakpoint_set );
-
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::monster_attack );
-
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::field_type );
-
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::body_graph );
-
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::anatomy );
-
-    rollback_registry_undo( pimpl_->attack_vector_undo, detail::attack_vector_registry(), []() {
+    rollback_registry_undo( attack_vector_undo, detail::attack_vector_registry(), []() {
         detail::refresh_attack_vector_registry();
     } );
 
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::body_part );
+    creatures.rollback_phase( creatures_content_rollback_phase::body_part );
+    creatures.rollback_phase( creatures_content_rollback_phase::wound_type );
+    creatures.rollback_phase( creatures_content_rollback_phase::sub_body_part );
+    creatures.rollback_phase( creatures_content_rollback_phase::effect_type );
+    creatures.rollback_phase( creatures_content_rollback_phase::behavior );
 
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::wound_type );
+    rollback_registry_undo( harvest_undo, detail::harvest_list_registry() );
+    rollback_registry_undo( harvest_drop_type_undo, detail::harvest_drop_type_registry() );
+    item_content.rollback_phase( items_content_rollback_phase::item_groups );
+    rollback_registry_undo( speed_description_undo, detail::speed_description_registry() );
+    item_content.rollback_phase( items_content_rollback_phase::metadata );
 
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::sub_body_part );
-
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::effect_type );
-
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::behavior );
-
-    rollback_registry_undo( pimpl_->harvest_undo, detail::harvest_list_registry() );
-
-    rollback_registry_undo( pimpl_->harvest_drop_type_undo, detail::harvest_drop_type_registry() );
-
-    pimpl_->item_content.rollback_phase( items_content_rollback_phase::item_groups );
-
-    rollback_registry_undo( pimpl_->speed_description_undo, detail::speed_description_registry() );
-
-    pimpl_->item_content.rollback_phase( items_content_rollback_phase::metadata );
-
-    rollback_registry_undo( pimpl_->scenario_undo, detail::scenario_registry(), []() {
+    rollback_registry_undo( scenario_undo, detail::scenario_registry(), []() {
         detail::scenario_registry().finalize();
     } );
+}
 
-    for( auto it = pimpl_->vehicle_color_palette_undo.rbegin();
-         it != pimpl_->vehicle_color_palette_undo.rend(); ++it ) {
+void content_transaction::impl::rollback_groups_and_structures()
+{
+    for( auto it = vehicle_color_palette_undo.rbegin();
+         it != vehicle_color_palette_undo.rend(); ++it ) {
         if( it->second ) {
             detail::vehicle_color_palette_registry_set( *it->second );
         } else {
             detail::vehicle_color_palette_registry_erase( it->first );
         }
     }
-    pimpl_->vehicle_color_palette_undo.clear();
+    vehicle_color_palette_undo.clear();
 
-    for( auto it = pimpl_->monster_group_undo.rbegin();
-         it != pimpl_->monster_group_undo.rend(); ++it ) {
+    for( auto it = monster_group_undo.rbegin();
+         it != monster_group_undo.rend(); ++it ) {
         MonsterGroupManager::RemovePlatformMonsterGroupLayer( it->first );
         auto &groups = MonsterGroupManager::Get_all_Groups();
         if( it->second ) {
@@ -167,59 +154,52 @@ void content_transaction::rollback()
             groups.erase( it->first );
         }
     }
-    pimpl_->monster_group_undo.clear();
+    monster_group_undo.clear();
 
-    rollback_registry_undo( pimpl_->overmap_connection_undo,
+    rollback_registry_undo( overmap_connection_undo,
     detail::overmap_connection_registry(), []() {
         detail::overmap_connection_registry().finalize();
     } );
 
-    pimpl_->character.rollback_phase( character_content_rollback_phase::movement_mode );
-    pimpl_->character.rollback_phase( character_content_rollback_phase::magic_type );
+    character.rollback_phase( character_content_rollback_phase::movement_mode );
+    character.rollback_phase( character_content_rollback_phase::magic_type );
+    character.rollback_phase( character_content_rollback_phase::technique );
+    character.rollback_phase( character_content_rollback_phase::martial_art );
 
-    pimpl_->character.rollback_phase( character_content_rollback_phase::technique );
-    pimpl_->character.rollback_phase( character_content_rollback_phase::martial_art );
-
-    rollback_registry_undo( pimpl_->trap_undo, detail::trap_registry(), []() {
+    rollback_registry_undo( trap_undo, detail::trap_registry(), []() {
         detail::trap_registry().finalize();
     } );
-
-    rollback_registry_undo( pimpl_->construction_undo, detail::construction_registry() );
-
-    rollback_registry_undo( pimpl_->furniture_undo, detail::furniture_registry(), []() {
+    rollback_registry_undo( construction_undo, detail::construction_registry() );
+    rollback_registry_undo( furniture_undo, detail::furniture_registry(), []() {
         detail::furniture_registry().finalize();
     } );
-
-    rollback_registry_undo( pimpl_->terrain_undo, detail::terrain_registry() );
-
-    rollback_registry_undo( pimpl_->gate_undo, detail::gate_registry(), []() {
+    rollback_registry_undo( terrain_undo, detail::terrain_registry() );
+    rollback_registry_undo( gate_undo, detail::gate_registry(), []() {
         detail::gate_registry().finalize();
     } );
-
-    rollback_registry_undo( pimpl_->fault_undo, detail::fault_registry(), []() {
+    rollback_registry_undo( fault_undo, detail::fault_registry(), []() {
         detail::fault_registry().finalize();
     } );
-
-    rollback_registry_undo( pimpl_->fault_fix_undo, detail::fault_fix_registry(), []() {
+    rollback_registry_undo( fault_fix_undo, detail::fault_fix_registry(), []() {
         detail::fault_fix_registry().finalize();
     } );
 
-    if( pimpl_->dream_undo != 0 ) {
-        detail::truncate_dreams( pimpl_->dream_undo );
+    if( dream_undo != 0 ) {
+        detail::truncate_dreams( dream_undo );
     }
-    pimpl_->dream_undo = 0;
+    dream_undo = 0;
 
-    for( auto it = pimpl_->achievement_undo.rbegin();
-         it != pimpl_->achievement_undo.rend(); ++it ) {
+    for( auto it = achievement_undo.rbegin();
+         it != achievement_undo.rend(); ++it ) {
         detail::erase_platform_achievement( it->str() );
     }
-    if( !pimpl_->achievement_undo.empty() ) {
+    if( !achievement_undo.empty() ) {
         detail::finalize_platform_achievements();
     }
-    pimpl_->achievement_undo.clear();
+    achievement_undo.clear();
 
-    for( auto it = pimpl_->blacklist_undo.rbegin();
-         it != pimpl_->blacklist_undo.rend(); ++it ) {
+    for( auto it = blacklist_undo.rbegin();
+         it != blacklist_undo.rend(); ++it ) {
         if( it->kind == "trait" ) {
             detail::erase_platform_trait_blacklist( it->entries );
         } else if( it->kind == "profession" ) {
@@ -228,44 +208,45 @@ void content_transaction::rollback()
             detail::erase_platform_savegame_blacklist( *it );
         }
     }
-    pimpl_->blacklist_undo.clear();
+    blacklist_undo.clear();
 
-    if( pimpl_->monster_filter_undo ) {
-        detail::restore_platform_monster_filter( std::move( *pimpl_->monster_filter_undo ) );
-        pimpl_->monster_filter_undo.reset();
+    if( monster_filter_undo ) {
+        detail::restore_platform_monster_filter( std::move( *monster_filter_undo ) );
+        monster_filter_undo.reset();
     }
+    if( item_blacklist_undo ) {
+        detail::truncate_platform_item_blacklist( *item_blacklist_undo );
+    }
+    item_blacklist_undo.reset();
+    if( scenario_blacklist_undo ) {
+        detail::truncate_platform_scenario_blacklist( *scenario_blacklist_undo );
+    }
+    scenario_blacklist_undo.reset();
+}
 
-    if( pimpl_->item_blacklist_undo ) {
-        detail::truncate_platform_item_blacklist( *pimpl_->item_blacklist_undo );
-    }
-    pimpl_->item_blacklist_undo.reset();
-    if( pimpl_->scenario_blacklist_undo ) {
-        detail::truncate_platform_scenario_blacklist( *pimpl_->scenario_blacklist_undo );
-    }
-    pimpl_->scenario_blacklist_undo.reset();
-
-    rollback_registry_undo( pimpl_->map_extra_undo, detail::map_extra_registry(), []() {
+void content_transaction::impl::rollback_filters_migrations_and_events()
+{
+    rollback_registry_undo( map_extra_undo, detail::map_extra_registry(), []() {
         detail::map_extra_registry().finalize();
     } );
-
-    rollback_registry_undo( pimpl_->weather_generator_undo, detail::weather_generator_registry(), []() {
+    rollback_registry_undo( weather_generator_undo, detail::weather_generator_registry(), []() {
         detail::weather_generator_registry().finalize();
     } );
 
-    for( auto it = pimpl_->trait_group_undo.rbegin();
-         it != pimpl_->trait_group_undo.rend(); ++it ) {
+    for( auto it = trait_group_undo.rbegin();
+         it != trait_group_undo.rend(); ++it ) {
         detail::erase_platform_trait_group( *it );
     }
-    pimpl_->trait_group_undo.clear();
+    trait_group_undo.clear();
 
-    if( pimpl_->monster_adjustment_undo != 0 ) {
+    if( monster_adjustment_undo != 0 ) {
         detail::truncate_platform_monster_adjustments(
-            pimpl_->monster_adjustment_undo );
+            monster_adjustment_undo );
     }
-    pimpl_->monster_adjustment_undo = 0;
+    monster_adjustment_undo = 0;
 
-    for( auto it = pimpl_->shopkeeper_undo.rbegin();
-         it != pimpl_->shopkeeper_undo.rend(); ++it ) {
+    for( auto it = shopkeeper_undo.rbegin();
+         it != shopkeeper_undo.rend(); ++it ) {
         if( it->first == "blacklist" ) {
             detail::shopkeeper_blacklist_registry().erase(
                 shopkeeper_blacklist_id( it->second.value_or( "" ) ) );
@@ -277,10 +258,10 @@ void content_transaction::rollback()
                 shopkeeper_cons_rates_id( it->second.value_or( "" ) ) );
         }
     }
-    pimpl_->shopkeeper_undo.clear();
+    shopkeeper_undo.clear();
 
-    for( auto it = pimpl_->migration_undo.rbegin();
-         it != pimpl_->migration_undo.rend(); ++it ) {
+    for( auto it = migration_undo.rbegin();
+         it != migration_undo.rend(); ++it ) {
         if( it->kind == "bionic" ) {
             detail::erase_platform_bionic_migration( *it );
         } else if( it->kind == "effect" ) {
@@ -300,195 +281,187 @@ void content_transaction::rollback()
             detail::erase_platform_savegame_migration( *it );
         }
     }
-    pimpl_->migration_undo.clear();
+    migration_undo.clear();
 
+    presentation.rollback();
 
-    pimpl_->presentation.rollback();
-
-    rollback_registry_undo( pimpl_->relic_procgen_undo, detail::relic_procgen_registry(), []() {
+    rollback_registry_undo( relic_procgen_undo, detail::relic_procgen_registry(), []() {
         detail::relic_procgen_registry().finalize();
     } );
 
-    for( auto it = pimpl_->event_statistic_undo.rbegin();
-         it != pimpl_->event_statistic_undo.rend(); ++it ) {
+    for( auto it = event_statistic_undo.rbegin();
+         it != event_statistic_undo.rend(); ++it ) {
         detail::restore_event_statistic( it->first, it->second );
     }
-    if( !pimpl_->event_statistic_undo.empty() ) {
+    if( !event_statistic_undo.empty() ) {
         detail::finalize_event_statistics();
     }
-    pimpl_->event_statistic_undo.clear();
+    event_statistic_undo.clear();
 
-    for( auto it = pimpl_->event_transformation_undo.rbegin();
-         it != pimpl_->event_transformation_undo.rend(); ++it ) {
+    for( auto it = event_transformation_undo.rbegin();
+         it != event_transformation_undo.rend(); ++it ) {
         detail::restore_event_transformation( it->first, it->second );
     }
-    if( !pimpl_->event_transformation_undo.empty() ) {
+    if( !event_transformation_undo.empty() ) {
         detail::finalize_event_transformations();
     }
-    pimpl_->event_transformation_undo.clear();
+    event_transformation_undo.clear();
 
-    rollback_registry_undo( pimpl_->weather_type_undo, detail::weather_type_registry(), []() {
+    rollback_registry_undo( weather_type_undo, detail::weather_type_registry(), []() {
         detail::weather_type_registry().finalize();
     } );
-
-    rollback_registry_undo( pimpl_->climbing_aid_undo, detail::climbing_aid_registry(), []() {
+    rollback_registry_undo( climbing_aid_undo, detail::climbing_aid_registry(), []() {
         detail::refresh_climbing_aid_registry();
     } );
-
-    rollback_registry_undo( pimpl_->start_location_undo, detail::start_location_registry(), []() {
+    rollback_registry_undo( start_location_undo, detail::start_location_registry(), []() {
         detail::start_location_registry().finalize();
     } );
-
-    rollback_registry_undo( pimpl_->character_modifier_undo,
+    rollback_registry_undo( character_modifier_undo,
     detail::character_modifier_registry(), []() {
         detail::character_modifier_registry().finalize();
     } );
-
-    rollback_registry_undo( pimpl_->addiction_type_undo, detail::addiction_type_registry(), []() {
+    rollback_registry_undo( addiction_type_undo, detail::addiction_type_registry(), []() {
         detail::addiction_type_registry().finalize();
     } );
+}
 
-    pimpl_->item_content.rollback_phase(
+void content_transaction::impl::rollback_vehicles_and_worldgen()
+{
+    item_content.rollback_phase(
         items_content_rollback_phase::ammunition_effects );
 
-    rollback_registry_undo( pimpl_->explosion_light_undo, get_all_explosion_lights(), []() {
+    rollback_registry_undo( explosion_light_undo, get_all_explosion_lights(), []() {
         get_all_explosion_lights().finalize();
     } );
-
-    rollback_registry_undo( pimpl_->fault_group_undo, detail::fault_group_registry(), []() {
+    rollback_registry_undo( fault_group_undo, detail::fault_group_registry(), []() {
         detail::fault_group_registry().finalize();
     } );
 
-    for( auto it = pimpl_->vehicle_spawn_undo.rbegin();
-         it != pimpl_->vehicle_spawn_undo.rend(); ++it ) {
+    for( auto it = vehicle_spawn_undo.rbegin();
+         it != vehicle_spawn_undo.rend(); ++it ) {
         if( it->second ) {
             detail::vehicle_spawn_registry_set( it->first, *it->second );
         } else {
             detail::vehicle_spawn_registry_erase( it->first );
         }
     }
-    pimpl_->vehicle_spawn_undo.clear();
+    vehicle_spawn_undo.clear();
 
-    for( auto it = pimpl_->vehicle_placement_undo.rbegin();
-         it != pimpl_->vehicle_placement_undo.rend(); ++it ) {
+    for( auto it = vehicle_placement_undo.rbegin();
+         it != vehicle_placement_undo.rend(); ++it ) {
         if( it->second ) {
             detail::vehicle_placement_registry_set( it->first, *it->second );
         } else {
             detail::vehicle_placement_registry_erase( it->first );
         }
     }
-    pimpl_->vehicle_placement_undo.clear();
+    vehicle_placement_undo.clear();
 
-    for( auto it = pimpl_->vehicle_group_undo.rbegin();
-         it != pimpl_->vehicle_group_undo.rend(); ++it ) {
+    for( auto it = vehicle_group_undo.rbegin();
+         it != vehicle_group_undo.rend(); ++it ) {
         if( it->second ) {
             detail::vehicle_group_registry_set( it->first, *it->second );
         } else {
             detail::vehicle_group_registry_erase( it->first );
         }
     }
-    pimpl_->vehicle_group_undo.clear();
+    vehicle_group_undo.clear();
 
-    rollback_registry_undo( pimpl_->map_extra_collection_undo,
+    rollback_registry_undo( map_extra_collection_undo,
     detail::map_extra_collection_registry(), []() {
         detail::map_extra_collection_registry().finalize();
     } );
 
-    pimpl_->worldgen.rollback();
+    worldgen.rollback();
+    creatures.rollback_phase( creatures_content_rollback_phase::mutation );
 
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::mutation );
+    character.rollback_phase( character_content_rollback_phase::mission_definition );
+    character.rollback_phase( character_content_rollback_phase::spell );
+    character.rollback_phase( character_content_rollback_phase::bionic );
+    character.rollback_phase( character_content_rollback_phase::enchantment );
+    character.rollback_phase( character_content_rollback_phase::widget );
+    character.rollback_phase( character_content_rollback_phase::profession_group );
+    character.rollback_phase( character_content_rollback_phase::profession );
+    character.rollback_phase( character_content_rollback_phase::profession_item );
 
-    pimpl_->character.rollback_phase( character_content_rollback_phase::mission_definition );
-    pimpl_->character.rollback_phase( character_content_rollback_phase::spell );
-    pimpl_->character.rollback_phase( character_content_rollback_phase::bionic );
-    pimpl_->character.rollback_phase( character_content_rollback_phase::enchantment );
-    pimpl_->character.rollback_phase( character_content_rollback_phase::widget );
-    pimpl_->character.rollback_phase( character_content_rollback_phase::profession_group );
-    pimpl_->character.rollback_phase( character_content_rollback_phase::profession );
-    pimpl_->character.rollback_phase( character_content_rollback_phase::profession_item );
-
-    rollback_registry_undo( pimpl_->overmap_location_undo, detail::overmap_location_registry(), []() {
+    rollback_registry_undo( overmap_location_undo, detail::overmap_location_registry(), []() {
         detail::overmap_location_registry().finalize();
     } );
-
-    rollback_registry_undo( pimpl_->overmap_vision_undo, detail::overmap_vision_registry(), []() {
+    rollback_registry_undo( overmap_vision_undo, detail::overmap_vision_registry(), []() {
         detail::overmap_vision_registry().finalize();
     } );
-
-    rollback_registry_undo( pimpl_->overmap_land_use_code_undo,
+    rollback_registry_undo( overmap_land_use_code_undo,
                             detail::overmap_land_use_code_registry() );
 
-    if( pimpl_->hit_range_undo ) {
-        Creature::dispersion_for_even_chance_of_good_hit = *pimpl_->hit_range_undo;
-        pimpl_->hit_range_undo.reset();
+    if( hit_range_undo ) {
+        Creature::dispersion_for_even_chance_of_good_hit = *hit_range_undo;
+        hit_range_undo.reset();
     }
+    rollback_registry_undo( limb_score_undo, detail::limb_score_registry() );
+    rollback_registry_undo( ascii_art_undo, detail::ascii_art_registry() );
 
-    rollback_registry_undo( pimpl_->limb_score_undo, detail::limb_score_registry() );
-
-    rollback_registry_undo( pimpl_->ascii_art_undo, detail::ascii_art_registry() );
-
-    if( pimpl_->rotatable_symbol_undo ) {
-        detail::rotatable_symbol_registry_restore( *pimpl_->rotatable_symbol_undo );
-        pimpl_->rotatable_symbol_undo.reset();
+    if( rotatable_symbol_undo ) {
+        detail::rotatable_symbol_registry_restore( *rotatable_symbol_undo );
+        rotatable_symbol_undo.reset();
     }
-
-    if( pimpl_->named_color_undo ) {
-        detail::named_color_registry_restore( *pimpl_->named_color_undo );
-        pimpl_->named_color_undo.reset();
+    if( named_color_undo ) {
+        detail::named_color_registry_restore( *named_color_undo );
+        named_color_undo.reset();
     }
+    rollback_registry_undo( mood_face_undo, detail::mood_face_registry() );
+}
 
-    rollback_registry_undo( pimpl_->mood_face_undo, detail::mood_face_registry() );
-
-    for( auto it = pimpl_->vehicle_part_category_undo.rbegin();
-         it != pimpl_->vehicle_part_category_undo.rend(); ++it ) {
+void content_transaction::impl::rollback_catalogs_and_foundations()
+{
+    for( auto it = vehicle_part_category_undo.rbegin();
+         it != vehicle_part_category_undo.rend(); ++it ) {
         if( it->second ) {
             detail::vehicle_part_category_registry_set( *it->second );
         } else {
             detail::vehicle_part_category_registry_erase( it->first );
         }
     }
-    if( !pimpl_->vehicle_part_category_undo.empty() ) {
+    if( !vehicle_part_category_undo.empty() ) {
         detail::vehicle_part_category_registry_finalize();
     }
-    pimpl_->vehicle_part_category_undo.clear();
+    vehicle_part_category_undo.clear();
 
-    rollback_registry_undo( pimpl_->vehicle_part_location_undo,
+    rollback_registry_undo( vehicle_part_location_undo,
                             detail::vehicle_part_location_registry() );
-
-    rollback_registry_undo( pimpl_->construction_group_undo, detail::construction_group_registry() );
-
-    rollback_registry_undo( pimpl_->construction_category_undo,
+    rollback_registry_undo( construction_group_undo, detail::construction_group_registry() );
+    rollback_registry_undo( construction_category_undo,
                             detail::construction_category_registry() );
 
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::mutation_category );
+    creatures.rollback_phase( creatures_content_rollback_phase::mutation_category );
+    creatures.rollback_phase( creatures_content_rollback_phase::connect_group );
+    creatures.rollback_phase( creatures_content_rollback_phase::mutation_type );
+    creatures.rollback_phase( creatures_content_rollback_phase::monster_faction );
+    creatures.rollback_phase( creatures_content_rollback_phase::emission );
+    creatures.rollback_phase( creatures_content_rollback_phase::species );
+    creatures.rollback_phase( creatures_content_rollback_phase::monster_flag );
 
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::connect_group );
+    item_content.rollback_phase( items_content_rollback_phase::catalogs );
+    item_content.rollback_phase( items_content_rollback_phase::materials );
 
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::mutation_type );
-
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::monster_faction );
-
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::emission );
-
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::species );
-
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::monster_flag );
-
-    pimpl_->item_content.rollback_phase( items_content_rollback_phase::catalogs );
-
-    pimpl_->item_content.rollback_phase( items_content_rollback_phase::materials );
-
-    rollback_registry_undo( pimpl_->damage_info_order_undo, detail::damage_info_order_registry(), []() {
+    rollback_registry_undo( damage_info_order_undo, detail::damage_info_order_registry(), []() {
         detail::refresh_damage_info_order_registry();
     } );
+    rollback_registry_undo( bash_damage_profile_undo, detail::bash_damage_profile_registry() );
 
-    rollback_registry_undo( pimpl_->bash_damage_profile_undo, detail::bash_damage_profile_registry() );
+    item_content.rollback_phase( items_content_rollback_phase::foundations );
+    creatures.rollback_phase( creatures_content_rollback_phase::finalize );
+    applied = false;
+    finalization_validated = false;
+    token->lifecycle = runtime_detail::handle_lifecycle::discarded;
+}
 
-    pimpl_->item_content.rollback_phase( items_content_rollback_phase::foundations );
-    pimpl_->creatures.rollback_phase( creatures_content_rollback_phase::finalize );
-    pimpl_->applied = false;
-    pimpl_->finalization_validated = false;
-    pimpl_->token->lifecycle = runtime_detail::handle_lifecycle::discarded;
+void content_transaction::rollback()
+{
+    pimpl_->rollback_world_and_creatures();
+    pimpl_->rollback_groups_and_structures();
+    pimpl_->rollback_filters_migrations_and_events();
+    pimpl_->rollback_vehicles_and_worldgen();
+    pimpl_->rollback_catalogs_and_foundations();
 }
 
 } // namespace cata::lua_platform

@@ -67,18 +67,13 @@ namespace cata::lua_platform
 
 using namespace runtime_detail;
 
-using namespace runtime_detail;
-
-bool content_transaction::impl::validate_world( const runtime &owner_runtime,
-        runtime_detail::transaction_validation_context &ctx,
-        std::string &error ) const
+namespace
 {
-    const auto validate_operation = [&ctx]( const definition_operation operation,
-    const bool exists, const std::string & id, const char *kind ) {
-        validate_definition_operation( operation, exists, id, kind, ctx.check_engine_state );
-    };
 
-
+std::map<std::string, bool> validate_harvest_drop_types(
+    const std::vector<harvest_drop_type_registration> &harvest_drop_types,
+    const transaction_validation_context &ctx )
+{
     std::set<std::string> harvest_drop_type_ids;
     std::map<std::string, bool> harvest_drop_type_item_groups;
     for( const harvest_drop_type_registration &entry : harvest_drop_types ) {
@@ -92,18 +87,31 @@ bool content_transaction::impl::validate_world( const runtime &owner_runtime,
                                                 std::vector<std::string> { "survival" } :
                                                 definition.skills;
         for( const std::string &skill : skills ) {
-            if( skill.empty() || ( ctx.check_engine_state && ctx.staged_items.skills.count( skill ) == 0 &&
-                                   !skill_id( skill ).is_valid() ) ) {
+            if( skill.empty() ||
+                ( ctx.check_engine_state && ctx.staged_items.skills.count( skill ) == 0 &&
+                  !skill_id( skill ).is_valid() ) ) {
                 throw std::runtime_error( "harvest drop type '" + definition.id +
                                           "' references unknown skill '" + skill + "'" );
             }
         }
-        validate_operation( entry.operation,
-                            harvest_drop_type_id( definition.id ).is_valid(),
-                            definition.id, "harvest drop type" );
+        validate_definition_operation( entry.operation,
+                                       harvest_drop_type_id( definition.id ).is_valid(),
+                                       definition.id, "harvest drop type",
+                                       ctx.check_engine_state );
         harvest_drop_type_item_groups[definition.id] = definition.item_group;
     }
+    return harvest_drop_type_item_groups;
+}
 
+void validate_harvest_definitions(
+    const std::vector<harvest_registration> &harvests,
+    const std::map<std::string, bool> &harvest_drop_type_item_groups,
+    const transaction_validation_context &ctx )
+{
+    const auto finite_native_float = []( const double value ) {
+        return std::isfinite( value ) &&
+               std::abs( value ) <= std::numeric_limits<float>::max();
+    };
     std::set<std::string> harvest_ids;
     for( const harvest_registration &entry : harvests ) {
         const harvest_definition_data &definition = *entry.definition;
@@ -128,10 +136,6 @@ bool content_transaction::impl::validate_world( const runtime &owner_runtime,
         }
         std::set<std::string> outputs;
         for( const harvest_entry_definition_data &drop : definition.entries ) {
-            const auto finite_native_float = []( const double value ) {
-                return std::isfinite( value ) &&
-                       std::abs( value ) <= std::numeric_limits<float>::max();
-            };
             if( drop.output.empty() || !outputs.insert( drop.output ).second ||
                 !finite_native_float( drop.base_minimum ) ||
                 !finite_native_float( drop.base_maximum ) ||
@@ -181,8 +185,9 @@ bool content_transaction::impl::validate_world( const runtime &owner_runtime,
                 }
             }
             for( const std::string &flag : drop.flags ) {
-                if( flag.empty() || ( ctx.check_engine_state && ctx.staged_items.json_flags.count( flag ) == 0 &&
-                                      !flag_id( flag ).is_valid() ) ) {
+                if( flag.empty() ||
+                    ( ctx.check_engine_state && ctx.staged_items.json_flags.count( flag ) == 0 &&
+                      !flag_id( flag ).is_valid() ) ) {
                     throw std::runtime_error( "harvest '" + definition.id +
                                               "' references unknown item flag '" + flag + "'" );
                 }
@@ -195,15 +200,16 @@ bool content_transaction::impl::validate_world( const runtime &owner_runtime,
                 }
             }
         }
-        validate_operation( entry.operation, harvest_id( definition.id ).is_valid(),
-                            definition.id, "harvest" );
+        validate_definition_operation( entry.operation, harvest_id( definition.id ).is_valid(),
+                                       definition.id, "harvest", ctx.check_engine_state );
     }
+}
 
-    if( !world.validate( owner_runtime, ctx.check_engine_state, error ) ) {
-        return false;
-    }
-
-
+void validate_terrain_transforms(
+    const std::vector<terrain_transform_registration> &terrain_transforms,
+    const creatures_content_transaction &creatures,
+    const transaction_validation_context &ctx )
+{
     std::set<std::string> terrain_transform_ids;
     for( const terrain_transform_registration &entry : terrain_transforms ) {
         const terrain_transform_definition_data &definition = *entry.definition;
@@ -273,18 +279,27 @@ bool content_transaction::impl::validate_world( const runtime &owner_runtime,
                 if( results.count( id ) == 0 &&
                     std::find( rule.inputs.begin(), rule.inputs.end(), id ) == rule.inputs.end() ) {
                     throw std::runtime_error( "terrain transform '" + definition.id +
-                                              "' has an optional id that is neither an input nor a result: '" + id + "'" );
+                                              "' has an optional id that is neither an input nor a result: '" +
+                                              id + "'" );
                 }
             }
         }
-        validate_operation(
+        validate_definition_operation(
             entry.operation, ter_furn_transform_id( definition.id ).is_valid(),
-            definition.id, "terrain transform" );
+            definition.id, "terrain transform", ctx.check_engine_state );
     }
+}
 
+void validate_post_process_generators(
+    const std::vector<post_process_generator_registration> &post_process_generators,
+    const bool check_engine_state )
+{
+    const auto native_int = []( const std::int64_t value ) {
+        return value >= std::numeric_limits<int>::min() &&
+               value <= std::numeric_limits<int>::max();
+    };
     std::set<std::string> post_process_generator_ids;
-    for( const post_process_generator_registration &entry :
-         post_process_generators ) {
+    for( const post_process_generator_registration &entry : post_process_generators ) {
         const post_process_generator_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "post-process generator" );
         if( !post_process_generator_ids.insert( definition.id ).second ||
@@ -301,10 +316,6 @@ bool content_transaction::impl::validate_world( const runtime &owner_runtime,
                                     stage.kind == "pre_burn" ||
                                     stage.kind == "place_blood" ||
                                     stage.kind == "aftershock_ruin";
-            const auto native_int = []( const std::int64_t value ) {
-                return value >= std::numeric_limits<int>::min() &&
-                       value <= std::numeric_limits<int>::max();
-            };
             if( !known_kind || ( stage.scope != "omt" &&
                                  stage.scope != "overmap_special" ) ||
                 !native_int( stage.attempts ) || !native_int( stage.chance ) ||
@@ -362,11 +373,19 @@ bool content_transaction::impl::validate_world( const runtime &owner_runtime,
                                           "' repeats a special-scoped stage kind" );
             }
         }
-        validate_operation(
+        validate_definition_operation(
             entry.operation, pp_generator_id( definition.id ).is_valid(),
-            definition.id, "post-process generator" );
+            definition.id, "post-process generator", check_engine_state );
     }
+}
 
+bool validate_worldgen_and_mapgens(
+    const worldgen_content_transaction &worldgen,
+    const world_content_transaction &world,
+    const runtime &owner_runtime,
+    const transaction_validation_context &ctx,
+    std::string &error )
+{
     worldgen_validation_index worldgen_index;
     worldgen_index.skill_ids = ctx.staged_items.skills;
     worldgen_index.map_extra_collection_ids = ctx.map_extra_collection_ids;
@@ -375,14 +394,13 @@ bool content_transaction::impl::validate_world( const runtime &owner_runtime,
     worldgen_index.weather_generator_ids = ctx.weather_generator_ids;
     worldgen_index.item_group_ids = ctx.staged_items.item_groups;
     worldgen_index.overmap_connection_ids = ctx.overmap_connection_ids;
-    worldgen_index.defines_overmap_terrain_type = [this]( const std::string_view id ) {
+    worldgen_index.defines_overmap_terrain_type = [&world]( const std::string_view id ) {
         return world.defines_overmap_terrain_type( std::string( id ) );
     };
-    worldgen_index.defines_overmap_special = [this]( const std::string_view id ) {
+    worldgen_index.defines_overmap_special = [&world]( const std::string_view id ) {
         return world.defines_overmap_special( std::string( id ) );
     };
-    if( !worldgen.validate(
-            worldgen_index, ctx.check_engine_state, error ) ) {
+    if( !worldgen.validate( worldgen_index, ctx.check_engine_state, error ) ) {
         return false;
     }
     if( ctx.check_engine_state ) {
@@ -413,6 +431,29 @@ bool content_transaction::impl::validate_world( const runtime &owner_runtime,
                 }
             }
         }
+    }
+    return true;
+}
+
+} // namespace
+
+bool content_transaction::impl::validate_world( const runtime &owner_runtime,
+        runtime_detail::transaction_validation_context &ctx,
+        std::string &error ) const
+{
+    const std::map<std::string, bool> harvest_drop_type_item_groups =
+        validate_harvest_drop_types( harvest_drop_types, ctx );
+    validate_harvest_definitions( harvests, harvest_drop_type_item_groups, ctx );
+
+    if( !world.validate( owner_runtime, ctx.check_engine_state, error ) ) {
+        return false;
+    }
+
+    validate_terrain_transforms( terrain_transforms, creatures, ctx );
+    validate_post_process_generators( post_process_generators, ctx.check_engine_state );
+
+    if( !validate_worldgen_and_mapgens( worldgen, world, owner_runtime, ctx, error ) ) {
+        return false;
     }
 
     error.clear();

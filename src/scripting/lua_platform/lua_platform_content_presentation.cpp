@@ -89,53 +89,13 @@ presentation_content_transaction::presentation_content_transaction( std::string 
 
 presentation_content_transaction::~presentation_content_transaction() = default;
 
-void presentation_content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
-        sol::table &content )
+namespace
 {
-    ccb.new_usertype<score_definition_handle>(
-        "ScoreDefinition", sol::no_constructor,
-        "id", sol::property( &score_definition_handle::id ) );
-    ccb.new_usertype<overlay_order_definition_handle>(
-        "OverlayOrderDefinition", sol::no_constructor,
-        "id", sol::property( &overlay_order_definition_handle::id ),
-        "mutation", &overlay_order_definition_handle::mutation );
-    ccb.new_usertype<zone_type_definition_handle>(
-        "ZoneTypeDefinition", sol::no_constructor,
-        "id", sol::property( &zone_type_definition_handle::id ) );
-    ccb.new_usertype<speech_pool_definition_handle>(
-        "SpeechPoolDefinition", sol::no_constructor,
-        "id", sol::property( &speech_pool_definition_handle::id ),
-        "line", &speech_pool_definition_handle::line );
-    ccb.new_usertype<end_screen_definition_handle>(
-        "EndScreenDefinition", sol::no_constructor,
-        "id", sol::property( &end_screen_definition_handle::id ),
-        "info", &end_screen_definition_handle::info,
-        "condition", &end_screen_definition_handle::condition );
-    ccb.new_usertype<activity_type_definition_handle>(
-        "ActivityTypeDefinition", sol::no_constructor,
-        "id", sol::property( &activity_type_definition_handle::id ),
-        "ignore", &activity_type_definition_handle::ignore,
-        "on_turn", &activity_type_definition_handle::on_turn,
-        "on_finish", &activity_type_definition_handle::on_finish );
-    ccb.new_usertype<help_topic_definition_handle>(
-        "HelpTopicDefinition", sol::no_constructor,
-        "id", sol::property( &help_topic_definition_handle::id ),
-        "paragraph", &help_topic_definition_handle::paragraph );
-    ccb.new_usertype<snippet_category_definition_handle>(
-        "SnippetCategoryDefinition", sol::no_constructor,
-        "id", sol::property( &snippet_category_definition_handle::id ),
-        "text", &snippet_category_definition_handle::text,
-        "entry", &snippet_category_definition_handle::entry );
-    ccb.new_usertype<playlist_definition_handle>(
-        "PlaylistDefinition", sol::no_constructor,
-        "id", sol::property( &playlist_definition_handle::id ),
-        "track", &playlist_definition_handle::track );
-    ccb.new_usertype<sound_effect_definition_handle>(
-        "SoundEffectDefinition", sol::no_constructor,
-        "id", sol::property( &sound_effect_definition_handle::id ),
-        "file", &sound_effect_definition_handle::file );
 
-    impl *const transaction = pimpl_.get();
+template<typename Impl>
+void install_presentation_constructors( Impl *const transaction,
+                                        sol::table &content )
+{
     content.set_function( "Score", [transaction]( const sol::table & options ) {
         if( transaction->token->lifecycle != handle_lifecycle::building ) {
             throw std::runtime_error( "content transaction is no longer building" );
@@ -235,6 +195,12 @@ void presentation_content_transaction::install_lua_api( sol::state &lua, sol::ta
         definition->activity_level = activity_level;
         return activity_type_definition_handle{ std::move( definition ), transaction->token };
     } );
+}
+
+template<typename Impl>
+void install_presentation_audio_and_help_constructors(
+    Impl *const transaction, sol::table &content )
+{
     content.set_function( "HelpTopic", [transaction]( const sol::table & options ) {
         if( transaction->token->lifecycle != handle_lifecycle::building ) {
             throw std::runtime_error( "content transaction is no longer building" );
@@ -307,7 +273,12 @@ void presentation_content_transaction::install_lua_api( sol::state &lua, sol::ta
         }
         return sound_effect_definition_handle{ std::move( definition ), transaction->token };
     } );
+}
 
+template<typename Impl>
+void install_presentation_editors( Impl *const transaction,
+                                   sol::table &content )
+{
     auto edit_catalog = [transaction]( const std::string & id, auto & registrations,
     const char *kind ) {
         if( transaction->token->lifecycle != handle_lifecycle::building ) {
@@ -383,6 +354,60 @@ void presentation_content_transaction::install_lua_api( sol::state &lua, sol::ta
             edit_catalog( id, transaction->playlists, "playlist" ), transaction->token
         };
     } );
+}
+
+} // namespace
+
+void presentation_content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
+        sol::table &content )
+{
+    ccb.new_usertype<score_definition_handle>(
+        "ScoreDefinition", sol::no_constructor,
+        "id", sol::property( &score_definition_handle::id ) );
+    ccb.new_usertype<overlay_order_definition_handle>(
+        "OverlayOrderDefinition", sol::no_constructor,
+        "id", sol::property( &overlay_order_definition_handle::id ),
+        "mutation", &overlay_order_definition_handle::mutation );
+    ccb.new_usertype<zone_type_definition_handle>(
+        "ZoneTypeDefinition", sol::no_constructor,
+        "id", sol::property( &zone_type_definition_handle::id ) );
+    ccb.new_usertype<speech_pool_definition_handle>(
+        "SpeechPoolDefinition", sol::no_constructor,
+        "id", sol::property( &speech_pool_definition_handle::id ),
+        "line", &speech_pool_definition_handle::line );
+    ccb.new_usertype<end_screen_definition_handle>(
+        "EndScreenDefinition", sol::no_constructor,
+        "id", sol::property( &end_screen_definition_handle::id ),
+        "info", &end_screen_definition_handle::info,
+        "condition", &end_screen_definition_handle::condition );
+    ccb.new_usertype<activity_type_definition_handle>(
+        "ActivityTypeDefinition", sol::no_constructor,
+        "id", sol::property( &activity_type_definition_handle::id ),
+        "ignore", &activity_type_definition_handle::ignore,
+        "on_turn", &activity_type_definition_handle::on_turn,
+        "on_finish", &activity_type_definition_handle::on_finish );
+    ccb.new_usertype<help_topic_definition_handle>(
+        "HelpTopicDefinition", sol::no_constructor,
+        "id", sol::property( &help_topic_definition_handle::id ),
+        "paragraph", &help_topic_definition_handle::paragraph );
+    ccb.new_usertype<snippet_category_definition_handle>(
+        "SnippetCategoryDefinition", sol::no_constructor,
+        "id", sol::property( &snippet_category_definition_handle::id ),
+        "text", &snippet_category_definition_handle::text,
+        "entry", &snippet_category_definition_handle::entry );
+    ccb.new_usertype<playlist_definition_handle>(
+        "PlaylistDefinition", sol::no_constructor,
+        "id", sol::property( &playlist_definition_handle::id ),
+        "track", &playlist_definition_handle::track );
+    ccb.new_usertype<sound_effect_definition_handle>(
+        "SoundEffectDefinition", sol::no_constructor,
+        "id", sol::property( &sound_effect_definition_handle::id ),
+        "file", &sound_effect_definition_handle::file );
+
+    impl *const transaction = pimpl_.get();
+    install_presentation_constructors( transaction, content );
+    install_presentation_audio_and_help_constructors( transaction, content );
+    install_presentation_editors( transaction, content );
 
     static_cast<void>( lua );
 }

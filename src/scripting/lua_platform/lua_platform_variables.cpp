@@ -151,33 +151,12 @@ sol::table remove_variable(
                state, sol::make_object( state, std::move( value ) ) );
 }
 
-} // namespace
-
-
-void install_variable_api(
-    sol::table &services,
+void install_actor_variable_reads(
+    sol::table &variables,
     const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<std::size_t()> &current_world_generation,
-    const std::function<void()> &require_read,
-    const std::function<void()> &require_write,
-    const std::function<bool()> &has_active_callback )
+    const std::function<void()> &require_read )
 {
-    sol::state_view lua( services.lua_state() );
-
-    sol::table variables = lua.create_table();
-    variables.set_function(
-        "copy",
-        [current_runtime_generation, current_world_generation,
-         require_read, require_write, has_active_callback](
-            sol::this_state lua_state, const sol::optional<game_handle> &source_owner,
-            const std::string & source_key, const sol::optional<game_handle> &target_owner,
-    const std::string & target_key ) {
-        require_read();
-        require_write();
-        require_active_callback( has_active_callback, "services.variables.copy" );
-        return copy_variable( lua_state, source_owner, source_key, target_owner, target_key,
-                              current_runtime_generation(), current_world_generation() );
-    } );
     variables.set_function(
         "get",
         [current_runtime_generation, current_world_generation,
@@ -223,6 +202,40 @@ void install_variable_api(
                                       current_runtime_generation(), current_world_generation() );
     } );
     variables.set_function(
+        "resolve",
+        [current_runtime_generation, current_world_generation, require_read](
+            sol::this_state lua_state, const sol::optional<sol::table> &context,
+            const sol::optional<game_handle> &actor, const std::string & scope,
+    const std::string & key, const sol::optional<sol::table> &participants ) {
+        require_read();
+        return resolve_variable( lua_state, context, actor, scope, key,
+                                 current_runtime_generation(),
+                                 current_world_generation(), participants );
+    } );
+}
+
+void install_actor_variable_writes(
+    sol::table &variables,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write,
+    const std::function<bool()> &has_active_callback )
+{
+    variables.set_function(
+        "copy",
+        [current_runtime_generation, current_world_generation,
+         require_read, require_write, has_active_callback](
+            sol::this_state lua_state, const sol::optional<game_handle> &source_owner,
+            const std::string & source_key, const sol::optional<game_handle> &target_owner,
+    const std::string & target_key ) {
+        require_read();
+        require_write();
+        require_active_callback( has_active_callback, "services.variables.copy" );
+        return copy_variable( lua_state, source_owner, source_key, target_owner, target_key,
+                              current_runtime_generation(), current_world_generation() );
+    } );
+    variables.set_function(
         "set",
         [current_runtime_generation, current_world_generation,
          require_write, has_active_callback](
@@ -246,7 +259,7 @@ void install_variable_api(
         require_write();
         require_active_callback( has_active_callback, "services.variables.set_string_notifying" );
         const auto resolved = handle.resolve_creature( current_runtime_generation(),
-            current_world_generation() );
+                              current_world_generation() );
         if( !resolved || !resolved.value->capabilities().is_character_archetype() ) {
             throw std::runtime_error( "services.variables.set_string_notifying requires a live Character" );
         }
@@ -269,6 +282,34 @@ void install_variable_api(
                    current_runtime_generation(),
                    current_world_generation(), mutation_options.include_before );
     } );
+    variables.set_function(
+        "set_resolved",
+        [current_runtime_generation, current_world_generation,
+         require_write, has_active_callback](
+            sol::this_state lua_state, const sol::optional<sol::table> &context,
+            const sol::optional<game_handle> &actor, const std::string & scope,
+            const std::string & key, const sol::object & value,
+            const sol::object & requested_participants,
+    const sol::optional<sol::table> &options ) {
+        require_write();
+        require_active_callback( has_active_callback, "services.variables.set_resolved" );
+        const sol::optional<sol::table> participants = read_optional_table(
+                requested_participants, "services.variables.set_resolved participants" );
+        const variable_mutation_options mutation_options =
+            read_variable_mutation_options( options );
+        return set_resolved_variable(
+                   lua_state, context, actor, scope, key, value,
+                   current_runtime_generation(), current_world_generation(), participants,
+                   mutation_options.include_before );
+    } );
+}
+
+void install_global_and_context_variables(
+    sol::table &variables,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write,
+    const std::function<bool()> &has_active_callback )
+{
     variables.set_function(
         "get_global",
     [require_read]( sol::this_state lua_state, const std::string & key ) {
@@ -338,37 +379,29 @@ void install_variable_api(
             read_variable_mutation_options( options );
         return remove_global_variable( lua_state, key, mutation_options.include_before );
     } );
-    variables.set_function(
-        "resolve",
-        [current_runtime_generation, current_world_generation, require_read](
-            sol::this_state lua_state, const sol::optional<sol::table> &context,
-            const sol::optional<game_handle> &actor, const std::string & scope,
-    const std::string & key, const sol::optional<sol::table> &participants ) {
-        require_read();
-        return resolve_variable( lua_state, context, actor, scope, key,
-                                 current_runtime_generation(),
-                                 current_world_generation(), participants );
-    } );
-    variables.set_function(
-        "set_resolved",
-        [current_runtime_generation, current_world_generation,
-         require_write, has_active_callback](
-            sol::this_state lua_state, const sol::optional<sol::table> &context,
-            const sol::optional<game_handle> &actor, const std::string & scope,
-            const std::string & key, const sol::object & value,
-            const sol::object & requested_participants,
-    const sol::optional<sol::table> &options ) {
-        require_write();
-        require_active_callback( has_active_callback, "services.variables.set_resolved" );
-        const sol::optional<sol::table> participants = read_optional_table(
-                requested_participants, "services.variables.set_resolved participants" );
-        const variable_mutation_options mutation_options =
-            read_variable_mutation_options( options );
-        return set_resolved_variable(
-                   lua_state, context, actor, scope, key, value,
-                   current_runtime_generation(), current_world_generation(), participants,
-                   mutation_options.include_before );
-    } );
+}
+
+} // namespace
+
+
+void install_variable_api(
+    sol::table &services,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write,
+    const std::function<bool()> &has_active_callback )
+{
+    sol::state_view lua( services.lua_state() );
+
+    sol::table variables = lua.create_table();
+    install_actor_variable_reads(
+        variables, current_runtime_generation, current_world_generation, require_read );
+    install_actor_variable_writes(
+        variables, current_runtime_generation, current_world_generation,
+        require_read, require_write, has_active_callback );
+    install_global_and_context_variables(
+        variables, require_read, require_write, has_active_callback );
     services["variables"] = std::move( variables );
 }
 

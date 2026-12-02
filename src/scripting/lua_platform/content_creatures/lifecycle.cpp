@@ -5,6 +5,237 @@
 namespace cata::lua_platform
 {
 
+namespace
+{
+
+bool require_valid_finalized(
+    const bool valid, const std::string &kind,
+    const std::string &id, std::string &error )
+{
+    if( !valid ) {
+        error = "Lua-first " + kind + " '" + id +
+                "' did not survive global finalization";
+        return false;
+    }
+    return true;
+}
+
+template<typename IdType, typename Registration>
+bool check_finalized_ids(
+    const std::vector<Registration> &entries, const char *kind, std::string &error )
+{
+    for( const auto &entry : entries ) {
+        if( !require_valid_finalized( IdType( entry.definition->id ).is_valid(), kind,
+                                      entry.definition->id, error ) ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+template<typename UndoVec, typename SetFn, typename EraseFn>
+void restore_optional_registry_undo(
+    UndoVec &undo, SetFn set_fn, EraseFn erase_fn )
+{
+    for( auto it = undo.rbegin(); it != undo.rend(); ++it ) {
+        if( it->second ) {
+            set_fn( *it->second );
+        } else {
+            erase_fn( it->first );
+        }
+    }
+    undo.clear();
+}
+
+template<typename Impl>
+void rollback_entity_and_anatomy_phase(
+    Impl &self, const creatures_content_rollback_phase phase )
+{
+    using content_detail::restore_factory_undo;
+    switch( phase ) {
+        case creatures_content_rollback_phase::monster: {
+            const bool had_monsters = !self.monster_undo.empty();
+            restore_factory_undo( detail::monster_type_registry(), self.monster_undo );
+            if( had_monsters ) {
+                MonsterGenerator::generator().refresh_hallucination_monsters();
+                MonsterGenerator::generator().refresh_behavior_goals();
+            }
+            break;
+        }
+        case creatures_content_rollback_phase::wound_fix:
+            if( !self.wound_fix_undo.empty() ) {
+                self.wound_fix_registry_dirty = true;
+                self.wound_fix_links_dirty = true;
+            }
+            restore_factory_undo( detail::wound_fix_registry(), self.wound_fix_undo );
+            break;
+        case creatures_content_rollback_phase::disease_type:
+            restore_factory_undo( detail::disease_type_registry(), self.disease_type_undo );
+            break;
+        case creatures_content_rollback_phase::morale_type:
+            restore_factory_undo( detail::morale_type_registry(), self.morale_type_undo );
+            break;
+        case creatures_content_rollback_phase::weakpoint_set:
+            restore_factory_undo( detail::weakpoint_set_registry(), self.weakpoint_set_undo );
+            break;
+        case creatures_content_rollback_phase::monster_attack:
+            restore_optional_registry_undo(
+                self.monster_attack_undo,
+            []( const auto & entry ) {
+                detail::monster_attack_registry_set( entry );
+            },
+            []( const auto & key ) {
+                detail::monster_attack_registry_erase( key );
+            } );
+            break;
+        case creatures_content_rollback_phase::field_type:
+            restore_factory_undo( get_all_field_types(), self.field_type_undo );
+            break;
+        case creatures_content_rollback_phase::body_graph:
+            restore_factory_undo( detail::bodygraph_registry(), self.body_graph_undo );
+            break;
+        case creatures_content_rollback_phase::anatomy:
+            restore_factory_undo( detail::anatomy_registry(), self.anatomy_undo );
+            break;
+        case creatures_content_rollback_phase::body_part: {
+            const bool had_body_parts = !self.body_part_undo.empty();
+            if( had_body_parts ) {
+                self.wound_fix_links_dirty = true;
+            }
+            restore_factory_undo( detail::body_part_registry(), self.body_part_undo );
+            if( had_body_parts ) {
+                detail::refresh_body_part_similarity_cache();
+            }
+            break;
+        }
+        case creatures_content_rollback_phase::wound_type:
+            if( !self.wound_type_undo.empty() ) {
+                self.wound_fix_links_dirty = true;
+            }
+            restore_factory_undo( detail::wound_type_registry(), self.wound_type_undo );
+            break;
+        case creatures_content_rollback_phase::sub_body_part: {
+            const bool had_sub_body_parts = !self.sub_body_part_undo.empty();
+            restore_factory_undo( detail::sub_body_part_registry(), self.sub_body_part_undo );
+            if( had_sub_body_parts ) {
+                detail::refresh_sub_body_part_similarity_cache();
+            }
+            break;
+        }
+        default:
+            break;
+    }
+}
+
+template<typename Impl>
+void rollback_mutation_and_foundation_phase(
+    Impl &self, const creatures_content_rollback_phase phase )
+{
+    using content_detail::restore_factory_undo;
+    switch( phase ) {
+        case creatures_content_rollback_phase::effect_type:
+            restore_optional_registry_undo(
+                self.effect_type_undo,
+            []( const auto & entry ) {
+                detail::effect_type_registry_set( entry );
+            },
+            []( const auto & key ) {
+                detail::effect_type_registry_erase( key );
+            } );
+            break;
+        case creatures_content_rollback_phase::behavior: {
+            const bool had_behaviors = !self.behavior_undo.empty();
+            restore_factory_undo( detail::behavior_registry(), self.behavior_undo );
+            if( had_behaviors ) {
+                behavior::finalize();
+            }
+            break;
+        }
+        case creatures_content_rollback_phase::mutation: {
+            const bool had_mutations = !self.mutation_undo.empty();
+            restore_factory_undo( detail::mutation_registry(), self.mutation_undo );
+            if( had_mutations ) {
+                detail::mutation_registry().finalize();
+                detail::refresh_mutation_registry_cache();
+            }
+            break;
+        }
+        case creatures_content_rollback_phase::mutation_category:
+            restore_optional_registry_undo(
+                self.mutation_category_undo,
+            []( const auto & entry ) {
+                detail::mutation_category_registry_set( entry );
+            },
+            []( const auto & key ) {
+                detail::mutation_category_registry_erase( key );
+            } );
+            break;
+        case creatures_content_rollback_phase::connect_group:
+            restore_optional_registry_undo(
+                self.connect_group_undo,
+            []( const auto & entry ) {
+                detail::connect_group_registry_set( entry );
+            },
+            []( const auto & key ) {
+                detail::connect_group_registry_erase( key );
+            } );
+            break;
+        case creatures_content_rollback_phase::mutation_type:
+            for( auto it = self.mutation_type_undo.rbegin();
+                 it != self.mutation_type_undo.rend(); ++it ) {
+                if( !it->second ) {
+                    detail::mutation_type_registry_erase( it->first );
+                }
+            }
+            self.mutation_type_undo.clear();
+            break;
+        case creatures_content_rollback_phase::monster_faction: {
+            const bool had_factions = !self.monster_faction_undo.empty();
+            restore_factory_undo( detail::monster_faction_registry(), self.monster_faction_undo );
+            if( had_factions ) {
+                monfactions::finalize();
+            }
+            break;
+        }
+        case creatures_content_rollback_phase::emission:
+            restore_optional_registry_undo(
+                self.emission_undo,
+            []( const auto & entry ) {
+                detail::emission_registry_set( entry );
+            },
+            []( const auto & key ) {
+                detail::emission_registry_erase( key );
+            } );
+            break;
+        case creatures_content_rollback_phase::species: {
+            const bool had_species = !self.species_undo.empty();
+            restore_factory_undo( detail::species_registry(), self.species_undo );
+            if( had_species ) {
+                detail::species_registry().finalize();
+            }
+            break;
+        }
+        case creatures_content_rollback_phase::monster_flag:
+            restore_factory_undo( detail::monster_flag_registry(), self.monster_flag_undo );
+            break;
+        case creatures_content_rollback_phase::finalize:
+            if( self.wound_fix_registry_dirty ) {
+                detail::wound_fix_registry().finalize();
+            }
+            if( self.wound_fix_links_dirty ) {
+                detail::refresh_wound_fix_links();
+                detail::refresh_body_part_wound_cache();
+            }
+            self.wound_fix_registry_dirty = false;
+            self.wound_fix_links_dirty = false;
+            break;
+        default:
+            break;
+    }
+}
+
+} // namespace
+
 bool creatures_content_transaction::validate_finalized( std::string &error ) const
 {
     if( !pimpl_->applied ) {
@@ -16,133 +247,52 @@ bool creatures_content_transaction::validate_finalized( std::string &error ) con
                 "' was already validated";
         return false;
     }
-    const auto require_valid = [&error]( const bool valid, const std::string & kind,
-    const std::string & id ) {
-        if( !valid ) {
-            error = "Lua-first " + kind + " '" + id +
-                    "' did not survive global finalization";
-            return false;
-        }
-        return true;
-    };
-    for( const auto &entry : pimpl_->behaviors ) {
-        if( !require_valid( string_id<behavior::node_t>( entry.definition->id ).is_valid(),
-                            "behavior", entry.definition->id ) ) {
-            return false;
-        }
+    if( !check_finalized_ids<string_id<behavior::node_t>>( pimpl_->behaviors, "behavior", error ) ) {
+        return false;
     }
     for( const auto &entry : pimpl_->effect_types ) {
-        if( !require_valid( detail::effect_type_registry_find( entry.definition->id ) != nullptr,
-                            "effect type", entry.definition->id ) ) {
+        if( !require_valid_finalized( detail::effect_type_registry_find( entry.definition->id ) != nullptr,
+                                      "effect type", entry.definition->id, error ) ) {
             return false;
         }
         for( const std::string &id : entry.definition->enchantments ) {
-            if( !require_valid( enchantment_id( id ).is_valid(), "effect enchantment", id ) ) {
+            if( !require_valid_finalized( enchantment_id( id ).is_valid(),
+                                          "effect enchantment", id, error ) ) {
                 return false;
             }
         }
     }
     for( const auto &entry : pimpl_->monster_attacks ) {
-        if( !require_valid( detail::monster_attack_registry_find( entry.definition->id ) != nullptr,
-                            "monster attack", entry.definition->id ) ) {
+        if( !require_valid_finalized(
+                detail::monster_attack_registry_find( entry.definition->id ) != nullptr,
+                "monster attack", entry.definition->id, error ) ) {
             return false;
         }
     }
-    for( const auto &entry : pimpl_->weakpoint_sets ) {
-        if( !require_valid( weakpoints_id( entry.definition->id ).is_valid(),
-                            "weakpoint set", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const auto &entry : pimpl_->field_types ) {
-        if( !require_valid( field_type_str_id( entry.definition->id ).is_valid(),
-                            "field type", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const auto &entry : pimpl_->sub_body_parts ) {
-        if( !require_valid( sub_bodypart_str_id( entry.definition->id ).is_valid(),
-                            "sub body part", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const auto &entry : pimpl_->wound_types ) {
-        if( !require_valid( wound_type_id( entry.definition->id ).is_valid(),
-                            "wound", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const auto &entry : pimpl_->body_parts ) {
-        if( !require_valid( bodypart_str_id( entry.definition->id ).is_valid(),
-                            "body part", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const auto &entry : pimpl_->wound_fixes ) {
-        if( !require_valid( wound_fix_id( entry.definition->id ).is_valid(),
-                            "wound fix", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const auto &entry : pimpl_->anatomies ) {
-        if( !require_valid( anatomy_id( entry.definition->id ).is_valid(),
-                            "anatomy", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const auto &entry : pimpl_->body_graphs ) {
-        if( !require_valid( bodygraph_id( entry.definition->id ).is_valid(),
-                            "body graph", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const auto &entry : pimpl_->monsters ) {
-        if( !require_valid( mtype_id( entry.definition->id ).is_valid(),
-                            "monster", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const auto &entry : pimpl_->morale_types ) {
-        if( !require_valid( morale_type( entry.definition->id ).is_valid(),
-                            "morale type", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const auto &entry : pimpl_->disease_types ) {
-        if( !require_valid( diseasetype_id( entry.definition->id ).is_valid(),
-                            "disease type", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const auto &entry : pimpl_->monster_flags ) {
-        if( !require_valid( mon_flag_str_id( entry.definition->id ).is_valid(),
-                            "monster flag", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const auto &entry : pimpl_->species ) {
-        if( !require_valid( species_id( entry.definition->id ).is_valid(),
-                            "species", entry.definition->id ) ) {
-            return false;
-        }
+    if( !check_finalized_ids<weakpoints_id>( pimpl_->weakpoint_sets, "weakpoint set", error ) ||
+        !check_finalized_ids<field_type_str_id>( pimpl_->field_types, "field type", error ) ||
+        !check_finalized_ids<sub_bodypart_str_id>( pimpl_->sub_body_parts, "sub body part", error ) ||
+        !check_finalized_ids<wound_type_id>( pimpl_->wound_types, "wound", error ) ||
+        !check_finalized_ids<bodypart_str_id>( pimpl_->body_parts, "body part", error ) ||
+        !check_finalized_ids<wound_fix_id>( pimpl_->wound_fixes, "wound fix", error ) ||
+        !check_finalized_ids<anatomy_id>( pimpl_->anatomies, "anatomy", error ) ||
+        !check_finalized_ids<bodygraph_id>( pimpl_->body_graphs, "body graph", error ) ||
+        !check_finalized_ids<mtype_id>( pimpl_->monsters, "monster", error ) ||
+        !check_finalized_ids<morale_type>( pimpl_->morale_types, "morale type", error ) ||
+        !check_finalized_ids<diseasetype_id>( pimpl_->disease_types, "disease type", error ) ||
+        !check_finalized_ids<mon_flag_str_id>( pimpl_->monster_flags, "monster flag", error ) ||
+        !check_finalized_ids<species_id>( pimpl_->species, "species", error ) ) {
+        return false;
     }
     for( const auto &entry : pimpl_->emissions ) {
-        if( !require_valid( detail::emission_registry_find( entry.definition->id ) != nullptr,
-                            "emission", entry.definition->id ) ) {
+        if( !require_valid_finalized( detail::emission_registry_find( entry.definition->id ) != nullptr,
+                                      "emission", entry.definition->id, error ) ) {
             return false;
         }
     }
-    for( const auto &entry : pimpl_->monster_factions ) {
-        if( !require_valid( mfaction_str_id( entry.definition->id ).is_valid(),
-                            "monster faction", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const auto &entry : pimpl_->mutations ) {
-        if( !require_valid( trait_id( entry.definition->id ).is_valid(),
-                            "mutation", entry.definition->id ) ) {
-            return false;
-        }
+    if( !check_finalized_ids<mfaction_str_id>( pimpl_->monster_factions, "monster faction", error ) ||
+        !check_finalized_ids<trait_id>( pimpl_->mutations, "mutation", error ) ) {
+        return false;
     }
     pimpl_->finalization_validated = true;
     error.clear();
@@ -159,178 +309,33 @@ void creatures_content_transaction::prepare_rollback(
 
 void creatures_content_transaction::rollback_phase( const creatures_content_rollback_phase phase )
 {
-    using content_detail::restore_factory_undo;
-
     switch( phase ) {
-        case creatures_content_rollback_phase::monster: {
-            const bool had_monsters = !pimpl_->monster_undo.empty();
-            restore_factory_undo( detail::monster_type_registry(), pimpl_->monster_undo );
-            if( had_monsters ) {
-                MonsterGenerator::generator().refresh_hallucination_monsters();
-                MonsterGenerator::generator().refresh_behavior_goals();
-            }
-            break;
-        }
+        case creatures_content_rollback_phase::monster:
         case creatures_content_rollback_phase::wound_fix:
-            if( !pimpl_->wound_fix_undo.empty() ) {
-                pimpl_->wound_fix_registry_dirty = true;
-                pimpl_->wound_fix_links_dirty = true;
-            }
-            restore_factory_undo( detail::wound_fix_registry(), pimpl_->wound_fix_undo );
-            break;
         case creatures_content_rollback_phase::disease_type:
-            restore_factory_undo( detail::disease_type_registry(), pimpl_->disease_type_undo );
-            break;
         case creatures_content_rollback_phase::morale_type:
-            restore_factory_undo( detail::morale_type_registry(), pimpl_->morale_type_undo );
-            break;
         case creatures_content_rollback_phase::weakpoint_set:
-            restore_factory_undo( detail::weakpoint_set_registry(), pimpl_->weakpoint_set_undo );
-            break;
         case creatures_content_rollback_phase::monster_attack:
-            for( auto it = pimpl_->monster_attack_undo.rbegin();
-                 it != pimpl_->monster_attack_undo.rend(); ++it ) {
-                if( it->second ) {
-                    detail::monster_attack_registry_set( *it->second );
-                } else {
-                    detail::monster_attack_registry_erase( it->first );
-                }
-            }
-            pimpl_->monster_attack_undo.clear();
-            break;
         case creatures_content_rollback_phase::field_type:
-            restore_factory_undo( get_all_field_types(), pimpl_->field_type_undo );
-            break;
         case creatures_content_rollback_phase::body_graph:
-            restore_factory_undo( detail::bodygraph_registry(), pimpl_->body_graph_undo );
-            break;
         case creatures_content_rollback_phase::anatomy:
-            restore_factory_undo( detail::anatomy_registry(), pimpl_->anatomy_undo );
-            break;
-        case creatures_content_rollback_phase::body_part: {
-            const bool had_body_parts = !pimpl_->body_part_undo.empty();
-            if( had_body_parts ) {
-                pimpl_->wound_fix_links_dirty = true;
-            }
-            restore_factory_undo( detail::body_part_registry(), pimpl_->body_part_undo );
-            if( had_body_parts ) {
-                detail::refresh_body_part_similarity_cache();
-            }
-            break;
-        }
+        case creatures_content_rollback_phase::body_part:
         case creatures_content_rollback_phase::wound_type:
-            if( !pimpl_->wound_type_undo.empty() ) {
-                pimpl_->wound_fix_links_dirty = true;
-            }
-            restore_factory_undo( detail::wound_type_registry(), pimpl_->wound_type_undo );
+        case creatures_content_rollback_phase::sub_body_part:
+            rollback_entity_and_anatomy_phase( *pimpl_, phase );
             break;
-        case creatures_content_rollback_phase::sub_body_part: {
-            const bool had_sub_body_parts = !pimpl_->sub_body_part_undo.empty();
-            restore_factory_undo( detail::sub_body_part_registry(), pimpl_->sub_body_part_undo );
-            if( had_sub_body_parts ) {
-                detail::refresh_sub_body_part_similarity_cache();
-            }
-            break;
-        }
         case creatures_content_rollback_phase::effect_type:
-            for( auto it = pimpl_->effect_type_undo.rbegin();
-                 it != pimpl_->effect_type_undo.rend(); ++it ) {
-                if( it->second ) {
-                    detail::effect_type_registry_set( *it->second );
-                } else {
-                    detail::effect_type_registry_erase( it->first );
-                }
-            }
-            pimpl_->effect_type_undo.clear();
-            break;
-        case creatures_content_rollback_phase::behavior: {
-            const bool had_behaviors = !pimpl_->behavior_undo.empty();
-            restore_factory_undo( detail::behavior_registry(), pimpl_->behavior_undo );
-            if( had_behaviors ) {
-                behavior::finalize();
-            }
-            break;
-        }
-        case creatures_content_rollback_phase::mutation: {
-            const bool had_mutations = !pimpl_->mutation_undo.empty();
-            restore_factory_undo( detail::mutation_registry(), pimpl_->mutation_undo );
-            if( had_mutations ) {
-                detail::mutation_registry().finalize();
-                detail::refresh_mutation_registry_cache();
-            }
-            break;
-        }
+        case creatures_content_rollback_phase::behavior:
+        case creatures_content_rollback_phase::mutation:
         case creatures_content_rollback_phase::mutation_category:
-            for( auto it = pimpl_->mutation_category_undo.rbegin();
-                 it != pimpl_->mutation_category_undo.rend(); ++it ) {
-                if( it->second ) {
-                    detail::mutation_category_registry_set( *it->second );
-                } else {
-                    detail::mutation_category_registry_erase( it->first );
-                }
-            }
-            pimpl_->mutation_category_undo.clear();
-            break;
         case creatures_content_rollback_phase::connect_group:
-            for( auto it = pimpl_->connect_group_undo.rbegin();
-                 it != pimpl_->connect_group_undo.rend(); ++it ) {
-                if( it->second ) {
-                    detail::connect_group_registry_set( *it->second );
-                } else {
-                    detail::connect_group_registry_erase( it->first );
-                }
-            }
-            pimpl_->connect_group_undo.clear();
-            break;
         case creatures_content_rollback_phase::mutation_type:
-            for( auto it = pimpl_->mutation_type_undo.rbegin();
-                 it != pimpl_->mutation_type_undo.rend(); ++it ) {
-                if( !it->second ) {
-                    detail::mutation_type_registry_erase( it->first );
-                }
-            }
-            pimpl_->mutation_type_undo.clear();
-            break;
-        case creatures_content_rollback_phase::monster_faction: {
-            const bool had_factions = !pimpl_->monster_faction_undo.empty();
-            restore_factory_undo( detail::monster_faction_registry(), pimpl_->monster_faction_undo );
-            if( had_factions ) {
-                monfactions::finalize();
-            }
-            break;
-        }
+        case creatures_content_rollback_phase::monster_faction:
         case creatures_content_rollback_phase::emission:
-            for( auto it = pimpl_->emission_undo.rbegin();
-                 it != pimpl_->emission_undo.rend(); ++it ) {
-                if( it->second ) {
-                    detail::emission_registry_set( *it->second );
-                } else {
-                    detail::emission_registry_erase( it->first );
-                }
-            }
-            pimpl_->emission_undo.clear();
-            break;
-        case creatures_content_rollback_phase::species: {
-            const bool had_species = !pimpl_->species_undo.empty();
-            restore_factory_undo( detail::species_registry(), pimpl_->species_undo );
-            if( had_species ) {
-                detail::species_registry().finalize();
-            }
-            break;
-        }
+        case creatures_content_rollback_phase::species:
         case creatures_content_rollback_phase::monster_flag:
-            restore_factory_undo( detail::monster_flag_registry(), pimpl_->monster_flag_undo );
-            break;
         case creatures_content_rollback_phase::finalize:
-            if( pimpl_->wound_fix_registry_dirty ) {
-                detail::wound_fix_registry().finalize();
-            }
-            if( pimpl_->wound_fix_links_dirty ) {
-                detail::refresh_wound_fix_links();
-                detail::refresh_body_part_wound_cache();
-            }
-            pimpl_->wound_fix_registry_dirty = false;
-            pimpl_->wound_fix_links_dirty = false;
+            rollback_mutation_and_foundation_phase( *pimpl_, phase );
             break;
     }
 

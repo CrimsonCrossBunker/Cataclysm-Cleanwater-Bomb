@@ -5,30 +5,36 @@
 namespace cata::lua_platform
 {
 
-void items_content_transaction::impl::validate_foundations(
-    const runtime &owner_runtime, const bool check_engine_state,
-    const items_content_validation_context &context, validation_state &state ) const
+namespace
 {
-    const auto *pimpl_ = this;
-    const auto validate_op = [check_engine_state]( const definition_operation operation,
-    const bool exists, const std::string & id, const char *kind ) {
-        validate_operation( check_engine_state, operation, exists, id, kind );
-    };
-    const auto native_int = []( const std::int64_t value ) {
-        return value >= std::numeric_limits<int>::min() &&
-               value <= std::numeric_limits<int>::max();
-    };
-    const auto native_nonnegative_int = []( const std::int64_t value ) {
-        return value >= 0 && value <= std::numeric_limits<int>::max();
-    };
-    const auto finite_native_float = []( const double value ) {
-        return std::isfinite( value ) && std::fabs( value ) <= std::numeric_limits<float>::max();
-    };
-    static_cast<void>( &validate_op );
-    static_cast<void>( &native_int );
-    static_cast<void>( &native_nonnegative_int );
-    static_cast<void>( &finite_native_float );
-    for( const tool_quality_registration &entry : pimpl_->tool_qualities ) {
+
+bool native_int( const std::int64_t value )
+{
+    return value >= std::numeric_limits<int>::min() &&
+           value <= std::numeric_limits<int>::max();
+}
+
+bool native_nonnegative_int( const std::int64_t value )
+{
+    return value >= 0 && value <= std::numeric_limits<int>::max();
+}
+
+bool finite_native_float( const double value )
+{
+    return std::isfinite( value ) && std::fabs( value ) <= std::numeric_limits<float>::max();
+}
+
+template<typename ValidationState>
+void validate_skills_and_vitamins(
+    const std::vector<tool_quality_registration> &tool_qualities,
+    const std::vector<skill_display_registration> &skill_displays,
+    const std::vector<skill_registration> &skills,
+    const std::vector<vitamin_registration> &vitamins,
+    const bool check_engine_state,
+    const items_content_validation_context &context,
+    ValidationState &state )
+{
+    for( const tool_quality_registration &entry : tool_qualities ) {
         const tool_quality_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "tool quality" );
         if( definition.name.empty() || !state.tool_quality_ids.insert( definition.id ).second ) {
@@ -41,22 +47,24 @@ void items_content_transaction::impl::validate_foundations(
                                           "' has an invalid usage" );
             }
         }
-        validate_op( entry.operation, quality_id( definition.id ).is_valid(),
-                     definition.id, "tool quality" );
+        validate_operation( check_engine_state, entry.operation,
+                            quality_id( definition.id ).is_valid(),
+                            definition.id, "tool quality" );
     }
 
-    for( const skill_display_registration &entry : pimpl_->skill_displays ) {
+    for( const skill_display_registration &entry : skill_displays ) {
         const skill_display_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "skill display category" );
         if( definition.label.empty() || !state.skill_display_ids.insert( definition.id ).second ) {
             throw std::runtime_error( "skill display category '" + definition.id +
                                       "' requires a label and one registration per transaction" );
         }
-        validate_op( entry.operation, skill_displayType_id( definition.id ).is_valid(),
-                     definition.id, "skill display category" );
+        validate_operation( check_engine_state, entry.operation,
+                            skill_displayType_id( definition.id ).is_valid(),
+                            definition.id, "skill display category" );
     }
 
-    for( const skill_registration &entry : pimpl_->skills ) {
+    for( const skill_registration &entry : skills ) {
         const skill_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "skill" );
         if( definition.name.empty() || definition.description.empty() ||
@@ -89,11 +97,12 @@ void items_content_transaction::impl::validate_foundations(
                                           "' has an invalid companion practice" );
             }
         }
-        validate_op( entry.operation, skill_id( definition.id ).is_valid(),
-                     definition.id, "skill" );
+        validate_operation( check_engine_state, entry.operation,
+                            skill_id( definition.id ).is_valid(),
+                            definition.id, "skill" );
     }
 
-    for( const vitamin_registration &entry : pimpl_->vitamins ) {
+    for( const vitamin_registration &entry : vitamins ) {
         const vitamin_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "vitamin" );
         if( definition.name.empty() || !state.vitamin_ids.insert( definition.id ).second ) {
@@ -125,10 +134,11 @@ void items_content_transaction::impl::validate_foundations(
             throw std::runtime_error( "vitamin '" + definition.id +
                                       "' references unknown excess effect '" + definition.excess + "'" );
         }
-        validate_op( entry.operation, vitamin_id( definition.id ).is_valid(),
-                     definition.id, "vitamin" );
+        validate_operation( check_engine_state, entry.operation,
+                            vitamin_id( definition.id ).is_valid(),
+                            definition.id, "vitamin" );
     }
-    for( const vitamin_registration &entry : pimpl_->vitamins ) {
+    for( const vitamin_registration &entry : vitamins ) {
         const vitamin_definition_data &definition = *entry.definition;
         for( const auto &[decay_id, rate] : definition.decays_into ) {
             if( decay_id.empty() || !native_int( rate ) ||
@@ -139,8 +149,18 @@ void items_content_transaction::impl::validate_foundations(
             }
         }
     }
+}
 
-    for( const json_flag_registration &entry : pimpl_->json_flags ) {
+template<typename ValidationState>
+void validate_flags_math_and_damage_types(
+    const std::vector<json_flag_registration> &json_flags,
+    const std::vector<math_function_registration> &math_functions,
+    const std::vector<damage_type_registration> &damage_types,
+    const runtime &owner_runtime,
+    const bool check_engine_state,
+    ValidationState &state )
+{
+    for( const json_flag_registration &entry : json_flags ) {
         const json_flag_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "JSON flag" );
         if( !state.json_flag_ids.insert( definition.id ).second ||
@@ -148,10 +168,11 @@ void items_content_transaction::impl::validate_foundations(
             throw std::runtime_error( "JSON flag '" + definition.id +
                                       "' is registered more than once or has an invalid taste modifier" );
         }
-        validate_op( entry.operation, flag_id( definition.id ).is_valid(),
-                     definition.id, "JSON flag" );
+        validate_operation( check_engine_state, entry.operation,
+                            flag_id( definition.id ).is_valid(),
+                            definition.id, "JSON flag" );
     }
-    for( const json_flag_registration &entry : pimpl_->json_flags ) {
+    for( const json_flag_registration &entry : json_flags ) {
         const json_flag_definition_data &definition = *entry.definition;
         if( check_engine_state && !definition.requires_flag.empty() &&
             state.json_flag_ids.count( definition.requires_flag ) == 0 &&
@@ -168,7 +189,7 @@ void items_content_transaction::impl::validate_foundations(
         }
     }
 
-    for( const math_function_registration &entry : pimpl_->math_functions ) {
+    for( const math_function_registration &entry : math_functions ) {
         const math_function_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "math function" );
         if( !state.math_function_ids.insert( definition.id ).second || definition.num_args < 0 ||
@@ -179,11 +200,12 @@ void items_content_transaction::impl::validate_foundations(
             throw std::runtime_error( "math function '" + definition.id +
                                       "' has invalid or duplicate definition data" );
         }
-        validate_op( entry.operation, jmath_func_id( definition.id ).is_valid(),
-                     definition.id, "math function" );
+        validate_operation( check_engine_state, entry.operation,
+                            jmath_func_id( definition.id ).is_valid(),
+                            definition.id, "math function" );
     }
 
-    for( const damage_type_registration &entry : pimpl_->damage_types ) {
+    for( const damage_type_registration &entry : damage_types ) {
         const damage_type_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "damage type" );
         if( definition.name.empty() || !state.damage_type_ids.insert( definition.id ).second ||
@@ -217,10 +239,11 @@ void items_content_transaction::impl::validate_foundations(
                                       "' references missing on-damage handler '" +
                                       definition.on_damage_handler + "'" );
         }
-        validate_op( entry.operation, damage_type_id( definition.id ).is_valid(),
-                     definition.id, "damage type" );
+        validate_operation( check_engine_state, entry.operation,
+                            damage_type_id( definition.id ).is_valid(),
+                            definition.id, "damage type" );
     }
-    for( const damage_type_registration &entry : pimpl_->damage_types ) {
+    for( const damage_type_registration &entry : damage_types ) {
         const damage_type_definition_data &definition = *entry.definition;
         if( check_engine_state && !definition.derived_from.empty() &&
             state.damage_type_ids.count( definition.derived_from ) == 0 &&
@@ -230,13 +253,23 @@ void items_content_transaction::impl::validate_foundations(
                                       definition.derived_from + "'" );
         }
     }
+}
 
-    for( const item_registration &entry : pimpl_->items ) {
+template<typename ValidationState>
+void validate_declarations_and_materials(
+    const std::vector<item_registration> &items,
+    const std::vector<std::shared_ptr<item_migration_definition_data>> &item_migrations,
+    const std::vector<recipe_registration> &recipes,
+    const std::vector<material_registration> &materials,
+    const bool check_engine_state,
+    ValidationState &state )
+{
+    for( const item_registration &entry : items ) {
         if( !entry.definition->is_abstract ) {
             state.declared_item_ids.insert( entry.definition->id );
         }
     }
-    for( const auto &entry : pimpl_->item_migrations ) {
+    for( const auto &entry : item_migrations ) {
         const migration &native = entry->specification;
         require_valid_id( native.replace.str(), "item migration replacement" );
         for( const itype_id &id : entry->from ) {
@@ -250,13 +283,13 @@ void items_content_transaction::impl::validate_foundations(
             require_valid_id( carried.id.str(), "item migration content" );
         }
     }
-    for( const recipe_registration &entry : pimpl_->recipes ) {
+    for( const recipe_registration &entry : recipes ) {
         if( !entry.definition->uncraft ) {
             state.declared_recipe_ids.insert( entry.definition->id );
         }
     }
 
-    for( const material_registration &entry : pimpl_->materials ) {
+    for( const material_registration &entry : materials ) {
         const material_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "material" );
         if( ( definition.copy_from.empty() && definition.name.empty() ) ||
@@ -341,11 +374,21 @@ void items_content_transaction::impl::validate_foundations(
                                           "' has invalid burn data" );
             }
         }
-        validate_op( entry.operation, material_id( definition.id ).is_valid(),
-                     definition.id, "material" );
+        validate_operation( check_engine_state, entry.operation,
+                            material_id( definition.id ).is_valid(),
+                            definition.id, "material" );
     }
+}
 
-    for( const proficiency_category_registration &entry : pimpl_->proficiency_categories ) {
+template<typename ValidationState>
+void validate_proficiencies_and_weapons(
+    const std::vector<proficiency_category_registration> &proficiency_categories,
+    const std::vector<proficiency_registration> &proficiencies,
+    const std::vector<weapon_category_registration> &weapon_categories,
+    const bool check_engine_state,
+    ValidationState &state )
+{
+    for( const proficiency_category_registration &entry : proficiency_categories ) {
         const proficiency_category_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "proficiency category" );
         if( definition.name.empty() || definition.description.empty() ||
@@ -353,13 +396,14 @@ void items_content_transaction::impl::validate_foundations(
             throw std::runtime_error( "proficiency category '" + definition.id +
                                       "' requires name, description, and one registration per transaction" );
         }
-        validate_op( entry.operation, proficiency_category_id( definition.id ).is_valid(),
-                     definition.id, "proficiency category" );
+        validate_operation( check_engine_state, entry.operation,
+                            proficiency_category_id( definition.id ).is_valid(),
+                            definition.id, "proficiency category" );
     }
     static const std::set<std::string> proficiency_attributes = {
         "strength", "dexterity", "intelligence", "perception", "stamina"
     };
-    for( const proficiency_registration &entry : pimpl_->proficiencies ) {
+    for( const proficiency_registration &entry : proficiencies ) {
         const proficiency_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "proficiency" );
         if( definition.name.empty() || definition.description.empty() || definition.category.empty() ||
@@ -383,10 +427,11 @@ void items_content_transaction::impl::validate_foundations(
                 throw std::runtime_error( "proficiency '" + definition.id + "' has an invalid bonus" );
             }
         }
-        validate_op( entry.operation, proficiency_id( definition.id ).is_valid(),
-                     definition.id, "proficiency" );
+        validate_operation( check_engine_state, entry.operation,
+                            proficiency_id( definition.id ).is_valid(),
+                            definition.id, "proficiency" );
     }
-    for( const proficiency_registration &entry : pimpl_->proficiencies ) {
+    for( const proficiency_registration &entry : proficiencies ) {
         for( const std::string &required : entry.definition->required ) {
             if( required.empty() || ( check_engine_state && state.proficiency_ids.count( required ) == 0 &&
                                       !proficiency_id( required ).is_valid() ) ) {
@@ -396,7 +441,7 @@ void items_content_transaction::impl::validate_foundations(
         }
     }
 
-    for( const weapon_category_registration &entry : pimpl_->weapon_categories ) {
+    for( const weapon_category_registration &entry : weapon_categories ) {
         const weapon_category_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "weapon category" );
         if( definition.name.empty() || !state.weapon_category_ids.insert( definition.id ).second ) {
@@ -411,11 +456,21 @@ void items_content_transaction::impl::validate_foundations(
                                           "' references unknown proficiency '" + proficiency + "'" );
             }
         }
-        validate_op( entry.operation, weapon_category_id( definition.id ).is_valid(),
-                     definition.id, "weapon category" );
+        validate_operation( check_engine_state, entry.operation,
+                            weapon_category_id( definition.id ).is_valid(),
+                            definition.id, "weapon category" );
     }
+}
 
-    for( const item_category_registration &entry : pimpl_->item_categories ) {
+template<typename ValidationState>
+void validate_item_crafting_and_ammo_categories(
+    const std::vector<item_category_registration> &item_categories,
+    const std::vector<crafting_category_registration> &crafting_categories,
+    const std::vector<ammunition_type_registration> &ammunition_types,
+    const bool check_engine_state,
+    ValidationState &state )
+{
+    for( const item_category_registration &entry : item_categories ) {
         const item_category_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "item category" );
         if( definition.header.empty() || definition.noun.empty() || !native_int( definition.sort_rank ) ||
@@ -437,11 +492,12 @@ void items_content_transaction::impl::validate_foundations(
                 }
             }
         }
-        validate_op( entry.operation, item_category_id( definition.id ).is_valid(),
-                     definition.id, "item category" );
+        validate_operation( check_engine_state, entry.operation,
+                            item_category_id( definition.id ).is_valid(),
+                            definition.id, "item category" );
     }
 
-    for( const crafting_category_registration &entry : pimpl_->crafting_categories ) {
+    for( const crafting_category_registration &entry : crafting_categories ) {
         const crafting_category_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "recipe category" );
         if( definition.id.rfind( "CC_", 0 ) != 0 || definition.subcategories.empty() ||
@@ -458,20 +514,40 @@ void items_content_transaction::impl::validate_foundations(
                                           "' has an invalid or duplicate subcategory '" + subcategory + "'" );
             }
         }
-        validate_op( entry.operation, crafting_category_id( definition.id ).is_valid(),
-                     definition.id, "recipe category" );
+        validate_operation( check_engine_state, entry.operation,
+                            crafting_category_id( definition.id ).is_valid(),
+                            definition.id, "recipe category" );
     }
 
-    for( const ammunition_type_registration &entry : pimpl_->ammunition_types ) {
+    for( const ammunition_type_registration &entry : ammunition_types ) {
         const ammunition_type_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "ammunition type" );
         if( definition.name.empty() || !state.ammunition_type_ids.insert( definition.id ).second ) {
             throw std::runtime_error( "ammunition type '" + definition.id +
                                       "' requires a name and one registration per transaction" );
         }
-        validate_op( entry.operation, ammotype( definition.id ).is_valid(),
-                     definition.id, "ammunition type" );
+        validate_operation( check_engine_state, entry.operation,
+                            ammotype( definition.id ).is_valid(),
+                            definition.id, "ammunition type" );
     }
+}
+
+} // namespace
+
+void items_content_transaction::impl::validate_foundations(
+    const runtime &owner_runtime, const bool check_engine_state,
+    const items_content_validation_context &context, validation_state &state ) const
+{
+    validate_skills_and_vitamins( tool_qualities, skill_displays, skills, vitamins,
+                                  check_engine_state, context, state );
+    validate_flags_math_and_damage_types( json_flags, math_functions, damage_types,
+                                          owner_runtime, check_engine_state, state );
+    validate_declarations_and_materials( items, item_migrations, recipes, materials,
+                                         check_engine_state, state );
+    validate_proficiencies_and_weapons( proficiency_categories, proficiencies, weapon_categories,
+                                        check_engine_state, state );
+    validate_item_crafting_and_ammo_categories( item_categories, crafting_categories,
+            ammunition_types, check_engine_state, state );
 }
 
 bool items_content_transaction::validate( const runtime &owner_runtime,

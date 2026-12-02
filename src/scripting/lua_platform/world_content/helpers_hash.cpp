@@ -380,7 +380,10 @@ void hash_vpart_requirement( std::uint64_t &state, const vpart_requirement_data 
     }
 }
 
-void hash_definition( std::uint64_t &state, const vehicle_part_data &value )
+namespace
+{
+
+void hash_vehicle_part_core( std::uint64_t &state, const vehicle_part_data &value )
 {
     hash_part( state, value.id );
     hash_part( state, value.copy_from );
@@ -435,6 +438,10 @@ void hash_definition( std::uint64_t &state, const vehicle_part_data &value )
     hash_optional_strings( state, value.delete_emissions );
     hash_optional_strings( state, value.extend_exhaust );
     hash_optional_strings( state, value.delete_exhaust );
+}
+
+void hash_vehicle_part_variants_and_fuel( std::uint64_t &state, const vehicle_part_data &value )
+{
     hash_part( state, value.variants ? "present" : "absent" );
     if( value.variants ) {
         for( const vpart_variant_data &variant : *value.variants ) {
@@ -488,6 +495,10 @@ void hash_definition( std::uint64_t &state, const vehicle_part_data &value )
     }
     hash_optional_number( state, value.folding_time_seconds );
     hash_optional_number( state, value.unfolding_time_seconds );
+}
+
+void hash_vehicle_part_subsystems( std::uint64_t &state, const vehicle_part_data &value )
+{
     hash_part( state, value.wheel ? "present" : "absent" );
     if( value.wheel ) {
         hash_number( state, value.wheel->rolling_resistance );
@@ -538,6 +549,15 @@ void hash_definition( std::uint64_t &state, const vehicle_part_data &value )
             hash_number( state, level );
         }
     }
+}
+
+} // namespace
+
+void hash_definition( std::uint64_t &state, const vehicle_part_data &value )
+{
+    hash_vehicle_part_core( state, value );
+    hash_vehicle_part_variants_and_fuel( state, value );
+    hash_vehicle_part_subsystems( state, value );
 }
 
 void hash_definition( std::uint64_t &state, const vehicle_data &value )

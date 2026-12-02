@@ -6,16 +6,16 @@
 
 namespace cata::lua_platform::items_service_detail
 {
+namespace
+{
 
-void register_inventory_services(
-    sol::table &services,
-    sol::state_view lua,
+void register_inventory_selection_and_listing(
+    sol::table &inventory,
     const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<std::size_t()> &current_world_generation,
     const std::function<void()> &require_read,
     const std::function<void()> &require_item_write )
 {
-    sol::table inventory = lua.create_table();
     inventory.set_function(
         "choose",
         [current_runtime_generation, current_world_generation, require_item_write](
@@ -131,6 +131,14 @@ void register_inventory_services(
             return true;
         }, false, current_runtime_generation(), current_world_generation() );
     } );
+}
+
+void register_inventory_inspection_queries(
+    sol::table &inventory,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read )
+{
     inventory.set_function(
         "items_with_flag",
         [current_runtime_generation, current_world_generation, require_read](
@@ -236,6 +244,14 @@ void register_inventory_services(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+}
+
+void register_inventory_state_queries(
+    sol::table &inventory,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read )
+{
     inventory.set_function(
         "has_item_flag",
         [current_runtime_generation, current_world_generation, require_read](
@@ -320,6 +336,14 @@ void register_inventory_services(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+}
+
+void register_inventory_grant_services(
+    sol::table &inventory,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_item_write )
+{
     inventory.set_function(
         "receive_item",
         [current_runtime_generation, current_world_generation, require_item_write](
@@ -366,6 +390,14 @@ void register_inventory_services(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+}
+
+void register_inventory_consume_services(
+    sol::table &inventory,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_item_write )
+{
     inventory.set_function(
         "consume",
         [current_runtime_generation, current_world_generation, require_item_write](
@@ -463,6 +495,34 @@ void register_inventory_services(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+}
+
+} // namespace
+
+void register_inventory_services(
+    sol::table &services,
+    sol::state_view lua,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_item_write )
+{
+    sol::table inventory = lua.create_table();
+    register_inventory_selection_and_listing(
+        inventory, current_runtime_generation, current_world_generation,
+        require_read, require_item_write );
+    register_inventory_inspection_queries(
+        inventory, current_runtime_generation, current_world_generation,
+        require_read );
+    register_inventory_state_queries(
+        inventory, current_runtime_generation, current_world_generation,
+        require_read );
+    register_inventory_grant_services(
+        inventory, current_runtime_generation, current_world_generation,
+        require_item_write );
+    register_inventory_consume_services(
+        inventory, current_runtime_generation, current_world_generation,
+        require_item_write );
     services["inventory"] = std::move( inventory );
 }
 

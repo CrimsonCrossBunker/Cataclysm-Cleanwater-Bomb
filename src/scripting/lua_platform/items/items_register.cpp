@@ -7,15 +7,16 @@
 namespace cata::lua_platform::items_service_detail
 {
 
-void register_item_services(
-    sol::table &services,
-    sol::state_view lua,
+namespace
+{
+
+void register_item_core_and_query_services(
+    sol::table &items,
     const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<std::size_t()> &current_world_generation,
     const std::function<void()> &require_read,
     const std::function<void()> &require_item_write )
 {
-    sol::table items = lua.create_table();
     items.set_function(
         "snapshot",
         [current_runtime_generation, current_world_generation, require_read](
@@ -120,6 +121,15 @@ void register_item_services(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+}
+
+void register_item_property_and_var_services(
+    sol::table &items,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_item_write )
+{
     items.set_function(
         "quality",
         [current_runtime_generation, current_world_generation, require_read](
@@ -237,6 +247,15 @@ void register_item_services(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+}
+
+void register_item_fault_technique_owner_services(
+    sol::table &items,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_item_write )
+{
     items.set_function(
         "set_fault",
         [current_runtime_generation, current_world_generation, require_item_write](
@@ -321,8 +340,14 @@ void register_item_services(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
-    services["items"] = std::move( items );
+}
 
+void register_item_category_services(
+    sol::table &services,
+    sol::state_view lua,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_item_write )
+{
     sol::table item_categories = lua.create_table();
     item_categories.set_function(
         "spawn_rate",
@@ -349,6 +374,30 @@ void register_item_services(
                    lua_state, updates );
     } );
     services["item_categories"] = std::move( item_categories );
+}
+
+} // namespace
+
+void register_item_services(
+    sol::table &services,
+    sol::state_view lua,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_item_write )
+{
+    sol::table items = lua.create_table();
+    register_item_core_and_query_services(
+        items, current_runtime_generation, current_world_generation,
+        require_read, require_item_write );
+    register_item_property_and_var_services(
+        items, current_runtime_generation, current_world_generation,
+        require_read, require_item_write );
+    register_item_fault_technique_owner_services(
+        items, current_runtime_generation, current_world_generation,
+        require_read, require_item_write );
+    services["items"] = std::move( items );
+    register_item_category_services( services, lua, require_read, require_item_write );
 }
 
 void register_equipment_services(

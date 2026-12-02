@@ -67,9 +67,15 @@ namespace cata::lua_platform
 
 using namespace runtime_detail;
 
-using namespace runtime_detail;
+namespace
+{
 
-void content_transaction::impl::fingerprint_world( std::uint64_t &state ) const
+void fingerprint_map_and_vehicles(
+    const std::vector<map_extra_collection_registration> &map_extra_collections,
+    const std::vector<vehicle_group_registration> &vehicle_groups,
+    const std::vector<vehicle_placement_registration> &vehicle_placements,
+    const std::vector<vehicle_spawn_registration> &vehicle_spawns,
+    std::uint64_t &state )
 {
     for( const map_extra_collection_registration &entry : map_extra_collections ) {
         hash_part( state, "map_extra_collection" );
@@ -130,6 +136,13 @@ void content_transaction::impl::fingerprint_world( std::uint64_t &state ) const
             }
         }
     }
+}
+
+void fingerprint_faults_and_lights(
+    const std::vector<fault_group_registration> &fault_groups,
+    const std::vector<explosion_light_registration> &explosion_lights,
+    std::uint64_t &state )
+{
     for( const fault_group_registration &entry : fault_groups ) {
         hash_part( state, "fault_group" );
         hash_part( state, operation_name( entry.operation ) );
@@ -170,8 +183,15 @@ void content_transaction::impl::fingerprint_world( std::uint64_t &state ) const
         hash_part( state, std::to_string( value.shockwave_speed ) );
         hash_part( state, std::to_string( value.shockwave_thickness ) );
     }
-    item_content.append_fingerprint(
-        items_content_fingerprint_phase::ammunition_effects, state );
+}
+
+void fingerprint_character_and_travel(
+    const std::vector<addiction_type_registration> &addiction_types,
+    const std::vector<character_modifier_registration> &character_modifiers,
+    const std::vector<start_location_registration> &start_locations,
+    const std::vector<climbing_aid_registration> &climbing_aids,
+    std::uint64_t &state )
+{
     for( const addiction_type_registration &entry : addiction_types ) {
         hash_part( state, "addiction_type" );
         hash_part( state, operation_name( entry.operation ) );
@@ -252,6 +272,13 @@ void content_transaction::impl::fingerprint_world( std::uint64_t &state ) const
         hash_part( state, std::to_string( value.thirst ) );
         hash_part( state, value.deploy_furniture );
     }
+}
+
+void fingerprint_weather(
+    const std::vector<weather_generator_registration> &weather_generators,
+    const std::vector<weather_type_registration> &weather_types,
+    std::uint64_t &state )
+{
     for( const weather_generator_registration &entry : weather_generators ) {
         const weather_generator_definition_data &value = *entry.definition;
         hash_part( state, "weather_generator" );
@@ -351,6 +378,14 @@ void content_transaction::impl::fingerprint_world( std::uint64_t &state ) const
         hash_part( state, value.debug_enter_handler );
         hash_part( state, value.debug_leave_handler );
     }
+}
+
+void fingerprint_events_and_relics(
+    const std::vector<event_transformation_registration> &event_transformations,
+    const std::vector<event_statistic_registration> &event_statistics,
+    const std::vector<relic_procgen_registration> &relic_procgens,
+    std::uint64_t &state )
+{
     for( const event_transformation_registration &entry : event_transformations ) {
         hash_part( state, "event_transformation" );
         hash_part( state, operation_name( entry.operation ) );
@@ -438,6 +473,12 @@ void content_transaction::impl::fingerprint_world( std::uint64_t &state ) const
             hash_part( state, charge.recharge_type );
         }
     }
+}
+
+void fingerprint_shopkeeper_rules(
+    const std::vector<shopkeeper_registration> &shopkeeper_rules,
+    std::uint64_t &state )
+{
     for( const shopkeeper_registration &entry : shopkeeper_rules ) {
         hash_part( state, "shopkeeper_rule" );
         hash_part( state, operation_name( entry.operation ) );
@@ -456,7 +497,12 @@ void content_transaction::impl::fingerprint_world( std::uint64_t &state ) const
             hash_part( state, std::to_string( rule.rate ) );
         }
     }
-    presentation.append_fingerprint( state );
+}
+
+void fingerprint_attack_vectors(
+    const std::vector<attack_vector_registration> &attack_vectors,
+    std::uint64_t &state )
+{
     for( const attack_vector_registration &entry : attack_vectors ) {
         hash_part( state, "attack_vector" );
         hash_part( state, operation_name( entry.operation ) );
@@ -486,10 +532,13 @@ void content_transaction::impl::fingerprint_world( std::uint64_t &state ) const
             hash_part( state, flag );
         }
     }
-    character.append_fingerprint(
-        character_content_fingerprint_phase::magic_type, state );
-    character.append_fingerprint(
-        character_content_fingerprint_phase::movement_mode, state );
+}
+
+void fingerprint_terrain_and_post_process(
+    const std::vector<terrain_transform_registration> &terrain_transforms,
+    const std::vector<post_process_generator_registration> &post_process_generators,
+    std::uint64_t &state )
+{
     for( const terrain_transform_registration &entry : terrain_transforms ) {
         hash_part( state, "terrain_transform" );
         hash_part( state, operation_name( entry.operation ) );
@@ -521,8 +570,7 @@ void content_transaction::impl::fingerprint_world( std::uint64_t &state ) const
             hash_part( state, rule.message_good ? "good" : "bad" );
         }
     }
-    for( const post_process_generator_registration &entry :
-         post_process_generators ) {
+    for( const post_process_generator_registration &entry : post_process_generators ) {
         hash_part( state, "post_process_generator" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -537,9 +585,12 @@ void content_transaction::impl::fingerprint_world( std::uint64_t &state ) const
             hash_part( state, stage.scope );
         }
     }
-    worldgen.append_fingerprint( state );
-    item_content.append_fingerprint(
-        items_content_fingerprint_phase::metadata, state );
+}
+
+void fingerprint_speed_descriptions(
+    const std::vector<speed_description_registration> &speed_descriptions,
+    std::uint64_t &state )
+{
     for( const speed_description_registration &entry : speed_descriptions ) {
         hash_part( state, "speed_description" );
         hash_part( state, operation_name( entry.operation ) );
@@ -551,8 +602,13 @@ void content_transaction::impl::fingerprint_world( std::uint64_t &state ) const
             }
         }
     }
-    item_content.append_fingerprint(
-        items_content_fingerprint_phase::item_groups, state );
+}
+
+void fingerprint_harvests(
+    const std::vector<harvest_drop_type_registration> &harvest_drop_types,
+    const std::vector<harvest_registration> &harvests,
+    std::uint64_t &state )
+{
     for( const harvest_drop_type_registration &entry : harvest_drop_types ) {
         hash_part( state, "harvest_drop_type" );
         hash_part( state, operation_name( entry.operation ) );
@@ -597,6 +653,62 @@ void content_transaction::impl::fingerprint_world( std::uint64_t &state ) const
             }
         }
     }
+}
+
+void fingerprint_clothing_mods(
+    const std::vector<clothing_mod_registration> &clothing_mods,
+    std::uint64_t &state )
+{
+    for( const clothing_mod_registration &entry : clothing_mods ) {
+        hash_part( state, "clothing_mod" );
+        hash_part( state, operation_name( entry.operation ) );
+        const clothing_mod_definition_data &value = *entry.definition;
+        hash_part( state, value.id );
+        hash_part( state, value.flag );
+        hash_part( state, value.material_item );
+        hash_part( state, value.apply_prompt );
+        hash_part( state, value.remove_prompt );
+        hash_part( state, value.restricted ? "restricted" : "unrestricted" );
+        for( const clothing_modifier_definition_data &modifier : value.modifiers ) {
+            hash_part( state, modifier.stat );
+            hash_part( state, std::to_string( modifier.amount ) );
+            hash_part( state, modifier.round_up ? "round_up" : "exact" );
+            hash_part( state, modifier.per_thickness ? "thickness" : "no_thickness" );
+            hash_part( state, modifier.per_coverage ? "coverage" : "no_coverage" );
+        }
+    }
+}
+
+} // namespace
+
+void content_transaction::impl::fingerprint_world( std::uint64_t &state ) const
+{
+    fingerprint_map_and_vehicles( map_extra_collections, vehicle_groups,
+                                  vehicle_placements, vehicle_spawns, state );
+    fingerprint_faults_and_lights( fault_groups, explosion_lights, state );
+    item_content.append_fingerprint(
+        items_content_fingerprint_phase::ammunition_effects, state );
+    fingerprint_character_and_travel( addiction_types, character_modifiers,
+                                      start_locations, climbing_aids, state );
+    fingerprint_weather( weather_generators, weather_types, state );
+    fingerprint_events_and_relics( event_transformations, event_statistics,
+                                   relic_procgens, state );
+    fingerprint_shopkeeper_rules( shopkeeper_rules, state );
+    presentation.append_fingerprint( state );
+    fingerprint_attack_vectors( attack_vectors, state );
+    character.append_fingerprint(
+        character_content_fingerprint_phase::magic_type, state );
+    character.append_fingerprint(
+        character_content_fingerprint_phase::movement_mode, state );
+    fingerprint_terrain_and_post_process( terrain_transforms,
+                                          post_process_generators, state );
+    worldgen.append_fingerprint( state );
+    item_content.append_fingerprint(
+        items_content_fingerprint_phase::metadata, state );
+    fingerprint_speed_descriptions( speed_descriptions, state );
+    item_content.append_fingerprint(
+        items_content_fingerprint_phase::item_groups, state );
+    fingerprint_harvests( harvest_drop_types, harvests, state );
     creatures.append_fingerprint(
         creatures_content_fingerprint_phase::behavior, state );
     creatures.append_fingerprint(
@@ -629,27 +741,9 @@ void content_transaction::impl::fingerprint_world( std::uint64_t &state ) const
         items_content_fingerprint_phase::recipe_groups, state );
     item_content.append_fingerprint(
         items_content_fingerprint_phase::definitions, state );
-    for( const clothing_mod_registration &entry : clothing_mods ) {
-        hash_part( state, "clothing_mod" );
-        hash_part( state, operation_name( entry.operation ) );
-        const clothing_mod_definition_data &value = *entry.definition;
-        hash_part( state, value.id );
-        hash_part( state, value.flag );
-        hash_part( state, value.material_item );
-        hash_part( state, value.apply_prompt );
-        hash_part( state, value.remove_prompt );
-        hash_part( state, value.restricted ? "restricted" : "unrestricted" );
-        for( const clothing_modifier_definition_data &modifier : value.modifiers ) {
-            hash_part( state, modifier.stat );
-            hash_part( state, std::to_string( modifier.amount ) );
-            hash_part( state, modifier.round_up ? "round_up" : "exact" );
-            hash_part( state, modifier.per_thickness ? "thickness" : "no_thickness" );
-            hash_part( state, modifier.per_coverage ? "coverage" : "no_coverage" );
-        }
-    }
+    fingerprint_clothing_mods( clothing_mods, state );
     item_content.append_fingerprint(
         items_content_fingerprint_phase::recipes, state );
-    std::ostringstream result;
 }
 
 

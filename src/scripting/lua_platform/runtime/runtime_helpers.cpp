@@ -504,27 +504,24 @@ bool detail::runtime_has_dialogue_topic(
            ( *owner )->dialogue_topics.count( id ) != 0;
 }
 
-bool validate_runtime( const std::shared_ptr<runtime> &value,
-                       bool check_engine_state,
-                       std::string &error )
+namespace
 {
-    if( !value ) {
-        error = "missing Platform runtime";
-        return false;
-    }
-    for( const auto &[event_name, handler_ids] : value->subscriptions ) {
+
+bool validate_runtime_handlers_and_migrations( const runtime &value, std::string &error )
+{
+    for( const auto &[event_name, handler_ids] : value.subscriptions ) {
         for( const std::string &handler_id : handler_ids ) {
-            if( value->handlers.count( handler_id ) == 0 ) {
-                error = "Lua-first Mod '" + value->mod_id + "' event '" + event_name +
+            if( value.handlers.count( handler_id ) == 0 ) {
+                error = "Lua-first Mod '" + value.mod_id + "' event '" + event_name +
                         "' references missing handler '" + handler_id + "'";
                 return false;
             }
         }
     }
-    for( const auto &[handler_id, migrations] : value->task_migrations ) {
-        const auto handler = value->handlers.find( handler_id );
-        if( handler == value->handlers.end() ) {
-            error = "Lua-first Mod '" + value->mod_id +
+    for( const auto &[handler_id, migrations] : value.task_migrations ) {
+        const auto handler = value.handlers.find( handler_id );
+        if( handler == value.handlers.end() ) {
+            error = "Lua-first Mod '" + value.mod_id +
                     "' registers task migrations for missing handler '" + handler_id + "'";
             return false;
         }
@@ -533,14 +530,14 @@ bool validate_runtime( const std::shared_ptr<runtime> &value,
             int version = source_version;
             while( version != handler->second.payload_version ) {
                 if( !visited.insert( version ).second ) {
-                    error = "Lua-first Mod '" + value->mod_id + "' task migration for '" +
+                    error = "Lua-first Mod '" + value.mod_id + "' task migration for '" +
                             handler_id + "' contains a cycle at version " +
                             std::to_string( version );
                     return false;
                 }
                 const auto transition = migrations.find( version );
                 if( transition == migrations.end() ) {
-                    error = "Lua-first Mod '" + value->mod_id + "' task migration for '" +
+                    error = "Lua-first Mod '" + value.mod_id + "' task migration for '" +
                             handler_id + "' has no route from version " +
                             std::to_string( source_version ) + " to handler version " +
                             std::to_string( handler->second.payload_version );
@@ -551,25 +548,31 @@ bool validate_runtime( const std::shared_ptr<runtime> &value,
             static_cast<void>( migration );
         }
     }
-    for( const auto &[hook_name, handler_ids] : value->hooks ) {
+    for( const auto &[hook_name, handler_ids] : value.hooks ) {
         for( const runtime::hook_subscription &subscription : handler_ids ) {
             const std::string &handler_id = subscription.handler_id;
-            if( value->handlers.count( handler_id ) == 0 ) {
-                error = "Lua-first Mod '" + value->mod_id + "' native hook '" +
+            if( value.handlers.count( handler_id ) == 0 ) {
+                error = "Lua-first Mod '" + value.mod_id + "' native hook '" +
                         hook_name + "' references missing handler '" + handler_id + "'";
                 return false;
             }
         }
     }
     for( const runtime::mapgen_registration &registration :
-         value->mapgen_handlers ) {
-        if( value->handlers.count( registration.handler_id ) == 0 ) {
-            error = "Lua-first Mod '" + value->mod_id +
+         value.mapgen_handlers ) {
+        if( value.handlers.count( registration.handler_id ) == 0 ) {
+            error = "Lua-first Mod '" + value.mod_id +
                     "' mapgen registration references missing handler '" +
                     registration.handler_id + "'";
             return false;
         }
     }
+    return true;
+}
+
+bool validate_runtime_mapgen_palettes_and_defs( const runtime &value,
+        const bool check_engine_state, std::string &error )
+{
     std::set<std::string> resolved_palettes;
     std::set<std::string> resolving_palettes;
     std::function<bool( const std::string & )> validate_palette =
@@ -577,14 +580,14 @@ bool validate_runtime( const std::shared_ptr<runtime> &value,
         if( resolved_palettes.count( id ) != 0 ) {
             return true;
         }
-        const auto found = value->mapgen_palettes.find( id );
-        if( found == value->mapgen_palettes.end() ) {
-            error = "Lua-first Mod '" + value->mod_id +
+        const auto found = value.mapgen_palettes.find( id );
+        if( found == value.mapgen_palettes.end() ) {
+            error = "Lua-first Mod '" + value.mod_id +
                     "' references missing mapgen palette '" + id + "'";
             return false;
         }
         if( !resolving_palettes.insert( id ).second ) {
-            error = "Lua-first Mod '" + value->mod_id +
+            error = "Lua-first Mod '" + value.mod_id +
                     "' mapgen palette inheritance contains a cycle at '" + id + "'";
             return false;
         }
@@ -597,13 +600,13 @@ bool validate_runtime( const std::shared_ptr<runtime> &value,
         resolved_palettes.insert( id );
         return true;
     };
-    for( const auto &entry : value->mapgen_palettes ) {
+    for( const auto &entry : value.mapgen_palettes ) {
         if( !validate_palette( entry.first ) ) {
             return false;
         }
     }
     for( const runtime::declarative_mapgen_definition &definition :
-         value->declarative_mapgens ) {
+         value.declarative_mapgens ) {
         for( const std::string &palette : definition.palettes ) {
             if( !validate_palette( palette ) ) {
                 return false;
@@ -611,32 +614,38 @@ bool validate_runtime( const std::shared_ptr<runtime> &value,
         }
         if( check_engine_state && !definition.fill_terrain.empty() &&
             !ter_str_id( definition.fill_terrain ).is_valid() ) {
-            error = "Lua-first Mod '" + value->mod_id + "' mapgen definition '" +
+            error = "Lua-first Mod '" + value.mod_id + "' mapgen definition '" +
                     definition.id + "' references unknown fill terrain '" +
                     definition.fill_terrain + "'";
             return false;
         }
     }
-    for( const auto &[topic_id, handler_id] : value->dialogue_topics ) {
-        if( value->handlers.count( handler_id ) == 0 ) {
-            error = "Lua-first Mod '" + value->mod_id +
+    return true;
+}
+
+bool validate_runtime_dialogue_and_tilesets( const runtime &value,
+        const bool check_engine_state, std::string &error )
+{
+    for( const auto &[topic_id, handler_id] : value.dialogue_topics ) {
+        if( value.handlers.count( handler_id ) == 0 ) {
+            error = "Lua-first Mod '" + value.mod_id +
                     "' dialogue topic '" + topic_id +
                     "' references missing handler '" + handler_id + "'";
             return false;
         }
     }
-    if( check_engine_state && !value->native_tilesets.empty() ) {
+    if( check_engine_state && !value.native_tilesets.empty() ) {
         std::error_code filesystem_error;
         const std::filesystem::path canonical_root = std::filesystem::canonical(
-                value->mod_root, filesystem_error );
+                value.mod_root, filesystem_error );
         if( filesystem_error ||
             !std::filesystem::is_directory( canonical_root, filesystem_error ) ||
             filesystem_error ) {
-            error = "Lua-first Mod '" + value->mod_id +
+            error = "Lua-first Mod '" + value.mod_id +
                     "' tileset root cannot be resolved";
             return false;
         }
-        for( const mod_tileset_definition &definition : value->native_tilesets ) {
+        for( const mod_tileset_definition &definition : value.native_tilesets ) {
             for( const mod_tileset_atlas_definition &atlas : definition.atlases ) {
                 filesystem_error.clear();
                 const std::filesystem::path image = std::filesystem::canonical(
@@ -646,7 +655,7 @@ bool validate_runtime( const std::shared_ptr<runtime> &value,
                     !platform_filesystem_path_is_within( image, canonical_root ) ||
                     !std::filesystem::is_regular_file( image, filesystem_error ) ||
                     filesystem_error ) {
-                    error = "Lua-first Mod '" + value->mod_id +
+                    error = "Lua-first Mod '" + value.mod_id +
                             "' tileset '" + definition.id +
                             "' image escapes its Mod root or is not a regular file: " +
                             atlas.file;
@@ -654,6 +663,24 @@ bool validate_runtime( const std::shared_ptr<runtime> &value,
                 }
             }
         }
+    }
+    return true;
+}
+
+} // namespace
+
+bool validate_runtime( const std::shared_ptr<runtime> &value,
+                       bool check_engine_state,
+                       std::string &error )
+{
+    if( !value ) {
+        error = "missing Platform runtime";
+        return false;
+    }
+    if( !validate_runtime_handlers_and_migrations( *value, error ) ||
+        !validate_runtime_mapgen_palettes_and_defs( *value, check_engine_state, error ) ||
+        !validate_runtime_dialogue_and_tilesets( *value, check_engine_state, error ) ) {
+        return false;
     }
     return value->content.validate( *value, check_engine_state, error );
 }

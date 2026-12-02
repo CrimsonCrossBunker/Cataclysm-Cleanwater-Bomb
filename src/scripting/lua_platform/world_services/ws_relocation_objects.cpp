@@ -23,6 +23,139 @@ static game_handle make_relocated_item_handle(
                runtime_generation, world_generation );
 }
 
+namespace
+{
+
+bool vehicle_point_is_loaded( map &here, const tripoint_abs_ms &point )
+{
+    return here.inbounds_z( point.z() ) &&
+           ( here.supports_zlevels() ||
+             point.z() == here.get_abs_sub().z() ) &&
+           here.inbounds( point ) &&
+           here.maptile_at( here.get_bub( point ) ).wrapped_submap() != nullptr;
+}
+
+std::optional<game_handle_error> validate_vehicle_relocation_source(
+    map &here,
+    vehicle &entry,
+    const tripoint_abs_ms &source_abs,
+    tripoint_bub_ms &out_source_local )
+{
+    if( !vehicle_point_is_loaded( here, source_abs ) ) {
+        return game_handle_error{
+            "source_unloaded",
+            "services.relocation.move requires the Vehicle source anchor to be loaded and in bounds"
+        };
+    }
+    out_source_local = here.get_bub( source_abs );
+    const optional_vpart_position source_vehicle = here.veh_at( out_source_local );
+    if( !source_vehicle || &source_vehicle->vehicle() != &entry ) {
+        return game_handle_error{
+            "source_unloaded",
+            "services.relocation.move requires the exact live Vehicle at its source anchor"
+        };
+    }
+    for( const vpart_reference &part : entry.get_all_parts_with_fakes( true ) ) {
+        const tripoint_rel_ms relative = part.pos_bub( here ) - out_source_local;
+        const tripoint_abs_ms source_part = source_abs + relative;
+        if( relative.z() != 0 || source_part.z() != source_abs.z() ) {
+            return game_handle_error{
+                "z_mismatch",
+                "services.relocation.move requires the complete Vehicle footprint to stay on one z-level"
+            };
+        }
+        if( !vehicle_point_is_loaded( here, source_part ) ) {
+            return game_handle_error{
+                "source_unloaded",
+                "services.relocation.move requires the complete Vehicle source footprint to be loaded and in bounds"
+            };
+        }
+    }
+    if( !entry.get_riders().empty() || !entry.boarded_parts().empty() ) {
+        return game_handle_error{
+            "unsupported_state",
+            "services.relocation.move does not support a Vehicle with boarded passengers or riders"
+        };
+    }
+    if( g->remoteveh() == &entry ) {
+        return game_handle_error{
+            "unsupported_state",
+            "services.relocation.move does not support a remotely controlled Vehicle"
+        };
+    }
+    if( entry.is_towing() || entry.is_towed() || entry.has_tow_attached() ) {
+        return game_handle_error{
+            "unsupported_state",
+            "services.relocation.move does not support a Vehicle with towing or a tow attachment"
+        };
+    }
+    avatar &you = get_avatar();
+    if( you.get_grab_type() == object_type::VEHICLE ) {
+        const optional_vpart_position grabbed_vehicle = here.veh_at(
+                you.pos_bub() + you.body_state().grab_point );
+        if( grabbed_vehicle && &grabbed_vehicle->vehicle() == &entry ) {
+            return game_handle_error{
+                "unsupported_state",
+                "services.relocation.move does not support a Vehicle linked to a grab"
+            };
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<game_handle_error> validate_vehicle_relocation_target(
+    map &here,
+    vehicle &entry,
+    const tripoint_abs_ms &source_abs,
+    const tripoint_bub_ms &source_local,
+    const tripoint_abs_ms &target_abs )
+{
+    if( target_abs.z() != source_abs.z() ) {
+        return game_handle_error{
+            "z_mismatch",
+            "services.relocation.move requires the target token to use the Vehicle source z-level"
+        };
+    }
+    if( !vehicle_point_is_loaded( here, target_abs ) ) {
+        return game_handle_error{
+            "target_unloaded",
+            "services.relocation.move requires the Vehicle target anchor to be loaded and in bounds"
+        };
+    }
+    static const std::string flag_wiring( "WIRING" );
+    for( const vpart_reference &part : entry.get_all_parts_with_fakes( true ) ) {
+        const tripoint_rel_ms relative = part.pos_bub( here ) - source_local;
+        const tripoint_abs_ms target_part = target_abs + relative;
+        if( relative.z() != 0 || target_part.z() != target_abs.z() ) {
+            return game_handle_error{
+                "z_mismatch",
+                "services.relocation.move requires the complete Vehicle footprint to stay on one z-level"
+            };
+        }
+        if( !vehicle_point_is_loaded( here, target_part ) ) {
+            return game_handle_error{
+                "target_unloaded",
+                "services.relocation.move requires the complete Vehicle target footprint to be loaded and in bounds"
+            };
+        }
+        if( part.info().has_flag( flag_wiring ) ||
+            part.info().base_item == itype_power_cord ) {
+            continue;
+        }
+        const veh_collision collision = entry.part_collision(
+                                            here, part.part_index(), target_part, true, false );
+        if( collision.type != veh_coll_nothing ) {
+            return game_handle_error{
+                "blocked",
+                "services.relocation.move Vehicle footprint collides with terrain, furniture, field, Creature, or another Vehicle"
+            };
+        }
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
 sol::table relocate_vehicle_move(
     sol::this_state lua, const game_handle &handle,
     const map_tile_token &target_token,
@@ -71,77 +204,10 @@ sol::table relocate_vehicle_move(
     const tripoint_abs_ms source_abs = entry.pos_abs();
     const tripoint_abs_ms target_abs = target_token.native_position();
 
-    const auto point_is_loaded = [&here]( const tripoint_abs_ms & point ) {
-        return here.inbounds_z( point.z() ) &&
-               ( here.supports_zlevels() ||
-                 point.z() == here.get_abs_sub().z() ) &&
-               here.inbounds( point ) &&
-               here.maptile_at( here.get_bub( point ) ).wrapped_submap() != nullptr;
-    };
-
-    if( !point_is_loaded( source_abs ) ) {
-        return make_game_error_result( state, {
-            "source_unloaded",
-            "services.relocation.move requires the Vehicle source anchor to be loaded and in bounds"
-        } );
-    }
-    const tripoint_bub_ms source_local = here.get_bub( source_abs );
-    const optional_vpart_position source_vehicle = here.veh_at( source_local );
-    if( !source_vehicle || &source_vehicle->vehicle() != &entry ) {
-        return make_game_error_result( state, {
-            "source_unloaded",
-            "services.relocation.move requires the exact live Vehicle at its source anchor"
-        } );
-    }
-
-    static const std::string flag_wiring( "WIRING" );
-
-    for( const vpart_reference &part : entry.get_all_parts_with_fakes( true ) ) {
-        const tripoint_rel_ms relative =
-            part.pos_bub( here ) - source_local;
-        const tripoint_abs_ms source_part = source_abs + relative;
-        if( relative.z() != 0 || source_part.z() != source_abs.z() ) {
-            return make_game_error_result( state, {
-                "z_mismatch",
-                "services.relocation.move requires the complete Vehicle footprint to stay on one z-level"
-            } );
-        }
-        if( !point_is_loaded( source_part ) ) {
-            return make_game_error_result( state, {
-                "source_unloaded",
-                "services.relocation.move requires the complete Vehicle source footprint to be loaded and in bounds"
-            } );
-        }
-    }
-
-    if( !entry.get_riders().empty() || !entry.boarded_parts().empty() ) {
-        return make_game_error_result( state, {
-            "unsupported_state",
-            "services.relocation.move does not support a Vehicle with boarded passengers or riders"
-        } );
-    }
-    if( g->remoteveh() == &entry ) {
-        return make_game_error_result( state, {
-            "unsupported_state",
-            "services.relocation.move does not support a remotely controlled Vehicle"
-        } );
-    }
-    if( entry.is_towing() || entry.is_towed() || entry.has_tow_attached() ) {
-        return make_game_error_result( state, {
-            "unsupported_state",
-            "services.relocation.move does not support a Vehicle with towing or a tow attachment"
-        } );
-    }
-    avatar &you = get_avatar();
-    if( you.get_grab_type() == object_type::VEHICLE ) {
-        const optional_vpart_position grabbed_vehicle = here.veh_at(
-                you.pos_bub() + you.body_state().grab_point );
-        if( grabbed_vehicle && &grabbed_vehicle->vehicle() == &entry ) {
-            return make_game_error_result( state, {
-                "unsupported_state",
-                "services.relocation.move does not support a Vehicle linked to a grab"
-            } );
-        }
+    tripoint_bub_ms source_local;
+    if( const std::optional<game_handle_error> source_error =
+            validate_vehicle_relocation_source( here, entry, source_abs, source_local ) ) {
+        return make_game_error_result( state, *source_error );
     }
 
     if( source_abs == target_abs ) {
@@ -150,47 +216,10 @@ sol::table relocate_vehicle_move(
                    world_generation );
     }
 
-    if( target_abs.z() != source_abs.z() ) {
-        return make_game_error_result( state, {
-            "z_mismatch",
-            "services.relocation.move requires the target token to use the Vehicle source z-level"
-        } );
-    }
-    if( !point_is_loaded( target_abs ) ) {
-        return make_game_error_result( state, {
-            "target_unloaded",
-            "services.relocation.move requires the Vehicle target anchor to be loaded and in bounds"
-        } );
-    }
-
-    for( const vpart_reference &part : entry.get_all_parts_with_fakes( true ) ) {
-        const tripoint_rel_ms relative =
-            part.pos_bub( here ) - source_local;
-        const tripoint_abs_ms target_part = target_abs + relative;
-        if( relative.z() != 0 || target_part.z() != target_abs.z() ) {
-            return make_game_error_result( state, {
-                "z_mismatch",
-                "services.relocation.move requires the complete Vehicle footprint to stay on one z-level"
-            } );
-        }
-        if( !point_is_loaded( target_part ) ) {
-            return make_game_error_result( state, {
-                "target_unloaded",
-                "services.relocation.move requires the complete Vehicle target footprint to be loaded and in bounds"
-            } );
-        }
-        if( part.info().has_flag( flag_wiring ) ||
-            part.info().base_item == itype_power_cord ) {
-            continue;
-        }
-        const veh_collision collision = entry.part_collision(
-                                            here, part.part_index(), target_part, true, false );
-        if( collision.type != veh_coll_nothing ) {
-            return make_game_error_result( state, {
-                "blocked",
-                "services.relocation.move Vehicle footprint collides with terrain, furniture, field, Creature, or another Vehicle"
-            } );
-        }
+    if( const std::optional<game_handle_error> target_error =
+            validate_vehicle_relocation_target(
+                here, entry, source_abs, source_local, target_abs ) ) {
+        return make_game_error_result( state, *target_error );
     }
 
     if( !teleport::teleport_vehicle( entry, target_abs, false ) ) {

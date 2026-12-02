@@ -7,31 +7,30 @@ static const damage_type_id damage_heat( "heat" );
 namespace cata::lua_platform
 {
 
-void items_content_transaction::impl::apply_foundations()
+void items_content_transaction::impl::apply_foundations_migrations_and_flags()
 {
-    auto *pimpl_ = this;
-    for( const auto &entry : pimpl_->item_migrations ) {
+    for( const auto &entry : item_migrations ) {
         migration native = entry->specification;
-        native.source = pimpl_->owner;
+        native.source = owner;
         auto &registry = item_controller->migrations;
         for( const itype_id &id : entry->from ) {
             const auto previous = registry.find( id );
-            pimpl_->item_migration_undo.emplace_back(
+            item_migration_undo.emplace_back(
                 id, previous == registry.end() ? std::nullopt :
                 std::optional<std::vector<migration>>( previous->second ) );
             native.id = id;
             item_controller->add_migration( native );
         }
     }
-    for( const json_flag_registration &entry : pimpl_->json_flags ) {
+    for( const json_flag_registration &entry : json_flags ) {
         const flag_id id( entry.definition->id );
-        pimpl_->json_flag_undo.emplace_back(
+        json_flag_undo.emplace_back(
             id, id.is_valid() ? std::optional<json_flag>( id.obj() ) : std::nullopt );
         const json_flag_definition_data &source = *entry.definition;
         json_flag native;
         native.id = id;
         native.was_loaded = true;
-        native.src.emplace_back( id, mod_id( pimpl_->owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.info_ = source.info.native();
         native.restriction_ = source.restriction.native();
         native.name_ = source.name.native();
@@ -45,41 +44,44 @@ void items_content_transaction::impl::apply_foundations()
         detail::json_flag_registry().restore( native );
     }
 
-    for( const math_function_registration &entry : pimpl_->math_functions ) {
+    for( const math_function_registration &entry : math_functions ) {
         const jmath_func_id id( entry.definition->id );
-        pimpl_->math_function_undo.emplace_back(
+        math_function_undo.emplace_back(
             id, id.is_valid() ? std::optional<jmath_func>( id.obj() ) : std::nullopt );
         const math_function_definition_data &source = *entry.definition;
         jmath_func native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( pimpl_->owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         native.num_params = static_cast<int>( source.num_args );
         native._str = source.expression;
         detail::jmath_func_registry().restore( native );
     }
-    if( !pimpl_->math_functions.empty() ) {
+    if( !math_functions.empty() ) {
         detail::jmath_func_registry().finalize();
     }
 
-    for( const tool_quality_registration &entry : pimpl_->tool_qualities ) {
+    for( const tool_quality_registration &entry : tool_qualities ) {
         const quality_id id( entry.definition->id );
-        pimpl_->tool_quality_undo.emplace_back(
+        tool_quality_undo.emplace_back(
             id, id.is_valid() ? std::optional<quality>( id.obj() ) : std::nullopt );
         quality native;
         native.id = id;
         native.name = entry.definition->name.native();
         native.was_loaded = true;
-        native.src.emplace_back( id, mod_id( pimpl_->owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         for( const auto &[level, text] : entry.definition->usages ) {
             native.usages.emplace_back( static_cast<int>( level ), text );
         }
         detail::tool_quality_registry().restore( native );
     }
+}
 
-    for( const skill_display_registration &entry : pimpl_->skill_displays ) {
+void items_content_transaction::impl::apply_foundations_skills()
+{
+    for( const skill_display_registration &entry : skill_displays ) {
         const skill_displayType_id id( entry.definition->id );
-        pimpl_->skill_display_undo.emplace_back(
+        skill_display_undo.emplace_back(
             id, id.is_valid() ? std::optional<SkillDisplayType>( id.obj() ) : std::nullopt );
         SkillDisplayType::skillTypes.erase(
             std::remove_if( SkillDisplayType::skillTypes.begin(),
@@ -92,9 +94,9 @@ void items_content_transaction::impl::apply_foundations()
             id, entry.definition->label.native() );
     }
 
-    for( const skill_registration &entry : pimpl_->skills ) {
+    for( const skill_registration &entry : skills ) {
         const skill_id id( entry.definition->id );
-        pimpl_->skill_undo.emplace_back(
+        skill_undo.emplace_back(
             id, id.is_valid() ? std::optional<Skill>( id.obj() ) : std::nullopt );
         Skill::skills.erase( std::remove_if( Skill::skills.begin(), Skill::skills.end(),
         [&id]( const Skill & value ) {
@@ -138,10 +140,13 @@ void items_content_transaction::impl::apply_foundations()
             Skill::skills.push_back( std::move( native ) );
         }
     }
+}
 
-    for( const vitamin_registration &entry : pimpl_->vitamins ) {
+void items_content_transaction::impl::apply_foundations_vitamins_and_damage()
+{
+    for( const vitamin_registration &entry : vitamins ) {
         const vitamin_id id( entry.definition->id );
-        pimpl_->vitamin_undo.emplace_back(
+        vitamin_undo.emplace_back(
             id, id.is_valid() ? std::optional<vitamin>( id.obj() ) : std::nullopt );
         const vitamin_definition_data &source = *entry.definition;
         vitamin native;
@@ -175,9 +180,9 @@ void items_content_transaction::impl::apply_foundations()
         detail::vitamin_registry().restore( native );
     }
 
-    for( const damage_type_registration &entry : pimpl_->damage_types ) {
+    for( const damage_type_registration &entry : damage_types ) {
         const damage_type_id id( entry.definition->id );
-        pimpl_->damage_type_undo.emplace_back(
+        damage_type_undo.emplace_back(
             id, id.is_valid() ? std::optional<damage_type>( id.obj() ) : std::nullopt );
         const damage_type_definition_data &source = *entry.definition;
         damage_type native;
@@ -214,178 +219,147 @@ void items_content_transaction::impl::apply_foundations()
     }
 }
 
-void items_content_transaction::impl::apply_materials()
+void items_content_transaction::impl::apply_material_scalar_fields(
+    const material_definition_data &source, material_type &native )
 {
-    auto *pimpl_ = this;
-    auto &registry = detail::material_registry();
-    const auto find_parent = [&registry]( const std::string & id ) -> const material_type * {
-        const material_id parent_id( id );
-        return registry.is_valid( parent_id ) ? &registry.obj( parent_id ) :
-                       registry.find_abstract( id );
-    };
-    std::vector<std::size_t> order;
-    std::string inheritance_error;
-    if( !detail::resolve_platform_inheritance_order( pimpl_->materials,
-    []( const material_registration & entry ) {
-    return entry.definition->id;
-}, []( const material_registration & entry ) {
-    return entry.definition->copy_from;
-}, [&find_parent]( const std::string & id ) {
-    return find_parent( id ) != nullptr;
-    }, order, inheritance_error, "material" ) ) {
-        throw std::runtime_error( inheritance_error );
+    if( !source.name.empty() ) {
+        native._name = source.name.native();
     }
-    for( const std::size_t index : order ) {
-        const material_definition_data &source = *pimpl_->materials[index].definition;
-        const material_id id( source.id );
-        pimpl_->material_undo.emplace_back(
-            id, id.is_valid() ? std::optional<material_type>( id.obj() ) : std::nullopt );
-        material_type native;
-        if( !source.copy_from.empty() ) {
-            native = *find_parent( source.copy_from );
-        } else {
-            native._bash_dmg_verb = no_translation( "damages" );
-            native._cut_dmg_verb = no_translation( "damages" );
+    if( !source.salvaged_into.empty() ) {
+        native._salvaged_into = itype_id( source.salvaged_into );
+    }
+    if( !source.repaired_with.empty() ) {
+        native._repaired_with.clear();
+        for( const std::string &rep : source.repaired_with ) {
+            native._repaired_with.insert( itype_id( rep ) );
         }
-        native.id = id;
-        mod_tracker::assign_src( native, pimpl_->owner );
-        native.was_loaded = true;
-        if( !source.name.empty() ) {
-            native._name = source.name.native();
-        }
-        if( !source.salvaged_into.empty() ) {
-            native._salvaged_into = itype_id( source.salvaged_into );
-        }
-        if( !source.repaired_with.empty() ) {
-            native._repaired_with.clear();
-            for( const std::string &rep : source.repaired_with ) {
-                native._repaired_with.insert( itype_id( rep ) );
-            }
-        }
-        if( !source.repaired_with_name.empty() ) {
-            native._repaired_with_name = source.repaired_with_name.native();
-        }
-        if( source.chip_resistance ) {
-            native._chip_resist = static_cast<int>( *source.chip_resistance );
-        }
-        if( source.breathability ) {
-            native._breathability = static_cast<breathability_rating>( *source.breathability );
-        }
-        if( source.repair_difficulty ) {
-            native._repair_difficulty = static_cast<int>( *source.repair_difficulty );
-        }
-        if( source.density ) {
-            native._density = static_cast<float>( *source.density );
-        }
-        if( source.sheet_thickness ) {
-            native._sheet_thickness = static_cast<float>( *source.sheet_thickness );
-        }
-        if( source.specific_heat_liquid ) {
-            native._specific_heat_liquid = static_cast<float>( *source.specific_heat_liquid );
-        }
-        if( source.specific_heat_solid ) {
-            native._specific_heat_solid = static_cast<float>( *source.specific_heat_solid );
-        }
-        if( source.latent_heat ) {
-            native._latent_heat = static_cast<float>( *source.latent_heat );
-        }
-        if( source.freezing_point ) {
-            native._freeze_point = static_cast<float>( *source.freezing_point );
-        }
-        if( source.rotting ) {
-            native._rotting = *source.rotting;
-        }
-        if( source.soft ) {
-            native._soft = *source.soft;
-        }
-        if( source.uncomfortable ) {
-            native._uncomfortable = *source.uncomfortable;
-        }
-        if( source.conductive ) {
-            native._conductive = *source.conductive;
-        }
-        if( source.wind_resistance ) {
-            native._wind_resist = static_cast<int>( *source.wind_resistance );
-        }
-        if( !source.bash_damage_verb.empty() ) {
-            native._bash_dmg_verb = source.bash_damage_verb.native();
-        }
-        if( !source.cut_damage_verb.empty() ) {
-            native._cut_dmg_verb = source.cut_damage_verb.native();
-        }
-        for( std::size_t level = 0; level < source.damage_adjectives.size(); ++level ) {
-            const authored_text &adjective = source.damage_adjectives[level];
-            if( adjective.empty() ) {
-                continue;
-            }
-            if( level > native._dmg_adj.size() ) {
-                throw std::runtime_error( "material '" + source.id +
-                                          "' has an undefined intermediate adjective level" );
-            }
-            if( level == native._dmg_adj.size() ) {
-                native._dmg_adj.push_back( adjective.native() );
-            } else {
-                native._dmg_adj[level] = adjective.native();
-            }
-        }
-        for( const auto &[damage_id, amount] : source.resistances ) {
-            const damage_type_id damage_key( damage_id );
-            native._resistances.set_resist( damage_key, static_cast<float>( amount ) );
-            if( !native.has_dedicated_resist( damage_key ) ) {
-                native._res_was_loaded.push_back( damage_key );
-            }
-        }
-        for( const auto &[vitamin_key, amount] : source.vitamins ) {
-            native._vitamins[vitamin_id( vitamin_key )] = amount;
-        }
-        if( !source.burn_data.empty() ) {
-            native._burn_data.clear();
-        }
-        for( const material_burn_definition &burn : source.burn_data ) {
-            native._burn_data.push_back( {
-                burn.immune,
-                units::from_milliliter<std::int64_t>( burn.volume_ml_per_turn ),
-                static_cast<float>( burn.fuel ), static_cast<float>( burn.smoke ),
-                static_cast<float>( burn.burn )
-            } );
-        }
-        if( native._burn_data.empty() ) {
-            mat_burn_data default_burn;
-            default_burn.burn = native._resistances.type_resist( damage_heat ) <= 0.0F;
-            native._burn_data.push_back( default_burn );
-        }
-        if( !source.burn_products.empty() ) {
-            native._burn_products.clear();
-        }
-        for( const auto &[product, efficiency] : source.burn_products ) {
-            native._burn_products.emplace_back( itype_id( product ),
-                                                static_cast<float>( efficiency ) );
-        }
-        if( source.has_fuel ) {
-            native.fuel.energy = units::from_kilojoule<std::int64_t>(
-                                     source.fuel_energy_kilojoules );
-            native.fuel.pump_terrain = source.fuel_pump_terrain;
-            native.fuel.is_perpetual_fuel = source.perpetual_fuel;
-            native.fuel.explosion_data.explosion_chance_hot =
-                static_cast<int>( source.explosion_chance_hot );
-            native.fuel.explosion_data.explosion_chance_cold =
-                static_cast<int>( source.explosion_chance_cold );
-            native.fuel.explosion_data.explosion_factor =
-                static_cast<float>( source.explosion_factor );
-            native.fuel.explosion_data.fiery_explosion = source.fiery_explosion;
-            native.fuel.explosion_data.fuel_size_factor =
-                static_cast<float>( source.fuel_size_factor );
-        }
-        registry.restore( native );
+    }
+    if( !source.repaired_with_name.empty() ) {
+        native._repaired_with_name = source.repaired_with_name.native();
+    }
+    if( source.chip_resistance ) {
+        native._chip_resist = static_cast<int>( *source.chip_resistance );
+    }
+    if( source.breathability ) {
+        native._breathability = static_cast<breathability_rating>( *source.breathability );
+    }
+    if( source.repair_difficulty ) {
+        native._repair_difficulty = static_cast<int>( *source.repair_difficulty );
+    }
+    if( source.density ) {
+        native._density = static_cast<float>( *source.density );
+    }
+    if( source.sheet_thickness ) {
+        native._sheet_thickness = static_cast<float>( *source.sheet_thickness );
+    }
+    if( source.specific_heat_liquid ) {
+        native._specific_heat_liquid = static_cast<float>( *source.specific_heat_liquid );
+    }
+    if( source.specific_heat_solid ) {
+        native._specific_heat_solid = static_cast<float>( *source.specific_heat_solid );
+    }
+    if( source.latent_heat ) {
+        native._latent_heat = static_cast<float>( *source.latent_heat );
+    }
+    if( source.freezing_point ) {
+        native._freeze_point = static_cast<float>( *source.freezing_point );
+    }
+    if( source.rotting ) {
+        native._rotting = *source.rotting;
+    }
+    if( source.soft ) {
+        native._soft = *source.soft;
+    }
+    if( source.uncomfortable ) {
+        native._uncomfortable = *source.uncomfortable;
+    }
+    if( source.conductive ) {
+        native._conductive = *source.conductive;
+    }
+    if( source.wind_resistance ) {
+        native._wind_resist = static_cast<int>( *source.wind_resistance );
+    }
+    if( !source.bash_damage_verb.empty() ) {
+        native._bash_dmg_verb = source.bash_damage_verb.native();
+    }
+    if( !source.cut_damage_verb.empty() ) {
+        native._cut_dmg_verb = source.cut_damage_verb.native();
     }
 }
 
-void items_content_transaction::impl::apply_catalogs()
+void items_content_transaction::impl::apply_material_combat_and_burn_fields(
+    const material_definition_data &source, material_type &native )
 {
-    auto *pimpl_ = this;
-    for( const proficiency_category_registration &entry : pimpl_->proficiency_categories ) {
+    for( std::size_t level = 0; level < source.damage_adjectives.size(); ++level ) {
+        const authored_text &adjective = source.damage_adjectives[level];
+        if( adjective.empty() ) {
+            continue;
+        }
+        if( level > native._dmg_adj.size() ) {
+            throw std::runtime_error( "material '" + source.id +
+                                      "' has an undefined intermediate adjective level" );
+        }
+        if( level == native._dmg_adj.size() ) {
+            native._dmg_adj.push_back( adjective.native() );
+        } else {
+            native._dmg_adj[level] = adjective.native();
+        }
+    }
+    for( const auto &[damage_id, amount] : source.resistances ) {
+        const damage_type_id damage_key( damage_id );
+        native._resistances.set_resist( damage_key, static_cast<float>( amount ) );
+        if( !native.has_dedicated_resist( damage_key ) ) {
+            native._res_was_loaded.push_back( damage_key );
+        }
+    }
+    for( const auto &[vitamin_key, amount] : source.vitamins ) {
+        native._vitamins[vitamin_id( vitamin_key )] = amount;
+    }
+    if( !source.burn_data.empty() ) {
+        native._burn_data.clear();
+    }
+    for( const material_burn_definition &burn : source.burn_data ) {
+        native._burn_data.push_back( {
+            burn.immune,
+            units::from_milliliter<std::int64_t>( burn.volume_ml_per_turn ),
+            static_cast<float>( burn.fuel ), static_cast<float>( burn.smoke ),
+            static_cast<float>( burn.burn )
+        } );
+    }
+    if( native._burn_data.empty() ) {
+        mat_burn_data default_burn;
+        default_burn.burn = native._resistances.type_resist( damage_heat ) <= 0.0F;
+        native._burn_data.push_back( default_burn );
+    }
+    if( !source.burn_products.empty() ) {
+        native._burn_products.clear();
+    }
+    for( const auto &[product, efficiency] : source.burn_products ) {
+        native._burn_products.emplace_back( itype_id( product ),
+                                            static_cast<float>( efficiency ) );
+    }
+    if( source.has_fuel ) {
+        native.fuel.energy = units::from_kilojoule<std::int64_t>(
+                                 source.fuel_energy_kilojoules );
+        native.fuel.pump_terrain = source.fuel_pump_terrain;
+        native.fuel.is_perpetual_fuel = source.perpetual_fuel;
+        native.fuel.explosion_data.explosion_chance_hot =
+            static_cast<int>( source.explosion_chance_hot );
+        native.fuel.explosion_data.explosion_chance_cold =
+            static_cast<int>( source.explosion_chance_cold );
+        native.fuel.explosion_data.explosion_factor =
+            static_cast<float>( source.explosion_factor );
+        native.fuel.explosion_data.fiery_explosion = source.fiery_explosion;
+        native.fuel.explosion_data.fuel_size_factor =
+            static_cast<float>( source.fuel_size_factor );
+    }
+}
+
+void items_content_transaction::impl::apply_proficiency_and_weapon_catalogs()
+{
+    for( const proficiency_category_registration &entry : proficiency_categories ) {
         const proficiency_category_id id( entry.definition->id );
-        pimpl_->proficiency_category_undo.emplace_back(
+        proficiency_category_undo.emplace_back(
             id, id.is_valid() ? std::optional<proficiency_category>( id.obj() ) : std::nullopt );
         proficiency_category native;
         native.id = id;
@@ -409,15 +383,15 @@ void items_content_transaction::impl::apply_catalogs()
         }
         return proficiency_bonus_type::stamina;
     };
-    for( const proficiency_registration &entry : pimpl_->proficiencies ) {
+    for( const proficiency_registration &entry : proficiencies ) {
         const proficiency_id id( entry.definition->id );
-        pimpl_->proficiency_undo.emplace_back(
+        proficiency_undo.emplace_back(
             id, id.is_valid() ? std::optional<proficiency>( id.obj() ) : std::nullopt );
         const proficiency_definition_data &source = *entry.definition;
         proficiency native;
         native.id = id;
         native._category = proficiency_category_id( source.category );
-        native.src.emplace_back( id, mod_id( pimpl_->owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         native._name = source.name.native();
         native._description = source.description.native();
@@ -440,13 +414,13 @@ void items_content_transaction::impl::apply_catalogs()
         }
         detail::proficiency_registry().restore( native );
     }
-    for( const weapon_category_registration &entry : pimpl_->weapon_categories ) {
+    for( const weapon_category_registration &entry : weapon_categories ) {
         const weapon_category_id id( entry.definition->id );
-        pimpl_->weapon_category_undo.emplace_back(
+        weapon_category_undo.emplace_back(
             id, id.is_valid() ? std::optional<weapon_category>( id.obj() ) : std::nullopt );
         weapon_category native;
         native.id = id;
-        native.src.emplace_back( id, mod_id( pimpl_->owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
         native.name_ = entry.definition->name.native();
         for( const std::string &proficiency : entry.definition->proficiencies ) {
@@ -454,9 +428,13 @@ void items_content_transaction::impl::apply_catalogs()
         }
         detail::weapon_category_registry().restore( native );
     }
-    for( const item_category_registration &entry : pimpl_->item_categories ) {
+}
+
+void items_content_transaction::impl::apply_category_and_ammo_catalogs()
+{
+    for( const item_category_registration &entry : item_categories ) {
         const item_category_id id( entry.definition->id );
-        pimpl_->item_category_undo.emplace_back(
+        item_category_undo.emplace_back(
             id, id.is_valid() ? std::optional<item_category>( id.obj() ) : std::nullopt,
             id.is_valid() ? id.obj().get_spawn_rate() : 1.0F );
         const item_category_definition_data &source = *entry.definition;
@@ -464,7 +442,7 @@ void items_content_transaction::impl::apply_catalogs()
                               source.noun.native(),
                               static_cast<int>( source.sort_rank ) );
         native.was_loaded = true;
-        native.src.emplace_back( id, mod_id( pimpl_->owner ) );
+        native.src.emplace_back( id, mod_id( owner ) );
         if( !source.zone.empty() ) {
             native.zone_ = zone_type_id( source.zone );
         }
@@ -483,9 +461,9 @@ void items_content_transaction::impl::apply_catalogs()
             id.obj().set_spawn_rate( static_cast<float>( source.spawn_rate ) );
         }
     }
-    for( const crafting_category_registration &entry : pimpl_->crafting_categories ) {
+    for( const crafting_category_registration &entry : crafting_categories ) {
         const crafting_category_id id( entry.definition->id );
-        pimpl_->crafting_category_undo.emplace_back(
+        crafting_category_undo.emplace_back(
             id, id.is_valid() ? std::optional<crafting_category>( id.obj() ) : std::nullopt );
         crafting_category native;
         native.id = id;
@@ -497,11 +475,11 @@ void items_content_transaction::impl::apply_catalogs()
         native.subcategories = entry.definition->subcategories;
         detail::crafting_category_registry().restore( native );
     }
-    const std::size_t load_index = ammunition_type::mod_load_index( pimpl_->owner );
-    for( const ammunition_type_registration &entry : pimpl_->ammunition_types ) {
+    const std::size_t load_index = ammunition_type::mod_load_index( owner );
+    for( const ammunition_type_registration &entry : ammunition_types ) {
         const ammotype id( entry.definition->id );
         const auto previous = ammunition_type::registry().find( id );
-        pimpl_->ammunition_type_undo.emplace_back(
+        ammunition_type_undo.emplace_back(
             id, previous == ammunition_type::registry().end() ?
             std::optional<ammunition_type>() : std::optional<ammunition_type>( previous->second ) );
         ammunition_type native;
@@ -517,6 +495,60 @@ void items_content_transaction::impl::apply_catalogs()
         }
         ammunition_type::registry()[id] = std::move( native );
     }
+}
+
+void items_content_transaction::impl::apply_foundations()
+{
+    apply_foundations_migrations_and_flags();
+    apply_foundations_skills();
+    apply_foundations_vitamins_and_damage();
+}
+
+void items_content_transaction::impl::apply_materials()
+{
+    auto &registry = detail::material_registry();
+    const auto find_parent = [&registry]( const std::string & id ) -> const material_type * {
+        const material_id parent_id( id );
+        return registry.is_valid( parent_id ) ? &registry.obj( parent_id ) :
+               registry.find_abstract( id );
+    };
+    std::vector<std::size_t> order;
+    std::string inheritance_error;
+    if( !detail::resolve_platform_inheritance_order( materials,
+    []( const material_registration & entry ) {
+    return entry.definition->id;
+}, []( const material_registration & entry ) {
+    return entry.definition->copy_from;
+}, [&find_parent]( const std::string & id ) {
+    return find_parent( id ) != nullptr;
+    }, order, inheritance_error, "material" ) ) {
+        throw std::runtime_error( inheritance_error );
+    }
+    for( const std::size_t index : order ) {
+        const material_definition_data &source = *materials[index].definition;
+        const material_id id( source.id );
+        material_undo.emplace_back(
+            id, id.is_valid() ? std::optional<material_type>( id.obj() ) : std::nullopt );
+        material_type native;
+        if( !source.copy_from.empty() ) {
+            native = *find_parent( source.copy_from );
+        } else {
+            native._bash_dmg_verb = no_translation( "damages" );
+            native._cut_dmg_verb = no_translation( "damages" );
+        }
+        native.id = id;
+        mod_tracker::assign_src( native, owner );
+        native.was_loaded = true;
+        apply_material_scalar_fields( source, native );
+        apply_material_combat_and_burn_fields( source, native );
+        registry.restore( native );
+    }
+}
+
+void items_content_transaction::impl::apply_catalogs()
+{
+    apply_proficiency_and_weapon_catalogs();
+    apply_category_and_ammo_catalogs();
 }
 
 } // namespace cata::lua_platform

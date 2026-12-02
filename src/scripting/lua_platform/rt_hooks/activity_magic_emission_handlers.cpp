@@ -24,6 +24,69 @@ using detail::platform_talker_to_lua;
 using detail::platform_vehicle_handle;
 using detail::report_callback_error;
 
+namespace
+{
+
+struct activity_result_patch {
+    int moves_total = 0;
+    int moves_left = 0;
+    int index = 0;
+    int position = 0;
+    std::string name;
+    bool cancel = false;
+};
+
+int read_activity_integer_field( const sol::table &returned, const std::string &field,
+                                 const int fallback )
+{
+    const sol::optional<sol::object> candidate = returned.get<sol::optional<sol::object>>( field );
+    if( !candidate ) {
+        return fallback;
+    }
+    if( candidate->get_type() != sol::type::number || !candidate->is<lua_Integer>() ) {
+        throw std::invalid_argument( "activity result field '" + field + "' must be an integer" );
+    }
+    const lua_Integer value = candidate->as<lua_Integer>();
+    if( value < std::numeric_limits<int>::min() || value > std::numeric_limits<int>::max() ) {
+        throw std::invalid_argument( "activity result field '" + field +
+                                     "' is outside the native integer range" );
+    }
+    return static_cast<int>( value );
+}
+
+void parse_activity_result_table( const sol::table &returned, activity_result_patch &patch )
+{
+    patch.moves_total = read_activity_integer_field( returned, "moves_total", patch.moves_total );
+    patch.moves_left = read_activity_integer_field( returned, "moves_left", patch.moves_left );
+    patch.index = read_activity_integer_field( returned, "index", patch.index );
+    patch.position = read_activity_integer_field( returned, "position", patch.position );
+    if( patch.moves_total < 0 ) {
+        throw std::invalid_argument( "activity result field 'moves_total' cannot be negative" );
+    }
+
+    if( const sol::optional<sol::object> candidate =
+            returned.get<sol::optional<sol::object>>( "cancel" ) ) {
+        if( candidate->get_type() != sol::type::boolean ) {
+            throw std::invalid_argument( "activity result field 'cancel' must be a boolean" );
+        }
+        patch.cancel = candidate->as<bool>();
+    }
+
+    if( const sol::optional<sol::object> candidate =
+            returned.get<sol::optional<sol::object>>( "name" ) ) {
+        if( candidate->get_type() != sol::type::string ) {
+            throw std::invalid_argument( "activity result field 'name' must be a string" );
+        }
+        patch.name = candidate->as<std::string>();
+        if( patch.name.size() > 1024 || patch.name.find( '\0' ) != std::string::npos ) {
+            throw std::invalid_argument(
+                "activity result field 'name' exceeds its native bound" );
+        }
+    }
+}
+
+} // namespace
+
 bool invoke_activity_type_handler(
     const std::string_view activity_type_id_value, const std::string_view phase,
     player_activity &activity, Character &character )
@@ -102,76 +165,21 @@ bool invoke_activity_type_handler(
         if( !same_activity() ) {
             return true;
         }
-        const int current_moves_total = activity.moves_total;
-        const int current_moves_left = activity.moves_left;
-        const int current_index = activity.index;
-        const int current_position = activity.position;
-        const std::string current_name = activity.name;
+        activity_result_patch patch = {
+            activity.moves_total, activity.moves_left, activity.index,
+            activity.position, activity.name, false
+        };
         try {
-            const sol::table returned = result.get<sol::table>();
-            const auto integer_field = [&returned]( const std::string & field,
-            const int fallback ) {
-                const sol::optional<sol::object> candidate =
-                    returned.get<sol::optional<sol::object>>( field );
-                if( !candidate ) {
-                    return fallback;
-                }
-                if( candidate->get_type() != sol::type::number ||
-                    !candidate->is<lua_Integer>() ) {
-                    throw std::invalid_argument( "activity result field '" + field +
-                                                 "' must be an integer" );
-                }
-                const lua_Integer value = candidate->as<lua_Integer>();
-                if( value < std::numeric_limits<int>::min() ||
-                    value > std::numeric_limits<int>::max() ) {
-                    throw std::invalid_argument( "activity result field '" + field +
-                                                 "' is outside the native integer range" );
-                }
-                return static_cast<int>( value );
-            };
-
-            const int moves_total = integer_field( "moves_total", current_moves_total );
-            const int moves_left = integer_field( "moves_left", current_moves_left );
-            const int index = integer_field( "index", current_index );
-            const int position = integer_field( "position", current_position );
-            if( moves_total < 0 ) {
-                throw std::invalid_argument(
-                    "activity result field 'moves_total' cannot be negative" );
-            }
-
-            bool cancel = false;
-            if( const sol::optional<sol::object> candidate =
-                    returned.get<sol::optional<sol::object>>( "cancel" ) ) {
-                if( candidate->get_type() != sol::type::boolean ) {
-                    throw std::invalid_argument(
-                        "activity result field 'cancel' must be a boolean" );
-                }
-                cancel = candidate->as<bool>();
-            }
-
-            std::string name = current_name;
-            if( const sol::optional<sol::object> candidate =
-                    returned.get<sol::optional<sol::object>>( "name" ) ) {
-                if( candidate->get_type() != sol::type::string ) {
-                    throw std::invalid_argument(
-                        "activity result field 'name' must be a string" );
-                }
-                name = candidate->as<std::string>();
-                if( name.size() > 1024 || name.find( '\0' ) != std::string::npos ) {
-                    throw std::invalid_argument(
-                        "activity result field 'name' exceeds its native bound" );
-                }
-            }
-
+            parse_activity_result_table( result.get<sol::table>(), patch );
             if( !same_activity() ) {
                 return true;
             }
-            activity.moves_total = moves_total;
-            activity.moves_left = moves_left;
-            activity.index = index;
-            activity.position = position;
-            activity.name = std::move( name );
-            if( cancel ) {
+            activity.moves_total = patch.moves_total;
+            activity.moves_left = patch.moves_left;
+            activity.index = patch.index;
+            activity.position = patch.position;
+            activity.name = std::move( patch.name );
+            if( patch.cancel ) {
                 activity.set_to_null();
             }
         } catch( const std::exception &exception ) {

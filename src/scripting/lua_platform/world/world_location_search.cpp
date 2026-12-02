@@ -273,6 +273,70 @@ static bool location_matches_selector(
     return false;
 }
 
+static std::optional<tripoint_abs_ms> find_selector_anchor(
+    map &here,
+    const tripoint_abs_ms &origin,
+    const tripoint_bub_ms &local_origin,
+    const location_selector &selector,
+    const location_search_options &options )
+{
+    if( selector.kind == location_selector_kind::none ) {
+        return origin;
+    }
+    std::vector<shared_ptr_fast<npc>> nearby_npcs;
+    if( selector.kind == location_selector_kind::npc ) {
+        const int submap_radius = std::max(
+                                      1,
+                                      options.target_max_radius / SEEX + 1 );
+        nearby_npcs = overmap_buffer.get_npcs_near(
+                          project_to<coords::sm>( origin ),
+                          submap_radius );
+    }
+    for( const tripoint_bub_ms &position :
+         here.points_in_radius(
+             local_origin,
+             static_cast<std::size_t>( options.target_max_radius ), 0 ) ) {
+        const int distance = rl_dist( options.distance_origin.value_or( origin ),
+                                      here.get_abs( position ) );
+        if( distance <= options.target_min_radius ) {
+            continue;
+        }
+        if( location_matches_selector( here, position, selector, nearby_npcs ) ) {
+            return here.get_abs( position );
+        }
+    }
+    return std::nullopt;
+}
+
+static std::optional<tripoint_abs_ms> select_random_location_around(
+    map &here,
+    const tripoint_abs_ms &anchor,
+    const location_search_options &options )
+{
+    if( options.max_radius <= 0 ) {
+        return anchor;
+    }
+    for( int attempt = 0; attempt < options.random_attempts; ++attempt ) {
+        const tripoint_abs_ms candidate =
+            anchor + tripoint_rel_ms(
+                rng( -options.max_radius, options.max_radius ),
+                rng( -options.max_radius, options.max_radius ), 0 );
+        if( rl_dist( anchor, candidate ) < options.min_radius ||
+            ( !options.allow_unloaded_candidates && !here.inbounds( candidate ) ) ) {
+            continue;
+        }
+        const tripoint_bub_ms local = here.get_bub( candidate );
+        if( options.outdoor_only && !here.is_outside( local ) ) {
+            continue;
+        }
+        if( options.passable_only && !here.passable_through( local ) ) {
+            continue;
+        }
+        return candidate;
+    }
+    return std::nullopt;
+}
+
 sol::table find_world_location(
     sol::this_state lua,
     const script_tripoint_coord &requested_origin,
@@ -341,83 +405,25 @@ sol::table find_world_location(
         return result;
     }
 
-    tripoint_abs_ms anchor = origin;
-    if( selector.kind != location_selector_kind::none ) {
-        std::vector<shared_ptr_fast<npc>> nearby_npcs;
-        if( selector.kind == location_selector_kind::npc ) {
-            const int submap_radius = std::max(
-                                          1,
-                                          options.target_max_radius / SEEX + 1 );
-            nearby_npcs = overmap_buffer.get_npcs_near(
-                              project_to<coords::sm>( origin ),
-                              submap_radius );
-        }
-        const tripoint_bub_ms center = *local_origin;
-        bool matched = false;
-        for( const tripoint_bub_ms &position :
-             here.points_in_radius(
-                 center,
-                 static_cast<std::size_t>(
-                     options.target_max_radius ), 0 ) ) {
-            const int distance = rl_dist( options.distance_origin.value_or( origin ),
-                                          here.get_abs( position ) );
-            if( distance <= options.target_min_radius ) {
-                continue;
-            }
-            if( location_matches_selector(
-                    here, position, selector, nearby_npcs ) ) {
-                anchor = here.get_abs( position );
-                matched = true;
-                break;
-            }
-        }
-        if( !matched ) {
-            result["reason"] = "selector_not_found";
-            result["position"] = sol::nil;
-            return result;
-        }
+    const std::optional<tripoint_abs_ms> anchor =
+        find_selector_anchor( here, origin, *local_origin, selector, options );
+    if( !anchor ) {
+        result["reason"] = "selector_not_found";
+        result["position"] = sol::nil;
+        return result;
     }
 
-    tripoint_abs_ms selected = anchor;
-    if( options.max_radius > 0 ) {
-        bool found_random = false;
-        for( int attempt = 0;
-             attempt < options.random_attempts; ++attempt ) {
-            const tripoint_abs_ms candidate =
-                anchor + tripoint_rel_ms(
-                    rng( -options.max_radius,
-                         options.max_radius ),
-                    rng( -options.max_radius,
-                         options.max_radius ), 0 );
-            if( rl_dist( anchor, candidate ) <
-                options.min_radius ||
-                ( !options.allow_unloaded_candidates && !here.inbounds( candidate ) ) ) {
-                continue;
-            }
-            const tripoint_bub_ms local =
-                here.get_bub( candidate );
-            if( options.outdoor_only &&
-                !here.is_outside( local ) ) {
-                continue;
-            }
-            if( options.passable_only &&
-                !here.passable_through( local ) ) {
-                continue;
-            }
-            selected = candidate;
-            found_random = true;
-            break;
-        }
-        if( !found_random ) {
-            result["reason"] = "no_valid_random_position";
-            result["position"] = sol::nil;
-            return result;
-        }
+    const std::optional<tripoint_abs_ms> chosen =
+        select_random_location_around( here, *anchor, options );
+    if( !chosen ) {
+        result["reason"] = "no_valid_random_position";
+        result["position"] = sol::nil;
+        return result;
     }
 
-    selected = selected + tripoint_rel_ms(
-                   options.adjustment.x,
-                   options.adjustment.y, 0 );
+    tripoint_abs_ms selected = *chosen + tripoint_rel_ms(
+                                   options.adjustment.x,
+                                   options.adjustment.y, 0 );
     if( options.z_override ) {
         selected = tripoint_abs_ms(
                        selected.xy(), options.adjustment.z );
@@ -436,7 +442,7 @@ sol::table find_world_location(
     result["anchor"] = script_tripoint_coord::from_native(
                            coords::origin::abs,
                            coords::scale::map_square,
-                           anchor.raw() );
+                           anchor->raw() );
     result["position"] = script_tripoint_coord::from_native(
                              coords::origin::abs,
                              coords::scale::map_square,

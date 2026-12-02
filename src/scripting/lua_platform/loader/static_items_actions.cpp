@@ -231,57 +231,18 @@ void write_item_instrument_action( native_flex_writer &json, const sol::table &o
         }
     }
 }
-} // namespace
 
-
-void write_item_native_action( native_flex_writer &json, const sol::object &action )
+bool write_item_utility_and_sound_action( native_flex_writer &json, const sol::table &options,
+        const std::string &kind )
 {
-    if( action.get_type() == sol::type::string ) {
-        const std::string name = action.as<std::string>();
-        if( name == "effect_on_conditions" ) {
-            throw std::invalid_argument( "ordered item definitions require a native item action" );
-        }
-        json.write( name );
-        return;
-    }
-    const sol::table options = action.as<sol::table>();
-    const std::string kind = options.get<std::string>( "kind" );
-    if( kind == "native" ) {
-        const std::string id = options.get<std::string>( "id" );
-        if( id == "effect_on_conditions" ) {
-            throw std::invalid_argument( "ordered item definitions require a native item action" );
-        }
-        json.start_array();
-        json.write( id );
-        json.write( options.get<int>( "ammo_scale" ) );
-        json.end_array();
-        return;
-    }
-    json.start_object();
-    json.member( "type", kind );
-    write_placement_member<int>( json, options, "ammo_scale", "ammo_scale" );
-    if( kind == "transform" || kind == "delayed_transform" ) {
-        write_item_transform_action( json, options );
-        if( kind == "delayed_transform" ) {
-            write_placement_member<int>( json, options, "age", "transform_age" );
-            write_item_text( json, "not_ready_msg", options.raw_get<sol::object>( "not_ready_message" ),
-                             false );
-        }
-    } else if( kind == "consume_drug" ) {
-        write_item_drug_action( json, options );
-    } else if( kind == "heal" ) {
-        write_item_heal_action( json, options );
-    } else if( kind == "explosion" ) {
-        write_item_explosion_action( json, options );
-    } else if( kind == "musical_instrument" ) {
-        write_item_instrument_action( json, options );
-    } else if( kind == "manualnoise" ) {
+    if( kind == "manualnoise" ) {
         write_item_fields<int>( json, options, { { "volume", "noise" }, { "moves", "moves" } } );
         write_item_fields<std::string>( json, options, {
             { "sound_id", "noise_id" }, { "sound_variant", "noise_variant" }
         } );
         write_item_text( json, "use_message", options.raw_get<sol::object>( "message" ), false );
-        write_item_text( json, "noise_message", options.raw_get<sol::object>( "sound_message" ), false );
+        write_item_text( json, "noise_message",
+                         options.raw_get<sol::object>( "sound_message" ), false );
     } else if( kind == "repair_item" ) {
         write_item_fields<std::string>( json, options, {
             { "id", "item_action_type" }, { "skill", "skill" }
@@ -302,8 +263,10 @@ void write_item_native_action( native_flex_writer &json, const sol::object &acti
             { "place_randomly", "place_randomly" }, { "is_pet", "is_pet" }
         } );
         write_item_ids( json, options, { { "skills", "skills" } } );
-        write_item_text( json, "friendly_msg", options.raw_get<sol::object>( "friendly_message" ), false );
-        write_item_text( json, "hostile_msg", options.raw_get<sol::object>( "hostile_message" ), false );
+        write_item_text( json, "friendly_msg",
+                         options.raw_get<sol::object>( "friendly_message" ), false );
+        write_item_text( json, "hostile_msg",
+                         options.raw_get<sol::object>( "hostile_message" ), false );
     } else if( kind == "firestarter" ) {
         write_item_fields<int>( json, options, {
             { "moves", "moves" }, { "slow_moves", "moves_slow" }
@@ -352,7 +315,16 @@ void write_item_native_action( native_flex_writer &json, const sol::object &acti
     } else if( kind == "message" ) {
         write_item_text( json, "name", options.raw_get<sol::object>( "menu_text" ), false );
         write_item_text( json, "message", options.raw_get<sol::object>( "message" ), false );
-    } else if( kind == "attach_molle" || kind == "detach_molle" ) {
+    } else {
+        return false;
+    }
+    return true;
+}
+
+bool write_item_deploy_and_misc_action( native_flex_writer &json, const sol::table &options,
+                                        const std::string &kind )
+{
+    if( kind == "attach_molle" || kind == "detach_molle" ) {
         if( kind == "attach_molle" ) {
             json.member( "size", options.get<int>( "size" ) );
         }
@@ -362,7 +334,8 @@ void write_item_native_action( native_flex_writer &json, const sol::object &acti
         json.member( "level", options.get<int>( "level" ) );
         json.member( "no_fail", options.get<bool>( "no_fail" ) );
         write_item_fields<bool>( json, options, {
-            { "need_worn", "need_worn" }, { "need_wielding", "need_wielding" }, { "mundane", "mundane" }
+            { "need_worn", "need_worn" }, { "need_wielding", "need_wielding" },
+            { "mundane", "mundane" }
         } );
     } else if( kind == "deploy_tent" ) {
         write_placement_member<int>( json, options, "radius", "radius" );
@@ -378,7 +351,8 @@ void write_item_native_action( native_flex_writer &json, const sol::object &acti
     } else if( kind == "place_trap" ) {
         write_placement_member<std::string>( json, options, "trap", "trap" );
         write_item_fields<int>( json, options, { { "moves", "moves" }, { "practice", "practice" } } );
-        write_item_text( json, "done_message", options.raw_get<sol::object>( "done_message" ), false );
+        write_item_text( json, "done_message",
+                         options.raw_get<sol::object>( "done_message" ), false );
     } else if( kind == "weigh_self" ) {
         write_placement_member<std::string>( json, options, "max_weight", "max_weight" );
     } else if( kind == "change_scent" ) {
@@ -419,6 +393,57 @@ void write_item_native_action( native_flex_writer &json, const sol::object &acti
             { "materials", "materials" }, { "clothing_mods", "clothing_mods" }
         } );
     } else if( kind != "paint_vehicle" && kind != "play_instrument" ) {
+        return false;
+    }
+    return true;
+}
+
+} // namespace
+
+
+void write_item_native_action( native_flex_writer &json, const sol::object &action )
+{
+    if( action.get_type() == sol::type::string ) {
+        const std::string name = action.as<std::string>();
+        if( name == "effect_on_conditions" ) {
+            throw std::invalid_argument( "ordered item definitions require a native item action" );
+        }
+        json.write( name );
+        return;
+    }
+    const sol::table options = action.as<sol::table>();
+    const std::string kind = options.get<std::string>( "kind" );
+    if( kind == "native" ) {
+        const std::string id = options.get<std::string>( "id" );
+        if( id == "effect_on_conditions" ) {
+            throw std::invalid_argument( "ordered item definitions require a native item action" );
+        }
+        json.start_array();
+        json.write( id );
+        json.write( options.get<int>( "ammo_scale" ) );
+        json.end_array();
+        return;
+    }
+    json.start_object();
+    json.member( "type", kind );
+    write_placement_member<int>( json, options, "ammo_scale", "ammo_scale" );
+    if( kind == "transform" || kind == "delayed_transform" ) {
+        write_item_transform_action( json, options );
+        if( kind == "delayed_transform" ) {
+            write_placement_member<int>( json, options, "age", "transform_age" );
+            write_item_text( json, "not_ready_msg",
+                             options.raw_get<sol::object>( "not_ready_message" ), false );
+        }
+    } else if( kind == "consume_drug" ) {
+        write_item_drug_action( json, options );
+    } else if( kind == "heal" ) {
+        write_item_heal_action( json, options );
+    } else if( kind == "explosion" ) {
+        write_item_explosion_action( json, options );
+    } else if( kind == "musical_instrument" ) {
+        write_item_instrument_action( json, options );
+    } else if( !write_item_utility_and_sound_action( json, options, kind ) &&
+               !write_item_deploy_and_misc_action( json, options, kind ) ) {
         throw std::invalid_argument( "unsupported ordered item action: " + kind );
     }
     json.end_object();

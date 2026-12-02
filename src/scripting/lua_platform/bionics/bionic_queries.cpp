@@ -107,54 +107,9 @@ void set_optional_id(
     }
 }
 
-sol::table snapshot_definition(
-    sol::state_view lua, const bionic_data &definition )
+void populate_definition_relations(
+    sol::state_view lua, sol::table &result, const bionic_data &definition )
 {
-    sol::table result = lua.create_table();
-    result["id"] = script_game_id(
-                       "bionic", definition.id.str() );
-    result["name"] = definition.name.translated();
-    result["description"] =
-        definition.description.translated();
-
-    sol::table power = lua.create_table();
-    power["activation"] =
-        energy_value( definition.power_activate );
-    power["deactivation"] =
-        energy_value( definition.power_deactivate );
-    power["over_time"] =
-        energy_value( definition.power_over_time );
-    power["trigger"] =
-        energy_value( definition.power_trigger );
-    power["capacity"] = energy_value( definition.capacity );
-    power["charge_time"] =
-        script_time_duration::from_native(
-            definition.charge_time );
-    result["power"] = std::move( power );
-
-    result["activated"] = definition.activated;
-    result["activated_on_install"] =
-        definition.activated_on_install;
-    result["included"] = definition.included;
-    result["duplicates_allowed"] =
-        definition.dupes_allowed;
-    result["removes_on_activation"] =
-        definition.activate_remove_cbm;
-    result["remote_fueled"] =
-        definition.is_remote_fueled;
-    result["exothermic_power_generation"] =
-        definition.exothermic_power_gen;
-    result["fuel_efficiency"] =
-        definition.fuel_efficiency;
-    result["passive_fuel_efficiency"] =
-        definition.passive_fuel_efficiency;
-    if( definition.coverage_power_gen_penalty ) {
-        result["coverage_power_generation_penalty"] =
-            *definition.coverage_power_gen_penalty;
-    } else {
-        result["coverage_power_generation_penalty"] = sol::nil;
-    }
-
     result["flags"] = detail::make_typed_id_page(
                           lua, maximum_relation_values, definition.flags, "json_flag" );
     result["active_flags"] = detail::make_typed_id_page(
@@ -204,6 +159,87 @@ sol::table snapshot_definition(
                                     lua, maximum_relation_values, empty_eocs );
     result["deactivation_eocs"] = detail::make_string_id_page(
                                       lua, maximum_relation_values, empty_eocs );
+}
+
+sol::table learned_spells_page(
+    sol::state_view lua, const bionic_data &definition )
+{
+    const std::size_t spell_count = std::min(
+                                        definition.learned_spells.size(),
+                                        maximum_relation_values );
+    sol::table spell_items = lua.create_table(
+                                 static_cast<int>( spell_count ), 0 );
+    std::size_t spell_index = 0;
+    for( const auto &spell : definition.learned_spells ) {
+        if( spell_index >= spell_count ) {
+            break;
+        }
+        sol::table item = lua.create_table();
+        item["id"] = script_game_id(
+                         "spell", spell.first.str() );
+        item["level"] = spell.second;
+        spell_items[spell_index + 1] = std::move( item );
+        ++spell_index;
+    }
+    sol::table learned_spells = lua.create_table();
+    learned_spells["items"] = std::move( spell_items );
+    learned_spells["total"] =
+        definition.learned_spells.size();
+    learned_spells["returned"] = spell_count;
+    learned_spells["truncated"] =
+        spell_count < definition.learned_spells.size();
+    return learned_spells;
+}
+
+sol::table snapshot_definition(
+    sol::state_view lua, const bionic_data &definition )
+{
+    sol::table result = lua.create_table();
+    result["id"] = script_game_id(
+                       "bionic", definition.id.str() );
+    result["name"] = definition.name.translated();
+    result["description"] =
+        definition.description.translated();
+
+    sol::table power = lua.create_table();
+    power["activation"] =
+        energy_value( definition.power_activate );
+    power["deactivation"] =
+        energy_value( definition.power_deactivate );
+    power["over_time"] =
+        energy_value( definition.power_over_time );
+    power["trigger"] =
+        energy_value( definition.power_trigger );
+    power["capacity"] = energy_value( definition.capacity );
+    power["charge_time"] =
+        script_time_duration::from_native(
+            definition.charge_time );
+    result["power"] = std::move( power );
+
+    result["activated"] = definition.activated;
+    result["activated_on_install"] =
+        definition.activated_on_install;
+    result["included"] = definition.included;
+    result["duplicates_allowed"] =
+        definition.dupes_allowed;
+    result["removes_on_activation"] =
+        definition.activate_remove_cbm;
+    result["remote_fueled"] =
+        definition.is_remote_fueled;
+    result["exothermic_power_generation"] =
+        definition.exothermic_power_gen;
+    result["fuel_efficiency"] =
+        definition.fuel_efficiency;
+    result["passive_fuel_efficiency"] =
+        definition.passive_fuel_efficiency;
+    if( definition.coverage_power_gen_penalty ) {
+        result["coverage_power_generation_penalty"] =
+            *definition.coverage_power_gen_penalty;
+    } else {
+        result["coverage_power_generation_penalty"] = sol::nil;
+    }
+
+    populate_definition_relations( lua, result, definition );
 
     set_optional_id(
         result, "upgraded_bionic",
@@ -235,32 +271,7 @@ sol::table snapshot_definition(
             lua, definition.encumbrance );
     result["damage_protection"] =
         protection_page( lua, definition.protec );
-
-    const std::size_t spell_count = std::min(
-                                        definition.learned_spells.size(),
-                                        maximum_relation_values );
-    sol::table spell_items = lua.create_table(
-                                 static_cast<int>( spell_count ), 0 );
-    std::size_t spell_index = 0;
-    for( const auto &spell : definition.learned_spells ) {
-        if( spell_index >= spell_count ) {
-            break;
-        }
-        sol::table item = lua.create_table();
-        item["id"] = script_game_id(
-                         "spell", spell.first.str() );
-        item["level"] = spell.second;
-        spell_items[spell_index + 1] = std::move( item );
-        ++spell_index;
-    }
-    sol::table learned_spells = lua.create_table();
-    learned_spells["items"] = std::move( spell_items );
-    learned_spells["total"] =
-        definition.learned_spells.size();
-    learned_spells["returned"] = spell_count;
-    learned_spells["truncated"] =
-        spell_count < definition.learned_spells.size();
-    result["learned_spells"] = std::move( learned_spells );
+    result["learned_spells"] = learned_spells_page( lua, definition );
     return result;
 }
 

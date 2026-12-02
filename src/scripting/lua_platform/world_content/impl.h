@@ -37,9 +37,21 @@ struct world_content_transaction::impl {
     void apply_overmap_terrain();
     void install_overmap_special_api( sol::table &content );
     void apply_overmap_special();
+    static void populate_fixed_overmap_special_data( const overmap_special_data &source,
+            overmap_special &native );
+    static void populate_mutable_overmap_special_data( const overmap_special_id &id,
+            const overmap_special_data &source, overmap_special &native );
     void apply_mapgens();
     void install_vehicle_part_api( sol::table &content ) const;
     void apply_vehicle_part( std::string &error );
+    static void apply_vehicle_part_basic_fields( const vehicle_part_data &source,
+            vpart_info &native );
+    static void apply_vehicle_part_collections_and_flags( const vehicle_part_data &source,
+            vpart_info &native, std::string &error );
+    static void apply_vehicle_part_variants_and_tools( const vehicle_part_data &source,
+            vpart_info &native );
+    static void apply_vehicle_part_damage_and_controls( const vehicle_part_data &source,
+            vpart_info &native );
     void install_vehicle_api( sol::table &content ) const;
     void apply_vehicle();
 

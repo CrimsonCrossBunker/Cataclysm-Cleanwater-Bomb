@@ -8,32 +8,9 @@ namespace cata::lua_platform::creatures_service_detail
 namespace
 {
 static const json_character_flag json_flag_SEESLEEP( "SEESLEEP" );
-} // namespace
 
-static sol::table snapshot_character(
-    sol::state_view lua, const Character &character,
-    const int requested_body_part_limit )
+sol::table character_needs_state( sol::state_view lua, const Character &character )
 {
-    sol::table result = lua.create_table();
-    result["creature"] = snapshot_creature( lua, character );
-    result["id"] = character.getID().get_value();
-    result["name"] = character.get_name();
-    result["avatar"] = character.capabilities().requires_prompts;
-    result["npc"] = character.as_npc() != nullptr;
-    result["male"] = character.identity().male;
-    result["cash"] = character.identity().cash;
-    result["faction_id"] = character.get_faction_id().str();
-
-    result["demographics"] =
-        character_demographic_state( lua, character );
-
-    result["stats"] = character_attribute_state(
-                          lua, character );
-
-    sol::table progression = lua.create_table();
-    progression["kill_xp"] = character.identity().kill_xp;
-    result["progression"] = std::move( progression );
-
     sol::table needs = lua.create_table();
     needs["stamina"] = character.get_stamina();
     needs["stamina_max"] = character.get_stamina_max();
@@ -56,8 +33,11 @@ static sol::table snapshot_character(
     needs["lifestyle"] = character.get_lifestyle();
     needs["daily_health"] = character.get_daily_health();
     needs["health_tally"] = character.get_health_tally();
-    result["needs"] = std::move( needs );
+    return needs;
+}
 
+sol::table character_senses_state( sol::state_view lua, const Character &character )
+{
     sol::table senses = lua.create_table();
     senses["blind"] = character.is_blind();
     senses["deaf"] = character.is_deaf();
@@ -73,8 +53,11 @@ static sol::table snapshot_character(
         character.fine_detail_vision_mod();
     senses["fine_detail_vision_legacy"] = static_cast<int>(
             std::ceil( character.fine_detail_vision_mod() ) );
-    result["senses"] = std::move( senses );
+    return senses;
+}
 
+sol::table character_combat_state( sol::state_view lua, const Character &character )
+{
     sol::table combat = lua.create_table();
     combat["dodge"] = character.get_dodge();
     combat["dodge_base"] = character.get_dodge_base();
@@ -85,32 +68,20 @@ static sol::table snapshot_character(
     combat["dodges_left"] = character.get_dodges_left();
     combat["working_arms"] = character.get_working_arm_count();
     combat["working_legs"] = character.get_working_leg_count();
-    const item_location weapon_location =
-        character.used_weapon();
-    const item current_weapon = weapon_location ?
-                                *weapon_location : null_item_reference();
-    combat["attack_speed"] =
-        character.attack_speed( current_weapon );
+    const item_location weapon_location = character.used_weapon();
+    const item current_weapon = weapon_location ? *weapon_location : null_item_reference();
+    combat["attack_speed"] = character.attack_speed( current_weapon );
     combat["artifact_resonance"] =
         character.enchantment_cache->get_value_add(
             enchant_vals::mod::ARTIFACT_RESONANCE );
     combat["ugliness"] = character.ugliness();
     combat["vision_range"] = character.unimpaired_range();
-    result["combat"] = std::move( combat );
+    return combat;
+}
 
-    sol::table carrying = lua.create_table();
-    carrying["weight_grams"] =
-        units::to_gram( character.weight_carried() );
-    carrying["weight_capacity_grams"] =
-        units::to_gram( character.weight_capacity() );
-    carrying["free_weight_capacity_grams"] =
-        units::to_gram( character.free_weight_capacity() );
-    carrying["volume_ml"] =
-        units::to_milliliter( character.volume_carried() );
-    result["carrying"] = std::move( carrying );
-
-    const move_mode_id movement_mode =
-        character.current_movement_mode();
+sol::table character_movement_state( sol::state_view lua, const Character &character )
+{
+    const move_mode_id movement_mode = character.current_movement_mode();
     sol::table movement = lua.create_table();
     movement["id"] = movement_mode.str();
     movement["name"] = movement_mode.is_valid() ?
@@ -126,7 +97,45 @@ static sol::table snapshot_character(
     movement["controlling_vehicle"] = vehicle_position &&
                                       vehicle_position->vehicle().player_in_control(
                                           get_map(), character );
-    result["movement"] = std::move( movement );
+    return movement;
+}
+
+} // namespace
+
+static sol::table snapshot_character(
+    sol::state_view lua, const Character &character,
+    const int requested_body_part_limit )
+{
+    sol::table result = lua.create_table();
+    result["creature"] = snapshot_creature( lua, character );
+    result["id"] = character.getID().get_value();
+    result["name"] = character.get_name();
+    result["avatar"] = character.capabilities().requires_prompts;
+    result["npc"] = character.as_npc() != nullptr;
+    result["male"] = character.identity().male;
+    result["cash"] = character.identity().cash;
+    result["faction_id"] = character.get_faction_id().str();
+
+    result["demographics"] = character_demographic_state( lua, character );
+    result["stats"] = character_attribute_state( lua, character );
+
+    sol::table progression = lua.create_table();
+    progression["kill_xp"] = character.identity().kill_xp;
+    result["progression"] = std::move( progression );
+
+    result["needs"] = character_needs_state( lua, character );
+    result["senses"] = character_senses_state( lua, character );
+    result["combat"] = character_combat_state( lua, character );
+
+    sol::table carrying = lua.create_table();
+    carrying["weight_grams"] = units::to_gram( character.weight_carried() );
+    carrying["weight_capacity_grams"] = units::to_gram( character.weight_capacity() );
+    carrying["free_weight_capacity_grams"] =
+        units::to_gram( character.free_weight_capacity() );
+    carrying["volume_ml"] = units::to_milliliter( character.volume_carried() );
+    result["carrying"] = std::move( carrying );
+
+    result["movement"] = character_movement_state( lua, character );
 
     sol::table activity = lua.create_table();
     activity["active"] = !character.mind().activity.is_null();
@@ -143,16 +152,12 @@ static sol::table snapshot_character(
     environment["safe_space"] =
         overmap_buffer.is_safe( character.pos_abs_omt() ) &&
         ( person == nullptr || person->is_safe() );
-    const std::pair<int, int> climate_control =
-        character.climate_control_strength();
-    environment["climate_control_heat"] =
-        climate_control.first;
-    environment["climate_control_chill"] =
-        climate_control.second;
+    const std::pair<int, int> climate_control = character.climate_control_strength();
+    environment["climate_control_heat"] = climate_control.first;
+    environment["climate_control_chill"] = climate_control.second;
     result["environment"] = std::move( environment );
 
-    result["temperature"] = character_temperature_state(
-                                lua, character );
+    result["temperature"] = character_temperature_state( lua, character );
 
     sol::table npc_state = lua.create_table();
     if( person != nullptr ) {

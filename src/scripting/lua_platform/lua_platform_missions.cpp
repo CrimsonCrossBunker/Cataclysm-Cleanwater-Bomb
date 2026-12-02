@@ -402,6 +402,224 @@ sol::table abandon_instance(
                sol::make_object( state, std::move( value ) ) );
 }
 
+void register_mission_read_functions(
+    sol::table &missions,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read )
+{
+    missions.set_function(
+        "definitions",
+        [require_read]( sol::this_state lua_state,
+    const sol::optional<sol::table> &options ) {
+        require_read();
+        return list_definitions( lua_state, options );
+    } );
+    missions.set_function(
+        "definition",
+        [require_read]( sol::this_state lua_state, const script_game_id & id ) {
+        require_read();
+        return get_definition( lua_state, id );
+    } );
+    missions.set_function(
+        "list",
+        [current_runtime_generation, current_world_generation, require_read](
+            sol::this_state lua_state, const game_handle & owner,
+    const sol::optional<sol::table> &options ) {
+        require_read();
+        return list_instances(
+                   lua_state, owner, options, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "active",
+        [current_runtime_generation, current_world_generation, require_read](
+            sol::this_state lua_state, const game_handle & owner,
+    const sol::optional<sol::table> &options ) {
+        require_read();
+        return active_instances(
+                   lua_state, owner, options, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "get",
+        [current_runtime_generation, current_world_generation, require_read](
+    sol::this_state lua_state, const mission_token & token ) {
+        require_read();
+        return get_instance(
+                   lua_state, token, current_runtime_generation(), current_world_generation() );
+    } );
+    missions.set_function(
+        "selected",
+        [current_runtime_generation, current_world_generation, require_read](
+    sol::this_state lua_state, const game_handle & owner ) {
+        require_read();
+        return selected_instance(
+                   lua_state, owner, current_runtime_generation(), current_world_generation() );
+    } );
+    missions.set_function(
+        "has_active",
+        [current_runtime_generation, current_world_generation, require_read](
+            sol::this_state lua_state, const game_handle & owner,
+    const script_game_id & id ) {
+        require_read();
+        return has_active_instance(
+                   lua_state, owner, id, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "random_definition",
+        [require_read]( sol::this_state lua_state, const script_enum_value & origin,
+    const script_tripoint_coord & position ) {
+        require_read();
+        return random_definition( lua_state, origin, position );
+    } );
+    missions.set_function(
+        "is_complete",
+        [current_runtime_generation, current_world_generation, require_read](
+            sol::this_state lua_state, const game_handle & owner,
+            const mission_token & token, const sol::optional<int> &npc_id ) {
+        require_read();
+        return is_complete_instance(
+                   lua_state, owner, token, npc_id, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+}
+
+void register_mission_lifecycle_write_functions(
+    sol::table &missions,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_write )
+{
+    missions.set_function(
+        "reserve",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state lua_state, const script_game_id & id,
+    const sol::optional<int> &npc_id ) {
+        require_write();
+        return reserve_instance(
+                   lua_state, id, npc_id, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "reserve_random",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state lua_state, const script_enum_value & origin,
+            const script_tripoint_coord & position, const sol::optional<int> &npc_id ) {
+        require_write();
+        return reserve_random_instance(
+                   lua_state, origin, position, npc_id, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "assign",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state lua_state, const game_handle & owner,
+    const mission_token & token ) {
+        require_write();
+        return assign_instance(
+                   lua_state, owner, token, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "set_deadline",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state lua_state, const mission_token & token,
+    const sol::optional<script_time_point> &deadline ) {
+        require_write();
+        return set_instance_deadline(
+                   lua_state, token, deadline, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "set_target",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state lua_state, const game_handle & owner,
+    const mission_token & token, const script_tripoint_coord & position ) {
+        require_write();
+        return set_instance_target(
+                   lua_state, owner, token, position, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "select",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state lua_state, const game_handle & owner,
+    const mission_token & token ) {
+        require_write();
+        return select_instance(
+                   lua_state, owner, token, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+}
+
+void register_mission_resolution_write_functions(
+    sol::table &missions,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_write )
+{
+    missions.set_function(
+        "step_complete",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state lua_state, const game_handle & owner,
+            const mission_token & token, const int step ) {
+        require_write();
+        return step_instance(
+                   lua_state, owner, token, step, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "fail",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state lua_state, const game_handle & owner,
+    const mission_token & token ) {
+        require_write();
+        return fail_instance(
+                   lua_state, owner, token, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "complete",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state lua_state, const game_handle & owner,
+            const mission_token & token, const sol::optional<bool> &force ) {
+        require_write();
+        return complete_instance(
+                   lua_state, owner, token, force, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "finish",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state lua_state, const game_handle & owner,
+    const mission_token & token ) {
+        require_write();
+        return finish_instance(
+                   lua_state, owner, token, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    missions.set_function(
+        "cancel",
+        [current_runtime_generation, current_world_generation, require_write](
+    sol::this_state lua_state, const mission_token & token ) {
+        require_write();
+        return cancel_reserved_instance(
+                   lua_state, token, current_runtime_generation(), current_world_generation() );
+    } );
+    missions.set_function(
+        "abandon",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state lua_state, const game_handle & owner,
+    const mission_token & token ) {
+        require_write();
+        return abandon_instance(
+                   lua_state, owner, token, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+}
+
 } // namespace
 
 mission *resolve_mission(
@@ -494,231 +712,12 @@ void install_mission_api(
     } );
 
     sol::table missions = lua.create_table();
-    missions.set_function(
-        "definitions",
-        [require_read]( sol::this_state lua_state,
-    const sol::optional<sol::table> &options ) {
-        require_read();
-        return list_definitions( lua_state, options );
-    } );
-    missions.set_function(
-        "definition",
-        [require_read]( sol::this_state lua_state,
-    const script_game_id & id ) {
-        require_read();
-        return get_definition( lua_state, id );
-    } );
-    missions.set_function(
-        "list",
-        [current_runtime_generation, current_world_generation, require_read](
-            sol::this_state lua_state,
-            const game_handle & owner,
-    const sol::optional<sol::table> &options ) {
-        require_read();
-        return list_instances(
-                   lua_state, owner, options,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    missions.set_function(
-        "active",
-        [current_runtime_generation, current_world_generation, require_read](
-            sol::this_state lua_state,
-            const game_handle & owner,
-    const sol::optional<sol::table> &options ) {
-        require_read();
-        return active_instances(
-                   lua_state, owner, options,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    missions.set_function(
-        "get",
-        [current_runtime_generation, current_world_generation, require_read](
-    sol::this_state lua_state, const mission_token & token ) {
-        require_read();
-        return get_instance(
-                   lua_state, token,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    missions.set_function(
-        "selected",
-        [current_runtime_generation, current_world_generation, require_read](
-    sol::this_state lua_state, const game_handle & owner ) {
-        require_read();
-        return selected_instance(
-                   lua_state, owner,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    missions.set_function(
-        "has_active",
-        [current_runtime_generation, current_world_generation, require_read](
-            sol::this_state lua_state, const game_handle & owner,
-    const script_game_id & id ) {
-        require_read();
-        return has_active_instance(
-                   lua_state, owner, id,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    missions.set_function(
-        "random_definition",
-        [require_read](
-            sol::this_state lua_state,
-            const script_enum_value & origin,
-    const script_tripoint_coord & position ) {
-        require_read();
-        return random_definition(
-                   lua_state, origin, position );
-    } );
-    missions.set_function(
-        "is_complete",
-        [current_runtime_generation, current_world_generation, require_read](
-            sol::this_state lua_state, const game_handle & owner,
-            const mission_token & token,
-    const sol::optional<int> &npc_id ) {
-        require_read();
-        return is_complete_instance(
-                   lua_state, owner, token, npc_id,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    missions.set_function(
-        "reserve",
-        [current_runtime_generation, current_world_generation, require_write](
-            sol::this_state lua_state, const script_game_id & id,
-    const sol::optional<int> &npc_id ) {
-        require_write();
-        return reserve_instance(
-                   lua_state, id, npc_id,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    missions.set_function(
-        "reserve_random",
-        [current_runtime_generation, current_world_generation, require_write](
-            sol::this_state lua_state,
-            const script_enum_value & origin,
-            const script_tripoint_coord & position,
-    const sol::optional<int> &npc_id ) {
-        require_write();
-        return reserve_random_instance(
-                   lua_state, origin, position, npc_id,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    missions.set_function(
-        "assign",
-        [current_runtime_generation, current_world_generation, require_write](
-            sol::this_state lua_state, const game_handle & owner,
-    const mission_token & token ) {
-        require_write();
-        return assign_instance(
-                   lua_state, owner, token,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    missions.set_function(
-        "set_deadline",
-        [current_runtime_generation, current_world_generation, require_write](
-            sol::this_state lua_state, const mission_token & token,
-    const sol::optional<script_time_point> &deadline ) {
-        require_write();
-        return set_instance_deadline(
-                   lua_state, token, deadline,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    missions.set_function(
-        "set_target",
-        [current_runtime_generation, current_world_generation, require_write](
-            sol::this_state lua_state, const game_handle & owner,
-    const mission_token & token, const script_tripoint_coord & position ) {
-        require_write();
-        return set_instance_target(
-                   lua_state, owner, token, position,
-                   current_runtime_generation(), current_world_generation() );
-    } );
-    missions.set_function(
-        "select",
-        [current_runtime_generation, current_world_generation, require_write](
-            sol::this_state lua_state, const game_handle & owner,
-    const mission_token & token ) {
-        require_write();
-        return select_instance(
-                   lua_state, owner, token,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    missions.set_function(
-        "step_complete",
-        [current_runtime_generation, current_world_generation, require_write](
-            sol::this_state lua_state, const game_handle & owner,
-            const mission_token & token,
-    const int step ) {
-        require_write();
-        return step_instance(
-                   lua_state, owner, token, step,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    missions.set_function(
-        "fail",
-        [current_runtime_generation, current_world_generation, require_write](
-            sol::this_state lua_state, const game_handle & owner,
-    const mission_token & token ) {
-        require_write();
-        return fail_instance(
-                   lua_state, owner, token,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    missions.set_function(
-        "complete",
-        [current_runtime_generation, current_world_generation, require_write](
-            sol::this_state lua_state, const game_handle & owner,
-            const mission_token & token,
-    const sol::optional<bool> &force ) {
-        require_write();
-        return complete_instance(
-                   lua_state, owner, token, force,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    missions.set_function(
-        "finish",
-        [current_runtime_generation, current_world_generation, require_write](
-            sol::this_state lua_state, const game_handle & owner,
-    const mission_token & token ) {
-        require_write();
-        return finish_instance(
-                   lua_state, owner, token,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    missions.set_function(
-        "cancel",
-        [current_runtime_generation, current_world_generation, require_write](
-    sol::this_state lua_state, const mission_token & token ) {
-        require_write();
-        return cancel_reserved_instance(
-                   lua_state, token,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    missions.set_function(
-        "abandon",
-        [current_runtime_generation, current_world_generation, require_write](
-            sol::this_state lua_state, const game_handle & owner,
-    const mission_token & token ) {
-        require_write();
-        return abandon_instance(
-                   lua_state, owner, token,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
+    register_mission_read_functions(
+        missions, current_runtime_generation, current_world_generation, require_read );
+    register_mission_lifecycle_write_functions(
+        missions, current_runtime_generation, current_world_generation, require_write );
+    register_mission_resolution_write_functions(
+        missions, current_runtime_generation, current_world_generation, require_write );
     services["missions"] = std::move( missions );
 }
 

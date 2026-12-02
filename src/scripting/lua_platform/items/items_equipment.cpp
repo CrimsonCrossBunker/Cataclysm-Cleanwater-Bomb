@@ -7,6 +7,298 @@
 
 namespace cata::lua_platform::items_service_detail
 {
+namespace
+{
+
+std::optional<game_handle_error> resolve_equipment_holders(
+    const game_handle &actor_handle, Character &actor, item *resolved_item,
+    const sol::table *source_holder_table,
+    const sol::table &destination_holder_table,
+    const std::string &api_name,
+    const game_handle_runtime &runtime_generation,
+    const std::size_t world_generation,
+    item_holder_descriptor &source_descriptor, resolved_item_holder &source,
+    item_holder_descriptor &destination_descriptor,
+    resolved_item_holder &destination )
+{
+    if( source_holder_table != nullptr ) {
+        if( const std::optional<game_handle_error> holder_error =
+                require_equipment_character_holder(
+                    *source_holder_table, api_name + ".source_holder", true,
+                    source_descriptor ) ) {
+            return holder_error;
+        }
+        if( const std::optional<game_handle_error> holder_error =
+                resolve_item_holder(
+                    source_descriptor, runtime_generation, world_generation,
+                    resolved_item, source ) ) {
+            return holder_error;
+        }
+        if( source.character == nullptr ) {
+            return game_handle_error{
+                "wrong_holder", "The equipment source has no Character owner"
+            };
+        }
+        if( const std::optional<game_handle_error> identity_error =
+                require_equipment_character_identity(
+                    *source_descriptor.character, *source.character,
+                    "source_holder.character" ) ) {
+            return identity_error;
+        }
+    } else {
+        source.character = &actor;
+        source_descriptor.kind = item_holder_kind::character;
+        source_descriptor.character = actor_handle;
+        source_descriptor.slot = actor.is_wielding( *resolved_item ) ?
+                                 "wielded" : "worn";
+        if( !actor.is_wielding( *resolved_item ) &&
+            !actor.is_worn( *resolved_item ) ) {
+            return game_handle_error{
+                "not_equipped",
+                "unequip requires the exact Item to be currently wielded or worn"
+            };
+        }
+    }
+
+    if( const std::optional<game_handle_error> holder_error =
+            require_equipment_character_holder(
+                destination_holder_table, api_name + ".destination_holder",
+                false, destination_descriptor ) ) {
+        return holder_error;
+    }
+    if( const std::optional<game_handle_error> holder_error =
+            resolve_item_holder(
+                destination_descriptor, runtime_generation, world_generation,
+                nullptr, destination ) ) {
+        return holder_error;
+    }
+    if( destination.character == nullptr ) {
+        return game_handle_error{
+            "wrong_holder", "The equipment destination has no Character owner"
+        };
+    }
+    if( const std::optional<game_handle_error> identity_error =
+            require_equipment_character_identity(
+                *destination_descriptor.character, *destination.character,
+                "destination_holder.character" ) ) {
+        return identity_error;
+    }
+    return std::nullopt;
+}
+
+std::optional<game_handle_error> stage_displaced_equipment_item(
+    Character *owner, item *candidate, const item *requested_item,
+    const std::string_view slot, std::set<const item *> &displaced_items,
+    equipment_transaction_state &state )
+{
+    if( owner == nullptr || candidate == nullptr || candidate->is_null() ||
+        candidate == requested_item ) {
+        return game_handle_error{
+            "invalid_equipment",
+            "The equipment transaction selected an invalid displaced Item"
+        };
+    }
+    if( !displaced_items.insert( candidate ).second ) {
+        return std::nullopt;
+    }
+    if( slot == "wielded" ) {
+        if( const ret_val<void> permitted = owner->can_unwield( *candidate );
+            !permitted.success() ) {
+            return game_handle_error{ "cannot_unwield", permitted.str() };
+        }
+    } else if( slot == "worn" ) {
+        if( const ret_val<void> permitted = owner->can_takeoff( *candidate );
+            !permitted.success() ) {
+            return game_handle_error{ "cannot_takeoff", permitted.str() };
+        }
+    } else {
+        return game_handle_error{
+            "unsupported_holder", "Only wielded or worn equipment can be displaced"
+        };
+    }
+
+    equipment_escrow_item staged;
+    staged.source_character = owner;
+    staged.source_item = candidate;
+    staged.source_uid = candidate->uid().get_value();
+    staged.source_slot = std::string( slot );
+    staged.value = *candidate;
+    state.displaced.push_back( std::move( staged ) );
+    return std::nullopt;
+}
+
+std::optional<game_handle_error> prepare_equipment_wear_displacement(
+    Character &actor, const item &requested_item,
+    const resolved_item_holder &source,
+    const item_holder_descriptor &source_descriptor,
+    std::set<const item *> &displaced_items,
+    equipment_transaction_state &state )
+{
+    if( actor.is_worn( requested_item ) ) {
+        return game_handle_error{
+            "already_equipped", "The exact Item is already worn by the actor"
+        };
+    }
+    const ret_val<void> equip_change_permitted = actor.can_wear( requested_item, true );
+    if( !equip_change_permitted.success() ) {
+        return game_handle_error{ "cannot_wear", equip_change_permitted.str() };
+    }
+
+    const bool source_is_actor_weapon =
+        source.character == &actor && source_descriptor.slot == "wielded" &&
+        actor.is_wielding( requested_item );
+    const ret_val<void> direct_permitted = actor.can_wear( requested_item );
+    if( !direct_permitted.success() ) {
+        actor.inventory_state().worn.visit_items(
+        [&]( item * candidate, item * ) {
+            if( candidate != nullptr &&
+                equipment_worn_item_conflicts( actor, requested_item, *candidate ) ) {
+                if( const std::optional<game_handle_error> displaced_error =
+                        stage_displaced_equipment_item(
+                            &actor, candidate, &requested_item, "worn",
+                            displaced_items, state ) ) {
+                    // The callback cannot return an error, so retain a
+                    // sentinel in the preallocated conflict collection;
+                    // the complete validation below reports the exact
+                    // failure without mutating the actor.
+                    displaced_items.clear();
+                    state.displaced.clear();
+                    return VisitResponse::ABORT;
+                }
+            }
+            return VisitResponse::NEXT;
+        } );
+
+        const bool weapon_is_solved_by_source =
+            source_is_actor_weapon && requested_item.has_flag( flag_RESTRICT_HANDS );
+        if( actor.has_weapon() && !source_is_actor_weapon &&
+            requested_item.has_flag( flag_RESTRICT_HANDS ) ) {
+            item_location old_weapon = actor.get_wielded_item();
+            item *old_weapon_value = old_weapon.get_item();
+            if( old_weapon_value != nullptr &&
+                ccb::domains::items::is_two_handed( *( old_weapon_value ), actor ) ) {
+                if( const std::optional<game_handle_error> displaced_error =
+                        stage_displaced_equipment_item(
+                            &actor, old_weapon_value, &requested_item, "wielded",
+                            displaced_items, state ) ) {
+                    return displaced_error;
+                }
+            }
+        }
+        if( state.displaced.empty() && !weapon_is_solved_by_source ) {
+            return game_handle_error{ "cannot_wear", direct_permitted.str() };
+        }
+    }
+    if( const ret_val<void> permitted = actor.can_wear( requested_item, true );
+        !permitted.success() ) {
+        return game_handle_error{ "cannot_wear", permitted.str() };
+    }
+    return std::nullopt;
+}
+
+std::optional<game_handle_error> validate_equipment_operation(
+    Character &actor, const item &requested_item,
+    const resolved_item_holder &source,
+    const item_holder_descriptor &source_descriptor,
+    const equipment_operation operation,
+    std::set<const item *> &displaced_items,
+    equipment_transaction_state &state )
+{
+    if( operation == equipment_operation::wield ) {
+        if( actor.is_wielding( requested_item ) ) {
+            return game_handle_error{
+                "already_equipped", "The exact Item is already wielded by the actor"
+            };
+        }
+        if( actor.has_weapon() ) {
+            item_location old_weapon = actor.get_wielded_item();
+            item *old_weapon_value = old_weapon.get_item();
+            if( old_weapon_value == nullptr ) {
+                return game_handle_error{
+                    "source_changed", "The actor reported a weapon without a live Item"
+                };
+            }
+            if( const std::optional<game_handle_error> displaced_error =
+                    stage_displaced_equipment_item(
+                        &actor, old_weapon_value, &requested_item, "wielded",
+                        displaced_items, state ) ) {
+                return displaced_error;
+            }
+        }
+        const ret_val<void> permitted = actor.can_wield( requested_item );
+        if( !permitted.success() ) {
+            return game_handle_error{ "cannot_wield", permitted.str() };
+        }
+        return std::nullopt;
+    }
+    if( operation == equipment_operation::wear ) {
+        return prepare_equipment_wear_displacement(
+                   actor, requested_item, source, source_descriptor,
+                   displaced_items, state );
+    }
+    if( source_descriptor.slot == "wielded" ) {
+        if( const ret_val<void> permitted = actor.can_unwield( requested_item );
+            !permitted.success() ) {
+            return game_handle_error{ "cannot_unwield", permitted.str() };
+        }
+    } else {
+        if( const ret_val<void> permitted = actor.can_takeoff( requested_item );
+            !permitted.success() ) {
+            return game_handle_error{ "cannot_takeoff", permitted.str() };
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<game_handle_error> apply_equipment_operation(
+    equipment_transaction_state &state )
+{
+    if( state.operation == equipment_operation::wield ) {
+        if( !state.actor->wield( state.requested.value, std::nullopt, false ) ) {
+            return game_handle_error{
+                "operation_failed", "The actor rejected the explicit wield operation"
+            };
+        }
+        item_location equipped = state.actor->get_wielded_item();
+        if( !equipped || equipped.get_item() == nullptr ) {
+            return game_handle_error{
+                "operation_failed", "The wield operation produced no live Item"
+            };
+        }
+        state.equipped_item = equipped.get_item();
+        return std::nullopt;
+    }
+    if( state.operation == equipment_operation::wear ) {
+        state.actor->inventory_state().worn.check_rigid_sidedness( state.requested.value );
+        state.actor->inventory_state().worn.one_per_layer_sidedness( state.requested.value );
+        const std::optional<std::list<item>::iterator> worn =
+            state.actor->wear_item(
+                state.requested.value, false, true, true, true );
+        if( !worn ) {
+            return game_handle_error{
+                "operation_failed", "The actor rejected the explicit wear operation"
+            };
+        }
+        state.equipped_item = & **worn;
+        return std::nullopt;
+    }
+    state.requested.destination_character = state.destination.character;
+    if( const std::optional<game_handle_error> error =
+            insert_equipment_item_into_inventory(
+                *state.destination.character, state.requested.value,
+                state.requested.destination_item ) ) {
+        return error;
+    }
+    state.requested.inserted = state.requested.destination_item != nullptr;
+    if( !state.requested.inserted ) {
+        return game_handle_error{
+            "destination_rejected", "The unequipped Item was not inserted"
+        };
+    }
+    return std::nullopt;
+}
+
+} // namespace
 
 static std::optional<game_handle_error> prepare_equipment_transaction(
     const game_handle &actor_handle, const game_handle &item_handle,
@@ -46,69 +338,15 @@ static std::optional<game_handle_error> prepare_equipment_transaction(
 
     item_holder_descriptor source_descriptor;
     resolved_item_holder source;
-    if( source_holder_table != nullptr ) {
-        if( const std::optional<game_handle_error> holder_error =
-                require_equipment_character_holder(
-                    *source_holder_table, api_name + ".source_holder", true,
-                    source_descriptor ) ) {
-            return holder_error;
-        }
-        if( const std::optional<game_handle_error> holder_error =
-                resolve_item_holder(
-                    source_descriptor, runtime_generation, world_generation,
-                    resolved_item.value, source ) ) {
-            return holder_error;
-        }
-        if( source.character == nullptr ) {
-            return game_handle_error{
-                "wrong_holder", "The equipment source has no Character owner"
-            };
-        }
-        if( const std::optional<game_handle_error> identity_error =
-                require_equipment_character_identity(
-                    *source_descriptor.character, *source.character,
-                    "source_holder.character" ) ) {
-            return identity_error;
-        }
-    } else {
-        source.character = actor;
-        source_descriptor.kind = item_holder_kind::character;
-        source_descriptor.character = actor_handle;
-        source_descriptor.slot = actor->is_wielding( *resolved_item.value ) ?
-                                 "wielded" : "worn";
-        if( !actor->is_wielding( *resolved_item.value ) &&
-            !actor->is_worn( *resolved_item.value ) ) {
-            return game_handle_error{
-                "not_equipped",
-                "unequip requires the exact Item to be currently wielded or worn"
-            };
-        }
-    }
-
     item_holder_descriptor destination_descriptor;
-    if( const std::optional<game_handle_error> holder_error =
-            require_equipment_character_holder(
-                destination_holder_table, api_name + ".destination_holder",
-                false, destination_descriptor ) ) {
-        return holder_error;
-    }
     resolved_item_holder destination;
     if( const std::optional<game_handle_error> holder_error =
-            resolve_item_holder(
-                destination_descriptor, runtime_generation, world_generation,
-                nullptr, destination ) ) {
+            resolve_equipment_holders(
+                actor_handle, *actor, resolved_item.value, source_holder_table,
+                destination_holder_table, api_name, runtime_generation,
+                world_generation, source_descriptor, source,
+                destination_descriptor, destination ) ) {
         return holder_error;
-    }
-    if( destination.character == nullptr ) {
-        return game_handle_error{
-            "wrong_holder", "The equipment destination has no Character owner"
-        };
-    }
-    if( const std::optional<game_handle_error> identity_error =
-            require_equipment_character_identity(
-                *destination_descriptor.character, *destination.character,
-                "destination_holder.character" ) ) {
-        return identity_error;
     }
 
     state.actor = actor;
@@ -123,158 +361,12 @@ static std::optional<game_handle_error> prepare_equipment_transaction(
     state.displaced.reserve( actor->inventory_state().worn.size() + 1 );
 
     std::set<const item *> displaced_items;
-    const auto stage_displaced = [&](
-                                     Character * owner, item * candidate, const std::string_view slot )
-    -> std::optional<game_handle_error> {
-        if( owner == nullptr || candidate == nullptr || candidate->is_null() ||
-            candidate == resolved_item.value )
-        {
-            return game_handle_error{
-                "invalid_equipment",
-                "The equipment transaction selected an invalid displaced Item"
-            };
-        }
-        if( !displaced_items.insert( candidate ).second )
-        {
-            return std::nullopt;
-        }
-        if( slot == "wielded" )
-        {
-            if( const ret_val<void> permitted = owner->can_unwield( *candidate );
-                !permitted.success() ) {
-                return game_handle_error{
-                    "cannot_unwield", permitted.str()
-                };
-            }
-        } else if( slot == "worn" )
-        {
-            if( const ret_val<void> permitted = owner->can_takeoff( *candidate );
-                !permitted.success() ) {
-                return game_handle_error{
-                    "cannot_takeoff", permitted.str()
-                };
-            }
-        } else
-        {
-            return game_handle_error{
-                "unsupported_holder", "Only wielded or worn equipment can be displaced"
-            };
-        }
-
-        equipment_escrow_item staged;
-        staged.source_character = owner;
-        staged.source_item = candidate;
-        staged.source_uid = candidate->uid().get_value();
-        staged.source_slot = std::string( slot );
-        staged.value = *candidate;
-        state.displaced.push_back( std::move( staged ) );
-        return std::nullopt;
-    };
-
-    std::set<const item *> ignored_destination_items;
-    if( source.character == destination.character ) {
-        ignored_destination_items.insert( resolved_item.value );
+    if( const std::optional<game_handle_error> op_error =
+            validate_equipment_operation(
+                *actor, *resolved_item.value, source, source_descriptor,
+                operation, displaced_items, state ) ) {
+        return op_error;
     }
-
-    if( operation == equipment_operation::wield ) {
-        if( actor->is_wielding( *resolved_item.value ) ) {
-            return game_handle_error{
-                "already_equipped", "The exact Item is already wielded by the actor"
-            };
-        }
-        if( actor->has_weapon() ) {
-            item_location old_weapon = actor->get_wielded_item();
-            item *old_weapon_value = old_weapon.get_item();
-            if( old_weapon_value == nullptr ) {
-                return game_handle_error{
-                    "source_changed", "The actor reported a weapon without a live Item"
-                };
-            }
-            if( const std::optional<game_handle_error> displaced_error =
-                    stage_displaced( actor, old_weapon_value, "wielded" ) ) {
-                return displaced_error;
-            }
-        }
-        const ret_val<void> permitted = actor->can_wield( *resolved_item.value );
-        if( !permitted.success() ) {
-            return game_handle_error{ "cannot_wield", permitted.str() };
-        }
-    } else if( operation == equipment_operation::wear ) {
-        if( actor->is_worn( *resolved_item.value ) ) {
-            return game_handle_error{
-                "already_equipped", "The exact Item is already worn by the actor"
-            };
-        }
-        const ret_val<void> equip_change_permitted = actor->can_wear(
-                *resolved_item.value, true );
-        if( !equip_change_permitted.success() ) {
-            return game_handle_error{
-                "cannot_wear", equip_change_permitted.str()
-            };
-        }
-
-        const bool source_is_actor_weapon =
-            source.character == actor && source_descriptor.slot == "wielded" &&
-            actor->is_wielding( *resolved_item.value );
-        const ret_val<void> direct_permitted = actor->can_wear(
-                *resolved_item.value );
-        if( !direct_permitted.success() ) {
-            actor->inventory_state().worn.visit_items(
-            [&]( item * candidate, item * ) {
-                if( candidate != nullptr &&
-                    equipment_worn_item_conflicts(
-                        *actor, *resolved_item.value, *candidate ) ) {
-                    if( const std::optional<game_handle_error> displaced_error =
-                            stage_displaced( actor, candidate, "worn" ) ) {
-                        // The callback cannot return an error, so retain a
-                        // sentinel in the preallocated conflict collection;
-                        // the complete validation below reports the exact
-                        // failure without mutating the actor.
-                        displaced_items.clear();
-                        state.displaced.clear();
-                        return VisitResponse::ABORT;
-                    }
-                }
-                return VisitResponse::NEXT;
-            } );
-
-            const bool weapon_is_solved_by_source =
-                source_is_actor_weapon && resolved_item.value->has_flag(
-                    flag_RESTRICT_HANDS );
-            if( actor->has_weapon() && !source_is_actor_weapon &&
-                resolved_item.value->has_flag( flag_RESTRICT_HANDS ) ) {
-                item_location old_weapon = actor->get_wielded_item();
-                item *old_weapon_value = old_weapon.get_item();
-                if( old_weapon_value != nullptr &&
-                    ccb::domains::items::is_two_handed( *(old_weapon_value),  *actor ) ) {
-                    if( const std::optional<game_handle_error> displaced_error =
-                            stage_displaced( actor, old_weapon_value, "wielded" ) ) {
-                        return displaced_error;
-                    }
-                }
-            }
-            if( state.displaced.empty() && !weapon_is_solved_by_source ) {
-                return game_handle_error{ "cannot_wear", direct_permitted.str() };
-            }
-        }
-        if( const ret_val<void> permitted = actor->can_wear(
-                                                *resolved_item.value, true ); !permitted.success() ) {
-            return game_handle_error{ "cannot_wear", permitted.str() };
-        }
-    } else {
-        if( source_descriptor.slot == "wielded" ) {
-            if( const ret_val<void> permitted = actor->can_unwield(
-                                                    *resolved_item.value ); !permitted.success() ) {
-                return game_handle_error{ "cannot_unwield", permitted.str() };
-            }
-        } else {
-            if( const ret_val<void> permitted = actor->can_takeoff(
-                                                    *resolved_item.value ); !permitted.success() ) {
-                return game_handle_error{ "cannot_takeoff", permitted.str() };
-            }
-        }
-    }
-
     if( operation == equipment_operation::wield && state.displaced.empty() &&
         actor->has_weapon() ) {
         return game_handle_error{
@@ -282,6 +374,10 @@ static std::optional<game_handle_error> prepare_equipment_transaction(
         };
     }
 
+    std::set<const item *> ignored_destination_items;
+    if( source.character == destination.character ) {
+        ignored_destination_items.insert( resolved_item.value );
+    }
     for( const equipment_escrow_item &entry : state.displaced ) {
         if( entry.source_character == destination.character &&
             entry.source_item != nullptr ) {
@@ -439,45 +535,9 @@ sol::table perform_equipment_transaction(
         }
     }
 
-    if( state.operation == equipment_operation::wield ) {
-        if( !state.actor->wield( state.requested.value, std::nullopt, false ) ) {
-            return fail_after_mutation( {
-                "operation_failed", "The actor rejected the explicit wield operation"
-            } );
-        }
-        item_location equipped = state.actor->get_wielded_item();
-        if( !equipped || equipped.get_item() == nullptr ) {
-            return fail_after_mutation( {
-                "operation_failed", "The wield operation produced no live Item"
-            } );
-        }
-        state.equipped_item = equipped.get_item();
-    } else if( state.operation == equipment_operation::wear ) {
-        state.actor->inventory_state().worn.check_rigid_sidedness( state.requested.value );
-        state.actor->inventory_state().worn.one_per_layer_sidedness( state.requested.value );
-        const std::optional<std::list<item>::iterator> worn =
-            state.actor->wear_item(
-                state.requested.value, false, true, true, true );
-        if( !worn ) {
-            return fail_after_mutation( {
-                "operation_failed", "The actor rejected the explicit wear operation"
-            } );
-        }
-        state.equipped_item = & **worn;
-    } else {
-        state.requested.destination_character = state.destination.character;
-        if( const std::optional<game_handle_error> error =
-                insert_equipment_item_into_inventory(
-                    *state.destination.character, state.requested.value,
-                    state.requested.destination_item ) ) {
-            return fail_after_mutation( *error );
-        }
-        state.requested.inserted = state.requested.destination_item != nullptr;
-        if( !state.requested.inserted ) {
-            return fail_after_mutation( {
-                "destination_rejected", "The unequipped Item was not inserted"
-            } );
-        }
+    if( const std::optional<game_handle_error> apply_error =
+            apply_equipment_operation( state ) ) {
+        return fail_after_mutation( *apply_error );
     }
 
     sol::table result;

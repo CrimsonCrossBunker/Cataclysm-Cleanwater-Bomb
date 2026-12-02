@@ -769,3 +769,13 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - `domains_lua_platform_includes`: `288 -> 0` (Phase 5 threshold `0` met!).
   - Static gates: `check_arch_boundaries --strict-target` **0 errors / 0 warnings**, `check_ui_blocking` **0 errors**, `check_project_metadata` **PASS**, `check_rename_evasion --wp-base 3771265b5de` **R1 = 0 PASS**, `check_sim_link_wall` **B0 = 5 (`external_ui_lib = 0`)**.
   - Contracts & Runtime: `lua-contract` **96/96 PASS (11 skipped)**, dev `cataclysm` build PASS, `smoke_e2e.py` **18/18 PASS**, `scenario_regression.py --verify-determinism` **8/8 x 2 PASS**.
+
+## WP5.6b Decompose ALL `src/scripting/` Monoliths (`[R5.6b]`)
+- **§0.0 Capability advanced**: Capability 1 (Standalone L1 Engine) & Capability 3 (Unified Pipeline / thin L2 scripting glue) — decomposed all **143 `>= 150L` functions (68 `>= 300L`, 75 `150L–299L`)** across **132 files** in `src/scripting/lua_platform/` into focused sub-installers, validators, fingerprinters, and transaction helpers (`max_fn = 130L`, every file `<= 800L`), with zero public Lua Platform v1 API or contract regressions.
+- **Demonstration**:
+  - Updated `tools/lua_api/generate_platform_native_inventory.py` to model the 7 clean catalog usertype sub-installers and regenerated `data/lua/reference/ccb_platform_{native_inventory,api_v1,api_v1_coverage}.json` via the official generators.
+  - `lua-contract`: **96/96 PASS (11 skipped)** (`Q4 = 1387 classes / 1804 functions` preserved).
+  - Live runtime verification on dev `./cataclysm`: `smoke_e2e.py` **18/18 PASS** (including `ccb_eval_lua` / `ccb_reload_lua`), `scenario_regression.py --verify-determinism` **8/8 x 2 PASS (0 errors / 0 debugmsg)**.
+- **Metrics & Verification (new caliber)**:
+  - Libclang `function_metrics.py --compile-commands compile_commands.json` across all 132 modified `src/scripting/` files: **`functions_ge_300 = 0` (-68 F1)**, **`functions_ge_150 = 0` (-143 F2)**, `u1 = 0`, `u5 = 0`, `v1 = 0`, `max_fn = 130L`, `max_cc = 93`.
+  - Static gates: `check_arch_boundaries --strict-target` **0 errors / 0 warnings**, `check_ui_blocking` **0 errors**, `check_project_metadata` **VALID**, `check_rename_evasion --wp-base 800655776eb` **R1 = 0 PASS**, `check_sim_link_wall` **B0 = 5 (`external_ui_lib = 0`)**.

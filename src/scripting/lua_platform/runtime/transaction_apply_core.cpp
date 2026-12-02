@@ -67,15 +67,24 @@ namespace cata::lua_platform
 
 using namespace runtime_detail;
 
-void content_transaction::impl::apply_core( std::string &error )
+namespace
 {
-    if( !item_content.apply_phase(
-            items_content_apply_phase::foundations, error ) ) {
-        throw std::runtime_error( error );
-    }
 
-    for( const bash_damage_profile_registration &entry :
-         bash_damage_profiles ) {
+VehicleFacings make_vehicle_facings( const std::vector<std::int64_t> &raw_facings )
+{
+    std::vector<units::angle> facings;
+    facings.reserve( raw_facings.size() );
+    for( const std::int64_t facing : raw_facings ) {
+        facings.push_back( units::from_degrees( static_cast<int>( facing ) ) );
+    }
+    return VehicleFacings( std::move( facings ) );
+}
+
+} // namespace
+
+void content_transaction::impl::apply_damage_metadata()
+{
+    for( const bash_damage_profile_registration &entry : bash_damage_profiles ) {
         const bash_damage_profile_id id( entry.definition->id );
         bash_damage_profile_undo.emplace_back(
             id, id.is_valid() ? std::optional<bash_damage_profile>( id.obj() ) :
@@ -132,24 +141,11 @@ void content_transaction::impl::apply_core( std::string &error )
     if( !damage_info_orders.empty() ) {
         detail::refresh_damage_info_order_registry();
     }
+}
 
-    if( !item_content.apply_phase(
-            items_content_apply_phase::materials, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !item_content.apply_phase(
-            items_content_apply_phase::catalogs, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !creatures.apply_phase(
-            creatures_content_apply_phase::foundations, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    for( const construction_category_registration &entry :
-         construction_categories ) {
+void content_transaction::impl::apply_construction_and_vehicle_parts()
+{
+    for( const construction_category_registration &entry : construction_categories ) {
         const construction_category_id id( entry.definition->id );
         construction_category_undo.emplace_back(
             id, id.is_valid() ? std::optional<construction_category>( id.obj() ) :
@@ -174,8 +170,7 @@ void content_transaction::impl::apply_core( std::string &error )
         detail::construction_group_registry().restore( native );
     }
 
-    for( const vehicle_part_location_registration &entry :
-         vehicle_part_locations ) {
+    for( const vehicle_part_location_registration &entry : vehicle_part_locations ) {
         const vpart_location_id id( entry.definition->id );
         vehicle_part_location_undo.emplace_back(
             id, id.is_valid() ? std::optional<vpart_location>( id.obj() ) : std::nullopt );
@@ -189,8 +184,7 @@ void content_transaction::impl::apply_core( std::string &error )
         detail::vehicle_part_location_registry().restore( native );
     }
 
-    for( const vehicle_part_category_registration &entry :
-         vehicle_part_categories ) {
+    for( const vehicle_part_category_registration &entry : vehicle_part_categories ) {
         const std::string &id = entry.definition->id;
         const vpart_category *previous =
             detail::vehicle_part_category_registry_find( id );
@@ -206,7 +200,10 @@ void content_transaction::impl::apply_core( std::string &error )
     if( !vehicle_part_categories.empty() ) {
         detail::vehicle_part_category_registry_finalize();
     }
+}
 
+void content_transaction::impl::apply_visual_and_combat_metadata()
+{
     for( const mood_face_registration &entry : mood_faces ) {
         const mood_face_id id( entry.definition->id );
         mood_face_undo.emplace_back(
@@ -281,15 +278,16 @@ void content_transaction::impl::apply_core( std::string &error )
         Creature::dispersion_for_even_chance_of_good_hit.clear();
         Creature::dispersion_for_even_chance_of_good_hit.reserve(
             hit_ranges.front().definition->even_good.size() );
-        for( const std::int64_t value :
-             hit_ranges.front().definition->even_good ) {
+        for( const std::int64_t value : hit_ranges.front().definition->even_good ) {
             Creature::dispersion_for_even_chance_of_good_hit.push_back(
                 static_cast<int>( value ) );
         }
     }
+}
 
-    for( const overmap_land_use_code_registration &entry :
-         overmap_land_use_codes ) {
+void content_transaction::impl::apply_overmap_metadata()
+{
+    for( const overmap_land_use_code_registration &entry : overmap_land_use_codes ) {
         const overmap_land_use_code_id id( entry.definition->id );
         overmap_land_use_code_undo.emplace_back(
             id, id.is_valid() ? std::optional<overmap_land_use_code>( id.obj() ) :
@@ -322,8 +320,7 @@ void content_transaction::impl::apply_core( std::string &error )
             if( !source.blends_adjacent ) {
                 level.name = no_translation( source.name );
                 level.symbol = source.symbol;
-                level.color = color_from_string(
-                                  source.color, report_color_error::no );
+                level.color = color_from_string( source.color, report_color_error::no );
                 level.looks_like = source.looks_like;
             }
             native.levels.push_back( std::move( level ) );
@@ -342,8 +339,8 @@ void content_transaction::impl::apply_core( std::string &error )
         native.id = id;
         native.src.emplace_back( id, mod_id( owner ) );
         native.was_loaded = true;
-        for( const std::string &terrain : entry.definition->terrains ) {
-            native.terrains.insert( oter_type_str_id( terrain ) );
+        for( const std::string &terrain_id : entry.definition->terrains ) {
+            native.terrains.insert( oter_type_str_id( terrain_id ) );
         }
         native.flags = entry.definition->terrain_flags;
         detail::overmap_location_registry().restore( native );
@@ -351,20 +348,10 @@ void content_transaction::impl::apply_core( std::string &error )
     if( !overmap_locations.empty() ) {
         detail::overmap_location_registry().finalize();
     }
+}
 
-    apply_character_phase( character_content_apply_phase::profession, error );
-    apply_character_phase( character_content_apply_phase::profession_group, error );
-    apply_character_phase( character_content_apply_phase::widget, error );
-    apply_character_phase( character_content_apply_phase::enchantment, error );
-    apply_character_phase( character_content_apply_phase::bionic, error );
-    apply_character_phase( character_content_apply_phase::spell, error );
-    apply_character_phase( character_content_apply_phase::mission_definition, error );
-    if( !creatures.apply_phase(
-            creatures_content_apply_phase::mutation, error ) ) {
-        throw std::runtime_error( error );
-    }
-    apply_character_phase( character_content_apply_phase::profession_item, error );
-
+void content_transaction::impl::apply_map_and_vehicle_spawns()
+{
     for( const map_extra_collection_registration &entry : map_extra_collections ) {
         const map_extra_collection_id id( entry.definition->id );
         map_extra_collection_undo.emplace_back(
@@ -404,17 +391,12 @@ void content_transaction::impl::apply_core( std::string &error )
         VehiclePlacement native;
         for( const vehicle_placement_location_definition_data &location :
              entry.definition->locations ) {
-            std::vector<units::angle> facings;
-            facings.reserve( location.facings.size() );
-            for( const std::int64_t facing : location.facings ) {
-                facings.push_back( units::from_degrees( static_cast<int>( facing ) ) );
-            }
             native.add(
                 jmapgen_int( static_cast<int>( location.x_min ),
                              static_cast<int>( location.x_max ) ),
                 jmapgen_int( static_cast<int>( location.y_min ),
                              static_cast<int>( location.y_max ) ),
-                VehicleFacings( std::move( facings ) ) );
+                make_vehicle_facings( location.facings ) );
         }
         detail::vehicle_placement_registry_set( entry.definition->id, native );
     }
@@ -434,17 +416,12 @@ void content_transaction::impl::apply_core( std::string &error )
             std::optional<VehicleLocation> native_location;
             if( spawn.location ) {
                 const vehicle_placement_location_definition_data &location = *spawn.location;
-                std::vector<units::angle> facings;
-                facings.reserve( location.facings.size() );
-                for( const std::int64_t facing : location.facings ) {
-                    facings.push_back( units::from_degrees( static_cast<int>( facing ) ) );
-                }
                 native_location.emplace(
                     jmapgen_int( static_cast<int>( location.x_min ),
                                  static_cast<int>( location.x_max ) ),
                     jmapgen_int( static_cast<int>( location.y_min ),
                                  static_cast<int>( location.y_max ) ),
-                    VehicleFacings( std::move( facings ) ) );
+                    make_vehicle_facings( location.facings ) );
             }
             native.add(
                 spawn.weight,
@@ -457,7 +434,10 @@ void content_transaction::impl::apply_core( std::string &error )
         }
         detail::vehicle_spawn_registry_set( entry.definition->id, native );
     }
+}
 
+void content_transaction::impl::apply_fault_groups_and_explosion_lights()
+{
     for( const fault_group_registration &entry : fault_groups ) {
         const fault_group_id id( entry.definition->id );
         fault_group_undo.emplace_back(
@@ -510,12 +490,10 @@ void content_transaction::impl::apply_core( std::string &error )
     if( !explosion_lights.empty() ) {
         get_all_explosion_lights().finalize();
     }
+}
 
-    if( !item_content.apply_phase(
-            items_content_apply_phase::ammunition_effects, error ) ) {
-        throw std::runtime_error( error );
-    }
-
+void content_transaction::impl::apply_addictions_and_modifiers()
+{
     for( const addiction_type_registration &entry : addiction_types ) {
         const addiction_id id( entry.definition->id );
         addiction_type_undo.emplace_back(
@@ -566,7 +544,51 @@ void content_transaction::impl::apply_core( std::string &error )
     if( !character_modifiers.empty() ) {
         detail::character_modifier_registry().finalize();
     }
+}
 
+void content_transaction::impl::apply_core( std::string &error )
+{
+    if( !item_content.apply_phase(
+            items_content_apply_phase::foundations, error ) ) {
+        throw std::runtime_error( error );
+    }
+    apply_damage_metadata();
+    if( !item_content.apply_phase(
+            items_content_apply_phase::materials, error ) ) {
+        throw std::runtime_error( error );
+    }
+    if( !item_content.apply_phase(
+            items_content_apply_phase::catalogs, error ) ) {
+        throw std::runtime_error( error );
+    }
+    if( !creatures.apply_phase(
+            creatures_content_apply_phase::foundations, error ) ) {
+        throw std::runtime_error( error );
+    }
+    apply_construction_and_vehicle_parts();
+    apply_visual_and_combat_metadata();
+    apply_overmap_metadata();
+
+    apply_character_phase( character_content_apply_phase::profession, error );
+    apply_character_phase( character_content_apply_phase::profession_group, error );
+    apply_character_phase( character_content_apply_phase::widget, error );
+    apply_character_phase( character_content_apply_phase::enchantment, error );
+    apply_character_phase( character_content_apply_phase::bionic, error );
+    apply_character_phase( character_content_apply_phase::spell, error );
+    apply_character_phase( character_content_apply_phase::mission_definition, error );
+    if( !creatures.apply_phase(
+            creatures_content_apply_phase::mutation, error ) ) {
+        throw std::runtime_error( error );
+    }
+    apply_character_phase( character_content_apply_phase::profession_item, error );
+
+    apply_map_and_vehicle_spawns();
+    apply_fault_groups_and_explosion_lights();
+    if( !item_content.apply_phase(
+            items_content_apply_phase::ammunition_effects, error ) ) {
+        throw std::runtime_error( error );
+    }
+    apply_addictions_and_modifiers();
 }
 
 

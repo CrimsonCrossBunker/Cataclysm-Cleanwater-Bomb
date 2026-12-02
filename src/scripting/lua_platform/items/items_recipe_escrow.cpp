@@ -89,63 +89,65 @@ std::optional<game_handle_error> require_recipe_inventory_destination(
     return std::nullopt;
 }
 
-} // namespace
+struct prepared_recipe_item {
+    Character *character = nullptr;
+    item *target = nullptr;
+    int quantity = 0;
+    int available = 0;
+    bool full_item = false;
+    std::string slot;
+    basecamp_platform_recipe_escrow_item escrow;
+    item partial_value;
+};
 
-std::optional<game_handle_error> stage_platform_recipe_item(
-    const game_handle &item_handle, const sol::table &source_holder,
-    const std::int64_t quantity, const bool tool,
-    const game_handle_runtime &current_runtime,
-    const std::size_t current_world_generation,
-    basecamp_platform_recipe_escrow_item &result )
+struct applied_recipe_item {
+    Character *character = nullptr;
+    item *target = nullptr;
+    int quantity = 0;
+    bool full_item = false;
+    std::string slot;
+    item extracted;
+};
+
+bool rollback_applied_recipe_items( std::vector<applied_recipe_item> &applied )
 {
-    const platform_recipe_item_request request = {
-        item_handle, source_holder, quantity, tool
-    };
-    std::vector<basecamp_platform_recipe_escrow_item> staged;
-    platform_recipe_item_transaction transaction;
-    if( const std::optional<game_handle_error> error = stage_platform_recipe_items(
-{ request }, current_runtime, current_world_generation, staged,
-transaction ) ) {
-        return error;
+    bool restored = true;
+    for( auto it = applied.rbegin(); it != applied.rend(); ++it ) {
+        if( !it->full_item ) {
+            if( it->target == nullptr || it->target->is_null() ) {
+                restored = false;
+            } else {
+                it->target->charges += it->quantity;
+            }
+            continue;
+        }
+        if( it->extracted.is_null() || it->character == nullptr ) {
+            restored = false;
+            continue;
+        }
+        if( it->slot == "wielded" && !it->character->has_weapon() ) {
+            it->character->set_wielded_item( it->extracted );
+            continue;
+        }
+        if( it->slot == "worn" ) {
+            if( !it->character->wear_item( it->extracted, false, false, true, true ) ) {
+                restored = false;
+            }
+            continue;
+        }
+        item &restored_item = it->character->inventory_state().inv->add_item(
+                                  std::move( it->extracted ), false, false, false );
+        restored = restored && !restored_item.is_null();
     }
-    result = std::move( staged.front() );
-    transaction.commit();
-    return std::nullopt;
+    return restored;
 }
 
-std::optional<game_handle_error> stage_platform_recipe_items(
+std::optional<game_handle_error> prepare_recipe_escrow_entries(
     const std::vector<platform_recipe_item_request> &requests,
     const game_handle_runtime &current_runtime,
     const std::size_t current_world_generation,
-    std::vector<basecamp_platform_recipe_escrow_item> &result,
-    platform_recipe_item_transaction &transaction )
+    std::vector<prepared_recipe_item> &prepared )
 {
-    constexpr std::size_t maximum_recipe_inputs = 256;
-    transaction = {};
-    if( requests.empty() || requests.size() > maximum_recipe_inputs ) {
-        return game_handle_error{
-            "invalid_escrow", "recipe_work requires 1..256 exact Item inputs"
-        };
-    }
-
-    // Reserve both vectors before resolving or mutating a source.  The
-    // preparation vector owns every allocation needed by the commit pass.
-    result.clear();
-    result.reserve( requests.size() );
-
-    struct prepared_item {
-        Character *character = nullptr;
-        item *target = nullptr;
-        int quantity = 0;
-        int available = 0;
-        bool full_item = false;
-        std::string slot;
-        basecamp_platform_recipe_escrow_item escrow;
-        item partial_value;
-    };
-
-    std::vector<prepared_item> prepared;
-    prepared.reserve( requests.size() );
     std::set<item *> target_pointers;
     std::set<std::int64_t> target_uids;
 
@@ -182,8 +184,7 @@ std::optional<game_handle_error> stage_platform_recipe_items(
                 "invalid_identity", "recipe_work Item handle lacks an identity generation"
             };
         }
-        const int available = resolved.value->count_by_charges() ?
-                              resolved.value->charges : 1;
+        const int available = resolved.value->count_by_charges() ? resolved.value->charges : 1;
         if( request.quantity <= 0 || request.quantity > available ||
             ( !resolved.value->count_by_charges() && request.quantity != 1 ) ) {
             return game_handle_error{
@@ -198,7 +199,7 @@ std::optional<game_handle_error> stage_platform_recipe_items(
             };
         }
         if( request.quantity < available && resolved.value->is_container() &&
-            !ccb::domains::items::container_type_pockets_empty( *(resolved.value) ) ) {
+            !ccb::domains::items::container_type_pockets_empty( *( resolved.value ) ) ) {
             return game_handle_error{
                 "unsupported_item",
                 "recipe_work cannot escrow a partial container stack with contents"
@@ -210,7 +211,7 @@ std::optional<game_handle_error> stage_platform_recipe_items(
             };
         }
 
-        prepared_item entry;
+        prepared_recipe_item entry;
         entry.character = holder.character;
         entry.target = resolved.value;
         entry.quantity = static_cast<int>( request.quantity );
@@ -251,52 +252,62 @@ std::optional<game_handle_error> stage_platform_recipe_items(
         }
         prepared.push_back( std::move( entry ) );
     }
+    return std::nullopt;
+}
 
-    struct applied_item {
-        Character *character = nullptr;
-        item *target = nullptr;
-        int quantity = 0;
-        bool full_item = false;
-        std::string slot;
-        item extracted;
+} // namespace
+
+std::optional<game_handle_error> stage_platform_recipe_item(
+    const game_handle &item_handle, const sol::table &source_holder,
+    const std::int64_t quantity, const bool tool,
+    const game_handle_runtime &current_runtime,
+    const std::size_t current_world_generation,
+    basecamp_platform_recipe_escrow_item &result )
+{
+    const platform_recipe_item_request request = {
+        item_handle, source_holder, quantity, tool
     };
-    std::vector<applied_item> applied;
+    std::vector<basecamp_platform_recipe_escrow_item> staged;
+    platform_recipe_item_transaction transaction;
+    if( const std::optional<game_handle_error> error = stage_platform_recipe_items(
+    { request }, current_runtime, current_world_generation, staged, transaction ) ) {
+        return error;
+    }
+    result = std::move( staged.front() );
+    transaction.commit();
+    return std::nullopt;
+}
+
+std::optional<game_handle_error> stage_platform_recipe_items(
+    const std::vector<platform_recipe_item_request> &requests,
+    const game_handle_runtime &current_runtime,
+    const std::size_t current_world_generation,
+    std::vector<basecamp_platform_recipe_escrow_item> &result,
+    platform_recipe_item_transaction &transaction )
+{
+    constexpr std::size_t maximum_recipe_inputs = 256;
+    transaction = {};
+    if( requests.empty() || requests.size() > maximum_recipe_inputs ) {
+        return game_handle_error{
+            "invalid_escrow", "recipe_work requires 1..256 exact Item inputs"
+        };
+    }
+
+    // Reserve both vectors before resolving or mutating a source.  The
+    // preparation vector owns every allocation needed by the commit pass.
+    result.clear();
+    result.reserve( requests.size() );
+    std::vector<prepared_recipe_item> prepared;
+    prepared.reserve( requests.size() );
+    if( const std::optional<game_handle_error> error = prepare_recipe_escrow_entries(
+            requests, current_runtime, current_world_generation, prepared ) ) {
+        return error;
+    }
+
+    std::vector<applied_recipe_item> applied;
     applied.reserve( prepared.size() );
-
-    const auto rollback = [&applied]() {
-        bool restored = true;
-        for( auto it = applied.rbegin(); it != applied.rend(); ++it ) {
-            if( !it->full_item ) {
-                if( it->target == nullptr || it->target->is_null() ) {
-                    restored = false;
-                } else {
-                    it->target->charges += it->quantity;
-                }
-                continue;
-            }
-            if( it->extracted.is_null() || it->character == nullptr ) {
-                restored = false;
-                continue;
-            }
-            if( it->slot == "wielded" && !it->character->has_weapon() ) {
-                it->character->set_wielded_item( it->extracted );
-                continue;
-            }
-            if( it->slot == "worn" ) {
-                if( !it->character->wear_item( it->extracted, false, false, true, true ) ) {
-                    restored = false;
-                }
-                continue;
-            }
-            item &restored_item = it->character->inventory_state().inv->add_item(
-                                      std::move( it->extracted ), false, false, false );
-            restored = restored && !restored_item.is_null();
-        }
-        return restored;
-    };
-
-    for( prepared_item &entry : prepared ) {
-        applied_item applied_entry;
+    for( prepared_recipe_item &entry : prepared ) {
+        applied_recipe_item applied_entry;
         applied_entry.character = entry.character;
         applied_entry.target = entry.target;
         applied_entry.quantity = entry.quantity;
@@ -308,7 +319,7 @@ std::optional<game_handle_error> stage_platform_recipe_items(
             // returns the owning value or leaves the source unchanged.
             applied_entry.extracted = entry.character->i_rem( entry.target );
             if( applied_entry.extracted.is_null() ) {
-                const bool restored = rollback();
+                const bool restored = rollback_applied_recipe_items( applied );
                 result.clear();
                 return game_handle_error{
                     restored ? "source_changed" : "rollback_failed",
@@ -326,35 +337,7 @@ std::optional<game_handle_error> stage_platform_recipe_items(
         result.push_back( std::move( entry.escrow ) );
     }
     transaction.rollback = [applied = std::move( applied )]() mutable {
-        bool restored = true;
-        for( auto it = applied.rbegin(); it != applied.rend(); ++it )
-        {
-            if( !it->full_item ) {
-                if( it->target == nullptr || it->target->is_null() ) {
-                    restored = false;
-                } else {
-                    it->target->charges += it->quantity;
-                }
-                continue;
-            }
-            if( it->extracted.is_null() || it->character == nullptr ) {
-                restored = false;
-                continue;
-            }
-            if( it->slot == "wielded" && !it->character->has_weapon() ) {
-                it->character->set_wielded_item( it->extracted );
-                continue;
-            }
-            if( it->slot == "worn" ) {
-                if( !it->character->wear_item( it->extracted, false, false, true, true ) ) {
-                    restored = false;
-                }
-                continue;
-            }
-            item &restored_item = it->character->inventory_state().inv->add_item(
-                                      std::move( it->extracted ), false, false, false );
-            restored = restored && !restored_item.is_null();
-        }
+        const bool restored = rollback_applied_recipe_items( applied );
         bump_item_query_mutation_epoch();
         return restored;
     };

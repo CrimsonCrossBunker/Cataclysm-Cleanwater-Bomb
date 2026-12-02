@@ -157,16 +157,8 @@ return function(prev_require, taint)
 end
 )lua", lua["require"], &taint_static_fb_capture );
 }
-} // namespace
-
-void install_ordered_data_api( sol::state &lua, sol::table &content,
-                               const std::string &source_id,
-                               const std::set<std::string> &selected_mod_ids )
+void install_ordered_world_and_region_api( sol::table &content, const std::string &source_id )
 {
-    content.set_function( "is_mod_active", [&selected_mod_ids]( const std::string & id ) {
-        taint_static_fb_capture();
-        return selected_mod_ids.count( id ) != 0;
-    } );
     content.set_function( "define_mapgen", load_static_mapgen );
     content.set_function( "define_external_option", static_catalog_definition(
                               source_id, "EXTERNAL_OPTION", static_fb_loader::external_option,
@@ -259,6 +251,10 @@ void install_ordered_data_api( sol::state &lua, sol::table &content,
     content.set_function( "define_mutable_overmap_special", static_catalog_definition(
                               source_id, "overmap_special", static_fb_loader::overmap_special,
                               write_static_mutable_overmap_special ) );
+}
+
+void install_ordered_catalog_and_tile_api( sol::table &content, const std::string &source_id )
+{
     content.set_function( "define_pet_slot", static_catalog_definition(
                               source_id, "pet_slot", static_fb_loader::pet_slot,
                               write_static_pet_slot ) );
@@ -333,6 +329,10 @@ void install_ordered_data_api( sol::state &lua, sol::table &content,
     const sol::table & options ) {
         write_static_mission( json, options, source_id );
     }, mission_type::load_mission_type ) );
+}
+
+void install_ordered_character_and_entity_api( sol::table &content, const std::string &source_id )
+{
     content.set_function( "define_scenario", static_catalog_definition(
                               source_id, "scenario", static_fb_loader::scenario,
                               write_static_scenario ) );
@@ -372,12 +372,10 @@ void install_ordered_data_api( sol::state &lua, sol::table &content,
     source_id, "npc_class", [&source_id]( native_flex_writer & json, const sol::table & options ) {
         write_static_npc_class( json, options, source_id );
     }, npc_class::load_npc_class ) );
-    install_static_dialogue_predicates( lua, content, source_id );
-    install_static_widget_conditions( lua, content );
-    install_static_dialogue_actions( lua, content, source_id );
-    taint_static_table_factories( lua, content["dialogue_predicates"] );
-    taint_static_table_factories( lua, content["widget_conditions"] );
-    taint_static_table_factories( lua, content["dialogue_actions"] );
+}
+
+void install_ordered_dynamic_record_api( sol::table &content, const std::string &source_id )
+{
     content.set_function( "gendered_line", static_gendered_dialogue_line );
     content.set_function( "define_dialogue_topic", [&source_id]( const sol::table & options ) {
         taint_static_fb_capture();
@@ -401,6 +399,27 @@ void install_ordered_data_api( sol::state &lua, sol::table &content,
     content.set_function( "patch_overmap_terrain", [&source_id]( const sol::table & options ) {
         load_static_overmap_terrain( options, source_id, true );
     } );
+}
+} // namespace
+
+void install_ordered_data_api( sol::state &lua, sol::table &content,
+                               const std::string &source_id,
+                               const std::set<std::string> &selected_mod_ids )
+{
+    content.set_function( "is_mod_active", [&selected_mod_ids]( const std::string & id ) {
+        taint_static_fb_capture();
+        return selected_mod_ids.count( id ) != 0;
+    } );
+    install_ordered_world_and_region_api( content, source_id );
+    install_ordered_catalog_and_tile_api( content, source_id );
+    install_ordered_character_and_entity_api( content, source_id );
+    install_static_dialogue_predicates( lua, content, source_id );
+    install_static_widget_conditions( lua, content );
+    install_static_dialogue_actions( lua, content, source_id );
+    taint_static_table_factories( lua, content["dialogue_predicates"] );
+    taint_static_table_factories( lua, content["widget_conditions"] );
+    taint_static_table_factories( lua, content["dialogue_actions"] );
+    install_ordered_dynamic_record_api( content, source_id );
 }
 
 } // namespace loader_detail

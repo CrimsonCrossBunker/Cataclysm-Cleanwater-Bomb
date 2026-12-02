@@ -411,25 +411,17 @@ sol::table weather_limits(
     return result;
 }
 
-} // namespace
-
-void install_weather_api(
-    sol::table &services,
-    const std::function<void()> &require_read,
-    const std::function<void()> &require_write )
+void install_weather_read_functions(
+    sol::table &weather,
+    const std::function<void()> &require_read )
 {
-    sol::state_view lua(
-        services.lua_state() );
-    sol::table weather =
-        lua.create_table();
     weather.set_function(
         "types",
         [require_read](
             sol::this_state state,
     const sol::optional<sol::table> &options ) {
         require_read();
-        return list_weather_types(
-                   state, options );
+        return list_weather_types( state, options );
     } );
     weather.set_function(
         "type",
@@ -437,24 +429,19 @@ void install_weather_api(
             sol::this_state state,
     const script_game_id & id ) {
         require_read();
-        return get_weather_type(
-                   state, id );
+        return get_weather_type( state, id );
     } );
     weather.set_function(
         "current",
-        [require_read](
-    sol::this_state state ) {
+        [require_read]( sol::this_state state ) {
         require_read();
-        return snapshot_current_weather(
-                   state );
+        return snapshot_current_weather( state );
     } );
     weather.set_function(
         "generator",
-        [require_read](
-    sol::this_state state ) {
+        [require_read]( sol::this_state state ) {
         require_read();
-        return snapshot_generator(
-                   state );
+        return snapshot_generator( state );
     } );
     weather.set_function(
         "forecast",
@@ -462,33 +449,33 @@ void install_weather_api(
             sol::this_state state,
     const sol::optional<sol::table> &options ) {
         require_read();
-        return forecast_weather(
-                   state, options );
+        return forecast_weather( state, options );
     } );
     weather.set_function(
         "limits",
-        [require_read](
-    sol::this_state state ) {
+        [require_read]( sol::this_state state ) {
         require_read();
-        return weather_limits(
-                   state );
+        return weather_limits( state );
     } );
+}
+
+void install_weather_climate_writes(
+    sol::table &weather,
+    const std::function<void()> &require_write )
+{
     weather.set_function(
         "set_override",
         [require_write](
             sol::this_state state,
     const script_game_id & id ) {
         require_write();
-        return set_weather_override(
-                   state, id );
+        return set_weather_override( state, id );
     } );
     weather.set_function(
         "clear_override",
-        [require_write](
-    sol::this_state state ) {
+        [require_write]( sol::this_state state ) {
         require_write();
-        return clear_weather_override(
-                   state );
+        return clear_weather_override( state );
     } );
     weather.set_function(
         "set_current_temperature",
@@ -520,41 +507,39 @@ void install_weather_api(
             sol::this_state state,
     const script_unit_value & temperature ) {
         require_write();
-        return set_temperature_override(
-                   state, temperature );
+        return set_temperature_override( state, temperature );
     } );
     weather.set_function(
         "clear_temperature_override",
-        [require_write](
-    sol::this_state state ) {
+        [require_write]( sol::this_state state ) {
         require_write();
-        return clear_temperature_override(
-                   state );
+        return clear_temperature_override( state );
     } );
+}
+
+void install_weather_event_writes(
+    sol::table &weather,
+    const std::function<void()> &require_write )
+{
     weather.set_function(
         "set_wind",
         [require_write](
             sol::this_state state,
     const sol::table & options ) {
         require_write();
-        return set_wind(
-                   state, options );
+        return set_wind( state, options );
     } );
     weather.set_function(
         "clear_overrides",
-        [require_write](
-    sol::this_state state ) {
+        [require_write]( sol::this_state state ) {
         require_write();
-        return clear_overrides(
-                   state );
+        return clear_overrides( state );
     } );
     weather.set_function(
         "refresh",
-        [require_write](
-    sol::this_state state ) {
+        [require_write]( sol::this_state state ) {
         require_write();
-        return refresh_weather(
-                   state );
+        return refresh_weather( state );
     } );
     weather.set_function( "request_update", [require_write]() {
         require_write();
@@ -563,11 +548,9 @@ void install_weather_api(
     } );
     weather.set_function(
         "activate_lightning",
-        [require_write](
-    sol::this_state state ) {
+        [require_write]( sol::this_state state ) {
         require_write();
-        return activate_lightning(
-                   state );
+        return activate_lightning( state );
     } );
     weather.set_function(
         "override_light",
@@ -576,8 +559,7 @@ void install_weather_api(
             const script_time_duration & duration,
     const sol::optional<std::string> &key ) {
         require_write();
-        return override_light(
-                   state, level, duration, key );
+        return override_light( state, level, duration, key );
     } );
     weather.set_function(
         "append_light_event",
@@ -586,11 +568,23 @@ void install_weather_api(
             const script_time_duration & duration,
     const sol::optional<std::string> &key ) {
         require_write();
-        return append_light_event(
-                   state, level, duration, key );
+        return append_light_event( state, level, duration, key );
     } );
-    services["weather"] =
-        std::move( weather );
+}
+
+} // namespace
+
+void install_weather_api(
+    sol::table &services,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
+    sol::state_view lua( services.lua_state() );
+    sol::table weather = lua.create_table();
+    install_weather_read_functions( weather, require_read );
+    install_weather_climate_writes( weather, require_write );
+    install_weather_event_writes( weather, require_write );
+    services["weather"] = std::move( weather );
 }
 
 } // namespace cata::lua_platform

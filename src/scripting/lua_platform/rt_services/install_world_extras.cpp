@@ -34,8 +34,11 @@ static const efftype_id effect_sleep( "sleep" );
 namespace cata::lua_platform::rt_services_detail
 {
 
-void install_services_world_extras( sol::table &services,
-                                    const service_install_context &ctx )
+namespace
+{
+
+void install_inventory_and_achievement_extras( sol::table &services,
+        const service_install_context &ctx )
 {
     const auto &runtime_generation = ctx.runtime_generation;
     const auto &world_generation = ctx.world_generation;
@@ -49,11 +52,9 @@ void install_services_world_extras( sol::table &services,
         sol::state_view lua_state( state );
         std::optional<cata::lua_platform::game_handle_error> error;
         Character *character = cata::lua_platform::resolve_exact_character(
-                                   handle, runtime_generation(),
-                                   world_generation(), error );
+                                   handle, runtime_generation(), world_generation(), error );
         if( character == nullptr ) {
-            return cata::lua_platform::make_game_error_result(
-                       lua_state, *error );
+            return cata::lua_platform::make_game_error_result( lua_state, *error );
         }
         item_location wielded = character->get_wielded_item();
         if( !wielded ) {
@@ -85,18 +86,16 @@ void install_services_world_extras( sol::table &services,
         sol::state_view lua_state( state );
         std::optional<cata::lua_platform::game_handle_error> error;
         Character *character = cata::lua_platform::resolve_exact_character(
-                                   handle, runtime_generation(),
-                                   world_generation(), error );
+                                   handle, runtime_generation(), world_generation(), error );
         if( character == nullptr ) {
-            return cata::lua_platform::make_game_error_result(
-                       lua_state, *error );
+            return cata::lua_platform::make_game_error_result( lua_state, *error );
         }
         const itype_id native_id( id.value() );
         return cata::lua_platform::make_game_value_result(
-                   lua_state, sol::make_object(
-                       lua_state, character->is_wearing( native_id ) ) );
+                   lua_state, sol::make_object( lua_state, character->is_wearing( native_id ) ) );
     } );
     services["inventory"] = std::move( inventory );
+
     sol::table achievements = services["achievements"];
     achievements.set_function( "complete", [require_write](
     sol::this_state state, const cata::lua_platform::script_game_id & id ) {
@@ -123,7 +122,14 @@ void install_services_world_extras( sol::table &services,
                    lua_state, sol::make_object( lua_state, changed ) );
     } );
     services["achievements"] = std::move( achievements );
-    sol::table recipes = services["recipes"];
+}
+
+void install_recipe_basic_extras( sol::table &recipes, const service_install_context &ctx )
+{
+    const auto &runtime_generation = ctx.runtime_generation;
+    const auto &world_generation = ctx.world_generation;
+    const auto &require_read = ctx.require_read;
+    const auto &require_write = ctx.require_write;
     recipes.set_function( "knows", [require_read, runtime_generation, world_generation](
                               sol::this_state state, const cata::lua_platform::game_handle & handle,
     const cata::lua_platform::script_game_id & id ) {
@@ -135,11 +141,9 @@ void install_services_world_extras( sol::table &services,
         sol::state_view lua_state( state );
         std::optional<cata::lua_platform::game_handle_error> error;
         Character *character = cata::lua_platform::resolve_exact_character(
-                                   handle, runtime_generation(),
-                                   world_generation(), error );
+                                   handle, runtime_generation(), world_generation(), error );
         if( character == nullptr ) {
-            return cata::lua_platform::make_game_error_result(
-                       lua_state, *error );
+            return cata::lua_platform::make_game_error_result( lua_state, *error );
         }
         const bool known = character->knows_recipe( &recipe_id( id.value() ).obj() );
         return cata::lua_platform::make_game_value_result(
@@ -156,11 +160,9 @@ void install_services_world_extras( sol::table &services,
         sol::state_view lua_state( state );
         std::optional<cata::lua_platform::game_handle_error> error;
         Character *character = cata::lua_platform::resolve_exact_character(
-                                   handle, runtime_generation(),
-                                   world_generation(), error );
+                                   handle, runtime_generation(), world_generation(), error );
         if( character == nullptr ) {
-            return cata::lua_platform::make_game_error_result(
-                       lua_state, *error );
+            return cata::lua_platform::make_game_error_result( lua_state, *error );
         }
         const recipe *target = &recipe_id( id.value() ).obj();
         const bool before = character->knows_recipe( target );
@@ -183,11 +185,9 @@ void install_services_world_extras( sol::table &services,
         sol::state_view lua_state( state );
         std::optional<cata::lua_platform::game_handle_error> error;
         Character *character = cata::lua_platform::resolve_exact_character(
-                                   handle, runtime_generation(),
-                                   world_generation(), error );
+                                   handle, runtime_generation(), world_generation(), error );
         if( character == nullptr ) {
-            return cata::lua_platform::make_game_error_result(
-                       lua_state, *error );
+            return cata::lua_platform::make_game_error_result( lua_state, *error );
         }
         const recipe *target = &recipe_id( id.value() ).obj();
         const bool before = character->knows_recipe( target );
@@ -199,6 +199,13 @@ void install_services_world_extras( sol::table &services,
         return cata::lua_platform::make_game_value_result(
                    lua_state, sol::make_object( lua_state, std::move( value ) ) );
     } );
+}
+
+void install_recipe_forget_category( sol::table &recipes, const service_install_context &ctx )
+{
+    const auto &runtime_generation = ctx.runtime_generation;
+    const auto &world_generation = ctx.world_generation;
+    const auto &require_write = ctx.require_write;
     recipes.set_function( "forget_category", [require_write, runtime_generation,
             world_generation]( sol::this_state state,
                                const cata::lua_platform::game_handle & handle,
@@ -219,11 +226,9 @@ void install_services_world_extras( sol::table &services,
         sol::state_view lua_state( state );
         std::optional<cata::lua_platform::game_handle_error> error;
         Character *character = cata::lua_platform::resolve_exact_character(
-                                   handle, runtime_generation(),
-                                   world_generation(), error );
+                                   handle, runtime_generation(), world_generation(), error );
         if( character == nullptr ) {
-            return cata::lua_platform::make_game_error_result(
-                       lua_state, *error );
+            return cata::lua_platform::make_game_error_result( lua_state, *error );
         }
         const recipe_subset &known_recipes = character->get_learned_recipes();
         const std::size_t known_before = known_recipes.size();
@@ -251,8 +256,18 @@ void install_services_world_extras( sol::table &services,
         return cata::lua_platform::make_game_value_result(
                    lua_state, sol::make_object( lua_state, std::move( value ) ) );
     } );
-    services["recipes"] = std::move( recipes );
+}
 
+} // namespace
+
+void install_services_world_extras( sol::table &services,
+                                    const service_install_context &ctx )
+{
+    install_inventory_and_achievement_extras( services, ctx );
+    sol::table recipes = services["recipes"];
+    install_recipe_basic_extras( recipes, ctx );
+    install_recipe_forget_category( recipes, ctx );
+    services["recipes"] = std::move( recipes );
 }
 
 void install_services_sound_extras( sol::table &services,

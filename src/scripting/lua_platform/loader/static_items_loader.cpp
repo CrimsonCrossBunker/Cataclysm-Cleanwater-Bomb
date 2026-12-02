@@ -15,69 +15,77 @@
 namespace cata::lua_platform::loader_detail
 {
 
-void load_static_item( const sol::table &options, const std::string &source )
+namespace
 {
-    struct slot_type {
-        const char *field;
-        const char *native_id;
-        void ( *write )( native_flex_writer &, const sol::table & );
-    };
-    static constexpr slot_type slot_types[] = {
-        { "tool", "TOOL", write_item_tool },
-        { "armor", "ARMOR", write_item_armor },
-        { "pet_armor", "PET_ARMOR", write_item_pet_armor },
-        { "pet_equipment", "PET_EQUIPMENT", write_item_pet_equipment },
-        {
-            "engine", "ENGINE", []( native_flex_writer & out, const sol::table & engine )
-            {
-                write_placement_member<int>( out, engine, "displacement", "displacement" );
-            }
-        },
-        {
-            "brewing", "BREWABLE", []( native_flex_writer & out, const sol::table & recipe )
-            {
-                write_item_fermentation( out, recipe, "brew_time", "brew_results" );
-            }
-        },
-        {
-            "composting", "COMPOSTABLE", []( native_flex_writer & out, const sol::table & recipe )
-            {
-                write_item_fermentation( out, recipe, "compost_time", "compost_results" );
-            }
-        },
-        { "seed", "SEED", write_item_seed },
-        { "milling", "MILLING", write_item_milling },
-        { "comestible", "COMESTIBLE", write_item_comestible },
-        { "bionic", "BIONIC_ITEM", write_item_bionic },
-        { "wheel", "WHEEL", write_item_wheel },
-        { "ammunition", "AMMO", write_item_ammunition },
-        { "magazine", "MAGAZINE", write_item_magazine },
-        { "gun", "GUN", write_item_gun },
-        { "gunmod", "GUNMOD", write_item_gunmod },
-        { "toolmod", "TOOLMOD", write_item_mod },
-        { "artifact", "ARTIFACT", write_item_artifact },
-    };
-    enum item_field_kind : std::uint8_t {
-        f_slot = 0, f_str, f_bool, f_int, f_double, f_complex
-    };
-    enum complex_bit : std::uint8_t {
-        c_subtype_order = 0, c_name, c_description, c_snippet_category,
-        c_flags, c_techniques, c_repair_materials, c_emissions,
-        c_weapon_categories, c_e_ports_banned, c_materials, c_replace_materials,
-        c_melee_damage, c_thrown_damage, c_mounted_charge, c_pockets,
-        c_variants, c_conditional_names, c_faults, c_qualities,
-        c_charged_qualities, c_properties, c_variables, c_memory_card,
-        c_minimum_skills, c_accuracy, c_transform_into, c_blast,
-        c_use_actions, c_tick_actions, c_countdown_action, c_drop_action,
-        c_inheritance
-    };
-    struct item_opt_desc {
-        item_field_kind kind;
-        std::uint8_t index;
-        const char *lua_key;
-        const char *native_key;
-    };
-    static const std::unordered_map<std::string_view, item_opt_desc> item_opt_map = {
+
+struct slot_type {
+    const char *field;
+    const char *native_id;
+    void ( *write )( native_flex_writer &, const sol::table & );
+};
+
+void write_item_engine( native_flex_writer &out, const sol::table &engine )
+{
+    write_placement_member<int>( out, engine, "displacement", "displacement" );
+}
+
+void write_item_brewing( native_flex_writer &out, const sol::table &recipe )
+{
+    write_item_fermentation( out, recipe, "brew_time", "brew_results" );
+}
+
+void write_item_composting( native_flex_writer &out, const sol::table &recipe )
+{
+    write_item_fermentation( out, recipe, "compost_time", "compost_results" );
+}
+
+constexpr slot_type slot_types[] = {
+    { "tool", "TOOL", write_item_tool },
+    { "armor", "ARMOR", write_item_armor },
+    { "pet_armor", "PET_ARMOR", write_item_pet_armor },
+    { "pet_equipment", "PET_EQUIPMENT", write_item_pet_equipment },
+    { "engine", "ENGINE", write_item_engine },
+    { "brewing", "BREWABLE", write_item_brewing },
+    { "composting", "COMPOSTABLE", write_item_composting },
+    { "seed", "SEED", write_item_seed },
+    { "milling", "MILLING", write_item_milling },
+    { "comestible", "COMESTIBLE", write_item_comestible },
+    { "bionic", "BIONIC_ITEM", write_item_bionic },
+    { "wheel", "WHEEL", write_item_wheel },
+    { "ammunition", "AMMO", write_item_ammunition },
+    { "magazine", "MAGAZINE", write_item_magazine },
+    { "gun", "GUN", write_item_gun },
+    { "gunmod", "GUNMOD", write_item_gunmod },
+    { "toolmod", "TOOLMOD", write_item_mod },
+    { "artifact", "ARTIFACT", write_item_artifact },
+};
+
+enum item_field_kind : std::uint8_t {
+    f_slot = 0, f_str, f_bool, f_int, f_double, f_complex
+};
+
+enum complex_bit : std::uint8_t {
+    c_subtype_order = 0, c_name, c_description, c_snippet_category,
+    c_flags, c_techniques, c_repair_materials, c_emissions,
+    c_weapon_categories, c_e_ports_banned, c_materials, c_replace_materials,
+    c_melee_damage, c_thrown_damage, c_mounted_charge, c_pockets,
+    c_variants, c_conditional_names, c_faults, c_qualities,
+    c_charged_qualities, c_properties, c_variables, c_memory_card,
+    c_minimum_skills, c_accuracy, c_transform_into, c_blast,
+    c_use_actions, c_tick_actions, c_countdown_action, c_drop_action,
+    c_inheritance
+};
+
+struct item_opt_desc {
+    item_field_kind kind;
+    std::uint8_t index;
+    const char *lua_key;
+    const char *native_key;
+};
+
+const std::unordered_map<std::string_view, item_opt_desc> &item_opt_map()
+{
+    static const std::unordered_map<std::string_view, item_opt_desc> map = {
         { "tool", { f_slot, 0, "tool", "" } },
         { "armor", { f_slot, 1, "armor", "" } },
         { "pet_armor", { f_slot, 2, "pet_armor", "" } },
@@ -169,59 +177,67 @@ void load_static_item( const sol::table &options, const std::string &source )
         { "drop_action", { f_complex, c_drop_action, "drop_action", "" } },
         { "inheritance", { f_complex, c_inheritance, "inheritance", "" } },
     };
+    return map;
+}
 
-    native_flex_writer json;
-    json.start_object();
-    json.member( "type", "ITEM" );
+bool has_complex( const std::uint64_t complex_mask, const complex_bit b )
+{
+    return ( complex_mask & ( std::uint64_t{ 1 } << b ) ) != 0;
+}
 
-    std::uint32_t slot_mask = 0;
-    std::uint64_t complex_mask = 0;
-    bool used_fast_scan = false;
-    {
-        lua_State *L = options.lua_state();
-        const lua_stack_guard guard( L );
-        options.push( L );
-        const int tbl_idx = lua_gettop( L );
-        const bool has_mt = lua_getmetatable( L, tbl_idx ) != 0;
-        if( has_mt ) {
-            lua_pop( L, 1 );
-        } else {
-            used_fast_scan = true;
-            lua_pushnil( L );
-            while( lua_next( L, tbl_idx ) != 0 ) {
-                if( lua_type( L, -2 ) == LUA_TSTRING ) {
-                    std::size_t klen = 0;
-                    const char *kptr = lua_tolstring( L, -2, &klen );
-                    const auto it = item_opt_map.find( std::string_view( kptr, klen ) );
-                    if( it != item_opt_map.end() ) {
-                        const item_opt_desc &d = it->second;
-                        switch( d.kind ) {
-                            case f_slot:
-                                slot_mask |= ( std::uint32_t{ 1 } << d.index );
-                                break;
-                            case f_str:
-                                write_lua_field_value<std::string>( json, options, d.lua_key, d.native_key, L, -1 );
-                                break;
-                            case f_bool:
-                                write_lua_field_value<bool>( json, options, d.lua_key, d.native_key, L, -1 );
-                                break;
-                            case f_int:
-                                write_lua_field_value<int>( json, options, d.lua_key, d.native_key, L, -1 );
-                                break;
-                            case f_double:
-                                write_lua_field_value<double>( json, options, d.lua_key, d.native_key, L, -1 );
-                                break;
-                            case f_complex:
-                                complex_mask |= ( std::uint64_t{ 1 } << d.index );
-                                break;
-                        }
-                    }
+bool scan_static_item_options(
+    native_flex_writer &json, const sol::table &options,
+    std::uint32_t &slot_mask, std::uint64_t &complex_mask )
+{
+    const auto &opt_map = item_opt_map();
+    lua_State *L = options.lua_state();
+    const lua_stack_guard guard( L );
+    options.push( L );
+    const int tbl_idx = lua_gettop( L );
+    const bool has_mt = lua_getmetatable( L, tbl_idx ) != 0;
+    if( has_mt ) {
+        lua_pop( L, 1 );
+        return false;
+    }
+    lua_pushnil( L );
+    while( lua_next( L, tbl_idx ) != 0 ) {
+        if( lua_type( L, -2 ) == LUA_TSTRING ) {
+            std::size_t klen = 0;
+            const char *kptr = lua_tolstring( L, -2, &klen );
+            const auto it = opt_map.find( std::string_view( kptr, klen ) );
+            if( it != opt_map.end() ) {
+                const item_opt_desc &d = it->second;
+                switch( d.kind ) {
+                    case f_slot:
+                        slot_mask |= ( std::uint32_t{ 1 } << d.index );
+                        break;
+                    case f_str:
+                        write_lua_field_value<std::string>( json, options, d.lua_key, d.native_key, L, -1 );
+                        break;
+                    case f_bool:
+                        write_lua_field_value<bool>( json, options, d.lua_key, d.native_key, L, -1 );
+                        break;
+                    case f_int:
+                        write_lua_field_value<int>( json, options, d.lua_key, d.native_key, L, -1 );
+                        break;
+                    case f_double:
+                        write_lua_field_value<double>( json, options, d.lua_key, d.native_key, L, -1 );
+                        break;
+                    case f_complex:
+                        complex_mask |= ( std::uint64_t{ 1 } << d.index );
+                        break;
                 }
-                lua_pop( L, 1 );
             }
         }
+        lua_pop( L, 1 );
     }
+    return true;
+}
 
+std::vector<const slot_type *> resolve_static_item_slots(
+    const sol::table &options, const bool used_fast_scan,
+    std::uint32_t &slot_mask, std::uint64_t &complex_mask )
+{
     std::vector<const slot_type *> slots;
     if( used_fast_scan ) {
         for( std::size_t idx = 0; idx < std::size( slot_types ); ++idx ) {
@@ -238,15 +254,10 @@ void load_static_item( const sol::table &options, const std::string &source )
         }
         complex_mask = ~std::uint64_t{ 0 };
     }
-
-    const auto has_complex = [complex_mask]( complex_bit b ) -> bool {
-        return ( complex_mask & ( std::uint64_t{ 1 } << b ) ) != 0;
-    };
-
-    if( has_complex( c_subtype_order ) ) {
+    if( has_complex( complex_mask, c_subtype_order ) ) {
         if( const auto order = options.get<sol::optional<sol::table>>( "subtype_order" ) ) {
             const auto names = bounded_string_array( *order, "subtype_order", std::size( slot_types ),
-                "static item" );
+                               "static item" );
             if( names.size() != slots.size() ) {
                 throw std::invalid_argument( "subtype_order must list every configured subtype once" );
             }
@@ -283,74 +294,69 @@ void load_static_item( const sol::table &options, const std::string &source )
             }
         }
     }
-    // The native factory can queue a definition whose parent is loaded later.
-    json.member( options.get_or( "abstract", false ) ? "abstract" : "id",
-                 options.get<std::string>( "id" ) );
-    if( !slots.empty() ) {
-        json.member( "subtypes" );
+    return slots;
+}
+
+void write_static_item_snippet_category( native_flex_writer &json, const sol::table &options )
+{
+    const sol::object snippet_cat = options.raw_get<sol::object>( "snippet_category" );
+    if( snippet_cat.get_type() == sol::type::string ) {
+        json.member( "snippet_category", snippet_cat.as<std::string>() );
+    } else if( snippet_cat.get_type() == sol::type::table ) {
+        const sol::table entries = snippet_cat.as<sol::table>();
+        json.member( "snippet_category" );
         json.start_array();
-        for( const slot_type *slot : slots ) {
-            json.write( slot->native_id );
+        const std::size_t count = checked_dense_array_size( entries, "snippet_category",
+                                  std::numeric_limits<std::size_t>::max() );
+        for( std::size_t i = 1; i <= count; ++i ) {
+            const sol::table entry = entries.raw_get<sol::table>( i );
+            json.start_object();
+            json.member( "id", entry.get<std::string>( "id" ) );
+            write_item_text( json, "text", entry.raw_get<sol::object>( "text" ), false );
+            json.end_object();
         }
         json.end_array();
     }
-    if( has_complex( c_name ) ) {
-        write_item_text( json, "name", options.raw_get<sol::object>( "name" ), true, true );
-    }
-    if( has_complex( c_description ) ) {
-        write_item_text( json, "description", options.raw_get<sol::object>( "description" ), false );
-    }
-    if( !used_fast_scan ) {
-        write_item_fields<std::string>( json, options, {
-            { "copy_from", "copy-from" }, { "symbol", "symbol" }, { "color", "color" },
-            { "category", "category" }, { "looks_like", "looks_like" }, { "ascii_picture", "ascii_picture" },
-            { "variant_kind", "variant_type" }, { "phase", "phase" }, { "display_type", "display_type" },
-            { "default_container", "container" }, { "repair_like", "repairs_like" },
-            { "mass", "weight" }, { "volume", "volume" }, { "length", "longest_side" },
-            { "integral_mass", "integral_weight" }, { "integral_volume", "integral_volume" },
-            { "integral_length", "integral_longest_side" },
-            { "price", "price" }, { "survival_price", "price_postapoc" },
-            { "revert_to", "revert_to" },
-            { "e_port", "e_port" }, { "ememory_size", "ememory_size" },
-            { "transfer_rate", "etransfer_rate" },
-            { "nanofab_template_group", "nanofab_template_group" },
-            { "template_requirements", "template_requirements" }, { "trait_group", "trait_group" },
-        } );
-    }
-    if( has_complex( c_snippet_category ) ) {
-        const sol::object snippet_cat = options.raw_get<sol::object>( "snippet_category" );
-        if( snippet_cat.get_type() == sol::type::string ) {
-            json.member( "snippet_category", snippet_cat.as<std::string>() );
-        } else if( snippet_cat.get_type() == sol::type::table ) {
-            const sol::table entries = snippet_cat.as<sol::table>();
-            json.member( "snippet_category" );
-            json.start_array();
-            const std::size_t count = checked_dense_array_size( entries, "snippet_category",
-                std::numeric_limits<std::size_t>::max() );
-            for( std::size_t i = 1; i <= count; ++i ) {
-                const sol::table entry = entries.raw_get<sol::table>( i );
-                json.start_object();
-                json.member( "id", entry.get<std::string>( "id" ) );
-                write_item_text( json, "text", entry.raw_get<sol::object>( "text" ), false );
-                json.end_object();
-            }
-            json.end_array();
-        }
-    }
-    if( !used_fast_scan ) {
-        write_item_fields<bool>( json, options, {
-            { "stackable", "stackable" }, { "expand_snippets", "expand_snippets" },
-            { "sealed_container", "sealed" }, { "explode_in_fire", "explode_in_fire" },
-        } );
-        write_item_fields<int>( json, options, {
-            { "stack_size", "stack_size" }, { "light", "light" }, { "max_worn", "max_worn" },
-            { "min_strength", "min_strength" }, { "throwing_recovery_chance", "thrown_recovery_chance" },
-            { "max_energy_shield_hp", "max_energy_shield_hp" },
-        } );
-        write_item_fields<double>( json, options, {
-            { "fertilizer_quality", "fertilizer_quality" }, { "solar_efficiency", "solar_efficiency" },
-        } );
-    }
+}
+
+void write_static_item_fallback_strings( native_flex_writer &json, const sol::table &options )
+{
+    write_item_fields<std::string>( json, options, {
+        { "copy_from", "copy-from" }, { "symbol", "symbol" }, { "color", "color" },
+        { "category", "category" }, { "looks_like", "looks_like" }, { "ascii_picture", "ascii_picture" },
+        { "variant_kind", "variant_type" }, { "phase", "phase" }, { "display_type", "display_type" },
+        { "default_container", "container" }, { "repair_like", "repairs_like" },
+        { "mass", "weight" }, { "volume", "volume" }, { "length", "longest_side" },
+        { "integral_mass", "integral_weight" }, { "integral_volume", "integral_volume" },
+        { "integral_length", "integral_longest_side" },
+        { "price", "price" }, { "survival_price", "price_postapoc" },
+        { "revert_to", "revert_to" },
+        { "e_port", "e_port" }, { "ememory_size", "ememory_size" },
+        { "transfer_rate", "etransfer_rate" },
+        { "nanofab_template_group", "nanofab_template_group" },
+        { "template_requirements", "template_requirements" }, { "trait_group", "trait_group" },
+    } );
+}
+
+void write_static_item_fallback_scalars( native_flex_writer &json, const sol::table &options )
+{
+    write_item_fields<bool>( json, options, {
+        { "stackable", "stackable" }, { "expand_snippets", "expand_snippets" },
+        { "sealed_container", "sealed" }, { "explode_in_fire", "explode_in_fire" },
+    } );
+    write_item_fields<int>( json, options, {
+        { "stack_size", "stack_size" }, { "light", "light" }, { "max_worn", "max_worn" },
+        { "min_strength", "min_strength" }, { "throwing_recovery_chance", "thrown_recovery_chance" },
+        { "max_energy_shield_hp", "max_energy_shield_hp" },
+    } );
+    write_item_fields<double>( json, options, {
+        { "fertilizer_quality", "fertilizer_quality" }, { "solar_efficiency", "solar_efficiency" },
+    } );
+}
+
+void write_static_item_id_arrays(
+    native_flex_writer &json, const sol::table &options, const std::uint64_t complex_mask )
+{
     constexpr std::uint64_t id_arrays_mask =
         ( std::uint64_t{ 1 } << c_flags ) |
         ( std::uint64_t{ 1 } << c_techniques ) |
@@ -358,45 +364,51 @@ void load_static_item( const sol::table &options, const std::string &source )
         ( std::uint64_t{ 1 } << c_emissions ) |
         ( std::uint64_t{ 1 } << c_weapon_categories ) |
         ( std::uint64_t{ 1 } << c_e_ports_banned );
-    if( ( complex_mask & id_arrays_mask ) != 0 ) {
-        if( has_complex( c_flags ) ) {
-            write_item_ids( json, options, { { "flags", "flags" } } );
-        }
-        if( has_complex( c_techniques ) ) {
-            write_item_ids( json, options, { { "techniques", "techniques" } } );
-        }
-        if( has_complex( c_repair_materials ) ) {
-            write_item_ids( json, options, { { "repair_materials", "repairs_with" } } );
-        }
-        if( has_complex( c_emissions ) ) {
-            write_item_ids( json, options, { { "emissions", "emits" } } );
-        }
-        if( has_complex( c_weapon_categories ) ) {
-            write_item_ids( json, options, { { "weapon_categories", "weapon_category" } } );
-        }
-        if( has_complex( c_e_ports_banned ) ) {
-            write_item_ids( json, options, { { "e_ports_banned", "e_ports_banned" } } );
-        }
+    if( ( complex_mask & id_arrays_mask ) == 0 ) {
+        return;
     }
-    if( has_complex( c_materials ) ) {
+    if( has_complex( complex_mask, c_flags ) ) {
+        write_item_ids( json, options, { { "flags", "flags" } } );
+    }
+    if( has_complex( complex_mask, c_techniques ) ) {
+        write_item_ids( json, options, { { "techniques", "techniques" } } );
+    }
+    if( has_complex( complex_mask, c_repair_materials ) ) {
+        write_item_ids( json, options, { { "repair_materials", "repairs_with" } } );
+    }
+    if( has_complex( complex_mask, c_emissions ) ) {
+        write_item_ids( json, options, { { "emissions", "emits" } } );
+    }
+    if( has_complex( complex_mask, c_weapon_categories ) ) {
+        write_item_ids( json, options, { { "weapon_categories", "weapon_category" } } );
+    }
+    if( has_complex( complex_mask, c_e_ports_banned ) ) {
+        write_item_ids( json, options, { { "e_ports_banned", "e_ports_banned" } } );
+    }
+}
+
+void write_static_item_combat_and_structure(
+    native_flex_writer &json, const sol::table &options, const std::uint64_t complex_mask )
+{
+    if( has_complex( complex_mask, c_materials ) ) {
         if( const auto materials = options.get<sol::optional<sol::table>>( "materials" ) ) {
             write_item_materials( json, *materials, false );
         }
     }
-    if( has_complex( c_replace_materials ) ) {
+    if( has_complex( complex_mask, c_replace_materials ) ) {
         if( const auto replace = options.get<sol::optional<sol::table>>( "replace_materials" ) ) {
             write_item_keyed_values<std::string>( json, "replace_materials", *replace );
         }
     }
-    if( has_complex( c_melee_damage ) ) {
+    if( has_complex( complex_mask, c_melee_damage ) ) {
         if( const auto damage = options.get<sol::optional<sol::table>>( "melee_damage" ) ) {
             write_item_keyed_values<double>( json, "melee_damage", *damage );
         }
     }
-    if( has_complex( c_thrown_damage ) ) {
+    if( has_complex( complex_mask, c_thrown_damage ) ) {
         write_item_damage( json, options, "thrown_damage", "thrown_damage" );
     }
-    if( has_complex( c_mounted_charge ) ) {
+    if( has_complex( complex_mask, c_mounted_charge ) ) {
         const sol::object mounted = options.raw_get<sol::object>( "mounted_charge" );
         if( mounted.get_type() == sol::type::table ) {
             const sol::table charge = mounted.as<sol::table>();
@@ -414,40 +426,45 @@ void load_static_item( const sol::table &options, const std::string &source )
             throw std::invalid_argument( "mounted_charge requires a profile or false" );
         }
     }
-    if( has_complex( c_pockets ) ) {
+    if( has_complex( complex_mask, c_pockets ) ) {
         if( const auto pockets = options.get<sol::optional<sol::table>>( "pockets" ) ) {
             write_item_pockets( json, *pockets );
         }
     }
-    if( has_complex( c_variants ) ) {
+    if( has_complex( complex_mask, c_variants ) ) {
         write_item_variants( json, options );
     }
-    if( has_complex( c_conditional_names ) ) {
+    if( has_complex( complex_mask, c_conditional_names ) ) {
         if( const auto names = options.get<sol::optional<sol::table>>( "conditional_names" ) ) {
             write_item_conditional_names( json, *names );
         }
     }
-    if( has_complex( c_faults ) ) {
+    if( has_complex( complex_mask, c_faults ) ) {
         if( const auto faults = options.get<sol::optional<sol::table>>( "faults" ) ) {
             write_item_faults( json, *faults );
         }
     }
-    if( has_complex( c_qualities ) ) {
+    if( has_complex( complex_mask, c_qualities ) ) {
         if( const auto qualities = options.get<sol::optional<sol::table>>( "qualities" ) ) {
             write_item_qualities( json, *qualities );
         }
     }
-    if( has_complex( c_charged_qualities ) ) {
+    if( has_complex( complex_mask, c_charged_qualities ) ) {
         if( const auto qualities = options.get<sol::optional<sol::table>>( "charged_qualities" ) ) {
             write_item_qualities( json, *qualities, "charged_qualities" );
         }
     }
-    if( has_complex( c_properties ) ) {
+    if( has_complex( complex_mask, c_properties ) ) {
         if( const auto properties = options.get<sol::optional<sol::table>>( "properties" ) ) {
             write_item_keyed_values<std::string>( json, "properties", *properties );
         }
     }
-    if( has_complex( c_variables ) ) {
+}
+
+void write_static_item_variables_and_metadata(
+    native_flex_writer &json, const sol::table &options, const std::uint64_t complex_mask )
+{
+    if( has_complex( complex_mask, c_variables ) ) {
         if( const auto variables = options.get<sol::optional<sol::table>>( "variables" ) ) {
             json.member( "variables" );
             json.start_object();
@@ -470,7 +487,7 @@ void load_static_item( const sol::table &options, const std::string &source )
             json.end_object();
         }
     }
-    if( has_complex( c_memory_card ) ) {
+    if( has_complex( complex_mask, c_memory_card ) ) {
         if( const auto memory_card = options.get<sol::optional<sol::table>>( "memory_card" ) ) {
             json.member( "memory_card" );
             json.start_object();
@@ -483,10 +500,10 @@ void load_static_item( const sol::table &options, const std::string &source )
             json.end_object();
         }
     }
-    if( has_complex( c_minimum_skills ) ) {
+    if( has_complex( complex_mask, c_minimum_skills ) ) {
         write_item_counted_ids( json, options, "minimum_skills", "min_skills" );
     }
-    if( has_complex( c_accuracy ) ) {
+    if( has_complex( complex_mask, c_accuracy ) ) {
         const sol::object to_hit = options.raw_get<sol::object>( "accuracy" );
         if( to_hit.get_type() == sol::type::number ) {
             json.member( "to_hit", to_hit.as<int>() );
@@ -499,10 +516,13 @@ void load_static_item( const sol::table &options, const std::string &source )
             json.end_object();
         }
     }
-    for( const slot_type *slot : slots ) {
-        slot->write( json, options.get<sol::table>( slot->field ) );
-    }
-    if( has_complex( c_transform_into ) ) {
+}
+
+void write_static_item_actions_and_tail(
+    native_flex_writer &json, const sol::table &options,
+    const std::uint64_t complex_mask, const bool used_fast_scan )
+{
+    if( has_complex( complex_mask, c_transform_into ) ) {
         if( const auto transformation = options.get<sol::optional<sol::table>>( "transform_into" ) ) {
             json.member( "transform_into" );
             json.start_object();
@@ -510,23 +530,23 @@ void load_static_item( const sol::table &options, const std::string &source )
             json.end_object();
         }
     }
-    if( has_complex( c_blast ) ) {
+    if( has_complex( complex_mask, c_blast ) ) {
         write_item_blast( json, options );
     }
-    if( has_complex( c_use_actions ) ) {
+    if( has_complex( complex_mask, c_use_actions ) ) {
         write_item_action_list( json, options, "use_actions", "use_action" );
     }
-    if( has_complex( c_tick_actions ) ) {
+    if( has_complex( complex_mask, c_tick_actions ) ) {
         write_item_action_list( json, options, "tick_actions", "tick_action" );
     }
-    if( has_complex( c_countdown_action ) ) {
+    if( has_complex( complex_mask, c_countdown_action ) ) {
         const sol::object action = options.raw_get<sol::object>( "countdown_action" );
         if( action.get_type() != sol::type::nil ) {
             json.member( "countdown_action" );
             write_item_native_action( json, action );
         }
     }
-    if( has_complex( c_drop_action ) ) {
+    if( has_complex( complex_mask, c_drop_action ) ) {
         const sol::object action = options.raw_get<sol::object>( "drop_action" );
         if( action.get_type() != sol::type::nil ) {
             json.member( "drop_action" );
@@ -536,11 +556,60 @@ void load_static_item( const sol::table &options, const std::string &source )
     if( !used_fast_scan ) {
         write_placement_member<std::string>( json, options, "countdown_interval", "countdown_interval" );
     }
-    if( has_complex( c_inheritance ) ) {
+    if( has_complex( complex_mask, c_inheritance ) ) {
         if( const auto inheritance = options.get<sol::optional<sol::table>>( "inheritance" ) ) {
             write_item_inheritance( json, *inheritance );
         }
     }
+}
+
+} // namespace
+
+void load_static_item( const sol::table &options, const std::string &source )
+{
+    native_flex_writer json;
+    json.start_object();
+    json.member( "type", "ITEM" );
+
+    std::uint32_t slot_mask = 0;
+    std::uint64_t complex_mask = 0;
+    const bool used_fast_scan = scan_static_item_options( json, options, slot_mask, complex_mask );
+    const std::vector<const slot_type *> slots =
+        resolve_static_item_slots( options, used_fast_scan, slot_mask, complex_mask );
+
+    // The native factory can queue a definition whose parent is loaded later.
+    json.member( options.get_or( "abstract", false ) ? "abstract" : "id",
+                 options.get<std::string>( "id" ) );
+    if( !slots.empty() ) {
+        json.member( "subtypes" );
+        json.start_array();
+        for( const slot_type *slot : slots ) {
+            json.write( slot->native_id );
+        }
+        json.end_array();
+    }
+    if( has_complex( complex_mask, c_name ) ) {
+        write_item_text( json, "name", options.raw_get<sol::object>( "name" ), true, true );
+    }
+    if( has_complex( complex_mask, c_description ) ) {
+        write_item_text( json, "description", options.raw_get<sol::object>( "description" ), false );
+    }
+    if( !used_fast_scan ) {
+        write_static_item_fallback_strings( json, options );
+    }
+    if( has_complex( complex_mask, c_snippet_category ) ) {
+        write_static_item_snippet_category( json, options );
+    }
+    if( !used_fast_scan ) {
+        write_static_item_fallback_scalars( json, options );
+    }
+    write_static_item_id_arrays( json, options, complex_mask );
+    write_static_item_combat_and_structure( json, options, complex_mask );
+    write_static_item_variables_and_metadata( json, options, complex_mask );
+    for( const slot_type *slot : slots ) {
+        slot->write( json, options.get<sol::table>( slot->field ) );
+    }
+    write_static_item_actions_and_tail( json, options, complex_mask, used_fast_scan );
     json.end_object();
     emit_static_fb_record( static_fb_loader::item, json.finish_bytes(), source );
 }

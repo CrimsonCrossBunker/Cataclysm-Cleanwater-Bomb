@@ -67,23 +67,23 @@ namespace cata::lua_platform
 
 using namespace runtime_detail;
 
-void content_transaction::impl::apply_systems( std::string &error )
+void content_transaction::impl::apply_terrain_entries()
 {
     auto &terrain_registry = detail::terrain_registry();
     const auto find_terrain_parent = [&terrain_registry]( const std::string & id ) -> const ter_t * {
         const ter_str_id native_id( id );
         return terrain_registry.is_valid( native_id ) ? &terrain_registry.obj( native_id ) :
-                               terrain_registry.find_abstract( id );
+               terrain_registry.find_abstract( id );
     };
     std::vector<std::size_t> terrain_order;
     std::string terrain_error;
     if( !detail::resolve_platform_inheritance_order( terrain,
     []( const terrain_registration & entry ) {
-    return entry.definition->id;
-}, []( const terrain_registration & entry ) {
-    return entry.definition->copy_from;
-}, [&find_terrain_parent]( const std::string & id ) {
-    return find_terrain_parent( id ) != nullptr;
+        return entry.definition->id;
+    }, []( const terrain_registration & entry ) {
+        return entry.definition->copy_from;
+    }, [&find_terrain_parent]( const std::string & id ) {
+        return find_terrain_parent( id ) != nullptr;
     }, terrain_order, terrain_error, "terrain" ) ) {
         throw std::runtime_error( terrain_error );
     }
@@ -179,7 +179,10 @@ void content_transaction::impl::apply_systems( std::string &error )
     if( !terrain_order.empty() ) {
         terrain_registry.resolve_deferred();
     }
+}
 
+void content_transaction::impl::apply_gate_and_fault_entries()
+{
     for( const gate_registration &entry : gates ) {
         const gate_id id( entry.definition->id );
         gate_undo.emplace_back(
@@ -272,7 +275,10 @@ void content_transaction::impl::apply_systems( std::string &error )
     if( !faults.empty() ) {
         detail::fault_registry().finalize();
     }
+}
 
+void content_transaction::impl::apply_fault_fix_dream_achievement_entries()
+{
     for( const fault_fix_registration &entry : fault_fixes ) {
         const fault_fix_id id( entry.definition->id );
         fault_fix_undo.emplace_back(
@@ -340,7 +346,10 @@ void content_transaction::impl::apply_systems( std::string &error )
     if( !achievements.empty() ) {
         detail::finalize_platform_achievements();
     }
+}
 
+void content_transaction::impl::apply_blacklist_and_map_extra_entries()
+{
     for( const blacklist_registration &entry : blacklists ) {
         const detail::platform_blacklist_data &source = *entry.definition;
         if( source.kind == "item" ) {
@@ -400,7 +409,10 @@ void content_transaction::impl::apply_systems( std::string &error )
     if( !map_extras.empty() ) {
         detail::map_extra_registry().finalize();
     }
+}
 
+void content_transaction::impl::apply_weather_generator_entries()
+{
     for( const weather_generator_registration &entry :
          weather_generators ) {
         const weather_generator_id id( entry.definition->id );
@@ -447,7 +459,10 @@ void content_transaction::impl::apply_systems( std::string &error )
     if( !weather_generators.empty() ) {
         detail::weather_generator_registry().finalize();
     }
+}
 
+void content_transaction::impl::apply_shopkeeper_entries()
+{
     for( const shopkeeper_registration &entry : shopkeeper_rules ) {
         const shopkeeper_blacklist_definition_data &source = *entry.definition;
         shopkeeper_undo.emplace_back( source.kind, source.id );
@@ -533,7 +548,10 @@ void content_transaction::impl::apply_systems( std::string &error )
         detail::shopkeeper_whitelist_registry().finalize();
         detail::shopkeeper_cons_rates_registry().finalize();
     }
+}
 
+void content_transaction::impl::apply_migration_entries()
+{
     for( const migration_registration &entry : migrations ) {
         const detail::platform_migration_data &source = *entry.definition;
         migration_undo.push_back( source );
@@ -560,6 +578,17 @@ void content_transaction::impl::apply_systems( std::string &error )
             detail::insert_platform_savegame_migration( source );
         }
     }
+}
+
+void content_transaction::impl::apply_systems( std::string &error )
+{
+    apply_terrain_entries();
+    apply_gate_and_fault_entries();
+    apply_fault_fix_dream_achievement_entries();
+    apply_blacklist_and_map_extra_entries();
+    apply_weather_generator_entries();
+    apply_shopkeeper_entries();
+    apply_migration_entries();
 
     apply_character_phase( character_content_apply_phase::magic_type, error );
     apply_character_phase( character_content_apply_phase::movement_mode, error );

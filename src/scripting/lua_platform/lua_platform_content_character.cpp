@@ -59,6 +59,167 @@ bool character_content_transaction::register_definition( const sol::object &valu
 }
 
 
+namespace
+{
+
+void install_character_usertypes_abilities( sol::table &ccb )
+{
+    ccb.new_usertype < bionic_definition_handle > (
+        "BionicDefinition", sol::no_constructor,
+        "id", sol::property( &bionic_definition_handle::id ),
+        "activation_spell", &bionic_definition_handle::activation_spell,
+        "fuel", &bionic_definition_handle::fuel,
+        "enchantment", &bionic_definition_handle::enchantment,
+        "martial_art", &bionic_definition_handle::martial_art,
+        "proficiency", &bionic_definition_handle::proficiency,
+        "passive_item", &bionic_definition_handle::passive_item,
+        "toggled_item", &bionic_definition_handle::toggled_item,
+        "cancel_mutation", &bionic_definition_handle::cancel_mutation,
+        "include_bionic", &bionic_definition_handle::include_bionic,
+        "auto_deactivate", &bionic_definition_handle::auto_deactivate,
+        "flag", &bionic_definition_handle::flag,
+        "environment_protection", &bionic_definition_handle::environment_protection,
+        "armor", &bionic_definition_handle::armor,
+        "occupies", &bionic_definition_handle::occupies,
+        "encumbers", &bionic_definition_handle::encumbers,
+        "installable_weapon_flag", &bionic_definition_handle::installable_weapon_flag,
+        "replace_bodypart", &bionic_definition_handle::replace_bodypart,
+        "conflict_mutation", &bionic_definition_handle::conflict_mutation,
+        "give_mutation_when_removed", &bionic_definition_handle::give_mutation_when_removed,
+        "learn_spell", &bionic_definition_handle::learn_spell,
+        "available_upgrade", &bionic_definition_handle::available_upgrade );
+    ccb.new_usertype < spell_definition_handle > (
+        "SpellDefinition", sol::no_constructor,
+        "id", sol::property( &spell_definition_handle::id ),
+        "target", &spell_definition_handle::target,
+        "flag", &spell_definition_handle::flag,
+        "target_monster", &spell_definition_handle::target_monster,
+        "target_species", &spell_definition_handle::target_species,
+        "ignore_species", &spell_definition_handle::ignore_species,
+        "bodypart", &spell_definition_handle::bodypart,
+        "extra_spell", &spell_definition_handle::extra_spell,
+        "learn_spell", &spell_definition_handle::learn_spell,
+        "stat", &spell_definition_handle::stat,
+        "stat_range", &spell_definition_handle::stat_range,
+        "dynamic_stat", &spell_definition_handle::dynamic_stat,
+        "lua_effect", &spell_definition_handle::lua_effect,
+        "lua_impact", &spell_definition_handle::lua_impact,
+        "caster_when", &spell_definition_handle::caster_when,
+        "target_when", &spell_definition_handle::target_when );
+    ccb.new_usertype < mission_definition_handle > (
+        "MissionDefinition", sol::no_constructor,
+        "id", sol::property( &mission_definition_handle::id ),
+        "origin", &mission_definition_handle::origin,
+        "dialogue", &mission_definition_handle::dialogue,
+        "reward", &mission_definition_handle::reward,
+        "deadline", &mission_definition_handle::deadline,
+        "dynamic_deadline", &mission_definition_handle::dynamic_deadline,
+        "place_when", &mission_definition_handle::place_when,
+        "start_with", &mission_definition_handle::start_with,
+        "finish_with", &mission_definition_handle::finish_with,
+        "fail_with", &mission_definition_handle::fail_with,
+        "complete_when", &mission_definition_handle::complete_when );
+    ccb.new_usertype < profession_item_substitution_definition_handle > (
+        "ProfessionItemSubstitutionDefinition", sol::no_constructor,
+        "id", sol::property( &profession_item_substitution_definition_handle::id ),
+        "when", &profession_item_substitution_definition_handle::when );
+    ccb.new_usertype < profession_item_bonus_definition_handle > (
+        "ProfessionItemBonusDefinition", sol::no_constructor,
+        "id", sol::property( &profession_item_bonus_definition_handle::id ),
+        "when", &profession_item_bonus_definition_handle::when );
+    ccb.new_usertype < technique_definition_handle > (
+        "TechniqueDefinition", sol::no_constructor,
+        "id", sol::property( &technique_definition_handle::id ),
+        "flag", &technique_definition_handle::flag,
+        "attack_vector", &technique_definition_handle::attack_vector,
+        "style", &technique_definition_handle::style,
+        "weapon_category", &technique_definition_handle::weapon_category,
+        "damage_multiplier", &technique_definition_handle::damage_multiplier,
+        "move_cost_multiplier", &technique_definition_handle::move_cost_multiplier,
+        "accuracy_bonus", &technique_definition_handle::accuracy_bonus,
+        "requires_skill", &technique_definition_handle::requires_skill,
+        "active_when", &technique_definition_handle::active_when,
+        "cooldown_duration", &technique_definition_handle::cooldown_duration,
+        "charge_damage", &technique_definition_handle::charge_damage,
+        "on_apply", &technique_definition_handle::on_apply );
+    ccb.new_usertype < martial_art_definition_handle > (
+        "MartialArtDefinition", sol::no_constructor,
+        "id", sol::property( &martial_art_definition_handle::id ),
+        "autolearn", &martial_art_definition_handle::autolearn,
+        "technique", &martial_art_definition_handle::technique,
+        "weapon", &martial_art_definition_handle::weapon,
+        "weapon_category", &martial_art_definition_handle::weapon_category,
+        "on", &martial_art_definition_handle::on );
+    ccb.new_usertype < magic_type_definition_handle > (
+        "MagicTypeDefinition", sol::no_constructor,
+        "id", sol::property( &magic_type_definition_handle::id ),
+        "cannot_cast_when", &magic_type_definition_handle::cannot_cast_when,
+        "progression", &magic_type_definition_handle::progression,
+        "casting_experience", &magic_type_definition_handle::casting_experience,
+        "failure_chance", &magic_type_definition_handle::failure_chance,
+        "failure_cost", &magic_type_definition_handle::failure_cost,
+        "failure_experience", &magic_type_definition_handle::failure_experience,
+        "on_failure", &magic_type_definition_handle::on_failure );
+    ccb.new_usertype < movement_mode_definition_handle > (
+        "MovementModeDefinition", sol::no_constructor,
+        "id", sol::property( &movement_mode_definition_handle::id ),
+        "messages", &movement_mode_definition_handle::messages );
+}
+
+template<typename Impl>
+void install_character_content_bindings( Impl &tx,
+        sol::table &content )
+{
+    tx.install_profession( content );
+    tx.install_profession_group( content );
+    tx.install_widget( content );
+    tx.install_enchantment( content );
+    tx.install_bionic( content );
+    tx.install_spell( content );
+    tx.install_mission( content );
+    tx.install_profession_item_substitution( content );
+    tx.install_profession_item_bonus( content );
+    tx.install_technique( content );
+    tx.install_martial_art( content );
+    tx.install_magic_type( content );
+    tx.install_movement_mode( content );
+
+    const auto edit_catalog = [&tx]( const std::string & id, auto & registrations,
+    const char *kind ) {
+        return content_detail::clone_staged_for_edit( id, registrations, tx.token, kind );
+    };
+#define CATA_CHARACTER_EDIT( lua_name, handle_type, member, kind ) \
+    content.set_function( lua_name, [&tx, edit_catalog]( const std::string &id ) { \
+        using edited_handle = handle_type; \
+        return edited_handle{ edit_catalog( id, tx.member, kind ), tx.token }; \
+    } )
+    CATA_CHARACTER_EDIT( "edit_profession", profession_definition_handle, professions, "profession" );
+    CATA_CHARACTER_EDIT( "edit_profession_group", profession_group_definition_handle,
+                         profession_groups, "profession_group" );
+    CATA_CHARACTER_EDIT( "edit_widget", widget_definition_handle, widgets, "widget" );
+    CATA_CHARACTER_EDIT( "edit_enchantment", enchantment_definition_handle, enchantments,
+                         "enchantment" );
+    CATA_CHARACTER_EDIT( "edit_bionic", bionic_definition_handle, bionics, "bionic" );
+    CATA_CHARACTER_EDIT( "edit_spell", spell_definition_handle, spells, "spell" );
+    CATA_CHARACTER_EDIT( "edit_mission", mission_definition_handle,
+                         mission_definitions, "mission_definition" );
+    CATA_CHARACTER_EDIT( "edit_profession_item_substitution",
+                         profession_item_substitution_definition_handle,
+                         profession_item_substitutions, "profession_item_substitution" );
+    CATA_CHARACTER_EDIT( "edit_profession_item_bonus",
+                         profession_item_bonus_definition_handle,
+                         profession_item_bonuses, "profession_item_bonus" );
+    CATA_CHARACTER_EDIT( "edit_technique", technique_definition_handle, techniques, "technique" );
+    CATA_CHARACTER_EDIT( "edit_martial_art", martial_art_definition_handle, martial_arts,
+                         "martial_art" );
+    CATA_CHARACTER_EDIT( "edit_magic_type", magic_type_definition_handle, magic_types, "magic_type" );
+    CATA_CHARACTER_EDIT( "edit_movement_mode", movement_mode_definition_handle,
+                         movement_modes, "movement_mode" );
+#undef CATA_CHARACTER_EDIT
+}
+
+} // namespace
+
 void character_content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
         sol::table &content )
 {
@@ -117,155 +278,8 @@ void character_content_transaction::install_lua_api( sol::state &lua, sol::table
         "every", &enchantment_definition_handle::every,
         "vision", &enchantment_definition_handle::vision,
         "active_when", &enchantment_definition_handle::active_when );
-    ccb.new_usertype < bionic_definition_handle > (
-        "BionicDefinition", sol::no_constructor,
-        "id", sol::property( &bionic_definition_handle::id ),
-        "activation_spell", &bionic_definition_handle::activation_spell,
-        "fuel", &bionic_definition_handle::fuel,
-        "enchantment", &bionic_definition_handle::enchantment,
-        "martial_art", &bionic_definition_handle::martial_art,
-        "proficiency", &bionic_definition_handle::proficiency,
-        "passive_item", &bionic_definition_handle::passive_item,
-        "toggled_item", &bionic_definition_handle::toggled_item,
-        "cancel_mutation", &bionic_definition_handle::cancel_mutation,
-        "include_bionic", &bionic_definition_handle::include_bionic,
-        "auto_deactivate", &bionic_definition_handle::auto_deactivate,
-        "flag", &bionic_definition_handle::flag,
-        "environment_protection", &bionic_definition_handle::environment_protection,
-        "armor", &bionic_definition_handle::armor,
-        "occupies", &bionic_definition_handle::occupies,
-        "encumbers", &bionic_definition_handle::encumbers,
-        "installable_weapon_flag", &bionic_definition_handle::installable_weapon_flag,
-        "replace_bodypart", &bionic_definition_handle::replace_bodypart,
-        "conflict_mutation", &bionic_definition_handle::conflict_mutation,
-        "give_mutation_when_removed", &bionic_definition_handle::give_mutation_when_removed,
-        "learn_spell", &bionic_definition_handle::learn_spell,
-        "available_upgrade", &bionic_definition_handle::available_upgrade );
-    ccb.new_usertype < spell_definition_handle > (
-        "SpellDefinition", sol::no_constructor,
-        "id", sol::property( &spell_definition_handle::id ),
-        "target", &spell_definition_handle::target,
-        "flag", &spell_definition_handle::flag,
-        "target_monster", &spell_definition_handle::target_monster,
-        "target_species", &spell_definition_handle::target_species,
-        "ignore_species", &spell_definition_handle::ignore_species,
-        "bodypart", &spell_definition_handle::bodypart,
-        "extra_spell", &spell_definition_handle::extra_spell,
-        "learn_spell", &spell_definition_handle::learn_spell,
-        "stat", &spell_definition_handle::stat,
-        "stat_range", &spell_definition_handle::stat_range,
-        "dynamic_stat", &spell_definition_handle::dynamic_stat,
-        "lua_effect", &spell_definition_handle::lua_effect,
-        "lua_impact", &spell_definition_handle::lua_impact,
-        "caster_when", &spell_definition_handle::caster_when,
-        "target_when", &spell_definition_handle::target_when );
-    ccb.new_usertype < mission_definition_handle > (
-        "MissionDefinition", sol::no_constructor,
-        "id", sol::property( &mission_definition_handle::id ),
-        "origin", &mission_definition_handle::origin,
-        "dialogue", &mission_definition_handle::dialogue,
-        "reward", &mission_definition_handle::reward,
-        "deadline", &mission_definition_handle::deadline,
-        "dynamic_deadline", &mission_definition_handle::dynamic_deadline,
-        "place_when", &mission_definition_handle::place_when,
-        "start_with", &mission_definition_handle::start_with,
-        "finish_with", &mission_definition_handle::finish_with,
-        "fail_with", &mission_definition_handle::fail_with,
-        "complete_when", &mission_definition_handle::complete_when );
-
-    ccb.new_usertype < profession_item_substitution_definition_handle > (
-        "ProfessionItemSubstitutionDefinition", sol::no_constructor,
-        "id", sol::property( &profession_item_substitution_definition_handle::id ),
-        "when", &profession_item_substitution_definition_handle::when );
-    ccb.new_usertype < profession_item_bonus_definition_handle > (
-        "ProfessionItemBonusDefinition", sol::no_constructor,
-        "id", sol::property( &profession_item_bonus_definition_handle::id ),
-        "when", &profession_item_bonus_definition_handle::when );
-    ccb.new_usertype < technique_definition_handle > (
-        "TechniqueDefinition", sol::no_constructor,
-        "id", sol::property( &technique_definition_handle::id ),
-        "flag", &technique_definition_handle::flag,
-        "attack_vector", &technique_definition_handle::attack_vector,
-        "style", &technique_definition_handle::style,
-        "weapon_category", &technique_definition_handle::weapon_category,
-        "damage_multiplier", &technique_definition_handle::damage_multiplier,
-        "move_cost_multiplier", &technique_definition_handle::move_cost_multiplier,
-        "accuracy_bonus", &technique_definition_handle::accuracy_bonus,
-        "requires_skill", &technique_definition_handle::requires_skill,
-        "active_when", &technique_definition_handle::active_when,
-        "cooldown_duration", &technique_definition_handle::cooldown_duration,
-        "charge_damage", &technique_definition_handle::charge_damage,
-        "on_apply", &technique_definition_handle::on_apply );
-    ccb.new_usertype < martial_art_definition_handle > (
-        "MartialArtDefinition", sol::no_constructor,
-        "id", sol::property( &martial_art_definition_handle::id ),
-        "autolearn", &martial_art_definition_handle::autolearn,
-        "technique", &martial_art_definition_handle::technique,
-        "weapon", &martial_art_definition_handle::weapon,
-        "weapon_category", &martial_art_definition_handle::weapon_category,
-        "on", &martial_art_definition_handle::on );
-    ccb.new_usertype < magic_type_definition_handle > (
-        "MagicTypeDefinition", sol::no_constructor,
-        "id", sol::property( &magic_type_definition_handle::id ),
-        "cannot_cast_when", &magic_type_definition_handle::cannot_cast_when,
-        "progression", &magic_type_definition_handle::progression,
-        "casting_experience", &magic_type_definition_handle::casting_experience,
-        "failure_chance", &magic_type_definition_handle::failure_chance,
-        "failure_cost", &magic_type_definition_handle::failure_cost,
-        "failure_experience", &magic_type_definition_handle::failure_experience,
-        "on_failure", &magic_type_definition_handle::on_failure );
-    ccb.new_usertype < movement_mode_definition_handle > (
-        "MovementModeDefinition", sol::no_constructor,
-        "id", sol::property( &movement_mode_definition_handle::id ),
-        "messages", &movement_mode_definition_handle::messages );
-
-    pimpl_->install_profession( content );
-    pimpl_->install_profession_group( content );
-    pimpl_->install_widget( content );
-    pimpl_->install_enchantment( content );
-    pimpl_->install_bionic( content );
-    pimpl_->install_spell( content );
-    pimpl_->install_mission( content );
-    pimpl_->install_profession_item_substitution( content );
-    pimpl_->install_profession_item_bonus( content );
-    pimpl_->install_technique( content );
-    pimpl_->install_martial_art( content );
-    pimpl_->install_magic_type( content );
-    pimpl_->install_movement_mode( content );
-
-    const auto edit_catalog = [this]( const std::string & id, auto & registrations,
-    const char *kind ) {
-        return content_detail::clone_staged_for_edit( id, registrations, pimpl_->token, kind );
-    };
-#define CATA_CHARACTER_EDIT( lua_name, handle_type, member, kind ) \
-    content.set_function( lua_name, [this, edit_catalog]( const std::string &id ) { \
-        using edited_handle = handle_type; \
-        return edited_handle{ edit_catalog( id, pimpl_->member, kind ), pimpl_->token }; \
-    } )
-    CATA_CHARACTER_EDIT( "edit_profession", profession_definition_handle, professions, "profession" );
-    CATA_CHARACTER_EDIT( "edit_profession_group", profession_group_definition_handle,
-                         profession_groups, "profession_group" );
-    CATA_CHARACTER_EDIT( "edit_widget", widget_definition_handle, widgets, "widget" );
-    CATA_CHARACTER_EDIT( "edit_enchantment", enchantment_definition_handle, enchantments,
-                         "enchantment" );
-    CATA_CHARACTER_EDIT( "edit_bionic", bionic_definition_handle, bionics, "bionic" );
-    CATA_CHARACTER_EDIT( "edit_spell", spell_definition_handle, spells, "spell" );
-    CATA_CHARACTER_EDIT( "edit_mission", mission_definition_handle,
-                         mission_definitions, "mission_definition" );
-    CATA_CHARACTER_EDIT( "edit_profession_item_substitution",
-                         profession_item_substitution_definition_handle,
-                         profession_item_substitutions, "profession_item_substitution" );
-    CATA_CHARACTER_EDIT( "edit_profession_item_bonus",
-                         profession_item_bonus_definition_handle,
-                         profession_item_bonuses, "profession_item_bonus" );
-    CATA_CHARACTER_EDIT( "edit_technique", technique_definition_handle, techniques, "technique" );
-    CATA_CHARACTER_EDIT( "edit_martial_art", martial_art_definition_handle, martial_arts,
-                         "martial_art" );
-    CATA_CHARACTER_EDIT( "edit_magic_type", magic_type_definition_handle, magic_types, "magic_type" );
-    CATA_CHARACTER_EDIT( "edit_movement_mode", movement_mode_definition_handle,
-                         movement_modes, "movement_mode" );
-#undef CATA_CHARACTER_EDIT
-
+    install_character_usertypes_abilities( ccb );
+    install_character_content_bindings( *pimpl_, content );
     static_cast < void >( lua );
 }
 

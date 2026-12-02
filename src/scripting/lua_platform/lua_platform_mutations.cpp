@@ -449,17 +449,12 @@ sol::table set_variant_state(
                sol::make_object( state, std::move( value ) ) );
 }
 
-} // namespace
-
-void install_mutation_api(
-    sol::table &services,
+void register_mutation_read_api(
+    sol::table &mutations,
     const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<std::size_t()> &current_world_generation,
-    const std::function<void()> &require_read,
-    const std::function<void()> &require_write )
+    const std::function<void()> &require_read )
 {
-    sol::state_view lua( services.lua_state() );
-    sol::table mutations = lua.create_table();
     mutations.set_function(
         "definitions",
         [require_read]( sol::this_state lua_state,
@@ -566,6 +561,14 @@ void install_mutation_api(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+}
+
+void register_mutation_grant_and_mutate_api(
+    sol::table &mutations,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_write )
+{
     mutations.set_function(
         "mutate",
         [current_runtime_generation, current_world_generation, require_write](
@@ -644,6 +647,14 @@ void install_mutation_api(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+}
+
+void register_mutation_state_api(
+    sol::table &mutations,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_write )
+{
     mutations.set_function(
         "set_purifiable",
         [current_runtime_generation, current_world_generation, require_write](
@@ -709,6 +720,25 @@ void install_mutation_api(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+}
+
+} // namespace
+
+void install_mutation_api(
+    sol::table &services,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
+    sol::state_view lua( services.lua_state() );
+    sol::table mutations = lua.create_table();
+    register_mutation_read_api(
+        mutations, current_runtime_generation, current_world_generation, require_read );
+    register_mutation_grant_and_mutate_api(
+        mutations, current_runtime_generation, current_world_generation, require_write );
+    register_mutation_state_api(
+        mutations, current_runtime_generation, current_world_generation, require_write );
     services["mutations"] = std::move( mutations );
 }
 

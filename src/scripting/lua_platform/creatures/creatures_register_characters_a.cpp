@@ -5,7 +5,10 @@
 namespace cata::lua_platform::creatures_service_detail
 {
 
-void register_character_query_services(
+namespace
+{
+
+void register_character_basic_actions(
     sol::table &characters,
     const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<std::size_t()> &current_world_generation,
@@ -111,6 +114,15 @@ void register_character_query_services(
         return make_game_value_result(
                    state, sol::make_object( state, std::move( value ) ) );
     } );
+}
+
+void register_character_social_and_lookup(
+    sol::table &characters,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
     characters.set_function(
         "intimidation",
         [current_runtime_generation, current_world_generation, require_read](
@@ -134,7 +146,7 @@ void register_character_query_services(
         sol::state_view state( lua_state );
         std::optional<game_handle_error> error;
         Character *character = resolve_exact_character( handle, current_runtime_generation(),
-            current_world_generation(), error );
+                               current_world_generation(), error );
         if( !character ) {
             return make_game_error_result( state, *error );
         }
@@ -153,7 +165,7 @@ void register_character_query_services(
         sol::state_view state( lua_state );
         std::optional<game_handle_error> error;
         Character *character = resolve_exact_character( handle, current_runtime_generation(),
-            current_world_generation(), error );
+                               current_world_generation(), error );
         if( !character ) {
             return make_game_error_result( state, *error );
         }
@@ -210,6 +222,14 @@ void register_character_query_services(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+}
+
+void register_character_combat_queries(
+    sol::table &characters,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read )
+{
     characters.set_function(
         "training_offers",
         [current_runtime_generation, current_world_generation, require_read](
@@ -293,6 +313,14 @@ void register_character_query_services(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+}
+
+void register_character_stat_mutations(
+    sol::table &characters,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_write )
+{
     characters.set_function(
         "adjust",
         [current_runtime_generation, current_world_generation, require_write](
@@ -359,6 +387,14 @@ void register_character_query_services(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+}
+
+void register_character_health_and_memorial(
+    sol::table &characters,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_write )
+{
     characters.set_function(
         "heal",
         [current_runtime_generation, current_world_generation, require_write](
@@ -419,6 +455,32 @@ void register_character_query_services(
         }
         return make_game_value_result( state, sol::make_object( state, is_avatar ) );
     } );
+}
+
+} // namespace
+
+void register_character_query_services(
+    sol::table &characters,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
+    register_character_basic_actions(
+        characters, current_runtime_generation, current_world_generation,
+        require_read, require_write );
+    register_character_social_and_lookup(
+        characters, current_runtime_generation, current_world_generation,
+        require_read, require_write );
+    register_character_combat_queries(
+        characters, current_runtime_generation, current_world_generation,
+        require_read );
+    register_character_stat_mutations(
+        characters, current_runtime_generation, current_world_generation,
+        require_write );
+    register_character_health_and_memorial(
+        characters, current_runtime_generation, current_world_generation,
+        require_write );
 }
 
 } // namespace cata::lua_platform::creatures_service_detail

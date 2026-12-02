@@ -67,17 +67,23 @@ namespace cata::lua_platform
 
 using namespace runtime_detail;
 
-bool content_transaction::impl::validate_catalogs( const runtime &owner_runtime,
-        runtime_detail::transaction_validation_context &ctx,
-        std::string &error ) const
+namespace
+{
+
+void validate_core_catalogs(
+    const std::vector<construction_category_registration> &construction_categories,
+    const std::vector<construction_group_registration> &construction_groups,
+    const std::vector<vehicle_part_location_registration> &vehicle_part_locations,
+    const std::vector<mood_face_registration> &mood_faces,
+    const std::vector<damage_info_order_registration> &damage_info_orders,
+    const std::vector<vehicle_part_category_registration> &vehicle_part_categories,
+    const runtime_detail::transaction_validation_context &ctx )
 {
     const auto validate_operation = [&ctx]( const definition_operation operation,
     const bool exists, const std::string & id, const char *kind ) {
         validate_definition_operation( operation, exists, id, kind, ctx.check_engine_state );
     };
 
-    static_cast<void>( owner_runtime );
-    static_cast<void>( error );
     std::set<std::string> construction_category_ids;
     for( const construction_category_registration &entry :
          construction_categories ) {
@@ -188,7 +194,13 @@ bool content_transaction::impl::validate_catalogs( const runtime &owner_runtime,
             detail::vehicle_part_category_registry_find( definition.id ) != nullptr,
             definition.id, "vehicle part category" );
     }
+}
 
+void validate_colors_and_symbols(
+    const std::vector<named_color_registration> &named_colors,
+    const std::vector<rotatable_symbol_registration> &rotatable_symbols,
+    runtime_detail::transaction_validation_context &ctx )
+{
     std::set<std::uint32_t> named_color_values;
     for( const named_color_registration &entry : named_colors ) {
         const named_color_definition_data &definition = *entry.definition;
@@ -218,9 +230,9 @@ bool content_transaction::impl::validate_catalogs( const runtime &owner_runtime,
             throw std::runtime_error( "named color '" + definition.name +
                                       "' collides with another color value" );
         }
-        validate_operation( entry.operation,
-                            detail::named_color_registry_contains( definition.name ),
-                            definition.name, "named color" );
+        validate_definition_operation( entry.operation,
+                                       detail::named_color_registry_contains( definition.name ),
+                                       definition.name, "named color", ctx.check_engine_state );
     }
 
     std::set<std::uint32_t> staged_rotatable_symbols;
@@ -241,10 +253,11 @@ bool content_transaction::impl::validate_catalogs( const runtime &owner_runtime,
         }
         std::vector<std::uint32_t> current =
             detail::rotatable_symbol_registry_group( definition.symbols.front() );
-        validate_operation( entry.operation, !current.empty(), definition.key,
-                            "rotatable symbol" );
+        validate_definition_operation( entry.operation, !current.empty(), definition.key,
+                                       "rotatable symbol", ctx.check_engine_state );
         if( ctx.check_engine_state && ( entry.operation == definition_operation::add ||
-                                        ( entry.operation == definition_operation::upsert && current.empty() ) ) ) {
+                                        ( entry.operation == definition_operation::upsert &&
+                                          current.empty() ) ) ) {
             for( const std::uint32_t symbol : candidate ) {
                 if( !detail::rotatable_symbol_registry_group( symbol ).empty() ) {
                     throw std::runtime_error( "rotatable symbol '" + definition.key +
@@ -259,7 +272,14 @@ bool content_transaction::impl::validate_catalogs( const runtime &owner_runtime,
             }
         }
     }
+}
 
+void validate_art_limbs_and_hit_ranges(
+    const std::vector<ascii_art_registration> &ascii_arts,
+    const std::vector<limb_score_registration> &limb_scores,
+    const std::vector<hit_range_registration> &hit_ranges,
+    const runtime_detail::transaction_validation_context &ctx )
+{
     std::set<std::string> ascii_art_ids;
     for( const ascii_art_registration &entry : ascii_arts ) {
         const ascii_art_definition_data &definition = *entry.definition;
@@ -275,8 +295,8 @@ bool content_transaction::impl::validate_catalogs( const runtime &owner_runtime,
                                           "' contains a line wider than 41 cells" );
             }
         }
-        validate_operation( entry.operation, ascii_art_id( definition.id ).is_valid(),
-                            definition.id, "ASCII art" );
+        validate_definition_operation( entry.operation, ascii_art_id( definition.id ).is_valid(),
+                                       definition.id, "ASCII art", ctx.check_engine_state );
     }
 
     std::set<std::string> limb_score_ids;
@@ -288,8 +308,8 @@ bool content_transaction::impl::validate_catalogs( const runtime &owner_runtime,
             throw std::runtime_error( "limb score '" + definition.id +
                                       "' requires a name and one registration per transaction" );
         }
-        validate_operation( entry.operation, limb_score_id( definition.id ).is_valid(),
-                            definition.id, "limb score" );
+        validate_definition_operation( entry.operation, limb_score_id( definition.id ).is_valid(),
+                                       definition.id, "limb score", ctx.check_engine_state );
     }
 
     if( hit_ranges.size() > 1 ) {
@@ -309,8 +329,15 @@ bool content_transaction::impl::validate_catalogs( const runtime &owner_runtime,
             }
         }
     }
+}
 
-
+void validate_scenarios( const std::vector<scenario_registration> &scenarios,
+                         const runtime &owner_runtime,
+                         const character_content_transaction &character,
+                         const creatures_content_transaction &creatures,
+                         const std::vector<achievement_registration> &achievements,
+                         const runtime_detail::transaction_validation_context &ctx )
+{
     if( !scenarios.empty() ) {
         // JSON locations may still await copy-from resolution. Resolve
         // available parents without finalizing or dropping missing ones.
@@ -405,18 +432,25 @@ bool content_transaction::impl::validate_catalogs( const runtime &owner_runtime,
                                           *definition.map_extra + "'" );
             }
             if( definition.requirement && !definition.requirement->empty() &&
-                !is_id_staged( achievements,  *definition.requirement ) &&
+                !is_id_staged( achievements, *definition.requirement ) &&
                 !achievement_id( *definition.requirement ).is_valid() ) {
                 throw std::runtime_error( "scenario '" + definition.id +
                                           "' references unknown achievement '" +
                                           *definition.requirement + "'" );
             }
         }
-        validate_operation(
+        validate_definition_operation(
             entry.operation, string_id<scenario>( definition.id ).is_valid(),
-            definition.id, "scenario" );
+            definition.id, "scenario", ctx.check_engine_state );
     }
+}
 
+void validate_palettes_and_monster_groups(
+    const std::vector<vehicle_color_palette_registration> &vehicle_color_palettes,
+    const std::vector<monster_group_registration> &monster_groups,
+    const creatures_content_transaction &creatures,
+    const runtime_detail::transaction_validation_context &ctx )
+{
     const auto staged_named_color = [&ctx]( const std::string & candidate ) {
         return std::any_of( ctx.named_color_ids.begin(), ctx.named_color_ids.end(),
         [&candidate]( const std::string & staged ) {
@@ -453,11 +487,11 @@ bool content_transaction::impl::validate_catalogs( const runtime &owner_runtime,
                 }
             }
         }
-        validate_operation(
+        validate_definition_operation(
             entry.operation,
             detail::vehicle_color_palette_registry_find(
                 vpalette_id( definition.id ) ) != nullptr,
-            definition.id, "vehicle color palette" );
+            definition.id, "vehicle color palette", ctx.check_engine_state );
     }
 
     std::map<std::string, bool> monster_group_ids;
@@ -474,7 +508,7 @@ bool content_transaction::impl::validate_catalogs( const runtime &owner_runtime,
                                       "' needs one registration per transaction" );
         }
     }
-    const auto monster_exists = [this]( const std::string & id ) {
+    const auto monster_exists = [&creatures]( const std::string & id ) {
         return id == "mon_null" || creatures.defines_monster( id ) || mtype_id( id ).is_valid();
     };
     for( const monster_group_registration &entry : monster_groups ) {
@@ -512,10 +546,18 @@ bool content_transaction::impl::validate_catalogs( const runtime &owner_runtime,
                                           definition.id + "'" );
             }
         } else {
-            validate_operation( entry.operation, exists, definition.id, "monster group" );
+            validate_definition_operation( entry.operation, exists, definition.id,
+                                           "monster group", ctx.check_engine_state );
         }
     }
+}
 
+void validate_connections_and_speeds(
+    const std::vector<overmap_connection_registration> &overmap_connections,
+    const std::vector<speed_description_registration> &speed_descriptions,
+    const world_content_transaction &world,
+    runtime_detail::transaction_validation_context &ctx )
+{
     for( const overmap_connection_registration &entry :
          overmap_connections ) {
         const overmap_connection_definition_data &definition = *entry.definition;
@@ -544,10 +586,10 @@ bool content_transaction::impl::validate_catalogs( const runtime &owner_runtime,
                 }
             }
         }
-        validate_operation(
+        validate_definition_operation(
             entry.operation,
             string_id<overmap_connection>( definition.id ).is_valid(),
-            definition.id, "overmap connection" );
+            definition.id, "overmap connection", ctx.check_engine_state );
     }
 
     std::set<std::string> speed_description_ids;
@@ -572,10 +614,26 @@ bool content_transaction::impl::validate_catalogs( const runtime &owner_runtime,
                 }
             }
         }
-        validate_operation( entry.operation,
-                            speed_description_id( definition.id ).is_valid(),
-                            definition.id, "speed description" );
+        validate_definition_operation( entry.operation,
+                                       speed_description_id( definition.id ).is_valid(),
+                                       definition.id, "speed description", ctx.check_engine_state );
     }
+}
+
+} // namespace
+
+bool content_transaction::impl::validate_catalogs( const runtime &owner_runtime,
+        runtime_detail::transaction_validation_context &ctx,
+        std::string &error ) const
+{
+    static_cast<void>( error );
+    validate_core_catalogs( construction_categories, construction_groups, vehicle_part_locations,
+                            mood_faces, damage_info_orders, vehicle_part_categories, ctx );
+    validate_colors_and_symbols( named_colors, rotatable_symbols, ctx );
+    validate_art_limbs_and_hit_ranges( ascii_arts, limb_scores, hit_ranges, ctx );
+    validate_scenarios( scenarios, owner_runtime, character, creatures, achievements, ctx );
+    validate_palettes_and_monster_groups( vehicle_color_palettes, monster_groups, creatures, ctx );
+    validate_connections_and_speeds( overmap_connections, speed_descriptions, world, ctx );
     return true;
 }
 

@@ -5,10 +5,13 @@
 namespace cata::lua_platform
 {
 
-void worldgen_content_transaction::impl::validate_world(
+namespace
+{
+
+void validate_faction_missions(
+    const std::vector<faction_mission_registration> &faction_missions,
     const worldgen_validation_index &index,
-    const bool check_engine_state,
-    const worldgen_validate_state &state ) const
+    const bool check_engine_state )
 {
     std::set<std::string> faction_mission_ids;
     for( const faction_mission_registration &entry : faction_missions ) {
@@ -83,12 +86,18 @@ void worldgen_content_transaction::impl::validate_world(
                                           "' has empty effect" );
             }
         }
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             faction_mission_id( definition.id ).is_valid(),
                             definition.id, "faction_mission" );
     }
+}
 
-    std::set<std::string> region_settings_city_ids;
+void validate_region_settings_cities(
+    const std::vector<region_settings_city_registration> &region_settings_cities,
+    const worldgen_validation_index &index,
+    const bool check_engine_state,
+    std::set<std::string> &region_settings_city_ids )
+{
     for( const region_settings_city_registration &entry : region_settings_cities ) {
         const region_settings_city_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "region_settings_city" );
@@ -141,8 +150,8 @@ void worldgen_content_transaction::impl::validate_world(
                     throw std::runtime_error( "region_settings_city '" + definition.id +
                                               "' has invalid weight for " + label + ": " + special );
                 }
-                if( check_engine_state && !staged_special( index,  special ) &&
-                    !staged_oter_type( index,  special ) &&
+                if( check_engine_state && !staged_special( index, special ) &&
+                    !staged_oter_type( index, special ) &&
                     !overmap_special_id( special ).is_valid() &&
                     !oter_type_str_id( special ).is_valid() &&
                     !detail::overmap_terrain_type_is_pending( special ) ) {
@@ -156,11 +165,18 @@ void worldgen_content_transaction::impl::validate_world(
         check_city_bin( definition.shops, "shops" );
         check_city_bin( definition.parks, "parks" );
 
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             region_settings_city_id( definition.id ).is_valid(),
                             definition.id, "region_settings_city" );
     }
+}
 
+void validate_forest_biome_mapgens(
+    const std::vector<forest_biome_mapgen_registration> &forest_biome_mapgens,
+    const worldgen_validation_index &index,
+    const bool check_engine_state,
+    const worldgen_validate_state &state )
+{
     std::set<std::string> forest_biome_mapgen_ids;
     for( const forest_biome_mapgen_registration &entry : forest_biome_mapgens ) {
         const forest_biome_mapgen_definition_data &definition = *entry.definition;
@@ -197,7 +213,7 @@ void worldgen_content_transaction::impl::validate_world(
         }
         for( const std::string &terrain : definition.terrains ) {
             require_valid_id( terrain, "terrain" );
-            if( check_engine_state && !staged_oter_type( index,  terrain ) &&
+            if( check_engine_state && !staged_oter_type( index, terrain ) &&
                 !oter_type_str_id( terrain ).is_valid() &&
                 !detail::overmap_terrain_type_is_pending( terrain ) ) {
                 throw std::runtime_error( "forest_biome_mapgen '" + definition.id +
@@ -265,12 +281,90 @@ void worldgen_content_transaction::impl::validate_world(
             }
         }
 
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             forest_biome_mapgen_id( definition.id ).is_valid(),
                             definition.id, "forest_biome_mapgen" );
     }
+}
 
-    std::set<std::string> region_settings_ids;
+void validate_region_settings_references(
+    const region_settings_definition_data &definition,
+    const std::set<std::string> &region_settings_city_ids,
+    const worldgen_validation_index &index,
+    const bool check_engine_state,
+    const worldgen_validate_state &state )
+{
+    const auto require_reference = [&]( const std::string & reference,
+                                        const std::set<std::string> &staged,
+                                        const bool native_valid,
+    const char *label, const bool required ) {
+        if( reference.empty() ) {
+            if( required ) {
+                throw std::runtime_error( "region settings '" + definition.id +
+                                          "' requires " + label );
+            }
+            return;
+        }
+        require_valid_id( reference, label );
+        if( check_engine_state && staged.count( reference ) == 0 && !native_valid ) {
+            throw std::runtime_error( "region settings '" + definition.id +
+                                      "' references unknown " + label + " '" +
+                                      reference + "'" );
+        }
+    };
+    require_reference( definition.cities, region_settings_city_ids,
+                       region_settings_city_id( definition.cities ).is_valid(),
+                       "city settings", definition.extends.empty() );
+    require_reference( definition.forest_composition,
+                       state.region_settings_forest_mapgen_ids,
+                       region_settings_forest_mapgen_id(
+                           definition.forest_composition ).is_valid(),
+                       "forest composition", false );
+    require_reference( definition.forest_trails.value_or( "" ),
+                       state.region_settings_forest_trail_ids,
+                       region_settings_forest_trail_id(
+                           definition.forest_trails.value_or( "" ) ).is_valid(),
+                       "forest trail settings", false );
+    require_reference( definition.weather, index.weather_generator_ids,
+                       weather_generator_id( definition.weather ).is_valid(),
+                       "weather generator", false );
+    require_reference( definition.forests.value_or( "" ), state.region_settings_forest_ids,
+                       region_settings_forest_id( definition.forests.value_or( "" ) ).is_valid(),
+                       "forest settings", false );
+    require_reference( definition.rivers.value_or( "" ), state.region_settings_river_ids,
+                       region_settings_river_id( definition.rivers.value_or( "" ) ).is_valid(),
+                       "river settings", false );
+    require_reference( definition.lakes.value_or( "" ), state.region_settings_lake_ids,
+                       region_settings_lake_id( definition.lakes.value_or( "" ) ).is_valid(),
+                       "lake settings", false );
+    require_reference( definition.ocean.value_or( "" ), state.region_settings_ocean_ids,
+                       region_settings_ocean_id( definition.ocean.value_or( "" ) ).is_valid(),
+                       "ocean settings", false );
+    require_reference( definition.highways.value_or( "" ), state.region_settings_highway_ids,
+                       region_settings_highway_id( definition.highways.value_or( "" ) ).is_valid(),
+                       "highway settings", false );
+    require_reference( definition.ravines.value_or( "" ), state.region_settings_ravine_ids,
+                       region_settings_ravine_id( definition.ravines.value_or( "" ) ).is_valid(),
+                       "ravine settings", false );
+    require_reference( definition.map_extras, state.region_settings_map_extras_ids,
+                       region_settings_map_extras_id(
+                           definition.map_extras ).is_valid(),
+                       "map extras settings", false );
+    require_reference( definition.terrain_furniture,
+                       state.region_settings_terrain_furniture_ids,
+                       region_settings_terrain_furniture_id(
+                           definition.terrain_furniture ).is_valid(),
+                       "terrain furniture settings", false );
+}
+
+void validate_region_settings(
+    const std::vector<region_settings_registration> &region_settings,
+    const std::set<std::string> &region_settings_city_ids,
+    const worldgen_validation_index &index,
+    const bool check_engine_state,
+    const worldgen_validate_state &state,
+    std::set<std::string> &region_settings_ids )
+{
     for( const region_settings_registration &entry : region_settings ) {
         const region_settings_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "region settings" );
@@ -306,68 +400,8 @@ void worldgen_content_transaction::impl::validate_world(
                                           terrain + "'" );
             }
         }
-        const auto require_reference = [&]( const std::string & reference,
-                                            const std::set<std::string> &staged,
-                                            const bool native_valid,
-        const char *label, const bool required ) {
-            if( reference.empty() ) {
-                if( required ) {
-                    throw std::runtime_error( "region settings '" + definition.id +
-                                              "' requires " + label );
-                }
-                return;
-            }
-            require_valid_id( reference, label );
-            if( check_engine_state && staged.count( reference ) == 0 && !native_valid ) {
-                throw std::runtime_error( "region settings '" + definition.id +
-                                          "' references unknown " + label + " '" +
-                                          reference + "'" );
-            }
-        };
-        require_reference( definition.cities, region_settings_city_ids,
-                           region_settings_city_id( definition.cities ).is_valid(),
-                           "city settings", definition.extends.empty() );
-        require_reference( definition.forest_composition,
-                           state.region_settings_forest_mapgen_ids,
-                           region_settings_forest_mapgen_id(
-                               definition.forest_composition ).is_valid(),
-                           "forest composition", false );
-        require_reference( definition.forest_trails.value_or( "" ),
-                           state.region_settings_forest_trail_ids,
-                           region_settings_forest_trail_id(
-                               definition.forest_trails.value_or( "" ) ).is_valid(),
-                           "forest trail settings", false );
-        require_reference( definition.weather, index.weather_generator_ids,
-                           weather_generator_id( definition.weather ).is_valid(),
-                           "weather generator", false );
-        require_reference( definition.forests.value_or( "" ), state.region_settings_forest_ids,
-                           region_settings_forest_id( definition.forests.value_or( "" ) ).is_valid(),
-                           "forest settings", false );
-        require_reference( definition.rivers.value_or( "" ), state.region_settings_river_ids,
-                           region_settings_river_id( definition.rivers.value_or( "" ) ).is_valid(),
-                           "river settings", false );
-        require_reference( definition.lakes.value_or( "" ), state.region_settings_lake_ids,
-                           region_settings_lake_id( definition.lakes.value_or( "" ) ).is_valid(),
-                           "lake settings", false );
-        require_reference( definition.ocean.value_or( "" ), state.region_settings_ocean_ids,
-                           region_settings_ocean_id( definition.ocean.value_or( "" ) ).is_valid(),
-                           "ocean settings", false );
-        require_reference( definition.highways.value_or( "" ), state.region_settings_highway_ids,
-                           region_settings_highway_id( definition.highways.value_or( "" ) ).is_valid(),
-                           "highway settings", false );
-        require_reference( definition.ravines.value_or( "" ), state.region_settings_ravine_ids,
-                           region_settings_ravine_id( definition.ravines.value_or( "" ) ).is_valid(),
-                           "ravine settings", false );
-        require_reference( definition.map_extras, state.region_settings_map_extras_ids,
-                           region_settings_map_extras_id(
-                               definition.map_extras ).is_valid(),
-                           "map extras settings", false );
-        require_reference( definition.terrain_furniture,
-                           state.region_settings_terrain_furniture_ids,
-                           region_settings_terrain_furniture_id(
-                               definition.terrain_furniture ).is_valid(),
-                           "terrain furniture settings", false );
-
+        validate_region_settings_references( definition, region_settings_city_ids,
+                                             index, check_engine_state, state );
         std::set<std::string> feature_flags;
         for( const std::string &flag : definition.feature_blacklist ) {
             if( flag.empty() || !feature_flags.insert( flag ).second ) {
@@ -416,11 +450,16 @@ void worldgen_content_transaction::impl::validate_world(
             throw std::runtime_error( "region settings '" + definition.id +
                                       "' requires a finite non-negative NPC spawn time" );
         }
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             region_settings_id( definition.id ).is_valid(),
                             definition.id, "region settings" );
     }
+}
 
+void validate_option_sliders(
+    const std::vector<option_slider_registration> &option_sliders,
+    const bool check_engine_state )
+{
     std::set<std::string> option_slider_ids;
     for( const option_slider_registration &entry : option_sliders ) {
         const detail::option_slider_native_definition &definition = *entry.definition;
@@ -460,11 +499,19 @@ void worldgen_content_transaction::impl::validate_world(
             throw std::runtime_error( "option slider '" + definition.id +
                                       "' default level is not defined" );
         }
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             option_slider_id( definition.id ).is_valid(),
                             definition.id, "option slider" );
     }
+}
 
+void validate_dimensions_and_placeholders(
+    const std::vector<dimension_region_layout_registration> &dimension_region_layouts,
+    const std::vector<dimension_registration> &dimensions,
+    const std::vector<omt_placeholder_registration> &omt_placeholders,
+    const std::set<std::string> &region_settings_ids,
+    const bool check_engine_state )
+{
     std::set<std::string> dimension_region_layout_ids;
     for( const dimension_region_layout_registration &entry :
          dimension_region_layouts ) {
@@ -487,7 +534,7 @@ void worldgen_content_transaction::impl::validate_world(
                                       "' references unknown region settings '" +
                                       definition.uniform_region + "'" );
         }
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             dimension_region_layout_id( definition.id ).is_valid(),
                             definition.id, "dimension region layout" );
     }
@@ -508,7 +555,7 @@ void worldgen_content_transaction::impl::validate_world(
                                       "' references unknown region layout '" +
                                       definition.region_layout + "'" );
         }
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             dimension_id( definition.id ).is_valid(),
                             definition.id, "dimension" );
     }
@@ -522,10 +569,30 @@ void worldgen_content_transaction::impl::validate_world(
             throw std::runtime_error( "overmap terrain placeholder '" + definition.id +
                                       "' requires a 24 by 24 grid and one registration per transaction" );
         }
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             string_id<map_data_summary>( definition.id ).is_valid(),
                             definition.id, "overmap terrain placeholder" );
     }
+}
+
+} // namespace
+
+void worldgen_content_transaction::impl::validate_world(
+    const worldgen_validation_index &index,
+    const bool check_engine_state,
+    const worldgen_validate_state &state ) const
+{
+    validate_faction_missions( faction_missions, index, check_engine_state );
+    std::set<std::string> region_settings_city_ids;
+    validate_region_settings_cities( region_settings_cities, index, check_engine_state,
+                                     region_settings_city_ids );
+    validate_forest_biome_mapgens( forest_biome_mapgens, index, check_engine_state, state );
+    std::set<std::string> region_settings_ids;
+    validate_region_settings( region_settings, region_settings_city_ids, index,
+                              check_engine_state, state, region_settings_ids );
+    validate_option_sliders( option_sliders, check_engine_state );
+    validate_dimensions_and_placeholders( dimension_region_layouts, dimensions, omt_placeholders,
+                                          region_settings_ids, check_engine_state );
 }
 
 bool worldgen_content_transaction::validate( const worldgen_validation_index &index,

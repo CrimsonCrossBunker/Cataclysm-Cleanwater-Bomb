@@ -187,76 +187,69 @@ sol::table forget_recipe_category_result(
                    state, std::move( value ) ) );
 }
 
-} // namespace
+struct crafting_api_callbacks {
+    std::function<game_handle_runtime()> current_runtime_generation;
+    std::function<std::size_t()> world_generation;
+    std::function<void()> require_read;
+    std::function<void()> require_write;
+};
 
-void install_crafting_api(
-    sol::table &services,
-    const std::function<game_handle_runtime()> &current_runtime_generation,
-    const std::function<std::size_t()> &world_generation,
-    const std::function<void()> &require_read,
-    const std::function<void()> &require_write )
+sol::table recipe_list_result(
+    sol::this_state lua, const game_handle &character_handle,
+    const sol::optional<sol::table> &options,
+    const char *api_name,
+    const game_handle_runtime &runtime_generation,
+    const std::size_t current_world_generation )
 {
-    sol::state_view state( services.lua_state() );
-    sol::table recipes = state.create_table();
+    sol::state_view state( lua );
+    std::optional<game_handle_error> error;
+    Character *character = resolve_exact_character(
+                               character_handle, runtime_generation,
+                               current_world_generation, error );
+    if( character == nullptr ) {
+        return make_game_error_result( state, *error );
+    }
+    return make_game_value_result(
+               state, sol::make_object(
+                   state, recipe_page(
+                       lua, *character, read_recipe_options(
+                           options, api_name ) ) ) );
+}
+
+void register_recipe_query_functions(
+    sol::table &recipes, const crafting_api_callbacks &cb )
+{
     recipes.set_function(
         "limits",
-    [require_read]( sol::this_state lua ) {
-        require_read();
+    [cb]( sol::this_state lua ) {
+        cb.require_read();
         return recipe_limits( lua );
     } );
     recipes.set_function(
         "list",
-        [require_read, current_runtime_generation, world_generation](
-            sol::this_state lua,
-            const game_handle & character_handle,
+        [cb]( sol::this_state lua, const game_handle & character_handle,
     const sol::optional<sol::table> &options ) {
-        require_read();
-        sol::state_view state( lua );
-        std::optional<game_handle_error> error;
-        Character *character = resolve_exact_character(
-                                   character_handle,
-                                   current_runtime_generation(),
-                                   world_generation(), error );
-        if( character == nullptr ) {
-            return make_game_error_result( state, *error );
-        }
-        return make_game_value_result(
-                   state, sol::make_object(
-                       state, recipe_page(
-                           lua, *character, read_recipe_options(
-                               options, "services.recipes.list" ) ) ) );
+        cb.require_read();
+        return recipe_list_result(
+                   lua, character_handle, options, "services.recipes.list",
+                   cb.current_runtime_generation(), cb.world_generation() );
     } );
     recipes.set_function(
         "all",
-        [require_read, current_runtime_generation, world_generation](
-            sol::this_state lua,
-            const game_handle & character_handle,
+        [cb]( sol::this_state lua, const game_handle & character_handle,
     const sol::optional<sol::table> &options ) {
-        require_read();
-        sol::state_view state( lua );
-        std::optional<game_handle_error> error;
-        Character *character = resolve_exact_character(
-                                   character_handle,
-                                   current_runtime_generation(),
-                                   world_generation(), error );
-        if( character == nullptr ) {
-            return make_game_error_result( state, *error );
-        }
-        return make_game_value_result(
-                   state, sol::make_object(
-                       state, recipe_page(
-                           lua, *character, read_recipe_options(
-                               options, "services.recipes.all" ) ) ) );
+        cb.require_read();
+        return recipe_list_result(
+                   lua, character_handle, options, "services.recipes.all",
+                   cb.current_runtime_generation(), cb.world_generation() );
     } );
     recipes.set_function(
         "by_skill",
-        [require_read, current_runtime_generation, world_generation](
-            sol::this_state lua, const script_game_id & skill,
-            const game_handle & character_handle,
+        [cb]( sol::this_state lua, const script_game_id & skill,
+              const game_handle & character_handle,
     const sol::optional<sol::table> &options ) {
-        require_read();
-        require_id(
-            skill, "skill", "services.recipes.by_skill" );
+        cb.require_read();
+        require_id( skill, "skill", "services.recipes.by_skill" );
         recipe_options parsed = read_recipe_options(
                                     options, "services.recipes.by_skill" );
         parsed.skill = skill;
@@ -264,8 +257,8 @@ void install_crafting_api(
         std::optional<game_handle_error> error;
         Character *character = resolve_exact_character(
                                    character_handle,
-                                   current_runtime_generation(),
-                                   world_generation(), error );
+                                   cb.current_runtime_generation(),
+                                   cb.world_generation(), error );
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
@@ -275,11 +268,10 @@ void install_crafting_api(
     } );
     recipes.set_function(
         "by_flag",
-        [require_read, current_runtime_generation, world_generation](
-            sol::this_state lua, const std::string & flag,
-            const game_handle & character_handle,
+        [cb]( sol::this_state lua, const std::string & flag,
+              const game_handle & character_handle,
     const sol::optional<sol::table> &options ) {
-        require_read();
+        cb.require_read();
         if( flag.empty() ||
             flag.size() > maximum_filter_bytes ||
             flag.find( '\0' ) != std::string::npos ) {
@@ -294,8 +286,8 @@ void install_crafting_api(
         std::optional<game_handle_error> error;
         Character *character = resolve_exact_character(
                                    character_handle,
-                                   current_runtime_generation(),
-                                   world_generation(), error );
+                                   cb.current_runtime_generation(),
+                                   cb.world_generation(), error );
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
@@ -305,17 +297,16 @@ void install_crafting_api(
     } );
     recipes.set_function(
         "get",
-        [require_read, current_runtime_generation, world_generation](
-            sol::this_state lua, const game_handle & character_handle,
-            const script_game_id & id,
+        [cb]( sol::this_state lua, const game_handle & character_handle,
+              const script_game_id & id,
     const sol::optional<int> &batch ) {
-        require_read();
+        cb.require_read();
         sol::state_view state( lua );
         std::optional<game_handle_error> error;
         Character *character = resolve_exact_character(
                                    character_handle,
-                                   current_runtime_generation(),
-                                   world_generation(), error );
+                                   cb.current_runtime_generation(),
+                                   cb.world_generation(), error );
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
@@ -326,12 +317,10 @@ void install_crafting_api(
     } );
     recipes.set_function(
         "has_flag",
-        [require_read](
-            const script_game_id & id,
+        [cb]( const script_game_id & id,
     const std::string & flag ) {
-        require_read();
-        require_id(
-            id, "recipe", "services.recipes.has_flag" );
+        cb.require_read();
+        require_id( id, "recipe", "services.recipes.has_flag" );
         if( flag.empty() ||
             flag.size() > maximum_filter_bytes ||
             flag.find( '\0' ) != std::string::npos ) {
@@ -341,162 +330,153 @@ void install_crafting_api(
         }
         return recipe_id( id.value() )->has_flag( flag );
     } );
+}
+
+void register_recipe_knowledge_functions(
+    sol::table &recipes, const crafting_api_callbacks &cb )
+{
     recipes.set_function(
         "knows",
-        [require_read, current_runtime_generation,
-         world_generation](
-            sol::this_state lua,
-            const game_handle & character,
+        [cb]( sol::this_state lua, const game_handle & character,
     const script_game_id & id ) {
-        require_read();
+        cb.require_read();
         return recipe_known_result(
                    lua, character, id,
-                   current_runtime_generation(),
-                   world_generation() );
+                   cb.current_runtime_generation(),
+                   cb.world_generation() );
     } );
     recipes.set_function(
         "learn",
-        [require_write, current_runtime_generation,
-         world_generation](
-            sol::this_state lua,
-            const game_handle & character,
-            const script_game_id & id,
+        [cb]( sol::this_state lua, const game_handle & character,
+              const script_game_id & id,
     const sol::optional<bool> &override_never_learn ) {
-        require_write();
+        cb.require_write();
         return learn_recipe_result(
                    lua, character, id,
                    override_never_learn.value_or( false ),
-                   current_runtime_generation(),
-                   world_generation() );
+                   cb.current_runtime_generation(),
+                   cb.world_generation() );
     } );
     recipes.set_function(
         "forget",
-        [require_write, current_runtime_generation,
-         world_generation](
-            sol::this_state lua,
-            const game_handle & character,
+        [cb]( sol::this_state lua, const game_handle & character,
     const script_game_id & id ) {
-        require_write();
+        cb.require_write();
         return forget_recipe_result(
                    lua, character, id,
-                   current_runtime_generation(),
-                   world_generation() );
+                   cb.current_runtime_generation(),
+                   cb.world_generation() );
     } );
     recipes.set_function(
         "forget_category",
-        [require_write, current_runtime_generation,
-         world_generation](
-            sol::this_state lua,
-            const game_handle & character,
-            const script_game_id & category,
+        [cb]( sol::this_state lua, const game_handle & character,
+              const script_game_id & category,
     const sol::optional<std::string> &subcategory ) {
-        require_write();
+        cb.require_write();
         return forget_recipe_category_result(
                    lua, character, category, subcategory,
-                   current_runtime_generation(),
-                   world_generation() );
+                   cb.current_runtime_generation(),
+                   cb.world_generation() );
     } );
-    services["recipes"] = std::move( recipes );
+}
 
-    sol::table crafting = state.create_table();
-    crafting.set_function(
-        "start",
-        [require_write, current_runtime_generation, world_generation](
-            sol::this_state lua, const game_handle & character_handle,
-            const script_game_id & id,
-            const sol::optional<std::int64_t> &requested_batch,
-    const sol::optional<bool> &continue_while_possible ) {
-        require_write();
-        require_id( id, "recipe", "services.crafting.start" );
-        const std::int64_t batch = requested_batch.value_or( 1 );
-        if( batch < 1 || batch > maximum_recipe_batch ) {
-            throw std::invalid_argument(
-                "services.crafting.start batch must be within 1..1000" );
-        }
+sol::table start_crafting_result(
+    const crafting_api_callbacks &cb,
+    sol::this_state lua, const game_handle &character_handle,
+    const script_game_id &id,
+    const sol::optional<std::int64_t> &requested_batch,
+    const sol::optional<bool> &continue_while_possible )
+{
+    cb.require_write();
+    require_id( id, "recipe", "services.crafting.start" );
+    const std::int64_t batch = requested_batch.value_or( 1 );
+    if( batch < 1 || batch > maximum_recipe_batch ) {
+        throw std::invalid_argument(
+            "services.crafting.start batch must be within 1..1000" );
+    }
 
-        sol::state_view lua_state( lua );
-        std::optional<game_handle_error> error;
-        Character *character = resolve_exact_character(
-                                   character_handle,
-                                   current_runtime_generation(),
-                                   world_generation(), error );
-        if( character == nullptr ) {
-            return make_game_error_result( lua_state, *error );
-        }
-        if( !character->capabilities().requires_prompts ) {
-            return make_game_error_result( lua_state, {
-                "wrong_target",
-                "services.crafting.start requires the avatar; use the native NPC craft "
-                "job for NPCs"
-            } );
-        }
+    sol::state_view lua_state( lua );
+    std::optional<game_handle_error> error;
+    Character *character = resolve_exact_character(
+                               character_handle,
+                               cb.current_runtime_generation(),
+                               cb.world_generation(), error );
+    if( character == nullptr ) {
+        return make_game_error_result( lua_state, *error );
+    }
+    if( !character->capabilities().requires_prompts ) {
+        return make_game_error_result( lua_state, {
+            "wrong_target",
+            "services.crafting.start requires the avatar; use the native NPC craft "
+            "job for NPCs"
+        } );
+    }
 
-        const recipe_id native_id( id.value() );
-        const recipe &definition = native_id.obj();
-        if( !character->has_recipe( &definition ) ) {
-            return make_game_error_result( lua_state, {
-                "recipe_unavailable",
-                "The avatar does not currently have access to this recipe"
-            } );
-        }
+    const recipe_id native_id( id.value() );
+    const recipe &definition = native_id.obj();
+    if( !character->has_recipe( &definition ) ) {
+        return make_game_error_result( lua_state, {
+            "recipe_unavailable",
+            "The avatar does not currently have access to this recipe"
+        } );
+    }
 
-        if( continue_while_possible.value_or( false ) ) {
-            character->make_all_craft( native_id, static_cast<int>( batch ),
-                                       std::nullopt );
-        } else {
-            character->make_craft( native_id, static_cast<int>( batch ) );
-        }
+    if( continue_while_possible.value_or( false ) ) {
+        character->make_all_craft( native_id, static_cast<int>( batch ),
+                                   std::nullopt );
+    } else {
+        character->make_craft( native_id, static_cast<int>( batch ) );
+    }
 
-        character = resolve_exact_character(
-                        character_handle, current_runtime_generation(),
-                        world_generation(), error );
-        if( character == nullptr ) {
-            return make_game_error_result( lua_state, *error );
-        }
+    character = resolve_exact_character(
+                    character_handle, cb.current_runtime_generation(),
+                    cb.world_generation(), error );
+    if( character == nullptr ) {
+        return make_game_error_result( lua_state, *error );
+    }
 
-        const bool craft_activity_active = character->mind().activity &&
-                                           ( character->mind().activity.id() == ACT_CRAFT ||
-                                             character->mind().activity.id() ==
-                                             ACT_CRAFT_WAIT );
-        const std::optional<script_game_id> activity = character->mind().activity ?
-            std::make_optional( script_game_id(
-                                    "activity", character->mind().activity.id().str() ) ) : std::nullopt;
-        sol::table value = lua_state.create_table();
-        value["recipe"] = id;
-        value["batch"] = batch;
-        value["continue_while_possible"] =
-            continue_while_possible.value_or( false );
-        value["craft_activity_active"] = craft_activity_active;
-        if( activity ) {
-            value["activity"] = *activity;
-        } else {
-            value["activity"] = sol::nil;
-        }
-        return make_game_value_result(
-                   lua_state, sol::make_object( lua_state, std::move( value ) ) );
-    } );
-    services["crafting"] = std::move( crafting );
+    const bool craft_activity_active = character->mind().activity &&
+                                       ( character->mind().activity.id() == ACT_CRAFT ||
+                                         character->mind().activity.id() ==
+                                         ACT_CRAFT_WAIT );
+    const std::optional<script_game_id> activity = character->mind().activity ?
+        std::make_optional( script_game_id(
+                                "activity", character->mind().activity.id().str() ) ) : std::nullopt;
+    sol::table value = lua_state.create_table();
+    value["recipe"] = id;
+    value["batch"] = batch;
+    value["continue_while_possible"] =
+        continue_while_possible.value_or( false );
+    value["craft_activity_active"] = craft_activity_active;
+    if( activity ) {
+        value["activity"] = *activity;
+    } else {
+        value["activity"] = sol::nil;
+    }
+    return make_game_value_result(
+               lua_state, sol::make_object( lua_state, std::move( value ) ) );
+}
 
-    sol::table requirements = state.create_table();
+void register_requirement_functions(
+    sol::table &requirements, const crafting_api_callbacks &cb )
+{
     requirements.set_function(
         "limits",
-    [require_read]( sol::this_state lua ) {
-        require_read();
+    [cb]( sol::this_state lua ) {
+        cb.require_read();
         return requirement_limits( lua );
     } );
     requirements.set_function(
         "list",
-        [require_read, current_runtime_generation, world_generation](
-            sol::this_state lua,
-            const game_handle & character_handle,
+        [cb]( sol::this_state lua, const game_handle & character_handle,
     const sol::optional<sol::table> &options ) {
-        require_read();
+        cb.require_read();
         sol::state_view state( lua );
         std::optional<game_handle_error> error;
         Character *character = resolve_exact_character(
                                    character_handle,
-                                   current_runtime_generation(),
-                                   world_generation(), error );
+                                   cb.current_runtime_generation(),
+                                   cb.world_generation(), error );
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
@@ -508,17 +488,16 @@ void install_crafting_api(
     } );
     requirements.set_function(
         "get",
-        [require_read, current_runtime_generation, world_generation](
-            sol::this_state lua, const game_handle & character_handle,
-            const std::string & id,
+        [cb]( sol::this_state lua, const game_handle & character_handle,
+              const std::string & id,
     const sol::optional<int> &batch ) {
-        require_read();
+        cb.require_read();
         sol::state_view state( lua );
         std::optional<game_handle_error> error;
         Character *character = resolve_exact_character(
                                    character_handle,
-                                   current_runtime_generation(),
-                                   world_generation(), error );
+                                   cb.current_runtime_generation(),
+                                   cb.world_generation(), error );
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
@@ -528,17 +507,16 @@ void install_crafting_api(
     } );
     requirements.set_function(
         "for_recipe",
-        [require_read, current_runtime_generation, world_generation](
-            sol::this_state lua, const game_handle & character_handle,
-            const script_game_id & id,
+        [cb]( sol::this_state lua, const game_handle & character_handle,
+              const script_game_id & id,
     const sol::optional<int> &batch ) {
-        require_read();
+        cb.require_read();
         sol::state_view state( lua );
         std::optional<game_handle_error> error;
         Character *character = resolve_exact_character(
                                    character_handle,
-                                   current_runtime_generation(),
-                                   world_generation(), error );
+                                   cb.current_runtime_generation(),
+                                   cb.world_generation(), error );
         if( character == nullptr ) {
             return make_game_error_result( state, *error );
         }
@@ -547,8 +525,43 @@ void install_crafting_api(
                        state, requirements_for_recipe(
                            lua, id, batch.value_or( 1 ), *character ) ) );
     } );
-    services["requirements"] = std::move( requirements );
+}
 
+} // namespace
+
+void install_crafting_api(
+    sol::table &services,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
+    const crafting_api_callbacks cb{
+        current_runtime_generation, world_generation,
+        require_read, require_write
+    };
+    sol::state_view state( services.lua_state() );
+    sol::table recipes = state.create_table();
+    register_recipe_query_functions( recipes, cb );
+    register_recipe_knowledge_functions( recipes, cb );
+    services["recipes"] = std::move( recipes );
+
+    sol::table crafting = state.create_table();
+    crafting.set_function(
+        "start",
+        [cb]( sol::this_state lua, const game_handle & character_handle,
+              const script_game_id & id,
+              const sol::optional<std::int64_t> &requested_batch,
+    const sol::optional<bool> &continue_while_possible ) {
+        return start_crafting_result(
+                   cb, lua, character_handle, id, requested_batch,
+                   continue_while_possible );
+    } );
+    services["crafting"] = std::move( crafting );
+
+    sol::table requirements = state.create_table();
+    register_requirement_functions( requirements, cb );
+    services["requirements"] = std::move( requirements );
 }
 
 } // namespace cata::lua_platform

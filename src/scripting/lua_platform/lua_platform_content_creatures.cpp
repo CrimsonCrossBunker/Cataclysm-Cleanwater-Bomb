@@ -17,6 +17,98 @@ creatures_content_transaction::creatures_content_transaction( std::string owner,
 
 creatures_content_transaction::~creatures_content_transaction() = default;
 
+namespace
+{
+
+void install_creatures_usertypes_monsters_mutations( sol::table &ccb )
+{
+    ccb.new_usertype<monster_definition_handle>(
+        "MonsterDefinition", sol::no_constructor,
+        "id", sol::property( &monster_definition_handle::id ),
+        "name", &monster_definition_handle::name,
+        "plural_name", &monster_definition_handle::plural_name,
+        "description", &monster_definition_handle::description,
+        "material", &monster_definition_handle::material,
+        "species", &monster_definition_handle::species,
+        "category", &monster_definition_handle::category,
+        "flag", &monster_definition_handle::flag,
+        "armor", &monster_definition_handle::armor,
+        "melee_damage", &monster_definition_handle::melee_damage,
+        "attack", &monster_definition_handle::attack,
+        "on_attack", &monster_definition_handle::on_attack,
+        "weakpoint_set", &monster_definition_handle::weakpoint_set,
+        "weakpoint_family", &monster_definition_handle::weakpoint_family,
+        "emission", &monster_definition_handle::emission,
+        "starting_ammo", &monster_definition_handle::starting_ammo,
+        "track_scent", &monster_definition_handle::track_scent,
+        "ignore_scent", &monster_definition_handle::ignore_scent,
+        "regeneration_modifier", &monster_definition_handle::regeneration_modifier,
+        "goal", &monster_definition_handle::goal,
+        "anger_trigger", &monster_definition_handle::anger_trigger,
+        "fear_trigger", &monster_definition_handle::fear_trigger,
+        "placate_trigger", &monster_definition_handle::placate_trigger,
+        "on_death", &monster_definition_handle::on_death );
+    ccb.new_usertype<morale_type_definition_handle>(
+        "MoraleTypeDefinition", sol::no_constructor,
+        "id", sol::property( &morale_type_definition_handle::id ),
+        "text", &morale_type_definition_handle::text );
+    ccb.new_usertype<disease_type_definition_handle>(
+        "DiseaseTypeDefinition", sol::no_constructor,
+        "id", sol::property( &disease_type_definition_handle::id ),
+        "affected_body_part", &disease_type_definition_handle::affected_body_part );
+    ccb.new_usertype<monster_flag_definition_handle>(
+        "MonsterFlagDefinition", sol::no_constructor,
+        "id", sol::property( &monster_flag_definition_handle::id ) );
+    ccb.new_usertype<species_definition_handle>(
+        "SpeciesDefinition", sol::no_constructor,
+        "id", sol::property( &species_definition_handle::id ),
+        "description", &species_definition_handle::description,
+        "footsteps", &species_definition_handle::footsteps,
+        "flag", &species_definition_handle::flag,
+        "anger", &species_definition_handle::anger,
+        "fear", &species_definition_handle::fear,
+        "placate", &species_definition_handle::placate );
+    ccb.new_usertype<emission_definition_handle>(
+        "EmissionDefinition", sol::no_constructor,
+        "id", sol::property( &emission_definition_handle::id ),
+        "profile", &emission_definition_handle::profile );
+    ccb.new_usertype<monster_faction_definition_handle>(
+        "MonsterFactionDefinition", sol::no_constructor,
+        "id", sol::property( &monster_faction_definition_handle::id ),
+        "attitude", &monster_faction_definition_handle::attitude );
+    ccb.new_usertype<mutation_type_definition_handle>(
+        "MutationTypeDefinition", sol::no_constructor,
+        "id", sol::property( &mutation_type_definition_handle::id ) );
+    ccb.new_usertype<connect_group_definition_handle>(
+        "ConnectGroupDefinition", sol::no_constructor,
+        "id", sol::property( &connect_group_definition_handle::id ) );
+    ccb.new_usertype<mutation_category_definition_handle>(
+        "MutationCategoryDefinition", sol::no_constructor,
+        "id", sol::property( &mutation_category_definition_handle::id ),
+        "name", &mutation_category_definition_handle::name,
+        "mutagen_message", &mutation_category_definition_handle::mutagen_message );
+    ccb.new_usertype<mutation_definition_handle>(
+        "MutationDefinition", sol::no_constructor,
+        "id", sol::property( &mutation_definition_handle::id ),
+        "name", &mutation_definition_handle::name,
+        "description", &mutation_definition_handle::description,
+        "activation_message", &mutation_definition_handle::activation_message,
+        "variant", &mutation_definition_handle::variant,
+        "transform", &mutation_definition_handle::transform,
+        "personality", &mutation_definition_handle::personality,
+        "relationship", &mutation_definition_handle::relationship,
+        "integer_value", &mutation_definition_handle::integer_value,
+        "decimal_value", &mutation_definition_handle::decimal_value,
+        "vitamin_absorption", &mutation_definition_handle::vitamin_absorption,
+        "wet_protection", &mutation_definition_handle::wet_protection,
+        "armor", &mutation_definition_handle::armor,
+        "attack", &mutation_definition_handle::attack,
+        "reflex", &mutation_definition_handle::reflex,
+        "comfort", &mutation_definition_handle::comfort );
+}
+
+} // namespace
+
 void creatures_content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
         sol::table &content )
 {
@@ -136,90 +228,7 @@ void creatures_content_transaction::install_lua_api( sol::state &lua, sol::table
         "id", sol::property( &body_graph_definition_handle::id ),
         "row", &body_graph_definition_handle::row,
         "part", &body_graph_definition_handle::part );
-    ccb.new_usertype<monster_definition_handle>(
-        "MonsterDefinition", sol::no_constructor,
-        "id", sol::property( &monster_definition_handle::id ),
-        "name", &monster_definition_handle::name,
-        "plural_name", &monster_definition_handle::plural_name,
-        "description", &monster_definition_handle::description,
-        "material", &monster_definition_handle::material,
-        "species", &monster_definition_handle::species,
-        "category", &monster_definition_handle::category,
-        "flag", &monster_definition_handle::flag,
-        "armor", &monster_definition_handle::armor,
-        "melee_damage", &monster_definition_handle::melee_damage,
-        "attack", &monster_definition_handle::attack,
-        "on_attack", &monster_definition_handle::on_attack,
-        "weakpoint_set", &monster_definition_handle::weakpoint_set,
-        "weakpoint_family", &monster_definition_handle::weakpoint_family,
-        "emission", &monster_definition_handle::emission,
-        "starting_ammo", &monster_definition_handle::starting_ammo,
-        "track_scent", &monster_definition_handle::track_scent,
-        "ignore_scent", &monster_definition_handle::ignore_scent,
-        "regeneration_modifier", &monster_definition_handle::regeneration_modifier,
-        "goal", &monster_definition_handle::goal,
-        "anger_trigger", &monster_definition_handle::anger_trigger,
-        "fear_trigger", &monster_definition_handle::fear_trigger,
-        "placate_trigger", &monster_definition_handle::placate_trigger,
-        "on_death", &monster_definition_handle::on_death );
-    ccb.new_usertype<morale_type_definition_handle>(
-        "MoraleTypeDefinition", sol::no_constructor,
-        "id", sol::property( &morale_type_definition_handle::id ),
-        "text", &morale_type_definition_handle::text );
-    ccb.new_usertype<disease_type_definition_handle>(
-        "DiseaseTypeDefinition", sol::no_constructor,
-        "id", sol::property( &disease_type_definition_handle::id ),
-        "affected_body_part", &disease_type_definition_handle::affected_body_part );
-    ccb.new_usertype<monster_flag_definition_handle>(
-        "MonsterFlagDefinition", sol::no_constructor,
-        "id", sol::property( &monster_flag_definition_handle::id ) );
-    ccb.new_usertype<species_definition_handle>(
-        "SpeciesDefinition", sol::no_constructor,
-        "id", sol::property( &species_definition_handle::id ),
-        "description", &species_definition_handle::description,
-        "footsteps", &species_definition_handle::footsteps,
-        "flag", &species_definition_handle::flag,
-        "anger", &species_definition_handle::anger,
-        "fear", &species_definition_handle::fear,
-        "placate", &species_definition_handle::placate );
-    ccb.new_usertype<emission_definition_handle>(
-        "EmissionDefinition", sol::no_constructor,
-        "id", sol::property( &emission_definition_handle::id ),
-        "profile", &emission_definition_handle::profile );
-    ccb.new_usertype<monster_faction_definition_handle>(
-        "MonsterFactionDefinition", sol::no_constructor,
-        "id", sol::property( &monster_faction_definition_handle::id ),
-        "attitude", &monster_faction_definition_handle::attitude );
-    ccb.new_usertype<mutation_type_definition_handle>(
-        "MutationTypeDefinition", sol::no_constructor,
-        "id", sol::property( &mutation_type_definition_handle::id ) );
-    ccb.new_usertype<connect_group_definition_handle>(
-        "ConnectGroupDefinition", sol::no_constructor,
-        "id", sol::property( &connect_group_definition_handle::id ) );
-    ccb.new_usertype<mutation_category_definition_handle>(
-        "MutationCategoryDefinition", sol::no_constructor,
-        "id", sol::property( &mutation_category_definition_handle::id ),
-        "name", &mutation_category_definition_handle::name,
-        "mutagen_message", &mutation_category_definition_handle::mutagen_message );
-    ccb.new_usertype<mutation_definition_handle>(
-        "MutationDefinition", sol::no_constructor,
-        "id", sol::property( &mutation_definition_handle::id ),
-        "name", &mutation_definition_handle::name,
-        "description", &mutation_definition_handle::description,
-        "activation_message", &mutation_definition_handle::activation_message,
-        "variant", &mutation_definition_handle::variant,
-        "transform", &mutation_definition_handle::transform,
-        "personality", &mutation_definition_handle::personality,
-        "relationship", &mutation_definition_handle::relationship,
-        "integer_value", &mutation_definition_handle::integer_value,
-        "decimal_value", &mutation_definition_handle::decimal_value,
-        "vitamin_absorption", &mutation_definition_handle::vitamin_absorption,
-        "wet_protection", &mutation_definition_handle::wet_protection,
-        "armor", &mutation_definition_handle::armor,
-        "attack", &mutation_definition_handle::attack,
-        "reflex", &mutation_definition_handle::reflex,
-        "comfort", &mutation_definition_handle::comfort );
-
+    install_creatures_usertypes_monsters_mutations( ccb );
     pimpl_->install_builders( content );
     static_cast<void>( lua );
 }

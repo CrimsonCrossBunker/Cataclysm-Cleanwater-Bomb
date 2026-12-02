@@ -273,167 +273,170 @@ bool restore_prepared_trade_items( std::vector<prepared_trade_item> &prepared )
     return restored;
 }
 
-} // namespace
+std::optional<game_handle_error> prepare_single_trade_entry(
+    const platform_trade_item_request &request,
+    const game_handle_runtime &current_runtime,
+    const std::size_t current_world_generation,
+    std::set<item *> &target_pointers,
+    std::set<std::int64_t> &target_uids,
+    prepared_trade_item &entry )
+{
+    if( request.destination_holder.slot != "inventory" ||
+        ( request.source_holder.slot != "inventory" &&
+          request.source_holder.slot != "worn" &&
+          request.source_holder.slot != "wielded" &&
+          request.source_holder.slot != "contained" ) ) {
+        return game_handle_error{
+            "unsupported_holder",
+            "trade commit currently supports Character inventory holders only"
+        };
+    }
 
-std::optional<game_handle_error> stage_platform_trade_items(
+    const std::string source_subtype = request.source_holder.character.subtype_name();
+    const std::string destination_subtype = request.destination_holder.character.subtype_name();
+    const bool source_is_avatar = source_subtype == "avatar";
+    const bool source_is_npc = source_subtype == "npc";
+    const bool destination_is_avatar = destination_subtype == "avatar";
+    const bool destination_is_npc = destination_subtype == "npc";
+    if( ( !source_is_avatar && !source_is_npc ) ||
+        ( !destination_is_avatar && !destination_is_npc ) ||
+        source_is_avatar == destination_is_avatar ) {
+        return game_handle_error{
+            "unsupported_participants",
+            "trade commit requires an explicit avatar and NPC participant pair"
+        };
+    }
+
+    item_holder_descriptor destination_descriptor;
+    destination_descriptor.kind = item_holder_kind::character;
+    destination_descriptor.character = request.destination_holder.character;
+    destination_descriptor.slot = request.destination_holder.slot;
+
+    const native_handle_result<item> resolved = request.item_handle.resolve_item(
+            current_runtime, current_world_generation );
+    if( !resolved ) {
+        return resolved.error;
+    }
+    if( resolved.value == nullptr || resolved.value->is_null() ||
+        !resolved.value->uid().is_valid() ||
+        request.item_handle.identity_generation() == 0 ) {
+        return game_handle_error{
+            "invalid_identity", "trade commit requires a live generation-safe Item"
+        };
+    }
+
+    resolved_item_holder source;
+    if( const std::optional<game_handle_error> error = resolve_trade_source_holder(
+            request.source_holder, current_runtime, current_world_generation,
+            resolved.value, source ) ) {
+        return error;
+    }
+    resolved_item_holder destination;
+    if( const std::optional<game_handle_error> error = resolve_item_holder(
+            destination_descriptor, current_runtime, current_world_generation,
+            nullptr, destination ) ) {
+        return error;
+    }
+    if( source.character == nullptr || destination.character == nullptr ||
+        source.character == destination.character ) {
+        return game_handle_error{
+            "overlapping_holder", "trade source and destination Characters must differ"
+        };
+    }
+    const auto matches_subtype = []( const Character & ch, bool want_avatar, bool want_npc ) {
+        return ( !want_avatar || ch.capabilities().requires_prompts ) &&
+               ( !want_npc || ch.as_npc() != nullptr );
+    };
+    if( !matches_subtype( *source.character, source_is_avatar, source_is_npc ) ||
+        !matches_subtype( *destination.character, destination_is_avatar, destination_is_npc ) ) {
+        return game_handle_error{
+            "wrong_subtype", "trade holders must resolve to their exact avatar/NPC subtype"
+        };
+    }
+    if( !target_pointers.insert( resolved.value ).second ||
+        !target_uids.insert( resolved.value->uid().get_value() ).second ) {
+        return game_handle_error{
+            "duplicate_item", "trade commit cannot transfer the same Item twice"
+        };
+    }
+
+    const int available = resolved.value->count_by_charges() ? resolved.value->charges : 1;
+    if( request.quantity <= 0 || request.quantity > available ||
+        request.quantity > std::numeric_limits<int>::max() ||
+        ( !resolved.value->count_by_charges() && request.quantity != 1 ) ) {
+        return game_handle_error{
+            "invalid_quantity", "trade commit quantity is outside the exact Item bounds"
+        };
+    }
+    if( request.quantity < available && resolved.value->is_container() &&
+        !ccb::domains::items::container_type_pockets_empty( *( resolved.value ) ) ) {
+        return game_handle_error{
+            "unsupported_item",
+            "partial trade charges for containers with contents are unsupported"
+        };
+    }
+
+    entry.source = source.character;
+    entry.destination = destination.character;
+    entry.source_item = resolved.value;
+    entry.source_slot = request.source_holder.slot;
+    entry.source_descriptor = request.source_holder;
+    entry.source_item_handle = request.item_handle;
+    entry.runtime = current_runtime;
+    entry.world_generation = current_world_generation;
+    entry.source_pocket = source.pocket;
+    entry.quantity = static_cast<int>( request.quantity );
+    entry.available = available;
+    entry.full_item = request.quantity == available;
+    entry.source_uid = resolved.value->uid().get_value();
+    if( request.transfer_ownership ) {
+        if( !entry.full_item ) {
+            return game_handle_error{
+                "unsupported_item", "Ownership transfer requires a whole Item"
+            };
+        }
+        capture_trade_owners( *resolved.value, entry.original_owners );
+    }
+    return std::nullopt;
+}
+
+std::optional<game_handle_error> prepare_trade_entries(
+    const std::vector<platform_trade_item_request> &requests,
+    const game_handle_runtime &current_runtime,
+    const std::size_t current_world_generation,
+    std::vector<prepared_trade_item> &prepared )
+{
+    std::set<item *> target_pointers;
+    std::set<std::int64_t> target_uids;
+    for( const platform_trade_item_request &request : requests ) {
+        prepared_trade_item entry;
+        if( const std::optional<game_handle_error> error = prepare_single_trade_entry(
+                request, current_runtime, current_world_generation,
+                target_pointers, target_uids, entry ) ) {
+            return error;
+        }
+        prepared.push_back( std::move( entry ) );
+    }
+    for( const prepared_trade_item &entry : prepared ) {
+        for( item *parent : entry.source->parents( *entry.source_item ) ) {
+            if( target_pointers.count( parent ) != 0 ) {
+                return game_handle_error{
+                    "overlapping_holder",
+                    "A trade cannot transfer both a container and its contents"
+                };
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+std::optional<game_handle_error> preflight_trade_reservations(
     const std::vector<platform_trade_item_request> &requests,
     const game_handle_runtime &current_runtime,
     const std::size_t current_world_generation,
     const std::uint64_t expected_holder_mutation_generation,
-    std::vector<platform_trade_item_result> &result,
-    platform_item_transaction &transaction )
+    std::vector<prepared_trade_item> &prepared )
 {
-    constexpr std::size_t maximum_trade_inputs = 256;
-    transaction = {};
-    result.clear();
-    if( requests.empty() || requests.size() > maximum_trade_inputs ) {
-        return game_handle_error{
-            "invalid_transaction", "trade commit requires 1..256 exact Item lines"
-        };
-    }
-    if( item_holder_mutation_generation() != expected_holder_mutation_generation ) {
-        return game_handle_error{
-            "stale_holder", "An Item holder mutation invalidated the trade transaction"
-        };
-    }
-
-    std::vector<prepared_trade_item> prepared;
-    prepared.reserve( requests.size() );
-    result.reserve( requests.size() );
-    std::set<item *> target_pointers;
-    std::set<std::int64_t> target_uids;
-
-    for( const platform_trade_item_request &request : requests ) {
-        if( request.destination_holder.slot != "inventory" ||
-            ( request.source_holder.slot != "inventory" &&
-              request.source_holder.slot != "worn" &&
-              request.source_holder.slot != "wielded" &&
-              request.source_holder.slot != "contained" ) ) {
-            return game_handle_error{
-                "unsupported_holder",
-                "trade commit currently supports Character inventory holders only"
-            };
-        }
-
-        const std::string source_subtype =
-            request.source_holder.character.subtype_name();
-        const std::string destination_subtype =
-            request.destination_holder.character.subtype_name();
-        const bool source_is_avatar = source_subtype == "avatar";
-        const bool source_is_npc = source_subtype == "npc";
-        const bool destination_is_avatar = destination_subtype == "avatar";
-        const bool destination_is_npc = destination_subtype == "npc";
-        if( ( !source_is_avatar && !source_is_npc ) ||
-            ( !destination_is_avatar && !destination_is_npc ) ||
-            source_is_avatar == destination_is_avatar ) {
-            return game_handle_error{
-                "unsupported_participants",
-                "trade commit requires an explicit avatar and NPC participant pair"
-            };
-        }
-
-        item_holder_descriptor destination_descriptor;
-        destination_descriptor.kind = item_holder_kind::character;
-        destination_descriptor.character = request.destination_holder.character;
-        destination_descriptor.slot = request.destination_holder.slot;
-
-        const native_handle_result<item> resolved = request.item_handle.resolve_item(
-                current_runtime, current_world_generation );
-        if( !resolved ) {
-            return resolved.error;
-        }
-        if( resolved.value == nullptr || resolved.value->is_null() ||
-            !resolved.value->uid().is_valid() ||
-            request.item_handle.identity_generation() == 0 ) {
-            return game_handle_error{
-                "invalid_identity", "trade commit requires a live generation-safe Item"
-            };
-        }
-
-        resolved_item_holder source;
-        if( const std::optional<game_handle_error> error = resolve_trade_source_holder(
-                request.source_holder, current_runtime, current_world_generation,
-                resolved.value, source ) ) {
-            return error;
-        }
-        resolved_item_holder destination;
-        if( const std::optional<game_handle_error> error = resolve_item_holder(
-                destination_descriptor, current_runtime, current_world_generation,
-                nullptr, destination ) ) {
-            return error;
-        }
-        if( source.character == nullptr || destination.character == nullptr ||
-            source.character == destination.character ) {
-            return game_handle_error{
-                "overlapping_holder", "trade source and destination Characters must differ"
-            };
-        }
-        const auto matches_subtype = []( const Character & ch, bool want_avatar, bool want_npc ) {
-            return ( !want_avatar || ch.capabilities().requires_prompts ) &&
-                   ( !want_npc || ch.as_npc() != nullptr );
-        };
-        if( !matches_subtype( *source.character, source_is_avatar, source_is_npc ) ||
-            !matches_subtype( *destination.character, destination_is_avatar, destination_is_npc ) ) {
-            return game_handle_error{
-                "wrong_subtype", "trade holders must resolve to their exact avatar/NPC subtype"
-            };
-        }
-        if( !target_pointers.insert( resolved.value ).second ||
-            !target_uids.insert( resolved.value->uid().get_value() ).second ) {
-            return game_handle_error{
-                "duplicate_item", "trade commit cannot transfer the same Item twice"
-            };
-        }
-
-        const int available = resolved.value->count_by_charges() ?
-                              resolved.value->charges : 1;
-        if( request.quantity <= 0 || request.quantity > available ||
-            request.quantity > std::numeric_limits<int>::max() ||
-            ( !resolved.value->count_by_charges() && request.quantity != 1 ) ) {
-            return game_handle_error{
-                "invalid_quantity", "trade commit quantity is outside the exact Item bounds"
-            };
-        }
-        if( request.quantity < available && resolved.value->is_container() &&
-            !ccb::domains::items::container_type_pockets_empty( *(resolved.value) ) ) {
-            return game_handle_error{
-                "unsupported_item",
-                "partial trade charges for containers with contents are unsupported"
-            };
-        }
-
-        prepared_trade_item entry;
-        entry.source = source.character;
-        entry.destination = destination.character;
-        entry.source_item = resolved.value;
-        entry.source_slot = request.source_holder.slot;
-        entry.source_descriptor = request.source_holder;
-        entry.source_item_handle = request.item_handle;
-        entry.runtime = current_runtime;
-        entry.world_generation = current_world_generation;
-        entry.source_pocket = source.pocket;
-        entry.quantity = static_cast<int>( request.quantity );
-        entry.available = available;
-        entry.full_item = request.quantity == available;
-        entry.source_uid = resolved.value->uid().get_value();
-        if( request.transfer_ownership ) {
-            if( !entry.full_item ) {
-                return game_handle_error{ "unsupported_item", "Ownership transfer requires a whole Item" };
-            }
-            capture_trade_owners( *resolved.value, entry.original_owners );
-        }
-        prepared.push_back( std::move( entry ) );
-    }
-
-    for( const prepared_trade_item &entry : prepared ) {
-        for( item *parent : entry.source->parents( *entry.source_item ) ) {
-            if( target_pointers.count( parent ) != 0 ) {
-                return game_handle_error{ "overlapping_holder",
-                                          "A trade cannot transfer both a container and its contents" };
-            }
-        }
-    }
-
     std::vector<trade_item_insertion> reservations;
     reservations.reserve( prepared.size() );
     for( prepared_trade_item &entry : prepared ) {
@@ -515,89 +518,110 @@ std::optional<game_handle_error> stage_platform_trade_items(
             };
         }
     }
+    return std::nullopt;
+}
 
-    // Install the rollback callback before the first source mutation.  The
-    // vectors have already been sized and all callback storage is allocated
-    // before extraction can make the transaction observable.
-    const std::shared_ptr<std::vector<prepared_trade_item>> prepared_state =
-        std::make_shared<std::vector<prepared_trade_item>>( std::move( prepared ) );
-    transaction.rollback = [prepared_state]() mutable {
-        const bool restored = restore_prepared_trade_items( *prepared_state );
-        bump_item_query_mutation_epoch();
-        return restored;
+game_handle_error rollback_trade_failure(
+    std::vector<platform_trade_item_result> &result,
+    platform_item_transaction &transaction,
+    const std::string_view code, const std::string_view message )
+{
+    const bool restored = transaction.rollback_now();
+    result.clear();
+    return game_handle_error{
+        restored ? std::string( code ) : "rollback_failed",
+        restored ? std::string( message )
+        : "trade Item staging failed and source rollback failed"
     };
-    std::vector<prepared_trade_item> &staged = *prepared_state;
+}
 
-    const auto rollback_failure = [&result, &transaction](
-    const std::string_view code, const std::string_view message ) {
-        const bool restored = transaction.rollback_now();
-        result.clear();
-        return game_handle_error{
-            restored ? std::string( code ) : "rollback_failed",
-            restored ? std::string( message )
-            : "trade Item staging failed and source rollback failed"
-        };
-    };
-
+std::optional<game_handle_error> extract_staged_trade_items(
+    const std::vector<platform_trade_item_request> &requests,
+    const game_handle_runtime &current_runtime,
+    const std::size_t current_world_generation,
+    const std::uint64_t expected_holder_mutation_generation,
+    std::vector<prepared_trade_item> &staged,
+    std::vector<platform_trade_item_result> &result,
+    platform_item_transaction &transaction )
+{
     for( prepared_trade_item &entry : staged ) {
         if( item_holder_mutation_generation() != expected_holder_mutation_generation ) {
-            return rollback_failure(
-                       "stale_holder",
+            return rollback_trade_failure(
+                       result, transaction, "stale_holder",
                        "An Item holder mutation invalidated trade extraction" );
         }
         const platform_trade_item_request &request = requests[&entry - staged.data()];
-        const auto live = request.item_handle.resolve_item( current_runtime, current_world_generation );
+        const auto live = request.item_handle.resolve_item(
+                              current_runtime, current_world_generation );
         if( !live || live.value != entry.source_item ||
             ( live.value->count_by_charges() ? live.value->charges : 1 ) != entry.available ) {
-            return rollback_failure( "source_changed", "The exact trade source changed before extraction" );
+            return rollback_trade_failure(
+                       result, transaction, "source_changed",
+                       "The exact trade source changed before extraction" );
         }
         resolved_item_holder current_source;
         if( resolve_trade_source_holder( request.source_holder, current_runtime,
                                          current_world_generation, live.value, current_source ) ||
-            current_source.character != entry.source || current_source.pocket != entry.source_pocket ) {
-            return rollback_failure( "source_changed",
-                                     "The exact trade source holder changed before extraction" );
+            current_source.character != entry.source ||
+            current_source.pocket != entry.source_pocket ) {
+            return rollback_trade_failure(
+                       result, transaction, "source_changed",
+                       "The exact trade source holder changed before extraction" );
         }
         if( entry.full_item ) {
             if( entry.source_pocket != nullptr ) {
                 std::list<item> escrow;
-                entry.source_position = entry.source_pocket->extract_item_to( *entry.source_item, escrow );
+                entry.source_position = entry.source_pocket->extract_item_to(
+                                            *entry.source_item, escrow );
                 if( !entry.source_position ) {
-                    return rollback_failure( "source_changed", "The exact trade pocket could not release its Item" );
+                    return rollback_trade_failure(
+                               result, transaction, "source_changed",
+                               "The exact trade pocket could not release its Item" );
                 }
                 entry.escrow = std::move( escrow.front() );
             } else {
                 entry.escrow = entry.source->i_rem( entry.source_item );
             }
             if( entry.escrow.is_null() ) {
-                return rollback_failure(
-                           "source_changed", "The exact trade Item could not be extracted" );
+                return rollback_trade_failure(
+                           result, transaction, "source_changed",
+                           "The exact trade Item could not be extracted" );
             }
         } else {
             entry.escrow = entry.source_item->split( entry.quantity );
             if( entry.escrow.is_null() ) {
-                return rollback_failure(
-                           "source_changed", "The exact trade charge split failed" );
+                return rollback_trade_failure(
+                           result, transaction, "source_changed",
+                           "The exact trade charge split failed" );
             }
         }
         entry.extracted = true;
         if( entry.escrow.uid().get_value() <= 0 ||
-            ( entry.full_item &&
-              entry.escrow.uid().get_value() != entry.source_uid ) ) {
-            return rollback_failure(
-                       "source_changed", "The extracted trade Item lost its stable identity" );
+            ( entry.full_item && entry.escrow.uid().get_value() != entry.source_uid ) ) {
+            return rollback_trade_failure(
+                       result, transaction, "source_changed",
+                       "The extracted trade Item lost its stable identity" );
         }
         if( !entry.full_item &&
             entry.source_item->charges != entry.available - entry.quantity ) {
-            return rollback_failure(
-                       "source_changed", "The exact trade charge split changed its source" );
+            return rollback_trade_failure(
+                       result, transaction, "source_changed",
+                       "The exact trade charge split changed its source" );
         }
     }
+    return std::nullopt;
+}
 
+std::optional<game_handle_error> insert_staged_trade_items(
+    const std::uint64_t expected_holder_mutation_generation,
+    std::vector<prepared_trade_item> &staged,
+    std::vector<platform_trade_item_result> &result,
+    platform_item_transaction &transaction )
+{
     for( prepared_trade_item &entry : staged ) {
         if( item_holder_mutation_generation() != expected_holder_mutation_generation ) {
-            return rollback_failure(
-                       "stale_holder",
+            return rollback_trade_failure(
+                       result, transaction, "stale_holder",
                        "An Item holder mutation invalidated trade insertion" );
         }
         resolved_item_holder destination;
@@ -611,12 +635,13 @@ std::optional<game_handle_error> stage_platform_trade_items(
         trade_item_insertion inserted;
         if( const std::optional<game_handle_error> error = insert_owned_trade_item(
                 destination, entry.escrow, inserted ) ) {
-            return rollback_failure( error->code, error->message );
+            return rollback_trade_failure( result, transaction, error->code, error->message );
         }
         if( inserted.value == nullptr ||
             inserted.value->uid().get_value() != destination_uid ) {
-            return rollback_failure(
-                       "destination_rejected", "The trade destination changed Item identity" );
+            return rollback_trade_failure(
+                       result, transaction, "destination_rejected",
+                       "The trade destination changed Item identity" );
         }
         entry.destination_item = inserted.value;
     }
@@ -624,14 +649,75 @@ std::optional<game_handle_error> stage_platform_trade_items(
     for( const prepared_trade_item &entry : staged ) {
         if( entry.destination_item == nullptr ||
             entry.destination_item->uid().get_value() <= 0 ) {
-            return rollback_failure(
-                       "destination_rejected", "The trade destination lost the inserted Item" );
+            return rollback_trade_failure(
+                       result, transaction, "destination_rejected",
+                       "The trade destination lost the inserted Item" );
         }
         result.push_back( {
             entry.source_uid,
             entry.destination_item->uid().get_value(),
             entry.quantity
         } );
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+std::optional<game_handle_error> stage_platform_trade_items(
+    const std::vector<platform_trade_item_request> &requests,
+    const game_handle_runtime &current_runtime,
+    const std::size_t current_world_generation,
+    const std::uint64_t expected_holder_mutation_generation,
+    std::vector<platform_trade_item_result> &result,
+    platform_item_transaction &transaction )
+{
+    constexpr std::size_t maximum_trade_inputs = 256;
+    transaction = {};
+    result.clear();
+    if( requests.empty() || requests.size() > maximum_trade_inputs ) {
+        return game_handle_error{
+            "invalid_transaction", "trade commit requires 1..256 exact Item lines"
+        };
+    }
+    if( item_holder_mutation_generation() != expected_holder_mutation_generation ) {
+        return game_handle_error{
+            "stale_holder", "An Item holder mutation invalidated the trade transaction"
+        };
+    }
+
+    std::vector<prepared_trade_item> prepared;
+    prepared.reserve( requests.size() );
+    result.reserve( requests.size() );
+    if( const std::optional<game_handle_error> error = prepare_trade_entries(
+            requests, current_runtime, current_world_generation, prepared ) ) {
+        return error;
+    }
+    if( const std::optional<game_handle_error> error = preflight_trade_reservations(
+            requests, current_runtime, current_world_generation,
+            expected_holder_mutation_generation, prepared ) ) {
+        return error;
+    }
+
+    // Install the rollback callback before the first source mutation.  The
+    // vectors have already been sized and all callback storage is allocated
+    // before extraction can make the transaction observable.
+    const std::shared_ptr<std::vector<prepared_trade_item>> prepared_state =
+        std::make_shared<std::vector<prepared_trade_item>>( std::move( prepared ) );
+    transaction.rollback = [prepared_state]() mutable {
+        const bool restored = restore_prepared_trade_items( *prepared_state );
+        bump_item_query_mutation_epoch();
+        return restored;
+    };
+    std::vector<prepared_trade_item> &staged = *prepared_state;
+    if( const std::optional<game_handle_error> error = extract_staged_trade_items(
+            requests, current_runtime, current_world_generation,
+            expected_holder_mutation_generation, staged, result, transaction ) ) {
+        return error;
+    }
+    if( const std::optional<game_handle_error> error = insert_staged_trade_items(
+            expected_holder_mutation_generation, staged, result, transaction ) ) {
+        return error;
     }
     bump_item_query_mutation_epoch();
     return std::nullopt;

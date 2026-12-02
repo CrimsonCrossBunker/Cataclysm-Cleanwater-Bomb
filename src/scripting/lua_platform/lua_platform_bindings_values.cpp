@@ -183,145 +183,335 @@ struct id_kind_definition {
     id_validator validate;
 };
 
+constexpr std::array<id_kind_definition, 132> k_id_kind_definitions = {{
+        { "achievement", &valid_id<achievement> },
+        { "activity", &valid_id<activity_type> },
+        { "addiction", &valid_id<add_type> },
+        { "ammo_effect", &valid_id<ammo_effect> },
+        { "ammunition", &valid_id<ammunition_type> },
+        { "anatomy", &valid_id<anatomy> },
+        { "ascii_art", &valid_id<ascii_art> },
+        { "attack_vector", &valid_id<attack_vector> },
+        { "bash_damage_profile", &valid_id<bash_damage_profile> },
+        { "bionic", &valid_id<bionic_data> },
+        { "body_part", &valid_id<body_part_type> },
+        { "bodygraph", &valid_id<bodygraph> },
+        { "character_modifier", &valid_id<character_modifier> },
+        { "climbing_aid", &valid_id<climbing_aid> },
+        { "clothing_mod", &valid_id<clothing_mod> },
+        { "connect_group", &valid_id<connect_group> },
+        { "construction", &valid_id<construction> },
+        { "construction_category", &valid_id<construction_category> },
+        { "construction_group", &valid_id<construction_group> },
+        { "crafting_category", &valid_id<crafting_category> },
+        { "damage_info_order", &valid_id<damage_info_order> },
+        { "damage_type", &valid_id<damage_type> },
+        { "dimension", &valid_id<dimension_world> },
+        { "dimension_region_layout", &valid_id<dimension_region_layout> },
+        { "disease", &valid_id<disease_type> },
+        { "effect", &valid_id<effect_type> },
+        { "effect_on_condition", &invalid_eoc_id },
+        { "emit", &valid_id<emit> },
+        { "enchantment", &valid_id<enchantment> },
+        { "end_screen", &valid_id<end_screen> },
+        { "event_statistic", &valid_id<event_statistic> },
+        { "event_transformation", &valid_id<event_transformation> },
+        { "faction", &valid_id<faction> },
+        { "faction_mission", &valid_id<faction_mission> },
+        { "fault", &valid_id<fault> },
+        { "fault_fix", &valid_id<fault_fix> },
+        { "fault_group", &valid_id<fault_group> },
+        { "field", &valid_id<field_type> },
+        { "forest_biome_component", &valid_id<forest_biome_component> },
+        { "forest_biome_mapgen", &valid_id<forest_biome_mapgen> },
+        { "furniture", &valid_id<furn_t> },
+        { "harvest", &valid_id<harvest_list> },
+        { "harvest_drop_type", &valid_id<harvest_drop_type> },
+        { "item", &valid_id<itype> },
+        { "item_category", &valid_id<item_category> },
+        { "item_group", &valid_id<Item_spawn_data> },
+        { "json_flag", &valid_id<json_flag> },
+        { "limb_score", &valid_id<limb_score> },
+        { "magic_type", &valid_id<magic_type> },
+        { "map_extra", &valid_id<map_extra> },
+        { "map_extra_collection", &valid_id<map_extra_collection> },
+        { "mapgen_palette", &valid_id<mapgen_palette> },
+        { "martial_art", &valid_id<martialart> },
+        { "martial_art_buff", &valid_id<ma_buff> },
+        { "martial_art_technique", &valid_id<ma_technique> },
+        { "material", &valid_id<material_type> },
+        { "mission", &valid_id<mission_type> },
+        { "mod", &valid_id<MOD_INFORMATION> },
+        { "monster", &valid_id<mtype> },
+        { "monster_faction", &valid_id<monfaction> },
+        { "monster_flag", &valid_id<mon_flag> },
+        { "monster_group", &valid_id<MonsterGroup> },
+        { "mood_face", &valid_id<mood_face> },
+        { "morale", &valid_id<morale_type_data> },
+        { "move_mode", &valid_id<move_mode> },
+        { "mutation", &valid_id<mutation_branch> },
+        { "mutation_category", &valid_id<mutation_category_trait> },
+        { "nested_mapgen", &valid_id<nested_mapgen> },
+        { "npc_class", &valid_id<npc_class> },
+        { "npc_template", &valid_id<npc_template> },
+        { "option_slider", &valid_id<option_slider> },
+        { "overmap_connection", &valid_id<overmap_connection> },
+        { "overmap_location", &valid_id<overmap_location> },
+        { "overmap_special", &valid_id<overmap_special> },
+        { "overmap_terrain", &valid_id<oter_t> },
+        { "overmap_terrain_type", &valid_id<oter_type_t> },
+        { "overmap_vision", &valid_id<oter_vision> },
+        { "postprocess_generator", &valid_id<pp_generator> },
+        { "profession", &valid_id<profession> },
+        { "profession_group", &valid_id<profession_group> },
+        { "proficiency", &valid_id<proficiency> },
+        { "proficiency_category", &valid_id<proficiency_category> },
+        { "quality", &valid_id<quality> },
+        { "recipe", &valid_id<recipe> },
+        { "region_settings", &valid_id<region_settings> },
+        { "region_settings_city", &valid_id<region_settings_city> },
+        { "region_settings_forest", &valid_id<region_settings_forest> },
+        { "region_settings_forest_mapgen", &valid_id<region_settings_forest_mapgen> },
+        { "region_settings_forest_trail", &valid_id<region_settings_forest_trail> },
+        { "region_settings_highway", &valid_id<region_settings_highway> },
+        { "region_settings_lake", &valid_id<region_settings_lake> },
+        { "region_settings_map_extras", &valid_id<region_settings_map_extras> },
+        { "region_settings_ocean", &valid_id<region_settings_ocean> },
+        { "region_settings_ravine", &valid_id<region_settings_ravine> },
+        { "region_settings_river", &valid_id<region_settings_river> },
+        { "region_settings_terrain_furniture", &valid_id<region_settings_terrain_furniture> },
+        { "region_terrain_furniture", &valid_id<region_terrain_furniture> },
+        { "relic_procgen", &valid_id<relic_procgen_data> },
+        { "requirement", &valid_id<requirement_data> },
+        { "scent", &valid_id<scent_type> },
+        { "score", &valid_id<score> },
+        { "shopkeeper_blacklist", &valid_id<shopkeeper_blacklist> },
+        { "shopkeeper_consumption_rates", &valid_id<shopkeeper_cons_rates> },
+        { "shopkeeper_whitelist", &valid_id<shopkeeper_whitelist> },
+        { "skill", &valid_id<Skill> },
+        { "skill_display_type", &valid_id<SkillDisplayType> },
+        { "snippet", &valid_id<translation> },
+        { "species", &valid_id<species_type> },
+        { "speed_description", &valid_id<speed_description> },
+        { "spell", &valid_id<spell_type> },
+        { "start_location", &valid_id<start_location> },
+        { "sub_body_part", &valid_id<sub_body_part_type> },
+        { "terrain", &valid_id<ter_t> },
+        { "terrain_furniture_transform", &valid_id<ter_furn_transform> },
+        // CCB intentionally aliases character trait flags to json_flag.
+        { "trait_flag", &valid_id<json_flag> },
+        { "trait_group", &valid_id<Trait_group> },
+        { "trap", &valid_id<trap> },
+        { "update_mapgen", &valid_id<update_mapgen> },
+        { "vehicle_group", &valid_id<VehicleGroup> },
+        { "vehicle_palette", &valid_id<VehiclePalette> },
+        { "vehicle_part", &valid_id<vpart_info> },
+        { "vehicle_part_location", &valid_id<vpart_location> },
+        { "vehicle_prototype", &valid_id<vehicle_prototype> },
+        { "vitamin", &valid_id<vitamin> },
+        { "weakpoint_set", &valid_id<weakpoints> },
+        { "weapon_category", &valid_id<weapon_category> },
+        { "weather_generator", &valid_id<weather_generator> },
+        { "weather_type", &valid_id<weather_type> },
+        { "widget", &valid_id<widget> },
+        { "wound", &valid_id<wound_type> },
+        { "wound_fix", &valid_id<wound_fix> },
+        { "zone", &valid_id<zone_type> }
+    }
+};
+
 const std::array<id_kind_definition, 132> &id_kind_definitions()
 {
-    static const std::array<id_kind_definition, 132> definitions = {{
-            { "achievement", &valid_id<achievement> },
-            { "activity", &valid_id<activity_type> },
-            { "addiction", &valid_id<add_type> },
-            { "ammo_effect", &valid_id<ammo_effect> },
-            { "ammunition", &valid_id<ammunition_type> },
-            { "anatomy", &valid_id<anatomy> },
-            { "ascii_art", &valid_id<ascii_art> },
-            { "attack_vector", &valid_id<attack_vector> },
-            { "bash_damage_profile", &valid_id<bash_damage_profile> },
-            { "bionic", &valid_id<bionic_data> },
-            { "body_part", &valid_id<body_part_type> },
-            { "bodygraph", &valid_id<bodygraph> },
-            { "character_modifier", &valid_id<character_modifier> },
-            { "climbing_aid", &valid_id<climbing_aid> },
-            { "clothing_mod", &valid_id<clothing_mod> },
-            { "connect_group", &valid_id<connect_group> },
-            { "construction", &valid_id<construction> },
-            { "construction_category", &valid_id<construction_category> },
-            { "construction_group", &valid_id<construction_group> },
-            { "crafting_category", &valid_id<crafting_category> },
-            { "damage_info_order", &valid_id<damage_info_order> },
-            { "damage_type", &valid_id<damage_type> },
-            { "dimension", &valid_id<dimension_world> },
-            { "dimension_region_layout", &valid_id<dimension_region_layout> },
-            { "disease", &valid_id<disease_type> },
-            { "effect", &valid_id<effect_type> },
-            { "effect_on_condition", &invalid_eoc_id },
-            { "emit", &valid_id<emit> },
-            { "enchantment", &valid_id<enchantment> },
-            { "end_screen", &valid_id<end_screen> },
-            { "event_statistic", &valid_id<event_statistic> },
-            { "event_transformation", &valid_id<event_transformation> },
-            { "faction", &valid_id<faction> },
-            { "faction_mission", &valid_id<faction_mission> },
-            { "fault", &valid_id<fault> },
-            { "fault_fix", &valid_id<fault_fix> },
-            { "fault_group", &valid_id<fault_group> },
-            { "field", &valid_id<field_type> },
-            { "forest_biome_component", &valid_id<forest_biome_component> },
-            { "forest_biome_mapgen", &valid_id<forest_biome_mapgen> },
-            { "furniture", &valid_id<furn_t> },
-            { "harvest", &valid_id<harvest_list> },
-            { "harvest_drop_type", &valid_id<harvest_drop_type> },
-            { "item", &valid_id<itype> },
-            { "item_category", &valid_id<item_category> },
-            { "item_group", &valid_id<Item_spawn_data> },
-            { "json_flag", &valid_id<json_flag> },
-            { "limb_score", &valid_id<limb_score> },
-            { "magic_type", &valid_id<magic_type> },
-            { "map_extra", &valid_id<map_extra> },
-            { "map_extra_collection", &valid_id<map_extra_collection> },
-            { "mapgen_palette", &valid_id<mapgen_palette> },
-            { "martial_art", &valid_id<martialart> },
-            { "martial_art_buff", &valid_id<ma_buff> },
-            { "martial_art_technique", &valid_id<ma_technique> },
-            { "material", &valid_id<material_type> },
-            { "mission", &valid_id<mission_type> },
-            { "mod", &valid_id<MOD_INFORMATION> },
-            { "monster", &valid_id<mtype> },
-            { "monster_faction", &valid_id<monfaction> },
-            { "monster_flag", &valid_id<mon_flag> },
-            { "monster_group", &valid_id<MonsterGroup> },
-            { "mood_face", &valid_id<mood_face> },
-            { "morale", &valid_id<morale_type_data> },
-            { "move_mode", &valid_id<move_mode> },
-            { "mutation", &valid_id<mutation_branch> },
-            { "mutation_category", &valid_id<mutation_category_trait> },
-            { "nested_mapgen", &valid_id<nested_mapgen> },
-            { "npc_class", &valid_id<npc_class> },
-            { "npc_template", &valid_id<npc_template> },
-            { "option_slider", &valid_id<option_slider> },
-            { "overmap_connection", &valid_id<overmap_connection> },
-            { "overmap_location", &valid_id<overmap_location> },
-            { "overmap_special", &valid_id<overmap_special> },
-            { "overmap_terrain", &valid_id<oter_t> },
-            { "overmap_terrain_type", &valid_id<oter_type_t> },
-            { "overmap_vision", &valid_id<oter_vision> },
-            { "postprocess_generator", &valid_id<pp_generator> },
-            { "profession", &valid_id<profession> },
-            { "profession_group", &valid_id<profession_group> },
-            { "proficiency", &valid_id<proficiency> },
-            { "proficiency_category", &valid_id<proficiency_category> },
-            { "quality", &valid_id<quality> },
-            { "recipe", &valid_id<recipe> },
-            { "region_settings", &valid_id<region_settings> },
-            { "region_settings_city", &valid_id<region_settings_city> },
-            { "region_settings_forest", &valid_id<region_settings_forest> },
-            { "region_settings_forest_mapgen", &valid_id<region_settings_forest_mapgen> },
-            { "region_settings_forest_trail", &valid_id<region_settings_forest_trail> },
-            { "region_settings_highway", &valid_id<region_settings_highway> },
-            { "region_settings_lake", &valid_id<region_settings_lake> },
-            { "region_settings_map_extras", &valid_id<region_settings_map_extras> },
-            { "region_settings_ocean", &valid_id<region_settings_ocean> },
-            { "region_settings_ravine", &valid_id<region_settings_ravine> },
-            { "region_settings_river", &valid_id<region_settings_river> },
-            { "region_settings_terrain_furniture", &valid_id<region_settings_terrain_furniture> },
-            { "region_terrain_furniture", &valid_id<region_terrain_furniture> },
-            { "relic_procgen", &valid_id<relic_procgen_data> },
-            { "requirement", &valid_id<requirement_data> },
-            { "scent", &valid_id<scent_type> },
-            { "score", &valid_id<score> },
-            { "shopkeeper_blacklist", &valid_id<shopkeeper_blacklist> },
-            { "shopkeeper_consumption_rates", &valid_id<shopkeeper_cons_rates> },
-            { "shopkeeper_whitelist", &valid_id<shopkeeper_whitelist> },
-            { "skill", &valid_id<Skill> },
-            { "skill_display_type", &valid_id<SkillDisplayType> },
-            { "snippet", &valid_id<translation> },
-            { "species", &valid_id<species_type> },
-            { "speed_description", &valid_id<speed_description> },
-            { "spell", &valid_id<spell_type> },
-            { "start_location", &valid_id<start_location> },
-            { "sub_body_part", &valid_id<sub_body_part_type> },
-            { "terrain", &valid_id<ter_t> },
-            { "terrain_furniture_transform", &valid_id<ter_furn_transform> },
-            // CCB intentionally aliases character trait flags to json_flag.
-            { "trait_flag", &valid_id<json_flag> },
-            { "trait_group", &valid_id<Trait_group> },
-            { "trap", &valid_id<trap> },
-            { "update_mapgen", &valid_id<update_mapgen> },
-            { "vehicle_group", &valid_id<VehicleGroup> },
-            { "vehicle_palette", &valid_id<VehiclePalette> },
-            { "vehicle_part", &valid_id<vpart_info> },
-            { "vehicle_part_location", &valid_id<vpart_location> },
-            { "vehicle_prototype", &valid_id<vehicle_prototype> },
-            { "vitamin", &valid_id<vitamin> },
-            { "weakpoint_set", &valid_id<weakpoints> },
-            { "weapon_category", &valid_id<weapon_category> },
-            { "weather_generator", &valid_id<weather_generator> },
-            { "weather_type", &valid_id<weather_type> },
-            { "widget", &valid_id<widget> },
-            { "wound", &valid_id<wound_type> },
-            { "wound_fix", &valid_id<wound_fix> },
-            { "zone", &valid_id<zone_type> }
+    return k_id_kind_definitions;
+}
+
+std::string null_value_to_string( const script_null_value & )
+{
+    return std::string{};
+}
+
+bool null_value_equal_to( const script_null_value &, const script_null_value & )
+{
+    return true;
+}
+
+bool game_id_equal_to( const script_game_id &lhs, const script_game_id &rhs )
+{
+    return lhs == rhs;
+}
+
+bool unit_value_equal_to( const script_unit_value &lhs, const script_unit_value &rhs )
+{
+    return lhs == rhs;
+}
+
+bool unit_value_less_than( const script_unit_value &lhs, const script_unit_value &rhs )
+{
+    return lhs.compare( rhs ) < 0;
+}
+
+bool unit_value_less_than_or_equal( const script_unit_value &lhs, const script_unit_value &rhs )
+{
+    return lhs.compare( rhs ) <= 0;
+}
+
+bool time_duration_equal_to( const script_time_duration &lhs, const script_time_duration &rhs )
+{
+    return lhs == rhs;
+}
+
+bool time_duration_less_than( const script_time_duration &lhs, const script_time_duration &rhs )
+{
+    return lhs.compare( rhs ) < 0;
+}
+
+bool time_duration_less_than_or_equal( const script_time_duration &lhs,
+                                       const script_time_duration &rhs )
+{
+    return lhs.compare( rhs ) <= 0;
+}
+
+bool time_point_equal_to( const script_time_point &lhs, const script_time_point &rhs )
+{
+    return lhs == rhs;
+}
+
+bool time_point_less_than( const script_time_point &lhs, const script_time_point &rhs )
+{
+    return lhs.compare( rhs ) < 0;
+}
+
+bool time_point_less_than_or_equal( const script_time_point &lhs, const script_time_point &rhs )
+{
+    return lhs.compare( rhs ) <= 0;
+}
+
+script_time_duration time_point_difference( const script_time_point &lhs,
+        const script_time_point &rhs )
+{
+    return lhs.difference( rhs );
+}
+
+script_time_point time_point_subtract( const script_time_point &lhs,
+                                       const script_time_duration &rhs )
+{
+    return lhs.subtract( rhs );
+}
+
+void register_types_service_table(
+    sol::state &lua, sol::table &services, const std::function<void()> &require_values )
+{
+    sol::table types = lua.create_table();
+    types["null"] = script_null_value{};
+    types.set_function(
+        "id",
+    [require_values]( const std::string & kind, const std::string & value ) {
+        require_values();
+        return script_game_id( kind, value );
+    } );
+    types.set_function( "id_kinds", [require_values]( sol::this_state lua_state ) {
+        require_values();
+        sol::state_view state( lua_state );
+        sol::table result = state.create_table();
+        const std::vector<std::string> &kinds = supported_game_id_kinds();
+        for( std::size_t index = 0; index < kinds.size(); ++index ) {
+            result[index + 1] = kinds[index];
         }
-    };
-    return definitions;
+        return result;
+    } );
+    services["types"] = std::move( types );
+}
+
+void register_units_service_table(
+    sol::state &lua, sol::table &services, const std::function<void()> &require_values )
+{
+    sol::table units = lua.create_table();
+    units.set_function(
+        "new",
+        [require_values]( const std::string_view kind, const sol::object & value,
+    const std::string_view unit ) {
+        require_values();
+        if( value.get_type() != sol::type::number ) {
+            throw std::invalid_argument(
+                "services.units.new value must be a number" );
+        }
+        if( value.is<lua_Integer>() ) {
+            return script_unit_value::from_integer(
+                       kind,
+                       static_cast<std::int64_t>(
+                           value.as<lua_Integer>() ),
+                       unit );
+        }
+        return script_unit_value::from(
+                   kind, value.as<double>(), unit );
+    } );
+    units.set_function( "kinds", [require_values]( sol::this_state lua_state ) {
+        require_values();
+        sol::state_view state( lua_state );
+        sol::table result = state.create_table();
+        const std::vector<std::string> &kinds = supported_script_unit_kinds();
+        for( std::size_t index = 0; index < kinds.size(); ++index ) {
+            result[index + 1] = kinds[index];
+        }
+        return result;
+    } );
+    units.set_function(
+        "units",
+    [require_values]( sol::this_state lua_state, const std::string_view kind ) {
+        require_values();
+        sol::state_view state( lua_state );
+        sol::table result = state.create_table();
+        const std::vector<std::string> names = supported_units_for_kind( kind );
+        for( std::size_t index = 0; index < names.size(); ++index ) {
+            result[index + 1] = names[index];
+        }
+        return result;
+    } );
+    services["units"] = std::move( units );
+}
+
+void register_time_service_table(
+    sol::state &lua, sol::table &services, const std::function<void()> &require_values )
+{
+    sol::table time = lua.create_table();
+    time.set_function(
+        "duration",
+    [require_values]( const std::int64_t value, const std::string_view unit ) {
+        require_values();
+        return script_time_duration::from( value, unit );
+    } );
+    time.set_function(
+        "duration_from_turns",
+    [require_values]( const double turns ) {
+        require_values();
+        // Match native time_duration::from_turns(double) for representable
+        // results, without invoking undefined float-to-int conversion.
+        const std::int64_t whole_turns = checked_turn_count(
+                                             std::trunc( turns ), "duration_from_turns" );
+        return script_time_duration::from( whole_turns, "turn" );
+    } );
+    time.set_function( "point", [require_values]( const std::int64_t turn ) {
+        require_values();
+        return script_time_point::from_turn( turn );
+    } );
+    time.set_function( "now", [require_values]() {
+        require_values();
+        return script_time_point::from_native( calendar::turn );
+    } );
+    time.set_function( "turn_zero", [require_values]() {
+        require_values();
+        return script_time_point::from_native( calendar::turn_zero );
+    } );
+    time.set_function( "infinite_duration", [require_values]() {
+        require_values();
+        return script_time_duration::from_native( calendar::INDEFINITELY_LONG_DURATION );
+    } );
+    time.set_function( "before_time_starts", [require_values]() {
+        require_values();
+        return script_time_point::from_native(
+                   calendar::before_time_starts );
+    } );
+    services["time"] = std::move( time );
 }
 
 const id_kind_definition *find_id_kind( const std::string_view kind )
@@ -409,13 +599,8 @@ void install_value_type_api(
 {
     lua.new_usertype<script_null_value>(
         "NullValue", sol::no_constructor,
-    sol::meta_function::to_string, []( const script_null_value & ) {
-        return std::string{};
-    },
-    sol::meta_function::equal_to,
-    []( const script_null_value &, const script_null_value & ) {
-        return true;
-    } );
+        sol::meta_function::to_string, &null_value_to_string,
+        sol::meta_function::equal_to, &null_value_equal_to );
     lua.new_usertype<script_game_id>(
         "GameId", sol::no_constructor,
         "kind", sol::property( &script_game_id::kind ),
@@ -423,10 +608,7 @@ void install_value_type_api(
         "is_null", &script_game_id::is_null,
         "is_valid", &script_game_id::is_valid,
         sol::meta_function::to_string, &script_game_id::to_string,
-        sol::meta_function::equal_to,
-    []( const script_game_id & lhs, const script_game_id & rhs ) {
-        return lhs == rhs;
-    } );
+        sol::meta_function::equal_to, &game_id_equal_to );
 
     lua.new_usertype<script_unit_value>(
         "UnitValue", sol::no_constructor,
@@ -439,84 +621,14 @@ void install_value_type_api(
         "scale", &script_unit_value::scale,
         "compare", &script_unit_value::compare,
         sol::meta_function::to_string, &script_unit_value::to_string,
-        sol::meta_function::equal_to,
-    []( const script_unit_value & lhs, const script_unit_value & rhs ) {
-        return lhs == rhs;
-    },
-    sol::meta_function::addition, &script_unit_value::add,
-    sol::meta_function::subtraction, &script_unit_value::subtract,
-    sol::meta_function::less_than,
-    []( const script_unit_value & lhs, const script_unit_value & rhs ) {
-        return lhs.compare( rhs ) < 0;
-    },
-    sol::meta_function::less_than_or_equal_to,
-    []( const script_unit_value & lhs, const script_unit_value & rhs ) {
-        return lhs.compare( rhs ) <= 0;
-    } );
+        sol::meta_function::equal_to, &unit_value_equal_to,
+        sol::meta_function::addition, &script_unit_value::add,
+        sol::meta_function::subtraction, &script_unit_value::subtract,
+        sol::meta_function::less_than, &unit_value_less_than,
+        sol::meta_function::less_than_or_equal_to, &unit_value_less_than_or_equal );
 
-    sol::table types = lua.create_table();
-    types["null"] = script_null_value{};
-    types.set_function(
-        "id",
-    [require_values]( const std::string & kind, const std::string & value ) {
-        require_values();
-        return script_game_id( kind, value );
-    } );
-    types.set_function( "id_kinds", [require_values]( sol::this_state lua_state ) {
-        require_values();
-        sol::state_view state( lua_state );
-        sol::table result = state.create_table();
-        const std::vector<std::string> &kinds = supported_game_id_kinds();
-        for( std::size_t index = 0; index < kinds.size(); ++index ) {
-            result[index + 1] = kinds[index];
-        }
-        return result;
-    } );
-    services["types"] = std::move( types );
-
-    sol::table units = lua.create_table();
-    units.set_function(
-        "new",
-        [require_values]( const std::string_view kind, const sol::object & value,
-    const std::string_view unit ) {
-        require_values();
-        if( value.get_type() != sol::type::number ) {
-            throw std::invalid_argument(
-                "services.units.new value must be a number" );
-        }
-        if( value.is<lua_Integer>() ) {
-            return script_unit_value::from_integer(
-                       kind,
-                       static_cast<std::int64_t>(
-                           value.as<lua_Integer>() ),
-                       unit );
-        }
-        return script_unit_value::from(
-                   kind, value.as<double>(), unit );
-    } );
-    units.set_function( "kinds", [require_values]( sol::this_state lua_state ) {
-        require_values();
-        sol::state_view state( lua_state );
-        sol::table result = state.create_table();
-        const std::vector<std::string> &kinds = supported_script_unit_kinds();
-        for( std::size_t index = 0; index < kinds.size(); ++index ) {
-            result[index + 1] = kinds[index];
-        }
-        return result;
-    } );
-    units.set_function(
-        "units",
-    [require_values]( sol::this_state lua_state, const std::string_view kind ) {
-        require_values();
-        sol::state_view state( lua_state );
-        sol::table result = state.create_table();
-        const std::vector<std::string> names = supported_units_for_kind( kind );
-        for( std::size_t index = 0; index < names.size(); ++index ) {
-            result[index + 1] = names[index];
-        }
-        return result;
-    } );
-    services["units"] = std::move( units );
+    register_types_service_table( lua, services, require_values );
+    register_units_service_table( lua, services, require_values );
 
     lua.new_usertype<script_time_duration>(
         "TimeDuration", sol::no_constructor,
@@ -527,23 +639,14 @@ void install_value_type_api(
         "scale", &script_time_duration::scale,
         "divide", &script_time_duration::divide,
         sol::meta_function::to_string, &script_time_duration::to_string,
-        sol::meta_function::equal_to,
-    []( const script_time_duration & lhs, const script_time_duration & rhs ) {
-        return lhs == rhs;
-    },
-    sol::meta_function::less_than,
-    []( const script_time_duration & lhs, const script_time_duration & rhs ) {
-        return lhs.compare( rhs ) < 0;
-    },
-    sol::meta_function::less_than_or_equal_to,
-    []( const script_time_duration & lhs, const script_time_duration & rhs ) {
-        return lhs.compare( rhs ) <= 0;
-    },
-    sol::meta_function::addition, &script_time_duration::add,
-    sol::meta_function::subtraction, &script_time_duration::subtract,
-    sol::meta_function::multiplication, &script_time_duration::scale,
-    sol::meta_function::division, &script_time_duration::divide,
-    sol::meta_function::unary_minus, &script_time_duration::negate );
+        sol::meta_function::equal_to, &time_duration_equal_to,
+        sol::meta_function::less_than, &time_duration_less_than,
+        sol::meta_function::less_than_or_equal_to, &time_duration_less_than_or_equal,
+        sol::meta_function::addition, &script_time_duration::add,
+        sol::meta_function::subtraction, &script_time_duration::subtract,
+        sol::meta_function::multiplication, &script_time_duration::scale,
+        sol::meta_function::division, &script_time_duration::divide,
+        sol::meta_function::unary_minus, &script_time_duration::negate );
 
     lua.new_usertype<script_time_point>(
         "TimePoint", sol::no_constructor,
@@ -562,67 +665,14 @@ void install_value_type_api(
         "display", &script_time_point::display,
         "compare", &script_time_point::compare,
         sol::meta_function::to_string, &script_time_point::to_string,
-        sol::meta_function::equal_to,
-    []( const script_time_point & lhs, const script_time_point & rhs ) {
-        return lhs == rhs;
-    },
-    sol::meta_function::less_than,
-    []( const script_time_point & lhs, const script_time_point & rhs ) {
-        return lhs.compare( rhs ) < 0;
-    },
-    sol::meta_function::less_than_or_equal_to,
-    []( const script_time_point & lhs, const script_time_point & rhs ) {
-        return lhs.compare( rhs ) <= 0;
-    },
-    sol::meta_function::addition, &script_time_point::add,
-    sol::meta_function::subtraction,
-    sol::overload(
-    []( const script_time_point & lhs, const script_time_point & rhs ) {
-        return lhs.difference( rhs );
-    },
-    []( const script_time_point & lhs, const script_time_duration & rhs ) {
-        return lhs.subtract( rhs );
-    } ) );
+        sol::meta_function::equal_to, &time_point_equal_to,
+        sol::meta_function::less_than, &time_point_less_than,
+        sol::meta_function::less_than_or_equal_to, &time_point_less_than_or_equal,
+        sol::meta_function::addition, &script_time_point::add,
+        sol::meta_function::subtraction,
+        sol::overload( &time_point_difference, &time_point_subtract ) );
 
-    sol::table time = lua.create_table();
-    time.set_function(
-        "duration",
-    [require_values]( const std::int64_t value, const std::string_view unit ) {
-        require_values();
-        return script_time_duration::from( value, unit );
-    } );
-    time.set_function(
-        "duration_from_turns",
-    [require_values]( const double turns ) {
-        require_values();
-        // Match native time_duration::from_turns(double) for representable
-        // results, without invoking undefined float-to-int conversion.
-        const std::int64_t whole_turns = checked_turn_count(
-                                             std::trunc( turns ), "duration_from_turns" );
-        return script_time_duration::from( whole_turns, "turn" );
-    } );
-    time.set_function( "point", [require_values]( const std::int64_t turn ) {
-        require_values();
-        return script_time_point::from_turn( turn );
-    } );
-    time.set_function( "now", [require_values]() {
-        require_values();
-        return script_time_point::from_native( calendar::turn );
-    } );
-    time.set_function( "turn_zero", [require_values]() {
-        require_values();
-        return script_time_point::from_native( calendar::turn_zero );
-    } );
-    time.set_function( "infinite_duration", [require_values]() {
-        require_values();
-        return script_time_duration::from_native( calendar::INDEFINITELY_LONG_DURATION );
-    } );
-    time.set_function( "before_time_starts", [require_values]() {
-        require_values();
-        return script_time_point::from_native(
-                   calendar::before_time_starts );
-    } );
-    services["time"] = std::move( time );
+    register_time_service_table( lua, services, require_values );
 
     install_enum_value_api( lua, services, require_values );
     install_coordinate_value_api( lua, services, require_values );

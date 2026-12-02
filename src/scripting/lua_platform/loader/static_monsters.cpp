@@ -478,62 +478,9 @@ void write_static_monster_inheritance( native_flex_writer &json, const sol::tabl
         json.end_object();
     }
 }
-} // namespace
-
-void load_static_monster( const sol::table &options, const std::string &source )
+void write_static_monster_combat_and_behavior( native_flex_writer &json,
+        const sol::table &options )
 {
-    native_flex_writer json;
-    json.start_object();
-    json.member( "type", "MONSTER" );
-    json.member( options.get_or( "abstract", false ) ? "abstract" : "id",
-                 options.get<std::string>( "id" ) );
-    const sol::object name = options.raw_get<sol::object>( "name" );
-    if( name.get_type() != sol::type::nil ) {
-        json.member( "name" );
-        write_item_text_value( json, "name", name, true, true );
-    }
-    write_item_text( json, "description", options.raw_get<sol::object>( "description" ), false );
-    write_item_fields<std::string>( json, options, {
-        { "copy_from", "copy-from" }, { "ascii_picture", "ascii_picture" },
-        { "default_faction", "default_faction" }, { "symbol", "symbol" },
-        { "looks_like", "looks_like" }, { "body_type", "bodytype" }, { "color", "color" },
-        { "volume", "volume" }, { "mass", "weight" }, { "phase", "phase" },
-        { "harvest", "harvest" }, { "dissect", "dissect" }, { "decay", "decay" },
-        { "speed_description", "speed_description" }, { "revert_item", "revert_to_itype" },
-        { "broken_item", "broken_itype" }, { "mech_weapon", "mech_weapon" },
-        { "mech_battery", "mech_battery" }, { "zombify_into", "zombify_into" },
-        { "fungalize_into", "fungalize_into" }, { "burn_into", "burn_into" },
-    } );
-    write_item_fields<int>( json, options, {
-        { "difficulty_adjustment", "diff" }, { "hp", "hp" }, { "speed", "speed" },
-        { "aggression", "aggression" }, { "morale", "morale" },
-        { "tracking_distance", "tracking_distance" }, { "attack_cost", "attack_cost" },
-        { "melee_skill", "melee_skill" }, { "melee_dice", "melee_dice" }, { "melee_sides", "melee_dice_sides" },
-        { "melee_armor_penetration", "melee_dice_ap" }, { "grab_strength", "grab_strength" },
-        { "dodge", "dodge" }, { "bleed_rate", "bleed_rate" },
-        { "vision_day", "vision_day" }, { "vision_night", "vision_night" },
-        { "regenerates", "regenerates" }, { "mech_strength_bonus", "mech_str_bonus" },
-        { "melee_training_cap", "melee_training_cap" }, { "absorb_ml_per_hp", "absorb_ml_per_hp" },
-        { "split_move_cost", "split_move_cost" }, { "absorb_move_cost_min", "absorb_move_cost_min" },
-        { "absorb_move_cost_max", "absorb_move_cost_max" },
-    } );
-    write_item_fields<double>( json, options, {
-        { "mountable_weight_ratio", "mountable_weight_ratio" },
-        { "status_chance_multiplier", "status_chance_multiplier" }, { "luminance", "luminance" },
-        { "absorb_move_cost_per_ml", "absorb_move_cost_per_ml" },
-    } );
-    write_item_fields<bool>( json, options, {
-        { "regenerates_in_dark", "regenerates_in_dark" }, { "regenerates_morale", "regen_morale" },
-        { "aggressive_to_characters", "aggro_character" },
-    } );
-    write_static_monster_traits( json, options );
-    write_inline_monster_weakpoints( json, options );
-    write_item_ids( json, options, {
-        { "trap_avoids", "trap_avoids" }, { "absorb_materials", "absorb_material" },
-        { "ignored_absorb_materials", "no_absorb_material" },
-        { "scents_tracked", "scents_tracked" }, { "scents_ignored", "scents_ignored" },
-        { "chat_topics", "chat_topics" }, { "mating_seasons", "baby_flags" },
-    } );
     if( const auto materials = options.get<sol::optional<sol::table>>( "materials" ) ) {
         write_item_materials( json, *materials, false );
     }
@@ -602,45 +549,109 @@ void load_static_monster( const sol::table &options, const std::string &source )
         }
         json.end_array();
     }
+}
+
+void write_static_monster_revive_forms( native_flex_writer &json, const sol::table &revive_forms,
+                                        const std::string &source )
+{
+    json.member( "revive_forms" );
+    json.start_array();
+    const std::string &revive_owner = source.empty() ? active_ordered_mod_id() : source;
+    for( std::size_t i = 1, count = revive_forms.size(); i <= count; ++i ) {
+        const sol::table form = revive_forms.raw_get<sol::table>( i );
+        json.start_object();
+        if( const auto when = form.get<sol::optional<std::string>>( "when" ) ) {
+            if( when->empty() || when->find( '\0' ) != std::string::npos ) {
+                throw std::invalid_argument( "monster revive_forms.when requires a registered handler name" );
+            }
+            if( revive_owner.empty() ) {
+                throw std::runtime_error( "monster revive_forms.when requires an active ordered mod context" );
+            }
+            json.member( "//ccb_lua_revive_handler", *when );
+            json.member( "//ccb_lua_revive_mod", revive_owner );
+        }
+        const auto monster = form.get<sol::optional<std::string>>( "monster" );
+        const auto monster_group = form.get<sol::optional<std::string>>( "monster_group" );
+        if( static_cast<bool>( monster ) == static_cast<bool>( monster_group ) ) {
+            throw std::invalid_argument( "monster revive_forms entry requires exactly one of monster or monster_group" );
+        }
+        if( monster ) {
+            if( monster->empty() ) {
+                throw std::invalid_argument( "monster revive_forms.monster requires a non-empty monster id" );
+            }
+            json.member( "monster", *monster );
+        } else {
+            if( monster_group->empty() ) {
+                throw std::invalid_argument( "monster revive_forms.monster_group requires a non-empty monster group id" );
+            }
+            json.member( "monster_group", *monster_group );
+        }
+        json.end_object();
+    }
+    json.end_array();
+}
+} // namespace
+
+void load_static_monster( const sol::table &options, const std::string &source )
+{
+    native_flex_writer json;
+    json.start_object();
+    json.member( "type", "MONSTER" );
+    json.member( options.get_or( "abstract", false ) ? "abstract" : "id",
+                 options.get<std::string>( "id" ) );
+    const sol::object name = options.raw_get<sol::object>( "name" );
+    if( name.get_type() != sol::type::nil ) {
+        json.member( "name" );
+        write_item_text_value( json, "name", name, true, true );
+    }
+    write_item_text( json, "description", options.raw_get<sol::object>( "description" ), false );
+    write_item_fields<std::string>( json, options, {
+        { "copy_from", "copy-from" }, { "ascii_picture", "ascii_picture" },
+        { "default_faction", "default_faction" }, { "symbol", "symbol" },
+        { "looks_like", "looks_like" }, { "body_type", "bodytype" }, { "color", "color" },
+        { "volume", "volume" }, { "mass", "weight" }, { "phase", "phase" },
+        { "harvest", "harvest" }, { "dissect", "dissect" }, { "decay", "decay" },
+        { "speed_description", "speed_description" }, { "revert_item", "revert_to_itype" },
+        { "broken_item", "broken_itype" }, { "mech_weapon", "mech_weapon" },
+        { "mech_battery", "mech_battery" }, { "zombify_into", "zombify_into" },
+        { "fungalize_into", "fungalize_into" }, { "burn_into", "burn_into" },
+    } );
+    write_item_fields<int>( json, options, {
+        { "difficulty_adjustment", "diff" }, { "hp", "hp" }, { "speed", "speed" },
+        { "aggression", "aggression" }, { "morale", "morale" },
+        { "tracking_distance", "tracking_distance" }, { "attack_cost", "attack_cost" },
+        { "melee_skill", "melee_skill" }, { "melee_dice", "melee_dice" }, { "melee_sides", "melee_dice_sides" },
+        { "melee_armor_penetration", "melee_dice_ap" }, { "grab_strength", "grab_strength" },
+        { "dodge", "dodge" }, { "bleed_rate", "bleed_rate" },
+        { "vision_day", "vision_day" }, { "vision_night", "vision_night" },
+        { "regenerates", "regenerates" }, { "mech_strength_bonus", "mech_str_bonus" },
+        { "melee_training_cap", "melee_training_cap" }, { "absorb_ml_per_hp", "absorb_ml_per_hp" },
+        { "split_move_cost", "split_move_cost" }, { "absorb_move_cost_min", "absorb_move_cost_min" },
+        { "absorb_move_cost_max", "absorb_move_cost_max" },
+    } );
+    write_item_fields<double>( json, options, {
+        { "mountable_weight_ratio", "mountable_weight_ratio" },
+        { "status_chance_multiplier", "status_chance_multiplier" }, { "luminance", "luminance" },
+        { "absorb_move_cost_per_ml", "absorb_move_cost_per_ml" },
+    } );
+    write_item_fields<bool>( json, options, {
+        { "regenerates_in_dark", "regenerates_in_dark" }, { "regenerates_morale", "regen_morale" },
+        { "aggressive_to_characters", "aggro_character" },
+    } );
+    write_static_monster_traits( json, options );
+    write_inline_monster_weakpoints( json, options );
+    write_item_ids( json, options, {
+        { "trap_avoids", "trap_avoids" }, { "absorb_materials", "absorb_material" },
+        { "ignored_absorb_materials", "no_absorb_material" },
+        { "scents_tracked", "scents_tracked" }, { "scents_ignored", "scents_ignored" },
+        { "chat_topics", "chat_topics" }, { "mating_seasons", "baby_flags" },
+    } );
+    write_static_monster_combat_and_behavior( json, options );
     write_static_monster_effects( json, options );
     write_static_monster_lifecycle( json, options );
     write_static_monster_attacks( json, options );
     if( const auto revive_forms = options.get<sol::optional<sol::table>>( "revive_forms" ) ) {
-        json.member( "revive_forms" );
-        json.start_array();
-        const std::string &revive_owner = source.empty() ? active_ordered_mod_id() : source;
-        for( std::size_t i = 1, count = revive_forms->size(); i <= count; ++i ) {
-            const sol::table form = revive_forms->raw_get<sol::table>( i );
-            json.start_object();
-            if( const auto when = form.get<sol::optional<std::string>>( "when" ) ) {
-                if( when->empty() || when->find( '\0' ) != std::string::npos ) {
-                    throw std::invalid_argument( "monster revive_forms.when requires a registered handler name" );
-                }
-                if( revive_owner.empty() ) {
-                    throw std::runtime_error( "monster revive_forms.when requires an active ordered mod context" );
-                }
-                json.member( "//ccb_lua_revive_handler", *when );
-                json.member( "//ccb_lua_revive_mod", revive_owner );
-            }
-            const auto monster = form.get<sol::optional<std::string>>( "monster" );
-            const auto monster_group = form.get<sol::optional<std::string>>( "monster_group" );
-            if( static_cast<bool>( monster ) == static_cast<bool>( monster_group ) ) {
-                throw std::invalid_argument( "monster revive_forms entry requires exactly one of monster or monster_group" );
-            }
-            if( monster ) {
-                if( monster->empty() ) {
-                    throw std::invalid_argument( "monster revive_forms.monster requires a non-empty monster id" );
-                }
-                json.member( "monster", *monster );
-            } else {
-                if( monster_group->empty() ) {
-                    throw std::invalid_argument( "monster revive_forms.monster_group requires a non-empty monster group id" );
-                }
-                json.member( "monster_group", *monster_group );
-            }
-            json.end_object();
-        }
-        json.end_array();
+        write_static_monster_revive_forms( json, *revive_forms, source );
     }
     if( const auto death = options.get<sol::optional<sol::table>>( "death" ) ) {
         write_static_monster_death( json, *death );

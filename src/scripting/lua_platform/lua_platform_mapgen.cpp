@@ -115,173 +115,163 @@ bool operator==( const mapgen_update_token &lhs,
            lhs.runtime_.same_identity( rhs.runtime_ );
 }
 
-void install_mapgen_service_api(
-    sol::table &services,
+namespace
+{
+
+void patch_add_terrain( mapgen_patch &patch, const sol::object &x, const sol::object &y,
+                        const sol::object &id )
+{
+    const jmapgen_place where = patch_at( x, y );
+    add_patch_tile<ter_str_id>( id, [&]( const auto & tile ) {
+        patch.add_terrain( where, tile );
+    } );
+}
+
+void patch_add_furniture( mapgen_patch &patch, const sol::object &x, const sol::object &y,
+                          const sol::object &id )
+{
+    const jmapgen_place where = patch_at( x, y );
+    add_patch_tile<furn_str_id>( id, [&]( const auto & tile ) {
+        patch.add_furniture( where, tile );
+    } );
+}
+
+void patch_spawn_monster( mapgen_patch &patch, const std::string &id, const sol::object &x,
+                          const sol::object &y, const sol::optional<sol::table> &options )
+{
+    const mtype_id monster( id );
+    if( !monster.is_valid() || monster.is_null() ) {
+        throw std::invalid_argument( "Mapgen patch requires a valid monster type" );
+    }
+    jmapgen_place where = patch_at( x, y );
+    jmapgen_int chance( 100 );
+    bool one_or_none = true;
+    if( options ) {
+        const sol::object repeats = options->raw_get<sol::object>( "repetitions" );
+        const sol::object odds = options->raw_get<sol::object>( "chance" );
+        if( repeats.valid() ) {
+            where.repeat = patch_range( repeats, 0, std::numeric_limits<std::int16_t>::max(),
+                                        "repetitions" );
+            one_or_none = false;
+        }
+        if( odds.valid() ) {
+            chance = patch_range( odds, 1, 100, "monster spawn chance" );
+        }
+    }
+    patch.add_monster( where, monster, chance, one_or_none );
+}
+
+void patch_spawn_npc( mapgen_patch &patch, const std::string &id, const sol::object &x,
+                      const sol::object &y, const sol::optional<sol::table> &options )
+{
+    const npc_template_id npc( id );
+    if( !npc.is_valid() ) {
+        throw std::invalid_argument( "Mapgen patch requires a valid NPC template" );
+    }
+    jmapgen_place where = patch_at( x, y );
+    bool target = false;
+    std::string unique_id;
+    if( options ) {
+        const sol::object repetitions = options->raw_get<sol::object>( "repetitions" );
+        if( repetitions.valid() ) {
+            where.repeat = patch_range( repetitions, 0, std::numeric_limits<std::int16_t>::max(),
+                                        "repetitions" );
+        }
+        target = options->get_or( "mission_target", false );
+        unique_id = options->get_or( "unique_id", std::string() );
+    }
+    patch.add_npc( where, npc, target, unique_id );
+}
+
+void patch_remove_npc( mapgen_patch &patch, const std::string &id, const std::string &unique_id )
+{
+    const npc_template_id npc( id );
+    if( !npc.is_valid() || unique_id.empty() ) {
+        throw std::invalid_argument(
+            "Mapgen patch removal requires a valid NPC template and unique id" );
+    }
+    patch.remove_npc( npc, unique_id );
+}
+
+void patch_clear_items( mapgen_patch &patch, const int x1, const int y1,
+                        const int x2, const int y2 )
+{
+    patch.clear_items( point( x1, y1 ), point( x2, y2 ) );
+}
+
+void patch_set_faction_owner( mapgen_patch &patch, const std::string &faction,
+                              const sol::object &x, const sol::object &y )
+{
+    const faction_id owner( faction );
+    if( !owner.is_valid() ) {
+        throw std::invalid_argument( "Mapgen patch requires a valid faction" );
+    }
+    patch.set_faction_owner( patch_at( x, y ), owner );
+}
+
+void patch_place_item_group( mapgen_patch &patch, const std::string &id, const sol::object &x,
+                             const sol::object &y, const sol::optional<sol::table> &options )
+{
+    const item_group_id group( id );
+    if( !item_group::group_is_defined( group ) ) {
+        throw std::invalid_argument( "Mapgen patch requires a valid item group" );
+    }
+    jmapgen_place where = patch_at( x, y );
+    jmapgen_int chance( 100 );
+    if( options ) {
+        const sol::object repetitions = options->raw_get<sol::object>( "repetitions" );
+        const sol::object selected_chance = options->raw_get<sol::object>( "chance" );
+        if( repetitions.valid() ) {
+            where.repeat = patch_range( repetitions, 0, std::numeric_limits<std::int16_t>::max(),
+                                        "repetitions" );
+        }
+        if( selected_chance.valid() ) {
+            chance = patch_range( selected_chance, 1, 100, "item group chance" );
+        }
+    }
+    patch.add_item_group( where, group, chance );
+}
+
+void patch_stamp_named( mapgen_patch &patch, const sol::object &layouts, const sol::object &x,
+                        const sol::object &y, const sol::optional<sol::object> &z )
+{
+    const auto choices = layouts.get_type() == sol::type::table ?
+                         patch_choices<nested_mapgen_id>( layouts.as<sol::table>() ) :
+    std::vector<std::pair<nested_mapgen_id, int>> {
+        { patch_placement_id<nested_mapgen_id>( layouts ), 100 }
+    };
+    jmapgen_place where = patch_at( x, y );
+    if( z ) {
+        where.z = patch_stamp_height( *z );
+    }
+    patch.add_named_stamp( where, choices );
+}
+
+void patch_add_stamp( mapgen_patch &patch, const mapgen_patch &layout, const sol::object &x,
+                      const sol::object &y, const sol::optional<sol::table> &options )
+{
+    jmapgen_place where = patch_at( x, y );
+    int chance = 100;
+    if( options ) {
+        const sol::object z = options->raw_get<sol::object>( "z" );
+        const sol::object selected_chance = options->raw_get<sol::object>( "chance" );
+        if( z.valid() ) {
+            where.z = patch_stamp_height( z );
+        }
+        if( selected_chance.valid() ) {
+            chance = patch_integer( selected_chance, 1, 100, "stamp chance" );
+        }
+    }
+    patch.add_stamp( where, layout, chance );
+}
+
+void install_mapgen_service_functions(
+    sol::table &mapgen,
     const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<std::size_t()> &current_world_generation,
     const std::function<void()> &require_read,
     const std::function<void()> &require_write )
 {
-    sol::state_view lua( services.lua_state() );
-    lua.new_usertype<mapgen_update_token>(
-        "MapgenUpdateToken", sol::no_constructor,
-        "id", sol::property( &mapgen_update_token::id ),
-        "runtime_generation",
-        sol::property( &mapgen_update_token::runtime_generation ),
-        "world_generation",
-        sol::property( &mapgen_update_token::world_generation ),
-        "owner_is_current", &mapgen_update_token::owner_is_current,
-        "is_valid",
-        [current_runtime_generation, current_world_generation, require_read](
-    const mapgen_update_token & token ) {
-        require_read();
-        return !validate_mapgen_update_token(
-                   token, current_runtime_generation(),
-                   current_world_generation() ).has_value();
-    },
-    sol::meta_function::to_string,
-    &mapgen_update_token::to_string,
-    sol::meta_function::equal_to,
-    []( const mapgen_update_token & lhs, const mapgen_update_token & rhs ) {
-        return lhs == rhs;
-    } );
-
-    sol::object existing_mapgen = services["mapgen"];
-    sol::table mapgen = existing_mapgen.is<sol::table>() ?
-                        existing_mapgen.as<sol::table>() :
-                        lua.create_table();
-    lua.new_usertype<mapgen_patch>(
-        "MapgenPatch", sol::no_constructor,
-        "keep_orientation", &mapgen_patch::keep_orientation,
-        "preserve_tile_contents", &mapgen_patch::preserve_tile_contents,
-        "erase_before_terrain", &mapgen_patch::erase_before_terrain,
-        "terrain", []( mapgen_patch & patch, const sol::object & x, const sol::object & y,
-    const sol::object & id ) {
-        const jmapgen_place where = patch_at( x, y );
-        add_patch_tile<ter_str_id>( id, [&]( const auto & tile ) {
-            patch.add_terrain( where, tile );
-        } );
-    },
-    "furniture", []( mapgen_patch & patch, const sol::object & x, const sol::object & y,
-                     const sol::object & id ) {
-        const jmapgen_place where = patch_at( x, y );
-        add_patch_tile<furn_str_id>( id, [&]( const auto & tile ) {
-            patch.add_furniture( where, tile );
-        } );
-    },
-    "spawn_group", &add_patch_monster_group,
-    "spawn_monster", []( mapgen_patch & patch, const std::string & id, const sol::object & x,
-                         const sol::object & y, const sol::optional<sol::table> &options ) {
-        const mtype_id monster( id );
-        if( !monster.is_valid() || monster.is_null() ) {
-            throw std::invalid_argument( "Mapgen patch requires a valid monster type" );
-        }
-        jmapgen_place where = patch_at( x, y );
-        jmapgen_int chance( 100 );
-        bool one_or_none = true;
-        if( options ) {
-            const sol::object repeats = options->raw_get<sol::object>( "repetitions" );
-            const sol::object odds = options->raw_get<sol::object>( "chance" );
-            if( repeats.valid() ) {
-                where.repeat = patch_range( repeats, 0, std::numeric_limits<std::int16_t>::max(),
-                                            "repetitions" );
-                one_or_none = false;
-            }
-            if( odds.valid() ) {
-                chance = patch_range( odds, 1, 100, "monster spawn chance" );
-            }
-        }
-        patch.add_monster( where, monster, chance, one_or_none );
-    },
-    "spawn_npc", []( mapgen_patch & patch, const std::string & id,
-                     const sol::object & x, const sol::object & y, const sol::optional<sol::table> &options ) {
-        const npc_template_id npc( id );
-        if( !npc.is_valid() ) {
-            throw std::invalid_argument( "Mapgen patch requires a valid NPC template" );
-        }
-        jmapgen_place where = patch_at( x, y );
-        bool target = false;
-        std::string unique_id;
-        if( options ) {
-            const sol::object repetitions = options->raw_get<sol::object>( "repetitions" );
-            if( repetitions.valid() ) {
-                where.repeat = patch_range( repetitions, 0, std::numeric_limits<std::int16_t>::max(),
-                                            "repetitions" );
-            }
-            target = options->get_or( "mission_target", false );
-            unique_id = options->get_or( "unique_id", std::string() );
-        }
-        patch.add_npc( where, npc, target, unique_id );
-    },
-    "remove_npc", []( mapgen_patch & patch, const std::string & id, const std::string & unique_id ) {
-        const npc_template_id npc( id );
-        if( !npc.is_valid() || unique_id.empty() ) {
-            throw std::invalid_argument( "Mapgen patch removal requires a valid NPC template and unique id" );
-        }
-        patch.remove_npc( npc, unique_id );
-    },
-    "clear_items", []( mapgen_patch & patch, int x1, int y1, int x2, int y2 ) {
-        patch.clear_items( point( x1, y1 ), point( x2, y2 ) );
-    },
-    "set_faction_owner", []( mapgen_patch & patch, const std::string & faction,
-                             const sol::object & x, const sol::object & y ) {
-        const faction_id owner( faction );
-        if( !owner.is_valid() ) {
-            throw std::invalid_argument( "Mapgen patch requires a valid faction" );
-        }
-        patch.set_faction_owner( patch_at( x, y ), owner );
-    },
-    "place_item_group", []( mapgen_patch & patch, const std::string & id, const sol::object & x,
-                            const sol::object & y, const sol::optional<sol::table> &options ) {
-        const item_group_id group( id );
-        if( !item_group::group_is_defined( group ) ) {
-            throw std::invalid_argument( "Mapgen patch requires a valid item group" );
-        }
-        jmapgen_place where = patch_at( x, y );
-        jmapgen_int chance( 100 );
-        if( options ) {
-            const sol::object repetitions = options->raw_get<sol::object>( "repetitions" );
-            const sol::object selected_chance = options->raw_get<sol::object>( "chance" );
-            if( repetitions.valid() ) {
-                where.repeat = patch_range( repetitions, 0, std::numeric_limits<std::int16_t>::max(),
-                                            "repetitions" );
-            }
-            if( selected_chance.valid() ) {
-                chance = patch_range( selected_chance, 1, 100, "item group chance" );
-            }
-        }
-        patch.add_item_group( where, group, chance );
-    },
-    "stamp_named", []( mapgen_patch & patch, const sol::object & layouts, const sol::object & x,
-                       const sol::object & y, const sol::optional<sol::object> &z ) {
-        const auto choices = layouts.get_type() == sol::type::table ?
-                             patch_choices<nested_mapgen_id>( layouts.as<sol::table>() ) :
-        std::vector<std::pair<nested_mapgen_id, int>> {
-            { patch_placement_id<nested_mapgen_id>( layouts ), 100 }
-        };
-        jmapgen_place where = patch_at( x, y );
-        if( z ) {
-            where.z = patch_stamp_height( *z );
-        }
-        patch.add_named_stamp( where, choices );
-    },
-    "stamp", []( mapgen_patch & patch, const mapgen_patch & layout, const sol::object & x,
-                 const sol::object & y, const sol::optional<sol::table> &options ) {
-        jmapgen_place where = patch_at( x, y );
-        int chance = 100;
-        if( options ) {
-            const sol::object z = options->raw_get<sol::object>( "z" );
-            const sol::object selected_chance = options->raw_get<sol::object>( "chance" );
-            if( z.valid() ) {
-                where.z = patch_stamp_height( z );
-            }
-            if( selected_chance.valid() ) {
-                chance = patch_integer( selected_chance, 1, 100, "stamp chance" );
-            }
-        }
-        patch.add_stamp( where, layout, chance );
-    } );
-
     mapgen.set_function( "patch", [require_read]() {
         require_read();
         return mapgen_patch();
@@ -340,6 +330,65 @@ void install_mapgen_service_api(
                    current_runtime_generation(),
                    current_world_generation(), require_write );
     } );
+}
+
+} // namespace
+
+void install_mapgen_service_api(
+    sol::table &services,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
+    sol::state_view lua( services.lua_state() );
+    lua.new_usertype<mapgen_update_token>(
+        "MapgenUpdateToken", sol::no_constructor,
+        "id", sol::property( &mapgen_update_token::id ),
+        "runtime_generation",
+        sol::property( &mapgen_update_token::runtime_generation ),
+        "world_generation",
+        sol::property( &mapgen_update_token::world_generation ),
+        "owner_is_current", &mapgen_update_token::owner_is_current,
+        "is_valid",
+        [current_runtime_generation, current_world_generation, require_read](
+    const mapgen_update_token & token ) {
+        require_read();
+        return !validate_mapgen_update_token(
+                   token, current_runtime_generation(),
+                   current_world_generation() ).has_value();
+    },
+    sol::meta_function::to_string,
+    &mapgen_update_token::to_string,
+    sol::meta_function::equal_to,
+    []( const mapgen_update_token & lhs, const mapgen_update_token & rhs ) {
+        return lhs == rhs;
+    } );
+
+    sol::object existing_mapgen = services["mapgen"];
+    sol::table mapgen = existing_mapgen.is<sol::table>() ?
+                        existing_mapgen.as<sol::table>() :
+                        lua.create_table();
+    lua.new_usertype<mapgen_patch>(
+        "MapgenPatch", sol::no_constructor,
+        "keep_orientation", &mapgen_patch::keep_orientation,
+        "preserve_tile_contents", &mapgen_patch::preserve_tile_contents,
+        "erase_before_terrain", &mapgen_patch::erase_before_terrain,
+        "terrain", &patch_add_terrain,
+        "furniture", &patch_add_furniture,
+        "spawn_group", &add_patch_monster_group,
+        "spawn_monster", &patch_spawn_monster,
+        "spawn_npc", &patch_spawn_npc,
+        "remove_npc", &patch_remove_npc,
+        "clear_items", &patch_clear_items,
+        "set_faction_owner", &patch_set_faction_owner,
+        "place_item_group", &patch_place_item_group,
+        "stamp_named", &patch_stamp_named,
+        "stamp", &patch_add_stamp );
+
+    install_mapgen_service_functions(
+        mapgen, current_runtime_generation, current_world_generation,
+        require_read, require_write );
     services["mapgen"] = std::move( mapgen );
 }
 

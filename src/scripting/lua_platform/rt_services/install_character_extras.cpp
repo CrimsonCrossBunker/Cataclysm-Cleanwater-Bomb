@@ -53,10 +53,50 @@ Character *resolve_character_target(
     }
     return character;
 }
-} // namespace
 
-void install_services_character_extras( sol::state &lua, sol::table &services,
-                                        const service_install_context &ctx )
+sol::table make_wound_snapshot( sol::state_view lua_state, const bodypart &part )
+{
+    sol::table snapshot = lua_state.create_table();
+    const std::vector<wound> &native_wounds = part.get_wounds();
+    for( std::size_t index = 0; index < native_wounds.size(); ++index ) {
+        const wound &entry = native_wounds[index];
+        double healing_fraction = static_cast<double>( entry.healing_percentage() );
+        if( !std::isfinite( healing_fraction ) ) {
+            healing_fraction = 0.0;
+        }
+        healing_fraction = std::clamp( healing_fraction, 0.0, 1.0 );
+        sol::table value = lua_state.create_table();
+        value["id"] = cata::lua_platform::script_game_id( "wound", entry.type.str() );
+        value["base_pain"] = entry.get_base_pain();
+        value["current_pain"] = entry.get_pain();
+        value["healing_time"] =
+            cata::lua_platform::script_time_duration::from_native( entry.get_healing_time() );
+        value["healing_progress"] =
+            cata::lua_platform::script_time_duration::from_native( entry.get_healing_progress() );
+        value["healing_fraction"] = healing_fraction;
+        snapshot[index + 1] = std::move( value );
+    }
+    return snapshot;
+}
+
+bool same_wounds( const std::vector<wound> &lhs, const std::vector<wound> &rhs )
+{
+    if( lhs.size() != rhs.size() ) {
+        return false;
+    }
+    for( std::size_t index = 0; index < lhs.size(); ++index ) {
+        if( lhs[index].type != rhs[index].type ||
+            lhs[index].get_base_pain() != rhs[index].get_base_pain() ||
+            lhs[index].get_pain() != rhs[index].get_pain() ||
+            lhs[index].get_healing_time() != rhs[index].get_healing_time() ||
+            lhs[index].get_healing_progress() != rhs[index].get_healing_progress() ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void install_bionics_extras( sol::table &services, const service_install_context &ctx )
 {
     const auto &runtime_generation = ctx.runtime_generation;
     const auto &world_generation = ctx.world_generation;
@@ -140,56 +180,40 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
                    lua_state, sol::make_object( lua_state, std::move( value ) ) );
     } );
     services["bionics"] = std::move( bionics );
-    const auto make_wound_snapshot = []( sol::state_view lua_state,
-    const bodypart & part ) {
-        sol::table snapshot = lua_state.create_table();
-        const std::vector<wound> &native_wounds = part.get_wounds();
-        for( std::size_t index = 0; index < native_wounds.size(); ++index ) {
-            const wound &entry = native_wounds[index];
-            double healing_fraction = static_cast<double>( entry.healing_percentage() );
-            if( !std::isfinite( healing_fraction ) ) {
-                healing_fraction = 0.0;
-            }
-            healing_fraction = std::clamp( healing_fraction, 0.0, 1.0 );
-            sol::table value = lua_state.create_table();
-            value["id"] = cata::lua_platform::script_game_id( "wound", entry.type.str() );
-            value["base_pain"] = entry.get_base_pain();
-            value["current_pain"] = entry.get_pain();
-            value["healing_time"] =
-                cata::lua_platform::script_time_duration::from_native( entry.get_healing_time() );
-            value["healing_progress"] =
-                cata::lua_platform::script_time_duration::from_native( entry.get_healing_progress() );
-            value["healing_fraction"] = healing_fraction;
-            snapshot[index + 1] = std::move( value );
-        }
-        return snapshot;
-    };
-    const auto same_wounds = []( const std::vector<wound> &lhs,
-    const std::vector<wound> &rhs ) {
-        if( lhs.size() != rhs.size() ) {
-            return false;
-        }
-        for( std::size_t index = 0; index < lhs.size(); ++index ) {
-            if( lhs[index].type != rhs[index].type ||
-                lhs[index].get_base_pain() != rhs[index].get_base_pain() ||
-                lhs[index].get_pain() != rhs[index].get_pain() ||
-                lhs[index].get_healing_time() != rhs[index].get_healing_time() ||
-                lhs[index].get_healing_progress() != rhs[index].get_healing_progress() ) {
-                return false;
-            }
-        }
-        return true;
-    };
-    sol::table wounds = lua.create_table();
-    wounds.set_function( "snapshot", [require_read, runtime_generation, world_generation,
-                                      make_wound_snapshot]( sol::this_state state,
-                                              const cata::lua_platform::game_handle & handle,
+}
+
+void require_wound_body_part_id( const cata::lua_platform::script_game_id &body_part_id,
+                                 const char *method_name )
+{
+    if( body_part_id.kind() != "body_part" || !body_part_id.is_valid() ) {
+        throw std::invalid_argument(
+            std::string( method_name ) + " requires a valid GameId<body_part>" );
+    }
+}
+
+void require_wound_and_body_part_ids( const cata::lua_platform::script_game_id &body_part_id,
+                                      const cata::lua_platform::script_game_id &wound_id,
+                                      const char *method_name )
+{
+    require_wound_body_part_id( body_part_id, method_name );
+    if( wound_id.kind() != "wound" || !wound_id.is_valid() ) {
+        throw std::invalid_argument(
+            std::string( method_name ) + " requires a valid GameId<wound>" );
+    }
+}
+
+void install_wounds_strict_extras( sol::table &wounds, const service_install_context &ctx )
+{
+    const auto &runtime_generation = ctx.runtime_generation;
+    const auto &world_generation = ctx.world_generation;
+    const auto &require_read = ctx.require_read;
+    const auto &require_write = ctx.require_write;
+    wounds.set_function( "snapshot", [require_read, runtime_generation, world_generation](
+                             sol::this_state state,
+                             const cata::lua_platform::game_handle & handle,
     const cata::lua_platform::script_game_id & body_part_id ) {
         require_read();
-        if( body_part_id.kind() != "body_part" || !body_part_id.is_valid() ) {
-            throw std::invalid_argument(
-                "services.wounds.snapshot requires a valid GameId<body_part>" );
-        }
+        require_wound_body_part_id( body_part_id, "services.wounds.snapshot" );
         sol::state_view lua_state( state );
         sol::table target_error;
         Character *character = resolve_character_target(
@@ -209,20 +233,13 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
                    lua_state, sol::make_object( lua_state,
                                                 make_wound_snapshot( lua_state, *part ) ) );
     } );
-    wounds.set_function( "add", [require_write, runtime_generation, world_generation,
-                                 make_wound_snapshot, same_wounds]( sol::this_state state,
-                                         const cata::lua_platform::game_handle & handle,
-                                         const cata::lua_platform::script_game_id & body_part_id,
+    wounds.set_function( "add", [require_write, runtime_generation, world_generation](
+                             sol::this_state state,
+                             const cata::lua_platform::game_handle & handle,
+                             const cata::lua_platform::script_game_id & body_part_id,
     const cata::lua_platform::script_game_id & wound_id ) {
         require_write();
-        if( body_part_id.kind() != "body_part" || !body_part_id.is_valid() ) {
-            throw std::invalid_argument(
-                "services.wounds.add requires a valid GameId<body_part>" );
-        }
-        if( wound_id.kind() != "wound" || !wound_id.is_valid() ) {
-            throw std::invalid_argument(
-                "services.wounds.add requires a valid GameId<wound>" );
-        }
+        require_wound_and_body_part_ids( body_part_id, wound_id, "services.wounds.add" );
         sol::state_view lua_state( state );
         sol::table target_error;
         Character *character = resolve_character_target(
@@ -258,20 +275,13 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
         return cata::lua_platform::make_game_value_result(
                    lua_state, sol::make_object( lua_state, std::move( value ) ) );
     } );
-    wounds.set_function( "remove", [require_write, runtime_generation, world_generation,
-                                    make_wound_snapshot]( sol::this_state state,
-                                            const cata::lua_platform::game_handle & handle,
-                                            const cata::lua_platform::script_game_id & body_part_id,
+    wounds.set_function( "remove", [require_write, runtime_generation, world_generation](
+                             sol::this_state state,
+                             const cata::lua_platform::game_handle & handle,
+                             const cata::lua_platform::script_game_id & body_part_id,
     const cata::lua_platform::script_game_id & wound_id ) {
         require_write();
-        if( body_part_id.kind() != "body_part" || !body_part_id.is_valid() ) {
-            throw std::invalid_argument(
-                "services.wounds.remove requires a valid GameId<body_part>" );
-        }
-        if( wound_id.kind() != "wound" || !wound_id.is_valid() ) {
-            throw std::invalid_argument(
-                "services.wounds.remove requires a valid GameId<wound>" );
-        }
+        require_wound_and_body_part_ids( body_part_id, wound_id, "services.wounds.remove" );
         sol::state_view lua_state( state );
         sol::table target_error;
         Character *character = resolve_character_target(
@@ -294,8 +304,7 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
         sol::table value = lua_state.create_table();
         const bool changed = part->get_wounds().size() != count_before;
         if( changed ) {
-            character->on_stat_change(
-                "perceived_pain", character->get_perceived_pain() );
+            character->on_stat_change( "perceived_pain", character->get_perceived_pain() );
         }
         value["changed"] = changed;
         value["before"] = std::move( before );
@@ -303,20 +312,21 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
         return cata::lua_platform::make_game_value_result(
                    lua_state, sol::make_object( lua_state, std::move( value ) ) );
     } );
-    wounds.set_function( "add_unbounded", [require_write, runtime_generation, world_generation,
-                                           make_wound_snapshot, same_wounds]( sol::this_state state,
-                                                   const cata::lua_platform::game_handle & handle,
-                                                   const cata::lua_platform::script_game_id & body_part_id,
+}
+
+void install_wounds_direct_extras( sol::table &wounds, const service_install_context &ctx )
+{
+    const auto &runtime_generation = ctx.runtime_generation;
+    const auto &world_generation = ctx.world_generation;
+    const auto &require_write = ctx.require_write;
+    wounds.set_function( "add_unbounded", [require_write, runtime_generation, world_generation](
+                             sol::this_state state,
+                             const cata::lua_platform::game_handle & handle,
+                             const cata::lua_platform::script_game_id & body_part_id,
     const cata::lua_platform::script_game_id & wound_id ) {
         require_write();
-        if( body_part_id.kind() != "body_part" || !body_part_id.is_valid() ) {
-            throw std::invalid_argument(
-                "services.wounds.add_unbounded requires a valid GameId<body_part>" );
-        }
-        if( wound_id.kind() != "wound" || !wound_id.is_valid() ) {
-            throw std::invalid_argument(
-                "services.wounds.add_unbounded requires a valid GameId<wound>" );
-        }
+        require_wound_and_body_part_ids(
+            body_part_id, wound_id, "services.wounds.add_unbounded" );
         const bodypart_str_id native_body_part_id( body_part_id.value() );
         if( !native_body_part_id.is_valid() ) {
             throw std::invalid_argument(
@@ -335,11 +345,11 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
         if( character == nullptr ) {
             return target_error;
         }
-        const bodypart_id native_part_id = native_body_part_id.id();
-        bodypart *part = character->get_part( native_part_id );
+        bodypart *part = character->get_part( native_body_part_id.id() );
         if( part == nullptr ) {
             return cata::lua_platform::make_game_error_result( lua_state, {
-                "missing_part", "services.wounds.add_unbounded found no native next-best body part"
+                "missing_part",
+                "services.wounds.add_unbounded found no native next-best body part"
             } );
         }
         const std::vector<wound> before_native = part->get_wounds();
@@ -353,20 +363,14 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
         return cata::lua_platform::make_game_value_result(
                    lua_state, sol::make_object( lua_state, std::move( value ) ) );
     } );
-    wounds.set_function( "remove_all_direct", [require_write, runtime_generation, world_generation,
-            make_wound_snapshot]( sol::this_state state,
-                                  const cata::lua_platform::game_handle & handle,
-                                  const cata::lua_platform::script_game_id & body_part_id,
+    wounds.set_function( "remove_all_direct", [require_write, runtime_generation, world_generation](
+                             sol::this_state state,
+                             const cata::lua_platform::game_handle & handle,
+                             const cata::lua_platform::script_game_id & body_part_id,
     const cata::lua_platform::script_game_id & wound_id ) {
         require_write();
-        if( body_part_id.kind() != "body_part" || !body_part_id.is_valid() ) {
-            throw std::invalid_argument(
-                "services.wounds.remove_all_direct requires a valid GameId<body_part>" );
-        }
-        if( wound_id.kind() != "wound" || !wound_id.is_valid() ) {
-            throw std::invalid_argument(
-                "services.wounds.remove_all_direct requires a valid GameId<wound>" );
-        }
+        require_wound_and_body_part_ids(
+            body_part_id, wound_id, "services.wounds.remove_all_direct" );
         const bodypart_str_id native_body_part_id( body_part_id.value() );
         if( !native_body_part_id.is_valid() ) {
             throw std::invalid_argument(
@@ -385,11 +389,11 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
         if( character == nullptr ) {
             return target_error;
         }
-        const bodypart_id native_part_id = native_body_part_id.id();
-        bodypart *part = character->get_part( native_part_id );
+        bodypart *part = character->get_part( native_body_part_id.id() );
         if( part == nullptr ) {
             return cata::lua_platform::make_game_error_result( lua_state, {
-                "missing_part", "services.wounds.remove_all_direct found no native next-best body part"
+                "missing_part",
+                "services.wounds.remove_all_direct found no native next-best body part"
             } );
         }
         sol::table before = make_wound_snapshot( lua_state, *part );
@@ -403,12 +407,20 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
         return cata::lua_platform::make_game_value_result(
                    lua_state, sol::make_object( lua_state, std::move( value ) ) );
     } );
-    services["wounds"] = std::move( wounds );
+}
+
+void install_morale_extras( sol::state &lua, sol::table &services,
+                            const service_install_context &ctx )
+{
+    const auto &runtime_generation = ctx.runtime_generation;
+    const auto &world_generation = ctx.world_generation;
+    const auto &require_write = ctx.require_write;
     sol::table morale = lua.create_table();
     morale.set_function( "add", [require_write, runtime_generation, world_generation](
                              sol::this_state state, const cata::lua_platform::game_handle & handle,
-                             const cata::lua_platform::script_game_id & id, const std::int64_t bonus,
-    const std::int64_t max_bonus, const sol::optional<sol::table> &options ) {
+                             const cata::lua_platform::script_game_id & id,
+                             const std::int64_t bonus, const std::int64_t max_bonus,
+    const sol::optional<sol::table> &options ) {
         require_write();
         if( id.kind() != "morale" || !id.is_valid() ) {
             throw std::invalid_argument(
@@ -509,9 +521,17 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
                    lua_state, sol::make_object( lua_state, std::move( result ) ) );
     } );
     services["morale"] = std::move( morale );
+}
+
+void install_martial_arts_extras( sol::table &services, const service_install_context &ctx )
+{
+    const auto &runtime_generation = ctx.runtime_generation;
+    const auto &world_generation = ctx.world_generation;
+    const auto &require_write = ctx.require_write;
     sol::table martial_arts = services["martial_arts"];
     martial_arts.set_function( "learn", [require_write, runtime_generation, world_generation](
-                                   sol::this_state state, const cata::lua_platform::game_handle & handle,
+                                   sol::this_state state,
+                                   const cata::lua_platform::game_handle & handle,
     const cata::lua_platform::script_game_id & id ) {
         require_write();
         if( id.kind() != "martial_art" ) {
@@ -537,7 +557,8 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
                    lua_state, sol::make_object( lua_state, std::move( value ) ) );
     } );
     martial_arts.set_function( "forget", [require_write, runtime_generation, world_generation](
-                                   sol::this_state state, const cata::lua_platform::game_handle & handle,
+                                   sol::this_state state,
+                                   const cata::lua_platform::game_handle & handle,
     const cata::lua_platform::script_game_id & id ) {
         require_write();
         if( id.kind() != "martial_art" ) {
@@ -563,7 +584,20 @@ void install_services_character_extras( sol::state &lua, sol::table &services,
                    lua_state, sol::make_object( lua_state, std::move( value ) ) );
     } );
     services["martial_arts"] = std::move( martial_arts );
+}
 
+} // namespace
+
+void install_services_character_extras( sol::state &lua, sol::table &services,
+                                        const service_install_context &ctx )
+{
+    install_bionics_extras( services, ctx );
+    sol::table wounds = lua.create_table();
+    install_wounds_strict_extras( wounds, ctx );
+    install_wounds_direct_extras( wounds, ctx );
+    services["wounds"] = std::move( wounds );
+    install_morale_extras( lua, services, ctx );
+    install_martial_arts_extras( services, ctx );
 }
 
 } // namespace cata::lua_platform::rt_services_detail

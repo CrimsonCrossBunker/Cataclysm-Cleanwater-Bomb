@@ -238,6 +238,133 @@ list_options read_list_options( const sol::optional<sol::table> &options )
     return result;
 }
 
+sol::table build_registry_page(
+    sol::state_view state, script_registry_catalog &catalog,
+    const std::string &kind, const list_options &options, const bool typed )
+{
+    const std::vector<registry_metadata> &index = catalog.index( kind, options.native_order );
+    std::vector<const registry_metadata *> matches;
+    matches.reserve( index.size() );
+    for( const registry_metadata &entry : index ) {
+        if( contains_query( entry.id, entry.name, options.query ) ) {
+            matches.push_back( &entry );
+        }
+    }
+
+    const std::size_t first = std::min<std::size_t>(
+                                  static_cast<std::size_t>( options.offset ), matches.size() );
+    const std::size_t last = std::min<std::size_t>(
+                                 first + static_cast<std::size_t>( options.limit ),
+                                 matches.size() );
+    sol::table entries = state.create_table();
+    for( std::size_t position = first; position < last; ++position ) {
+        const registry_metadata &metadata = *matches[position];
+        if( typed ) {
+            const script_game_id typed_id( kind, metadata.id );
+            if( options.details ) {
+                entries[position - first + 1] = typed_definition_snapshot( state, typed_id );
+            } else {
+                sol::table entry = state.create_table();
+                entry["id"] = typed_id;
+                entry["value"] = metadata.id;
+                entry["name"] = metadata.name;
+                entries[position - first + 1] = std::move( entry );
+            }
+        } else if( options.details ) {
+            entries[position - first + 1] = definition_snapshot( state, kind, metadata.id );
+        } else {
+            sol::table entry = state.create_table();
+            entry["id"] = metadata.id;
+            entry["name"] = metadata.name;
+            entries[position - first + 1] = std::move( entry );
+        }
+    }
+
+    sol::table result = state.create_table();
+    result["kind"] = kind;
+    result["revision"] = catalog.revision();
+    result["offset"] = options.offset;
+    result["limit"] = options.limit;
+    result["total"] = matches.size();
+    result["returned"] = last - first;
+    result["has_more"] = last < matches.size();
+    result["entries"] = std::move( entries );
+    return result;
+}
+
+sol::table make_registry_definitions_table(
+    sol::state &lua,
+    const std::shared_ptr<script_registry_catalog> &catalog,
+    const std::function<void()> &require_typed_read )
+{
+    sol::table definitions = lua.create_table();
+    definitions.set_function(
+        "kinds",
+    [require_typed_read]( sol::this_state lua_state ) {
+        require_typed_read();
+        return string_array( sol::state_view( lua_state ), supported_game_id_kinds() );
+    } );
+    definitions.set_function(
+        "describe",
+        [catalog, require_typed_read](
+    sol::this_state lua_state, const std::string & kind ) {
+        require_typed_read();
+        if( !is_supported_game_id_kind( kind ) ) {
+            throw std::invalid_argument(
+                "services.registry.definitions.describe received an unknown id kind" );
+        }
+        sol::state_view state( lua_state );
+        sol::table result = state.create_table();
+        const bool enumerable = valid_kind( kind );
+        result["kind"] = kind;
+        result["typed"] = true;
+        result["enumerable"] = enumerable;
+        result["detail_level"] = enumerable ? "snapshot" : "identity";
+        result["fields"] = string_array( state, snapshot_fields( kind ) );
+        result["revision"] = catalog->revision();
+        if( enumerable ) {
+            result["count"] = catalog->index( kind ).size();
+        }
+        return result;
+    } );
+    definitions.set_function(
+        "exists",
+    [require_typed_read]( const script_game_id & id ) {
+        require_typed_read();
+        return id.is_valid();
+    } );
+    definitions.set_function(
+        "get",
+        [require_typed_read](
+    sol::this_state lua_state, const script_game_id & id ) {
+        require_typed_read();
+        return typed_definition_snapshot( sol::state_view( lua_state ), id );
+    } );
+    definitions.set_function(
+        "list",
+        [catalog, require_typed_read](
+            sol::this_state lua_state, const std::string & kind,
+    const sol::optional<sol::table> &raw_options ) {
+        require_typed_read();
+        if( !is_supported_game_id_kind( kind ) ) {
+            throw std::invalid_argument(
+                "services.registry.definitions.list received an unknown id kind" );
+        }
+        if( !valid_kind( kind ) ) {
+            throw std::invalid_argument(
+                "services.registry.definitions.list cannot enumerate this id kind" );
+        }
+        return build_registry_page(
+                   sol::state_view( lua_state ), *catalog, kind,
+                   read_list_options( raw_options ), true );
+    } );
+    definitions.set_function( "revision", [catalog, require_typed_read]() {
+        require_typed_read();
+        return catalog->revision();
+    } );
+    return definitions;
+}
+
 } // namespace
 
 void install_registry_api(
@@ -278,157 +405,15 @@ void install_registry_api(
         if( !valid_kind( kind ) ) {
             throw std::invalid_argument( "registry.list received an unknown registry kind" );
         }
-        const list_options options = read_list_options( raw_options );
-        sol::state_view state( lua_state );
-        const std::vector<registry_metadata> &index = catalog->index( kind, options.native_order );
-        std::vector<const registry_metadata *> matches;
-        matches.reserve( index.size() );
-        for( const registry_metadata &entry : index ) {
-            if( contains_query( entry.id, entry.name, options.query ) ) {
-                matches.push_back( &entry );
-            }
-        }
-
-        const std::size_t first = std::min<std::size_t>(
-                                      static_cast<std::size_t>( options.offset ), matches.size() );
-        const std::size_t last = std::min<std::size_t>(
-                                     first + static_cast<std::size_t>( options.limit ), matches.size() );
-        sol::table entries = state.create_table();
-        for( std::size_t index = first; index < last; ++index ) {
-            const registry_metadata &metadata = *matches[index];
-            if( options.details ) {
-                entries[index - first + 1] =
-                    definition_snapshot( state, kind, metadata.id );
-            } else {
-                sol::table entry = state.create_table();
-                entry["id"] = metadata.id;
-                entry["name"] = metadata.name;
-                entries[index - first + 1] = std::move( entry );
-            }
-        }
-
-        sol::table result = state.create_table();
-        result["kind"] = kind;
-        result["revision"] = catalog->revision();
-        result["offset"] = options.offset;
-        result["limit"] = options.limit;
-        result["total"] = matches.size();
-        result["returned"] = last - first;
-        result["has_more"] = last < matches.size();
-        result["entries"] = std::move( entries );
-        return result;
+        return build_registry_page(
+                   sol::state_view( lua_state ), *catalog, kind,
+                   read_list_options( raw_options ), false );
     } );
     registry.set_function( "revision", [catalog, require_read]() {
         require_read();
         return catalog->revision();
     } );
-
-    sol::table definitions = lua.create_table();
-    definitions.set_function(
-        "kinds",
-    [require_typed_read]( sol::this_state lua_state ) {
-        require_typed_read();
-        return string_array(
-                   sol::state_view( lua_state ), supported_game_id_kinds() );
-    } );
-    definitions.set_function(
-        "describe",
-        [catalog, require_typed_read](
-    sol::this_state lua_state, const std::string & kind ) {
-        require_typed_read();
-        if( !is_supported_game_id_kind( kind ) ) {
-            throw std::invalid_argument(
-                "services.registry.definitions.describe received an unknown id kind" );
-        }
-        sol::state_view state( lua_state );
-        sol::table result = state.create_table();
-        const bool enumerable = valid_kind( kind );
-        result["kind"] = kind;
-        result["typed"] = true;
-        result["enumerable"] = enumerable;
-        result["detail_level"] = enumerable ? "snapshot" : "identity";
-        result["fields"] = string_array( state, snapshot_fields( kind ) );
-        result["revision"] = catalog->revision();
-        if( enumerable ) {
-            result["count"] = catalog->index( kind ).size();
-        }
-        return result;
-    } );
-    definitions.set_function(
-        "exists",
-    [require_typed_read]( const script_game_id & id ) {
-        require_typed_read();
-        return id.is_valid();
-    } );
-    definitions.set_function(
-        "get",
-        [require_typed_read](
-    sol::this_state lua_state, const script_game_id & id ) {
-        require_typed_read();
-        return typed_definition_snapshot(
-                   sol::state_view( lua_state ), id );
-    } );
-    definitions.set_function(
-        "list",
-        [catalog, require_typed_read](
-            sol::this_state lua_state, const std::string & kind,
-    const sol::optional<sol::table> &raw_options ) {
-        require_typed_read();
-        if( !is_supported_game_id_kind( kind ) ) {
-            throw std::invalid_argument(
-                "services.registry.definitions.list received an unknown id kind" );
-        }
-        if( !valid_kind( kind ) ) {
-            throw std::invalid_argument(
-                "services.registry.definitions.list cannot enumerate this id kind" );
-        }
-        const list_options options = read_list_options( raw_options );
-        sol::state_view state( lua_state );
-        const std::vector<registry_metadata> &index = catalog->index( kind, options.native_order );
-        std::vector<const registry_metadata *> matches;
-        matches.reserve( index.size() );
-        for( const registry_metadata &entry : index ) {
-            if( contains_query( entry.id, entry.name, options.query ) ) {
-                matches.push_back( &entry );
-            }
-        }
-
-        const std::size_t first = std::min<std::size_t>(
-                                      static_cast<std::size_t>( options.offset ), matches.size() );
-        const std::size_t last = std::min<std::size_t>(
-                                     first + static_cast<std::size_t>( options.limit ), matches.size() );
-        sol::table entries = state.create_table();
-        for( std::size_t index = first; index < last; ++index ) {
-            const registry_metadata &metadata = *matches[index];
-            const script_game_id typed_id( kind, metadata.id );
-            if( options.details ) {
-                entries[index - first + 1] =
-                    typed_definition_snapshot( state, typed_id );
-            } else {
-                sol::table entry = state.create_table();
-                entry["id"] = typed_id;
-                entry["value"] = metadata.id;
-                entry["name"] = metadata.name;
-                entries[index - first + 1] = std::move( entry );
-            }
-        }
-
-        sol::table result = state.create_table();
-        result["kind"] = kind;
-        result["revision"] = catalog->revision();
-        result["offset"] = options.offset;
-        result["limit"] = options.limit;
-        result["total"] = matches.size();
-        result["returned"] = last - first;
-        result["has_more"] = last < matches.size();
-        result["entries"] = std::move( entries );
-        return result;
-    } );
-    definitions.set_function( "revision", [catalog, require_typed_read]() {
-        require_typed_read();
-        return catalog->revision();
-    } );
-    registry["definitions"] = std::move( definitions );
+    registry["definitions"] = make_registry_definitions_table( lua, catalog, require_typed_read );
     services["registry"] = std::move( registry );
 }
 

@@ -45,19 +45,15 @@ namespace cata::lua_platform
 {
 using namespace vehicles_detail;
 
+namespace
+{
 
-void install_vehicle_api(
-    sol::table &services,
+void install_vehicle_query_api(
+    sol::table &vehicles_api,
     const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<std::size_t()> &current_world_generation,
-    const std::function<void()> &require_read,
-    const std::function<void()> &require_write )
+    const std::function<void()> &require_read )
 {
-    static_cast<void>( current_runtime_generation );
-    static_cast<void>( current_world_generation );
-    static_cast<void>( require_write );
-    sol::state_view lua( services.lua_state() );
-    sol::table vehicles_api = lua.create_table();
     vehicles_api.set_function(
         "definitions",
         [require_read]( sol::this_state lua_state,
@@ -103,6 +99,63 @@ void install_vehicle_api(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+    vehicles_api.set_function(
+        "prototype_value",
+        [require_read]( const script_game_id & id,
+    const sol::optional<bool> &post_cataclysm ) {
+        require_read();
+        return prototype_value( id, post_cataclysm.value_or( true ) );
+    } );
+    vehicles_api.set_function(
+        "value",
+        [current_runtime_generation, current_world_generation, require_read](
+            sol::this_state lua_state, const game_handle & handle,
+    const sol::optional<sol::table> &options ) {
+        require_read();
+        return live_vehicle_value(
+                   lua_state, handle, options, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    vehicles_api.set_function(
+        "is_player_controlling",
+        [current_runtime_generation, current_world_generation, require_read](
+    sol::this_state lua_state, const game_handle & handle ) {
+        require_read();
+        return is_player_controlling_vehicle(
+                   lua_state, handle, current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    vehicles_api.set_function(
+        "has_part_flag",
+        [current_runtime_generation, current_world_generation, require_read](
+            sol::this_state lua_state, const game_handle & handle,
+            const std::string & flag,
+    const sol::optional<bool> &enabled ) {
+        require_read();
+        return vehicle_has_part_flag(
+                   lua_state, handle, flag,
+                   enabled.value_or( false ),
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+    vehicles_api.set_function(
+        "loaded",
+        [current_runtime_generation, current_world_generation, require_read](
+            sol::this_state lua_state,
+    const sol::optional<sol::table> &options ) {
+        require_read();
+        return list_loaded_vehicles(
+                   lua_state, options,
+                   current_runtime_generation(), current_world_generation() );
+    } );
+}
+
+void install_vehicle_control_api(
+    sol::table &vehicles_api,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_write )
+{
     vehicles_api.set_function(
         "rename",
         [current_runtime_generation, current_world_generation, require_write](
@@ -159,45 +212,6 @@ void install_vehicle_api(
                    current_world_generation() );
     } );
     vehicles_api.set_function(
-        "prototype_value",
-        [require_read]( const script_game_id & id,
-    const sol::optional<bool> &post_cataclysm ) {
-        require_read();
-        return prototype_value( id, post_cataclysm.value_or( true ) );
-    } );
-    vehicles_api.set_function(
-        "value",
-        [current_runtime_generation, current_world_generation, require_read](
-            sol::this_state lua_state, const game_handle & handle,
-    const sol::optional<sol::table> &options ) {
-        require_read();
-        return live_vehicle_value(
-                   lua_state, handle, options, current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    vehicles_api.set_function(
-        "is_player_controlling",
-        [current_runtime_generation, current_world_generation, require_read](
-    sol::this_state lua_state, const game_handle & handle ) {
-        require_read();
-        return is_player_controlling_vehicle(
-                   lua_state, handle, current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    vehicles_api.set_function(
-        "has_part_flag",
-        [current_runtime_generation, current_world_generation, require_read](
-            sol::this_state lua_state, const game_handle & handle,
-            const std::string & flag,
-    const sol::optional<bool> &enabled ) {
-        require_read();
-        return vehicle_has_part_flag(
-                   lua_state, handle, flag,
-                   enabled.value_or( false ),
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    vehicles_api.set_function(
         "spawn",
         [current_runtime_generation, current_world_generation, require_write](
             sol::this_state lua_state, const script_game_id & prototype,
@@ -227,6 +241,25 @@ void install_vehicle_api(
                    lua_state, handle, owner, current_runtime_generation(),
                    current_world_generation() );
     } );
+    vehicles_api.set_function(
+        "teleport",
+        [current_runtime_generation, current_world_generation, require_write](
+            sol::this_state lua_state, const game_handle & handle,
+            const script_tripoint_coord & destination,
+    const sol::optional<sol::table> &options ) {
+        require_write();
+        return teleport_live_vehicle(
+                   lua_state, handle, destination, options,
+                   current_runtime_generation(), current_world_generation() );
+    } );
+}
+
+void install_vehicle_service_api(
+    sol::table &vehicles_api,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_write )
+{
     vehicles_api.set_function(
         "quote_full_repair",
         [current_runtime_generation, current_world_generation, require_write](
@@ -265,27 +298,26 @@ void install_vehicle_api(
                    install_multiplier.value_or( 1.0 ),
                    current_runtime_generation(), current_world_generation() );
     } );
-    vehicles_api.set_function(
-        "loaded",
-        [current_runtime_generation, current_world_generation, require_read](
-            sol::this_state lua_state,
-    const sol::optional<sol::table> &options ) {
-        require_read();
-        return list_loaded_vehicles(
-                   lua_state, options,
-                   current_runtime_generation(), current_world_generation() );
-    } );
-    vehicles_api.set_function(
-        "teleport",
-        [current_runtime_generation, current_world_generation, require_write](
-            sol::this_state lua_state, const game_handle & handle,
-            const script_tripoint_coord & destination,
-    const sol::optional<sol::table> &options ) {
-        require_write();
-        return teleport_live_vehicle(
-                   lua_state, handle, destination, options,
-                   current_runtime_generation(), current_world_generation() );
-    } );
+}
+
+} // namespace
+
+
+void install_vehicle_api(
+    sol::table &services,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
+    sol::state_view lua( services.lua_state() );
+    sol::table vehicles_api = lua.create_table();
+    install_vehicle_query_api(
+        vehicles_api, current_runtime_generation, current_world_generation, require_read );
+    install_vehicle_control_api(
+        vehicles_api, current_runtime_generation, current_world_generation, require_write );
+    install_vehicle_service_api(
+        vehicles_api, current_runtime_generation, current_world_generation, require_write );
     services["vehicles"] = std::move( vehicles_api );
 }
 

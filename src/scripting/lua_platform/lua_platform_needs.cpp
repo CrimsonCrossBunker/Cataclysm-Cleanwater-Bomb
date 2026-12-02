@@ -297,17 +297,111 @@ sol::table modify_needs(
                state, sol::make_object( state, std::move( value ) ) );
 }
 
-} // namespace
-
-void install_need_api(
-    sol::table &services,
-    std::function<game_handle_runtime()> current_runtime_generation,
-    std::function<std::size_t()> current_world_generation,
-    std::function<void()> require_read,
-    std::function<void()> require_write )
+sol::table fill_stomach_needs(
+    sol::this_state lua_state, const game_handle &handle, const double capacity_fraction,
+    const double calories_per_ml, const game_handle_runtime &runtime_generation,
+    const std::size_t world_generation )
 {
-    sol::state_view lua( services.lua_state() );
-    sol::table needs = lua.create_table();
+    sol::state_view state( lua_state );
+    std::optional<game_handle_error> error;
+    Character *character = resolve_exact_character(
+                               handle, runtime_generation, world_generation, error );
+    if( character == nullptr ) {
+        return make_game_error_result( state, *error );
+    }
+    const double volume = units::to_milliliter( character->metabolism().stomach.capacity( *character ) ) *
+                          capacity_fraction;
+    if( !std::isfinite( volume ) || volume < 0 ||
+        volume > std::numeric_limits<int>::max() ) {
+        throw std::invalid_argument( "services.needs.fill_stomach target volume is outside its native range" );
+    }
+    const int amount_ml = std::max( static_cast<int>( volume ) -
+                                    units::to_milliliter( character->metabolism().stomach.contains() ), 0 );
+    const double calories = amount_ml * calories_per_ml;
+    if( !std::isfinite( calories ) || calories < 0 ||
+        calories > std::numeric_limits<int>::max() ) {
+        throw std::invalid_argument( "services.needs.fill_stomach calories are outside the native range" );
+    }
+    if( amount_ml > 0 ) {
+        character->metabolism().stomach.mod_calories( static_cast<int>( calories ) );
+        character->metabolism().stomach.mod_contents( units::from_milliliter( amount_ml ) );
+    }
+    return make_game_value_result( state, sol::make_object( state, amount_ml ) );
+}
+
+sol::table vomit_character(
+    sol::this_state lua_state, const game_handle &handle,
+    const game_handle_runtime &runtime_generation,
+    const std::size_t world_generation )
+{
+    sol::state_view state( lua_state );
+    std::optional<game_handle_error> error;
+    Character *character = resolve_exact_character(
+                               handle, runtime_generation, world_generation, error );
+    if( character == nullptr ) {
+        return make_game_error_result( state, *error );
+    }
+    character->vomit();
+    return make_game_value_result( state, sol::make_object( state, true ) );
+}
+
+sol::table fall_asleep_character(
+    sol::this_state lua_state, const game_handle &handle, const script_time_duration &duration,
+    const game_handle_runtime &runtime_generation,
+    const std::size_t world_generation )
+{
+    sol::state_view state( lua_state );
+    std::optional<game_handle_error> error;
+    Character *character = resolve_exact_character(
+                               handle, runtime_generation, world_generation, error );
+    if( character == nullptr ) {
+        return make_game_error_result( state, *error );
+    }
+    character->fall_asleep( duration.to_native() );
+    return make_game_value_result( state, sol::make_object( state, true ) );
+}
+
+sol::table modify_raw_pain_character(
+    sol::this_state lua_state, const game_handle &handle, const int delta,
+    const game_handle_runtime &runtime_generation,
+    const std::size_t world_generation )
+{
+    sol::state_view state( lua_state );
+    std::optional<game_handle_error> error;
+    Character *character = resolve_exact_character(
+                               handle, runtime_generation, world_generation, error );
+    if( !character ) {
+        return make_game_error_result( state, *error );
+    }
+    const std::int64_t pain = static_cast<std::int64_t>( character->get_pain() ) + delta;
+    character->set_pain( static_cast<int>( std::clamp<std::int64_t>(
+            pain, 0, std::numeric_limits<int>::max() ) ) );
+    return make_game_value_result( state, sol::make_object( state, character->get_pain() ) );
+}
+
+sol::table modify_pain_character(
+    sol::this_state lua_state, const game_handle &handle, const int delta,
+    const game_handle_runtime &runtime_generation,
+    const std::size_t world_generation )
+{
+    sol::state_view state( lua_state );
+    std::optional<game_handle_error> error;
+    Character *character = resolve_exact_character(
+                               handle, runtime_generation, world_generation, error );
+    if( character == nullptr ) {
+        return make_game_error_result( state, *error );
+    }
+    character->mod_pain( delta );
+    return make_game_value_result( state, sol::make_object( state, true ) );
+}
+
+void register_core_and_stomach_needs(
+    sol::table &needs,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
     needs.set_function(
         "get",
         [current_runtime_generation, current_world_generation, require_read](
@@ -370,62 +464,40 @@ void install_need_api(
             sol::this_state lua_state, const game_handle & handle, const double capacity_fraction,
     const double calories_per_ml ) {
         require_write();
-        sol::state_view state( lua_state );
-        std::optional<game_handle_error> error;
-        Character *character = resolve_exact_character(
-                                   handle, current_runtime_generation(), current_world_generation(), error );
-        if( character == nullptr ) {
-            return make_game_error_result( state, *error );
-        }
-        const double volume = units::to_milliliter( character->metabolism().stomach.capacity( *character ) ) *
-                              capacity_fraction;
-        if( !std::isfinite( volume ) || volume < 0 ||
-            volume > std::numeric_limits<int>::max() ) {
-            throw std::invalid_argument( "services.needs.fill_stomach target volume is outside its native range" );
-        }
-        const int amount_ml = std::max( static_cast<int>( volume ) -
-                                        units::to_milliliter( character->metabolism().stomach.contains() ), 0 );
-        const double calories = amount_ml * calories_per_ml;
-        if( !std::isfinite( calories ) || calories < 0 ||
-            calories > std::numeric_limits<int>::max() ) {
-            throw std::invalid_argument( "services.needs.fill_stomach calories are outside the native range" );
-        }
-        if( amount_ml > 0 ) {
-            character->metabolism().stomach.mod_calories( static_cast<int>( calories ) );
-            character->metabolism().stomach.mod_contents( units::from_milliliter( amount_ml ) );
-        }
-        return make_game_value_result( state, sol::make_object( state, amount_ml ) );
+        return fill_stomach_needs(
+                   lua_state, handle, capacity_fraction, calories_per_ml,
+                   current_runtime_generation(),
+                   current_world_generation() );
     } );
     needs.set_function(
         "vomit",
         [current_runtime_generation, current_world_generation, require_write](
     sol::this_state lua_state, const game_handle & handle ) {
         require_write();
-        sol::state_view state( lua_state );
-        std::optional<game_handle_error> error;
-        Character *character = resolve_exact_character(
-                                   handle, current_runtime_generation(), current_world_generation(), error );
-        if( character == nullptr ) {
-            return make_game_error_result( state, *error );
-        }
-        character->vomit();
-        return make_game_value_result( state, sol::make_object( state, true ) );
+        return vomit_character(
+                   lua_state, handle,
+                   current_runtime_generation(),
+                   current_world_generation() );
     } );
     needs.set_function(
         "fall_asleep",
         [current_runtime_generation, current_world_generation, require_write](
     sol::this_state lua_state, const game_handle & handle, const script_time_duration & duration ) {
         require_write();
-        sol::state_view state( lua_state );
-        std::optional<game_handle_error> error;
-        Character *character = resolve_exact_character(
-                                   handle, current_runtime_generation(), current_world_generation(), error );
-        if( character == nullptr ) {
-            return make_game_error_result( state, *error );
-        }
-        character->fall_asleep( duration.to_native() );
-        return make_game_value_result( state, sol::make_object( state, true ) );
+        return fall_asleep_character(
+                   lua_state, handle, duration,
+                   current_runtime_generation(),
+                   current_world_generation() );
     } );
+}
+
+void register_gut_and_vitamin_needs(
+    sol::table &needs,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
     needs.set_function(
         "get_gut_calories",
         [current_runtime_generation, current_world_generation, require_read](
@@ -522,23 +594,6 @@ void install_need_api(
                    current_world_generation() );
     } );
     needs.set_function(
-        "modify_raw_pain",
-        [current_runtime_generation, current_world_generation, require_write](
-    sol::this_state lua_state, const game_handle & handle, int delta ) {
-        require_write();
-        sol::state_view state( lua_state );
-        std::optional<game_handle_error> error;
-        Character *character = resolve_exact_character( handle, current_runtime_generation(),
-            current_world_generation(), error );
-        if( !character ) {
-            return make_game_error_result( state, *error );
-        }
-        const std::int64_t pain = static_cast<std::int64_t>( character->get_pain() ) + delta;
-        character->set_pain( static_cast<int>( std::clamp<std::int64_t>(
-                pain, 0, std::numeric_limits<int>::max() ) ) );
-        return make_game_value_result( state, sol::make_object( state, character->get_pain() ) );
-    } );
-    needs.set_function(
         "daily_calories",
         [current_runtime_generation, current_world_generation, require_read](
             sol::this_state lua_state, const game_handle & handle,
@@ -547,6 +602,25 @@ void install_need_api(
         require_read();
         return get_daily_calories(
                    lua_state, handle, day, type,
+                   current_runtime_generation(),
+                   current_world_generation() );
+    } );
+}
+
+void register_morale_sleep_health_and_pain_needs(
+    sol::table &needs,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
+    needs.set_function(
+        "modify_raw_pain",
+        [current_runtime_generation, current_world_generation, require_write](
+    sol::this_state lua_state, const game_handle & handle, int delta ) {
+        require_write();
+        return modify_raw_pain_character(
+                   lua_state, handle, delta,
                    current_runtime_generation(),
                    current_world_generation() );
     } );
@@ -643,16 +717,33 @@ void install_need_api(
         [current_runtime_generation, current_world_generation, require_write](
     sol::this_state lua_state, const game_handle & handle, int delta ) {
         require_write();
-        sol::state_view state( lua_state );
-        std::optional<game_handle_error> error;
-        Character *character = resolve_exact_character( handle, current_runtime_generation(),
-            current_world_generation(), error );
-        if( character == nullptr ) {
-            return make_game_error_result( state, *error );
-        }
-        character->mod_pain( delta );
-        return make_game_value_result( state, sol::make_object( state, true ) );
+        return modify_pain_character(
+                   lua_state, handle, delta,
+                   current_runtime_generation(),
+                   current_world_generation() );
     } );
+}
+
+} // namespace
+
+void install_need_api(
+    sol::table &services,
+    std::function<game_handle_runtime()> current_runtime_generation,
+    std::function<std::size_t()> current_world_generation,
+    std::function<void()> require_read,
+    std::function<void()> require_write )
+{
+    sol::state_view lua( services.lua_state() );
+    sol::table needs = lua.create_table();
+    register_core_and_stomach_needs(
+        needs, current_runtime_generation, current_world_generation,
+        require_read, require_write );
+    register_gut_and_vitamin_needs(
+        needs, current_runtime_generation, current_world_generation,
+        require_read, require_write );
+    register_morale_sleep_health_and_pain_needs(
+        needs, current_runtime_generation, current_world_generation,
+        require_read, require_write );
     services["needs"] = std::move( needs );
 }
 

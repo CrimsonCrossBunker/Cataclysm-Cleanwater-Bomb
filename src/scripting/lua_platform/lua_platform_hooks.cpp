@@ -34,7 +34,6 @@ native_callback_entity native_callback_entity::from_creature( Creature &value )
     result.creature_ = value.get_safe_reference();
     return result;
 }
-
 native_callback_entity native_callback_entity::from_item( item &value )
 {
     native_callback_entity result;
@@ -42,7 +41,6 @@ native_callback_entity native_callback_entity::from_item( item &value )
     result.item_ = value.get_safe_reference();
     return result;
 }
-
 native_callback_entity native_callback_entity::from_vehicle( vehicle &value )
 {
     native_callback_entity result;
@@ -50,42 +48,27 @@ native_callback_entity native_callback_entity::from_vehicle( vehicle &value )
     result.vehicle_ = value.get_safe_reference();
     return result;
 }
-
 native_callback_entity::native_callback_entity( const Character *value ) :
-    native_callback_entity( value == nullptr ? nullptr :
-                            static_cast<const Creature *>( value ) )
-{
-}
-
-native_callback_entity::native_callback_entity( const Creature *value ) :
-    native_callback_entity()
+    native_callback_entity( value == nullptr ? nullptr : static_cast<const Creature *>( value ) ) {}
+native_callback_entity::native_callback_entity( const Creature *value ) : native_callback_entity()
 {
     if( value != nullptr ) {
         *this = from_creature( const_cast<Creature &>( *value ) );
     }
 }
-
-native_callback_entity::native_callback_entity( const item *value ) :
-    native_callback_entity()
+native_callback_entity::native_callback_entity( const item *value ) : native_callback_entity()
 {
     if( value != nullptr ) {
         *this = from_item( const_cast<item &>( *value ) );
     }
 }
-
-native_callback_entity::native_callback_entity( const vehicle *value ) :
-    native_callback_entity()
+native_callback_entity::native_callback_entity( const vehicle *value ) : native_callback_entity()
 {
     if( value != nullptr ) {
         *this = from_vehicle( const_cast<vehicle &>( *value ) );
     }
 }
-
-native_callback_entity_kind native_callback_entity::kind() const noexcept
-{
-    return kind_;
-}
-
+native_callback_entity_kind native_callback_entity::kind() const noexcept { return kind_; }
 bool native_callback_entity::valid() const noexcept
 {
     switch( kind_ ) {
@@ -100,21 +83,9 @@ bool native_callback_entity::valid() const noexcept
     }
     return false;
 }
-
-safe_reference<Creature> native_callback_entity::creature_reference() const noexcept
-{
-    return creature_;
-}
-
-safe_reference<item> native_callback_entity::item_reference() const noexcept
-{
-    return item_;
-}
-
-safe_reference<vehicle> native_callback_entity::vehicle_reference() const noexcept
-{
-    return vehicle_;
-}
+safe_reference<Creature> native_callback_entity::creature_reference() const noexcept { return creature_; }
+safe_reference<item> native_callback_entity::item_reference() const noexcept { return item_; }
+safe_reference<vehicle> native_callback_entity::vehicle_reference() const noexcept { return vehicle_; }
 
 native_callback_talker snapshot_native_callback_talker( const const_talker &value )
 {
@@ -500,9 +471,12 @@ std::vector<native_menu_entry> collect_native_hook_menu_entries(
     return dispatch_native_hook_result( name, arguments ).menu_entries;
 }
 
-const std::vector<script_hook_spec> &script_hook_specs()
+namespace
 {
-    static const std::vector<script_hook_spec> specs = {
+
+void append_character_hook_specs( std::vector<script_hook_spec> &specs )
+{
+    specs.insert( specs.end(), {
         {
             "on_character_death", script_hook_mode::observe,
             { "character", "killer" }
@@ -587,6 +561,12 @@ const std::vector<script_hook_spec> &script_hook_specs()
             "on_craft_result", script_hook_mode::observe,
             { "character", "recipe", "result", "batch" }
         },
+    } );
+}
+
+void append_creature_and_world_hook_specs( std::vector<script_hook_spec> &specs )
+{
+    specs.insert( specs.end(), {
         {
             "on_creature_blocked", script_hook_mode::observe,
             { "creature", "source", "damage_blocked" }
@@ -672,6 +652,12 @@ const std::vector<script_hook_spec> &script_hook_specs()
             "on_mon_effect_removed", script_hook_mode::observe,
             { "monster", "effect", "body_part" }
         },
+    } );
+}
+
+void append_monster_and_action_hook_specs( std::vector<script_hook_spec> &specs )
+{
+    specs.insert( specs.end(), {
         {
             "on_monster_do_turn", script_hook_mode::observe,
             { "monster" }
@@ -757,8 +743,24 @@ const std::vector<script_hook_spec> &script_hook_specs()
         {
             "on_weather_updated", script_hook_mode::observe,
             { "weather", "temperature", "windpower" }
-        }
-    };
+        },
+    } );
+}
+
+std::vector<script_hook_spec> build_script_hook_specs()
+{
+    std::vector<script_hook_spec> specs;
+    append_character_hook_specs( specs );
+    append_creature_and_world_hook_specs( specs );
+    append_monster_and_action_hook_specs( specs );
+    return specs;
+}
+
+} // namespace
+
+const std::vector<script_hook_spec> &script_hook_specs()
+{
+    static const std::vector<script_hook_spec> specs = build_script_hook_specs();
     return specs;
 }
 

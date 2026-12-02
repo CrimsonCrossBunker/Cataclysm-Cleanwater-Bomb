@@ -88,6 +88,8 @@ struct character_content_transaction::impl {
 
     void validate_professions_and_widgets( const runtime &owner_runtime, bool check_engine_state,
                                            const character_content_validation_index &index ) const;
+    void validate_sidebar_extensions_and_cycles( bool check_engine_state,
+            const std::set<std::string> &widget_ids ) const;
     void validate_enchantments_and_bionics( const runtime &owner_runtime, bool check_engine_state,
                                             const character_content_validation_index &index ) const;
     void validate_spells_and_missions( const runtime &owner_runtime, bool check_engine_state,

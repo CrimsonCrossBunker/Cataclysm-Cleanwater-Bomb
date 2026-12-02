@@ -404,6 +404,176 @@ sol::table trigger_state(
                state, sol::make_object( state, std::move( value ) ) );
 }
 
+struct martial_art_api_callbacks {
+    std::function<game_handle_runtime()> current_runtime_generation;
+    std::function<std::size_t()> current_world_generation;
+    std::function<void()> require_read;
+    std::function<void()> require_write;
+};
+
+sol::table technique_state_result(
+    sol::this_state lua_state, const game_handle &handle,
+    const script_game_id &id,
+    const game_handle_runtime &runtime_generation,
+    const std::size_t world_generation )
+{
+    if( id.kind() != "martial_art_technique" || !id.is_valid() ) {
+        throw std::invalid_argument( "services.martial_arts.technique_state requires a valid technique id" );
+    }
+    sol::state_view state( lua_state );
+    std::optional<game_handle_error> error;
+    Character *character = resolve_exact_character(
+                               handle, runtime_generation, world_generation, error );
+    if( character == nullptr ) {
+        return make_game_error_result( state, *error );
+    }
+    const matec_id technique( id.value() );
+    const ret_val<void> availability = character->active_technique_availability( technique );
+    sol::table snapshot = state.create_table();
+    snapshot["id"] = id;
+    snapshot["available"] = availability.success();
+    snapshot["reason"] = availability.str();
+    snapshot["base_cooldown_seconds"] = to_seconds<double>( technique->cooldown );
+    snapshot["remaining_seconds"] = to_seconds<double>(
+                                        character->progression().martial_arts_data->technique_cooldown_remaining( technique ) );
+    return make_game_value_result( state, sol::make_object( state, std::move( snapshot ) ) );
+}
+
+void register_martial_art_definition_functions(
+    sol::table &martial_arts, const martial_art_api_callbacks &cb )
+{
+    martial_arts.set_function(
+        "definitions",
+        [cb]( sol::this_state lua_state,
+    const sol::optional<sol::table> &options ) {
+        cb.require_read();
+        return list_definitions( lua_state, options );
+    } );
+    martial_arts.set_function(
+        "definition",
+        [cb]( sol::this_state lua_state,
+    const script_game_id & id ) {
+        cb.require_read();
+        return get_definition( lua_state, id );
+    } );
+    martial_arts.set_function(
+        "technique_definitions",
+        [cb]( sol::this_state lua_state,
+    const sol::optional<sol::table> &options ) {
+        cb.require_read();
+        return list_technique_definitions( lua_state, options );
+    } );
+    martial_arts.set_function(
+        "technique_definition",
+        [cb]( sol::this_state lua_state,
+    const script_game_id & id ) {
+        cb.require_read();
+        return get_technique_definition( lua_state, id );
+    } );
+    martial_arts.set_function(
+        "technique_state",
+        [cb]( sol::this_state lua_state, const game_handle & handle,
+    const script_game_id & id ) {
+        cb.require_read();
+        return technique_state_result(
+                   lua_state, handle, id,
+                   cb.current_runtime_generation(), cb.current_world_generation() );
+    } );
+    martial_arts.set_function( "technique_name", [cb]( const std::string & id ) {
+        cb.require_read();
+        return matec_id( id )->name.translated();
+    } );
+    martial_arts.set_function( "technique_description", [cb]( const std::string & id ) {
+        cb.require_read();
+        // Authored short text, without the generated rule description.
+        return matec_id( id )->description.translated();
+    } );
+}
+
+void register_martial_art_state_functions(
+    sol::table &martial_arts, const martial_art_api_callbacks &cb )
+{
+    martial_arts.set_function(
+        "list",
+        [cb]( sol::this_state lua_state, const game_handle & handle,
+    const sol::optional<sol::table> &options ) {
+        cb.require_read();
+        return list_states(
+                   lua_state, handle, options,
+                   cb.current_runtime_generation(),
+                   cb.current_world_generation() );
+    } );
+    martial_arts.set_function(
+        "get",
+        [cb]( sol::this_state lua_state, const game_handle & handle,
+    const script_game_id & id ) {
+        cb.require_read();
+        return get_state(
+                   lua_state, handle, id,
+                   cb.current_runtime_generation(),
+                   cb.current_world_generation() );
+    } );
+    martial_arts.set_function(
+        "current",
+    [cb]( sol::this_state lua_state, const game_handle & handle ) {
+        cb.require_read();
+        return get_current_state(
+                   lua_state, handle,
+                   cb.current_runtime_generation(),
+                   cb.current_world_generation() );
+    } );
+    martial_arts.set_function(
+        "learn",
+        [cb]( sol::this_state lua_state, const game_handle & handle,
+    const script_game_id & id ) {
+        cb.require_write();
+        return learn_state(
+                   lua_state, handle, id,
+                   cb.current_runtime_generation(),
+                   cb.current_world_generation() );
+    } );
+    martial_arts.set_function(
+        "remove",
+        [cb]( sol::this_state lua_state, const game_handle & handle,
+    const script_game_id & id ) {
+        cb.require_write();
+        return remove_state(
+                   lua_state, handle, id,
+                   cb.current_runtime_generation(),
+                   cb.current_world_generation() );
+    } );
+    martial_arts.set_function(
+        "select",
+        [cb]( sol::this_state lua_state, const game_handle & handle,
+    const script_game_id & id ) {
+        cb.require_write();
+        return select_state(
+                   lua_state, handle, id,
+                   cb.current_runtime_generation(),
+                   cb.current_world_generation() );
+    } );
+    martial_arts.set_function(
+        "set_hands_free",
+        [cb]( sol::this_state lua_state, const game_handle & handle,
+    const bool keep_hands_free ) {
+        cb.require_write();
+        return set_hands_free_state(
+                   lua_state, handle, keep_hands_free,
+                   cb.current_runtime_generation(),
+                   cb.current_world_generation() );
+    } );
+    martial_arts.set_function(
+        "trigger",
+        [cb]( sol::this_state lua_state, const game_handle & handle,
+    const std::string & trigger ) {
+        cb.require_write();
+        return trigger_state(
+                   lua_state, handle, trigger,
+                   cb.current_runtime_generation(),
+                   cb.current_world_generation() );
+    } );
+}
+
 } // namespace
 
 void install_martial_art_api(
@@ -413,158 +583,14 @@ void install_martial_art_api(
     const std::function<void()> &require_read,
     const std::function<void()> &require_write )
 {
+    const martial_art_api_callbacks cb{
+        current_runtime_generation, current_world_generation,
+        require_read, require_write
+    };
     sol::state_view lua( services.lua_state() );
     sol::table martial_arts = lua.create_table();
-    martial_arts.set_function(
-        "definitions",
-        [require_read]( sol::this_state lua_state,
-    const sol::optional<sol::table> &options ) {
-        require_read();
-        return list_definitions( lua_state, options );
-    } );
-    martial_arts.set_function(
-        "definition",
-        [require_read]( sol::this_state lua_state,
-    const script_game_id & id ) {
-        require_read();
-        return get_definition( lua_state, id );
-    } );
-    martial_arts.set_function(
-        "technique_definitions",
-        [require_read]( sol::this_state lua_state,
-    const sol::optional<sol::table> &options ) {
-        require_read();
-        return list_technique_definitions( lua_state, options );
-    } );
-    martial_arts.set_function(
-        "technique_definition",
-        [require_read]( sol::this_state lua_state,
-    const script_game_id & id ) {
-        require_read();
-        return get_technique_definition( lua_state, id );
-    } );
-    martial_arts.set_function(
-        "technique_state",
-        [current_runtime_generation, current_world_generation, require_read](
-    sol::this_state lua_state, const game_handle & handle, const script_game_id & id ) {
-        require_read();
-        if( id.kind() != "martial_art_technique" || !id.is_valid() ) {
-            throw std::invalid_argument( "services.martial_arts.technique_state requires a valid technique id" );
-        }
-        sol::state_view state( lua_state );
-        std::optional<game_handle_error> error;
-        Character *character = resolve_exact_character(
-                                   handle, current_runtime_generation(), current_world_generation(), error );
-        if( character == nullptr ) {
-            return make_game_error_result( state, *error );
-        }
-        const matec_id technique( id.value() );
-        const ret_val<void> availability = character->active_technique_availability( technique );
-        sol::table snapshot = state.create_table();
-        snapshot["id"] = id;
-        snapshot["available"] = availability.success();
-        snapshot["reason"] = availability.str();
-        snapshot["base_cooldown_seconds"] = to_seconds<double>( technique->cooldown );
-        snapshot["remaining_seconds"] = to_seconds<double>(
-                                            character->progression().martial_arts_data->technique_cooldown_remaining( technique ) );
-        return make_game_value_result( state, sol::make_object( state, std::move( snapshot ) ) );
-    } );
-    martial_arts.set_function( "technique_name", [require_read]( const std::string & id ) {
-        require_read();
-        return matec_id( id )->name.translated();
-    } );
-    martial_arts.set_function( "technique_description", [require_read]( const std::string & id ) {
-        require_read();
-        // Authored short text, without the generated rule description.
-        return matec_id( id )->description.translated();
-    } );
-    martial_arts.set_function(
-        "list",
-        [current_runtime_generation, current_world_generation, require_read](
-            sol::this_state lua_state, const game_handle & handle,
-    const sol::optional<sol::table> &options ) {
-        require_read();
-        return list_states(
-                   lua_state, handle, options,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    martial_arts.set_function(
-        "get",
-        [current_runtime_generation, current_world_generation, require_read](
-            sol::this_state lua_state, const game_handle & handle,
-    const script_game_id & id ) {
-        require_read();
-        return get_state(
-                   lua_state, handle, id,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    martial_arts.set_function(
-        "current",
-        [current_runtime_generation, current_world_generation, require_read](
-    sol::this_state lua_state, const game_handle & handle ) {
-        require_read();
-        return get_current_state(
-                   lua_state, handle,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    martial_arts.set_function(
-        "learn",
-        [current_runtime_generation, current_world_generation, require_write](
-            sol::this_state lua_state, const game_handle & handle,
-    const script_game_id & id ) {
-        require_write();
-        return learn_state(
-                   lua_state, handle, id,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    martial_arts.set_function(
-        "remove",
-        [current_runtime_generation, current_world_generation, require_write](
-            sol::this_state lua_state, const game_handle & handle,
-    const script_game_id & id ) {
-        require_write();
-        return remove_state(
-                   lua_state, handle, id,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    martial_arts.set_function(
-        "select",
-        [current_runtime_generation, current_world_generation, require_write](
-            sol::this_state lua_state, const game_handle & handle,
-    const script_game_id & id ) {
-        require_write();
-        return select_state(
-                   lua_state, handle, id,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    martial_arts.set_function(
-        "set_hands_free",
-        [current_runtime_generation, current_world_generation, require_write](
-            sol::this_state lua_state, const game_handle & handle,
-    const bool keep_hands_free ) {
-        require_write();
-        return set_hands_free_state(
-                   lua_state, handle, keep_hands_free,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    martial_arts.set_function(
-        "trigger",
-        [current_runtime_generation, current_world_generation, require_write](
-            sol::this_state lua_state, const game_handle & handle,
-    const std::string & trigger ) {
-        require_write();
-        return trigger_state(
-                   lua_state, handle, trigger,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
+    register_martial_art_definition_functions( martial_arts, cb );
+    register_martial_art_state_functions( martial_arts, cb );
     services["martial_arts"] = std::move( martial_arts );
 }
 

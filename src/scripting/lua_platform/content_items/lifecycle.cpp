@@ -5,72 +5,52 @@
 namespace cata::lua_platform
 {
 
-bool items_content_transaction::validate_finalized( std::string &error ) const
+namespace
 {
-    if( !pimpl_->applied ) {
-        error = "items content transaction is not fully applied";
+
+bool check_finalized_entry(
+    const bool valid, const std::string &kind,
+    const std::string &id, std::string &error )
+{
+    if( !valid ) {
+        error = "Lua-first " + kind + " '" + id + "' did not survive global finalization";
         return false;
     }
-    if( pimpl_->finalization_validated ) {
-        error = "items content finalization was already validated";
+    return true;
+}
+
+template<typename IdType, typename Registration>
+bool check_finalized_id_list(
+    const std::vector<Registration> &entries, const char *kind, std::string &error )
+{
+    for( const Registration &entry : entries ) {
+        if( !check_finalized_entry( IdType( entry.definition->id ).is_valid(), kind,
+                                    entry.definition->id, error ) ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
+bool items_content_transaction::impl::validate_finalized_catalogs( std::string &error ) const
+{
+    if( !check_finalized_id_list<quality_id>( tool_qualities, "tool quality", error ) ||
+        !check_finalized_id_list<skill_displayType_id>(
+            skill_displays, "skill display category", error ) ||
+        !check_finalized_id_list<skill_id>( skills, "skill", error ) ||
+        !check_finalized_id_list<vitamin_id>( vitamins, "vitamin", error ) ||
+        !check_finalized_id_list<flag_id>( json_flags, "JSON flag", error ) ||
+        !check_finalized_id_list<jmath_func_id>( math_functions, "math function", error ) ||
+        !check_finalized_id_list<damage_type_id>( damage_types, "damage type", error ) ||
+        !check_finalized_id_list<material_id>( materials, "material", error ) ) {
         return false;
     }
-    const auto check = [&error]( const bool valid, const std::string & kind,
-    const std::string & id ) {
-        if( !valid ) {
-            error = "Lua-first " + kind + " '" + id + "' did not survive global finalization";
-            return false;
-        }
-        return true;
-    };
-    for( const tool_quality_registration &entry : pimpl_->tool_qualities ) {
-        if( !check( quality_id( entry.definition->id ).is_valid(), "tool quality",
-                    entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const skill_display_registration &entry : pimpl_->skill_displays ) {
-        if( !check( skill_displayType_id( entry.definition->id ).is_valid(), "skill display category",
-                    entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const skill_registration &entry : pimpl_->skills ) {
-        if( !check( skill_id( entry.definition->id ).is_valid(), "skill", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const vitamin_registration &entry : pimpl_->vitamins ) {
-        if( !check( vitamin_id( entry.definition->id ).is_valid(), "vitamin", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const json_flag_registration &entry : pimpl_->json_flags ) {
-        if( !check( flag_id( entry.definition->id ).is_valid(), "JSON flag", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const math_function_registration &entry : pimpl_->math_functions ) {
-        if( !check( jmath_func_id( entry.definition->id ).is_valid(), "math function",
-                    entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const damage_type_registration &entry : pimpl_->damage_types ) {
-        if( !check( damage_type_id( entry.definition->id ).is_valid(), "damage type",
-                    entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const material_registration &entry : pimpl_->materials ) {
-        if( !check( material_id( entry.definition->id ).is_valid(), "material", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const ammunition_type_registration &entry : pimpl_->ammunition_types ) {
+    for( const ammunition_type_registration &entry : ammunition_types ) {
         const ammotype id( entry.definition->id );
-        if( !check( id.is_valid(), "ammunition type",
-                    entry.definition->id ) ) {
+        if( !check_finalized_entry( id.is_valid(), "ammunition type",
+                                    entry.definition->id, error ) ) {
             return false;
         }
         // A default item can inherit its definition from a later JSON file or
@@ -83,83 +63,57 @@ bool items_content_transaction::validate_finalized( std::string &error ) const
             return false;
         }
     }
-    for( const item_category_registration &entry : pimpl_->item_categories ) {
-        if( !check( item_category_id( entry.definition->id ).is_valid(), "item category",
-                    entry.definition->id ) ) {
+    if( !check_finalized_id_list<item_category_id>( item_categories, "item category", error ) ||
+        !check_finalized_id_list<crafting_category_id>(
+            crafting_categories, "recipe category", error ) ||
+        !check_finalized_id_list<proficiency_category_id>(
+            proficiency_categories, "proficiency category", error ) ||
+        !check_finalized_id_list<proficiency_id>( proficiencies, "proficiency", error ) ||
+        !check_finalized_id_list<weapon_category_id>(
+            weapon_categories, "weapon category", error ) ) {
+        return false;
+    }
+    for( const requirement_registration &entry : requirements ) {
+        if( !check_finalized_entry(
+                requirement_data::registry().count( requirement_id( entry.definition->id ) ) != 0,
+                "requirement", entry.definition->id, error ) ) {
             return false;
         }
     }
-    for( const crafting_category_registration &entry : pimpl_->crafting_categories ) {
-        if( !check( crafting_category_id( entry.definition->id ).is_valid(), "recipe category",
-                    entry.definition->id ) ) {
+    for( const recipe_group_registration &entry : recipe_groups ) {
+        if( !check_finalized_entry( detail::recipe_group_exists( entry.definition->id ),
+                                    "recipe group", entry.definition->id, error ) ) {
             return false;
         }
     }
-    for( const proficiency_category_registration &entry : pimpl_->proficiency_categories ) {
-        if( !check( proficiency_category_id( entry.definition->id ).is_valid(), "proficiency category",
-                    entry.definition->id ) ) {
+    if( !check_finalized_id_list<scenttype_id>( scent_types, "scent type", error ) ||
+        !check_finalized_id_list<string_id<butchery_requirements>>(
+            butchery_requirement_entries, "butchery requirement", error ) ) {
+        return false;
+    }
+    for( const item_action_registration &entry : item_actions ) {
+        if( !check_finalized_entry( detail::item_action_registry_find( entry.definition->id ) != nullptr,
+                                    "item action", entry.definition->id, error ) ) {
             return false;
         }
     }
-    for( const proficiency_registration &entry : pimpl_->proficiencies ) {
-        if( !check( proficiency_id( entry.definition->id ).is_valid(), "proficiency",
-                    entry.definition->id ) ) {
+    for( const item_group_registration &entry : item_groups ) {
+        if( !check_finalized_entry( item_group::group_is_defined( item_group_id( entry.definition->id ) ),
+                                    "item group", entry.definition->id, error ) ) {
             return false;
         }
     }
-    for( const weapon_category_registration &entry : pimpl_->weapon_categories ) {
-        if( !check( weapon_category_id( entry.definition->id ).is_valid(), "weapon category",
-                    entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const requirement_registration &entry : pimpl_->requirements ) {
-        if( !check( requirement_data::registry().count( requirement_id( entry.definition->id ) ) != 0,
-                    "requirement", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const recipe_group_registration &entry : pimpl_->recipe_groups ) {
-        if( !check( detail::recipe_group_exists( entry.definition->id ), "recipe group",
-                    entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const scent_type_registration &entry : pimpl_->scent_types ) {
-        if( !check( scenttype_id( entry.definition->id ).is_valid(), "scent type",
-                    entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const butchery_requirement_registration &entry : pimpl_->butchery_requirement_entries ) {
-        if( !check( string_id<butchery_requirements>( entry.definition->id ).is_valid(),
-                    "butchery requirement", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const item_action_registration &entry : pimpl_->item_actions ) {
-        if( !check( detail::item_action_registry_find( entry.definition->id ) != nullptr,
-                    "item action", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const item_group_registration &entry : pimpl_->item_groups ) {
-        if( !check( item_group::group_is_defined( item_group_id( entry.definition->id ) ),
-                    "item group", entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const ammo_effect_registration &entry : pimpl_->ammo_effects ) {
-        if( !check( ammo_effect_str_id( entry.definition->id ).is_valid(), "ammo effect",
-                    entry.definition->id ) ) {
-            return false;
-        }
-    }
-    for( const item_registration &entry : pimpl_->items ) {
+    return check_finalized_id_list<ammo_effect_str_id>( ammo_effects, "ammo effect", error );
+}
+
+bool items_content_transaction::impl::validate_finalized_items( std::string &error ) const
+{
+    for( const item_registration &entry : items ) {
         const item_definition_data &definition = *entry.definition;
         if( !definition.is_abstract &&
-            !check( item_controller->get_generic_factory().is_valid( itype_id( definition.id ) ),
-                    "item", definition.id ) ) {
+            !check_finalized_entry(
+                item_controller->get_generic_factory().is_valid( itype_id( definition.id ) ),
+                "item", definition.id, error ) ) {
             return false;
         }
         if( definition.book && !definition.book->martial_art.empty() &&
@@ -213,7 +167,12 @@ bool items_content_transaction::validate_finalized( std::string &error ) const
             }
         }
     }
-    for( const recipe_registration &entry : pimpl_->recipes ) {
+    return true;
+}
+
+bool items_content_transaction::impl::validate_finalized_recipes( std::string &error ) const
+{
+    for( const recipe_registration &entry : recipes ) {
         if( entry.shadowed_by_later_source ) {
             continue;
         }
@@ -223,8 +182,8 @@ bool items_content_transaction::validate_finalized( std::string &error ) const
         if( !entry.definition->nested_category && native_dict.count( id ) == 0 ) {
             const itype_id result( entry.definition->result );
             const requirement_id inline_id = recipe_root_requirement_id( id, *entry.definition );
-            const auto uses_blacklisted_requirement = []( const recipe_requirement_sets & requirements ) {
-                return std::any_of( requirements.begin(), requirements.end(), []( const auto & req ) {
+            const auto uses_blacklisted_requirement = []( const recipe_requirement_sets & req_sets ) {
+                return std::any_of( req_sets.begin(), req_sets.end(), []( const auto & req ) {
                     return requirement_id( req.first )->is_blacklisted();
                 } );
             };
@@ -248,9 +207,176 @@ bool items_content_transaction::validate_finalized( std::string &error ) const
                 continue;
             }
         }
-        if( !check( native_dict.count( id ) != 0, "recipe", entry.definition->id ) ) {
+        if( !check_finalized_entry( native_dict.count( id ) != 0, "recipe",
+                                    entry.definition->id, error ) ) {
             return false;
         }
+    }
+    return true;
+}
+
+void items_content_transaction::impl::restore_requirements_undo(
+    std::vector<std::pair<requirement_id, std::optional<requirement_data>>> &undo )
+{
+    for( auto it = undo.rbegin(); it != undo.rend(); ++it ) {
+        requirement_data::pop_requirement_layer( it->first );
+        requirement_data::registry().erase( it->first );
+        if( it->second ) {
+            requirement_data::registry()[it->first] = *it->second;
+        }
+    }
+    undo.clear();
+}
+
+void items_content_transaction::impl::rollback_foundations_phase()
+{
+    using content_detail::restore_factory_undo;
+    for( auto it = item_migration_undo.rbegin(); it != item_migration_undo.rend(); ++it ) {
+        if( it->second ) {
+            item_controller->migrations[it->first] = std::move( *it->second );
+        } else {
+            item_controller->migrations.erase( it->first );
+        }
+    }
+    item_migration_undo.clear();
+    restore_factory_undo( detail::damage_type_registry(), damage_type_undo );
+    restore_factory_undo( detail::vitamin_registry(), vitamin_undo );
+    for( auto it = skill_undo.rbegin(); it != skill_undo.rend(); ++it ) {
+        const skill_id id = it->first;
+        Skill::skills.erase( std::remove_if( Skill::skills.begin(), Skill::skills.end(),
+        [&id]( const Skill & value ) {
+            return value.ident() == id;
+        } ), Skill::skills.end() );
+        Skill::contextual_skills.erase( id );
+        if( it->second ) {
+            if( it->second->is_contextual_skill() ) {
+                Skill::contextual_skills[id] = *it->second;
+            } else {
+                Skill::skills.push_back( *it->second );
+            }
+        }
+    }
+    skill_undo.clear();
+    for( auto it = skill_display_undo.rbegin(); it != skill_display_undo.rend(); ++it ) {
+        const skill_displayType_id id = it->first;
+        SkillDisplayType::skillTypes.erase(
+            std::remove_if( SkillDisplayType::skillTypes.begin(), SkillDisplayType::skillTypes.end(),
+        [&id]( const SkillDisplayType & value ) {
+            return value.ident() == id;
+        } ),
+        SkillDisplayType::skillTypes.end() );
+        if( it->second ) {
+            SkillDisplayType::skillTypes.push_back( *it->second );
+        }
+    }
+    skill_display_undo.clear();
+    restore_factory_undo( detail::tool_quality_registry(), tool_quality_undo );
+    restore_factory_undo( detail::jmath_func_registry(), math_function_undo );
+    restore_factory_undo( detail::json_flag_registry(), json_flag_undo );
+}
+
+void items_content_transaction::impl::rollback_recipes_phase()
+{
+    for( auto it = recipe_undo.rbegin(); it != recipe_undo.rend(); ++it ) {
+        if( it->second ) {
+            recipe_dict.recipes[it->first] = *it->second;
+        } else {
+            recipe_dict.recipes.erase( it->first );
+        }
+    }
+    recipe_undo.clear();
+    for( auto it = uncraft_undo.rbegin(); it != uncraft_undo.rend(); ++it ) {
+        if( it->second ) {
+            recipe_dict.uncraft[it->first] = *it->second;
+        } else {
+            recipe_dict.uncraft.erase( it->first );
+        }
+    }
+    uncraft_undo.clear();
+    restore_requirements_undo( recipe_requirement_undo );
+}
+
+void items_content_transaction::impl::rollback_definitions_phase()
+{
+    using content_detail::restore_factory_undo;
+    for( auto it = item_abstract_undo.rbegin(); it != item_abstract_undo.rend(); ++it ) {
+        auto &factory = item_controller->get_generic_factory();
+        if( it->second ) {
+            factory.restore_abstract( *it->second );
+        } else {
+            factory.erase_abstract( it->first );
+        }
+    }
+    item_abstract_undo.clear();
+    if( !item_undo.empty() ) {
+        restore_factory_undo( item_controller->get_generic_factory(), item_undo );
+        item_controller->m_runtimes_dirty = true;
+        item_controller->templates_all_cache.clear();
+        item_controller->armor_containers.clear();
+    }
+}
+
+void items_content_transaction::impl::rollback_item_groups_phase()
+{
+    for( auto it = item_group_extension_undo.rbegin();
+         it != item_group_extension_undo.rend(); ++it ) {
+        const auto existing = item_controller->m_template_groups.find( it->first );
+        if( existing != item_controller->m_template_groups.end() ) {
+            existing->second->truncate_entries( it->second );
+        }
+    }
+    item_group_extension_undo.clear();
+    for( auto it = item_group_undo.rbegin(); it != item_group_undo.rend(); ++it ) {
+        item_controller->m_template_groups.erase( it->first );
+        if( it->second ) {
+            item_controller->m_template_groups[it->first] = std::move( it->second );
+        }
+    }
+    item_group_undo.clear();
+}
+
+void items_content_transaction::impl::rollback_catalogs_phase()
+{
+    using content_detail::restore_factory_undo;
+    for( auto it = ammunition_type_undo.rbegin(); it != ammunition_type_undo.rend(); ++it ) {
+        if( it->second ) {
+            ammunition_type::registry()[it->first] = *it->second;
+        } else {
+            ammunition_type::registry().erase( it->first );
+        }
+    }
+    ammunition_type_undo.clear();
+    restore_factory_undo( detail::crafting_category_registry(), crafting_category_undo );
+    for( auto it = item_category_undo.rbegin(); it != item_category_undo.rend(); ++it ) {
+        const item_category_id &id = std::get<0>( *it );
+        if( std::get<1>( *it ) ) {
+            detail::item_category_registry().restore( *std::get<1>( *it ) );
+        } else {
+            detail::item_category_registry().erase( id );
+        }
+        item_category_spawn_rates::get_item_category_spawn_rates().set_spawn_rate(
+            id, std::get<2>( *it ) );
+    }
+    item_category_undo.clear();
+    restore_factory_undo( detail::weapon_category_registry(), weapon_category_undo );
+    restore_factory_undo( detail::proficiency_registry(), proficiency_undo );
+    restore_factory_undo( detail::proficiency_category_registry(), proficiency_category_undo );
+}
+
+bool items_content_transaction::validate_finalized( std::string &error ) const
+{
+    if( !pimpl_->applied ) {
+        error = "items content transaction is not fully applied";
+        return false;
+    }
+    if( pimpl_->finalization_validated ) {
+        error = "items content finalization was already validated";
+        return false;
+    }
+    if( !pimpl_->validate_finalized_catalogs( error ) ||
+        !pimpl_->validate_finalized_items( error ) ||
+        !pimpl_->validate_finalized_recipes( error ) ) {
+        return false;
     }
     pimpl_->finalization_validated = true;
     error.clear();
@@ -260,105 +386,21 @@ bool items_content_transaction::validate_finalized( std::string &error ) const
 void items_content_transaction::rollback_phase( const items_content_rollback_phase phase )
 {
     using content_detail::restore_factory_undo;
-    const auto restore_requirements = []( auto & undo ) {
-        for( auto it = undo.rbegin(); it != undo.rend(); ++it ) {
-            requirement_data::pop_requirement_layer( it->first );
-            requirement_data::registry().erase( it->first );
-            if( it->second ) {
-                requirement_data::registry()[it->first] = *it->second;
-            }
-        }
-        undo.clear();
-    };
     switch( phase ) {
         case items_content_rollback_phase::foundations:
-            for( auto it = pimpl_->item_migration_undo.rbegin(); it != pimpl_->item_migration_undo.rend();
-                 ++it ) {
-                if( it->second ) {
-                    item_controller->migrations[it->first] = std::move( *it->second );
-                } else {
-                    item_controller->migrations.erase( it->first );
-                }
-            }
-            pimpl_->item_migration_undo.clear();
-            restore_factory_undo( detail::damage_type_registry(), pimpl_->damage_type_undo );
-            restore_factory_undo( detail::vitamin_registry(), pimpl_->vitamin_undo );
-            for( auto it = pimpl_->skill_undo.rbegin(); it != pimpl_->skill_undo.rend(); ++it ) {
-                const skill_id id = it->first;
-                Skill::skills.erase( std::remove_if( Skill::skills.begin(), Skill::skills.end(),
-                [&id]( const Skill & value ) {
-                    return value.ident() == id;
-                } ), Skill::skills.end() );
-                Skill::contextual_skills.erase( id );
-                if( it->second ) {
-                    if( it->second->is_contextual_skill() ) {
-                        Skill::contextual_skills[id] = *it->second;
-                    } else {
-                        Skill::skills.push_back( *it->second );
-                    }
-                }
-            }
-            pimpl_->skill_undo.clear();
-            for( auto it = pimpl_->skill_display_undo.rbegin(); it != pimpl_->skill_display_undo.rend();
-                 ++it ) {
-                const skill_displayType_id id = it->first;
-                SkillDisplayType::skillTypes.erase(
-                    std::remove_if( SkillDisplayType::skillTypes.begin(), SkillDisplayType::skillTypes.end(),
-                [&id]( const SkillDisplayType & value ) {
-                    return value.ident() == id;
-                } ),
-                SkillDisplayType::skillTypes.end() );
-                if( it->second ) {
-                    SkillDisplayType::skillTypes.push_back( *it->second );
-                }
-            }
-            pimpl_->skill_display_undo.clear();
-            restore_factory_undo( detail::tool_quality_registry(), pimpl_->tool_quality_undo );
-            restore_factory_undo( detail::jmath_func_registry(), pimpl_->math_function_undo );
-            restore_factory_undo( detail::json_flag_registry(), pimpl_->json_flag_undo );
+            pimpl_->rollback_foundations_phase();
             break;
         case items_content_rollback_phase::materials:
             restore_factory_undo( detail::material_registry(), pimpl_->material_undo );
             break;
         case items_content_rollback_phase::recipes:
-            for( auto it = pimpl_->recipe_undo.rbegin(); it != pimpl_->recipe_undo.rend(); ++it ) {
-                if( it->second ) {
-                    recipe_dict.recipes[it->first] = *it->second;
-                } else {
-                    recipe_dict.recipes.erase( it->first );
-                }
-            }
-            pimpl_->recipe_undo.clear();
-            for( auto it = pimpl_->uncraft_undo.rbegin(); it != pimpl_->uncraft_undo.rend(); ++it ) {
-                if( it->second ) {
-                    recipe_dict.uncraft[it->first] = *it->second;
-                } else {
-                    recipe_dict.uncraft.erase( it->first );
-                }
-            }
-            pimpl_->uncraft_undo.clear();
-            restore_requirements( pimpl_->recipe_requirement_undo );
+            pimpl_->rollback_recipes_phase();
             break;
         case items_content_rollback_phase::definitions:
-            for( auto it = pimpl_->item_abstract_undo.rbegin(); it != pimpl_->item_abstract_undo.rend();
-                 ++it ) {
-                auto &factory = item_controller->get_generic_factory();
-                if( it->second ) {
-                    factory.restore_abstract( *it->second );
-                } else {
-                    factory.erase_abstract( it->first );
-                }
-            }
-            pimpl_->item_abstract_undo.clear();
-            if( !pimpl_->item_undo.empty() ) {
-                restore_factory_undo( item_controller->get_generic_factory(), pimpl_->item_undo );
-                item_controller->m_runtimes_dirty = true;
-                item_controller->templates_all_cache.clear();
-                item_controller->armor_containers.clear();
-            }
+            pimpl_->rollback_definitions_phase();
             break;
         case items_content_rollback_phase::requirements:
-            restore_requirements( pimpl_->requirement_undo );
+            items_content_transaction::impl::restore_requirements_undo( pimpl_->requirement_undo );
             break;
         case items_content_rollback_phase::recipe_groups:
             for( auto it = pimpl_->recipe_group_undo.rbegin(); it != pimpl_->recipe_group_undo.rend(); ++it ) {
@@ -370,21 +412,7 @@ void items_content_transaction::rollback_phase( const items_content_rollback_pha
             pimpl_->recipe_group_undo.clear();
             break;
         case items_content_rollback_phase::item_groups:
-            for( auto it = pimpl_->item_group_extension_undo.rbegin();
-                 it != pimpl_->item_group_extension_undo.rend(); ++it ) {
-                const auto existing = item_controller->m_template_groups.find( it->first );
-                if( existing != item_controller->m_template_groups.end() ) {
-                    existing->second->truncate_entries( it->second );
-                }
-            }
-            pimpl_->item_group_extension_undo.clear();
-            for( auto it = pimpl_->item_group_undo.rbegin(); it != pimpl_->item_group_undo.rend(); ++it ) {
-                item_controller->m_template_groups.erase( it->first );
-                if( it->second ) {
-                    item_controller->m_template_groups[it->first] = std::move( it->second );
-                }
-            }
-            pimpl_->item_group_undo.clear();
+            pimpl_->rollback_item_groups_phase();
             break;
         case items_content_rollback_phase::metadata:
             for( auto it = pimpl_->item_action_undo.rbegin(); it != pimpl_->item_action_undo.rend(); ++it ) {
@@ -405,31 +433,7 @@ void items_content_transaction::rollback_phase( const items_content_rollback_pha
             }
             break;
         case items_content_rollback_phase::catalogs:
-            for( auto it = pimpl_->ammunition_type_undo.rbegin(); it != pimpl_->ammunition_type_undo.rend();
-                 ++it ) {
-                if( it->second ) {
-                    ammunition_type::registry()[it->first] = *it->second;
-                } else {
-                    ammunition_type::registry().erase( it->first );
-                }
-            }
-            pimpl_->ammunition_type_undo.clear();
-            restore_factory_undo( detail::crafting_category_registry(), pimpl_->crafting_category_undo );
-            for( auto it = pimpl_->item_category_undo.rbegin(); it != pimpl_->item_category_undo.rend();
-                 ++it ) {
-                const item_category_id &id = std::get<0>( *it );
-                if( std::get<1>( *it ) ) {
-                    detail::item_category_registry().restore( *std::get<1>( *it ) );
-                } else {
-                    detail::item_category_registry().erase( id );
-                }
-                item_category_spawn_rates::get_item_category_spawn_rates().set_spawn_rate(
-                    id, std::get<2>( *it ) );
-            }
-            pimpl_->item_category_undo.clear();
-            restore_factory_undo( detail::weapon_category_registry(), pimpl_->weapon_category_undo );
-            restore_factory_undo( detail::proficiency_registry(), pimpl_->proficiency_undo );
-            restore_factory_undo( detail::proficiency_category_registry(), pimpl_->proficiency_category_undo );
+            pimpl_->rollback_catalogs_phase();
             break;
     }
     pimpl_->applied = false;

@@ -131,57 +131,9 @@ static sol::table item_classification(
     return result;
 }
 
-sol::table snapshot_item(
-    sol::state_view lua, const item &entry,
-    const int relation_limit )
+static void populate_item_nutrition_condition_resources(
+    sol::state_view lua, const item &entry, sol::table &result )
 {
-    sol::table result = lua.create_table();
-    result["uid"] = entry.uid().get_value();
-    result["id"] = script_game_id(
-                       "item", entry.typeId().str() );
-    result["name"] = bounded_item_text( entry.tname() );
-    result["display_name"] =
-        bounded_item_text( entry.display_name() );
-    result["type_name"] =
-        bounded_item_text( entry.type_name() );
-    result["description"] = bounded_item_text(
-                                entry.type->description.translated( 1 ) );
-
-    const item_category &category =
-        ccb::domains::items::get_category_shallow( entry );
-    sol::table category_value = lua.create_table();
-    category_value["id"] = category.get_id().str();
-    category_value["name"] = category.name_header();
-    result["category"] = std::move( category_value );
-
-    result["charges"] = entry.charges;
-    result["count_by_charges"] =
-        entry.count_by_charges();
-    result["stackable"] = ccb::domains::items::is_stackable( entry );
-    result["infinite_charges"] =
-        ccb::domains::items::has_infinite_charges( entry );
-    result["active"] = entry.is_active();
-    result["favorite"] = entry.is_favorite;
-    result["weight"] = mass_value( entry.weight() );
-    result["weight_without_contents"] =
-        mass_value( entry.weight( false ) );
-    result["volume"] = volume_value( entry.volume() );
-    result["price_pre_cataclysm"] =
-        money_value( ccb::domains::items::price( entry,  false ) );
-    result["price_post_cataclysm"] =
-        money_value( ccb::domains::items::price( entry,  true ) );
-    result["birthday"] =
-        script_time_point::from_native( ccb::domains::items::birthday( entry ) );
-    result["rot"] =
-        script_time_duration::from_native( ccb::domains::items::get_rot( entry ) );
-    result["relative_rot"] = ccb::domains::items::get_relative_rot( entry );
-    result["goes_bad"] = ccb::domains::items::goes_bad( entry );
-    result["fresh"] = ccb::domains::items::is_fresh( entry );
-    result["going_bad"] = ccb::domains::items::is_going_bad( entry );
-    result["rotten"] = ccb::domains::items::rotten( entry );
-    result["conductive"] = ccb::domains::items::conductive( entry );
-    result["irradiation"] = entry.irradiation;
-
     if( entry.get_comestible() ) {
         const nutrients effective =
             default_character_compute_effective_nutrients( entry );
@@ -234,19 +186,15 @@ sol::table snapshot_item(
     resources["uses_energy"] = ccb::domains::items::uses_energy( entry );
     if( ccb::domains::items::uses_energy( entry ) ) {
         resources["energy"] = energy_value(
-                                  ccb::domains::items::energy_remaining( entry, 
-                                      nullptr, true ) );
+                                  ccb::domains::items::energy_remaining( entry,
+                                          nullptr, true ) );
     }
     result["resources"] = std::move( resources );
+}
 
-    result["classification"] =
-        item_classification( lua, entry );
-    result["contents_count"] =
-        ccb::domains::items::num_item_stacks( entry );
-    result["pocket_count"] =
-        entry.get_contents().size();
-    result["relation_limit"] = relation_limit;
-
+static void populate_item_relations_and_owners(
+    sol::state_view lua, const item &entry, const int relation_limit, sol::table &result )
+{
     std::vector<std::string> materials;
     materials.reserve( entry.made_of().size() );
     for( const auto &material : entry.made_of() ) {
@@ -313,6 +261,70 @@ sol::table snapshot_item(
             bounded_item_text( ccb::domains::items::get_old_owner_name( entry ) );
         result["old_owner"] = std::move( owner_value );
     }
+}
+
+sol::table snapshot_item(
+    sol::state_view lua, const item &entry,
+    const int relation_limit )
+{
+    sol::table result = lua.create_table();
+    result["uid"] = entry.uid().get_value();
+    result["id"] = script_game_id(
+                       "item", entry.typeId().str() );
+    result["name"] = bounded_item_text( entry.tname() );
+    result["display_name"] =
+        bounded_item_text( entry.display_name() );
+    result["type_name"] =
+        bounded_item_text( entry.type_name() );
+    result["description"] = bounded_item_text(
+                                entry.type->description.translated( 1 ) );
+
+    const item_category &category =
+        ccb::domains::items::get_category_shallow( entry );
+    sol::table category_value = lua.create_table();
+    category_value["id"] = category.get_id().str();
+    category_value["name"] = category.name_header();
+    result["category"] = std::move( category_value );
+
+    result["charges"] = entry.charges;
+    result["count_by_charges"] =
+        entry.count_by_charges();
+    result["stackable"] = ccb::domains::items::is_stackable( entry );
+    result["infinite_charges"] =
+        ccb::domains::items::has_infinite_charges( entry );
+    result["active"] = entry.is_active();
+    result["favorite"] = entry.is_favorite;
+    result["weight"] = mass_value( entry.weight() );
+    result["weight_without_contents"] =
+        mass_value( entry.weight( false ) );
+    result["volume"] = volume_value( entry.volume() );
+    result["price_pre_cataclysm"] =
+        money_value( ccb::domains::items::price( entry, false ) );
+    result["price_post_cataclysm"] =
+        money_value( ccb::domains::items::price( entry, true ) );
+    result["birthday"] =
+        script_time_point::from_native( ccb::domains::items::birthday( entry ) );
+    result["rot"] =
+        script_time_duration::from_native( ccb::domains::items::get_rot( entry ) );
+    result["relative_rot"] = ccb::domains::items::get_relative_rot( entry );
+    result["goes_bad"] = ccb::domains::items::goes_bad( entry );
+    result["fresh"] = ccb::domains::items::is_fresh( entry );
+    result["going_bad"] = ccb::domains::items::is_going_bad( entry );
+    result["rotten"] = ccb::domains::items::rotten( entry );
+    result["conductive"] = ccb::domains::items::conductive( entry );
+    result["irradiation"] = entry.irradiation;
+
+    populate_item_nutrition_condition_resources( lua, entry, result );
+
+    result["classification"] =
+        item_classification( lua, entry );
+    result["contents_count"] =
+        ccb::domains::items::num_item_stacks( entry );
+    result["pocket_count"] =
+        entry.get_contents().size();
+    result["relation_limit"] = relation_limit;
+
+    populate_item_relations_and_owners( lua, entry, relation_limit, result );
     return result;
 }
 

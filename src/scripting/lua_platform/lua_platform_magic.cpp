@@ -45,15 +45,15 @@ namespace cata::lua_platform
 {
 using namespace magic_detail;
 
-void install_magic_api(
-    sol::table &services,
+namespace
+{
+
+void install_spell_lookup_api(
+    sol::table &spells,
     const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<std::size_t()> &current_world_generation,
-    const std::function<void()> &require_read,
-    const std::function<void()> &require_write )
+    const std::function<void()> &require_read )
 {
-    sol::state_view lua( services.lua_state() );
-    sol::table spells = lua.create_table();
     spells.set_function(
         "definitions",
         [require_read]( sol::this_state lua_state,
@@ -123,6 +123,14 @@ void install_magic_api(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+}
+
+void install_spell_learning_and_progression_api(
+    sol::table &spells,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_write )
+{
     spells.set_function(
         "learn",
         [current_runtime_generation, current_world_generation, require_write](
@@ -200,9 +208,19 @@ void install_magic_api(
             sol::this_state lua_state, const game_handle & handle,
     const script_game_id & school, const int amount ) {
         require_write();
-        return adjust_school_levels( lua_state, handle, school, amount, current_runtime_generation(),
+        return adjust_school_levels( lua_state, handle, school, amount,
+                                     current_runtime_generation(),
                                      current_world_generation() );
     } );
+}
+
+void install_spell_stats_and_adjustments_api(
+    sol::table &spells,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
     spells.set_function(
         "count",
         [current_runtime_generation, current_world_generation, require_read](
@@ -312,6 +330,15 @@ void install_magic_api(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+}
+
+void install_spell_mana_and_casting_api(
+    sol::table &spells,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
     spells.set_function(
         "mana",
         [current_runtime_generation, current_world_generation, require_read](
@@ -390,6 +417,29 @@ void install_magic_api(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+}
+
+} // namespace
+
+void install_magic_api(
+    sol::table &services,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
+    sol::state_view lua( services.lua_state() );
+    sol::table spells = lua.create_table();
+    install_spell_lookup_api(
+        spells, current_runtime_generation, current_world_generation, require_read );
+    install_spell_learning_and_progression_api(
+        spells, current_runtime_generation, current_world_generation, require_write );
+    install_spell_stats_and_adjustments_api(
+        spells, current_runtime_generation, current_world_generation,
+        require_read, require_write );
+    install_spell_mana_and_casting_api(
+        spells, current_runtime_generation, current_world_generation,
+        require_read, require_write );
     services["spells"] = std::move( spells );
 }
 

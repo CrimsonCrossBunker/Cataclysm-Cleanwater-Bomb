@@ -181,6 +181,107 @@ static monster_spawn_options read_monster_spawn_options(
     return result;
 }
 
+namespace
+{
+
+struct population_spawn_request {
+    monster_spawn_options options;
+    int real_count = 1;
+    sol::protected_function count_provider;
+    int hallucination_count = 0;
+    time_duration minimum_lifespan = 0_turns;
+    time_duration maximum_lifespan = 0_turns;
+    bool ranged_lifespan = false;
+};
+
+int read_population_count( const sol::object &value )
+{
+    if( !value.is<lua_Integer>() || value.as<lua_Integer>() < 0 ||
+        value.as<lua_Integer>() > std::numeric_limits<int>::max() ) {
+        throw std::invalid_argument(
+            "services.spawns.population counts must be nonnegative native integers" );
+    }
+    return value.as<int>();
+}
+
+population_spawn_request read_population_spawn_request(
+    sol::state_view state, const sol::optional<sol::table> &requested,
+    const std::string_view api_name )
+{
+    population_spawn_request parsed;
+    sol::table placement = state.create_table();
+    placement["min_radius"] = 1;
+    placement["max_radius"] = 10;
+    if( requested ) {
+        for( const auto &entry : *requested ) {
+            if( entry.first.get_type() != sol::type::string ) {
+                throw std::invalid_argument(
+                    "services.spawns.population option keys must be strings" );
+            }
+            const std::string key = entry.first.as<std::string>();
+            const sol::object value = entry.second;
+            if( key == "count" ) {
+                if( value.get_type() == sol::type::function ) {
+                    parsed.count_provider = value.as<sol::protected_function>();
+                } else {
+                    parsed.real_count = read_population_count( value );
+                }
+            } else if( key == "hallucinations" ) {
+                parsed.hallucination_count = read_population_count( value );
+            } else if( key == "lifespan" ) {
+                if( value.is<script_time_duration>() ) {
+                    parsed.minimum_lifespan = value.as<script_time_duration>().to_native();
+                } else if( value.get_type() == sol::type::table ) {
+                    const sol::table range = value.as<sol::table>();
+                    for( const auto &endpoint : range ) {
+                        if( endpoint.first.get_type() != sol::type::string ||
+                            ( endpoint.first.as<std::string>() != "minimum" &&
+                              endpoint.first.as<std::string>() != "maximum" ) ) {
+                            throw std::invalid_argument(
+                                "services.spawns.population lifespan range accepts only "
+                                "minimum and maximum" );
+                        }
+                    }
+                    const sol::object minimum = range.raw_get<sol::object>( "minimum" );
+                    const sol::object maximum = range.raw_get<sol::object>( "maximum" );
+                    if( !minimum.is<script_time_duration>() ||
+                        !maximum.is<script_time_duration>() ) {
+                        throw std::invalid_argument(
+                            "services.spawns.population lifespan range requires "
+                            "TimeDuration endpoints" );
+                    }
+                    parsed.minimum_lifespan = minimum.as<script_time_duration>().to_native();
+                    parsed.maximum_lifespan = maximum.as<script_time_duration>().to_native();
+                    parsed.ranged_lifespan = true;
+                } else {
+                    throw std::invalid_argument(
+                        "services.spawns.population lifespan must be a TimeDuration or range" );
+                }
+            } else if( key == "min_radius" || key == "max_radius" || key == "outdoor_only" ||
+                       key == "indoor_only" || key == "open_air_allowed" || key == "friendly" ||
+                       key == "temporary_drop_items" ) {
+                placement[key] = value;
+            } else {
+                throw std::invalid_argument(
+                    "services.spawns.population received unknown option '" + key + "'" );
+            }
+        }
+    }
+    parsed.options = read_monster_spawn_options(
+                         sol::optional<sol::table>( placement ), std::string( api_name ) );
+    if( parsed.minimum_lifespan < 0_turns ||
+        parsed.minimum_lifespan > maximum_hallucination_lifespan ||
+        ( parsed.ranged_lifespan && ( parsed.maximum_lifespan < parsed.minimum_lifespan ||
+                                      parsed.maximum_lifespan > maximum_hallucination_lifespan ) ) ) {
+        throw std::invalid_argument(
+            "services.spawns.population lifespan must be within 0 turns..10000 days "
+            "with ordered endpoints" );
+    }
+    return parsed;
+}
+
+} // namespace
+
 static sol::table spawn_monster_population(
     sol::this_state lua, const script_game_id &requested_type,
     const script_tripoint_coord &requested_position, const sol::optional<sol::table> &requested )
@@ -189,76 +290,8 @@ static sol::table spawn_monster_population(
     const bool from_group = requested_type.kind() == "monster_group";
     require_game_id( requested_type, from_group ? "monster_group" : "monster", api_name );
     sol::state_view state( lua );
-    sol::table placement = state.create_table();
-    placement["min_radius"] = 1;
-    placement["max_radius"] = 10;
-    int real_count = 1;
-    sol::protected_function count_provider;
-    int hallucination_count = 0;
-    const auto read_count = []( const sol::object & value ) {
-        if( !value.is<lua_Integer>() || value.as<lua_Integer>() < 0 ||
-            value.as<lua_Integer>() > std::numeric_limits<int>::max() ) {
-            throw std::invalid_argument( "services.spawns.population counts must be nonnegative native integers" );
-        }
-        return value.as<int>();
-    };
-    time_duration minimum_lifespan = 0_turns;
-    time_duration maximum_lifespan = 0_turns;
-    bool ranged_lifespan = false;
-    if( requested ) {
-        for( const auto &entry : *requested ) {
-            if( entry.first.get_type() != sol::type::string ) {
-                throw std::invalid_argument( "services.spawns.population option keys must be strings" );
-            }
-            const std::string key = entry.first.as<std::string>();
-            const sol::object value = entry.second;
-            if( key == "count" ) {
-                if( value.get_type() == sol::type::function ) {
-                    count_provider = value.as<sol::protected_function>();
-                } else {
-                    real_count = read_count( value );
-                }
-            } else if( key == "hallucinations" ) {
-                hallucination_count = read_count( value );
-            } else if( key == "lifespan" ) {
-                if( value.is<script_time_duration>() ) {
-                    minimum_lifespan = value.as<script_time_duration>().to_native();
-                } else if( value.get_type() == sol::type::table ) {
-                    const sol::table range = value.as<sol::table>();
-                    for( const auto &endpoint : range ) {
-                        if( endpoint.first.get_type() != sol::type::string ||
-                            ( endpoint.first.as<std::string>() != "minimum" &&
-                              endpoint.first.as<std::string>() != "maximum" ) ) {
-                            throw std::invalid_argument( "services.spawns.population lifespan range accepts only minimum and maximum" );
-                        }
-                    }
-                    const sol::object minimum = range.raw_get<sol::object>( "minimum" );
-                    const sol::object maximum = range.raw_get<sol::object>( "maximum" );
-                    if( !minimum.is<script_time_duration>() || !maximum.is<script_time_duration>() ) {
-                        throw std::invalid_argument( "services.spawns.population lifespan range requires TimeDuration endpoints" );
-                    }
-                    minimum_lifespan = minimum.as<script_time_duration>().to_native();
-                    maximum_lifespan = maximum.as<script_time_duration>().to_native();
-                    ranged_lifespan = true;
-                } else {
-                    throw std::invalid_argument( "services.spawns.population lifespan must be a TimeDuration or range" );
-                }
-            } else if( key == "min_radius" || key == "max_radius" || key == "outdoor_only" ||
-                       key == "indoor_only" || key == "open_air_allowed" || key == "friendly" ||
-                       key == "temporary_drop_items" ) {
-                placement[key] = value;
-            } else {
-                throw std::invalid_argument( "services.spawns.population received unknown option '" + key + "'" );
-            }
-        }
-    }
-    const monster_spawn_options options = read_monster_spawn_options(
-            sol::optional<sol::table>( placement ), std::string( api_name ) );
-    if( minimum_lifespan < 0_turns || minimum_lifespan > maximum_hallucination_lifespan ||
-        ( ranged_lifespan && ( maximum_lifespan < minimum_lifespan ||
-                               maximum_lifespan > maximum_hallucination_lifespan ) ) ) {
-        throw std::invalid_argument( "services.spawns.population lifespan must be within 0 turns..10000 days with ordered endpoints" );
-    }
+    population_spawn_request request = read_population_spawn_request( state, requested, api_name );
+    const monster_spawn_options &options = request.options;
     map *here = &require_active_map( api_name );
     tripoint_bub_ms target = require_loaded_position( *here, requested_position, api_name );
     // Native construction can roll special attack cooldowns before the population count.
@@ -266,23 +299,26 @@ static sol::table spawn_monster_population(
     if( !from_group ) {
         prototype = monster( mtype_id( requested_type.value() ) );
     }
-    if( count_provider.valid() ) {
-        const sol::protected_function_result result = count_provider();
+    if( request.count_provider.valid() ) {
+        const sol::protected_function_result result = request.count_provider();
         if( !result.valid() ) {
             const sol::error error = result;
-            throw std::runtime_error( std::string( api_name ) + " count provider failed: " + error.what() );
+            throw std::runtime_error(
+                std::string( api_name ) + " count provider failed: " + error.what() );
         }
         if( result.return_count() == 0 ) {
-            throw std::invalid_argument( "services.spawns.population count provider must return an integer" );
+            throw std::invalid_argument(
+                "services.spawns.population count provider must return an integer" );
         }
-        real_count = read_count( result.get<sol::object>() );
+        request.real_count = read_population_count( result.get<sol::object>() );
         here = &require_active_map( api_name );
         target = require_loaded_position( *here, requested_position, api_name );
     }
     const auto lifespan = [&]() -> std::optional<time_duration> {
-        const time_duration duration = ranged_lifespan ? time_duration::from_turns(
-            rng( to_turns<int>( minimum_lifespan ), to_turns<int>( maximum_lifespan ) ) ) :
-        minimum_lifespan;
+        const time_duration duration = request.ranged_lifespan ? time_duration::from_turns(
+            rng( to_turns<int>( request.minimum_lifespan ),
+                 to_turns<int>( request.maximum_lifespan ) ) ) :
+        request.minimum_lifespan;
         return duration == 0_turns ? std::nullopt : std::optional<time_duration>( duration );
     };
     const auto placement_type = [&]() -> const mtype_id & {
@@ -295,7 +331,7 @@ static sol::table spawn_monster_population(
     };
     std::int64_t spawned = 0;
     std::int64_t visible = 0;
-    for( int index = 0; index < hallucination_count; ++index ) {
+    for( int index = 0; index < request.hallucination_count; ++index ) {
         const mtype_id &type = placement_type();
         tripoint_bub_ms point;
         if( g->find_nearby_spawn_point( target, type, options.min_radius,
@@ -313,7 +349,7 @@ static sol::table spawn_monster_population(
             }
         }
     }
-    for( int index = 0; index < real_count; ++index ) {
+    for( int index = 0; index < request.real_count; ++index ) {
         const mtype_id &type = placement_type();
         tripoint_bub_ms point;
         if( !g->find_nearby_spawn_point( target, type, options.min_radius,

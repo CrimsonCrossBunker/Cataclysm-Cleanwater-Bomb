@@ -6,6 +6,380 @@
 
 namespace cata::lua_platform
 {
+
+namespace
+{
+
+void require_valid_presentation_id( const std::string &id, const char *kind )
+{
+    if( id.empty() || id.find( '#' ) != std::string::npos ||
+        id.find( '\0' ) != std::string::npos || id.size() > 256 ) {
+        throw std::runtime_error( std::string( "invalid " ) + kind + " id '" + id + "'" );
+    }
+}
+
+void validate_presentation_operation(
+    const bool check_engine_state,
+    const definition_operation operation,
+    const bool exists,
+    const std::string &id,
+    const char *kind )
+{
+    if( !check_engine_state ) {
+        return;
+    }
+    if( operation == definition_operation::add && exists ) {
+        throw std::runtime_error( std::string( "add would overwrite existing " ) +
+                                  kind + " '" + id + "'; use replace explicitly" );
+    }
+    if( operation == definition_operation::replace && !exists ) {
+        throw std::runtime_error( std::string( "replace requires existing " ) +
+                                  kind + " '" + id + "'" );
+    }
+}
+
+void validate_scores_overlays_zones_speech(
+    const std::vector<score_registration> &scores,
+    const std::vector<overlay_order_registration> &overlay_orders,
+    const std::vector<zone_type_registration> &zone_types,
+    const std::vector<speech_pool_registration> &speech_pools,
+    const bool check_engine_state,
+    const std::set<std::string> &staged_event_statistics,
+    const std::set<std::string> &staged_field_types )
+{
+    std::set<std::string> score_ids;
+    for( const score_registration &entry : scores ) {
+        const score_definition_data &definition = *entry.definition;
+        require_valid_presentation_id( definition.id, "score" );
+        if( !score_ids.insert( definition.id ).second || definition.statistic.empty() ||
+            ( check_engine_state &&
+              staged_event_statistics.count( definition.statistic ) == 0 &&
+              !event_statistic_id( definition.statistic ).is_valid() ) ) {
+            throw std::runtime_error( "score '" + definition.id +
+                                      "' has an invalid statistic or duplicate registration" );
+        }
+        validate_presentation_operation( check_engine_state, entry.operation,
+                                         score_id( definition.id ).is_valid(),
+                                         definition.id, "score" );
+    }
+
+    if( overlay_orders.size() > 1 ) {
+        throw std::runtime_error(
+            "overlay order singleton is registered more than once per transaction" );
+    }
+    for( const overlay_order_registration &entry : overlay_orders ) {
+        const overlay_order_definition_data &definition = *entry.definition;
+        if( definition.id != "global" || definition.orders.empty() ) {
+            throw std::runtime_error(
+                "overlay order requires the global singleton and at least one mutation" );
+        }
+        for( const auto &[mutation_id, order] : definition.orders ) {
+            if( mutation_id.empty() || order < std::numeric_limits<int>::min() ||
+                order > std::numeric_limits<int>::max() ) {
+                throw std::runtime_error( "overlay order for mutation '" + mutation_id +
+                                          "' is outside the native integer range" );
+            }
+            validate_presentation_operation( check_engine_state, entry.operation,
+                                             base_mutation_overlay_ordering.count( mutation_id ) != 0,
+                                             mutation_id, "mutation overlay order" );
+        }
+    }
+
+    std::set<std::string> zone_type_ids;
+    for( const zone_type_registration &entry : zone_types ) {
+        const zone_type_definition_data &definition = *entry.definition;
+        require_valid_presentation_id( definition.id, "zone type" );
+        if( !zone_type_ids.insert( definition.id ).second || definition.name.empty() ||
+            definition.display_field.empty() ||
+            ( check_engine_state && staged_field_types.count( definition.display_field ) == 0 &&
+              !field_type_str_id( definition.display_field ).is_valid() ) ) {
+            throw std::runtime_error( "zone type '" + definition.id +
+                                      "' has invalid presentation or a duplicate registration" );
+        }
+        validate_presentation_operation( check_engine_state, entry.operation,
+                                         zone_type_id( definition.id ).is_valid(),
+                                         definition.id, "zone type" );
+    }
+
+    std::set<std::string> speech_pool_ids;
+    for( const speech_pool_registration &entry : speech_pools ) {
+        const speech_pool_definition_data &definition = *entry.definition;
+        require_valid_presentation_id( definition.id, "speech pool" );
+        if( !speech_pool_ids.insert( definition.id ).second || definition.lines.empty() ) {
+            throw std::runtime_error( "speech pool '" + definition.id +
+                                      "' requires lines and one registration per transaction" );
+        }
+        for( const auto &[sound, volume] : definition.lines ) {
+            if( sound.empty() || volume < std::numeric_limits<int>::min() ||
+                volume > std::numeric_limits<int>::max() ) {
+                throw std::runtime_error( "speech pool '" + definition.id +
+                                          "' has an invalid line" );
+            }
+        }
+        validate_presentation_operation( check_engine_state, entry.operation,
+                                         detail::speech_registry_find( definition.id ) != nullptr,
+                                         definition.id, "speech pool" );
+    }
+}
+
+void validate_end_screens_and_activities(
+    const std::vector<end_screen_registration> &end_screens,
+    const std::vector<activity_type_registration> &activity_types,
+    const runtime &owner_runtime,
+    const bool check_engine_state,
+    const std::set<std::string> &staged_ascii_arts )
+{
+    std::set<std::string> end_screen_ids;
+    for( const end_screen_registration &entry : end_screens ) {
+        const end_screen_definition_data &definition = *entry.definition;
+        require_valid_presentation_id( definition.id, "end screen" );
+        const bool staged_picture = staged_ascii_arts.count( definition.picture ) != 0;
+        if( !end_screen_ids.insert( definition.id ).second || definition.picture.empty() ||
+            definition.condition_handler.empty() ||
+            definition.priority < std::numeric_limits<int>::min() ||
+            definition.priority > std::numeric_limits<int>::max() ||
+            ( check_engine_state && !staged_picture &&
+              !ascii_art_id( definition.picture ).is_valid() ) ) {
+            throw std::runtime_error( "end screen '" + definition.id +
+                                      "' has invalid presentation, policy, or a duplicate registration" );
+        }
+        for( const auto &[column, row, text] : definition.information ) {
+            if( text.empty() || column < std::numeric_limits<int>::min() ||
+                column > std::numeric_limits<int>::max() ||
+                row < std::numeric_limits<int>::min() ||
+                row > std::numeric_limits<int>::max() ) {
+                throw std::runtime_error( "end screen '" + definition.id +
+                                          "' has invalid positioned information" );
+            }
+        }
+        if( owner_runtime.handlers.count( definition.condition_handler ) == 0 ) {
+            throw std::runtime_error( "end screen '" + definition.id +
+                                      "' references missing condition handler '" +
+                                      definition.condition_handler + "'" );
+        }
+        validate_presentation_operation( check_engine_state, entry.operation,
+                                         end_screen_id( definition.id ).is_valid(),
+                                         definition.id, "end screen" );
+    }
+
+    std::set<std::string> activity_type_ids;
+    for( const activity_type_registration &entry : activity_types ) {
+        const activity_type_definition_data &definition = *entry.definition;
+        require_valid_presentation_id( definition.id, "activity type" );
+        const std::optional<based_on_type> based_on =
+            platform_activity_based_on( definition.based_on );
+        if( !activity_type_ids.insert( definition.id ).second || definition.verb.empty() ||
+            !based_on || !std::isfinite( definition.activity_level ) ||
+            definition.activity_level <= 0.0 ||
+            definition.activity_level > std::numeric_limits<float>::max() ) {
+            throw std::runtime_error( "activity type '" + definition.id +
+                                      "' has invalid timing, exertion, presentation, or a duplicate registration" );
+        }
+        for( const std::string &distraction : definition.ignored_distractions ) {
+            if( !io::enum_is_valid<distraction_type>( distraction ) ) {
+                throw std::runtime_error( "activity type '" + definition.id +
+                                          "' has an invalid ignored distraction '" +
+                                          distraction + "'" );
+            }
+        }
+        if( !definition.do_turn_handler.empty() &&
+            owner_runtime.handlers.count( definition.do_turn_handler ) == 0 ) {
+            throw std::runtime_error( "activity type '" + definition.id +
+                                      "' references missing turn handler '" +
+                                      definition.do_turn_handler + "'" );
+        }
+        if( !definition.completion_handler.empty() &&
+            owner_runtime.handlers.count( definition.completion_handler ) == 0 ) {
+            throw std::runtime_error( "activity type '" + definition.id +
+                                      "' references missing completion handler '" +
+                                      definition.completion_handler + "'" );
+        }
+        const activity_id id( definition.id );
+        const bool has_actor = activity_actors::deserialize_functions.count( id ) != 0;
+        if( *based_on == based_on_type::NEITHER &&
+            definition.do_turn_handler.empty() && !has_actor ) {
+            throw std::runtime_error( "activity type '" + definition.id +
+                                      "' is based on neither time nor speed and requires a Lua turn policy or native actor" );
+        }
+        validate_presentation_operation( check_engine_state, entry.operation, id.is_valid(),
+                                         definition.id, "activity type" );
+    }
+}
+
+void validate_audio_registrations(
+    const std::vector<playlist_registration> &playlists,
+    const std::vector<sound_effect_registration> &sound_effects,
+    const std::vector<sound_effect_preload_registration> &sound_effect_preloads,
+    const bool check_engine_state )
+{
+    std::set<std::string> playlist_ids;
+    for( const playlist_registration &entry : playlists ) {
+        const playlist_definition_data &definition = *entry.definition;
+        require_valid_presentation_id( definition.id, "playlist" );
+        if( !playlist_ids.insert( definition.id ).second || definition.tracks.empty() ) {
+            throw std::runtime_error( "playlist '" + definition.id +
+                                      "' requires tracks and one registration per transaction" );
+        }
+        for( const auto &[file, volume] : definition.tracks ) {
+            const std::filesystem::path path = std::filesystem::u8path( file );
+            const bool traverses_parent = std::any_of(
+            path.begin(), path.end(), []( const auto & part ) {
+                return part == std::filesystem::u8path( ".." );
+            } );
+            if( file.empty() || file.size() > 4096 || file.find( '\0' ) != std::string::npos ||
+                path.is_absolute() || traverses_parent || volume < 0 || volume > 128 ) {
+                throw std::runtime_error( "playlist '" + definition.id +
+                                          "' has an invalid relative track or volume" );
+            }
+        }
+        validate_presentation_operation( check_engine_state, entry.operation,
+                                         sfx::playlist_registry_get( definition.id ).has_value(),
+                                         definition.id, "playlist" );
+    }
+
+    for( const sound_effect_registration &entry : sound_effects ) {
+        const sound_effect_definition_data &definition = *entry.definition;
+        require_valid_presentation_id( definition.id, "sound effect" );
+        require_valid_presentation_id( definition.variant, "sound effect variant" );
+        if( definition.volume < 0 || definition.volume > 128 ) {
+            throw std::runtime_error( "sound effect '" + definition.id +
+                                      "' has a volume outside 0..128" );
+        }
+        for( const std::string &file : definition.files ) {
+            const std::filesystem::path path = std::filesystem::u8path( file );
+            const bool traverses_parent = std::any_of(
+            path.begin(), path.end(), []( const auto & part ) {
+                return part == std::filesystem::u8path( ".." );
+            } );
+            if( file.empty() || file.size() > 4096 || file.find( '\0' ) != std::string::npos ||
+                path.is_absolute() || traverses_parent ) {
+                throw std::runtime_error( "sound effect '" + definition.id +
+                                          "' has an invalid relative file" );
+            }
+        }
+        validate_presentation_operation( check_engine_state, entry.operation, false,
+                                         definition.id, "sound effect" );
+    }
+    for( const sound_effect_preload_registration &entry : sound_effect_preloads ) {
+        const sound_effect_definition_data &definition = *entry.definition;
+        require_valid_presentation_id( definition.id, "sound effect preload" );
+        require_valid_presentation_id( definition.variant, "sound effect variant" );
+        validate_presentation_operation( check_engine_state, entry.operation, false,
+                                         definition.id, "sound effect preload" );
+    }
+}
+
+} // namespace
+
+void presentation_content_transaction::impl::validate_help_topics_and_snippets(
+    const runtime &owner_runtime,
+    const bool check_engine_state ) const
+{
+    std::set<std::string> help_topic_ids;
+    std::set<int> help_topic_orders;
+    for( const help_topic_registration &entry : help_topics ) {
+        const help_topic_definition_data &definition = *entry.definition;
+        require_valid_presentation_id( definition.id, "help topic" );
+        if( !help_topic_ids.insert( definition.id ).second || definition.title.empty() ||
+            definition.paragraphs.empty() ||
+            ( definition.order &&
+              ( *definition.order < std::numeric_limits<int>::min() ||
+                *definition.order > std::numeric_limits<int>::max() ||
+                !help_topic_orders.insert( static_cast<int>( *definition.order ) ).second ) ) ) {
+            throw std::runtime_error( "help topic '" + definition.id +
+                                      "' has invalid presentation, order, or a duplicate registration" );
+        }
+        if( std::any_of( definition.paragraphs.begin(), definition.paragraphs.end(),
+        []( const detail::authored_text & paragraph ) {
+        return paragraph.empty();
+    } ) ) {
+            throw std::runtime_error( "help topic '" + definition.id +
+                                      "' has an empty paragraph" );
+        }
+        const auto existing_id = get_help().platform_help_topic_orders.find( definition.id );
+        const bool exists = existing_id != get_help().platform_help_topic_orders.end();
+        if( check_engine_state && definition.order ) {
+            const auto existing_order = get_help().help_texts.find(
+                                            static_cast<int>( *definition.order ) );
+            const bool order_owned_by_self = exists &&
+                                             existing_id->second == *definition.order;
+            if( existing_order != get_help().help_texts.end() && !order_owned_by_self ) {
+                throw std::runtime_error( "help topic '" + definition.id +
+                                          "' collides with an existing display order" );
+            }
+        }
+        validate_presentation_operation( check_engine_state, entry.operation, exists,
+                                         definition.id, "help topic" );
+    }
+
+    std::set<std::string> snippet_category_ids;
+    std::set<std::string> staged_snippet_ids;
+    for( const snippet_category_registration &entry : snippet_categories ) {
+        const snippet_category_definition_data &definition = *entry.definition;
+        // Snippet categories are text expansion tags, which can include '#' (e.g. "<A#>").
+        if( definition.id.empty() || definition.id.size() > 256 ||
+            definition.id.find( '\0' ) != std::string::npos ) {
+            throw std::runtime_error( "invalid snippet category id '" + definition.id + "'" );
+        }
+        if( !snippet_category_ids.insert( definition.id ).second ||
+            definition.entries.empty() ) {
+            throw std::runtime_error( "snippet category '" + definition.id +
+                                      "' requires entries and one registration per transaction" );
+        }
+        std::set<snippet_id> existing_category_ids;
+        const auto existing_category = SNIPPET.snippets_by_category.find( definition.id );
+        if( existing_category != SNIPPET.snippets_by_category.end() ) {
+            for( const snippet_library::weighted_id &value : existing_category->second.ids ) {
+                existing_category_ids.insert( value.value );
+            }
+        }
+        std::uint64_t category_weight = 0;
+        for( const snippet_entry_definition_data &snippet : definition.entries ) {
+            if( ( !snippet.id.empty() && snippet.text.empty() ) || snippet.weight <= 0 ) {
+                throw std::runtime_error( "snippet category '" + definition.id +
+                                          "' has an invalid text or weight" );
+            }
+            const std::uint64_t weight = static_cast<std::uint64_t>( snippet.weight );
+            if( category_weight > std::numeric_limits<std::uint64_t>::max() - weight ) {
+                throw std::runtime_error( "snippet category '" + definition.id +
+                                          "' cumulative weight overflows" );
+            }
+            category_weight += weight;
+            if( snippet.id.empty() ) {
+                if( !snippet.name.empty() || !snippet.examine_handler.empty() ) {
+                    throw std::runtime_error( "anonymous snippet in category '" +
+                                              definition.id +
+                                              "' cannot have a name or examine policy" );
+                }
+                continue;
+            }
+            require_valid_presentation_id( snippet.id, "snippet" );
+            if( !staged_snippet_ids.insert( snippet.id ).second ) {
+                throw std::runtime_error( "snippet id '" + snippet.id +
+                                          "' is registered more than once per transaction" );
+            }
+            const snippet_id id( snippet.id );
+            if( check_engine_state && id.is_valid() &&
+                ( entry.operation == definition_operation::add ||
+                  existing_category_ids.count( id ) == 0 ) ) {
+                throw std::runtime_error( "snippet id '" + snippet.id +
+                                          "' would duplicate an existing snippet" );
+            }
+            if( !snippet.examine_handler.empty() &&
+                owner_runtime.handlers.count( snippet.examine_handler ) == 0 ) {
+                throw std::runtime_error( "snippet '" + snippet.id +
+                                          "' references missing examine handler '" +
+                                          snippet.examine_handler + "'" );
+            }
+        }
+        if( check_engine_state && entry.operation == definition_operation::replace &&
+            existing_category == SNIPPET.snippets_by_category.end() ) {
+            throw std::runtime_error( "replace requires existing snippet category '" +
+                                      definition.id + "'" );
+        }
+    }
+}
+
 bool presentation_content_transaction::validate( const runtime &owner_runtime,
         const bool check_engine_state,
         const std::set<std::string> &staged_event_statistics,
@@ -14,332 +388,16 @@ bool presentation_content_transaction::validate( const runtime &owner_runtime,
         std::string &error ) const
 {
     try {
-        const auto require_valid_id = []( const std::string & id, const char *kind ) {
-            if( id.empty() || id.find( '#' ) != std::string::npos ||
-                id.find( '\0' ) != std::string::npos || id.size() > 256 ) {
-                throw std::runtime_error( std::string( "invalid " ) + kind + " id '" + id + "'" );
-            }
-        };
-        const auto validate_operation = [check_engine_state](
-                                            const definition_operation operation, const bool exists,
-        const std::string & id, const char *kind ) {
-            if( !check_engine_state ) {
-                return;
-            }
-            if( operation == definition_operation::add && exists ) {
-                throw std::runtime_error( std::string( "add would overwrite existing " ) +
-                                          kind + " '" + id + "'; use replace explicitly" );
-            }
-            if( operation == definition_operation::replace && !exists ) {
-                throw std::runtime_error( std::string( "replace requires existing " ) +
-                                          kind + " '" + id + "'" );
-            }
-        };
-
-        std::set<std::string> score_ids;
-        for( const score_registration &entry : pimpl_->scores ) {
-            const score_definition_data &definition = *entry.definition;
-            require_valid_id( definition.id, "score" );
-            if( !score_ids.insert( definition.id ).second || definition.statistic.empty() ||
-                ( check_engine_state &&
-                  staged_event_statistics.count( definition.statistic ) == 0 &&
-                  !event_statistic_id( definition.statistic ).is_valid() ) ) {
-                throw std::runtime_error( "score '" + definition.id +
-                                          "' has an invalid statistic or duplicate registration" );
-            }
-            validate_operation( entry.operation, score_id( definition.id ).is_valid(),
-                                definition.id, "score" );
-        }
-
-        if( pimpl_->overlay_orders.size() > 1 ) {
-            throw std::runtime_error(
-                "overlay order singleton is registered more than once per transaction" );
-        }
-        for( const overlay_order_registration &entry : pimpl_->overlay_orders ) {
-            const overlay_order_definition_data &definition = *entry.definition;
-            if( definition.id != "global" || definition.orders.empty() ) {
-                throw std::runtime_error(
-                    "overlay order requires the global singleton and at least one mutation" );
-            }
-            for( const auto &[mutation_id, order] : definition.orders ) {
-                if( mutation_id.empty() || order < std::numeric_limits<int>::min() ||
-                    order > std::numeric_limits<int>::max() ) {
-                    throw std::runtime_error( "overlay order for mutation '" + mutation_id +
-                                              "' is outside the native integer range" );
-                }
-                validate_operation( entry.operation,
-                                    base_mutation_overlay_ordering.count( mutation_id ) != 0,
-                                    mutation_id, "mutation overlay order" );
-            }
-        }
-
-        std::set<std::string> zone_type_ids;
-        for( const zone_type_registration &entry : pimpl_->zone_types ) {
-            const zone_type_definition_data &definition = *entry.definition;
-            require_valid_id( definition.id, "zone type" );
-            if( !zone_type_ids.insert( definition.id ).second || definition.name.empty() ||
-                definition.display_field.empty() ||
-                ( check_engine_state && staged_field_types.count( definition.display_field ) == 0 &&
-                  !field_type_str_id( definition.display_field ).is_valid() ) ) {
-                throw std::runtime_error( "zone type '" + definition.id +
-                                          "' has invalid presentation or a duplicate registration" );
-            }
-            validate_operation( entry.operation, zone_type_id( definition.id ).is_valid(),
-                                definition.id, "zone type" );
-        }
-
-        std::set<std::string> speech_pool_ids;
-        for( const speech_pool_registration &entry : pimpl_->speech_pools ) {
-            const speech_pool_definition_data &definition = *entry.definition;
-            require_valid_id( definition.id, "speech pool" );
-            if( !speech_pool_ids.insert( definition.id ).second || definition.lines.empty() ) {
-                throw std::runtime_error( "speech pool '" + definition.id +
-                                          "' requires lines and one registration per transaction" );
-            }
-            for( const auto &[sound, volume] : definition.lines ) {
-                if( sound.empty() || volume < std::numeric_limits<int>::min() ||
-                    volume > std::numeric_limits<int>::max() ) {
-                    throw std::runtime_error( "speech pool '" + definition.id +
-                                              "' has an invalid line" );
-                }
-            }
-            validate_operation( entry.operation,
-                                detail::speech_registry_find( definition.id ) != nullptr,
-                                definition.id, "speech pool" );
-        }
-
-        std::set<std::string> end_screen_ids;
-        for( const end_screen_registration &entry : pimpl_->end_screens ) {
-            const end_screen_definition_data &definition = *entry.definition;
-            require_valid_id( definition.id, "end screen" );
-            const bool staged_picture = staged_ascii_arts.count( definition.picture ) != 0;
-            if( !end_screen_ids.insert( definition.id ).second || definition.picture.empty() ||
-                definition.condition_handler.empty() ||
-                definition.priority < std::numeric_limits<int>::min() ||
-                definition.priority > std::numeric_limits<int>::max() ||
-                ( check_engine_state && !staged_picture &&
-                  !ascii_art_id( definition.picture ).is_valid() ) ) {
-                throw std::runtime_error( "end screen '" + definition.id +
-                                          "' has invalid presentation, policy, or a duplicate registration" );
-            }
-            for( const auto &[column, row, text] : definition.information ) {
-                if( text.empty() || column < std::numeric_limits<int>::min() ||
-                    column > std::numeric_limits<int>::max() ||
-                    row < std::numeric_limits<int>::min() ||
-                    row > std::numeric_limits<int>::max() ) {
-                    throw std::runtime_error( "end screen '" + definition.id +
-                                              "' has invalid positioned information" );
-                }
-            }
-            if( owner_runtime.handlers.count( definition.condition_handler ) == 0 ) {
-                throw std::runtime_error( "end screen '" + definition.id +
-                                          "' references missing condition handler '" +
-                                          definition.condition_handler + "'" );
-            }
-            validate_operation( entry.operation, end_screen_id( definition.id ).is_valid(),
-                                definition.id, "end screen" );
-        }
-
-        std::set<std::string> activity_type_ids;
-        for( const activity_type_registration &entry : pimpl_->activity_types ) {
-            const activity_type_definition_data &definition = *entry.definition;
-            require_valid_id( definition.id, "activity type" );
-            const std::optional<based_on_type> based_on =
-                platform_activity_based_on( definition.based_on );
-            if( !activity_type_ids.insert( definition.id ).second || definition.verb.empty() ||
-                !based_on || !std::isfinite( definition.activity_level ) ||
-                definition.activity_level <= 0.0 ||
-                definition.activity_level > std::numeric_limits<float>::max() ) {
-                throw std::runtime_error( "activity type '" + definition.id +
-                                          "' has invalid timing, exertion, presentation, or a duplicate registration" );
-            }
-            for( const std::string &distraction : definition.ignored_distractions ) {
-                if( !io::enum_is_valid<distraction_type>( distraction ) ) {
-                    throw std::runtime_error( "activity type '" + definition.id +
-                                              "' has an invalid ignored distraction '" +
-                                              distraction + "'" );
-                }
-            }
-            if( !definition.do_turn_handler.empty() &&
-                owner_runtime.handlers.count( definition.do_turn_handler ) == 0 ) {
-                throw std::runtime_error( "activity type '" + definition.id +
-                                          "' references missing turn handler '" +
-                                          definition.do_turn_handler + "'" );
-            }
-            if( !definition.completion_handler.empty() &&
-                owner_runtime.handlers.count( definition.completion_handler ) == 0 ) {
-                throw std::runtime_error( "activity type '" + definition.id +
-                                          "' references missing completion handler '" +
-                                          definition.completion_handler + "'" );
-            }
-            const activity_id id( definition.id );
-            const bool has_actor = activity_actors::deserialize_functions.count( id ) != 0;
-            if( *based_on == based_on_type::NEITHER &&
-                definition.do_turn_handler.empty() && !has_actor ) {
-                throw std::runtime_error( "activity type '" + definition.id +
-                                          "' is based on neither time nor speed and requires a Lua turn policy or native actor" );
-            }
-            validate_operation( entry.operation, id.is_valid(), definition.id,
-                                "activity type" );
-        }
-
-        std::set<std::string> help_topic_ids;
-        std::set<int> help_topic_orders;
-        for( const help_topic_registration &entry : pimpl_->help_topics ) {
-            const help_topic_definition_data &definition = *entry.definition;
-            require_valid_id( definition.id, "help topic" );
-            if( !help_topic_ids.insert( definition.id ).second || definition.title.empty() ||
-                definition.paragraphs.empty() ||
-                ( definition.order &&
-                  ( *definition.order < std::numeric_limits<int>::min() ||
-                    *definition.order > std::numeric_limits<int>::max() ||
-                    !help_topic_orders.insert( static_cast<int>( *definition.order ) ).second ) ) ) {
-                throw std::runtime_error( "help topic '" + definition.id +
-                                          "' has invalid presentation, order, or a duplicate registration" );
-            }
-            if( std::any_of( definition.paragraphs.begin(), definition.paragraphs.end(),
-            []( const detail::authored_text & paragraph ) {
-            return paragraph.empty();
-            } ) ) {
-                throw std::runtime_error( "help topic '" + definition.id +
-                                          "' has an empty paragraph" );
-            }
-            const auto existing_id = get_help().platform_help_topic_orders.find( definition.id );
-            const bool exists = existing_id != get_help().platform_help_topic_orders.end();
-            if( check_engine_state && definition.order ) {
-                const auto existing_order = get_help().help_texts.find(
-                                                static_cast<int>( *definition.order ) );
-                const bool order_owned_by_self = exists &&
-                                                 existing_id->second == *definition.order;
-                if( existing_order != get_help().help_texts.end() && !order_owned_by_self ) {
-                    throw std::runtime_error( "help topic '" + definition.id +
-                                              "' collides with an existing display order" );
-                }
-            }
-            validate_operation( entry.operation, exists, definition.id, "help topic" );
-        }
-
-        std::set<std::string> snippet_category_ids;
-        std::set<std::string> staged_snippet_ids;
-        for( const snippet_category_registration &entry : pimpl_->snippet_categories ) {
-            const snippet_category_definition_data &definition = *entry.definition;
-            // Snippet categories are text expansion tags, which can include '#' (e.g. "<A#>").
-            if( definition.id.empty() || definition.id.size() > 256 ||
-                definition.id.find( '\0' ) != std::string::npos ) {
-                throw std::runtime_error( "invalid snippet category id '" + definition.id + "'" );
-            }
-            if( !snippet_category_ids.insert( definition.id ).second ||
-                definition.entries.empty() ) {
-                throw std::runtime_error( "snippet category '" + definition.id +
-                                          "' requires entries and one registration per transaction" );
-            }
-            std::set<snippet_id> existing_category_ids;
-            const auto existing_category = SNIPPET.snippets_by_category.find( definition.id );
-            if( existing_category != SNIPPET.snippets_by_category.end() ) {
-                for( const snippet_library::weighted_id &value : existing_category->second.ids ) {
-                    existing_category_ids.insert( value.value );
-                }
-            }
-            std::uint64_t category_weight = 0;
-            for( const snippet_entry_definition_data &snippet : definition.entries ) {
-                if( ( !snippet.id.empty() && snippet.text.empty() ) || snippet.weight <= 0 ) {
-                    throw std::runtime_error( "snippet category '" + definition.id +
-                                              "' has an invalid text or weight" );
-                }
-                const std::uint64_t weight = static_cast<std::uint64_t>( snippet.weight );
-                if( category_weight > std::numeric_limits<std::uint64_t>::max() - weight ) {
-                    throw std::runtime_error( "snippet category '" + definition.id +
-                                              "' cumulative weight overflows" );
-                }
-                category_weight += weight;
-                if( snippet.id.empty() ) {
-                    if( !snippet.name.empty() || !snippet.examine_handler.empty() ) {
-                        throw std::runtime_error( "anonymous snippet in category '" +
-                                                  definition.id +
-                                                  "' cannot have a name or examine policy" );
-                    }
-                    continue;
-                }
-                require_valid_id( snippet.id, "snippet" );
-                if( !staged_snippet_ids.insert( snippet.id ).second ) {
-                    throw std::runtime_error( "snippet id '" + snippet.id +
-                                              "' is registered more than once per transaction" );
-                }
-                const snippet_id id( snippet.id );
-                if( check_engine_state && id.is_valid() &&
-                    ( entry.operation == definition_operation::add ||
-                      existing_category_ids.count( id ) == 0 ) ) {
-                    throw std::runtime_error( "snippet id '" + snippet.id +
-                                              "' would duplicate an existing snippet" );
-                }
-                if( !snippet.examine_handler.empty() &&
-                    owner_runtime.handlers.count( snippet.examine_handler ) == 0 ) {
-                    throw std::runtime_error( "snippet '" + snippet.id +
-                                              "' references missing examine handler '" +
-                                              snippet.examine_handler + "'" );
-                }
-            }
-            if( check_engine_state && entry.operation == definition_operation::replace &&
-                existing_category == SNIPPET.snippets_by_category.end() ) {
-                throw std::runtime_error( "replace requires existing snippet category '" +
-                                          definition.id + "'" );
-            }
-        }
-
-        std::set<std::string> playlist_ids;
-        for( const playlist_registration &entry : pimpl_->playlists ) {
-            const playlist_definition_data &definition = *entry.definition;
-            require_valid_id( definition.id, "playlist" );
-            if( !playlist_ids.insert( definition.id ).second || definition.tracks.empty() ) {
-                throw std::runtime_error( "playlist '" + definition.id +
-                                          "' requires tracks and one registration per transaction" );
-            }
-            for( const auto &[file, volume] : definition.tracks ) {
-                const std::filesystem::path path = std::filesystem::u8path( file );
-                const bool traverses_parent = std::any_of(
-                path.begin(), path.end(), []( const auto & part ) {
-                    return part == std::filesystem::u8path( ".." );
-                } );
-                if( file.empty() || file.size() > 4096 || file.find( '\0' ) != std::string::npos ||
-                    path.is_absolute() || traverses_parent || volume < 0 || volume > 128 ) {
-                    throw std::runtime_error( "playlist '" + definition.id +
-                                              "' has an invalid relative track or volume" );
-                }
-            }
-            validate_operation( entry.operation,
-                                sfx::playlist_registry_get( definition.id ).has_value(),
-                                definition.id, "playlist" );
-        }
-
-        for( const sound_effect_registration &entry : pimpl_->sound_effects ) {
-            const sound_effect_definition_data &definition = *entry.definition;
-            require_valid_id( definition.id, "sound effect" );
-            require_valid_id( definition.variant, "sound effect variant" );
-            if( definition.volume < 0 || definition.volume > 128 ) {
-                throw std::runtime_error( "sound effect '" + definition.id +
-                                          "' has a volume outside 0..128" );
-            }
-            for( const std::string &file : definition.files ) {
-                const std::filesystem::path path = std::filesystem::u8path( file );
-                const bool traverses_parent = std::any_of(
-                path.begin(), path.end(), []( const auto & part ) {
-                    return part == std::filesystem::u8path( ".." );
-                } );
-                if( file.empty() || file.size() > 4096 || file.find( '\0' ) != std::string::npos ||
-                    path.is_absolute() || traverses_parent ) {
-                    throw std::runtime_error( "sound effect '" + definition.id +
-                                              "' has an invalid relative file" );
-                }
-            }
-            validate_operation( entry.operation, false, definition.id, "sound effect" );
-        }
-        for( const sound_effect_preload_registration &entry : pimpl_->sound_effect_preloads ) {
-            const sound_effect_definition_data &definition = *entry.definition;
-            require_valid_id( definition.id, "sound effect preload" );
-            require_valid_id( definition.variant, "sound effect variant" );
-            validate_operation( entry.operation, false, definition.id,
-                                "sound effect preload" );
-        }
+        validate_scores_overlays_zones_speech(
+            pimpl_->scores, pimpl_->overlay_orders, pimpl_->zone_types, pimpl_->speech_pools,
+            check_engine_state, staged_event_statistics, staged_field_types );
+        validate_end_screens_and_activities(
+            pimpl_->end_screens, pimpl_->activity_types, owner_runtime,
+            check_engine_state, staged_ascii_arts );
+        pimpl_->validate_help_topics_and_snippets( owner_runtime, check_engine_state );
+        validate_audio_registrations(
+            pimpl_->playlists, pimpl_->sound_effects, pimpl_->sound_effect_preloads,
+            check_engine_state );
     } catch( const std::exception &exception ) {
         error = "Lua-first Mod '" + pimpl_->owner + "': " + exception.what();
         return false;

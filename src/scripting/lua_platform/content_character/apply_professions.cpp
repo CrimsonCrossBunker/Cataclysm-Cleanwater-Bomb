@@ -246,12 +246,262 @@ void character_content_transaction::impl::apply_widget()
     }
 }
 
+namespace
+{
+
+fake_spell make_platform_fake_spell(
+    const enchantment_fake_spell_definition_data &value )
+{
+    fake_spell result( spell_id( value.spell ), value.self );
+    if( value.max_level ) {
+        result.max_level = static_cast<int>( *value.max_level );
+    }
+    result.level = static_cast<int>( value.level );
+    result.trigger_once_in = static_cast<int>( value.trigger_once_in );
+    result.trigger_message = value.trigger_message.native();
+    result.npc_trigger_message = value.npc_trigger_message.native();
+    return result;
+}
+
+void apply_enchantment_modifiers(
+    const std::string &owner,
+    const enchantment_definition_data &source,
+    enchantment &native )
+{
+    for( const enchantment_modifier_definition_data &modifier : source.modifiers ) {
+        using numeric_callback = std::function<double( const const_dialogue & )>;
+        const auto callback = [&]( const std::string & handler,
+        const char *operation ) -> numeric_callback {
+            if( handler.empty() ) {
+                return {};
+            }
+            return [owner, enchantment = source.id, scope = modifier.kind + operation,
+                    target = modifier.target, part = modifier.part, handler,
+                    load_skills = modifier.load_skills, load_spell_levels = modifier.load_spell_levels,
+                    load_character_inputs = source.load_character_inputs]( const const_dialogue & dialogue ) {
+                return invoke_enchantment_number_handler( owner, enchantment, scope, target, part,
+                        handler, dialogue, load_skills, load_spell_levels, load_character_inputs ).value_or( 0.0 );
+            };
+        };
+        numeric_callback add = callback( modifier.add_handler, ":add" );
+        numeric_callback multiply = callback( modifier.multiply_handler, ":multiply" );
+        const auto native_value = [&]( const std::optional<double> number,
+        const numeric_callback & evaluate ) -> std::optional<dbl_or_var> {
+            if( source.item_instance && number && *number == 0.0 ) {
+                return std::nullopt;
+            }
+            if( source.native_modifier_order && evaluate ) {
+                dbl_or_var value;
+                value.min.val = runtime_dbl_provider{
+                    [evaluate, number]( const const_dialogue & dialogue ) {
+                        return number.value_or( 0.0 ) + evaluate( dialogue );
+                    }
+                };
+                return value;
+            }
+            return number ? std::make_optional( dbl_or_var( *number ) ) : std::nullopt;
+        };
+        std::optional<dbl_or_var> native_add = native_value( modifier.add, add );
+        std::optional<dbl_or_var> native_multiply = native_value( modifier.multiply, multiply );
+        const auto bind_values = [&]( auto & add_map, auto & multiply_map, const auto & key ) {
+            if( native_add ) {
+                add_map.emplace( key, std::move( *native_add ) );
+            }
+            if( native_multiply ) {
+                multiply_map.emplace( key, std::move( *native_multiply ) );
+            }
+        };
+        if( modifier.kind == "value" ) {
+            const enchant_vals::mod key =
+                *io::string_to_enum_optional<enchant_vals::mod>( modifier.target );
+            bind_values( native.values_add, native.values_multiply, key );
+        } else if( modifier.kind == "skill" ) {
+            bind_values( native.skill_values_add, native.skill_values_multiply, skill_id( modifier.target ) );
+        } else if( modifier.kind == "custom" ) {
+            bind_values( native.custom_values_add, native.custom_values_multiply, modifier.target );
+        } else if( modifier.kind == "encumbrance" ) {
+            bind_values( native.encumbrance_values_add, native.encumbrance_values_multiply,
+                         bodypart_str_id( modifier.target ) );
+        } else if( modifier.kind == "max_hp" ) {
+            bind_values( native.max_hp_values_add, native.max_hp_values_multiply,
+                         bodypart_str_id( modifier.target ) );
+        } else if( modifier.kind == "limb_score" ) {
+            native.limb_score_mods.push_back( {
+                limb_score_id( modifier.target ),
+                modifier.part.empty() ? bodypart_str_id::NULL_ID() : bodypart_str_id( modifier.part ),
+                native_add.value_or( dbl_or_var( 0.0 ) ),
+                native_multiply.value_or( dbl_or_var( 0.0 ) )
+            } );
+        } else if( modifier.kind == "melee_damage" ) {
+            bind_values( native.damage_values_add, native.damage_values_multiply,
+                         damage_type_id( modifier.target ) );
+        } else if( modifier.kind == "incoming_damage" ) {
+            bind_values( native.armor_values_add, native.armor_values_multiply,
+                         damage_type_id( modifier.target ) );
+        } else if( modifier.kind == "post_armor_damage" ) {
+            bind_values( native.extra_damage_add, native.extra_damage_multiply,
+                         damage_type_id( modifier.target ) );
+        }
+        if( !source.native_modifier_order && ( add || multiply ) ) {
+            native.platform_modifiers.push_back( {
+                modifier.kind, modifier.target, modifier.part, std::move( add ), std::move( multiply )
+            } );
+        }
+    }
+}
+
+void apply_enchantment_visions(
+    const std::string &owner,
+    const enchantment_definition_data &source,
+    enchantment &native )
+{
+    for( const enchantment_vision_definition_data &vision : source.visions ) {
+        enchantment::special_vision value;
+        value.range = dbl_or_var( vision.distance );
+        value.precise = vision.precise;
+        value.ignores_aiming_cone = vision.ignores_aiming_cone;
+        const std::string enchantment_name = source.id;
+        if( vision.condition_handler.empty() ) {
+            value.condition = []( const const_dialogue & ) {
+                return true;
+            };
+        } else {
+            const std::string handler = vision.condition_handler;
+            value.condition = [owner, enchantment_name, handler, target_inputs = vision.target_inputs,
+                               load_character_inputs = source.load_character_inputs](
+            const const_dialogue & dialogue ) {
+                return invoke_enchantment_condition_handler(
+                           owner, enchantment_name, "vision", std::string_view(),
+                           handler, dialogue, load_character_inputs, target_inputs ).value_or( false );
+            };
+        }
+        if( !vision.distance_handler.empty() ) {
+            const std::string handler = vision.distance_handler;
+            value.platform_range = [owner, enchantment_name, handler,
+                                    load_character_inputs = source.load_character_inputs](
+            const const_dialogue & dialogue ) {
+                return std::max( 0.0, invoke_enchantment_number_handler(
+                                     owner, enchantment_name, "vision_range",
+                                     std::string_view(), std::string_view(), handler,
+                                     dialogue, std::nullopt, std::nullopt, load_character_inputs ).value_or( 0.0 ) );
+            };
+        }
+        for( const enchantment_vision_description_definition_data &description :
+             vision.descriptions ) {
+            enchantment::special_vision_descriptions result;
+            result.id = description.id;
+            result.color = color_from_string(
+                               description.color, report_color_error::no );
+            result.symbol = description.symbol;
+            result.text = description.text.raw;
+            result.description = description.text.native();
+            if( description.condition_handler.empty() ) {
+                result.condition = []( const const_dialogue & ) {
+                    return true;
+                };
+            } else {
+                const std::string handler = description.condition_handler;
+                const std::string description_id = description.id;
+                result.condition = [owner, enchantment_name, handler, description_id,
+                                    target_inputs = description.target_inputs ? description.target_inputs : vision.target_inputs,
+                                    load_character_inputs = source.load_character_inputs](
+                const const_dialogue & dialogue ) {
+                    return invoke_enchantment_condition_handler(
+                               owner, enchantment_name, "vision_description",
+                               description_id, handler, dialogue, load_character_inputs, target_inputs ).value_or( false );
+                };
+            }
+            value.special_vision_descriptions_vector.push_back( std::move( result ) );
+        }
+        native.special_vision_vector.push_back( std::move( value ) );
+    }
+}
+
+void apply_bionic_collections(
+    const bionic_definition_data &source,
+    bionic_data &native )
+{
+    for( const std::string &material : source.fuel_options ) {
+        native.fuel_opts.emplace_back( material );
+    }
+    for( const std::string &enchantment : source.enchantments ) {
+        native.enchantments.emplace_back( enchantment );
+    }
+    for( const std::string &style : source.martial_arts ) {
+        native.ma_styles.emplace_back( style );
+    }
+    for( const std::string &proficiency : source.proficiencies ) {
+        native.proficiencies.emplace_back( proficiency );
+    }
+    for( const std::string &item : source.passive_pseudo_items ) {
+        native.passive_pseudo_items.emplace_back( item );
+    }
+    for( const std::string &item : source.toggled_pseudo_items ) {
+        native.toggled_pseudo_items.emplace_back( item );
+    }
+    for( const std::string &trait : source.canceled_mutations ) {
+        native.canceled_mutations.emplace_back( trait );
+    }
+    for( const std::string &bionic : source.included_bionics ) {
+        native.included_bionics.emplace_back( bionic );
+    }
+    for( const std::string &bionic : source.auto_deactivated_bionics ) {
+        native.autodeactivated_bionics.emplace_back( bionic );
+    }
+    for( const std::string &flag : source.flags ) {
+        native.flags.insert( json_character_flag( flag ) );
+    }
+    for( const std::string &flag : source.active_flags ) {
+        native.active_flags.insert( json_character_flag( flag ) );
+    }
+    for( const std::string &flag : source.inactive_flags ) {
+        native.inactive_flags.insert( json_character_flag( flag ) );
+    }
+    for( const auto &[bodypart, amount] : source.environment_protection ) {
+        native.env_protec.emplace(
+            bodypart_str_id( bodypart ), static_cast<std::size_t>( amount ) );
+    }
+    for( const bionic_protection_definition_data &protection : source.protection ) {
+        native.protec[bodypart_str_id( protection.bodypart )].set_resist(
+            damage_type_id( protection.damage_type ),
+            static_cast<float>( protection.amount ) );
+    }
+    for( const auto &[bodypart, slots] : source.occupied_bodyparts ) {
+        native.occupied_bodyparts.emplace(
+            bodypart_str_id( bodypart ), static_cast<std::size_t>( slots ) );
+    }
+    for( const auto &[bodypart, amount] : source.encumbrance ) {
+        native.encumbrance.emplace(
+            bodypart_str_id( bodypart ), static_cast<int>( amount ) );
+    }
+    for( const std::string &flag : source.installable_weapon_flags ) {
+        native.installable_weapon_flags.emplace( flag );
+    }
+    for( const std::string &bodypart : source.replaced_bodyparts ) {
+        native.replaced_bodyparts.emplace( bodypart );
+    }
+    for( const std::string &trait : source.mutation_conflicts ) {
+        native.mutation_conflicts.emplace( trait );
+    }
+    for( const std::string &trait : source.give_mutation_on_removal ) {
+        native.give_mut_on_removal.emplace( trait );
+    }
+    for( const auto &[spell, level] : source.learned_spells ) {
+        native.learned_spells.emplace( spell_id( spell ), static_cast<int>( level ) );
+    }
+    for( const std::string &bionic : source.available_upgrades ) {
+        native.available_upgrades.emplace( bionic );
+    }
+}
+
+} // namespace
+
 void character_content_transaction::impl::apply_enchantment()
 {
     for( const enchantment_registration &entry : this->enchantments ) {
         const enchantment_id id( entry.definition->id );
         this->enchantment_undo.emplace_back(
-            id, id.is_valid() ? std::optional < enchantment > ( id.obj() ) : std::nullopt );
+            id, id.is_valid() ? std::optional<enchantment>( id.obj() ) : std::nullopt );
         const enchantment_definition_data &source = *entry.definition;
         enchantment native;
         native.id = id;
@@ -261,9 +511,9 @@ void character_content_transaction::impl::apply_enchantment()
         native.name = source.name.native();
         native.description = source.description.native();
         native.active_conditions.first =
-            *io::string_to_enum_optional < enchantment::has > ( source.has );
+            *io::string_to_enum_optional<enchantment::has>( source.has );
         native.active_conditions.second =
-            *io::string_to_enum_optional < enchantment::condition > ( source.condition );
+            *io::string_to_enum_optional<enchantment::condition>( source.condition );
         if( !source.condition_handler.empty() ) {
             const std::string owner = this->owner;
             const std::string enchantment_name = source.id;
@@ -281,7 +531,7 @@ void character_content_transaction::impl::apply_enchantment()
         }
         for( const auto &[effect, intensity] : source.effects ) {
             native.ench_effects.emplace(
-                efftype_id( effect ), static_cast < int >( intensity ) );
+                efftype_id( effect ), static_cast<int>( intensity ) );
         }
         for( const auto &[gain, lose] : source.modified_bodyparts ) {
             enchantment::bodypart_changes change;
@@ -293,174 +543,18 @@ void character_content_transaction::impl::apply_enchantment()
         for( const std::string &mutation : source.mutations ) {
             native.mutations.emplace_back( mutation );
         }
-        for( const enchantment_modifier_definition_data &modifier : source.modifiers ) {
-            using numeric_callback = std::function<double( const const_dialogue & )>;
-            const auto callback = [&]( const std::string & handler,
-            const char *operation ) -> numeric_callback {
-                if( handler.empty() )
-            {
-                return {};
-            }
-            return [owner = this->owner, enchantment = source.id, scope = modifier.kind + operation,
-                    target = modifier.target, part = modifier.part, handler,
-                    load_skills = modifier.load_skills, load_spell_levels = modifier.load_spell_levels,
-                    load_character_inputs = source.load_character_inputs]( const const_dialogue & dialogue )
-            {
-                return invoke_enchantment_number_handler( owner, enchantment, scope, target, part,
-                    handler, dialogue, load_skills, load_spell_levels, load_character_inputs ).value_or( 0.0 );
-                };
-            };
-            numeric_callback add = callback( modifier.add_handler, ":add" );
-            numeric_callback multiply = callback( modifier.multiply_handler, ":multiply" );
-            const auto native_value = [&]( const std::optional<double> number,
-            const numeric_callback & evaluate ) -> std::optional<dbl_or_var> {
-                if( source.item_instance && number && *number == 0.0 )
-                {
-                    return std::nullopt;
-                }
-                if( source.native_modifier_order && evaluate )
-                {
-                    dbl_or_var value;
-                    value.min.val = runtime_dbl_provider{
-                        [evaluate, number]( const const_dialogue & dialogue )
-                        {
-                            return number.value_or( 0.0 ) + evaluate( dialogue );
-                        }
-                    };
-                    return value;
-                }
-                return number ? std::make_optional( dbl_or_var( *number ) ) : std::nullopt;
-            };
-            std::optional<dbl_or_var> native_add = native_value( modifier.add, add );
-            std::optional<dbl_or_var> native_multiply = native_value( modifier.multiply, multiply );
-            const auto bind_values = [&]( auto & add_map, auto & multiply_map, const auto & key ) {
-                if( native_add ) {
-                    add_map.emplace( key, std::move( *native_add ) );
-                }
-                if( native_multiply ) {
-                    multiply_map.emplace( key, std::move( *native_multiply ) );
-                }
-            };
-            if( modifier.kind == "value" ) {
-                const enchant_vals::mod key =
-                    *io::string_to_enum_optional<enchant_vals::mod>( modifier.target );
-                bind_values( native.values_add, native.values_multiply, key );
-            } else if( modifier.kind == "skill" ) {
-                bind_values( native.skill_values_add, native.skill_values_multiply, skill_id( modifier.target ) );
-            } else if( modifier.kind == "custom" ) {
-                bind_values( native.custom_values_add, native.custom_values_multiply, modifier.target );
-            } else if( modifier.kind == "encumbrance" ) {
-                bind_values( native.encumbrance_values_add, native.encumbrance_values_multiply,
-                             bodypart_str_id( modifier.target ) );
-            } else if( modifier.kind == "max_hp" ) {
-                bind_values( native.max_hp_values_add, native.max_hp_values_multiply,
-                             bodypart_str_id( modifier.target ) );
-            } else if( modifier.kind == "limb_score" ) {
-                native.limb_score_mods.push_back( {
-                    limb_score_id( modifier.target ),
-                    modifier.part.empty() ? bodypart_str_id::NULL_ID() : bodypart_str_id( modifier.part ),
-                    native_add.value_or( dbl_or_var( 0.0 ) ),
-                    native_multiply.value_or( dbl_or_var( 0.0 ) )
-                } );
-            } else if( modifier.kind == "melee_damage" ) {
-                bind_values( native.damage_values_add, native.damage_values_multiply,
-                             damage_type_id( modifier.target ) );
-            } else if( modifier.kind == "incoming_damage" ) {
-                bind_values( native.armor_values_add, native.armor_values_multiply,
-                             damage_type_id( modifier.target ) );
-            } else if( modifier.kind == "post_armor_damage" ) {
-                bind_values( native.extra_damage_add, native.extra_damage_multiply,
-                             damage_type_id( modifier.target ) );
-            }
-            if( !source.native_modifier_order && ( add || multiply ) ) {
-                native.platform_modifiers.push_back( {
-                    modifier.kind, modifier.target, modifier.part, std::move( add ), std::move( multiply )
-                } );
-            }
-        }
-
-        const auto make_fake_spell = []( const enchantment_fake_spell_definition_data & source ) {
-            fake_spell result( spell_id( source.spell ), source.self );
-            if( source.max_level ) {
-                result.max_level = static_cast < int >( *source.max_level );
-            }
-            result.level = static_cast < int >( source.level );
-            result.trigger_once_in = static_cast < int >( source.trigger_once_in );
-            result.trigger_message = source.trigger_message.native();
-            result.npc_trigger_message = source.npc_trigger_message.native();
-            return result;
-        };
+        apply_enchantment_modifiers( this->owner, source, native );
         for( const enchantment_fake_spell_definition_data &spell : source.hit_you_effects ) {
-            native.hit_you_effect.push_back( make_fake_spell( spell ) );
+            native.hit_you_effect.push_back( make_platform_fake_spell( spell ) );
         }
         for( const enchantment_fake_spell_definition_data &spell : source.hit_me_effects ) {
-            native.hit_me_effect.push_back( make_fake_spell( spell ) );
+            native.hit_me_effect.push_back( make_platform_fake_spell( spell ) );
         }
         for( const auto &[turns, spell] : source.intermittent_effects ) {
             native.add_activation(
-                time_duration::from_turns( turns ), make_fake_spell( spell ) );
+                time_duration::from_turns( turns ), make_platform_fake_spell( spell ) );
         }
-        for( const enchantment_vision_definition_data &vision : source.visions ) {
-            enchantment::special_vision value;
-            value.range = dbl_or_var( vision.distance );
-            value.precise = vision.precise;
-            value.ignores_aiming_cone = vision.ignores_aiming_cone;
-            const std::string owner = this->owner;
-            const std::string enchantment_name = source.id;
-            if( vision.condition_handler.empty() ) {
-                value.condition = []( const const_dialogue & ) {
-                    return true;
-                };
-            } else {
-                const std::string handler = vision.condition_handler;
-                value.condition = [owner, enchantment_name, handler, target_inputs = vision.target_inputs,
-                                   load_character_inputs = source.load_character_inputs](
-                const const_dialogue & dialogue ) {
-                    return invoke_enchantment_condition_handler(
-                               owner, enchantment_name, "vision", std::string_view(),
-                               handler, dialogue, load_character_inputs, target_inputs ).value_or( false );
-                };
-            }
-            if( !vision.distance_handler.empty() ) {
-                const std::string handler = vision.distance_handler;
-                value.platform_range = [owner, enchantment_name, handler,
-                                        load_character_inputs = source.load_character_inputs](
-                const const_dialogue & dialogue ) {
-                    return std::max( 0.0, invoke_enchantment_number_handler(
-                                         owner, enchantment_name, "vision_range",
-                                         std::string_view(), std::string_view(), handler,
-                                         dialogue, std::nullopt, std::nullopt, load_character_inputs ).value_or( 0.0 ) );
-                };
-            }
-            for( const enchantment_vision_description_definition_data &description :
-                 vision.descriptions ) {
-                enchantment::special_vision_descriptions result;
-                result.id = description.id;
-                result.color = color_from_string(
-                                   description.color, report_color_error::no );
-                result.symbol = description.symbol;
-                result.text = description.text.raw;
-                result.description = description.text.native();
-                if( description.condition_handler.empty() ) {
-                    result.condition = []( const const_dialogue & ) {
-                        return true;
-                    };
-                } else {
-                    const std::string handler = description.condition_handler;
-                    const std::string description_id = description.id;
-                    result.condition = [owner, enchantment_name, handler, description_id,
-                                        target_inputs = description.target_inputs ? description.target_inputs : vision.target_inputs,
-                                        load_character_inputs = source.load_character_inputs](
-                    const const_dialogue & dialogue ) {
-                        return invoke_enchantment_condition_handler(
-                                   owner, enchantment_name, "vision_description",
-                                   description_id, handler, dialogue, load_character_inputs, target_inputs ).value_or( false );
-                    };
-                }
-                value.special_vision_descriptions_vector.push_back( std::move( result ) );
-            }
-            native.special_vision_vector.push_back( std::move( value ) );
-        }
+        apply_enchantment_visions( this->owner, source, native );
         detail::enchantment_registry().restore( native );
     }
     if( !this->enchantments.empty() ) {
@@ -473,7 +567,7 @@ void character_content_transaction::impl::apply_bionic()
     for( const bionic_registration &entry : this->bionics ) {
         const bionic_id id( entry.definition->id );
         this->bionic_undo.emplace_back(
-            id, id.is_valid() ? std::optional < bionic_data > ( id.obj() ) : std::nullopt );
+            id, id.is_valid() ? std::optional<bionic_data>( id.obj() ) : std::nullopt );
         const bionic_definition_data &source = *entry.definition;
         bionic_data native;
         native.id = id;
@@ -495,21 +589,10 @@ void character_content_transaction::impl::apply_bionic()
         native.capacity = units::from_millijoule(
                               source.capacity_energy_millijoules );
         native.charge_time = time_duration::from_turns( source.charge_time_turns );
-        const auto make_fake_spell = []( const enchantment_fake_spell_definition_data & value ) {
-            fake_spell result( spell_id( value.spell ), value.self );
-            if( value.max_level ) {
-                result.max_level = static_cast < int >( *value.max_level );
-            }
-            result.level = static_cast < int >( value.level );
-            result.trigger_once_in = static_cast < int >( value.trigger_once_in );
-            result.trigger_message = value.trigger_message.native();
-            result.npc_trigger_message = value.npc_trigger_message.native();
-            return result;
-        };
 
         if( source.activation_spell ) {
-            native.spell_on_activate = cata::make_value < fake_spell > (
-                                           make_fake_spell( *source.activation_spell ) );
+            native.spell_on_activate = cata::make_value<fake_spell>(
+                                           make_platform_fake_spell( *source.activation_spell ) );
         }
         if( !source.power_gen_emission.empty() ) {
             native.power_gen_emission = emit_id( source.power_gen_emission );
@@ -518,86 +601,16 @@ void character_content_transaction::impl::apply_bionic()
         native.upgraded_bionic = bionic_id( source.upgraded_bionic );
         native.required_bionic = bionic_id( source.required_bionic );
         native.installation_requirement = requirement_id( source.installation_requirement );
-        for( const std::string &material : source.fuel_options ) {
-            native.fuel_opts.emplace_back( material );
-        }
-        for( const std::string &enchantment : source.enchantments ) {
-            native.enchantments.emplace_back( enchantment );
-        }
-        for( const std::string &style : source.martial_arts ) {
-            native.ma_styles.emplace_back( style );
-        }
-        for( const std::string &proficiency : source.proficiencies ) {
-            native.proficiencies.emplace_back( proficiency );
-        }
-        for( const std::string &item : source.passive_pseudo_items ) {
-            native.passive_pseudo_items.emplace_back( item );
-        }
-        for( const std::string &item : source.toggled_pseudo_items ) {
-            native.toggled_pseudo_items.emplace_back( item );
-        }
-        for( const std::string &trait : source.canceled_mutations ) {
-            native.canceled_mutations.emplace_back( trait );
-        }
-        for( const std::string &bionic : source.included_bionics ) {
-            native.included_bionics.emplace_back( bionic );
-        }
-        for( const std::string &bionic : source.auto_deactivated_bionics ) {
-            native.autodeactivated_bionics.emplace_back( bionic );
-        }
-        for( const std::string &flag : source.flags ) {
-            native.flags.insert( json_character_flag( flag ) );
-        }
-        for( const std::string &flag : source.active_flags ) {
-            native.active_flags.insert( json_character_flag( flag ) );
-        }
-        for( const std::string &flag : source.inactive_flags ) {
-            native.inactive_flags.insert( json_character_flag( flag ) );
-        }
-        for( const auto &[bodypart, amount] : source.environment_protection ) {
-            native.env_protec.emplace(
-                bodypart_str_id( bodypart ), static_cast < std::size_t >( amount ) );
-        }
-        for( const bionic_protection_definition_data &protection : source.protection ) {
-            native.protec[bodypart_str_id( protection.bodypart )].set_resist(
-                damage_type_id( protection.damage_type ),
-                static_cast < float >( protection.amount ) );
-        }
-        for( const auto &[bodypart, slots] : source.occupied_bodyparts ) {
-            native.occupied_bodyparts.emplace(
-                bodypart_str_id( bodypart ), static_cast < std::size_t >( slots ) );
-        }
-        for( const auto &[bodypart, amount] : source.encumbrance ) {
-            native.encumbrance.emplace(
-                bodypart_str_id( bodypart ), static_cast < int >( amount ) );
-        }
-        for( const std::string &flag : source.installable_weapon_flags ) {
-            native.installable_weapon_flags.emplace( flag );
-        }
-        for( const std::string &bodypart : source.replaced_bodyparts ) {
-            native.replaced_bodyparts.emplace( bodypart );
-        }
-        for( const std::string &trait : source.mutation_conflicts ) {
-            native.mutation_conflicts.emplace( trait );
-        }
-        for( const std::string &trait : source.give_mutation_on_removal ) {
-            native.give_mut_on_removal.emplace( trait );
-        }
-        for( const auto &[spell, level] : source.learned_spells ) {
-            native.learned_spells.emplace( spell_id( spell ), static_cast < int >( level ) );
-        }
-        for( const std::string &bionic : source.available_upgrades ) {
-            native.available_upgrades.emplace( bionic );
-        }
-        native.fuel_efficiency = static_cast < float >( source.fuel_efficiency );
-        native.passive_fuel_efficiency = static_cast < float >( source.passive_fuel_efficiency );
+        apply_bionic_collections( source, native );
+        native.fuel_efficiency = static_cast<float>( source.fuel_efficiency );
+        native.passive_fuel_efficiency = static_cast<float>( source.passive_fuel_efficiency );
         if( source.coverage_power_gen_penalty ) {
-            native.coverage_power_gen_penalty = static_cast < float >(
+            native.coverage_power_gen_penalty = static_cast<float>(
                                                     *source.coverage_power_gen_penalty );
         }
-        native.social_mods.lie = static_cast < int >( source.social_lie );
-        native.social_mods.persuade = static_cast < int >( source.social_persuade );
-        native.social_mods.intimidate = static_cast < int >( source.social_intimidate );
+        native.social_mods.lie = static_cast<int>( source.social_lie );
+        native.social_mods.persuade = static_cast<int>( source.social_persuade );
+        native.social_mods.intimidate = static_cast<int>( source.social_intimidate );
         native.dupes_allowed = source.dupes_allowed;
         native.activated_on_install = source.activated_on_install;
         native.included = source.included;

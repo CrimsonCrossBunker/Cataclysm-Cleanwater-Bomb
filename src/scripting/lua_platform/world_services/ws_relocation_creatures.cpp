@@ -74,149 +74,150 @@ static sol::table monster_relocation_snapshot(
                state, sol::make_object( state, std::move( result ) ) );
 }
 
-sol::table relocate_monster(
-    sol::this_state lua, const game_handle &handle,
-    const map_tile_token &target_token,
-    const sol::optional<sol::table> &requested_options,
-    const game_handle_runtime &runtime_generation,
-    const std::size_t world_generation )
+static std::optional<game_handle_error> validate_tile_loaded(
+    const map &here, const tripoint_abs_ms &pos, const char *code,
+    const char *entity_label, const char *role_label )
 {
-    sol::state_view state( lua );
-    const relocation_move_options options =
-        read_relocation_move_options( requested_options );
-    static_cast<void>( options );
+    if( !here.inbounds_z( pos.z() ) ||
+        ( !here.supports_zlevels() &&
+          pos.z() != here.get_abs_sub().z() ) ||
+        !here.inbounds( pos ) ) {
+        return game_handle_error{
+            code,
+            std::string( "services.relocation.move requires the " ) + entity_label + " " +
+            role_label + " to be loaded and in bounds"
+        };
+    }
+    const tripoint_bub_ms local = here.get_bub( pos );
+    if( here.maptile_at( local ).wrapped_submap() == nullptr ) {
+        return game_handle_error{
+            code,
+            std::string( "services.relocation.move requires the " ) + entity_label + " " +
+            role_label + " to be loaded"
+        };
+    }
+    return std::nullopt;
+}
 
+static std::optional<game_handle_error> resolve_relocation_monster(
+    const game_handle &handle, const game_handle_runtime &runtime_generation,
+    const std::size_t world_generation, monster *&value )
+{
     if( handle.kind() != game_handle_kind::creature ||
         handle.subtype_name() != "monster" ) {
-        return make_game_error_result( state, {
+        return game_handle_error{
             "unsupported",
             "services.relocation.move supports only an exact Monster handle"
-        } );
+        };
     }
 
     std::optional<game_handle_error> error;
-    monster *value = resolve_exact_monster(
-                         handle, runtime_generation, world_generation, error );
+    value = resolve_exact_monster( handle, runtime_generation, world_generation, error );
     if( value == nullptr ) {
         if( error && ( error->code == "wrong_subtype" ||
                        error->code == "wrong_kind" ) ) {
-            return make_game_error_result( state, {
+            return game_handle_error{
                 "unsupported",
                 "services.relocation.move supports only an exact Monster handle"
-            } );
+            };
         }
-        return make_game_error_result( state, error.value_or( game_handle_error{
+        return error.value_or( game_handle_error{
             "invalid_handle",
             "services.relocation.move could not resolve the Monster handle"
-        } ) );
-    }
-
-    if( const std::optional<game_handle_error> token_error =
-            validate_map_tile_token(
-                target_token, runtime_generation, world_generation ) ) {
-        return make_game_error_result( state, *token_error );
-    }
-
-    map &here = get_map();
-    const tripoint_abs_ms target_abs = target_token.native_position();
-    const tripoint_bub_ms target_local = here.get_bub( target_abs );
-    const tripoint_abs_ms source_abs = value->pos_abs();
-
-    if( !here.inbounds_z( source_abs.z() ) ||
-        ( !here.supports_zlevels() &&
-          source_abs.z() != here.get_abs_sub().z() ) ||
-        !here.inbounds( source_abs ) ) {
-        return make_game_error_result( state, {
-            "source_unloaded",
-            "services.relocation.move requires the Monster source to be loaded and in bounds"
         } );
     }
-    const tripoint_bub_ms source_local = here.get_bub( source_abs );
-    if( here.maptile_at( source_local ).wrapped_submap() == nullptr ) {
-        return make_game_error_result( state, {
-            "source_unloaded",
-            "services.relocation.move requires the Monster source to be loaded"
-        } );
+    return std::nullopt;
+}
+
+static std::optional<game_handle_error> validate_monster_relocation_source(
+    const game_handle &handle, const monster &value, const map &here,
+    creature_tracker &tracker, const tripoint_abs_ms &source_abs,
+    std::int64_t &monster_uid )
+{
+    if( const std::optional<game_handle_error> loaded_error =
+            validate_tile_loaded( here, source_abs, "source_unloaded", "Monster", "source" ) ) {
+        return loaded_error;
     }
 
-    creature_tracker &tracker = get_creature_tracker();
-    const shared_ptr_fast<monster> source_occupant =
-        tracker.find( source_abs );
-    if( !source_occupant || source_occupant.get() != value ) {
-        return make_game_error_result( state, {
+    const shared_ptr_fast<monster> source_occupant = tracker.find( source_abs );
+    if( !source_occupant || source_occupant.get() != &value ) {
+        return game_handle_error{
             "stale_tracker",
             "services.relocation.move requires the exact live Monster tracker occupant at the source"
-        } );
+        };
     }
-    const std::int64_t monster_uid = value->uid().get_value();
-    const shared_ptr_fast<monster> uid_occupant =
-        tracker.find_by_uid( monster_uid );
+    monster_uid = value.uid().get_value();
+    const shared_ptr_fast<monster> uid_occupant = tracker.find_by_uid( monster_uid );
     if( monster_uid <= 0 ||
         handle.locator().stable_id != monster_uid ||
-        !uid_occupant || uid_occupant.get() != value ) {
-        return make_game_error_result( state, {
+        !uid_occupant || uid_occupant.get() != &value ) {
+        return game_handle_error{
             "stale_identity",
             "services.relocation.move Monster handle does not match the live persistent Monster identity"
-        } );
+        };
     }
+    return std::nullopt;
+}
 
-    if( source_abs == target_abs ) {
-        return monster_relocation_snapshot(
-                   state, *value, false, monster_uid,
-                   runtime_generation, world_generation );
-    }
-
+static std::optional<game_handle_error> validate_monster_relocation_target(
+    monster &value, const map &here, creature_tracker &tracker,
+    const tripoint_abs_ms &source_abs, const tripoint_abs_ms &target_abs,
+    const tripoint_bub_ms &target_local )
+{
     if( target_abs.z() != source_abs.z() ) {
-        return make_game_error_result( state, {
+        return game_handle_error{
             "z_mismatch",
             "services.relocation.move requires the target token to use the Monster source z-level"
-        } );
+        };
     }
     const optional_vpart_position target_vehicle = here.veh_at( target_local );
     if( target_vehicle ) {
-        return make_game_error_result( state, {
+        return game_handle_error{
             "vehicle_occupied",
             "services.relocation.move target tile is occupied by a vehicle"
-        } );
+        };
     }
     if( !here.passable( target_local ) ) {
-        return make_game_error_result( state, {
+        return game_handle_error{
             "blocked",
             "services.relocation.move target tile is not passable"
-        } );
+        };
     }
 
-    const Creature *target_occupant =
-        tracker.creature_at<Creature>( target_abs, true );
+    const Creature *target_occupant = tracker.creature_at<Creature>( target_abs, true );
     if( target_occupant != nullptr ) {
-        return make_game_error_result( state, {
+        return game_handle_error{
             "occupied",
             "services.relocation.move target tile contains a Creature"
-        } );
+        };
     }
 
-    if( const std::optional<game_handle_error> state_error =
-            monster_relocation_state_error( *value ) ) {
-        return make_game_error_result( state, *state_error );
-    }
+    return monster_relocation_state_error( value );
+}
 
+static sol::table commit_monster_relocation(
+    sol::state_view state, monster &value, creature_tracker &tracker,
+    const tripoint_abs_ms &source_abs, const tripoint_abs_ms &target_abs,
+    const std::int64_t monster_uid,
+    const game_handle_runtime &runtime_generation,
+    const std::size_t world_generation )
+{
     bool tracker_update_attempted = false;
     sol::table result = state.create_table();
     const auto restore_tracker_source = [&]() noexcept {
         try {
-            const shared_ptr_fast<monster> current_source =
-                tracker.find( source_abs );
-            if( current_source && current_source.get() == value ) {
+            const shared_ptr_fast<monster> current_source = tracker.find( source_abs );
+            if( current_source && current_source.get() == &value ) {
                 return true;
             }
-            return tracker.update_pos( *value, target_abs, source_abs );
+            return tracker.update_pos( value, target_abs, source_abs );
         } catch( const std::exception & ) {
             return false;
         }
     };
     try {
         tracker_update_attempted = true;
-        if( !tracker.update_pos( *value, source_abs, target_abs ) ) {
+        if( !tracker.update_pos( value, source_abs, target_abs ) ) {
             if( !restore_tracker_source() ) {
                 return make_game_error_result( state, {
                     "rollback_failed",
@@ -231,12 +232,12 @@ sol::table relocate_monster(
         // Keep the raw position write separate: Monster::on_move() calls
         // g->update_zombie_pos(), which would update the tracker twice and
         // break this transaction's rollback boundary.
-        value->set_pos_abs_only( target_abs );
+        value.set_pos_abs_only( target_abs );
         result = monster_relocation_snapshot(
-                     state, *value, true, monster_uid,
+                     state, value, true, monster_uid,
                      runtime_generation, world_generation );
     } catch( const std::exception &exception ) {
-        value->set_pos_abs_only( source_abs );
+        value.set_pos_abs_only( source_abs );
         if( tracker_update_attempted && !restore_tracker_source() ) {
             return make_game_error_result( state, {
                 "rollback_failed",
@@ -254,6 +255,165 @@ sol::table relocate_monster(
     return result;
 }
 
+static std::optional<game_handle_error> resolve_relocation_avatar(
+    const game_handle &handle, const game_handle_runtime &runtime_generation,
+    const std::size_t world_generation, avatar *&value )
+{
+    if( handle.kind() != game_handle_kind::creature ||
+        handle.subtype_name() != "avatar" ) {
+        return game_handle_error{
+            "unsupported",
+            "services.relocation.move supports only an exact Avatar handle"
+        };
+    }
+
+    std::optional<game_handle_error> error;
+    value = resolve_exact_avatar( handle, runtime_generation, world_generation, error );
+    if( value == nullptr ) {
+        if( error && ( error->code == "wrong_subtype" ||
+                       error->code == "wrong_kind" ) ) {
+            return game_handle_error{
+                "unsupported",
+                "services.relocation.move supports only an exact Avatar handle"
+            };
+        }
+        return error.value_or( game_handle_error{
+            "invalid_handle",
+            "services.relocation.move could not resolve the Avatar handle"
+        } );
+    }
+    return std::nullopt;
+}
+
+static std::optional<game_handle_error> avatar_relocation_state_error( const avatar &value )
+{
+    if( value.is_mounted() || value.body_state().mounted_creature != nullptr ) {
+        return game_handle_error{
+            "unsupported_state",
+            "services.relocation.move does not support a mounted Avatar"
+        };
+    }
+    if( value.body_state().in_vehicle ) {
+        return game_handle_error{
+            "unsupported_state",
+            "services.relocation.move does not support an Avatar in a vehicle"
+        };
+    }
+    if( value.get_grab_type() != object_type::NONE ) {
+        return game_handle_error{
+            "unsupported_state",
+            "services.relocation.move does not support an Avatar with a grab target"
+        };
+    }
+    if( value.is_hauling() ) {
+        return game_handle_error{
+            "unsupported_state",
+            "services.relocation.move does not support a hauling Avatar"
+        };
+    }
+    if( !value.mind().activity.is_null() ) {
+        return game_handle_error{
+            "unsupported_state",
+            "services.relocation.move does not support an Avatar with an active activity"
+        };
+    }
+    if( value.is_auto_moving() || value.has_destination() ||
+        value.has_destination_activity() ) {
+        return game_handle_error{
+            "unsupported_state",
+            "services.relocation.move does not support an auto-moving Avatar or an Avatar with a destination"
+        };
+    }
+    return std::nullopt;
+}
+
+static std::optional<game_handle_error> validate_avatar_relocation_target(
+    const avatar &value, map &here,
+    const tripoint_abs_ms &source_abs, const tripoint_abs_ms &target_abs,
+    const tripoint_bub_ms &target_local )
+{
+    if( target_abs.z() != source_abs.z() ) {
+        return game_handle_error{
+            "z_mismatch",
+            "services.relocation.move requires the target token to use the Avatar source z-level"
+        };
+    }
+    if( const std::optional<game_handle_error> target_loaded_error =
+            validate_tile_loaded( here, target_abs, "target_unloaded", "Avatar", "target" ) ) {
+        return target_loaded_error;
+    }
+
+    const optional_vpart_position target_vehicle = here.veh_at( target_local );
+    if( target_vehicle ) {
+        return game_handle_error{
+            "vehicle_occupied",
+            "services.relocation.move target tile is occupied by a vehicle"
+        };
+    }
+    if( !here.passable( target_local ) ) {
+        return game_handle_error{
+            "blocked",
+            "services.relocation.move target tile is not passable"
+        };
+    }
+    if( !g->is_empty( &here, target_abs ) ) {
+        return game_handle_error{
+            "occupied",
+            "services.relocation.move target tile contains another Creature"
+        };
+    }
+    return avatar_relocation_state_error( value );
+}
+
+sol::table relocate_monster(
+    sol::this_state lua, const game_handle &handle,
+    const map_tile_token &target_token,
+    const sol::optional<sol::table> &requested_options,
+    const game_handle_runtime &runtime_generation,
+    const std::size_t world_generation )
+{
+    sol::state_view state( lua );
+    const relocation_move_options options =
+        read_relocation_move_options( requested_options );
+    static_cast<void>( options );
+
+    monster *value = nullptr;
+    if( const std::optional<game_handle_error> handle_error =
+            resolve_relocation_monster( handle, runtime_generation, world_generation, value ) ) {
+        return make_game_error_result( state, *handle_error );
+    }
+    if( const std::optional<game_handle_error> token_error =
+            validate_map_tile_token( target_token, runtime_generation, world_generation ) ) {
+        return make_game_error_result( state, *token_error );
+    }
+
+    map &here = get_map();
+    creature_tracker &tracker = get_creature_tracker();
+    const tripoint_abs_ms target_abs = target_token.native_position();
+    const tripoint_bub_ms target_local = here.get_bub( target_abs );
+    const tripoint_abs_ms source_abs = value->pos_abs();
+
+    std::int64_t monster_uid = 0;
+    if( const std::optional<game_handle_error> source_error =
+            validate_monster_relocation_source(
+                handle, *value, here, tracker, source_abs, monster_uid ) ) {
+        return make_game_error_result( state, *source_error );
+    }
+    if( source_abs == target_abs ) {
+        return monster_relocation_snapshot(
+                   state, *value, false, monster_uid,
+                   runtime_generation, world_generation );
+    }
+    if( const std::optional<game_handle_error> target_error =
+            validate_monster_relocation_target(
+                *value, here, tracker, source_abs, target_abs, target_local ) ) {
+        return make_game_error_result( state, *target_error );
+    }
+    return commit_monster_relocation(
+               state, *value, tracker, source_abs, target_abs, monster_uid,
+               runtime_generation, world_generation );
+}
+
 sol::table relocate_avatar(
     sol::this_state lua, const game_handle &handle,
     const map_tile_token &target_token,
@@ -266,34 +426,13 @@ sol::table relocate_avatar(
         read_relocation_move_options( requested_options );
     static_cast<void>( options );
 
-    if( handle.kind() != game_handle_kind::creature ||
-        handle.subtype_name() != "avatar" ) {
-        return make_game_error_result( state, {
-            "unsupported",
-            "services.relocation.move supports only an exact Avatar handle"
-        } );
+    avatar *value = nullptr;
+    if( const std::optional<game_handle_error> handle_error =
+            resolve_relocation_avatar( handle, runtime_generation, world_generation, value ) ) {
+        return make_game_error_result( state, *handle_error );
     }
-
-    std::optional<game_handle_error> error;
-    avatar *value = resolve_exact_avatar(
-                        handle, runtime_generation, world_generation, error );
-    if( value == nullptr ) {
-        if( error && ( error->code == "wrong_subtype" ||
-                       error->code == "wrong_kind" ) ) {
-            return make_game_error_result( state, {
-                "unsupported",
-                "services.relocation.move supports only an exact Avatar handle"
-            } );
-        }
-        return make_game_error_result( state, error.value_or( game_handle_error{
-            "invalid_handle",
-            "services.relocation.move could not resolve the Avatar handle"
-        } ) );
-    }
-
     if( const std::optional<game_handle_error> token_error =
-            validate_map_tile_token(
-                target_token, runtime_generation, world_generation ) ) {
+            validate_map_tile_token( target_token, runtime_generation, world_generation ) ) {
         return make_game_error_result( state, *token_error );
     }
 
@@ -302,108 +441,19 @@ sol::table relocate_avatar(
     const tripoint_bub_ms target_local = here.get_bub( target_abs );
     const tripoint_abs_ms source_abs = value->pos_abs();
 
-    if( !here.inbounds_z( source_abs.z() ) ||
-        ( !here.supports_zlevels() &&
-          source_abs.z() != here.get_abs_sub().z() ) ||
-        !here.inbounds( source_abs ) ) {
-        return make_game_error_result( state, {
-            "source_unloaded",
-            "services.relocation.move requires the Avatar source to be loaded and in bounds"
-        } );
+    if( const std::optional<game_handle_error> source_error =
+            validate_tile_loaded( here, source_abs, "source_unloaded", "Avatar", "source" ) ) {
+        return make_game_error_result( state, *source_error );
     }
-    const tripoint_bub_ms source_local = here.get_bub( source_abs );
-    if( here.maptile_at( source_local ).wrapped_submap() == nullptr ) {
-        return make_game_error_result( state, {
-            "source_unloaded",
-            "services.relocation.move requires the Avatar source to be loaded"
-        } );
-    }
-
     if( source_abs == target_abs ) {
         return creature_relocation_snapshot(
                    state, *value, false, runtime_generation,
                    world_generation );
     }
-
-    if( target_abs.z() != source_abs.z() ) {
-        return make_game_error_result( state, {
-            "z_mismatch",
-            "services.relocation.move requires the target token to use the Avatar source z-level"
-        } );
-    }
-    if( !here.inbounds_z( target_abs.z() ) ||
-        ( !here.supports_zlevels() &&
-          target_abs.z() != here.get_abs_sub().z() ) ||
-        !here.inbounds( target_abs ) ) {
-        return make_game_error_result( state, {
-            "target_unloaded",
-            "services.relocation.move requires the Avatar target to be loaded and in bounds"
-        } );
-    }
-    if( here.maptile_at( target_local ).wrapped_submap() == nullptr ) {
-        return make_game_error_result( state, {
-            "target_unloaded",
-            "services.relocation.move requires the Avatar target to be loaded"
-        } );
-    }
-
-    const optional_vpart_position target_vehicle = here.veh_at( target_local );
-    if( target_vehicle ) {
-        return make_game_error_result( state, {
-            "vehicle_occupied",
-            "services.relocation.move target tile is occupied by a vehicle"
-        } );
-    }
-    if( !here.passable( target_local ) ) {
-        return make_game_error_result( state, {
-            "blocked",
-            "services.relocation.move target tile is not passable"
-        } );
-    }
-
-    if( !g->is_empty( &here, target_abs ) ) {
-        return make_game_error_result( state, {
-            "occupied",
-            "services.relocation.move target tile contains another Creature"
-        } );
-    }
-
-    if( value->is_mounted() || value->body_state().mounted_creature != nullptr ) {
-        return make_game_error_result( state, {
-            "unsupported_state",
-            "services.relocation.move does not support a mounted Avatar"
-        } );
-    }
-    if( value->body_state().in_vehicle ) {
-        return make_game_error_result( state, {
-            "unsupported_state",
-            "services.relocation.move does not support an Avatar in a vehicle"
-        } );
-    }
-    if( value->get_grab_type() != object_type::NONE ) {
-        return make_game_error_result( state, {
-            "unsupported_state",
-            "services.relocation.move does not support an Avatar with a grab target"
-        } );
-    }
-    if( value->is_hauling() ) {
-        return make_game_error_result( state, {
-            "unsupported_state",
-            "services.relocation.move does not support a hauling Avatar"
-        } );
-    }
-    if( !value->mind().activity.is_null() ) {
-        return make_game_error_result( state, {
-            "unsupported_state",
-            "services.relocation.move does not support an Avatar with an active activity"
-        } );
-    }
-    if( value->is_auto_moving() || value->has_destination() ||
-        value->has_destination_activity() ) {
-        return make_game_error_result( state, {
-            "unsupported_state",
-            "services.relocation.move does not support an auto-moving Avatar or an Avatar with a destination"
-        } );
+    if( const std::optional<game_handle_error> target_error =
+            validate_avatar_relocation_target(
+                *value, here, source_abs, target_abs, target_local ) ) {
+        return make_game_error_result( state, *target_error );
     }
 
     value->setpos( here, target_local, false );

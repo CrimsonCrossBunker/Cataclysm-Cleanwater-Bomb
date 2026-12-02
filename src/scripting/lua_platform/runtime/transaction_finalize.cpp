@@ -67,6 +67,166 @@ namespace cata::lua_platform
 
 using namespace runtime_detail;
 
+namespace
+{
+
+template<typename IdType, typename RegVec>
+bool check_id_survival( const RegVec &regs, const char *kind, std::string &error )
+{
+    return check_finalized_survival( regs, kind, error, []( const std::string & id ) {
+        return IdType( id ).is_valid();
+    } );
+}
+
+template<typename Impl>
+bool validate_finalized_catalogs_and_visuals( const Impl &self, std::string &error )
+{
+    if( !check_id_survival<construction_category_id>(
+            self.construction_categories, "construction category", error ) ||
+        !check_id_survival<construction_group_str_id>(
+            self.construction_groups, "construction group", error ) ||
+        !check_id_survival<vpart_location_id>(
+            self.vehicle_part_locations, "vehicle part location", error ) ||
+        !check_id_survival<mood_face_id>( self.mood_faces, "mood face", error ) ||
+        !check_id_survival<damage_info_order_id>(
+            self.damage_info_orders, "damage info order", error ) ||
+        !check_finalized_survival(
+            self.vehicle_part_categories, "vehicle part category", error,
+    []( const std::string & id ) {
+        return detail::vehicle_part_category_registry_find( id ) != nullptr;
+    } ) ) {
+        return false;
+    }
+    for( const named_color_registration &entry : self.named_colors ) {
+        if( !detail::named_color_registry_contains( entry.definition->name ) ) {
+            error = "Lua-first named color '" + entry.definition->name +
+                    "' did not survive global finalization";
+            return false;
+        }
+    }
+    for( const rotatable_symbol_registration &entry : self.rotatable_symbols ) {
+        if( detail::rotatable_symbol_registry_group(
+                entry.definition->symbols.front() ).empty() ) {
+            error = "Lua-first rotatable symbol '" + entry.definition->key +
+                    "' did not survive global finalization";
+            return false;
+        }
+    }
+    if( !check_id_survival<ascii_art_id>( self.ascii_arts, "ASCII art", error ) ||
+        !check_id_survival<limb_score_id>( self.limb_scores, "limb score", error ) ) {
+        return false;
+    }
+    for( const hit_range_registration &entry : self.hit_ranges ) {
+        const std::vector<std::int64_t> actual(
+            Creature::dispersion_for_even_chance_of_good_hit.begin(),
+            Creature::dispersion_for_even_chance_of_good_hit.end() );
+        if( actual != entry.definition->even_good ) {
+            error = "Lua-first hit range did not survive global finalization";
+            return false;
+        }
+    }
+    return true;
+}
+
+template<typename Impl>
+bool validate_finalized_world_and_effects( const Impl &self, std::string &error )
+{
+    return check_id_survival<overmap_land_use_code_id>(
+               self.overmap_land_use_codes, "overmap land-use code", error ) &&
+           check_id_survival<oter_vision_id>(
+               self.overmap_visions, "overmap vision", error ) &&
+           check_id_survival<overmap_location_id>(
+               self.overmap_locations, "overmap location", error ) &&
+           check_id_survival<map_extra_collection_id>(
+               self.map_extra_collections, "map-extra collection", error ) &&
+           check_finalized_survival(
+               self.vehicle_groups, "vehicle group", error,
+    []( const std::string & id ) {
+        return detail::vehicle_group_registry_find( id ) != nullptr;
+    } ) &&
+    check_finalized_survival(
+        self.vehicle_placements, "vehicle placement", error,
+    []( const std::string & id ) {
+        return detail::vehicle_placement_registry_find( id ) != nullptr;
+    } ) &&
+    check_finalized_survival(
+        self.vehicle_spawns, "vehicle spawn", error,
+    []( const std::string & id ) {
+        return detail::vehicle_spawn_registry_find( id ) != nullptr;
+    } ) &&
+    check_id_survival<fault_group_id>( self.fault_groups, "fault group", error ) &&
+    check_id_survival<explosion_light_str_id>(
+        self.explosion_lights, "explosion light", error ) &&
+    check_id_survival<addiction_id>( self.addiction_types, "addiction type", error ) &&
+    check_id_survival<character_modifier_id>(
+        self.character_modifiers, "character modifier", error ) &&
+    check_id_survival<start_location_id>( self.start_locations, "start location", error ) &&
+    check_id_survival<climbing_aid_id>( self.climbing_aids, "climbing aid", error ) &&
+    check_id_survival<weather_type_id>( self.weather_types, "weather type", error ) &&
+    check_id_survival<string_id<event_transformation>>(
+        self.event_transformations, "event transformation", error ) &&
+    check_id_survival<event_statistic_id>(
+        self.event_statistics, "event statistic", error ) &&
+    check_id_survival<relic_procgen_id>( self.relic_procgens, "relic procgen", error );
+}
+
+template<typename Impl>
+bool validate_finalized_systems_and_harvests( const Impl &self, std::string &error )
+{
+    if( !check_id_survival<attack_vector_id>( self.attack_vectors, "attack vector", error ) ) {
+        return false;
+    }
+    for( const trap_registration &entry : self.traps ) {
+        if( !trap_str_id( entry.definition->id ).is_valid() ) {
+            error = "Lua-first trap '" + entry.definition->id +
+                    "' did not survive global finalization";
+            return false;
+        }
+        const std::string &spell = entry.definition->spell;
+        if( !spell.empty() && !spell_id( spell ).is_valid() ) {
+            error = "Lua-first trap '" + entry.definition->id + "' references unknown spell '" +
+                    spell + "'";
+            return false;
+        }
+    }
+    if( !check_id_survival<construction_str_id>( self.constructions, "construction", error ) ||
+        !check_id_survival<furn_str_id>( self.furniture, "furniture", error ) ||
+        !check_id_survival<ter_str_id>( self.terrain, "terrain", error ) ||
+        !check_id_survival<gate_id>( self.gates, "gate", error ) ||
+        !check_id_survival<fault_id>( self.faults, "fault", error ) ||
+        !check_id_survival<fault_fix_id>( self.fault_fixes, "fault fix", error ) ||
+        !check_finalized_survival(
+            self.achievements, "achievement", error,
+    []( const std::string & id ) {
+        return detail::platform_achievement_is_valid( id );
+    } ) ||
+    !check_id_survival<map_extra_id>( self.map_extras, "map extra", error ) ||
+    !check_id_survival<weather_generator_id>(
+        self.weather_generators, "weather generator", error ) ||
+    !check_id_survival<speed_description_id>(
+        self.speed_descriptions, "speed description", error ) ||
+    !check_id_survival<harvest_drop_type_id>(
+        self.harvest_drop_types, "harvest drop type", error ) ) {
+        return false;
+    }
+    for( const harvest_registration &entry : self.harvests ) {
+        const harvest_id id( entry.definition->id );
+        if( !id.is_valid() || id->entries().size() != entry.definition->entries.size() ) {
+            error = "Lua-first harvest '" + entry.definition->id +
+                    "' did not survive global finalization";
+            return false;
+        }
+    }
+    return check_id_survival<clothing_mod_id>(
+               self.clothing_mods, "clothing modification", error ) &&
+           check_id_survival<ter_furn_transform_id>(
+               self.terrain_transforms, "terrain transform", error ) &&
+           check_id_survival<pp_generator_id>(
+               self.post_process_generators, "post-process generator", error );
+}
+
+} // namespace
+
 bool content_transaction::validate_finalized( std::string &error ) const
 {
     if( !pimpl_->applied ) {
@@ -78,18 +238,10 @@ bool content_transaction::validate_finalized( std::string &error ) const
                 "' was already validated";
         return false;
     }
-    if( !pimpl_->item_content.validate_finalized( error ) ) {
-        return false;
-    }
-    for( const bash_damage_profile_registration &entry :
-         pimpl_->bash_damage_profiles ) {
-        if( !bash_damage_profile_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first bash damage profile '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    if( !pimpl_->creatures.validate_finalized( error ) ) {
+    if( !pimpl_->item_content.validate_finalized( error ) ||
+        !check_id_survival<bash_damage_profile_id>(
+            pimpl_->bash_damage_profiles, "bash damage profile", error ) ||
+        !pimpl_->creatures.validate_finalized( error ) ) {
         return false;
     }
     for( const monster_group_registration &entry : pimpl_->monster_groups ) {
@@ -115,347 +267,13 @@ bool content_transaction::validate_finalized( std::string &error ) const
             }
         }
     }
-    for( const construction_category_registration &entry :
-         pimpl_->construction_categories ) {
-        if( !construction_category_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first construction category '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const construction_group_registration &entry : pimpl_->construction_groups ) {
-        if( !construction_group_str_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first construction group '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const vehicle_part_location_registration &entry :
-         pimpl_->vehicle_part_locations ) {
-        if( !vpart_location_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first vehicle part location '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const mood_face_registration &entry : pimpl_->mood_faces ) {
-        if( !mood_face_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first mood face '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const damage_info_order_registration &entry : pimpl_->damage_info_orders ) {
-        if( !damage_info_order_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first damage info order '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const vehicle_part_category_registration &entry :
-         pimpl_->vehicle_part_categories ) {
-        if( detail::vehicle_part_category_registry_find( entry.definition->id ) == nullptr ) {
-            error = "Lua-first vehicle part category '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const named_color_registration &entry : pimpl_->named_colors ) {
-        if( !detail::named_color_registry_contains( entry.definition->name ) ) {
-            error = "Lua-first named color '" + entry.definition->name +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const rotatable_symbol_registration &entry : pimpl_->rotatable_symbols ) {
-        if( detail::rotatable_symbol_registry_group(
-                entry.definition->symbols.front() ).empty() ) {
-            error = "Lua-first rotatable symbol '" + entry.definition->key +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const ascii_art_registration &entry : pimpl_->ascii_arts ) {
-        if( !ascii_art_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first ASCII art '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const limb_score_registration &entry : pimpl_->limb_scores ) {
-        if( !limb_score_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first limb score '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const hit_range_registration &entry : pimpl_->hit_ranges ) {
-        const std::vector<std::int64_t> actual(
-            Creature::dispersion_for_even_chance_of_good_hit.begin(),
-            Creature::dispersion_for_even_chance_of_good_hit.end() );
-        if( actual != entry.definition->even_good ) {
-            error = "Lua-first hit range did not survive global finalization";
-            return false;
-        }
-    }
-    for( const overmap_land_use_code_registration &entry :
-         pimpl_->overmap_land_use_codes ) {
-        if( !overmap_land_use_code_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first overmap land-use code '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const overmap_vision_registration &entry : pimpl_->overmap_visions ) {
-        if( !oter_vision_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first overmap vision '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const overmap_location_registration &entry : pimpl_->overmap_locations ) {
-        if( !overmap_location_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first overmap location '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const map_extra_collection_registration &entry : pimpl_->map_extra_collections ) {
-        if( !map_extra_collection_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first map-extra collection '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const vehicle_group_registration &entry : pimpl_->vehicle_groups ) {
-        if( detail::vehicle_group_registry_find( entry.definition->id ) == nullptr ) {
-            error = "Lua-first vehicle group '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const vehicle_placement_registration &entry : pimpl_->vehicle_placements ) {
-        if( detail::vehicle_placement_registry_find( entry.definition->id ) == nullptr ) {
-            error = "Lua-first vehicle placement '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const vehicle_spawn_registration &entry : pimpl_->vehicle_spawns ) {
-        if( detail::vehicle_spawn_registry_find( entry.definition->id ) == nullptr ) {
-            error = "Lua-first vehicle spawn '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const fault_group_registration &entry : pimpl_->fault_groups ) {
-        if( !fault_group_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first fault group '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const explosion_light_registration &entry : pimpl_->explosion_lights ) {
-        if( !explosion_light_str_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first explosion light '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const addiction_type_registration &entry : pimpl_->addiction_types ) {
-        if( !addiction_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first addiction type '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const character_modifier_registration &entry : pimpl_->character_modifiers ) {
-        if( !character_modifier_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first character modifier '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const start_location_registration &entry : pimpl_->start_locations ) {
-        if( !start_location_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first start location '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const climbing_aid_registration &entry : pimpl_->climbing_aids ) {
-        if( !climbing_aid_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first climbing aid '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const weather_type_registration &entry : pimpl_->weather_types ) {
-        if( !weather_type_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first weather type '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const event_transformation_registration &entry : pimpl_->event_transformations ) {
-        if( !string_id<event_transformation>( entry.definition->id ).is_valid() ) {
-            error = "Lua-first event transformation '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const event_statistic_registration &entry : pimpl_->event_statistics ) {
-        if( !event_statistic_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first event statistic '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const relic_procgen_registration &entry : pimpl_->relic_procgens ) {
-        if( !relic_procgen_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first relic procgen '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    if( !pimpl_->character.validate_finalized( error ) ) {
-        return false;
-    }
-    if( !pimpl_->presentation.validate_finalized( error ) ) {
-        return false;
-    }
-    for( const attack_vector_registration &entry : pimpl_->attack_vectors ) {
-        if( !attack_vector_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first attack vector '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const trap_registration &entry : pimpl_->traps ) {
-        if( !trap_str_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first trap '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-        const std::string &spell = entry.definition->spell;
-        if( !spell.empty() && !spell_id( spell ).is_valid() ) {
-            error = "Lua-first trap '" + entry.definition->id + "' references unknown spell '" +
-                    spell + "'";
-            return false;
-        }
-    }
-    for( const construction_registration &entry : pimpl_->constructions ) {
-        if( !construction_str_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first construction '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const furniture_registration &entry : pimpl_->furniture ) {
-        if( !furn_str_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first furniture '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const terrain_registration &entry : pimpl_->terrain ) {
-        if( !ter_str_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first terrain '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const gate_registration &entry : pimpl_->gates ) {
-        if( !gate_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first gate '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const fault_registration &entry : pimpl_->faults ) {
-        if( !fault_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first fault '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const fault_fix_registration &entry : pimpl_->fault_fixes ) {
-        if( !fault_fix_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first fault fix '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const achievement_registration &entry : pimpl_->achievements ) {
-        if( !detail::platform_achievement_is_valid( entry.definition->id ) ) {
-            error = "Lua-first achievement '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const map_extra_registration &entry : pimpl_->map_extras ) {
-        if( !map_extra_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first map extra '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const weather_generator_registration &entry :
-         pimpl_->weather_generators ) {
-        if( !weather_generator_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first weather generator '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const speed_description_registration &entry : pimpl_->speed_descriptions ) {
-        if( !speed_description_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first speed description '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const harvest_drop_type_registration &entry : pimpl_->harvest_drop_types ) {
-        if( !harvest_drop_type_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first harvest drop type '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const harvest_registration &entry : pimpl_->harvests ) {
-        const harvest_id id( entry.definition->id );
-        if( !id.is_valid() || id->entries().size() != entry.definition->entries.size() ) {
-            error = "Lua-first harvest '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const clothing_mod_registration &entry : pimpl_->clothing_mods ) {
-        if( !clothing_mod_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first clothing modification '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const terrain_transform_registration &entry : pimpl_->terrain_transforms ) {
-        if( !ter_furn_transform_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first terrain transform '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    for( const post_process_generator_registration &entry :
-         pimpl_->post_process_generators ) {
-        if( !pp_generator_id( entry.definition->id ).is_valid() ) {
-            error = "Lua-first post-process generator '" + entry.definition->id +
-                    "' did not survive global finalization";
-            return false;
-        }
-    }
-    if( !pimpl_->worldgen.validate_finalized( error ) ) {
-        return false;
-    }
-    if( !pimpl_->world.validate_finalized( error ) ) {
+    if( !validate_finalized_catalogs_and_visuals( *pimpl_, error ) ||
+        !validate_finalized_world_and_effects( *pimpl_, error ) ||
+        !pimpl_->character.validate_finalized( error ) ||
+        !pimpl_->presentation.validate_finalized( error ) ||
+        !validate_finalized_systems_and_harvests( *pimpl_, error ) ||
+        !pimpl_->worldgen.validate_finalized( error ) ||
+        !pimpl_->world.validate_finalized( error ) ) {
         return false;
     }
     pimpl_->finalization_validated = true;

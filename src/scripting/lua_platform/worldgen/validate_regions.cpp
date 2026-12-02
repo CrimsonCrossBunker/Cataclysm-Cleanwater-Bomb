@@ -5,10 +5,14 @@
 namespace cata::lua_platform
 {
 
-void worldgen_content_transaction::impl::validate_regions(
-    const worldgen_validation_index &index,
+namespace
+{
+
+void validate_region_ravines_and_lakes(
+    const std::vector<region_settings_ravine_registration> &region_settings_ravines,
+    const std::vector<region_settings_lake_registration> &region_settings_lakes,
     const bool check_engine_state,
-    worldgen_validate_state &state ) const
+    worldgen_validate_state &state )
 {
     auto &region_settings_ravine_ids = state.region_settings_ravine_ids;
     for( const region_settings_ravine_registration &entry : region_settings_ravines ) {
@@ -25,7 +29,7 @@ void worldgen_content_transaction::impl::validate_regions(
             throw std::runtime_error( "region settings ravine '" + definition.id +
                                       "' has a value outside the native integer range" );
         }
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             region_settings_ravine_id( definition.id ).is_valid(),
                             definition.id, "region settings ravine" );
     }
@@ -66,11 +70,19 @@ void worldgen_content_transaction::impl::validate_regions(
                                           "' has an invalid shore terrain alias" );
             }
         }
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             region_settings_lake_id( definition.id ).is_valid(),
                             definition.id, "region settings lake" );
     }
+}
 
+void validate_region_oceans_forests_rivers(
+    const std::vector<region_settings_ocean_registration> &region_settings_oceans,
+    const std::vector<region_settings_forest_registration> &region_settings_forests,
+    const std::vector<region_settings_river_registration> &region_settings_rivers,
+    const bool check_engine_state,
+    worldgen_validate_state &state )
+{
     auto &region_settings_ocean_ids = state.region_settings_ocean_ids;
     for( const region_settings_ocean_registration &entry : region_settings_oceans ) {
         const region_settings_ocean_definition_data &definition = *entry.definition;
@@ -94,7 +106,7 @@ void worldgen_content_transaction::impl::validate_regions(
             throw std::runtime_error( "region settings ocean '" + definition.id +
                                       "' has an invalid threshold or native integer" );
         }
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             region_settings_ocean_id( definition.id ).is_valid(),
                             definition.id, "region settings ocean" );
     }
@@ -129,7 +141,7 @@ void worldgen_content_transaction::impl::validate_regions(
                                           "' has non-finite threshold increase values" );
             }
         }
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             region_settings_forest_id( definition.id ).is_valid(),
                             definition.id, "region settings forest" );
     }
@@ -151,11 +163,20 @@ void worldgen_content_transaction::impl::validate_regions(
                 "region settings river '" + definition.id +
                 "' has non-finite properties or a value outside the native integer range" );
         }
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             region_settings_river_id( definition.id ).is_valid(),
                             definition.id, "region settings river" );
     }
+}
 
+void validate_region_forest_mapgens_and_extras(
+    const std::vector<forest_biome_mapgen_registration> &forest_biome_mapgens,
+    const std::vector<region_settings_forest_mapgen_registration> &region_settings_forest_mapgens,
+    const std::vector<region_settings_map_extras_registration> &region_settings_map_extrases,
+    const worldgen_validation_index &index,
+    const bool check_engine_state,
+    worldgen_validate_state &state )
+{
     std::set<std::string> staged_forest_biome_mapgen_ids;
     for( const forest_biome_mapgen_registration &entry : forest_biome_mapgens ) {
         staged_forest_biome_mapgen_ids.insert( entry.definition->id );
@@ -187,7 +208,7 @@ void worldgen_content_transaction::impl::validate_regions(
                                           "' references unknown forest biome mapgen: " + biome_id );
             }
         }
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             region_settings_forest_mapgen_id( definition.id ).is_valid(),
                             definition.id, "region settings forest mapgen" );
     }
@@ -217,22 +238,21 @@ void worldgen_content_transaction::impl::validate_regions(
                                           "' references unknown map extra collection: " + extra_id );
             }
         }
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             region_settings_map_extras_id( definition.id ).is_valid(),
                             definition.id, "region settings map extras" );
     }
+}
 
-    std::set<std::string> region_terrain_furniture_ids;
-    for( const region_terrain_furniture_registration &entry :
-         region_terrain_furnitures ) {
-        const std::string &id = entry.definition->id;
-        require_valid_id( id, "region terrain furniture" );
-        if( !region_terrain_furniture_ids.insert( id ).second ) {
-            throw std::runtime_error( "region terrain furniture '" + id +
-                                      "' is registered more than once per transaction" );
-        }
-    }
-
+void validate_region_terrain_furniture_and_trails(
+    const std::set<std::string> &region_terrain_furniture_ids,
+    const std::vector<region_settings_terrain_furniture_registration>
+    &region_settings_terrain_furnitures,
+    const std::vector<region_settings_forest_trail_registration> &region_settings_forest_trails,
+    const worldgen_validation_index &index,
+    const bool check_engine_state,
+    worldgen_validate_state &state )
+{
     auto &region_settings_terrain_furniture_ids = state.region_settings_terrain_furniture_ids;
     for( const region_settings_terrain_furniture_registration &entry :
          region_settings_terrain_furnitures ) {
@@ -259,7 +279,7 @@ void worldgen_content_transaction::impl::validate_regions(
                                           "' references unknown region terrain furniture: " + tf_id );
             }
         }
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             region_settings_terrain_furniture_id( definition.id ).is_valid(),
                             definition.id, "region settings terrain furniture" );
     }
@@ -294,8 +314,8 @@ void worldgen_content_transaction::impl::validate_regions(
                 throw std::runtime_error( "region settings forest trail '" + definition.id +
                                           "' has invalid weight for trailhead: " + special );
             }
-            if( check_engine_state && !staged_special( index,  special ) &&
-                !staged_oter_type( index,  special ) &&
+            if( check_engine_state && !staged_special( index, special ) &&
+                !staged_oter_type( index, special ) &&
                 !overmap_special_id( special ).is_valid() &&
                 !oter_type_str_id( special ).is_valid() &&
                 !detail::overmap_terrain_type_is_pending( special ) ) {
@@ -304,11 +324,18 @@ void worldgen_content_transaction::impl::validate_regions(
                                           special );
             }
         }
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             region_settings_forest_trail_id( definition.id ).is_valid(),
                             definition.id, "region settings forest trail" );
     }
+}
 
+void validate_region_highways(
+    const std::vector<region_settings_highway_registration> &region_settings_highways,
+    const worldgen_validation_index &index,
+    const bool check_engine_state,
+    worldgen_validate_state &state )
+{
     auto &region_settings_highway_ids = state.region_settings_highway_ids;
     for( const region_settings_highway_registration &entry :
          region_settings_highways ) {
@@ -331,7 +358,7 @@ void worldgen_content_transaction::impl::validate_regions(
         const auto check_oter_type = [&]( const std::string & oter, const char *label ) {
             if( !oter.empty() ) {
                 require_valid_id( oter, label );
-                if( check_engine_state && !staged_oter_type( index,  oter ) &&
+                if( check_engine_state && !staged_oter_type( index, oter ) &&
                     !oter_type_str_id( oter ).is_valid() &&
                     !detail::overmap_terrain_type_is_pending( oter ) ) {
                     throw std::runtime_error( "region settings highway '" + definition.id +
@@ -342,7 +369,7 @@ void worldgen_content_transaction::impl::validate_regions(
         const auto check_special = [&]( const std::string & spec, const char *label ) {
             if( !spec.empty() ) {
                 require_valid_id( spec, label );
-                if( check_engine_state && !staged_special( index,  spec ) &&
+                if( check_engine_state && !staged_special( index, spec ) &&
                     !overmap_special_id( spec ).is_valid() ) {
                     throw std::runtime_error( "region settings highway '" + definition.id +
                                               "' references unknown " + label + ": " + spec );
@@ -381,8 +408,8 @@ void worldgen_content_transaction::impl::validate_regions(
                     throw std::runtime_error( "region settings highway '" + definition.id +
                                               "' has invalid weight for " + label + ": " + special );
                 }
-                if( check_engine_state && !staged_special( index,  special ) &&
-                    !staged_oter_type( index,  special ) &&
+                if( check_engine_state && !staged_special( index, special ) &&
+                    !staged_oter_type( index, special ) &&
                     !overmap_special_id( special ).is_valid() &&
                     !oter_type_str_id( special ).is_valid() &&
                     !detail::overmap_terrain_type_is_pending( special ) ) {
@@ -398,11 +425,17 @@ void worldgen_content_transaction::impl::validate_regions(
         check_building_bin( definition.road_connections, "road_connection" );
         check_building_bin( definition.interchanges, "interchange" );
 
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             region_settings_highway_id( definition.id ).is_valid(),
                             definition.id, "region settings highway" );
     }
+}
 
+void validate_region_terrain_furnitures(
+    const std::vector<region_terrain_furniture_registration> &region_terrain_furnitures,
+    const worldgen_validation_index &index,
+    const bool check_engine_state )
+{
     for( const region_terrain_furniture_registration &entry :
          region_terrain_furnitures ) {
         const region_terrain_furniture_definition_data &definition = *entry.definition;
@@ -451,11 +484,20 @@ void worldgen_content_transaction::impl::validate_regions(
                                           "' references unknown furniture: " + furniture );
             }
         }
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             region_terrain_furniture_id( definition.id ).is_valid(),
                             definition.id, "region terrain furniture" );
     }
+}
 
+void validate_forest_components_and_cities(
+    const std::vector<forest_biome_component_registration> &forest_biome_components,
+    const std::vector<city_registration> &cities,
+    const std::set<std::string> &region_terrain_furniture_ids,
+    const worldgen_validation_index &index,
+    const bool check_engine_state,
+    worldgen_validate_state &state )
+{
     auto &forest_biome_component_ids = state.forest_biome_component_ids;
     for( const forest_biome_component_registration &entry :
          forest_biome_components ) {
@@ -492,7 +534,7 @@ void worldgen_content_transaction::impl::validate_regions(
                 }
             }
         }
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             forest_biome_component_id( definition.id ).is_valid(),
                             definition.id, "forest biome component" );
     }
@@ -528,10 +570,47 @@ void worldgen_content_transaction::impl::validate_regions(
             throw std::runtime_error( "city '" + definition.id +
                                       "' size must be >= -1" );
         }
-        validate_operation( check_engine_state,  entry.operation,
+        validate_operation( check_engine_state, entry.operation,
                             city_id( definition.id ).is_valid(),
                             definition.id, "city" );
     }
+}
+
+} // namespace
+
+void worldgen_content_transaction::impl::validate_regions(
+    const worldgen_validation_index &index,
+    const bool check_engine_state,
+    worldgen_validate_state &state ) const
+{
+    validate_region_ravines_and_lakes(
+        region_settings_ravines, region_settings_lakes, check_engine_state, state );
+    validate_region_oceans_forests_rivers(
+        region_settings_oceans, region_settings_forests, region_settings_rivers,
+        check_engine_state, state );
+    validate_region_forest_mapgens_and_extras(
+        forest_biome_mapgens, region_settings_forest_mapgens, region_settings_map_extrases,
+        index, check_engine_state, state );
+
+    std::set<std::string> region_terrain_furniture_ids;
+    for( const region_terrain_furniture_registration &entry :
+         region_terrain_furnitures ) {
+        const std::string &id = entry.definition->id;
+        require_valid_id( id, "region terrain furniture" );
+        if( !region_terrain_furniture_ids.insert( id ).second ) {
+            throw std::runtime_error( "region terrain furniture '" + id +
+                                      "' is registered more than once per transaction" );
+        }
+    }
+
+    validate_region_terrain_furniture_and_trails(
+        region_terrain_furniture_ids, region_settings_terrain_furnitures,
+        region_settings_forest_trails, index, check_engine_state, state );
+    validate_region_highways( region_settings_highways, index, check_engine_state, state );
+    validate_region_terrain_furnitures( region_terrain_furnitures, index, check_engine_state );
+    validate_forest_components_and_cities(
+        forest_biome_components, cities, region_terrain_furniture_ids,
+        index, check_engine_state, state );
 }
 
 } // namespace cata::lua_platform

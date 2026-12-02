@@ -255,45 +255,15 @@ npc_opinion platform_dialogue_opinion( const sol::object &source,
     return result;
 }
 
-declarative_platform_dialogue_response declarative_platform_dialogue_response_from_table(
+namespace
+{
+
+bool apply_response_conditionals(
     const std::shared_ptr<runtime> &owner, const std::string &topic_id,
     ::dialogue &d, const sol::table &descriptor,
-    const bool debug_ignore_conditionals, const bool repeat_response )
+    const bool debug_ignore_conditionals, const bool repeat_response,
+    declarative_platform_dialogue_response &generated )
 {
-    std::optional<sol::protected_function> on_select;
-    declarative_platform_dialogue_response generated;
-    const cata::lua_platform::dialogue::response_descriptor_options response_options = {
-        "dialogue", "response descriptor", "has", true,
-        []( const std::string_view text, const std::string_view field )
-        {
-            require_platform_dialogue_text( text, field );
-        },
-        []( const std::string_view id )
-        {
-            return valid_platform_dialogue_id( id );
-        },
-        [&on_select]( sol::protected_function callback )
-        {
-            on_select = std::move( callback );
-            return std::uint64_t{ 0 };
-        },
-        {
-            "condition", "show_always", "show_condition", "show_reason",
-            "failure_explanation", "failure_topic", "switch", "default",
-            "false_text", "false_text_translation", "text_condition", "trial",
-            "success_topic",
-            "on_action", "on_success", "on_failure", "success_consequence",
-            "failure_consequence", "success_opinion", "failure_opinion",
-            "success_mission_opinion", "failure_mission_opinion",
-            "topic_item", "topic_reason", "success_item", "failure_item",
-            "success_reason", "failure_reason", "skill", "style", "spell",
-            "proficiency"
-        }
-    };
-    generated.response = cata::lua_platform::dialogue::response_from_table(
-                             descriptor, response_options );
-    generated.response.lua_response_id.reset();
-
     const sol::object condition = descriptor.raw_get<sol::object>( "condition" );
     if( condition.valid() && condition.get_type() != sol::type::nil ) {
         generated.condition_exists = true;
@@ -304,11 +274,12 @@ declarative_platform_dialogue_response declarative_platform_dialogue_response_fr
     // show_always, show_condition, failure explanations, or the debug override.
     if( repeat_response && generated.condition_exists && !generated.condition_result ) {
         generated.response.truetext = translation();
-        return generated;
+        return true;
     }
     bool show_anyway = !repeat_response && descriptor.get_or( "show_always", false );
     const sol::object show_condition = descriptor.raw_get<sol::object>( "show_condition" );
-    if( !repeat_response && show_condition.valid() && show_condition.get_type() != sol::type::nil ) {
+    if( !repeat_response && show_condition.valid() &&
+        show_condition.get_type() != sol::type::nil ) {
         show_anyway = show_anyway || evaluate_platform_dialogue_boolean(
                           owner, d, topic_id, show_condition, "response show_condition" );
     }
@@ -319,13 +290,11 @@ declarative_platform_dialogue_response declarative_platform_dialogue_response_fr
     generated.response.ignore_conditionals = generated.condition_exists &&
         !generated.condition_result && show_anyway;
     if( generated.condition_exists && !generated.condition_result && !show_anyway ) {
-        const std::string failure_topic = descriptor.get_or(
-                                              "failure_topic", std::string() );
-        const std::string explanation = descriptor.get_or(
-                                            "failure_explanation", std::string() );
+        const std::string failure_topic = descriptor.get_or( "failure_topic", std::string() );
+        const std::string explanation = descriptor.get_or( "failure_explanation", std::string() );
         if( failure_topic.empty() && explanation.empty() ) {
             generated.response.truetext = translation();
-            return generated;
+            return true;
         }
         if( !failure_topic.empty() && !valid_platform_dialogue_id( failure_topic ) ) {
             throw std::invalid_argument( "dialogue failure_topic has an invalid id" );
@@ -333,14 +302,22 @@ declarative_platform_dialogue_response declarative_platform_dialogue_response_fr
         if( !explanation.empty() ) {
             require_platform_dialogue_text( explanation, "failure_explanation" );
             generated.response.truetext = no_translation(
-                                              "*" + explanation + ": " + generated.response.truetext.translated() );
+                                              "*" + explanation + ": " +
+                                              generated.response.truetext.translated() );
         }
         generated.response.success.next_topic = talk_topic(
                 failure_topic.empty() ? "TALK_NONE" : failure_topic );
         generated.condition_exists = false;
         generated.condition_result = true;
     }
+    return false;
+}
 
+void apply_response_text_condition(
+    const std::shared_ptr<runtime> &owner, const std::string &topic_id,
+    ::dialogue &d, const sol::table &descriptor,
+    declarative_platform_dialogue_response &generated )
+{
     const sol::object text_condition = descriptor.raw_get<sol::object>( "text_condition" );
     const sol::object false_text = descriptor.raw_get<sol::object>( "false_text" );
     const sol::object false_text_translation =
@@ -419,127 +396,136 @@ declarative_platform_dialogue_response declarative_platform_dialogue_response_fr
                 "dialogue response text_condition must be a boolean or function" );
         }
     } else if( false_text.valid() && false_text.get_type() != sol::type::nil ) {
-        throw std::invalid_argument(
-            "dialogue false_text requires text_condition" );
+        throw std::invalid_argument( "dialogue false_text requires text_condition" );
     } else if( false_text_translation.valid() &&
                false_text_translation.get_type() != sol::type::nil ) {
         throw std::invalid_argument(
             "dialogue false_text_translation requires false_text and text_condition" );
     }
+}
 
-    const sol::object trial_object = descriptor.raw_get<sol::object>( "trial" );
-    if( trial_object.valid() && trial_object.get_type() != sol::type::nil ) {
-        if( trial_object.get_type() != sol::type::table ) {
-            throw std::invalid_argument( "dialogue trial must be a table" );
-        }
-        const sol::table trial = trial_object.as<sol::table>();
-        validate_platform_dialogue_descriptor_keys( trial, {
-            "kind", "type", "difficulty", "skill", "skill_required",
-            "condition", "modifiers", "mod"
-        }, "trial" );
-        const std::string kind = trial.get_or( "kind", trial.get_or(
-                "type", std::string( "none" ) ) );
-        if( kind == "none" ) {
-            generated.response.trial.type = TALK_TRIAL_NONE;
-        } else if( kind == "lie" ) {
-            generated.response.trial.type = TALK_TRIAL_LIE;
-        } else if( kind == "persuade" ) {
-            generated.response.trial.type = TALK_TRIAL_PERSUADE;
-        } else if( kind == "intimidate" ) {
-            generated.response.trial.type = TALK_TRIAL_INTIMIDATE;
-        } else if( kind == "skill_check" ) {
-            generated.response.trial.type = TALK_TRIAL_SKILL_CHECK;
-        } else if( kind == "condition" ) {
-            generated.response.trial.type = TALK_TRIAL_CONDITION;
-        } else {
-            throw std::invalid_argument( "dialogue trial has unknown kind '" + kind + "'" );
-        }
-        const std::int64_t difficulty = trial.get_or<std::int64_t>( "difficulty", 0 );
-        if( !fits_native_int( difficulty ) ) {
-            throw std::invalid_argument( "dialogue trial difficulty is outside native range" );
-        }
-        generated.response.trial.difficulty = static_cast<int>( difficulty );
-        generated.response.trial.skill_required = trial.get_or(
-                "skill", trial.get_or( "skill_required", std::string() ) );
-        if( generated.response.trial.type == TALK_TRIAL_SKILL_CHECK &&
-            ( generated.response.trial.skill_required.empty() ||
-              !skill_id( generated.response.trial.skill_required ).is_valid() ) ) {
-            throw std::invalid_argument( "dialogue skill trial requires a valid skill" );
-        }
-        const sol::object trial_condition = trial.raw_get<sol::object>( "condition" );
-        if( generated.response.trial.type == TALK_TRIAL_CONDITION ) {
-            if( !trial_condition.valid() || trial_condition.get_type() == sol::type::nil ) {
-                throw std::invalid_argument( "dialogue condition trial requires condition" );
-            }
-            const bool result = evaluate_platform_dialogue_boolean(
-                                    owner, d, topic_id, trial_condition, "trial condition" );
-            generated.response.trial.condition = [result]( const const_dialogue & ) {
-                return result;
-            };
-        } else if( trial_condition.valid() && trial_condition.get_type() != sol::type::nil ) {
-            throw std::invalid_argument(
-                "dialogue trial condition is only valid for condition trials" );
-        }
-        sol::object modifiers = trial.raw_get<sol::object>( "modifiers" );
-        if( ( !modifiers.valid() || modifiers.get_type() == sol::type::nil ) &&
-            trial.raw_get<sol::object>( "mod" ).valid() ) {
-            modifiers = trial.raw_get<sol::object>( "mod" );
-        }
-        if( modifiers.valid() && modifiers.get_type() != sol::type::nil ) {
-            if( modifiers.get_type() != sol::type::table ) {
-                throw std::invalid_argument( "dialogue trial modifiers must be an array table" );
-            }
-            const sol::table entries = modifiers.as<sol::table>();
-            const std::size_t count = detail::checked_dense_array(
-                                          entries, "dialogue trial modifiers", 0, 64 );
-            for( std::size_t index = 1; index <= count; ++index ) {
-                const sol::object raw_entry = entries.raw_get<sol::object>( index );
-                if( raw_entry.get_type() != sol::type::table ) {
-                    throw std::invalid_argument(
-                        "dialogue trial modifiers must contain tables" );
-                }
-                const sol::table entry = raw_entry.as<sol::table>();
-                std::string modifier;
-                std::int64_t factor = 0;
-                const sol::object named_modifier = entry.raw_get<sol::object>( "kind" );
-                if( named_modifier.valid() && named_modifier.get_type() != sol::type::nil ) {
-                    validate_platform_dialogue_descriptor_keys(
-                        entry, { "kind", "factor" }, "trial modifier" );
-                    if( named_modifier.get_type() != sol::type::string ) {
-                        throw std::invalid_argument(
-                            "dialogue trial modifier kind must be a string" );
-                    }
-                    modifier = named_modifier.as<std::string>();
-                    const sol::object named_factor = entry.raw_get<sol::object>( "factor" );
-                    if( !named_factor.is<lua_Integer>() ) {
-                        throw std::invalid_argument(
-                            "dialogue trial modifier factor must be an integer" );
-                    }
-                    factor = named_factor.as<std::int64_t>();
-                } else {
-                    detail::checked_dense_array( entry, "dialogue trial modifier", 2, 2 );
-                    const sol::object raw_modifier = entry.raw_get<sol::object>( 1 );
-                    const sol::object raw_factor = entry.raw_get<sol::object>( 2 );
-                    if( raw_modifier.get_type() != sol::type::string ||
-                        !raw_factor.is<lua_Integer>() ) {
-                        throw std::invalid_argument(
-                            "dialogue trial modifier requires a string and integer" );
-                    }
-                    modifier = raw_modifier.as<std::string>();
-                    factor = raw_factor.as<std::int64_t>();
-                }
-                if( modifier.empty() || modifier.size() > 64 ||
-                    modifier.find( '\0' ) != std::string::npos ||
-                    !fits_native_int( factor ) ) {
-                    throw std::invalid_argument(
-                        "dialogue trial modifier is outside native limits" );
-                }
-                generated.response.trial.modifiers.emplace_back(
-                    modifier, static_cast<int>( factor ) );
-            }
-        }
+void parse_response_trial_modifiers( const sol::table &trial,
+                                     declarative_platform_dialogue_response &generated )
+{
+    sol::object modifiers = trial.raw_get<sol::object>( "modifiers" );
+    if( ( !modifiers.valid() || modifiers.get_type() == sol::type::nil ) &&
+        trial.raw_get<sol::object>( "mod" ).valid() ) {
+        modifiers = trial.raw_get<sol::object>( "mod" );
     }
+    if( !modifiers.valid() || modifiers.get_type() == sol::type::nil ) {
+        return;
+    }
+    if( modifiers.get_type() != sol::type::table ) {
+        throw std::invalid_argument( "dialogue trial modifiers must be an array table" );
+    }
+    const sol::table entries = modifiers.as<sol::table>();
+    const std::size_t count = detail::checked_dense_array(
+                                  entries, "dialogue trial modifiers", 0, 64 );
+    for( std::size_t index = 1; index <= count; ++index ) {
+        const sol::object raw_entry = entries.raw_get<sol::object>( index );
+        if( raw_entry.get_type() != sol::type::table ) {
+            throw std::invalid_argument( "dialogue trial modifiers must contain tables" );
+        }
+        const sol::table entry = raw_entry.as<sol::table>();
+        std::string modifier;
+        std::int64_t factor = 0;
+        const sol::object named_modifier = entry.raw_get<sol::object>( "kind" );
+        if( named_modifier.valid() && named_modifier.get_type() != sol::type::nil ) {
+            validate_platform_dialogue_descriptor_keys(
+                entry, { "kind", "factor" }, "trial modifier" );
+            if( named_modifier.get_type() != sol::type::string ) {
+                throw std::invalid_argument( "dialogue trial modifier kind must be a string" );
+            }
+            modifier = named_modifier.as<std::string>();
+            const sol::object named_factor = entry.raw_get<sol::object>( "factor" );
+            if( !named_factor.is<lua_Integer>() ) {
+                throw std::invalid_argument( "dialogue trial modifier factor must be an integer" );
+            }
+            factor = named_factor.as<std::int64_t>();
+        } else {
+            detail::checked_dense_array( entry, "dialogue trial modifier", 2, 2 );
+            const sol::object raw_modifier = entry.raw_get<sol::object>( 1 );
+            const sol::object raw_factor = entry.raw_get<sol::object>( 2 );
+            if( raw_modifier.get_type() != sol::type::string || !raw_factor.is<lua_Integer>() ) {
+                throw std::invalid_argument(
+                    "dialogue trial modifier requires a string and integer" );
+            }
+            modifier = raw_modifier.as<std::string>();
+            factor = raw_factor.as<std::int64_t>();
+        }
+        if( modifier.empty() || modifier.size() > 64 ||
+            modifier.find( '\0' ) != std::string::npos || !fits_native_int( factor ) ) {
+            throw std::invalid_argument( "dialogue trial modifier is outside native limits" );
+        }
+        generated.response.trial.modifiers.emplace_back( modifier, static_cast<int>( factor ) );
+    }
+}
 
+void apply_response_trial(
+    const std::shared_ptr<runtime> &owner, const std::string &topic_id,
+    ::dialogue &d, const sol::table &descriptor,
+    declarative_platform_dialogue_response &generated )
+{
+    const sol::object trial_object = descriptor.raw_get<sol::object>( "trial" );
+    if( !trial_object.valid() || trial_object.get_type() == sol::type::nil ) {
+        return;
+    }
+    if( trial_object.get_type() != sol::type::table ) {
+        throw std::invalid_argument( "dialogue trial must be a table" );
+    }
+    const sol::table trial = trial_object.as<sol::table>();
+    validate_platform_dialogue_descriptor_keys( trial, {
+        "kind", "type", "difficulty", "skill", "skill_required",
+        "condition", "modifiers", "mod"
+    }, "trial" );
+    const std::string kind = trial.get_or( "kind", trial.get_or( "type", std::string( "none" ) ) );
+    if( kind == "none" ) {
+        generated.response.trial.type = TALK_TRIAL_NONE;
+    } else if( kind == "lie" ) {
+        generated.response.trial.type = TALK_TRIAL_LIE;
+    } else if( kind == "persuade" ) {
+        generated.response.trial.type = TALK_TRIAL_PERSUADE;
+    } else if( kind == "intimidate" ) {
+        generated.response.trial.type = TALK_TRIAL_INTIMIDATE;
+    } else if( kind == "skill_check" ) {
+        generated.response.trial.type = TALK_TRIAL_SKILL_CHECK;
+    } else if( kind == "condition" ) {
+        generated.response.trial.type = TALK_TRIAL_CONDITION;
+    } else {
+        throw std::invalid_argument( "dialogue trial has unknown kind '" + kind + "'" );
+    }
+    const std::int64_t difficulty = trial.get_or<std::int64_t>( "difficulty", 0 );
+    if( !fits_native_int( difficulty ) ) {
+        throw std::invalid_argument( "dialogue trial difficulty is outside native range" );
+    }
+    generated.response.trial.difficulty = static_cast<int>( difficulty );
+    generated.response.trial.skill_required = trial.get_or(
+            "skill", trial.get_or( "skill_required", std::string() ) );
+    if( generated.response.trial.type == TALK_TRIAL_SKILL_CHECK &&
+        ( generated.response.trial.skill_required.empty() ||
+          !skill_id( generated.response.trial.skill_required ).is_valid() ) ) {
+        throw std::invalid_argument( "dialogue skill trial requires a valid skill" );
+    }
+    const sol::object trial_condition = trial.raw_get<sol::object>( "condition" );
+    if( generated.response.trial.type == TALK_TRIAL_CONDITION ) {
+        if( !trial_condition.valid() || trial_condition.get_type() == sol::type::nil ) {
+            throw std::invalid_argument( "dialogue condition trial requires condition" );
+        }
+        const bool result = evaluate_platform_dialogue_boolean(
+                                owner, d, topic_id, trial_condition, "trial condition" );
+        generated.response.trial.condition = [result]( const const_dialogue & ) {
+            return result;
+        };
+    } else if( trial_condition.valid() && trial_condition.get_type() != sol::type::nil ) {
+        throw std::invalid_argument(
+            "dialogue trial condition is only valid for condition trials" );
+    }
+    parse_response_trial_modifiers( trial, generated );
+}
+
+void apply_response_outcomes_and_training(
+    const sol::table &descriptor, declarative_platform_dialogue_response &generated )
+{
     const std::string success_topic = descriptor.get_or(
                                           "success_topic", generated.response.success.next_topic.id );
     const std::string failure_topic = descriptor.get_or(
@@ -594,13 +580,10 @@ declarative_platform_dialogue_response declarative_platform_dialogue_response_fr
         talk_effect_fun_t( []( ::dialogue & ) {} ), failure_consequence );
     }
 
-    const auto read_training_id = [&descriptor]( const char *field ) {
-        return descriptor.get_or( field, std::string() );
-    };
-    const std::string skill = read_training_id( "skill" );
-    const std::string style = read_training_id( "style" );
-    const std::string spell = read_training_id( "spell" );
-    const std::string proficiency = read_training_id( "proficiency" );
+    const std::string skill = descriptor.get_or( "skill", std::string() );
+    const std::string style = descriptor.get_or( "style", std::string() );
+    const std::string spell = descriptor.get_or( "spell", std::string() );
+    const std::string proficiency = descriptor.get_or( "proficiency", std::string() );
     if( !skill.empty() ) {
         generated.response.skill = skill_id( skill );
     }
@@ -613,9 +596,14 @@ declarative_platform_dialogue_response declarative_platform_dialogue_response_fr
     if( !proficiency.empty() ) {
         generated.response.proficiency = proficiency_id( proficiency );
     }
+}
 
-    const sol::object on_success = descriptor.raw_get<sol::object>( "on_success" );
-    const sol::object on_failure = descriptor.raw_get<sol::object>( "on_failure" );
+void apply_response_callbacks(
+    const std::shared_ptr<runtime> &owner, const std::string &topic_id,
+    ::dialogue &d, const sol::table &descriptor,
+    const std::optional<sol::protected_function> &on_select,
+    declarative_platform_dialogue_response &generated )
+{
     const auto optional_callback = []( const sol::object & value,
     const char *field ) -> std::optional<sol::protected_function> {
         if( !value.valid() || value.get_type() == sol::type::nil )
@@ -630,12 +618,11 @@ declarative_platform_dialogue_response declarative_platform_dialogue_response_fr
         return value.as<sol::protected_function>();
     };
     const std::optional<sol::protected_function> success_callback =
-        optional_callback( on_success, "on_success" );
+        optional_callback( descriptor.raw_get<sol::object>( "on_success" ), "on_success" );
     const std::optional<sol::protected_function> failure_callback =
-        optional_callback( on_failure, "on_failure" );
-    const sol::object on_action = descriptor.raw_get<sol::object>( "on_action" );
+        optional_callback( descriptor.raw_get<sol::object>( "on_failure" ), "on_failure" );
     const std::optional<sol::protected_function> action_callback =
-        optional_callback( on_action, "on_action" );
+        optional_callback( descriptor.raw_get<sol::object>( "on_action" ), "on_action" );
     if( action_callback ) {
         const std::weak_ptr<runtime> weak_owner( owner );
         const cata::lua_platform::game_handle_runtime runtime_identity =
@@ -650,8 +637,8 @@ declarative_platform_dialogue_response declarative_platform_dialogue_response_fr
                 [weak_owner, topic_id, session, callback = *action_callback](
         ::dialogue & active_dialogue, const bool trial_success ) mutable {
             invoke_platform_dialogue_action_callback(
-            weak_owner, topic_id, session, callback, active_dialogue,
-            trial_success );
+                weak_owner, topic_id, session, callback, active_dialogue,
+                trial_success );
         }, session, topic_id );
         // Both branches share a one-shot ID; native response selection applies only one.
         generated.response.success.set_effect(
@@ -686,30 +673,79 @@ declarative_platform_dialogue_response declarative_platform_dialogue_response_fr
                 !session->active_for( topic_id, &active_dialogue ) ||
                 session->validation_error( &active_dialogue,
                                            active_owner->handle_runtime(),
-                                           detail::runtime_world_generation_storage() ) )
-            {
+                                           detail::runtime_world_generation_storage() ) ) {
                 return fallback;
             }
             talk_topic result = fallback;
             const std::optional<sol::protected_function> &phase_callback =
-            trial_success ? success_callback : failure_callback;
-            if( phase_callback )
-            {
+                trial_success ? success_callback : failure_callback;
+            if( phase_callback ) {
                 result = invoke_platform_dialogue_response_callback(
-                    weak_owner, topic_id, *phase_callback, active_dialogue,
-                    result, trial_success );
+                             weak_owner, topic_id, *phase_callback, active_dialogue,
+                             result, trial_success );
             }
             if( on_select && session->active_for( topic_id, &active_dialogue ) &&
                 !session->validation_error( &active_dialogue, active_owner->handle_runtime(),
-                                            detail::runtime_world_generation_storage() ) )
-            {
+                                            detail::runtime_world_generation_storage() ) ) {
                 result = invoke_platform_dialogue_response_callback(
-                    weak_owner, topic_id, *on_select, active_dialogue,
-                    result, trial_success );
+                             weak_owner, topic_id, *on_select, active_dialogue,
+                             result, trial_success );
             }
             return result;
         }, session, topic_id );
     }
+}
+
+} // namespace
+
+declarative_platform_dialogue_response declarative_platform_dialogue_response_from_table(
+    const std::shared_ptr<runtime> &owner, const std::string &topic_id,
+    ::dialogue &d, const sol::table &descriptor,
+    const bool debug_ignore_conditionals, const bool repeat_response )
+{
+    std::optional<sol::protected_function> on_select;
+    declarative_platform_dialogue_response generated;
+    const cata::lua_platform::dialogue::response_descriptor_options response_options = {
+        "dialogue", "response descriptor", "has", true,
+        []( const std::string_view text, const std::string_view field )
+        {
+            require_platform_dialogue_text( text, field );
+        },
+        []( const std::string_view id )
+        {
+            return valid_platform_dialogue_id( id );
+        },
+        [&on_select]( sol::protected_function callback )
+        {
+            on_select = std::move( callback );
+            return std::uint64_t{ 0 };
+        },
+        {
+            "condition", "show_always", "show_condition", "show_reason",
+            "failure_explanation", "failure_topic", "switch", "default",
+            "false_text", "false_text_translation", "text_condition", "trial",
+            "success_topic",
+            "on_action", "on_success", "on_failure", "success_consequence",
+            "failure_consequence", "success_opinion", "failure_opinion",
+            "success_mission_opinion", "failure_mission_opinion",
+            "topic_item", "topic_reason", "success_item", "failure_item",
+            "success_reason", "failure_reason", "skill", "style", "spell",
+            "proficiency"
+        }
+    };
+    generated.response = cata::lua_platform::dialogue::response_from_table(
+                             descriptor, response_options );
+    generated.response.lua_response_id.reset();
+
+    if( apply_response_conditionals(
+            owner, topic_id, d, descriptor, debug_ignore_conditionals,
+            repeat_response, generated ) ) {
+        return generated;
+    }
+    apply_response_text_condition( owner, topic_id, d, descriptor, generated );
+    apply_response_trial( owner, topic_id, d, descriptor, generated );
+    apply_response_outcomes_and_training( descriptor, generated );
+    apply_response_callbacks( owner, topic_id, d, descriptor, on_select, generated );
     generated.switch_response = descriptor.get_or( "switch", false );
     generated.default_response = descriptor.get_or( "default", false );
     return generated;

@@ -5,113 +5,35 @@
 namespace cata::lua_platform
 {
 
-void items_content_transaction::impl::validate_groups_and_ammo(
-    const runtime &owner_runtime, const bool check_engine_state,
-    const items_content_validation_context &context, validation_state &state ) const
+namespace
 {
-    const auto *pimpl_ = this;
-    const auto validate_op = [check_engine_state]( const definition_operation operation,
-    const bool exists, const std::string & id, const char *kind ) {
-        validate_operation( check_engine_state, operation, exists, id, kind );
-    };
-    const auto native_int = []( const std::int64_t value ) {
-        return value >= std::numeric_limits<int>::min() &&
-               value <= std::numeric_limits<int>::max();
-    };
-    const auto native_nonnegative_int = []( const std::int64_t value ) {
-        return value >= 0 && value <= std::numeric_limits<int>::max();
-    };
-    const auto finite_native_float = []( const double value ) {
-        return std::isfinite( value ) && std::fabs( value ) <= std::numeric_limits<float>::max();
-    };
-    static_cast<void>( &validate_op );
-    static_cast<void>( &native_int );
-    static_cast<void>( &native_nonnegative_int );
-    static_cast<void>( &finite_native_float );
-    for( const requirement_registration &entry : pimpl_->requirements ) {
-        const requirement_definition_data &definition = *entry.definition;
-        require_valid_id( definition.id, "requirement" );
-        if( !definition.merge && definition.components.empty() && definition.tools.empty() &&
-            definition.qualities.empty() ) {
-            throw std::runtime_error( "requirement '" + definition.id + "' must contain native requirements" );
-        }
-        const bool first = state.requirement_ids.insert( definition.id ).second;
-        if( !first && ( !definition.merge ||
-                        state.exclusive_requirement_ids.count( definition.id ) != 0 ) ) {
-            throw std::runtime_error( "requirement '" + definition.id +
-                                      "' is registered more than once per transaction" );
-        }
-        if( !definition.merge ) {
-            state.exclusive_requirement_ids.insert( definition.id );
-        }
-    }
-    const auto validate_requirement_groups = [&]( const std::string & id,
-        const std::vector<std::vector<component_requirement>> &groups,
-    const char *kind, const bool tools ) {
-        for( const std::vector<component_requirement> &group : groups ) {
-            if( group.empty() ) {
-                throw std::runtime_error( "requirement '" + id +
-                                          "' has an empty alternative group" );
-            }
-            for( const component_requirement &component : group ) {
-                if( component.id.empty() || ( tools ? component.count == 0 : component.count <= 0 ) ||
-                    !native_int( component.count ) ) {
-                    throw std::runtime_error( "requirement '" + id + "' has an invalid " + kind );
-                }
-                // Some native definitions are still waiting for copy-from resolution during preparation.
-                if( !check_engine_state ) {
-                    continue;
-                }
-                const itype_id item_id( component.id );
-                const bool valid = component.requirement ?
-                                   state.requirement_ids.count( component.id ) != 0 ||
-                                   requirement_data::registry().count( requirement_id( component.id ) ) != 0 :
-                                   state.declared_item_ids.count( component.id ) != 0 ||
-                                   state.item_migration_ids.count( component.id ) != 0 ||
-                                   item::type_is_defined( item_id ) || item_controller->has_template_migration( item_id );
-                if( !valid ) {
-                    throw std::runtime_error( "requirement '" + id + "' references unknown " +
-                                              ( component.requirement ? std::string( "requirement" ) : kind ) +
-                                              " '" + component.id + "'" );
-                }
-            }
-        }
-    };
-    const auto validate_requirement = [&]( const std::string & id,
-    const requirement_definition_data & groups ) {
-        validate_requirement_groups( id, groups.components, "component", false );
-        validate_requirement_groups( id, groups.tools, "tool", true );
-        for( const std::vector<quality_requirement_definition> &group : groups.qualities ) {
-            if( group.empty() ) {
-                throw std::runtime_error( "requirement '" + id + "' has an empty quality alternative group" );
-            }
-            for( const quality_requirement_definition &quality : group ) {
-                if( quality.id.empty() || quality.level <= 0 || !native_int( quality.level ) ||
-                    quality.count <= 0 || !native_int( quality.count ) ||
-                    ( check_engine_state && state.tool_quality_ids.count( quality.id ) == 0 &&
-                      !quality_id( quality.id ).is_valid() ) ) {
-                    throw std::runtime_error( "requirement '" + id + "' references an invalid quality" );
-                }
-            }
-        }
-    };
-    for( const requirement_registration &entry : pimpl_->requirements ) {
-        const requirement_definition_data &definition = *entry.definition;
-        validate_requirement( definition.id, definition );
-        if( definition.alternatives ) {
-            validate_requirement( definition.id, *definition.alternatives );
-        }
-        if( !definition.merge ) {
-            validate_op( entry.operation,
-                         requirement_data::registry().count( requirement_id( definition.id ) ) != 0,
-                         definition.id, "requirement" );
-        }
-    }
 
+bool native_int( const std::int64_t value )
+{
+    return value >= std::numeric_limits<int>::min() &&
+           value <= std::numeric_limits<int>::max();
+}
+
+bool native_nonnegative_int( const std::int64_t value )
+{
+    return value >= 0 && value <= std::numeric_limits<int>::max();
+}
+
+bool finite_native_float( const double value )
+{
+    return std::isfinite( value ) && std::fabs( value ) <= std::numeric_limits<float>::max();
+}
+
+template<typename ValidationState>
+void validate_recipe_groups(
+    const std::vector<recipe_group_registration> &recipe_groups,
+    const bool check_engine_state,
+    ValidationState &state )
+{
     static const std::set<std::string> recipe_group_match_types = {
         "EXACT", "TYPE", "SUBTYPE", "PREFIX", "CONTAINS"
     };
-    for( const recipe_group_registration &entry : pimpl_->recipe_groups ) {
+    for( const recipe_group_registration &entry : recipe_groups ) {
         const recipe_group_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "recipe group" );
         if( definition.building_type.empty() || !state.recipe_group_ids.insert( definition.id ).second ) {
@@ -148,11 +70,22 @@ void items_content_transaction::impl::validate_groups_and_ammo(
                 }
             }
         }
-        validate_op( entry.operation, detail::recipe_group_exists( definition.id ),
-                     definition.id, "recipe group" );
+        validate_operation( check_engine_state, entry.operation,
+                            detail::recipe_group_exists( definition.id ),
+                            definition.id, "recipe group" );
     }
+}
 
-    for( const scent_type_registration &entry : pimpl_->scent_types ) {
+template<typename ValidationState>
+void validate_scents_butchery_and_actions(
+    const std::vector<scent_type_registration> &scent_types,
+    const std::vector<butchery_requirement_registration> &butchery_requirement_entries,
+    const std::vector<item_action_registration> &item_actions,
+    const bool check_engine_state,
+    const items_content_validation_context &context,
+    ValidationState &state )
+{
+    for( const scent_type_registration &entry : scent_types ) {
         const scent_type_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "scent type" );
         if( definition.receptive_species.empty() || !state.scent_type_ids.insert( definition.id ).second ) {
@@ -167,11 +100,12 @@ void items_content_transaction::impl::validate_groups_and_ammo(
                                           "' references unknown species '" + species + "'" );
             }
         }
-        validate_op( entry.operation, scenttype_id( definition.id ).is_valid(),
-                     definition.id, "scent type" );
+        validate_operation( check_engine_state, entry.operation,
+                            scenttype_id( definition.id ).is_valid(),
+                            definition.id, "scent type" );
     }
 
-    for( const butchery_requirement_registration &entry : pimpl_->butchery_requirement_entries ) {
+    for( const butchery_requirement_registration &entry : butchery_requirement_entries ) {
         const butchery_requirement_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "butchery requirement" );
         if( definition.entries.empty() || !state.butchery_requirement_ids.insert( definition.id ).second ) {
@@ -188,68 +122,35 @@ void items_content_transaction::impl::validate_groups_and_ammo(
                                           "' has an invalid entry" );
             }
         }
-        validate_op( entry.operation,
-                     string_id<butchery_requirements>( definition.id ).is_valid(),
-                     definition.id, "butchery requirement" );
+        validate_operation( check_engine_state, entry.operation,
+                            string_id<butchery_requirements>( definition.id ).is_valid(),
+                            definition.id, "butchery requirement" );
     }
 
-    for( const item_action_registration &entry : pimpl_->item_actions ) {
+    for( const item_action_registration &entry : item_actions ) {
         const item_action_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "item action" );
         if( definition.name.empty() || !state.item_action_ids.insert( definition.id ).second ) {
             throw std::runtime_error( "item action '" + definition.id +
                                       "' requires a name and one registration per transaction" );
         }
-        validate_op( entry.operation,
-                     detail::item_action_registry_find( definition.id ) != nullptr,
-                     definition.id, "item action" );
+        validate_operation( check_engine_state, entry.operation,
+                            detail::item_action_registry_find( definition.id ) != nullptr,
+                            definition.id, "item action" );
     }
+}
 
-    std::map<std::string, std::vector<std::string>> item_group_children;
-    for( const item_group_registration &entry : pimpl_->item_groups ) {
-        const item_group_definition_data &definition = *entry.definition;
-        require_valid_id( definition.id, "item group" );
-        if( !state.item_group_ids.insert( definition.id ).second ||
-            ( definition.kind != "collection" && definition.kind != "distribution" ) ||
-            definition.with_ammo < 0 || definition.with_ammo > 100 ||
-            definition.with_magazine < 0 || definition.with_magazine > 100 ) {
-            throw std::runtime_error( "item group '" + definition.id +
-                                      "' has invalid kind, chances, or duplicate registration" );
-        }
-        if( ( definition.container && ( definition.container->empty() ||
-                                        ( *definition.container != "null" && check_engine_state &&
-                                          state.declared_item_ids.count( *definition.container ) == 0 &&
-                                          !item::type_is_defined( itype_id( *definition.container ) ) ) ) ) ||
-            ( definition.container_variant && !definition.container ) ||
-            ( definition.overflow != Item_spawn_data::overflow_behaviour::none &&
-              !definition.container ) ) {
-            throw std::runtime_error( "item group '" + definition.id + "' has an invalid container" );
-        }
-        item_group_children.emplace( definition.id, std::vector<std::string>() );
-        validate_op( entry.operation,
-                     item_group::group_is_defined( item_group_id( definition.id ) ),
-                     definition.id, "item group" );
-        if( entry.operation == definition_operation::extend ) {
-            if( definition.with_ammo != 0 || definition.with_magazine != 0 ||
-                definition.container || !definition.sealed ) {
-                throw std::runtime_error( "item group extension '" + definition.id +
-                                          "' may only append entries" );
-            }
-            if( check_engine_state ) {
-                const auto existing = item_controller->m_template_groups.find(
-                                          item_group_id( definition.id ) );
-                const std::optional<bool> is_collection =
-                    existing == item_controller->m_template_groups.end() ?
-                    std::nullopt : existing->second->is_collection_group();
-                const bool expected_collection = definition.kind == "collection";
-                if( !is_collection || *is_collection != expected_collection ) {
-                    throw std::runtime_error( "item group extension '" + definition.id +
-                                              "' must match the existing group kind" );
-                }
-            }
-        }
-    }
-    const auto validate_group_reference = [&]( const std::string & id, const std::string & target ) {
+template<typename ValidationState>
+void validate_item_group_entries(
+    const std::string &id,
+    const std::vector<item_group_entry_definition_data> &entries,
+    const bool collection,
+    const bool check_engine_state,
+    const items_content_validation_context &context,
+    const ValidationState &state,
+    std::map<std::string, std::vector<std::string>> &item_group_children )
+{
+    const auto validate_group_reference = [&]( const std::string & target ) {
         if( target == id || ( state.item_group_ids.count( target ) == 0 && check_engine_state &&
                               !item_group::group_is_defined( item_group_id( target ) ) ) ) {
             throw std::runtime_error( "item group '" + id +
@@ -259,7 +160,7 @@ void items_content_transaction::impl::validate_groups_and_ammo(
             item_group_children[id].push_back( target );
         }
     };
-    const auto validate_group_item = [&]( const std::string & id, const std::string & target,
+    const auto validate_group_item = [&]( const std::string & target,
     const std::string_view field, const bool migrate ) {
         const itype_id item_id( target );
         if( target.empty() || ( target != "null" && state.declared_item_ids.count( target ) == 0 &&
@@ -270,100 +171,82 @@ void items_content_transaction::impl::validate_groups_and_ammo(
                                       std::string( field ) + " item '" + target + "'" );
         }
     };
-    const auto validate_spawn_reference = [&]( const std::string & id,
-    const item_group_reference & reference, const std::string_view field ) {
+    const auto validate_spawn_reference = [&]( const item_group_reference & reference,
+    const std::string_view field ) {
         if( reference.group ) {
-            validate_group_reference( id, reference.id );
+            validate_group_reference( reference.id );
         } else {
-            validate_group_item( id, reference.id, field, true );
+            validate_group_item( reference.id, field, true );
         }
     };
-    const auto validate_group_entries = [&]( const auto & self, const std::string & id,
-    const std::vector<item_group_entry_definition_data> &entries, bool collection ) -> void {
-for( const item_group_entry_definition_data &group_entry : entries )
-    {
+    for( const item_group_entry_definition_data &group_entry : entries ) {
         const bool probability_valid = group_entry.probability > 0 &&
-        native_int( group_entry.probability ) &&
-            ( !collection || group_entry.probability <= 100 );
-            if( !probability_valid ) {
-                throw std::runtime_error( "item group '" + id + "' has an invalid probability" );
-            }
-            if( group_entry.subgroup ) {
-                self( self, id, group_entry.children, *group_entry.subgroup == Item_group::G_COLLECTION );
-                continue;
-            }
-            if( group_entry.id.empty() || group_entry.variant.size() > 256 ||
-                group_entry.variant.find( '\0' ) != std::string::npos ||
-                !native_int( group_entry.count_min ) || !native_int( group_entry.count_max ) ||
-                group_entry.charges_min < -1 || group_entry.charges_max < -1 ||
-                !native_int( group_entry.charges_min ) || !native_int( group_entry.charges_max ) ||
-                ( group_entry.wrapper_variant && !group_entry.wrapper ) ) {
-                throw std::runtime_error( "item group '" + id + "' contains an invalid entry" );
-            }
-            if( group_entry.wrapper ) {
-                validate_group_item( id, *group_entry.wrapper, "wrapper", false );
-            }
-            if( group_entry.container ) {
-                validate_spawn_reference( id, *group_entry.container, "container" );
-            }
-            if( group_entry.ammo ) {
-                validate_spawn_reference( id, *group_entry.ammo, "ammo" );
-            }
-            for( const std::string &component : group_entry.components ) {
-                validate_group_item( id, component, "component", false );
-            }
-            if( group_entry.artifact && ( group_entry.artifact->id.is_empty() ||
-                                          ( check_engine_state &&
-                                            !ctx_defines( context.defines_relic_procgen,
-                                                    group_entry.artifact->id.str() ) &&
-                                            !group_entry.artifact->id.is_valid() ) ) ) {
-                throw std::runtime_error( "item group '" + id + "' references an unknown relic preset" );
-            }
-            if( group_entry.group ) {
-                validate_group_reference( id, group_entry.id );
-            }
-            for( const item_group_reference &child : group_entry.contents ) {
-                validate_spawn_reference( id, child, "contents" );
-            }
+                                       native_int( group_entry.probability ) &&
+                                       ( !collection || group_entry.probability <= 100 );
+        if( !probability_valid ) {
+            throw std::runtime_error( "item group '" + id + "' has an invalid probability" );
         }
-    };
-    for( const auto &registration : pimpl_->item_groups ) {
-        const auto &definition = *registration.definition;
-        validate_group_entries( validate_group_entries, definition.id, definition.entries,
-                                definition.kind == "collection" );
+        if( group_entry.subgroup ) {
+            validate_item_group_entries(
+                id, group_entry.children, *group_entry.subgroup == Item_group::G_COLLECTION,
+                check_engine_state, context, state, item_group_children );
+            continue;
+        }
+        if( group_entry.id.empty() || group_entry.variant.size() > 256 ||
+            group_entry.variant.find( '\0' ) != std::string::npos ||
+            !native_int( group_entry.count_min ) || !native_int( group_entry.count_max ) ||
+            group_entry.charges_min < -1 || group_entry.charges_max < -1 ||
+            !native_int( group_entry.charges_min ) || !native_int( group_entry.charges_max ) ||
+            ( group_entry.wrapper_variant && !group_entry.wrapper ) ) {
+            throw std::runtime_error( "item group '" + id + "' contains an invalid entry" );
+        }
+        if( group_entry.wrapper ) {
+            validate_group_item( *group_entry.wrapper, "wrapper", false );
+        }
+        if( group_entry.container ) {
+            validate_spawn_reference( *group_entry.container, "container" );
+        }
+        if( group_entry.ammo ) {
+            validate_spawn_reference( *group_entry.ammo, "ammo" );
+        }
+        for( const std::string &component : group_entry.components ) {
+            validate_group_item( component, "component", false );
+        }
+        if( group_entry.artifact && ( group_entry.artifact->id.is_empty() ||
+                                      ( check_engine_state &&
+                                        !ctx_defines( context.defines_relic_procgen,
+                                                group_entry.artifact->id.str() ) &&
+                                        !group_entry.artifact->id.is_valid() ) ) ) {
+            throw std::runtime_error( "item group '" + id + "' references an unknown relic preset" );
+        }
+        if( group_entry.group ) {
+            validate_group_reference( group_entry.id );
+        }
+        for( const item_group_reference &child : group_entry.contents ) {
+            validate_spawn_reference( child, "contents" );
+        }
     }
-    std::set<std::string> visiting_item_groups;
-    std::set<std::string> visited_item_groups;
-    std::function<void( const std::string & )> visit_item_group;
-    visit_item_group = [&]( const std::string & id ) {
-        if( visited_item_groups.count( id ) != 0 ) {
-            return;
-        }
-        if( !visiting_item_groups.insert( id ).second ) {
-            throw std::runtime_error( "item-group graph contains a cycle at '" + id + "'" );
-        }
-        for( const std::string &child : item_group_children.at( id ) ) {
-            visit_item_group( child );
-        }
-        visiting_item_groups.erase( id );
-        visited_item_groups.insert( id );
-    };
-    for( const auto &[id, children] : item_group_children ) {
-        static_cast<void>( children );
-        visit_item_group( id );
-    }
+}
 
+template<typename ValidationState>
+void validate_ammo_effects(
+    const std::vector<ammo_effect_registration> &ammo_effects,
+    const runtime &owner_runtime,
+    const bool check_engine_state,
+    const items_content_validation_context &context,
+    ValidationState &state )
+{
     const auto defines_explosion_light = [&context, check_engine_state]( const std::string & id ) {
         return !check_engine_state || id.empty() ||
                ctx_defines( context.defines_explosion_light, id ) ||
                explosion_light_str_id( id ).is_valid();
     };
-    for( const ammo_effect_registration &entry : pimpl_->ammo_effects ) {
+    const auto percent = []( const std::int64_t value ) {
+        return value >= 0 && value <= 100;
+    };
+    for( const ammo_effect_registration &entry : ammo_effects ) {
         const ammo_effect_definition_data &definition = *entry.definition;
         require_valid_id( definition.id, "ammo effect" );
-        const auto percent = []( const std::int64_t value ) {
-            return value >= 0 && value <= 100;
-        };
         if( !state.ammo_effect_ids.insert( definition.id ).second ||
             !percent( definition.trigger_chance ) ) {
             throw std::runtime_error( "ammo effect '" + definition.id +
@@ -435,9 +318,202 @@ for( const item_group_entry_definition_data &group_entry : entries )
             throw std::runtime_error( "ammo effect '" + definition.id +
                                       "' references missing impact handler '" + definition.impact_handler + "'" );
         }
-        validate_op( entry.operation, ammo_effect_str_id( definition.id ).is_valid(),
-                     definition.id, "ammo effect" );
+        validate_operation( check_engine_state, entry.operation,
+                            ammo_effect_str_id( definition.id ).is_valid(),
+                            definition.id, "ammo effect" );
     }
+}
+
+} // namespace
+
+void items_content_transaction::impl::validate_requirement_groups(
+    const std::string &id,
+    const std::vector<std::vector<component_requirement>> &groups,
+    const char *kind,
+    const bool tools,
+    const bool check_engine_state,
+    const validation_state &state )
+{
+    for( const std::vector<component_requirement> &group : groups ) {
+        if( group.empty() ) {
+            throw std::runtime_error( "requirement '" + id +
+                                      "' has an empty alternative group" );
+        }
+        for( const component_requirement &component : group ) {
+            if( component.id.empty() || ( tools ? component.count == 0 : component.count <= 0 ) ||
+                !native_int( component.count ) ) {
+                throw std::runtime_error( "requirement '" + id + "' has an invalid " + kind );
+            }
+            // Some native definitions are still waiting for copy-from resolution during preparation.
+            if( !check_engine_state ) {
+                continue;
+            }
+            const itype_id item_id( component.id );
+            const bool valid = component.requirement ?
+                               state.requirement_ids.count( component.id ) != 0 ||
+                               requirement_data::registry().count( requirement_id( component.id ) ) != 0 :
+                               state.declared_item_ids.count( component.id ) != 0 ||
+                               state.item_migration_ids.count( component.id ) != 0 ||
+                               item::type_is_defined( item_id ) ||
+                               item_controller->has_template_migration( item_id );
+            if( !valid ) {
+                throw std::runtime_error( "requirement '" + id + "' references unknown " +
+                                          ( component.requirement ? std::string( "requirement" ) : kind ) +
+                                          " '" + component.id + "'" );
+            }
+        }
+    }
+}
+
+void items_content_transaction::impl::validate_requirement_body(
+    const std::string &id,
+    const requirement_definition_data &groups,
+    const bool check_engine_state,
+    const validation_state &state )
+{
+    validate_requirement_groups( id, groups.components, "component", false,
+                                 check_engine_state, state );
+    validate_requirement_groups( id, groups.tools, "tool", true,
+                                 check_engine_state, state );
+    for( const std::vector<quality_requirement_definition> &group : groups.qualities ) {
+        if( group.empty() ) {
+            throw std::runtime_error( "requirement '" + id + "' has an empty quality alternative group" );
+        }
+        for( const quality_requirement_definition &quality : group ) {
+            if( quality.id.empty() || quality.level <= 0 || !native_int( quality.level ) ||
+                quality.count <= 0 || !native_int( quality.count ) ||
+                ( check_engine_state && state.tool_quality_ids.count( quality.id ) == 0 &&
+                  !quality_id( quality.id ).is_valid() ) ) {
+                throw std::runtime_error( "requirement '" + id + "' references an invalid quality" );
+            }
+        }
+    }
+}
+
+void items_content_transaction::impl::validate_requirements(
+    const bool check_engine_state,
+    validation_state &state ) const
+{
+    for( const requirement_registration &entry : requirements ) {
+        const requirement_definition_data &definition = *entry.definition;
+        require_valid_id( definition.id, "requirement" );
+        if( !definition.merge && definition.components.empty() && definition.tools.empty() &&
+            definition.qualities.empty() ) {
+            throw std::runtime_error( "requirement '" + definition.id + "' must contain native requirements" );
+        }
+        const bool first = state.requirement_ids.insert( definition.id ).second;
+        if( !first && ( !definition.merge ||
+                        state.exclusive_requirement_ids.count( definition.id ) != 0 ) ) {
+            throw std::runtime_error( "requirement '" + definition.id +
+                                      "' is registered more than once per transaction" );
+        }
+        if( !definition.merge ) {
+            state.exclusive_requirement_ids.insert( definition.id );
+        }
+    }
+    for( const requirement_registration &entry : requirements ) {
+        const requirement_definition_data &definition = *entry.definition;
+        validate_requirement_body( definition.id, definition, check_engine_state, state );
+        if( definition.alternatives ) {
+            validate_requirement_body( definition.id, *definition.alternatives,
+                                       check_engine_state, state );
+        }
+        if( !definition.merge ) {
+            validate_operation( check_engine_state, entry.operation,
+                                requirement_data::registry().count( requirement_id( definition.id ) ) != 0,
+                                definition.id, "requirement" );
+        }
+    }
+}
+
+void items_content_transaction::impl::validate_item_groups(
+    const bool check_engine_state,
+    const items_content_validation_context &context,
+    validation_state &state ) const
+{
+    std::map<std::string, std::vector<std::string>> item_group_children;
+    for( const item_group_registration &entry : item_groups ) {
+        const item_group_definition_data &definition = *entry.definition;
+        require_valid_id( definition.id, "item group" );
+        if( !state.item_group_ids.insert( definition.id ).second ||
+            ( definition.kind != "collection" && definition.kind != "distribution" ) ||
+            definition.with_ammo < 0 || definition.with_ammo > 100 ||
+            definition.with_magazine < 0 || definition.with_magazine > 100 ) {
+            throw std::runtime_error( "item group '" + definition.id +
+                                      "' has invalid kind, chances, or duplicate registration" );
+        }
+        if( ( definition.container && ( definition.container->empty() ||
+                                        ( *definition.container != "null" && check_engine_state &&
+                                          state.declared_item_ids.count( *definition.container ) == 0 &&
+                                          !item::type_is_defined( itype_id( *definition.container ) ) ) ) ) ||
+            ( definition.container_variant && !definition.container ) ||
+            ( definition.overflow != Item_spawn_data::overflow_behaviour::none &&
+              !definition.container ) ) {
+            throw std::runtime_error( "item group '" + definition.id + "' has an invalid container" );
+        }
+        item_group_children.emplace( definition.id, std::vector<std::string>() );
+        validate_operation( check_engine_state, entry.operation,
+                            item_group::group_is_defined( item_group_id( definition.id ) ),
+                            definition.id, "item group" );
+        if( entry.operation == definition_operation::extend ) {
+            if( definition.with_ammo != 0 || definition.with_magazine != 0 ||
+                definition.container || !definition.sealed ) {
+                throw std::runtime_error( "item group extension '" + definition.id +
+                                          "' may only append entries" );
+            }
+            if( check_engine_state ) {
+                const auto existing = item_controller->m_template_groups.find(
+                                          item_group_id( definition.id ) );
+                const std::optional<bool> is_collection =
+                    existing == item_controller->m_template_groups.end() ?
+                    std::nullopt : existing->second->is_collection_group();
+                const bool expected_collection = definition.kind == "collection";
+                if( !is_collection || *is_collection != expected_collection ) {
+                    throw std::runtime_error( "item group extension '" + definition.id +
+                                              "' must match the existing group kind" );
+                }
+            }
+        }
+    }
+    for( const auto &registration : item_groups ) {
+        const auto &definition = *registration.definition;
+        validate_item_group_entries(
+            definition.id, definition.entries, definition.kind == "collection",
+            check_engine_state, context, state, item_group_children );
+    }
+    std::set<std::string> visiting_item_groups;
+    std::set<std::string> visited_item_groups;
+    std::function<void( const std::string & )> visit_item_group;
+    visit_item_group = [&]( const std::string & id ) {
+        if( visited_item_groups.count( id ) != 0 ) {
+            return;
+        }
+        if( !visiting_item_groups.insert( id ).second ) {
+            throw std::runtime_error( "item-group graph contains a cycle at '" + id + "'" );
+        }
+        for( const std::string &child : item_group_children.at( id ) ) {
+            visit_item_group( child );
+        }
+        visiting_item_groups.erase( id );
+        visited_item_groups.insert( id );
+    };
+    for( const auto &[id, children] : item_group_children ) {
+        static_cast<void>( children );
+        visit_item_group( id );
+    }
+}
+
+void items_content_transaction::impl::validate_groups_and_ammo(
+    const runtime &owner_runtime, const bool check_engine_state,
+    const items_content_validation_context &context, validation_state &state ) const
+{
+    validate_requirements( check_engine_state, state );
+    validate_recipe_groups( recipe_groups, check_engine_state, state );
+    validate_scents_butchery_and_actions(
+        scent_types, butchery_requirement_entries, item_actions,
+        check_engine_state, context, state );
+    validate_item_groups( check_engine_state, context, state );
+    validate_ammo_effects( ammo_effects, owner_runtime, check_engine_state, context, state );
 }
 
 } // namespace cata::lua_platform

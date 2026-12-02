@@ -386,13 +386,11 @@ sol::table nearby_creatures_snapshot( sol::this_state lua, const Character &play
     return result;
 }
 
-} // namespace
-
-void install_snapshot_api(
+void install_core_snapshots(
     sol::table &services,
-    std::function<game_handle_runtime()> current_runtime_generation,
-    std::function<std::size_t()> current_world_generation,
-    std::function<void()> require_read )
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read )
 {
     services.set_function( "character_snapshot", [
                                current_runtime_generation, current_world_generation, require_read
@@ -482,6 +480,14 @@ void install_snapshot_api(
                    current_runtime_generation(),
                    current_world_generation(), offset, limit );
     } );
+}
+
+void install_world_and_progression_snapshots(
+    sol::table &services,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read )
+{
     services.set_function( "current_tile_snapshot", [
                                current_runtime_generation, current_world_generation, require_read
     ]( sol::this_state lua, const game_handle & handle, sol::optional<int> limit ) {
@@ -549,6 +555,20 @@ void install_snapshot_api(
             return nearby_creatures_snapshot( state, character, radius, limit );
         } );
     } );
+}
+
+} // namespace
+
+void install_snapshot_api(
+    sol::table &services,
+    std::function<game_handle_runtime()> current_runtime_generation,
+    std::function<std::size_t()> current_world_generation,
+    std::function<void()> require_read )
+{
+    install_core_snapshots(
+        services, current_runtime_generation, current_world_generation, require_read );
+    install_world_and_progression_snapshots(
+        services, current_runtime_generation, current_world_generation, require_read );
 }
 
 } // namespace cata::lua_platform

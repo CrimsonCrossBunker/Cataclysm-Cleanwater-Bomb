@@ -67,15 +67,13 @@ namespace cata::lua_platform
 
 using namespace runtime_detail;
 
-bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
-        runtime_detail::transaction_validation_context &ctx,
-        std::string &error ) const
+namespace
 {
-    const auto validate_operation = [&ctx]( const definition_operation operation,
-    const bool exists, const std::string & id, const char *kind ) {
-        validate_definition_operation( operation, exists, id, kind, ctx.check_engine_state );
-    };
 
+void validate_fault_groups( const std::vector<fault_group_registration> &fault_groups,
+                            const std::vector<fault_registration> &faults,
+                            const bool check_engine_state )
+{
     std::set<std::string> fault_group_ids;
     for( const fault_group_registration &entry : fault_groups ) {
         const fault_group_definition_data &definition = *entry.definition;
@@ -89,25 +87,30 @@ bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
         for( const auto &[fault, weight] : definition.entries ) {
             if( weight <= 0 ||
                 weight > std::numeric_limits<int>::max() ||
-                ( ctx.check_engine_state && !is_id_staged( faults,  fault ) &&
+                ( check_engine_state && !is_id_staged( faults, fault ) &&
                   !fault_id( fault ).is_valid() ) ) {
                 throw std::runtime_error( "fault group '" + definition.id +
                                           "' has an unknown or invalidly weighted fault '" +
                                           fault + "'" );
             }
         }
-        validate_operation( entry.operation, fault_group_id( definition.id ).is_valid(),
-                            definition.id, "fault group" );
+        validate_definition_operation( entry.operation,
+                                       fault_group_id( definition.id ).is_valid(),
+                                       definition.id, "fault group", check_engine_state );
     }
+}
 
+void validate_explosion_lights( const std::vector<explosion_light_registration> &explosion_lights,
+                                const bool check_engine_state )
+{
+    const auto finite_non_negative = []( const double value ) {
+        return std::isfinite( value ) && value >= 0.0 &&
+               value <= std::numeric_limits<float>::max();
+    };
     std::set<std::string> explosion_light_ids;
     for( const explosion_light_registration &entry : explosion_lights ) {
         const explosion_light_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "explosion light" );
-        const auto finite_non_negative = []( const double value ) {
-            return std::isfinite( value ) && value >= 0.0 &&
-                   value <= std::numeric_limits<float>::max();
-        };
         if( !explosion_light_ids.insert( definition.id ).second ||
             definition.stops.empty() || !platform_vfx_easing( definition.easing ) ||
             !finite_non_negative( definition.wave_travel ) ||
@@ -134,12 +137,16 @@ bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
             throw std::runtime_error( "explosion light '" + definition.id +
                                       "' has invalid stops, timing, easing, shake, or shockwave values" );
         }
-        validate_operation( entry.operation,
-                            explosion_light_str_id( definition.id ).is_valid(),
-                            definition.id, "explosion light" );
+        validate_definition_operation( entry.operation,
+                                       explosion_light_str_id( definition.id ).is_valid(),
+                                       definition.id, "explosion light", check_engine_state );
     }
+}
 
-
+void validate_addiction_types( const std::vector<addiction_type_registration> &addiction_types,
+                               const creatures_content_transaction &creatures,
+                               const runtime &owner_runtime, const bool check_engine_state )
+{
     std::set<std::string> addiction_type_ids;
     for( const addiction_type_registration &entry : addiction_types ) {
         const addiction_type_definition_data &definition = *entry.definition;
@@ -147,7 +154,7 @@ bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
         if( !addiction_type_ids.insert( definition.id ).second ||
             definition.name.empty() || definition.type_name.empty() ||
             definition.description.empty() || definition.tick_handler.empty() ||
-            ( ctx.check_engine_state && !definition.craving_morale.empty() &&
+            ( check_engine_state && !definition.craving_morale.empty() &&
               !creatures.defines_morale_type( definition.craving_morale ) &&
               !morale_type( definition.craving_morale ).is_valid() ) ) {
             throw std::runtime_error( "addiction type '" + definition.id +
@@ -160,16 +167,21 @@ bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
         }
         for( const std::string &eff : definition.satisfying_effects ) {
             if( eff.empty() ||
-                ( ctx.check_engine_state && !creatures.defines_effect_type( eff ) &&
+                ( check_engine_state && !creatures.defines_effect_type( eff ) &&
                   !efftype_id( eff ).is_valid() ) ) {
                 throw std::runtime_error( "addiction type '" + definition.id +
                                           "' references invalid satisfying effect '" + eff + "'" );
             }
         }
-        validate_operation( entry.operation, addiction_id( definition.id ).is_valid(),
-                            definition.id, "addiction type" );
+        validate_definition_operation( entry.operation, addiction_id( definition.id ).is_valid(),
+                                       definition.id, "addiction type", check_engine_state );
     }
+}
 
+void validate_character_modifiers(
+    const std::vector<character_modifier_registration> &character_modifiers,
+    const runtime &owner_runtime, const bool check_engine_state )
+{
     std::set<std::string> character_modifier_ids;
     for( const character_modifier_registration &entry : character_modifiers ) {
         const character_modifier_definition_data &definition = *entry.definition;
@@ -187,18 +199,23 @@ bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
                                       "' references missing evaluator '" +
                                       definition.evaluator_handler + "'" );
         }
-        validate_operation( entry.operation,
-                            character_modifier_id( definition.id ).is_valid(),
-                            definition.id, "character modifier" );
+        validate_definition_operation( entry.operation,
+                                       character_modifier_id( definition.id ).is_valid(),
+                                       definition.id, "character modifier", check_engine_state );
     }
+}
 
+void validate_start_locations( const std::vector<start_location_registration> &start_locations,
+                               const world_content_transaction &world,
+                               transaction_validation_context &ctx )
+{
+    const auto native_bound = []( const std::int64_t value ) {
+        return value >= std::numeric_limits<int>::min() &&
+               value <= std::numeric_limits<int>::max();
+    };
     for( const start_location_registration &entry : start_locations ) {
         const start_location_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "start location" );
-        const auto native_bound = []( const std::int64_t value ) {
-            return value >= std::numeric_limits<int>::min() &&
-                   value <= std::numeric_limits<int>::max();
-        };
         if( !ctx.start_location_ids.insert( definition.id ).second ||
             definition.name.empty() ||
             // Legacy allows an empty target set (matches everything via
@@ -240,17 +257,23 @@ bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
                                           "' has an invalid or duplicate terrain selector" );
             }
         }
-        validate_operation( entry.operation, start_location_id( definition.id ).is_valid(),
-                            definition.id, "start location" );
+        validate_definition_operation( entry.operation,
+                                       start_location_id( definition.id ).is_valid(),
+                                       definition.id, "start location", ctx.check_engine_state );
     }
+}
 
+void validate_climbing_aids( const std::vector<climbing_aid_registration> &climbing_aids,
+                             const std::vector<furniture_registration> &furniture,
+                             const bool check_engine_state )
+{
+    const auto native_non_negative = []( const std::int64_t value ) {
+        return value >= 0 && value <= std::numeric_limits<int>::max();
+    };
     std::set<std::string> climbing_aid_ids;
     for( const climbing_aid_registration &entry : climbing_aids ) {
         const climbing_aid_definition_data &definition = *entry.definition;
         require_valid_definition_id( definition.id, "climbing aid" );
-        const auto native_non_negative = []( const std::int64_t value ) {
-            return value >= 0 && value <= std::numeric_limits<int>::max();
-        };
         const bool deploys = !definition.deploy_furniture.empty();
         const std::optional<climbing_aid::category> category =
             platform_climbing_category( definition.category );
@@ -272,16 +295,51 @@ bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
             !native_non_negative( definition.thirst ) ||
             ( deploys && ( definition.unavailable_text.empty() ||
                            definition.hotkey.size() != 1 ) ) ||
-            ( ctx.check_engine_state && deploys &&
-              !is_id_staged( furniture,  definition.deploy_furniture ) &&
+            ( check_engine_state && deploys &&
+              !is_id_staged( furniture, definition.deploy_furniture ) &&
               !furn_str_id( definition.deploy_furniture ).is_valid() ) ) {
             throw std::runtime_error( "climbing aid '" + definition.id +
                                       "' has invalid availability, descent, cost, or deployment data" );
         }
-        validate_operation( entry.operation, climbing_aid_id( definition.id ).is_valid(),
-                            definition.id, "climbing aid" );
+        validate_definition_operation( entry.operation,
+                                       climbing_aid_id( definition.id ).is_valid(),
+                                       definition.id, "climbing aid", check_engine_state );
     }
+}
 
+void validate_weather_passive_effects( const weather_type_definition_data &definition,
+                                       const creatures_content_transaction &creatures,
+                                       const bool check_engine_state )
+{
+    const auto chance = []( const std::int64_t value ) {
+        return value >= 0 && value <= 100;
+    };
+    for( const weather_passive_effect_definition_data &effect : definition.passive_effects ) {
+        if( effect.effect.empty() || effect.minimum_duration_turns <= 0 ||
+            effect.minimum_duration_turns > std::numeric_limits<int>::max() ||
+            effect.maximum_duration_turns < effect.minimum_duration_turns ||
+            effect.maximum_duration_turns > std::numeric_limits<int>::max() ||
+            effect.intensity <= 0 ||
+            effect.intensity > std::numeric_limits<int>::max() ||
+            !chance( effect.chance_in_vehicle ) ||
+            !chance( effect.chance_inside_vehicle ) ||
+            !chance( effect.chance_outside_vehicle ) ||
+            ( check_engine_state &&
+              !creatures.defines_effect_type( effect.effect ) &&
+              !efftype_id( effect.effect ).is_valid() ) ||
+            ( check_engine_state && !effect.body_part.empty() &&
+              !creatures.defines_body_part( effect.body_part ) &&
+              !bodypart_str_id( effect.body_part ).is_valid() ) ) {
+            throw std::runtime_error( "weather type '" + definition.id +
+                                      "' has an invalid passive character effect" );
+        }
+    }
+}
+
+void validate_weather_types( const std::vector<weather_type_registration> &weather_types,
+                             const creatures_content_transaction &creatures,
+                             const runtime &owner_runtime, const bool check_engine_state )
+{
     std::set<std::string> weather_type_ids;
     for( const weather_type_registration &entry : weather_types ) {
         require_valid_definition_id( entry.definition->id, "weather type" );
@@ -290,23 +348,23 @@ bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
                                       "' is registered more than once" );
         }
     }
+    const auto native_int = []( const std::int64_t value ) {
+        return value >= std::numeric_limits<int>::min() &&
+               value <= std::numeric_limits<int>::max();
+    };
+    const auto finite_float = []( const double value ) {
+        return std::isfinite( value ) &&
+               std::abs( value ) <= std::numeric_limits<float>::max();
+    };
+    const auto single_codepoint = []( const std::string & symbol ) {
+        if( symbol.empty() ) {
+            return false;
+        }
+        const std::uint32_t codepoint = UTF8_getch( symbol );
+        return codepoint != UNKNOWN_UNICODE && utf32_to_utf8( codepoint ) == symbol;
+    };
     for( const weather_type_registration &entry : weather_types ) {
         const weather_type_definition_data &definition = *entry.definition;
-        const auto native_int = []( const std::int64_t value ) {
-            return value >= std::numeric_limits<int>::min() &&
-                   value <= std::numeric_limits<int>::max();
-        };
-        const auto finite_float = []( const double value ) {
-            return std::isfinite( value ) &&
-                   std::abs( value ) <= std::numeric_limits<float>::max();
-        };
-        const auto single_codepoint = []( const std::string & symbol ) {
-            if( symbol.empty() ) {
-                return false;
-            }
-            const std::uint32_t codepoint = UTF8_getch( symbol );
-            return codepoint != UNKNOWN_UNICODE && utf32_to_utf8( codepoint ) == symbol;
-        };
         if( definition.name.empty() ||
             color_from_string( definition.color, report_color_error::no ) == c_unset ||
             color_from_string( definition.map_color, report_color_error::no ) == c_unset ||
@@ -324,22 +382,22 @@ bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
             definition.tint_strength > 1.0 ||
             std::any_of( definition.tint_color.begin(), definition.tint_color.end(),
         []( const std::int64_t value ) {
-        return value < 0 || value > 255;
-    } ) ||
-    !native_int( definition.sound_attenuation ) ||
-    !platform_precipitation( definition.precipitation ) ||
-    !platform_weather_sound_category( definition.sound_category ) ||
-    !native_int( definition.priority ) ||
-    definition.minimum_duration_turns <= 0 ||
-    definition.minimum_duration_turns > std::numeric_limits<int>::max() ||
-    definition.maximum_duration_turns < definition.minimum_duration_turns ||
-    definition.maximum_duration_turns > std::numeric_limits<int>::max() ||
-    ( definition.has_animation &&
-      ( !finite_float( definition.animation_factor ) ||
-        definition.animation_factor < 0.0 ||
-        color_from_string( definition.animation_color,
-                           report_color_error::no ) == c_unset ||
-        !single_codepoint( definition.animation_symbol ) ) ) ) {
+            return value < 0 || value > 255;
+        } ) ||
+        !native_int( definition.sound_attenuation ) ||
+        !platform_precipitation( definition.precipitation ) ||
+        !platform_weather_sound_category( definition.sound_category ) ||
+        !native_int( definition.priority ) ||
+        definition.minimum_duration_turns <= 0 ||
+        definition.minimum_duration_turns > std::numeric_limits<int>::max() ||
+        definition.maximum_duration_turns < definition.minimum_duration_turns ||
+        definition.maximum_duration_turns > std::numeric_limits<int>::max() ||
+        ( definition.has_animation &&
+          ( !finite_float( definition.animation_factor ) ||
+            definition.animation_factor < 0.0 ||
+            color_from_string( definition.animation_color,
+                               report_color_error::no ) == c_unset ||
+            !single_codepoint( definition.animation_symbol ) ) ) ) {
             throw std::runtime_error( "weather type '" + definition.id +
                                       "' has invalid presentation, physics, timing, or condition data" );
         }
@@ -361,78 +419,51 @@ bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
         std::set<std::string> required;
         for( const std::string &weather : definition.required_weathers ) {
             if( weather.empty() || !required.insert( weather ).second ||
-                ( ctx.check_engine_state && weather_type_ids.count( weather ) == 0 &&
+                ( check_engine_state && weather_type_ids.count( weather ) == 0 &&
                   !weather_type_id( weather ).is_valid() ) ) {
                 throw std::runtime_error( "weather type '" + definition.id +
                                           "' has an unknown or duplicate prerequisite" );
             }
         }
-        for( const weather_passive_effect_definition_data &effect : definition.passive_effects ) {
-            const auto chance = []( const std::int64_t value ) {
-                return value >= 0 && value <= 100;
-            };
-            if( effect.effect.empty() || effect.minimum_duration_turns <= 0 ||
-                effect.minimum_duration_turns > std::numeric_limits<int>::max() ||
-                effect.maximum_duration_turns < effect.minimum_duration_turns ||
-                effect.maximum_duration_turns > std::numeric_limits<int>::max() ||
-                effect.intensity <= 0 ||
-                effect.intensity > std::numeric_limits<int>::max() ||
-                !chance( effect.chance_in_vehicle ) ||
-                !chance( effect.chance_inside_vehicle ) ||
-                !chance( effect.chance_outside_vehicle ) ||
-                ( ctx.check_engine_state &&
-                  !creatures.defines_effect_type( effect.effect ) &&
-                  !efftype_id( effect.effect ).is_valid() ) ||
-                ( ctx.check_engine_state && !effect.body_part.empty() &&
-                  !creatures.defines_body_part( effect.body_part ) &&
-                  !bodypart_str_id( effect.body_part ).is_valid() ) ) {
-                throw std::runtime_error( "weather type '" + definition.id +
-                                          "' has an invalid passive character effect" );
-            }
-        }
-        validate_operation( entry.operation, weather_type_id( definition.id ).is_valid(),
-                            definition.id, "weather type" );
+        validate_weather_passive_effects( definition, creatures, check_engine_state );
+        validate_definition_operation( entry.operation,
+                                       weather_type_id( definition.id ).is_valid(),
+                                       definition.id, "weather type", check_engine_state );
     }
+}
 
-    std::set<std::string> event_transformation_ids;
-    for( const event_transformation_registration &entry : event_transformations ) {
-        require_valid_definition_id( entry.definition->id, "event transformation" );
-        if( !event_transformation_ids.insert( entry.definition->id ).second ) {
-            throw std::runtime_error( "event transformation '" + entry.definition->id +
-                                      "' is registered more than once" );
-        }
-    }
-    std::set<std::string> event_statistic_ids;
-    for( const event_statistic_registration &entry : event_statistics ) {
-        require_valid_definition_id( entry.definition->id, "event statistic" );
-        if( !event_statistic_ids.insert( entry.definition->id ).second ) {
-            throw std::runtime_error( "event statistic '" + entry.definition->id +
-                                      "' is registered more than once" );
-        }
-    }
-    const auto validate_event_source =
-        [&]( const detail::event_source_native_definition & source,
-    const std::string & owner ) {
-        require_valid_definition_id( source.id, "event source" );
-        if( source.kind == "event_type" ) {
-            if( !io::enum_is_valid<event_type>( source.id ) ) {
-                throw std::runtime_error( owner + " references unknown event type '" +
-                                          source.id + "'" );
-            }
-            return;
-        }
-        if( source.kind != "event_transformation" ||
-            ( ctx.check_engine_state && event_transformation_ids.count( source.id ) == 0 &&
-              !string_id<event_transformation>( source.id ).is_valid() ) ) {
-            throw std::runtime_error( owner + " references unknown event transformation '" +
+void validate_event_source( const detail::event_source_native_definition &source,
+                            const std::string &owner,
+                            const std::set<std::string> &event_transformation_ids,
+                            const bool check_engine_state )
+{
+    require_valid_definition_id( source.id, "event source" );
+    if( source.kind == "event_type" ) {
+        if( !io::enum_is_valid<event_type>( source.id ) ) {
+            throw std::runtime_error( owner + " references unknown event type '" +
                                       source.id + "'" );
         }
-    };
+        return;
+    }
+    if( source.kind != "event_transformation" ||
+        ( check_engine_state && event_transformation_ids.count( source.id ) == 0 &&
+          !string_id<event_transformation>( source.id ).is_valid() ) ) {
+        throw std::runtime_error( owner + " references unknown event transformation '" +
+                                  source.id + "'" );
+    }
+}
 
+void validate_event_transformations(
+    const std::vector<event_transformation_registration> &event_transformations,
+    const std::set<std::string> &event_transformation_ids,
+    const std::set<std::string> &event_statistic_ids,
+    const bool check_engine_state )
+{
     for( const event_transformation_registration &entry : event_transformations ) {
         const event_transformation_definition_data &definition = *entry.definition;
         const std::string owner = "event transformation '" + definition.id + "'";
-        validate_event_source( definition.source, owner );
+        validate_event_source( definition.source, owner, event_transformation_ids,
+                               check_engine_state );
         if( definition.new_fields.empty() && definition.constraints.empty() &&
             definition.drop_fields.empty() ) {
             throw std::runtime_error( owner + " cannot be a no-op" );
@@ -463,7 +494,7 @@ bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
             if( constraint.kind == "equals_statistic" ) {
                 require_valid_definition_id( constraint.statistic, "event statistic reference" );
                 if( !constraint.values.empty() || !constraint.value_type.empty() ||
-                    ( ctx.check_engine_state &&
+                    ( check_engine_state &&
                       event_statistic_ids.count( constraint.statistic ) == 0 &&
                       !event_statistic_id( constraint.statistic ).is_valid() ) ) {
                     throw std::runtime_error( owner +
@@ -498,12 +529,36 @@ bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
                 throw std::runtime_error( owner + " drops the same field more than once" );
             }
         }
-        validate_operation(
+        validate_definition_operation(
             entry.operation,
             string_id<event_transformation>( definition.id ).is_valid(),
-            definition.id, "event transformation" );
+            definition.id, "event transformation", check_engine_state );
     }
+}
 
+std::set<std::string> validate_events(
+    const std::vector<event_transformation_registration> &event_transformations,
+    const std::vector<event_statistic_registration> &event_statistics,
+    const bool check_engine_state )
+{
+    std::set<std::string> event_transformation_ids;
+    for( const event_transformation_registration &entry : event_transformations ) {
+        require_valid_definition_id( entry.definition->id, "event transformation" );
+        if( !event_transformation_ids.insert( entry.definition->id ).second ) {
+            throw std::runtime_error( "event transformation '" + entry.definition->id +
+                                      "' is registered more than once" );
+        }
+    }
+    std::set<std::string> event_statistic_ids;
+    for( const event_statistic_registration &entry : event_statistics ) {
+        require_valid_definition_id( entry.definition->id, "event statistic" );
+        if( !event_statistic_ids.insert( entry.definition->id ).second ) {
+            throw std::runtime_error( "event statistic '" + entry.definition->id +
+                                      "' is registered more than once" );
+        }
+    }
+    validate_event_transformations( event_transformations, event_transformation_ids,
+                                    event_statistic_ids, check_engine_state );
     static const std::set<std::string> event_statistic_types = {
         "count", "total", "minimum", "maximum", "unique_value",
         "first_value", "last_value"
@@ -511,7 +566,8 @@ bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
     for( const event_statistic_registration &entry : event_statistics ) {
         const event_statistic_definition_data &definition = *entry.definition;
         const std::string owner = "event statistic '" + definition.id + "'";
-        validate_event_source( definition.source, owner );
+        validate_event_source( definition.source, owner, event_transformation_ids,
+                               check_engine_state );
         const bool count = definition.statistic_type == "count";
         if( event_statistic_types.count( definition.statistic_type ) == 0 ||
             ( count && !definition.field.empty() ) ||
@@ -520,11 +576,28 @@ bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
             definition.description_plural.size() > 4096 ) {
             throw std::runtime_error( owner + " has invalid summary or description data" );
         }
-        validate_operation( entry.operation,
-                            event_statistic_id( definition.id ).is_valid(),
-                            definition.id, "event statistic" );
+        validate_definition_operation( entry.operation,
+                                       event_statistic_id( definition.id ).is_valid(),
+                                       definition.id, "event statistic", check_engine_state );
     }
+    return event_statistic_ids;
+}
 
+void validate_relic_procgens( const std::vector<relic_procgen_registration> &relic_procgens,
+                              const character_content_transaction &character,
+                              const transaction_validation_context &ctx )
+{
+    const auto native_int = []( const std::int64_t value ) {
+        return value >= std::numeric_limits<int>::min() &&
+               value <= std::numeric_limits<int>::max();
+    };
+    const auto positive_weight = [&native_int]( const std::int64_t value ) {
+        return native_int( value ) && value > 0;
+    };
+    const auto native_float = []( const double value ) {
+        return std::isfinite( value ) &&
+               std::abs( value ) <= std::numeric_limits<float>::max();
+    };
     std::set<std::string> relic_procgen_ids;
     for( const relic_procgen_registration &entry : relic_procgens ) {
         const relic_procgen_definition_data &definition = *entry.definition;
@@ -534,19 +607,7 @@ bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
             throw std::runtime_error( "relic procgen '" + definition.id +
                                       "' requires unique id, type weights, and items" );
         }
-        const auto native_int = []( const std::int64_t value ) {
-            return value >= std::numeric_limits<int>::min() &&
-                   value <= std::numeric_limits<int>::max();
-        };
-        const auto positive_weight = [&native_int]( const std::int64_t value ) {
-            return native_int( value ) && value > 0;
-        };
-        const auto native_float = []( const double value ) {
-            return std::isfinite( value ) &&
-                   std::abs( value ) <= std::numeric_limits<float>::max();
-        };
-        for( const relic_procgen_passive_definition_data &value :
-             definition.passive_values ) {
+        for( const relic_procgen_passive_definition_data &value : definition.passive_values ) {
             if( ( value.kind != "passive_enchantment_add" &&
                   value.kind != "passive_enchantment_mult" ) ||
                 !io::enum_is_valid<enchant_vals::mod>( value.type ) ||
@@ -560,8 +621,7 @@ bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
                                           "' has an invalid passive value" );
             }
         }
-        for( const relic_procgen_active_definition_data &value :
-             definition.active_values ) {
+        for( const relic_procgen_active_definition_data &value : definition.active_values ) {
             require_valid_definition_id( value.spell, "relic procgen spell" );
             if( ( value.kind != "active_enchantment" && value.kind != "hit_you" &&
                   value.kind != "hit_me" ) || !positive_weight( value.weight ) ||
@@ -613,10 +673,28 @@ bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
                                           "' has an invalid charge template" );
             }
         }
-        validate_operation( entry.operation,
-                            relic_procgen_id( definition.id ).is_valid(),
-                            definition.id, "relic procgen" );
+        validate_definition_operation( entry.operation,
+                                       relic_procgen_id( definition.id ).is_valid(),
+                                       definition.id, "relic procgen", ctx.check_engine_state );
     }
+}
+
+} // namespace
+
+bool content_transaction::impl::validate_effects( const runtime &owner_runtime,
+        runtime_detail::transaction_validation_context &ctx,
+        std::string &error ) const
+{
+    validate_fault_groups( fault_groups, faults, ctx.check_engine_state );
+    validate_explosion_lights( explosion_lights, ctx.check_engine_state );
+    validate_addiction_types( addiction_types, creatures, owner_runtime, ctx.check_engine_state );
+    validate_character_modifiers( character_modifiers, owner_runtime, ctx.check_engine_state );
+    validate_start_locations( start_locations, world, ctx );
+    validate_climbing_aids( climbing_aids, furniture, ctx.check_engine_state );
+    validate_weather_types( weather_types, creatures, owner_runtime, ctx.check_engine_state );
+    const std::set<std::string> event_statistic_ids =
+        validate_events( event_transformations, event_statistics, ctx.check_engine_state );
+    validate_relic_procgens( relic_procgens, character, ctx );
 
     const std::set<std::string> presentation_field_type_ids =
         creatures.staged_field_type_ids();

@@ -114,10 +114,31 @@ INSTALLER_SPECS = (
         "namespace": "ccb",
     },
     {
+        "id": "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
+        "function": "install_core_content_usertypes_mechanics",
+        "path": "src/scripting/lua_platform/lua_platform_runtime.cpp",
+        "signature": "void install_core_content_usertypes_mechanics(",
+        "namespace": "ccb",
+    },
+    {
         "id": "platform_v1.items_content_transaction.install_lua_api",
         "function": "items_content_transaction::install_lua_api",
         "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
         "signature": "void items_content_transaction::install_lua_api(",
+        "namespace": "ccb",
+    },
+    {
+        "id": "platform_v1.items_content_transaction.install_items_usertypes_item_def",
+        "function": "install_items_usertypes_item_def",
+        "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
+        "signature": "void install_items_usertypes_item_def(",
+        "namespace": "ccb",
+    },
+    {
+        "id": "platform_v1.items_content_transaction.install_items_usertypes_recipes_groups",
+        "function": "install_items_usertypes_recipes_groups",
+        "path": "src/scripting/lua_platform/lua_platform_content_items.cpp",
+        "signature": "void install_items_usertypes_recipes_groups(",
         "namespace": "ccb",
     },
     {
@@ -128,10 +149,24 @@ INSTALLER_SPECS = (
         "namespace": "ccb",
     },
     {
+        "id": "platform_v1.creatures_content_transaction.install_creatures_usertypes_monsters_mutations",
+        "function": "install_creatures_usertypes_monsters_mutations",
+        "path": "src/scripting/lua_platform/lua_platform_content_creatures.cpp",
+        "signature": "void install_creatures_usertypes_monsters_mutations(",
+        "namespace": "ccb",
+    },
+    {
         "id": "platform_v1.character_content_transaction.install_lua_api",
         "function": "character_content_transaction::install_lua_api",
         "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
         "signature": "void character_content_transaction::install_lua_api(",
+        "namespace": "ccb",
+    },
+    {
+        "id": "platform_v1.character_content_transaction.install_character_usertypes_abilities",
+        "function": "install_character_usertypes_abilities",
+        "path": "src/scripting/lua_platform/lua_platform_content_character.cpp",
+        "signature": "void install_character_usertypes_abilities(",
         "namespace": "ccb",
     },
     {
@@ -146,6 +181,20 @@ INSTALLER_SPECS = (
         "function": "worldgen_content_transaction::install_lua_api",
         "path": "src/scripting/lua_platform/lua_platform_content_worldgen.cpp",
         "signature": "void worldgen_content_transaction::install_lua_api(",
+        "namespace": "ccb",
+    },
+    {
+        "id": "platform_v1.worldgen_content_transaction.install_worldgen_usertypes_highways_cities",
+        "function": "install_worldgen_usertypes_highways_cities",
+        "path": "src/scripting/lua_platform/lua_platform_content_worldgen.cpp",
+        "signature": "void install_worldgen_usertypes_highways_cities(",
+        "namespace": "ccb",
+    },
+    {
+        "id": "platform_v1.worldgen_content_transaction.install_worldgen_usertypes_biomes_missions",
+        "function": "install_worldgen_usertypes_biomes_missions",
+        "path": "src/scripting/lua_platform/lua_platform_content_worldgen.cpp",
+        "signature": "void install_worldgen_usertypes_biomes_missions(",
         "namespace": "ccb",
     },
     {
@@ -284,8 +333,23 @@ INSTALLER_EDGE_SPECS = (
     ),
     (
         "platform_v1.content_transaction.install_lua_api",
+        "platform_v1.content_transaction.install_core_content_usertypes_mechanics",
+        "install_core_content_usertypes_mechanics(",
+    ),
+    (
+        "platform_v1.content_transaction.install_lua_api",
         "platform_v1.items_content_transaction.install_lua_api",
         "item_content.install_lua_api(",
+    ),
+    (
+        "platform_v1.items_content_transaction.install_lua_api",
+        "platform_v1.items_content_transaction.install_items_usertypes_item_def",
+        "install_items_usertypes_item_def(",
+    ),
+    (
+        "platform_v1.items_content_transaction.install_lua_api",
+        "platform_v1.items_content_transaction.install_items_usertypes_recipes_groups",
+        "install_items_usertypes_recipes_groups(",
     ),
     (
         "platform_v1.content_transaction.install_lua_api",
@@ -293,9 +357,19 @@ INSTALLER_EDGE_SPECS = (
         "creatures.install_lua_api(",
     ),
     (
+        "platform_v1.creatures_content_transaction.install_lua_api",
+        "platform_v1.creatures_content_transaction.install_creatures_usertypes_monsters_mutations",
+        "install_creatures_usertypes_monsters_mutations(",
+    ),
+    (
         "platform_v1.content_transaction.install_lua_api",
         "platform_v1.character_content_transaction.install_lua_api",
         "character.install_lua_api(",
+    ),
+    (
+        "platform_v1.character_content_transaction.install_lua_api",
+        "platform_v1.character_content_transaction.install_character_usertypes_abilities",
+        "install_character_usertypes_abilities(",
     ),
     (
         "platform_v1.content_transaction.install_lua_api",
@@ -306,6 +380,16 @@ INSTALLER_EDGE_SPECS = (
         "platform_v1.content_transaction.install_lua_api",
         "platform_v1.worldgen_content_transaction.install_lua_api",
         "worldgen.install_lua_api(",
+    ),
+    (
+        "platform_v1.worldgen_content_transaction.install_lua_api",
+        "platform_v1.worldgen_content_transaction.install_worldgen_usertypes_highways_cities",
+        "install_worldgen_usertypes_highways_cities(",
+    ),
+    (
+        "platform_v1.worldgen_content_transaction.install_lua_api",
+        "platform_v1.worldgen_content_transaction.install_worldgen_usertypes_biomes_missions",
+        "install_worldgen_usertypes_biomes_missions(",
     ),
     (
         "platform_v1.content_transaction.install_lua_api",

@@ -441,98 +441,11 @@ worldgen_content_transaction::worldgen_content_transaction( std::string owner,
 
 worldgen_content_transaction::~worldgen_content_transaction() = default;
 
-void worldgen_content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
-        sol::table &content )
+namespace
 {
-    ccb.new_usertype<region_settings_ravine_definition_handle>(
-        "RegionSettingsRavineDefinition", sol::no_constructor,
-        "id", sol::property( &region_settings_ravine_definition_handle::id ),
-        "num_ravines", &region_settings_ravine_definition_handle::num_ravines,
-        "ravine_range", &region_settings_ravine_definition_handle::ravine_range,
-        "ravine_width", &region_settings_ravine_definition_handle::ravine_width,
-        "ravine_depth", &region_settings_ravine_definition_handle::ravine_depth );
-    ccb.new_usertype<region_settings_lake_definition_handle>(
-        "RegionSettingsLakeDefinition", sol::no_constructor,
-        "id", sol::property( &region_settings_lake_definition_handle::id ),
-        "noise_threshold_lake", &region_settings_lake_definition_handle::noise_threshold_lake,
-        "lake_size_min", &region_settings_lake_definition_handle::lake_size_min,
-        "lake_depth", &region_settings_lake_definition_handle::lake_depth,
-        "invert_lakes", &region_settings_lake_definition_handle::invert_lakes,
-        "surface_ter", &region_settings_lake_definition_handle::surface_ter,
-        "shore_ter", &region_settings_lake_definition_handle::shore_ter,
-        "interior_ter", &region_settings_lake_definition_handle::interior_ter,
-        "bed_ter", &region_settings_lake_definition_handle::bed_ter,
-        "shore_extendable_terrain", &region_settings_lake_definition_handle::shore_extendable_terrain,
-        "shore_extendable_alias", &region_settings_lake_definition_handle::shore_extendable_alias );
-    ccb.new_usertype<region_settings_ocean_definition_handle>(
-        "RegionSettingsOceanDefinition", sol::no_constructor,
-        "id", sol::property( &region_settings_ocean_definition_handle::id ),
-        "noise_threshold_ocean", &region_settings_ocean_definition_handle::noise_threshold_ocean,
-        "ocean_size_min", &region_settings_ocean_definition_handle::ocean_size_min,
-        "ocean_depth", &region_settings_ocean_definition_handle::ocean_depth,
-        "ocean_start_north", &region_settings_ocean_definition_handle::ocean_start_north,
-        "ocean_start_east", &region_settings_ocean_definition_handle::ocean_start_east,
-        "ocean_start_west", &region_settings_ocean_definition_handle::ocean_start_west,
-        "ocean_start_south", &region_settings_ocean_definition_handle::ocean_start_south,
-        "sandy_beach_width", &region_settings_ocean_definition_handle::sandy_beach_width );
-    ccb.new_usertype<region_settings_forest_definition_handle>(
-        "RegionSettingsForestDefinition", sol::no_constructor,
-        "id", sol::property( &region_settings_forest_definition_handle::id ),
-        "noise_threshold_forest", &region_settings_forest_definition_handle::noise_threshold_forest,
-        "noise_threshold_forest_thick",
-        &region_settings_forest_definition_handle::noise_threshold_forest_thick,
-        "noise_threshold_swamp_adjacent_water",
-        &region_settings_forest_definition_handle::noise_threshold_swamp_adjacent_water,
-        "noise_threshold_swamp_isolated",
-        &region_settings_forest_definition_handle::noise_threshold_swamp_isolated,
-        "river_floodplain_buffer_distance_min",
-        &region_settings_forest_definition_handle::river_floodplain_buffer_distance_min,
-        "river_floodplain_buffer_distance_max",
-        &region_settings_forest_definition_handle::river_floodplain_buffer_distance_max,
-        "forest_threshold_limit", &region_settings_forest_definition_handle::forest_threshold_limit,
-        "forest_threshold_increase",
-        &region_settings_forest_definition_handle::forest_threshold_increase );
-    ccb.new_usertype<region_settings_river_definition_handle>(
-        "RegionSettingsRiverDefinition", sol::no_constructor,
-        "id", sol::property( &region_settings_river_definition_handle::id ),
-        "river_scale", &region_settings_river_definition_handle::river_scale,
-        "river_frequency", &region_settings_river_definition_handle::river_frequency,
-        "river_branch_chance", &region_settings_river_definition_handle::river_branch_chance,
-        "river_branch_remerge_chance",
-        &region_settings_river_definition_handle::river_branch_remerge_chance,
-        "river_branch_scale_decrease",
-        &region_settings_river_definition_handle::river_branch_scale_decrease );
-    ccb.new_usertype<region_settings_forest_mapgen_definition_handle>(
-        "RegionSettingsForestMapgenDefinition", sol::no_constructor,
-        "id", sol::property( &region_settings_forest_mapgen_definition_handle::id ),
-        "biome", &region_settings_forest_mapgen_definition_handle::biome,
-        "biomes", &region_settings_forest_mapgen_definition_handle::biomes );
-    ccb.new_usertype<region_settings_map_extras_definition_handle>(
-        "RegionSettingsMapExtrasDefinition", sol::no_constructor,
-        "id", sol::property( &region_settings_map_extras_definition_handle::id ),
-        "extra", &region_settings_map_extras_definition_handle::extra,
-        "extras", &region_settings_map_extras_definition_handle::extras );
-    ccb.new_usertype<region_settings_terrain_furniture_definition_handle>(
-        "RegionSettingsTerrainFurnitureDefinition", sol::no_constructor,
-        "id", sol::property( &region_settings_terrain_furniture_definition_handle::id ),
-        "terrain_furniture",
-        &region_settings_terrain_furniture_definition_handle::terrain_furniture,
-        "ter_furn", &region_settings_terrain_furniture_definition_handle::ter_furn );
-    ccb.new_usertype<region_settings_forest_trail_definition_handle>(
-        "RegionSettingsForestTrailDefinition", sol::no_constructor,
-        "id", sol::property( &region_settings_forest_trail_definition_handle::id ),
-        "chance", &region_settings_forest_trail_definition_handle::chance,
-        "border_point_chance", &region_settings_forest_trail_definition_handle::border_point_chance,
-        "minimum_forest_size", &region_settings_forest_trail_definition_handle::minimum_forest_size,
-        "random_point_min", &region_settings_forest_trail_definition_handle::random_point_min,
-        "random_point_max", &region_settings_forest_trail_definition_handle::random_point_max,
-        "random_point_size_scalar",
-        &region_settings_forest_trail_definition_handle::random_point_size_scalar,
-        "trailhead_chance", &region_settings_forest_trail_definition_handle::trailhead_chance,
-        "trailhead_road_distance",
-        &region_settings_forest_trail_definition_handle::trailhead_road_distance,
-        "trailhead", &region_settings_forest_trail_definition_handle::trailhead,
-        "add_trailhead", &region_settings_forest_trail_definition_handle::add_trailhead );
+
+void install_worldgen_usertypes_highways_cities( sol::table &ccb )
+{
     ccb.new_usertype<region_settings_highway_definition_handle>(
         "RegionSettingsHighwayDefinition", sol::no_constructor,
         "id", sol::property( &region_settings_highway_definition_handle::id ),
@@ -623,6 +536,10 @@ void worldgen_content_transaction::install_lua_api( sol::state &lua, sol::table 
         "OmtPlaceholderDefinition", sol::no_constructor,
         "id", sol::property( &omt_placeholder_definition_handle::id ),
         "grid", &omt_placeholder_definition_handle::grid );
+}
+
+void install_worldgen_usertypes_biomes_missions( sol::table &ccb )
+{
     ccb.new_usertype<region_terrain_furniture_definition_handle>(
         "RegionTerrainFurnitureDefinition", sol::no_constructor,
         "id", sol::property( &region_terrain_furniture_definition_handle::id ),
@@ -715,6 +632,104 @@ void worldgen_content_transaction::install_lua_api( sol::state &lua, sol::table 
             &forest_biome_mapgen_definition_handle::terrain_furniture_entry,
             &forest_biome_mapgen_definition_handle::terrain_furniture_table ),
         "add_terrain_furniture", &forest_biome_mapgen_definition_handle::add_terrain_furniture );
+}
+
+} // namespace
+
+void worldgen_content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
+        sol::table &content )
+{
+    ccb.new_usertype<region_settings_ravine_definition_handle>(
+        "RegionSettingsRavineDefinition", sol::no_constructor,
+        "id", sol::property( &region_settings_ravine_definition_handle::id ),
+        "num_ravines", &region_settings_ravine_definition_handle::num_ravines,
+        "ravine_range", &region_settings_ravine_definition_handle::ravine_range,
+        "ravine_width", &region_settings_ravine_definition_handle::ravine_width,
+        "ravine_depth", &region_settings_ravine_definition_handle::ravine_depth );
+    ccb.new_usertype<region_settings_lake_definition_handle>(
+        "RegionSettingsLakeDefinition", sol::no_constructor,
+        "id", sol::property( &region_settings_lake_definition_handle::id ),
+        "noise_threshold_lake", &region_settings_lake_definition_handle::noise_threshold_lake,
+        "lake_size_min", &region_settings_lake_definition_handle::lake_size_min,
+        "lake_depth", &region_settings_lake_definition_handle::lake_depth,
+        "invert_lakes", &region_settings_lake_definition_handle::invert_lakes,
+        "surface_ter", &region_settings_lake_definition_handle::surface_ter,
+        "shore_ter", &region_settings_lake_definition_handle::shore_ter,
+        "interior_ter", &region_settings_lake_definition_handle::interior_ter,
+        "bed_ter", &region_settings_lake_definition_handle::bed_ter,
+        "shore_extendable_terrain", &region_settings_lake_definition_handle::shore_extendable_terrain,
+        "shore_extendable_alias", &region_settings_lake_definition_handle::shore_extendable_alias );
+    ccb.new_usertype<region_settings_ocean_definition_handle>(
+        "RegionSettingsOceanDefinition", sol::no_constructor,
+        "id", sol::property( &region_settings_ocean_definition_handle::id ),
+        "noise_threshold_ocean", &region_settings_ocean_definition_handle::noise_threshold_ocean,
+        "ocean_size_min", &region_settings_ocean_definition_handle::ocean_size_min,
+        "ocean_depth", &region_settings_ocean_definition_handle::ocean_depth,
+        "ocean_start_north", &region_settings_ocean_definition_handle::ocean_start_north,
+        "ocean_start_east", &region_settings_ocean_definition_handle::ocean_start_east,
+        "ocean_start_west", &region_settings_ocean_definition_handle::ocean_start_west,
+        "ocean_start_south", &region_settings_ocean_definition_handle::ocean_start_south,
+        "sandy_beach_width", &region_settings_ocean_definition_handle::sandy_beach_width );
+    ccb.new_usertype<region_settings_forest_definition_handle>(
+        "RegionSettingsForestDefinition", sol::no_constructor,
+        "id", sol::property( &region_settings_forest_definition_handle::id ),
+        "noise_threshold_forest", &region_settings_forest_definition_handle::noise_threshold_forest,
+        "noise_threshold_forest_thick",
+        &region_settings_forest_definition_handle::noise_threshold_forest_thick,
+        "noise_threshold_swamp_adjacent_water",
+        &region_settings_forest_definition_handle::noise_threshold_swamp_adjacent_water,
+        "noise_threshold_swamp_isolated",
+        &region_settings_forest_definition_handle::noise_threshold_swamp_isolated,
+        "river_floodplain_buffer_distance_min",
+        &region_settings_forest_definition_handle::river_floodplain_buffer_distance_min,
+        "river_floodplain_buffer_distance_max",
+        &region_settings_forest_definition_handle::river_floodplain_buffer_distance_max,
+        "forest_threshold_limit", &region_settings_forest_definition_handle::forest_threshold_limit,
+        "forest_threshold_increase",
+        &region_settings_forest_definition_handle::forest_threshold_increase );
+    ccb.new_usertype<region_settings_river_definition_handle>(
+        "RegionSettingsRiverDefinition", sol::no_constructor,
+        "id", sol::property( &region_settings_river_definition_handle::id ),
+        "river_scale", &region_settings_river_definition_handle::river_scale,
+        "river_frequency", &region_settings_river_definition_handle::river_frequency,
+        "river_branch_chance", &region_settings_river_definition_handle::river_branch_chance,
+        "river_branch_remerge_chance",
+        &region_settings_river_definition_handle::river_branch_remerge_chance,
+        "river_branch_scale_decrease",
+        &region_settings_river_definition_handle::river_branch_scale_decrease );
+    ccb.new_usertype<region_settings_forest_mapgen_definition_handle>(
+        "RegionSettingsForestMapgenDefinition", sol::no_constructor,
+        "id", sol::property( &region_settings_forest_mapgen_definition_handle::id ),
+        "biome", &region_settings_forest_mapgen_definition_handle::biome,
+        "biomes", &region_settings_forest_mapgen_definition_handle::biomes );
+    ccb.new_usertype<region_settings_map_extras_definition_handle>(
+        "RegionSettingsMapExtrasDefinition", sol::no_constructor,
+        "id", sol::property( &region_settings_map_extras_definition_handle::id ),
+        "extra", &region_settings_map_extras_definition_handle::extra,
+        "extras", &region_settings_map_extras_definition_handle::extras );
+    ccb.new_usertype<region_settings_terrain_furniture_definition_handle>(
+        "RegionSettingsTerrainFurnitureDefinition", sol::no_constructor,
+        "id", sol::property( &region_settings_terrain_furniture_definition_handle::id ),
+        "terrain_furniture",
+        &region_settings_terrain_furniture_definition_handle::terrain_furniture,
+        "ter_furn", &region_settings_terrain_furniture_definition_handle::ter_furn );
+    ccb.new_usertype<region_settings_forest_trail_definition_handle>(
+        "RegionSettingsForestTrailDefinition", sol::no_constructor,
+        "id", sol::property( &region_settings_forest_trail_definition_handle::id ),
+        "chance", &region_settings_forest_trail_definition_handle::chance,
+        "border_point_chance", &region_settings_forest_trail_definition_handle::border_point_chance,
+        "minimum_forest_size", &region_settings_forest_trail_definition_handle::minimum_forest_size,
+        "random_point_min", &region_settings_forest_trail_definition_handle::random_point_min,
+        "random_point_max", &region_settings_forest_trail_definition_handle::random_point_max,
+        "random_point_size_scalar",
+        &region_settings_forest_trail_definition_handle::random_point_size_scalar,
+        "trailhead_chance", &region_settings_forest_trail_definition_handle::trailhead_chance,
+        "trailhead_road_distance",
+        &region_settings_forest_trail_definition_handle::trailhead_road_distance,
+        "trailhead", &region_settings_forest_trail_definition_handle::trailhead,
+        "add_trailhead", &region_settings_forest_trail_definition_handle::add_trailhead );
+    install_worldgen_usertypes_highways_cities( ccb );
+    install_worldgen_usertypes_biomes_missions( ccb );
 
     impl *const tx = pimpl_.get();
     const auto bind = [&]( const char *ctor, const char *edit_name, auto tag,

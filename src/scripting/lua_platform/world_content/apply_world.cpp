@@ -359,6 +359,118 @@ void world_content_transaction::impl::apply_overmap_terrain()
     }
 }
 
+void world_content_transaction::impl::populate_fixed_overmap_special_data(
+    const overmap_special_data &source, overmap_special &native )
+{
+    auto fixed = make_shared_fast<fixed_overmap_special_data>();
+    for( const special_terrain_data &terrain : source.terrains ) {
+        cata::flat_set<overmap_location_id> locations;
+        for( const std::string &location : terrain.locations ) {
+            locations.insert( overmap_location_id( location ) );
+        }
+        fixed->terrains.emplace_back(
+            tripoint_rel_omt( terrain.position.x, terrain.position.y, terrain.position.z ),
+            oter_str_id( terrain.terrain ), locations, terrain.flags );
+        if( terrain.camp_owner ) {
+            fixed->terrains.back().camp_owner = faction_id( *terrain.camp_owner );
+            fixed->terrains.back().camp_name = terrain.camp_name.native();
+        }
+    }
+    for( const special_connection_data &connection : source.connections ) {
+        overmap_special_connection native_connection;
+        native_connection.p = tripoint_rel_omt(
+                                  connection.position.x, connection.position.y,
+                                  connection.position.z );
+        if( connection.from ) {
+            native_connection.from = tripoint_rel_omt(
+                                         ( *connection.from )[0], ( *connection.from )[1],
+                                         ( *connection.from )[2] );
+        }
+        native_connection.terrain = oter_type_str_id( connection.terrain );
+        native_connection.connection = overmap_connection_id( connection.connection );
+        native_connection.existing = connection.existing;
+        fixed->connections.push_back( native_connection );
+    }
+    native.data_ = std::move( fixed );
+}
+
+void world_content_transaction::impl::populate_mutable_overmap_special_data(
+    const overmap_special_id &id, const overmap_special_data &source, overmap_special &native )
+{
+    auto mutable_data = make_shared_fast<mutable_overmap_special_data>( id );
+    for( const special_location_data &location : source.check_for_locations ) {
+        overmap_special_locations native_location;
+        native_location.p = tripoint_rel_omt(
+                                location.position.x, location.position.y, location.position.z );
+        for( const std::string &allowed : location.locations ) {
+            native_location.locations.insert( overmap_location_id( allowed ) );
+        }
+        mutable_data->check_for_locations.push_back( std::move( native_location ) );
+    }
+    for( const special_join_data &join : source.joins ) {
+        mutable_overmap_join native_join;
+        native_join.id = join.id;
+        native_join.opposite_id = join.opposite;
+        for( const std::string &location : join.into_locations ) {
+            native_join.into_locations.insert( overmap_location_id( location ) );
+        }
+        mutable_data->joins_vec.push_back( std::move( native_join ) );
+    }
+    for( const auto &[terrain_id, terrain] : source.mutable_terrains ) {
+        mutable_overmap_terrain native_terrain;
+        native_terrain.terrain = oter_str_id( terrain.terrain );
+        for( const std::string &location : terrain.locations ) {
+            native_terrain.locations.insert( overmap_location_id( location ) );
+        }
+        for( const auto &[direction, join] : terrain.joins ) {
+            mutable_overmap_terrain_join native_join;
+            native_join.join_id = join.id;
+            native_join.alternative_join_ids.insert(
+                join.alternatives.begin(), join.alternatives.end() );
+            native_join.type = join.type == "available" ?
+                               join_type::available : join_type::mandatory;
+            native_terrain.joins.emplace(
+                read_cube_direction( direction ), std::move( native_join ) );
+        }
+        for( const auto &[direction, connection] : terrain.connections ) {
+            mutable_special_connection native_connection;
+            native_connection.connection = overmap_connection_id( connection );
+            native_terrain.connections.emplace(
+                read_cube_direction( direction ), native_connection );
+        }
+        if( terrain.camp_owner ) {
+            native_terrain.camp_owner = faction_id( *terrain.camp_owner );
+            native_terrain.camp_name = terrain.camp_name.native();
+        }
+        mutable_data->overmaps.emplace( terrain_id, std::move( native_terrain ) );
+    }
+    mutable_data->root = source.root;
+    for( const std::vector<mutable_special_rule_data> &phase : source.phases ) {
+        mutable_overmap_phase native_phase;
+        for( const mutable_special_rule_data &rule : phase ) {
+            mutable_overmap_placement_rule native_rule;
+            native_rule.name = rule.name;
+            if( rule.maximum ) {
+                native_rule.max = make_integer_distribution( *rule.maximum );
+            }
+            if( rule.weight ) {
+                native_rule.weight = *rule.weight;
+            }
+            for( const mutable_special_piece_data &piece : rule.pieces ) {
+                mutable_overmap_placement_rule_piece native_piece;
+                native_piece.overmap_id = piece.overmap;
+                native_piece.pos = tripoint_rel_omt(
+                                       piece.position.x, piece.position.y, piece.position.z );
+                native_piece.rot = read_rotation( piece.rotation );
+                native_rule.pieces.push_back( std::move( native_piece ) );
+            }
+            native_phase.rules.push_back( std::move( native_rule ) );
+        }
+        mutable_data->phases.push_back( std::move( native_phase ) );
+    }
+    native.data_ = std::move( mutable_data );
+}
+
 void world_content_transaction::impl::apply_overmap_special()
 {
     for( const registration<overmap_special_data> &entry : overmap_specials ) {
@@ -398,110 +510,9 @@ void world_content_transaction::impl::apply_overmap_special()
             native.default_locations_.insert( overmap_location_id( location ) );
         }
         if( source.subtype == "fixed" ) {
-            auto fixed = make_shared_fast<fixed_overmap_special_data>();
-            for( const special_terrain_data &terrain : source.terrains ) {
-                cata::flat_set<overmap_location_id> locations;
-                for( const std::string &location : terrain.locations ) {
-                    locations.insert( overmap_location_id( location ) );
-                }
-                fixed->terrains.emplace_back(
-                    tripoint_rel_omt( terrain.position.x, terrain.position.y, terrain.position.z ),
-                    oter_str_id( terrain.terrain ), locations, terrain.flags );
-                if( terrain.camp_owner ) {
-                    fixed->terrains.back().camp_owner = faction_id( *terrain.camp_owner );
-                    fixed->terrains.back().camp_name = terrain.camp_name.native();
-                }
-            }
-            for( const special_connection_data &connection : source.connections ) {
-                overmap_special_connection native_connection;
-                native_connection.p = tripoint_rel_omt(
-                                          connection.position.x, connection.position.y, connection.position.z );
-                if( connection.from ) {
-                    native_connection.from = tripoint_rel_omt(
-                                                 ( *connection.from )[0], ( *connection.from )[1],
-                                                 ( *connection.from )[2] );
-                }
-                native_connection.terrain = oter_type_str_id( connection.terrain );
-                native_connection.connection = overmap_connection_id(
-                                                   connection.connection );
-                native_connection.existing = connection.existing;
-                fixed->connections.push_back( native_connection );
-            }
-            native.data_ = std::move( fixed );
+            populate_fixed_overmap_special_data( source, native );
         } else {
-            auto mutable_data = make_shared_fast<mutable_overmap_special_data>( id );
-            for( const special_location_data &location : source.check_for_locations ) {
-                overmap_special_locations native_location;
-                native_location.p = tripoint_rel_omt(
-                                        location.position.x, location.position.y, location.position.z );
-                for( const std::string &allowed : location.locations ) {
-                    native_location.locations.insert( overmap_location_id( allowed ) );
-                }
-                mutable_data->check_for_locations.push_back(
-                    std::move( native_location ) );
-            }
-            for( const special_join_data &join : source.joins ) {
-                mutable_overmap_join native_join;
-                native_join.id = join.id;
-                native_join.opposite_id = join.opposite;
-                for( const std::string &location : join.into_locations ) {
-                    native_join.into_locations.insert( overmap_location_id( location ) );
-                }
-                mutable_data->joins_vec.push_back( std::move( native_join ) );
-            }
-            for( const auto &[terrain_id, terrain] : source.mutable_terrains ) {
-                mutable_overmap_terrain native_terrain;
-                native_terrain.terrain = oter_str_id( terrain.terrain );
-                for( const std::string &location : terrain.locations ) {
-                    native_terrain.locations.insert( overmap_location_id( location ) );
-                }
-                for( const auto &[direction, join] : terrain.joins ) {
-                    mutable_overmap_terrain_join native_join;
-                    native_join.join_id = join.id;
-                    native_join.alternative_join_ids.insert(
-                        join.alternatives.begin(), join.alternatives.end() );
-                    native_join.type = join.type == "available" ?
-                                       join_type::available : join_type::mandatory;
-                    native_terrain.joins.emplace(
-                        read_cube_direction( direction ), std::move( native_join ) );
-                }
-                for( const auto &[direction, connection] : terrain.connections ) {
-                    mutable_special_connection native_connection;
-                    native_connection.connection = overmap_connection_id( connection );
-                    native_terrain.connections.emplace(
-                        read_cube_direction( direction ), native_connection );
-                }
-                if( terrain.camp_owner ) {
-                    native_terrain.camp_owner = faction_id( *terrain.camp_owner );
-                    native_terrain.camp_name = terrain.camp_name.native();
-                }
-                mutable_data->overmaps.emplace( terrain_id, std::move( native_terrain ) );
-            }
-            mutable_data->root = source.root;
-            for( const std::vector<mutable_special_rule_data> &phase : source.phases ) {
-                mutable_overmap_phase native_phase;
-                for( const mutable_special_rule_data &rule : phase ) {
-                    mutable_overmap_placement_rule native_rule;
-                    native_rule.name = rule.name;
-                    if( rule.maximum ) {
-                        native_rule.max = make_integer_distribution( *rule.maximum );
-                    }
-                    if( rule.weight ) {
-                        native_rule.weight = *rule.weight;
-                    }
-                    for( const mutable_special_piece_data &piece : rule.pieces ) {
-                        mutable_overmap_placement_rule_piece native_piece;
-                        native_piece.overmap_id = piece.overmap;
-                        native_piece.pos = tripoint_rel_omt(
-                                               piece.position.x, piece.position.y, piece.position.z );
-                        native_piece.rot = read_rotation( piece.rotation );
-                        native_rule.pieces.push_back( std::move( native_piece ) );
-                    }
-                    native_phase.rules.push_back( std::move( native_rule ) );
-                }
-                mutable_data->phases.push_back( std::move( native_phase ) );
-            }
-            native.data_ = std::move( mutable_data );
+            populate_mutable_overmap_special_data( id, source, native );
         }
         detail::overmap_special_registry().restore( native );
     }

@@ -5,7 +5,20 @@
 namespace cata::lua_platform
 {
 
-void worldgen_content_transaction::impl::apply_world()
+namespace
+{
+
+void apply_sliders_dimensions_and_placeholders(
+    const std::vector<option_slider_registration> &option_sliders,
+    std::vector<std::pair<option_slider_id, std::optional<option_slider>>> &option_slider_undo,
+    const std::vector<dimension_region_layout_registration> &dimension_region_layouts,
+    std::vector<std::pair<dimension_region_layout_id,
+    std::optional<dimension_region_layout>>> &dimension_region_layout_undo,
+    const std::vector<dimension_registration> &dimensions,
+    std::vector<std::pair<dimension_id, std::optional<dimension_world>>> &dimension_undo,
+    const std::vector<omt_placeholder_registration> &omt_placeholders,
+    std::vector<std::pair<string_id<map_data_summary>,
+    std::optional<map_data_summary>>> &omt_placeholder_undo )
 {
     for( const option_slider_registration &entry : option_sliders ) {
         const option_slider_id id( entry.definition->id );
@@ -56,7 +69,18 @@ void worldgen_content_transaction::impl::apply_world()
     if( !omt_placeholders.empty() ) {
         detail::omt_placeholder_registry().finalize();
     }
+}
 
+void apply_region_terrain_components_and_cities(
+    const std::vector<region_terrain_furniture_registration> &region_terrain_furnitures,
+    std::vector<std::pair<region_terrain_furniture_id,
+    std::optional<region_terrain_furniture>>> &region_terrain_furniture_undo,
+    const std::vector<forest_biome_component_registration> &forest_biome_components,
+    std::vector<std::pair<forest_biome_component_id,
+    std::optional<forest_biome_component>>> &forest_biome_component_undo,
+    const std::vector<city_registration> &cities,
+    std::vector<std::pair<city_id, std::optional<city>>> &city_undo )
+{
     for( const region_terrain_furniture_registration &entry :
          region_terrain_furnitures ) {
         const region_terrain_furniture_id id( entry.definition->id );
@@ -113,7 +137,32 @@ void worldgen_content_transaction::impl::apply_world()
         native.was_loaded = true;
         detail::city_registry().insert( native );
     }
+}
 
+void assign_risk_diff_level( risk_diff_level &target, const std::string &raw )
+{
+    if( raw.empty() ) {
+        target = risk_diff_level::NUM_RISK_DIFF_LEVELS;
+    } else if( raw == "NONE" ) {
+        target = risk_diff_level::NONE;
+    } else if( raw == "VERY_LOW" ) {
+        target = risk_diff_level::VERY_LOW;
+    } else if( raw == "LOW" ) {
+        target = risk_diff_level::LOW;
+    } else if( raw == "MEDIUM" ) {
+        target = risk_diff_level::MEDIUM;
+    } else if( raw == "HIGH" ) {
+        target = risk_diff_level::HIGH;
+    } else if( raw == "VERY_HIGH" ) {
+        target = risk_diff_level::VERY_HIGH;
+    }
+}
+
+void apply_faction_missions(
+    const std::vector<faction_mission_registration> &faction_missions,
+    std::vector<std::pair<faction_mission_id,
+    std::optional<faction_mission>>> &faction_mission_undo )
+{
     for( const faction_mission_registration &entry : faction_missions ) {
         const faction_mission_id id( entry.definition->id );
         faction_mission_undo.emplace_back(
@@ -127,40 +176,8 @@ void worldgen_content_transaction::impl::apply_world()
         } else {
             native.skill_used = skill_id::NULL_ID();
         }
-        if( !entry.definition->difficulty.empty() ) {
-            if( entry.definition->difficulty == "NONE" ) {
-                native.difficulty = risk_diff_level::NONE;
-            } else if( entry.definition->difficulty == "VERY_LOW" ) {
-                native.difficulty = risk_diff_level::VERY_LOW;
-            } else if( entry.definition->difficulty == "LOW" ) {
-                native.difficulty = risk_diff_level::LOW;
-            } else if( entry.definition->difficulty == "MEDIUM" ) {
-                native.difficulty = risk_diff_level::MEDIUM;
-            } else if( entry.definition->difficulty == "HIGH" ) {
-                native.difficulty = risk_diff_level::HIGH;
-            } else if( entry.definition->difficulty == "VERY_HIGH" ) {
-                native.difficulty = risk_diff_level::VERY_HIGH;
-            }
-        } else {
-            native.difficulty = risk_diff_level::NUM_RISK_DIFF_LEVELS;
-        }
-        if( !entry.definition->risk.empty() ) {
-            if( entry.definition->risk == "NONE" ) {
-                native.risk = risk_diff_level::NONE;
-            } else if( entry.definition->risk == "VERY_LOW" ) {
-                native.risk = risk_diff_level::VERY_LOW;
-            } else if( entry.definition->risk == "LOW" ) {
-                native.risk = risk_diff_level::LOW;
-            } else if( entry.definition->risk == "MEDIUM" ) {
-                native.risk = risk_diff_level::MEDIUM;
-            } else if( entry.definition->risk == "HIGH" ) {
-                native.risk = risk_diff_level::HIGH;
-            } else if( entry.definition->risk == "VERY_HIGH" ) {
-                native.risk = risk_diff_level::VERY_HIGH;
-            }
-        } else {
-            native.risk = risk_diff_level::NUM_RISK_DIFF_LEVELS;
-        }
+        assign_risk_diff_level( native.difficulty, entry.definition->difficulty );
+        assign_risk_diff_level( native.risk, entry.definition->risk );
         if( !entry.definition->activity.empty() ) {
             auto it = activity_levels_map.find( entry.definition->activity );
             if( it != activity_levels_map.end() ) {
@@ -182,7 +199,16 @@ void worldgen_content_transaction::impl::apply_world()
         native.was_loaded = true;
         detail::faction_mission_registry().insert( native );
     }
+}
 
+void apply_region_cities_and_biome_mapgens(
+    const std::vector<region_settings_city_registration> &region_settings_cities,
+    std::vector<std::pair<region_settings_city_id,
+    std::optional<region_settings_city>>> &region_settings_city_undo,
+    const std::vector<forest_biome_mapgen_registration> &forest_biome_mapgens,
+    std::vector<std::pair<forest_biome_mapgen_id,
+    std::optional<forest_biome_mapgen>>> &forest_biome_mapgen_undo )
+{
     for( const region_settings_city_registration &entry : region_settings_cities ) {
         const region_settings_city_id id( entry.definition->id );
         region_settings_city_undo.emplace_back(
@@ -248,6 +274,25 @@ void worldgen_content_transaction::impl::apply_world()
         native.was_loaded = true;
         detail::forest_biome_mapgen_registry().insert( native );
     }
+}
+
+} // namespace
+
+void worldgen_content_transaction::impl::apply_world()
+{
+    apply_sliders_dimensions_and_placeholders(
+        option_sliders, option_slider_undo,
+        dimension_region_layouts, dimension_region_layout_undo,
+        dimensions, dimension_undo,
+        omt_placeholders, omt_placeholder_undo );
+    apply_region_terrain_components_and_cities(
+        region_terrain_furnitures, region_terrain_furniture_undo,
+        forest_biome_components, forest_biome_component_undo,
+        cities, city_undo );
+    apply_faction_missions( faction_missions, faction_mission_undo );
+    apply_region_cities_and_biome_mapgens(
+        region_settings_cities, region_settings_city_undo,
+        forest_biome_mapgens, forest_biome_mapgen_undo );
 }
 
 bool worldgen_content_transaction::apply( std::string &error )

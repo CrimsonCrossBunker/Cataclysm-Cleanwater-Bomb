@@ -331,6 +331,164 @@ std::vector<script_tripoint_coord> script_coordinate_box(
     return result;
 }
 
+namespace
+{
+
+void install_coordinate_constructors_and_projections(
+    sol::table &coord_api,
+    const std::function<void()> &require_values )
+{
+    coord_api.set_function(
+        "point",
+        // Raw Lua axes must stay wide until the native range checks.
+        // NOLINTNEXTLINE(cata-xy)
+        [require_values](
+            const std::string_view origin, const std::string_view scale,
+    const std::int64_t x, const std::int64_t y ) {
+        require_values();
+        return script_point_coord::from( origin, scale, x, y );
+    } );
+    coord_api.set_function(
+        "tripoint",
+        // Raw Lua axes must stay wide until the native range checks.
+        // NOLINTNEXTLINE(cata-xy)
+        [require_values](
+            const std::string_view origin, const std::string_view scale,
+    const std::int64_t x, const std::int64_t y, const std::int64_t z ) {
+        require_values();
+        return script_tripoint_coord::from( origin, scale, x, y, z );
+    } );
+    coord_api.set_function( "kinds", [require_values]( sol::this_state lua_state ) {
+        require_values();
+        sol::state_view state( lua_state );
+        sol::table result = state.create_table();
+        const std::vector<std::string> kinds =
+            supported_script_coordinate_kinds();
+        for( std::size_t index = 0; index < kinds.size(); ++index ) {
+            result[index + 1] = kinds[index];
+        }
+        return result;
+    } );
+    coord_api.set_function(
+        "project_to",
+        sol::overload(
+            [require_values](
+    const script_point_coord & value, const std::string_view scale ) {
+        require_values();
+        return value.project_to( scale );
+    },
+    [require_values](
+        const script_tripoint_coord & value, const std::string_view scale ) {
+        require_values();
+        return value.project_to( scale );
+    } ) );
+    coord_api.set_function(
+        "project_remain",
+        sol::overload(
+            [require_values](
+    const script_point_coord & value, const std::string_view scale ) {
+        require_values();
+        return value.project_remain( scale );
+    },
+    [require_values](
+        const script_tripoint_coord & value, const std::string_view scale ) {
+        require_values();
+        return value.project_remain( scale );
+    } ) );
+    coord_api.set_function(
+        "project_combine",
+        sol::overload(
+            [require_values](
+                const script_point_coord & coarse,
+    const script_point_coord & remainder ) {
+        require_values();
+        return coarse.project_combine( remainder );
+    },
+    [require_values](
+        const script_tripoint_coord & coarse,
+        const script_point_coord & remainder ) {
+        require_values();
+        return coarse.project_combine( remainder );
+    } ) );
+}
+
+void install_coordinate_ranges_and_kind_constructors(
+    sol::table &coord_api,
+    const std::function<void()> &require_values )
+{
+    coord_api.set_function(
+        "line",
+        sol::overload(
+            [require_values](
+                sol::this_state lua_state, const script_point_coord & from,
+    const script_point_coord & to, const std::int64_t max_points ) {
+        require_values();
+        return coordinate_vector_table(
+                   lua_state, from.line_to( to, max_points ) );
+    },
+    [require_values](
+        sol::this_state lua_state, const script_tripoint_coord & from,
+        const script_tripoint_coord & to, const std::int64_t max_points ) {
+        require_values();
+        return coordinate_vector_table(
+                   lua_state, from.line_to( to, max_points ) );
+    } ) );
+    coord_api.set_function(
+        "rectangle",
+        [require_values](
+            sol::this_state lua_state, const script_point_coord & from,
+    const script_point_coord & to, const std::int64_t max_points ) {
+        require_values();
+        return coordinate_vector_table(
+                   lua_state,
+                   script_coordinate_rectangle( from, to, max_points ) );
+    } );
+    coord_api.set_function(
+        "box",
+        [require_values](
+            sol::this_state lua_state, const script_tripoint_coord & from,
+    const script_tripoint_coord & to, const std::int64_t max_points ) {
+        require_values();
+        return coordinate_vector_table(
+                   lua_state,
+                   script_coordinate_box( from, to, max_points ) );
+    } );
+    coord_api["max_range_points"] = maximum_coordinate_range_points;
+
+    for( const coordinate_kind_definition &definition : coordinate_kinds ) {
+        const std::string point_name = "point_" + std::string( definition.name );
+        coord_api.set_function(
+            point_name,
+            // Scalar Lua axes must remain wide until checked_axis validates them.
+            // NOLINTNEXTLINE(cata-xy)
+            [require_values, definition](
+        const std::int64_t x, const std::int64_t y ) {
+            require_values();
+            return script_point_coord::from_native(
+                       definition.origin, definition.scale,
+                       point( checked_axis( x ), checked_axis( y ) ) );
+        } );
+
+        const std::string tripoint_name =
+            "tripoint_" + std::string( definition.name );
+        coord_api.set_function(
+            tripoint_name,
+            // Scalar Lua axes must remain wide until checked_axis validates them.
+            // NOLINTNEXTLINE(cata-xy)
+            [require_values, definition](
+        const std::int64_t x, const std::int64_t y, const std::int64_t z ) {
+            require_values();
+            return script_tripoint_coord::from_native(
+                       definition.origin, definition.scale,
+                       tripoint(
+                           checked_axis( x ), checked_axis( y ),
+                           checked_axis( z ) ) );
+        } );
+    }
+}
+
+} // namespace
+
 void install_coordinate_value_api(
     sol::state &lua, sol::table &services, const std::function<void()> &require_values )
 {
@@ -422,147 +580,8 @@ void install_coordinate_value_api(
     sol::meta_function::unary_minus, &script_tripoint_coord::negate );
 
     sol::table coord_api = lua.create_table();
-    coord_api.set_function(
-        "point",
-        // Raw Lua axes must stay wide until the native range checks.
-        // NOLINTNEXTLINE(cata-xy)
-        [require_values](
-            const std::string_view origin, const std::string_view scale,
-    const std::int64_t x, const std::int64_t y ) {
-        require_values();
-        return script_point_coord::from( origin, scale, x, y );
-    } );
-    coord_api.set_function(
-        "tripoint",
-        // Raw Lua axes must stay wide until the native range checks.
-        // NOLINTNEXTLINE(cata-xy)
-        [require_values](
-            const std::string_view origin, const std::string_view scale,
-    const std::int64_t x, const std::int64_t y, const std::int64_t z ) {
-        require_values();
-        return script_tripoint_coord::from( origin, scale, x, y, z );
-    } );
-    coord_api.set_function( "kinds", [require_values]( sol::this_state lua_state ) {
-        require_values();
-        sol::state_view state( lua_state );
-        sol::table result = state.create_table();
-        const std::vector<std::string> kinds =
-            supported_script_coordinate_kinds();
-        for( std::size_t index = 0; index < kinds.size(); ++index ) {
-            result[index + 1] = kinds[index];
-        }
-        return result;
-    } );
-    coord_api.set_function(
-        "project_to",
-        sol::overload(
-            [require_values](
-    const script_point_coord & value, const std::string_view scale ) {
-        require_values();
-        return value.project_to( scale );
-    },
-    [require_values](
-        const script_tripoint_coord & value, const std::string_view scale ) {
-        require_values();
-        return value.project_to( scale );
-    } ) );
-    coord_api.set_function(
-        "project_remain",
-        sol::overload(
-            [require_values](
-    const script_point_coord & value, const std::string_view scale ) {
-        require_values();
-        return value.project_remain( scale );
-    },
-    [require_values](
-        const script_tripoint_coord & value, const std::string_view scale ) {
-        require_values();
-        return value.project_remain( scale );
-    } ) );
-    coord_api.set_function(
-        "project_combine",
-        sol::overload(
-            [require_values](
-                const script_point_coord & coarse,
-    const script_point_coord & remainder ) {
-        require_values();
-        return coarse.project_combine( remainder );
-    },
-    [require_values](
-        const script_tripoint_coord & coarse,
-        const script_point_coord & remainder ) {
-        require_values();
-        return coarse.project_combine( remainder );
-    } ) );
-    coord_api.set_function(
-        "line",
-        sol::overload(
-            [require_values](
-                sol::this_state lua_state, const script_point_coord & from,
-    const script_point_coord & to, const std::int64_t max_points ) {
-        require_values();
-        return coordinate_vector_table(
-                   lua_state, from.line_to( to, max_points ) );
-    },
-    [require_values](
-        sol::this_state lua_state, const script_tripoint_coord & from,
-        const script_tripoint_coord & to, const std::int64_t max_points ) {
-        require_values();
-        return coordinate_vector_table(
-                   lua_state, from.line_to( to, max_points ) );
-    } ) );
-    coord_api.set_function(
-        "rectangle",
-        [require_values](
-            sol::this_state lua_state, const script_point_coord & from,
-    const script_point_coord & to, const std::int64_t max_points ) {
-        require_values();
-        return coordinate_vector_table(
-                   lua_state,
-                   script_coordinate_rectangle( from, to, max_points ) );
-    } );
-    coord_api.set_function(
-        "box",
-        [require_values](
-            sol::this_state lua_state, const script_tripoint_coord & from,
-    const script_tripoint_coord & to, const std::int64_t max_points ) {
-        require_values();
-        return coordinate_vector_table(
-                   lua_state,
-                   script_coordinate_box( from, to, max_points ) );
-    } );
-    coord_api["max_range_points"] = maximum_coordinate_range_points;
-
-    for( const coordinate_kind_definition &definition : coordinate_kinds ) {
-        const std::string point_name = "point_" + std::string( definition.name );
-        coord_api.set_function(
-            point_name,
-            // Scalar Lua axes must remain wide until checked_axis validates them.
-            // NOLINTNEXTLINE(cata-xy)
-            [require_values, definition](
-        const std::int64_t x, const std::int64_t y ) {
-            require_values();
-            return script_point_coord::from_native(
-                       definition.origin, definition.scale,
-                       point( checked_axis( x ), checked_axis( y ) ) );
-        } );
-
-        const std::string tripoint_name =
-            "tripoint_" + std::string( definition.name );
-        coord_api.set_function(
-            tripoint_name,
-            // Scalar Lua axes must remain wide until checked_axis validates them.
-            // NOLINTNEXTLINE(cata-xy)
-            [require_values, definition](
-        const std::int64_t x, const std::int64_t y, const std::int64_t z ) {
-            require_values();
-            return script_tripoint_coord::from_native(
-                       definition.origin, definition.scale,
-                       tripoint(
-                           checked_axis( x ), checked_axis( y ),
-                           checked_axis( z ) ) );
-        } );
-    }
+    install_coordinate_constructors_and_projections( coord_api, require_values );
+    install_coordinate_ranges_and_kind_constructors( coord_api, require_values );
     services["coords"] = std::move( coord_api );
 }
 

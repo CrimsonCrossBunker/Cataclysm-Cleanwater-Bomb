@@ -342,10 +342,53 @@ struct content_transaction::impl {
                          runtime_detail::transaction_validation_context &ctx,
                          std::string &error ) const;
 
+    void apply_damage_metadata();
+    void apply_construction_and_vehicle_parts();
+    void apply_visual_and_combat_metadata();
+    void apply_overmap_metadata();
+    void apply_map_and_vehicle_spawns();
+    void apply_fault_groups_and_explosion_lights();
+    void apply_addictions_and_modifiers();
     void apply_core( std::string &error );
+
+    void apply_start_locations_and_climbing_aids();
+    void apply_weather_types();
+    void apply_events_and_relic_procgens();
+    void apply_attack_vectors();
+    void apply_traps();
+    void apply_constructions();
+    void apply_furniture();
     void apply_effects( std::string &error );
+
+    void apply_terrain_entries();
+    void apply_gate_and_fault_entries();
+    void apply_fault_fix_dream_achievement_entries();
+    void apply_blacklist_and_map_extra_entries();
+    void apply_weather_generator_entries();
+    void apply_shopkeeper_entries();
+    void apply_migration_entries();
     void apply_systems( std::string &error );
+
+    static void apply_scenario_lists(
+        scenario &native,
+        const runtime_detail::scenario_definition_data &source );
+    void apply_scenarios();
+    void apply_vehicle_color_palettes();
+    void apply_monster_groups();
+    void apply_overmap_connections();
+    void apply_speed_descriptions();
+    void apply_harvests();
+    void apply_creature_and_item_phases( std::string &error );
+    void apply_clothing_mods();
+    void apply_terrain_transforms();
+    void apply_post_process_generators();
     void apply_world( std::string &error );
+
+    void rollback_world_and_creatures();
+    void rollback_groups_and_structures();
+    void rollback_filters_migrations_and_events();
+    void rollback_vehicles_and_worldgen();
+    void rollback_catalogs_and_foundations();
 
     void fingerprint_core( std::uint64_t &state ) const;
     void fingerprint_world( std::uint64_t &state ) const;

@@ -67,10 +67,102 @@ namespace cata::lua_platform
 
 using namespace runtime_detail;
 
-using namespace runtime_detail;
-
-void content_transaction::impl::apply_world( std::string &error )
+namespace
 {
+
+template<typename IdType>
+ter_furn_data<IdType> build_ter_furn_data(
+    const terrain_transform_rule_definition_data &rule )
+{
+    ter_furn_data<IdType> result;
+    result.message = rule.message.native();
+    result.message_good = rule.message_good;
+    for( const auto &[result_id, weight] : rule.results ) {
+        result.list.add( IdType( result_id ), static_cast<int>( weight ) );
+    }
+    return result;
+}
+
+sub_generator_type parse_post_process_stage_type( const std::string &kind )
+{
+    if( kind == "bash_damage" ) {
+        return sub_generator_type::bash_damage;
+    }
+    if( kind == "move_items" ) {
+        return sub_generator_type::move_items;
+    }
+    if( kind == "add_fire" ) {
+        return sub_generator_type::add_fire;
+    }
+    if( kind == "pre_burn" ) {
+        return sub_generator_type::pre_burn;
+    }
+    if( kind == "place_blood" ) {
+        return sub_generator_type::place_blood;
+    }
+    if( kind == "aftershock_ruin" ) {
+        return sub_generator_type::aftershock_ruin;
+    }
+    throw std::runtime_error( "unknown post-process stage '" + kind + "'" );
+}
+
+} // namespace
+
+void content_transaction::impl::apply_scenario_lists(
+    scenario &native,
+    const scenario_definition_data &source )
+{
+    if( source.has_locations ) {
+        native._allowed_locs.clear();
+    }
+    for( const std::string &location : source.locations ) {
+        native._allowed_locs.push_back( start_location_id( location ) );
+    }
+    if( source.has_professions ) {
+        native.professions.clear();
+    }
+    for( const std::string &profession : source.professions ) {
+        native.professions.push_back( profession_id( profession ) );
+    }
+    if( source.has_hobbies ) {
+        native.hobby_exclusion.clear();
+        for( const std::string &hobby : source.hobbies ) {
+            native.hobby_exclusion.emplace( hobby );
+        }
+    }
+    if( source.has_allowed_traits ) {
+        native._allowed_traits.clear();
+    }
+    for( const std::string &trait : source.allowed_traits ) {
+        native._allowed_traits.insert( trait_id( trait ) );
+    }
+    if( source.has_forced_traits ) {
+        native._forced_traits.clear();
+    }
+    for( const std::string &trait : source.forced_traits ) {
+        native._forced_traits.insert( trait_id( trait ) );
+    }
+    if( source.has_forbidden_traits ) {
+        native._forbidden_traits.clear();
+    }
+    for( const std::string &trait : source.forbidden_traits ) {
+        native._forbidden_traits.insert( trait_id( trait ) );
+    }
+    if( source.has_flags ) {
+        native.flags.clear();
+    }
+    for( const std::string &flag : source.flags ) {
+        native.flags.insert( flag );
+    }
+}
+
+void content_transaction::impl::apply_scenarios()
+{
+    const auto assign = []( auto & target, const auto & value ) {
+        if( value ) {
+            target = static_cast<std::decay_t<decltype( target )>>( *value );
+        }
+    };
     for( const scenario_registration &entry : scenarios ) {
         const string_id<scenario> id( entry.definition->id );
         scenario_undo.emplace_back(
@@ -117,11 +209,6 @@ void content_transaction::impl::apply_world( std::string &error )
         if( source.start_name ) {
             native._start_name = source.start_name->native();
         }
-        const auto assign = []( auto & target, const auto & value ) {
-            if( value ) {
-                target = static_cast<std::decay_t<decltype( target )>>( *value );
-            }
-        };
         assign( native._point_cost, source.points );
         assign( native.blacklist, source.blacklist );
         assign( native.extra_professions, source.extra_professions );
@@ -133,48 +220,7 @@ void content_transaction::impl::apply_world( std::string &error )
             native._map_extra = source.map_extra->empty() ?
                                 map_extra_id::NULL_ID() : map_extra_id( *source.map_extra );
         }
-        if( source.has_locations ) {
-            native._allowed_locs.clear();
-        }
-        for( const std::string &location : source.locations ) {
-            native._allowed_locs.push_back( start_location_id( location ) );
-        }
-        if( source.has_professions ) {
-            native.professions.clear();
-        }
-        for( const std::string &profession : source.professions ) {
-            native.professions.push_back( profession_id( profession ) );
-        }
-        if( source.has_hobbies ) {
-            native.hobby_exclusion.clear();
-            for( const std::string &hobby : source.hobbies ) {
-                native.hobby_exclusion.emplace( hobby );
-            }
-        }
-        if( source.has_allowed_traits ) {
-            native._allowed_traits.clear();
-        }
-        for( const std::string &trait : source.allowed_traits ) {
-            native._allowed_traits.insert( trait_id( trait ) );
-        }
-        if( source.has_forced_traits ) {
-            native._forced_traits.clear();
-        }
-        for( const std::string &trait : source.forced_traits ) {
-            native._forced_traits.insert( trait_id( trait ) );
-        }
-        if( source.has_forbidden_traits ) {
-            native._forbidden_traits.clear();
-        }
-        for( const std::string &trait : source.forbidden_traits ) {
-            native._forbidden_traits.insert( trait_id( trait ) );
-        }
-        if( source.has_flags ) {
-            native.flags.clear();
-        }
-        for( const std::string &flag : source.flags ) {
-            native.flags.insert( flag );
-        }
+        apply_scenario_lists( native, source );
         if( source.requirement ) {
             native._requirement = source.requirement->empty() ? std::nullopt :
                                   std::optional<achievement_id>( achievement_id( *source.requirement ) );
@@ -195,7 +241,10 @@ void content_transaction::impl::apply_world( std::string &error )
     if( !scenarios.empty() ) {
         detail::scenario_registry().finalize();
     }
+}
 
+void content_transaction::impl::apply_vehicle_color_palettes()
+{
     for( const vehicle_color_palette_registration &entry :
          vehicle_color_palettes ) {
         const vpalette_id id( entry.definition->id );
@@ -220,7 +269,10 @@ void content_transaction::impl::apply_world( std::string &error )
         }
         detail::vehicle_color_palette_registry_set( native );
     }
+}
 
+void content_transaction::impl::apply_monster_groups()
+{
     for( const monster_group_registration &entry : monster_groups ) {
         const monster_group_definition_data &source = *entry.definition;
         const mongroup_id id( source.id );
@@ -264,7 +316,10 @@ void content_transaction::impl::apply_world( std::string &error )
     // The global data finalizer filters groups after all Mods have
     // registered their monster lists. Filtering here could erase a
     // monster before a later Lua Mod's whitelist is installed.
+}
 
+void content_transaction::impl::apply_overmap_connections()
+{
     for( const overmap_connection_registration &entry :
          overmap_connections ) {
         const string_id<overmap_connection> id( entry.definition->id );
@@ -299,7 +354,10 @@ void content_transaction::impl::apply_world( std::string &error )
     if( !overmap_connections.empty() ) {
         detail::overmap_connection_registry().finalize();
     }
+}
 
+void content_transaction::impl::apply_speed_descriptions()
+{
     for( const speed_description_registration &entry : speed_descriptions ) {
         const speed_description_id id( entry.definition->id );
         speed_description_undo.emplace_back(
@@ -323,12 +381,10 @@ void content_transaction::impl::apply_world( std::string &error )
         } );
         detail::speed_description_registry().restore( native );
     }
+}
 
-    if( !item_content.apply_phase(
-            items_content_apply_phase::item_groups, error ) ) {
-        throw std::runtime_error( error );
-    }
-
+void content_transaction::impl::apply_harvests()
+{
     for( const harvest_drop_type_registration &entry : harvest_drop_types ) {
         const harvest_drop_type_id id( entry.definition->id );
         harvest_drop_type_undo.emplace_back(
@@ -396,90 +452,43 @@ void content_transaction::impl::apply_world( std::string &error )
         }
         detail::harvest_list_registry().restore( native );
     }
+}
 
-    if( !creatures.apply_phase(
-            creatures_content_apply_phase::behavior, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !creatures.apply_phase(
-            creatures_content_apply_phase::effect_type, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !creatures.apply_phase(
-            creatures_content_apply_phase::sub_body_part, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !creatures.apply_phase(
-            creatures_content_apply_phase::wound_type, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !creatures.apply_phase(
-            creatures_content_apply_phase::body_part, error ) ) {
-        throw std::runtime_error( error );
-    }
+void content_transaction::impl::apply_creature_and_item_phases( std::string &error )
+{
+    const auto run_creatures = [&]( const creatures_content_apply_phase phase ) {
+        if( !creatures.apply_phase( phase, error ) ) {
+            throw std::runtime_error( error );
+        }
+    };
+    const auto run_items = [&]( const items_content_apply_phase phase ) {
+        if( !item_content.apply_phase( phase, error ) ) {
+            throw std::runtime_error( error );
+        }
+    };
+    run_creatures( creatures_content_apply_phase::behavior );
+    run_creatures( creatures_content_apply_phase::effect_type );
+    run_creatures( creatures_content_apply_phase::sub_body_part );
+    run_creatures( creatures_content_apply_phase::wound_type );
+    run_creatures( creatures_content_apply_phase::body_part );
     if( !attack_vectors.empty() ) {
         detail::refresh_attack_vector_registry();
     }
+    run_creatures( creatures_content_apply_phase::anatomy );
+    run_creatures( creatures_content_apply_phase::body_graph );
+    run_creatures( creatures_content_apply_phase::field_type );
+    run_creatures( creatures_content_apply_phase::monster_attack );
+    run_creatures( creatures_content_apply_phase::weakpoint_set );
+    run_creatures( creatures_content_apply_phase::morale_type );
+    run_creatures( creatures_content_apply_phase::disease_type );
+    run_items( items_content_apply_phase::requirements );
+    run_creatures( creatures_content_apply_phase::wound_fix );
+    run_items( items_content_apply_phase::recipe_groups );
+    run_items( items_content_apply_phase::definitions );
+}
 
-    if( !creatures.apply_phase(
-            creatures_content_apply_phase::anatomy, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !creatures.apply_phase(
-            creatures_content_apply_phase::body_graph, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !creatures.apply_phase(
-            creatures_content_apply_phase::field_type, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !creatures.apply_phase(
-            creatures_content_apply_phase::monster_attack, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !creatures.apply_phase(
-            creatures_content_apply_phase::weakpoint_set, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !creatures.apply_phase(
-            creatures_content_apply_phase::morale_type, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !creatures.apply_phase(
-            creatures_content_apply_phase::disease_type, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !item_content.apply_phase(
-            items_content_apply_phase::requirements, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !creatures.apply_phase(
-            creatures_content_apply_phase::wound_fix, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !item_content.apply_phase(
-            items_content_apply_phase::recipe_groups, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !item_content.apply_phase(
-            items_content_apply_phase::definitions, error ) ) {
-        throw std::runtime_error( error );
-    }
-
+void content_transaction::impl::apply_clothing_mods()
+{
     for( const clothing_mod_registration &entry : clothing_mods ) {
         const clothing_mod_id id( entry.definition->id );
         clothing_mod_undo.emplace_back(
@@ -508,26 +517,10 @@ void content_transaction::impl::apply_world( std::string &error )
     if( !clothing_mods.empty() ) {
         detail::refresh_clothing_mod_registry_cache();
     }
+}
 
-    if( !item_content.apply_phase(
-            items_content_apply_phase::recipes, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !creatures.apply_phase(
-            creatures_content_apply_phase::monster, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !creatures.apply_phase(
-            creatures_content_apply_phase::finalize, error ) ) {
-        throw std::runtime_error( error );
-    }
-
-    if( !world.apply( error ) ) {
-        throw std::runtime_error( error );
-    }
-
+void content_transaction::impl::apply_terrain_transforms()
+{
     for( const terrain_transform_registration &entry : terrain_transforms ) {
         const ter_furn_transform_id id( entry.definition->id );
         terrain_transform_undo.emplace_back(
@@ -538,12 +531,7 @@ void content_transaction::impl::apply_world( std::string &error )
         native.was_loaded = true;
         for( const terrain_transform_rule_definition_data &rule : entry.definition->rules ) {
             if( rule.kind == "terrain" ) {
-                ter_furn_data<ter_str_id> result;
-                result.message = rule.message.native();
-                result.message_good = rule.message_good;
-                for( const auto &[result_id, weight] : rule.results ) {
-                    result.list.add( ter_str_id( result_id ), static_cast<int>( weight ) );
-                }
+                const auto result = build_ter_furn_data<ter_str_id>( rule );
                 for( const std::string &input : rule.inputs ) {
                     native.ter_transform.emplace( ter_str_id( input ), result );
                 }
@@ -551,12 +539,7 @@ void content_transaction::impl::apply_world( std::string &error )
                     native.ter_flag_transform.emplace( flag, result );
                 }
             } else if( rule.kind == "furniture" ) {
-                ter_furn_data<furn_str_id> result;
-                result.message = rule.message.native();
-                result.message_good = rule.message_good;
-                for( const auto &[result_id, weight] : rule.results ) {
-                    result.list.add( furn_str_id( result_id ), static_cast<int>( weight ) );
-                }
+                const auto result = build_ter_furn_data<furn_str_id>( rule );
                 for( const std::string &input : rule.inputs ) {
                     native.furn_transform.emplace( furn_str_id( input ), result );
                 }
@@ -564,22 +547,12 @@ void content_transaction::impl::apply_world( std::string &error )
                     native.furn_flag_transform.emplace( flag, result );
                 }
             } else if( rule.kind == "field" ) {
-                ter_furn_data<field_type_id> result;
-                result.message = rule.message.native();
-                result.message_good = rule.message_good;
-                for( const auto &[result_id, weight] : rule.results ) {
-                    result.list.add( field_type_id( result_id ), static_cast<int>( weight ) );
-                }
+                const auto result = build_ter_furn_data<field_type_id>( rule );
                 for( const std::string &input : rule.inputs ) {
                     native.field_transform.emplace( field_type_id( input ), result );
                 }
             } else {
-                ter_furn_data<trap_str_id> result;
-                result.message = rule.message.native();
-                result.message_good = rule.message_good;
-                for( const auto &[result_id, weight] : rule.results ) {
-                    result.list.add( trap_str_id( result_id ), static_cast<int>( weight ) );
-                }
+                const auto result = build_ter_furn_data<trap_str_id>( rule );
                 for( const std::string &input : rule.inputs ) {
                     native.trap_transform.emplace( trap_str_id( input ), result );
                 }
@@ -593,7 +566,10 @@ void content_transaction::impl::apply_world( std::string &error )
     if( !terrain_transforms.empty() ) {
         detail::ter_furn_transform_registry().finalize();
     }
+}
 
+void content_transaction::impl::apply_post_process_generators()
+{
     for( const post_process_generator_registration &entry :
          post_process_generators ) {
         const pp_generator_id id( entry.definition->id );
@@ -602,30 +578,9 @@ void content_transaction::impl::apply_world( std::string &error )
         pp_generator native;
         native.id = id;
         native.was_loaded = true;
-        const auto stage_type = []( const std::string & kind ) {
-            if( kind == "bash_damage" ) {
-                return sub_generator_type::bash_damage;
-            }
-            if( kind == "move_items" ) {
-                return sub_generator_type::move_items;
-            }
-            if( kind == "add_fire" ) {
-                return sub_generator_type::add_fire;
-            }
-            if( kind == "pre_burn" ) {
-                return sub_generator_type::pre_burn;
-            }
-            if( kind == "place_blood" ) {
-                return sub_generator_type::place_blood;
-            }
-            if( kind == "aftershock_ruin" ) {
-                return sub_generator_type::aftershock_ruin;
-            }
-            throw std::runtime_error( "unknown post-process stage '" + kind + "'" );
-        };
         for( const post_process_stage_definition_data &source : entry.definition->stages ) {
             pp_sub_generator stage;
-            stage.type = stage_type( source.kind );
+            stage.type = parse_post_process_stage_type( source.kind );
             stage.attempts = static_cast<int>( source.attempts );
             stage.chance = static_cast<int>( source.chance );
             stage.min_intensity = static_cast<int>( source.min_intensity );
@@ -642,6 +597,43 @@ void content_transaction::impl::apply_world( std::string &error )
     if( !post_process_generators.empty() ) {
         detail::post_process_generator_registry().finalize();
     }
+}
+
+void content_transaction::impl::apply_world( std::string &error )
+{
+    apply_scenarios();
+    apply_vehicle_color_palettes();
+    apply_monster_groups();
+    apply_overmap_connections();
+    apply_speed_descriptions();
+
+    if( !item_content.apply_phase(
+            items_content_apply_phase::item_groups, error ) ) {
+        throw std::runtime_error( error );
+    }
+
+    apply_harvests();
+    apply_creature_and_item_phases( error );
+    apply_clothing_mods();
+
+    if( !item_content.apply_phase(
+            items_content_apply_phase::recipes, error ) ) {
+        throw std::runtime_error( error );
+    }
+    if( !creatures.apply_phase(
+            creatures_content_apply_phase::monster, error ) ) {
+        throw std::runtime_error( error );
+    }
+    if( !creatures.apply_phase(
+            creatures_content_apply_phase::finalize, error ) ) {
+        throw std::runtime_error( error );
+    }
+    if( !world.apply( error ) ) {
+        throw std::runtime_error( error );
+    }
+
+    apply_terrain_transforms();
+    apply_post_process_generators();
 
     if( !worldgen.apply( error ) ) {
         throw std::runtime_error( error );

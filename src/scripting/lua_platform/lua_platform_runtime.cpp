@@ -453,84 +453,11 @@ struct attack_vector_definition_handle {
 
 } // namespace
 
-void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
-        const std::shared_ptr<runtime> &owner_runtime )
+namespace
 {
-    using ttdh = terrain_transform_definition_handle;
-    ccb.new_usertype<terrain_transform_definition_handle>( "TerrainTransformDefinition",
-            sol::no_constructor, "id", sol::property( &ttdh::id ), "terrain", &ttdh::terrain,
-            "furniture", &ttdh::furniture, "field", &ttdh::field, "trap", &ttdh::trap );
-    ccb.new_usertype<post_process_generator_definition_handle>( "PostProcessGeneratorDefinition",
-            sol::no_constructor,
-            "id", sol::property( &post_process_generator_definition_handle::id ),
-            "stage", &post_process_generator_definition_handle::stage );
-    using sdh = scenario_definition_handle;
-    ccb.new_usertype<scenario_definition_handle>( "ScenarioDefinition", sol::no_constructor,
-            "id", sol::property( &sdh::id ), "location", &sdh::location,
-            "profession", &sdh::profession, "allowed_trait", &sdh::allowed_trait,
-            "forced_trait", &sdh::forced_trait, "forbidden_trait", &sdh::forbidden_trait,
-            "flag", &sdh::flag, "requirement", &sdh::requirement, "on_start", &sdh::on_start );
-    ccb.new_usertype<vehicle_color_palette_definition_handle>( "VehicleColorPaletteDefinition",
-            sol::no_constructor,
-            "id", sol::property( &vehicle_color_palette_definition_handle::id ),
-            "group", &vehicle_color_palette_definition_handle::group );
-    using mgdh = monster_group_definition_handle;
-    ccb.new_usertype<monster_group_definition_handle>( "MonsterGroupDefinition",
-            sol::no_constructor, "id", sol::property( &mgdh::id ),
-            "monster", &mgdh::monster, "group", &mgdh::group );
-    ccb.new_usertype<overmap_connection_definition_handle>( "OvermapConnectionDefinition",
-            sol::no_constructor,
-            "id", sol::property( &overmap_connection_definition_handle::id ),
-            "subtype", &overmap_connection_definition_handle::subtype );
-    ccb.new_usertype<speed_description_definition_handle>( "SpeedDescriptionDefinition",
-            sol::no_constructor, "id", sol::property( &speed_description_definition_handle::id ),
-            "value", &speed_description_definition_handle::value );
-    ccb.new_usertype<harvest_drop_type_definition_handle>( "HarvestDropTypeDefinition",
-            sol::no_constructor, "id", sol::property( &harvest_drop_type_definition_handle::id ),
-            "skill", &harvest_drop_type_definition_handle::skill );
-    using hdh = harvest_definition_handle;
-    ccb.new_usertype<harvest_definition_handle>( "HarvestDefinition", sol::no_constructor,
-            "id", sol::property( &hdh::id ), "drop", &hdh::drop,
-            "item_flag", &hdh::item_flag, "item_fault", &hdh::item_fault );
-    ccb.new_usertype<construction_category_definition_handle>( "ConstructionCategoryDefinition",
-            sol::no_constructor,
-            "id", sol::property( &construction_category_definition_handle::id ) );
-    ccb.new_usertype<construction_group_definition_handle>( "ConstructionGroupDefinition",
-            sol::no_constructor,
-            "id", sol::property( &construction_group_definition_handle::id ) );
-    ccb.new_usertype<vehicle_part_location_definition_handle>( "VehiclePartLocationDefinition",
-            sol::no_constructor,
-            "id", sol::property( &vehicle_part_location_definition_handle::id ) );
-    ccb.new_usertype<mood_face_definition_handle>( "MoodFaceDefinition", sol::no_constructor,
-            "id", sol::property( &mood_face_definition_handle::id ),
-            "value", &mood_face_definition_handle::value );
-    ccb.new_usertype<damage_info_order_definition_handle>( "DamageInfoOrderDefinition",
-            sol::no_constructor, "id", sol::property( &damage_info_order_definition_handle::id ),
-            "section", &damage_info_order_definition_handle::section );
-    ccb.new_usertype<vehicle_part_category_definition_handle>( "VehiclePartCategoryDefinition",
-            sol::no_constructor,
-            "id", sol::property( &vehicle_part_category_definition_handle::id ) );
-    ccb.new_usertype<named_color_definition_handle>( "NamedColorDefinition", sol::no_constructor,
-            "name", sol::property( &named_color_definition_handle::name ) );
-    ccb.new_usertype<rotatable_symbol_definition_handle>( "RotatableSymbolDefinition",
-            sol::no_constructor, "key", sol::property( &rotatable_symbol_definition_handle::key ) );
-    ccb.new_usertype<ascii_art_definition_handle>( "AsciiArtDefinition", sol::no_constructor,
-            "id", sol::property( &ascii_art_definition_handle::id ),
-            "line", &ascii_art_definition_handle::line );
-    ccb.new_usertype<limb_score_definition_handle>( "LimbScoreDefinition", sol::no_constructor,
-            "id", sol::property( &limb_score_definition_handle::id ) );
-    ccb.new_usertype<hit_range_definition_handle>( "HitRangeDefinition", sol::no_constructor,
-            "id", sol::property( &hit_range_definition_handle::id ) );
-    ccb.new_usertype<bash_damage_profile_definition_handle>( "BashDamageProfileDefinition",
-            sol::no_constructor,
-            "id", sol::property( &bash_damage_profile_definition_handle::id ),
-            "factor", &bash_damage_profile_definition_handle::factor );
-    ccb.new_usertype<clothing_mod_definition_handle>( "ClothingModDefinition", sol::no_constructor,
-            "id", sol::property( &clothing_mod_definition_handle::id ),
-            "modifier", &clothing_mod_definition_handle::modifier );
-    ccb.new_usertype<overmap_land_use_code_definition_handle>( "OvermapLandUseCodeDefinition",
-            sol::no_constructor,
-            "id", sol::property( &overmap_land_use_code_definition_handle::id ) );
+
+void install_core_content_usertypes_mechanics( sol::table &ccb )
+{
     using ovdh = overmap_vision_definition_handle;
     ccb.new_usertype<overmap_vision_definition_handle>( "OvermapVisionDefinition",
             sol::no_constructor, "id", sol::property( &ovdh::id ),
@@ -659,9 +586,11 @@ void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
             "id", sol::property( &tgdh::id ), "trait", &tgdh::trait, "group", &tgdh::group );
     ccb.new_usertype<monster_adjustment_definition_handle>(
         "MonsterAdjustmentDefinition", sol::no_constructor );
+}
 
-    auto *const tr = pimpl_.get();
-    sol::table content = lua.create_table();
+template<typename Impl>
+void install_core_content_bindings( Impl *const tr, sol::table &content )
+{
     const auto ensure_building = [tr]() {
         if( tr->token->lifecycle != handle_lifecycle::building ) {
             throw std::runtime_error( "content transaction is no longer building" );
@@ -778,7 +707,84 @@ void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
     bind_op( "replace", definition_operation::replace );
     bind_op( "edit", definition_operation::edit );
     bind_op( "upsert", definition_operation::upsert );
+}
 
+} // namespace
+
+void content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
+        const std::shared_ptr<runtime> &owner_runtime )
+{
+    using ttdh = terrain_transform_definition_handle;
+    ccb.new_usertype<terrain_transform_definition_handle>( "TerrainTransformDefinition",
+            sol::no_constructor, "id", sol::property( &ttdh::id ), "terrain", &ttdh::terrain,
+            "furniture", &ttdh::furniture, "field", &ttdh::field, "trap", &ttdh::trap );
+    ccb.new_usertype<post_process_generator_definition_handle>( "PostProcessGeneratorDefinition",
+            sol::no_constructor, "id", sol::property( &post_process_generator_definition_handle::id ),
+            "stage", &post_process_generator_definition_handle::stage );
+    using sdh = scenario_definition_handle;
+    ccb.new_usertype<scenario_definition_handle>( "ScenarioDefinition", sol::no_constructor,
+            "id", sol::property( &sdh::id ), "location", &sdh::location,
+            "profession", &sdh::profession, "allowed_trait", &sdh::allowed_trait,
+            "forced_trait", &sdh::forced_trait, "forbidden_trait", &sdh::forbidden_trait,
+            "flag", &sdh::flag, "requirement", &sdh::requirement, "on_start", &sdh::on_start );
+    ccb.new_usertype<vehicle_color_palette_definition_handle>( "VehicleColorPaletteDefinition",
+            sol::no_constructor, "id", sol::property( &vehicle_color_palette_definition_handle::id ),
+            "group", &vehicle_color_palette_definition_handle::group );
+    using mgdh = monster_group_definition_handle;
+    ccb.new_usertype<monster_group_definition_handle>( "MonsterGroupDefinition",
+            sol::no_constructor, "id", sol::property( &mgdh::id ),
+            "monster", &mgdh::monster, "group", &mgdh::group );
+    ccb.new_usertype<overmap_connection_definition_handle>( "OvermapConnectionDefinition",
+            sol::no_constructor, "id", sol::property( &overmap_connection_definition_handle::id ),
+            "subtype", &overmap_connection_definition_handle::subtype );
+    ccb.new_usertype<speed_description_definition_handle>( "SpeedDescriptionDefinition",
+            sol::no_constructor, "id", sol::property( &speed_description_definition_handle::id ),
+            "value", &speed_description_definition_handle::value );
+    ccb.new_usertype<harvest_drop_type_definition_handle>( "HarvestDropTypeDefinition",
+            sol::no_constructor, "id", sol::property( &harvest_drop_type_definition_handle::id ),
+            "skill", &harvest_drop_type_definition_handle::skill );
+    using hdh = harvest_definition_handle;
+    ccb.new_usertype<harvest_definition_handle>( "HarvestDefinition", sol::no_constructor,
+            "id", sol::property( &hdh::id ), "drop", &hdh::drop,
+            "item_flag", &hdh::item_flag, "item_fault", &hdh::item_fault );
+    ccb.new_usertype<construction_category_definition_handle>( "ConstructionCategoryDefinition",
+            sol::no_constructor, "id", sol::property( &construction_category_definition_handle::id ) );
+    ccb.new_usertype<construction_group_definition_handle>( "ConstructionGroupDefinition",
+            sol::no_constructor, "id", sol::property( &construction_group_definition_handle::id ) );
+    ccb.new_usertype<vehicle_part_location_definition_handle>( "VehiclePartLocationDefinition",
+            sol::no_constructor, "id", sol::property( &vehicle_part_location_definition_handle::id ) );
+    ccb.new_usertype<mood_face_definition_handle>( "MoodFaceDefinition", sol::no_constructor,
+            "id", sol::property( &mood_face_definition_handle::id ),
+            "value", &mood_face_definition_handle::value );
+    ccb.new_usertype<damage_info_order_definition_handle>( "DamageInfoOrderDefinition",
+            sol::no_constructor, "id", sol::property( &damage_info_order_definition_handle::id ),
+            "section", &damage_info_order_definition_handle::section );
+    ccb.new_usertype<vehicle_part_category_definition_handle>( "VehiclePartCategoryDefinition",
+            sol::no_constructor, "id", sol::property( &vehicle_part_category_definition_handle::id ) );
+    ccb.new_usertype<named_color_definition_handle>( "NamedColorDefinition", sol::no_constructor,
+            "name", sol::property( &named_color_definition_handle::name ) );
+    ccb.new_usertype<rotatable_symbol_definition_handle>( "RotatableSymbolDefinition",
+            sol::no_constructor, "key", sol::property( &rotatable_symbol_definition_handle::key ) );
+    ccb.new_usertype<ascii_art_definition_handle>( "AsciiArtDefinition", sol::no_constructor,
+            "id", sol::property( &ascii_art_definition_handle::id ),
+            "line", &ascii_art_definition_handle::line );
+    ccb.new_usertype<limb_score_definition_handle>( "LimbScoreDefinition", sol::no_constructor,
+            "id", sol::property( &limb_score_definition_handle::id ) );
+    ccb.new_usertype<hit_range_definition_handle>( "HitRangeDefinition", sol::no_constructor,
+            "id", sol::property( &hit_range_definition_handle::id ) );
+    ccb.new_usertype<bash_damage_profile_definition_handle>( "BashDamageProfileDefinition",
+            sol::no_constructor, "id", sol::property( &bash_damage_profile_definition_handle::id ),
+            "factor", &bash_damage_profile_definition_handle::factor );
+    ccb.new_usertype<clothing_mod_definition_handle>( "ClothingModDefinition", sol::no_constructor,
+            "id", sol::property( &clothing_mod_definition_handle::id ),
+            "modifier", &clothing_mod_definition_handle::modifier );
+    ccb.new_usertype<overmap_land_use_code_definition_handle>( "OvermapLandUseCodeDefinition",
+            sol::no_constructor, "id", sol::property( &overmap_land_use_code_definition_handle::id ) );
+    install_core_content_usertypes_mechanics( ccb );
+
+    auto *const tr = pimpl_.get();
+    sol::table content = lua.create_table();
+    install_core_content_bindings( tr, content );
     tr->item_content.install_lua_api( lua, ccb, content );
     tr->creatures.install_lua_api( lua, ccb, content );
     tr->character.install_lua_api( lua, ccb, content );

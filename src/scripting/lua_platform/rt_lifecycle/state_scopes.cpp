@@ -103,6 +103,296 @@ void clear_scope( const std::string &scope )
     }
 }
 
+namespace
+{
+
+struct actor_uid_field_spec {
+    const char *uid_key;
+    const char *hint_scope_key;
+    const char *hint_x_key;
+    const char *hint_y_key;
+    const char *hint_z_key;
+    const char *pending_key;
+    const char *non_positive_error;
+    const char *multiple_actors_error;
+    const char *incomplete_hint_error;
+    const char *invalid_scope_error;
+    const char *orphan_metadata_error;
+};
+
+void read_task_actor_uid_block(
+    const JsonObject &task_json, const actor_uid_field_spec &spec,
+    const bool has_prior_actor,
+    std::optional<std::int64_t> &uid_out,
+    std::optional<cata::lua_platform::game_handle_locator> &hint_out,
+    bool &pending_out )
+{
+    if( task_json.has_member( spec.uid_key ) ) {
+        const std::int64_t stored_uid = task_json.get_int64( spec.uid_key );
+        if( stored_uid <= 0 ) {
+            throw std::runtime_error( spec.non_positive_error );
+        }
+        if( has_prior_actor ) {
+            throw std::runtime_error( spec.multiple_actors_error );
+        }
+        uid_out = stored_uid;
+        const bool has_scope = task_json.has_member( spec.hint_scope_key );
+        const bool has_x = task_json.has_member( spec.hint_x_key );
+        const bool has_y = task_json.has_member( spec.hint_y_key );
+        const bool has_z = task_json.has_member( spec.hint_z_key );
+        if( has_scope || has_x || has_y || has_z ) {
+            if( !has_scope || !has_x || !has_y || !has_z ) {
+                throw std::runtime_error( spec.incomplete_hint_error );
+            }
+            cata::lua_platform::game_handle_locator hint;
+            hint.scope = task_json.get_string( spec.hint_scope_key );
+            if( hint.scope.size() > 64 ||
+                hint.scope.find( '\0' ) != std::string::npos ) {
+                throw std::runtime_error( spec.invalid_scope_error );
+            }
+            hint.stable_id = stored_uid;
+            hint.x = task_json.get_int( spec.hint_x_key );
+            hint.y = task_json.get_int( spec.hint_y_key );
+            hint.z = task_json.get_int( spec.hint_z_key );
+            hint_out = std::move( hint );
+        }
+        pending_out = task_json.has_member( spec.pending_key ) &&
+                      task_json.get_bool( spec.pending_key );
+    } else if( task_json.has_member( spec.pending_key ) ||
+               task_json.has_member( spec.hint_scope_key ) ||
+               task_json.has_member( spec.hint_x_key ) ||
+               task_json.has_member( spec.hint_y_key ) ||
+               task_json.has_member( spec.hint_z_key ) ) {
+        throw std::runtime_error( spec.orphan_metadata_error );
+    }
+}
+
+void load_task_actors( const JsonObject &task_json, persistent_task &task )
+{
+    if( task_json.has_member( "state_character_id" ) ) {
+        const std::int64_t id = task_json.get_int64( "state_character_id" );
+        if( id <= 0 || id > std::numeric_limits<int>::max() ) {
+            throw std::runtime_error( "Platform task state character id is invalid" );
+        }
+        task.state_character_id = character_id( static_cast<int>( id ) );
+    }
+    if( task_json.has_member( "actor_character_id" ) ) {
+        const std::int64_t stored_actor_id = task_json.get_int64( "actor_character_id" );
+        if( stored_actor_id <= 0 ||
+            stored_actor_id > std::numeric_limits<int>::max() ) {
+            throw std::runtime_error(
+                "Platform task actor character id is outside the native range" );
+        }
+        task.actor_character_id = character_id( static_cast<int>( stored_actor_id ) );
+    }
+    static constexpr actor_uid_field_spec item_spec{
+        "actor_item_uid", "actor_item_hint_scope", "actor_item_hint_x",
+        "actor_item_hint_y", "actor_item_hint_z", "actor_item_pending",
+        "Platform task actor item uid must be positive",
+        "Platform task cannot have Character and Item actors together",
+        "Platform task actor item hint is incomplete",
+        "Platform task actor item hint scope is invalid",
+        "Platform task item metadata requires actor_item_uid"
+    };
+    read_task_actor_uid_block(
+        task_json, item_spec, static_cast<bool>( task.actor_character_id ),
+        task.actor_item_uid, task.actor_item_hint, task.actor_item_pending );
+
+    static constexpr actor_uid_field_spec monster_spec{
+        "actor_monster_uid", "actor_monster_hint_scope", "actor_monster_hint_x",
+        "actor_monster_hint_y", "actor_monster_hint_z", "actor_monster_pending",
+        "Platform task actor Monster uid must be positive",
+        "Platform task cannot have multiple actor identities",
+        "Platform task actor Monster hint is incomplete",
+        "Platform task actor Monster hint scope is invalid",
+        "Platform task Monster metadata requires actor_monster_uid"
+    };
+    read_task_actor_uid_block(
+        task_json, monster_spec,
+        static_cast<bool>( task.actor_character_id ) || static_cast<bool>( task.actor_item_uid ),
+        task.actor_monster_uid, task.actor_monster_hint, task.actor_monster_pending );
+
+    static constexpr actor_uid_field_spec vehicle_spec{
+        "actor_vehicle_uid", "actor_vehicle_hint_scope", "actor_vehicle_hint_x",
+        "actor_vehicle_hint_y", "actor_vehicle_hint_z", "actor_vehicle_pending",
+        "Platform task actor Vehicle uid must be positive",
+        "Platform task cannot have multiple actor identities",
+        "Platform task actor Vehicle hint is incomplete",
+        "Platform task actor Vehicle hint scope is invalid",
+        "Platform task Vehicle metadata requires actor_vehicle_uid"
+    };
+    read_task_actor_uid_block(
+        task_json, vehicle_spec,
+        static_cast<bool>( task.actor_character_id ) || static_cast<bool>( task.actor_item_uid ) ||
+        static_cast<bool>( task.actor_monster_uid ),
+        task.actor_vehicle_uid, task.actor_vehicle_hint, task.actor_vehicle_pending );
+}
+
+void load_task_participants( const JsonObject &task_json, persistent_task &task )
+{
+    if( !task_json.has_member( "participants" ) ) {
+        return;
+    }
+    const JsonArray stored_participants = task_json.get_array( "participants" );
+    if( stored_participants.size() > maximum_task_participants ) {
+        throw std::runtime_error( "Platform task exceeds the participant limit" );
+    }
+    std::set<std::string> roles;
+    for( const JsonObject participant_json : stored_participants ) {
+        persistent_task_participant participant;
+        participant.role = participant_json.get_string( "role" );
+        if( !valid_persistent_task_participant_role( participant.role ) ||
+            !roles.insert( participant.role ).second ) {
+            throw std::runtime_error( "Platform task participant role is invalid or repeated" );
+        }
+        const std::optional<persistent_task_participant_kind> kind =
+            persistent_task_participant_kind_from_string( participant_json.get_string( "kind" ) );
+        if( !kind ) {
+            throw std::runtime_error( "Platform task participant kind is invalid" );
+        }
+        participant.kind = *kind;
+        participant.stable_id = participant_json.get_int64( "stable_id" );
+        if( participant.stable_id <= 0 ||
+            ( participant.kind == persistent_task_participant_kind::character &&
+              participant.stable_id > std::numeric_limits<int>::max() ) ) {
+            throw std::runtime_error(
+                "Platform task participant stable id is outside the native range" );
+        }
+        participant.hint.scope = participant_json.get_string( "hint_scope" );
+        if( participant.hint.scope.size() > 64 ||
+            participant.hint.scope.find( '\0' ) != std::string::npos ) {
+            throw std::runtime_error( "Platform task participant hint scope is invalid" );
+        }
+        participant.hint.stable_id = participant.stable_id;
+        participant.hint.x = participant_json.get_int( "hint_x" );
+        participant.hint.y = participant_json.get_int( "hint_y" );
+        participant.hint.z = participant_json.get_int( "hint_z" );
+        participant.pending =
+            participant_json.has_member( "pending" ) &&
+            participant_json.get_bool( "pending" );
+        task.participants.push_back( std::move( participant ) );
+        participant_json.allow_omitted_members();
+    }
+    std::sort( task.participants.begin(), task.participants.end(),
+               []( const persistent_task_participant & lhs,
+    const persistent_task_participant & rhs ) {
+        // Participant roles are stable protocol keys, not display text.
+        // NOLINTNEXTLINE(cata-use-localized-sorting)
+        return lhs.role < rhs.role;
+    } );
+}
+
+persistent_task load_persistent_task(
+    const JsonObject &task_json, const std::string &scope,
+    const std::string &mod_name, const bool has_last_task_id,
+    persistent_scope_record &record,
+    std::set<std::uint64_t> &stored_task_ids,
+    std::string &context )
+{
+    persistent_task task;
+    const std::int64_t stored_id = task_json.get_int64( "id" );
+    context += ", id=" + std::to_string( stored_id );
+    if( stored_id <= 0 ) {
+        throw std::runtime_error( "Platform task id must be positive" );
+    }
+    task.id = static_cast<std::uint64_t>( stored_id );
+    if( has_last_task_id && task.id > record.last_task_id ) {
+        throw std::runtime_error( "Platform task id exceeds its saved counter" );
+    }
+    record.last_task_id = std::max( record.last_task_id, task.id );
+    if( !stored_task_ids.insert( task.id ).second ) {
+        throw std::runtime_error( "Platform state repeats a persistent task id" );
+    }
+    task.handler_id = task_json.get_string( "handler" );
+    if( task.handler_id.empty() ) {
+        throw std::runtime_error( "Platform task handler id cannot be empty" );
+    }
+    task.due_turn = task_json.get_int64( "due_turn" );
+    task.interval_turns = task_json.has_member( "interval_turns" ) ?
+                          task_json.get_int64( "interval_turns" ) : 0;
+    if( task.interval_turns < 0 ) {
+        throw std::runtime_error( "Platform task interval cannot be negative" );
+    }
+    task.owner = scope;
+    task.owner_mod_id = task_json.has_member( "owner_mod_id" ) ?
+                        task_json.get_string( "owner_mod_id" ) : mod_name;
+    if( task.owner_mod_id != mod_name ) {
+        throw std::runtime_error( "Platform task owner Mod does not match its state record" );
+    }
+    load_task_actors( task_json, task );
+    load_task_participants( task_json, task );
+    task.payload_version = task_json.get_int( "payload_version" );
+    if( task.payload_version <= 0 ) {
+        throw std::runtime_error( "Platform task payload version must be positive" );
+    }
+    task.payload = read_typed_values( task_json.get_object( "payload" ) );
+    if( task.owner == "character" && !task.state_character_id ) {
+        task.state_character_id = task.actor_character_id.value_or( get_avatar().getID() );
+    }
+    task_json.allow_omitted_members();
+    return task;
+}
+
+void load_scope_mod_record(
+    const JsonMember &member, const std::string &scope, std::string &context )
+{
+    const std::string record_context = "scope=" + scope + ", Mod='" + member.name() + "'";
+    context = record_context;
+    const std::shared_ptr<runtime> owner = detail::find_active_runtime( member.name() );
+    const JsonObject stored = member.get_object();
+    persistent_scope_record record;
+    const bool has_last_task_id = stored.has_member( "last_task_id" );
+    if( has_last_task_id ) {
+        const std::int64_t last_task_id = stored.get_int64( "last_task_id" );
+        if( last_task_id < 0 ) {
+            throw std::runtime_error( "Platform last task id must be non-negative" );
+        }
+        record.last_task_id = static_cast<std::uint64_t>( last_task_id );
+    }
+    record.values = read_typed_values( stored.get_object( "values" ) );
+    std::set<std::uint64_t> stored_task_ids;
+    if( stored.has_array( "tasks" ) ) {
+        const JsonArray stored_tasks = stored.get_array( "tasks" );
+        if( stored_tasks.size() > maximum_tasks_per_mod ) {
+            throw std::runtime_error( "Platform state exceeds 1024 persistent tasks per Mod" );
+        }
+        std::size_t task_index = 0;
+        for( const JsonObject task_json : stored_tasks ) {
+            context = record_context + ", task[" + std::to_string( task_index++ ) + "]";
+            record.tasks.push_back( load_persistent_task(
+                                        task_json, scope, member.name(), has_last_task_id,
+                                        record, stored_task_ids, context ) );
+        }
+    }
+    context = record_context;
+    if( owner ) {
+        if( owner->tasks.size() + record.tasks.size() > maximum_tasks_per_mod ) {
+            throw std::runtime_error( "Platform state exceeds 1024 persistent tasks per Mod" );
+        }
+        std::set<std::uint64_t> task_ids;
+        for( const persistent_task &task : owner->tasks ) {
+            task_ids.insert( task.id );
+        }
+        for( const persistent_task &task : record.tasks ) {
+            if( !task_ids.insert( task.id ).second ) {
+                throw std::runtime_error( "Platform state repeats a persistent task id" );
+            }
+        }
+        persistent_state &state = scope == "character" ?
+                                  owner->character_state : owner->world_state;
+        state = std::move( record.values );
+        owner->next_task_id = std::max( owner->next_task_id, record.last_task_id + 1 );
+        for( persistent_task &task : record.tasks ) {
+            owner->tasks.push_back( std::move( task ) );
+        }
+    } else {
+        orphan_records( scope )[member.name()] = std::move( record );
+    }
+    stored.allow_omitted_members();
+}
+
+} // namespace
+
 void load_scope( const cata_path &path, const std::string &scope,
                  std::string &error )
 {
@@ -132,307 +422,7 @@ void load_scope( const cata_path &path, const std::string &scope,
         }
         const JsonObject mods = root.get_object( "mods" );
         for( const JsonMember member : mods ) {
-            const std::string record_context = "scope=" + scope + ", Mod='" + member.name() + "'";
-            context = record_context;
-            const std::shared_ptr<runtime> owner = detail::find_active_runtime( member.name() );
-            const JsonObject stored = member.get_object();
-            persistent_scope_record record;
-            const bool has_last_task_id = stored.has_member( "last_task_id" );
-            if( has_last_task_id ) {
-                const std::int64_t last_task_id = stored.get_int64( "last_task_id" );
-                if( last_task_id < 0 ) {
-                    throw std::runtime_error( "Platform last task id must be non-negative" );
-                }
-                record.last_task_id = static_cast<std::uint64_t>( last_task_id );
-            }
-            record.values = read_typed_values( stored.get_object( "values" ) );
-            std::set<std::uint64_t> stored_task_ids;
-            if( stored.has_array( "tasks" ) ) {
-                const JsonArray stored_tasks = stored.get_array( "tasks" );
-                if( stored_tasks.size() > maximum_tasks_per_mod ) {
-                    throw std::runtime_error( "Platform state exceeds 1024 persistent tasks per Mod" );
-                }
-                std::size_t task_index = 0;
-                for( const JsonObject task_json : stored_tasks ) {
-                    context = record_context + ", task[" + std::to_string( task_index++ ) + "]";
-                    persistent_task task;
-                    const std::int64_t stored_id = task_json.get_int64( "id" );
-                    context += ", id=" + std::to_string( stored_id );
-                    if( stored_id <= 0 ) {
-                        throw std::runtime_error( "Platform task id must be positive" );
-                    }
-                    task.id = static_cast<std::uint64_t>( stored_id );
-                    if( has_last_task_id && task.id > record.last_task_id ) {
-                        throw std::runtime_error( "Platform task id exceeds its saved counter" );
-                    }
-                    record.last_task_id = std::max( record.last_task_id, task.id );
-                    if( !stored_task_ids.insert( task.id ).second ) {
-                        throw std::runtime_error( "Platform state repeats a persistent task id" );
-                    }
-                    task.handler_id = task_json.get_string( "handler" );
-                    if( task.handler_id.empty() ) {
-                        throw std::runtime_error( "Platform task handler id cannot be empty" );
-                    }
-                    task.due_turn = task_json.get_int64( "due_turn" );
-                    task.interval_turns = task_json.has_member( "interval_turns" ) ?
-                                          task_json.get_int64( "interval_turns" ) : 0;
-                    if( task.interval_turns < 0 ) {
-                        throw std::runtime_error(
-                            "Platform task interval cannot be negative" );
-                    }
-                    task.owner = scope;
-                    task.owner_mod_id = task_json.has_member( "owner_mod_id" ) ?
-                                        task_json.get_string( "owner_mod_id" ) : member.name();
-                    if( task.owner_mod_id != member.name() ) {
-                        throw std::runtime_error(
-                            "Platform task owner Mod does not match its state record" );
-                    }
-                    if( task_json.has_member( "state_character_id" ) ) {
-                        const std::int64_t id = task_json.get_int64( "state_character_id" );
-                        if( id <= 0 || id > std::numeric_limits<int>::max() ) {
-                            throw std::runtime_error( "Platform task state character id is invalid" );
-                        }
-                        task.state_character_id = character_id( static_cast<int>( id ) );
-                    }
-                    if( task_json.has_member( "actor_character_id" ) ) {
-                        const std::int64_t stored_actor_id =
-                            task_json.get_int64( "actor_character_id" );
-                        if( stored_actor_id <= 0 ||
-                            stored_actor_id > std::numeric_limits<int>::max() ) {
-                            throw std::runtime_error(
-                                "Platform task actor character id is outside the native range" );
-                        }
-                        task.actor_character_id = character_id(
-                                                      static_cast<int>( stored_actor_id ) );
-                    }
-                    if( task_json.has_member( "actor_item_uid" ) ) {
-                        const std::int64_t stored_item_uid =
-                            task_json.get_int64( "actor_item_uid" );
-                        if( stored_item_uid <= 0 ) {
-                            throw std::runtime_error(
-                                "Platform task actor item uid must be positive" );
-                        }
-                        if( task.actor_character_id ) {
-                            throw std::runtime_error(
-                                "Platform task cannot have Character and Item actors together" );
-                        }
-                        task.actor_item_uid = stored_item_uid;
-                        const bool has_scope = task_json.has_member( "actor_item_hint_scope" );
-                        const bool has_x = task_json.has_member( "actor_item_hint_x" );
-                        const bool has_y = task_json.has_member( "actor_item_hint_y" );
-                        const bool has_z = task_json.has_member( "actor_item_hint_z" );
-                        if( has_scope || has_x || has_y || has_z ) {
-                            if( !has_scope || !has_x || !has_y || !has_z ) {
-                                throw std::runtime_error(
-                                    "Platform task actor item hint is incomplete" );
-                            }
-                            cata::lua_platform::game_handle_locator hint;
-                            hint.scope = task_json.get_string( "actor_item_hint_scope" );
-                            if( hint.scope.size() > 64 ||
-                                hint.scope.find( '\0' ) != std::string::npos ) {
-                                throw std::runtime_error(
-                                    "Platform task actor item hint scope is invalid" );
-                            }
-                            hint.stable_id = stored_item_uid;
-                            hint.x = task_json.get_int( "actor_item_hint_x" );
-                            hint.y = task_json.get_int( "actor_item_hint_y" );
-                            hint.z = task_json.get_int( "actor_item_hint_z" );
-                            task.actor_item_hint = std::move( hint );
-                        }
-                        task.actor_item_pending =
-                            task_json.has_member( "actor_item_pending" ) &&
-                            task_json.get_bool( "actor_item_pending" );
-                    } else if( task_json.has_member( "actor_item_pending" ) ||
-                               task_json.has_member( "actor_item_hint_scope" ) ||
-                               task_json.has_member( "actor_item_hint_x" ) ||
-                               task_json.has_member( "actor_item_hint_y" ) ||
-                               task_json.has_member( "actor_item_hint_z" ) ) {
-                        throw std::runtime_error(
-                            "Platform task item metadata requires actor_item_uid" );
-                    }
-                    if( task_json.has_member( "actor_monster_uid" ) ) {
-                        const std::int64_t stored_monster_uid =
-                            task_json.get_int64( "actor_monster_uid" );
-                        if( stored_monster_uid <= 0 ) {
-                            throw std::runtime_error(
-                                "Platform task actor Monster uid must be positive" );
-                        }
-                        if( task.actor_character_id || task.actor_item_uid ) {
-                            throw std::runtime_error(
-                                "Platform task cannot have multiple actor identities" );
-                        }
-                        task.actor_monster_uid = stored_monster_uid;
-                        const bool has_scope = task_json.has_member( "actor_monster_hint_scope" );
-                        const bool has_x = task_json.has_member( "actor_monster_hint_x" );
-                        const bool has_y = task_json.has_member( "actor_monster_hint_y" );
-                        const bool has_z = task_json.has_member( "actor_monster_hint_z" );
-                        if( has_scope || has_x || has_y || has_z ) {
-                            if( !has_scope || !has_x || !has_y || !has_z ) {
-                                throw std::runtime_error(
-                                    "Platform task actor Monster hint is incomplete" );
-                            }
-                            cata::lua_platform::game_handle_locator hint;
-                            hint.scope = task_json.get_string( "actor_monster_hint_scope" );
-                            if( hint.scope.size() > 64 ||
-                                hint.scope.find( '\0' ) != std::string::npos ) {
-                                throw std::runtime_error(
-                                    "Platform task actor Monster hint scope is invalid" );
-                            }
-                            hint.stable_id = stored_monster_uid;
-                            hint.x = task_json.get_int( "actor_monster_hint_x" );
-                            hint.y = task_json.get_int( "actor_monster_hint_y" );
-                            hint.z = task_json.get_int( "actor_monster_hint_z" );
-                            task.actor_monster_hint = std::move( hint );
-                        }
-                        task.actor_monster_pending =
-                            task_json.has_member( "actor_monster_pending" ) &&
-                            task_json.get_bool( "actor_monster_pending" );
-                    } else if( task_json.has_member( "actor_monster_pending" ) ||
-                               task_json.has_member( "actor_monster_hint_scope" ) ||
-                               task_json.has_member( "actor_monster_hint_x" ) ||
-                               task_json.has_member( "actor_monster_hint_y" ) ||
-                               task_json.has_member( "actor_monster_hint_z" ) ) {
-                        throw std::runtime_error(
-                            "Platform task Monster metadata requires actor_monster_uid" );
-                    }
-                    if( task_json.has_member( "actor_vehicle_uid" ) ) {
-                        const std::int64_t stored_vehicle_uid =
-                            task_json.get_int64( "actor_vehicle_uid" );
-                        if( stored_vehicle_uid <= 0 ) {
-                            throw std::runtime_error(
-                                "Platform task actor Vehicle uid must be positive" );
-                        }
-                        if( task.actor_character_id || task.actor_item_uid ||
-                            task.actor_monster_uid ) {
-                            throw std::runtime_error(
-                                "Platform task cannot have multiple actor identities" );
-                        }
-                        task.actor_vehicle_uid = stored_vehicle_uid;
-                        const bool has_scope = task_json.has_member( "actor_vehicle_hint_scope" );
-                        const bool has_x = task_json.has_member( "actor_vehicle_hint_x" );
-                        const bool has_y = task_json.has_member( "actor_vehicle_hint_y" );
-                        const bool has_z = task_json.has_member( "actor_vehicle_hint_z" );
-                        if( has_scope || has_x || has_y || has_z ) {
-                            if( !has_scope || !has_x || !has_y || !has_z ) {
-                                throw std::runtime_error(
-                                    "Platform task actor Vehicle hint is incomplete" );
-                            }
-                            cata::lua_platform::game_handle_locator hint;
-                            hint.scope = task_json.get_string( "actor_vehicle_hint_scope" );
-                            if( hint.scope.size() > 64 ||
-                                hint.scope.find( '\0' ) != std::string::npos ) {
-                                throw std::runtime_error(
-                                    "Platform task actor Vehicle hint scope is invalid" );
-                            }
-                            hint.stable_id = stored_vehicle_uid;
-                            hint.x = task_json.get_int( "actor_vehicle_hint_x" );
-                            hint.y = task_json.get_int( "actor_vehicle_hint_y" );
-                            hint.z = task_json.get_int( "actor_vehicle_hint_z" );
-                            task.actor_vehicle_hint = std::move( hint );
-                        }
-                        task.actor_vehicle_pending =
-                            task_json.has_member( "actor_vehicle_pending" ) &&
-                            task_json.get_bool( "actor_vehicle_pending" );
-                    } else if( task_json.has_member( "actor_vehicle_pending" ) ||
-                               task_json.has_member( "actor_vehicle_hint_scope" ) ||
-                               task_json.has_member( "actor_vehicle_hint_x" ) ||
-                               task_json.has_member( "actor_vehicle_hint_y" ) ||
-                               task_json.has_member( "actor_vehicle_hint_z" ) ) {
-                        throw std::runtime_error(
-                            "Platform task Vehicle metadata requires actor_vehicle_uid" );
-                    }
-                    if( task_json.has_member( "participants" ) ) {
-                        const JsonArray stored_participants =
-                            task_json.get_array( "participants" );
-                        if( stored_participants.size() > maximum_task_participants ) {
-                            throw std::runtime_error(
-                                "Platform task exceeds the participant limit" );
-                        }
-                        std::set<std::string> roles;
-                        for( const JsonObject participant_json : stored_participants ) {
-                            persistent_task_participant participant;
-                            participant.role = participant_json.get_string( "role" );
-                            if( !valid_persistent_task_participant_role( participant.role ) ||
-                                !roles.insert( participant.role ).second ) {
-                                throw std::runtime_error(
-                                    "Platform task participant role is invalid or repeated" );
-                            }
-                            const std::optional<persistent_task_participant_kind> kind =
-                                persistent_task_participant_kind_from_string(
-                                    participant_json.get_string( "kind" ) );
-                            if( !kind ) {
-                                throw std::runtime_error(
-                                    "Platform task participant kind is invalid" );
-                            }
-                            participant.kind = *kind;
-                            participant.stable_id = participant_json.get_int64( "stable_id" );
-                            if( participant.stable_id <= 0 ||
-                                ( participant.kind == persistent_task_participant_kind::character &&
-                                  participant.stable_id > std::numeric_limits<int>::max() ) ) {
-                                throw std::runtime_error(
-                                    "Platform task participant stable id is outside the native range" );
-                            }
-                            participant.hint.scope = participant_json.get_string( "hint_scope" );
-                            if( participant.hint.scope.size() > 64 ||
-                                participant.hint.scope.find( '\0' ) != std::string::npos ) {
-                                throw std::runtime_error(
-                                    "Platform task participant hint scope is invalid" );
-                            }
-                            participant.hint.stable_id = participant.stable_id;
-                            participant.hint.x = participant_json.get_int( "hint_x" );
-                            participant.hint.y = participant_json.get_int( "hint_y" );
-                            participant.hint.z = participant_json.get_int( "hint_z" );
-                            participant.pending =
-                                participant_json.has_member( "pending" ) &&
-                                participant_json.get_bool( "pending" );
-                            task.participants.push_back( std::move( participant ) );
-                            participant_json.allow_omitted_members();
-                        }
-                        std::sort( task.participants.begin(), task.participants.end(),
-                                   []( const persistent_task_participant & lhs,
-                        const persistent_task_participant & rhs ) {
-                            // Participant roles are stable protocol keys, not display text.
-                            // NOLINTNEXTLINE(cata-use-localized-sorting)
-                            return lhs.role < rhs.role;
-                        } );
-                    }
-                    task.payload_version = task_json.get_int( "payload_version" );
-                    if( task.payload_version <= 0 ) {
-                        throw std::runtime_error( "Platform task payload version must be positive" );
-                    }
-                    task.payload = read_typed_values( task_json.get_object( "payload" ) );
-                    if( task.owner == "character" && !task.state_character_id ) {
-                        task.state_character_id = task.actor_character_id.value_or( get_avatar().getID() );
-                    }
-                    record.tasks.push_back( std::move( task ) );
-                    task_json.allow_omitted_members();
-                }
-            }
-            context = record_context;
-            if( owner ) {
-                if( owner->tasks.size() + record.tasks.size() > maximum_tasks_per_mod ) {
-                    throw std::runtime_error( "Platform state exceeds 1024 persistent tasks per Mod" );
-                }
-                std::set<std::uint64_t> task_ids;
-                for( const persistent_task &task : owner->tasks ) {
-                    task_ids.insert( task.id );
-                }
-                for( const persistent_task &task : record.tasks ) {
-                    if( !task_ids.insert( task.id ).second ) {
-                        throw std::runtime_error( "Platform state repeats a persistent task id" );
-                    }
-                }
-                persistent_state &state = scope == "character" ?
-                                          owner->character_state : owner->world_state;
-                state = std::move( record.values );
-                owner->next_task_id = std::max( owner->next_task_id, record.last_task_id + 1 );
-                for( persistent_task &task : record.tasks ) {
-                    owner->tasks.push_back( std::move( task ) );
-                }
-            } else {
-                orphan_records( scope )[member.name()] = std::move( record );
-            }
-            stored.allow_omitted_members();
+            load_scope_mod_record( member, scope, context );
         }
         mods.allow_omitted_members();
         root.allow_omitted_members();

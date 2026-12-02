@@ -44,6 +44,15 @@ inline bool ctx_defines( const std::function<bool( std::string_view )> &predicat
     return predicate && predicate( id );
 }
 
+struct scaled_requirement_component {
+    std::string type;
+    bool is_requirement = false;
+    std::int64_t count = 0;
+};
+
+using scaled_requirement_groups =
+    std::vector<std::vector<scaled_requirement_component>>;
+
 } // namespace cata::lua_platform::items_detail
 
 namespace cata::lua_platform
@@ -164,29 +173,100 @@ struct items_content_transaction::impl {
     void validate_foundations( const runtime &owner_runtime, bool check_engine_state,
                                const items_content_validation_context &context,
                                validation_state &state ) const;
+    static void validate_requirement_groups(
+        const std::string &id,
+        const std::vector<std::vector<component_requirement>> &groups,
+        const char *kind, bool tools, bool check_engine_state,
+        const validation_state &state );
+    static void validate_requirement_body(
+        const std::string &id, const requirement_definition_data &groups,
+        bool check_engine_state, const validation_state &state );
+    void validate_requirements( bool check_engine_state, validation_state &state ) const;
+    void validate_item_groups( bool check_engine_state,
+                               const items_content_validation_context &context,
+                               validation_state &state ) const;
     void validate_groups_and_ammo( const runtime &owner_runtime, bool check_engine_state,
                                    const items_content_validation_context &context,
                                    validation_state &state ) const;
     void validate_items( const runtime &owner_runtime, bool check_engine_state,
                          const items_content_validation_context &context,
                          validation_state &state ) const;
+    static void validate_recipe_requirements(
+        const std::string &recipe_id_str,
+        const recipe_requirement_sets &req_sets,
+        bool check_engine_state, const validation_state &state );
+    static void validate_recipe_component_groups(
+        const std::string &recipe_id_str,
+        const std::vector<std::vector<component_requirement>> &groups,
+        const char *kind, bool tools, bool check_engine_state,
+        const validation_state &state );
+    static void validate_nested_recipe_category(
+        const recipe_definition_data &definition,
+        bool check_engine_state, const validation_state &state );
+    static void validate_recipe_basics_and_materials(
+        const recipe_definition_data &definition,
+        bool check_engine_state, const validation_state &state );
+    static void validate_recipe_steps_blueprint_and_handlers(
+        const recipe_definition_data &definition,
+        const runtime &owner_runtime, bool check_engine_state,
+        const validation_state &state );
+    void resolve_and_scale_requirement(
+        const std::string &id, std::int64_t count,
+        scaled_requirement_groups &scaled_component_groups,
+        scaled_requirement_groups &scaled_tool_groups ) const;
     void validate_recipes( const runtime &owner_runtime, bool check_engine_state,
                            const items_content_validation_context &context,
                            validation_state &state ) const;
 
+    void apply_foundations_migrations_and_flags();
+    void apply_foundations_skills();
+    void apply_foundations_vitamins_and_damage();
     void apply_foundations();
+    static void apply_material_scalar_fields( const material_definition_data &source,
+            material_type &native );
+    static void apply_material_combat_and_burn_fields( const material_definition_data &source,
+            material_type &native );
     void apply_materials();
+    void apply_proficiency_and_weapon_catalogs();
+    void apply_category_and_ammo_catalogs();
     void apply_catalogs();
     void apply_ammunition_effects();
     void apply_metadata();
     void apply_item_groups();
     void apply_requirements();
     void apply_recipe_groups();
+    static void apply_item_basic_properties( const item_definition_data &definition,
+            itype &native );
+    static void apply_item_display_and_measurements( const item_definition_data &definition,
+            itype &native );
+    static void apply_item_materials_qualities_and_flags( const item_definition_data &definition,
+            itype &native );
+    static void apply_item_tool_pockets_and_armor( const item_definition_data &definition,
+            itype &native );
+    static void apply_item_enchantments_and_slots( const item_definition_data &definition,
+            itype &native );
     void apply_definitions();
     void apply_item_core_fields( const item_registration &entry, const itype_id &id,
                                  itype &native ) const;
     void apply_item_actions( const item_definition_data &definition, itype &native ) const;
+    void stage_recipe_requirements( bool targets_uncraft, const requirement_id &req_id,
+                                    requirement_data inline_requirements );
+    void populate_recipe_core_fields( const recipe_id &id, const recipe_registration &entry,
+                                      recipe &native ) const;
+    void populate_recipe_steps_and_blueprint( bool targets_uncraft, const recipe_id &id,
+            const recipe_registration &entry, recipe &native );
     void apply_recipes();
+
+    bool validate_finalized_catalogs( std::string &error ) const;
+    bool validate_finalized_items( std::string &error ) const;
+    bool validate_finalized_recipes( std::string &error ) const;
+    static void restore_requirements_undo(
+        std::vector<std::pair<requirement_id, std::optional<requirement_data>>> &undo );
+    void rollback_foundations_phase();
+    void rollback_recipes_phase();
+    void rollback_definitions_phase();
+    void rollback_item_groups_phase();
+    void rollback_catalogs_phase();
 
     void append_fingerprint_catalogs( items_content_fingerprint_phase phase,
                                       std::uint64_t &state ) const;

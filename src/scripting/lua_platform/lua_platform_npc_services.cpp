@@ -79,15 +79,16 @@ scoped_npc_service_dialogue::~scoped_npc_service_dialogue()
 }
 
 
-void install_npc_domain_services(
+namespace
+{
+
+void install_npc_medical_and_grooming_services(
     sol::table &npcs,
+    sol::state_view lua,
     const std::function<game_handle_runtime()> &current_runtime_generation,
     const std::function<std::size_t()> &current_world_generation,
-    const std::function<void()> &require_read,
     const std::function<void()> &require_write )
 {
-    sol::state_view lua( npcs.lua_state() );
-
     sol::table medical = lua.create_table();
     medical.set_function(
         "provide_aid",
@@ -154,7 +155,16 @@ void install_npc_domain_services(
                    current_world_generation() );
     } );
     npcs["grooming"] = std::move( grooming );
+}
 
+void install_npc_training_services(
+    sol::table &npcs,
+    sol::state_view lua,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
     sol::table training = lua.create_table();
     training.set_function(
         "offerings",
@@ -195,8 +205,14 @@ void install_npc_domain_services(
                    current_world_generation() );
     } );
     npcs["training"] = std::move( training );
+}
 
-    sol::table missions = lua.create_table();
+void install_npc_mission_read_services(
+    sol::table &missions,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read )
+{
     missions.set_function(
         "state",
         [current_runtime_generation, current_world_generation, require_read](
@@ -260,6 +276,14 @@ void install_npc_domain_services(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+}
+
+void install_npc_mission_write_services(
+    sol::table &missions,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_write )
+{
     missions.set_function(
         "select",
         [current_runtime_generation, current_world_generation, require_write](
@@ -362,8 +386,16 @@ void install_npc_domain_services(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
-    npcs["missions"] = std::move( missions );
+}
 
+void install_npc_dialogue_and_order_services(
+    sol::table &npcs,
+    sol::state_view lua,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
     sol::table dialogue = lua.create_table();
     dialogue.set_function(
         "finish",
@@ -451,6 +483,32 @@ void install_npc_domain_services(
                    current_world_generation() );
     } );
     npcs["orders"] = std::move( orders );
+}
+
+} // namespace
+
+void install_npc_domain_services(
+    sol::table &npcs,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
+    sol::state_view lua( npcs.lua_state() );
+    install_npc_medical_and_grooming_services(
+        npcs, lua, current_runtime_generation, current_world_generation, require_write );
+    install_npc_training_services(
+        npcs, lua, current_runtime_generation, current_world_generation,
+        require_read, require_write );
+    sol::table missions = lua.create_table();
+    install_npc_mission_read_services(
+        missions, current_runtime_generation, current_world_generation, require_read );
+    install_npc_mission_write_services(
+        missions, current_runtime_generation, current_world_generation, require_write );
+    npcs["missions"] = std::move( missions );
+    install_npc_dialogue_and_order_services(
+        npcs, lua, current_runtime_generation, current_world_generation,
+        require_read, require_write );
 }
 
 } // namespace cata::lua_platform

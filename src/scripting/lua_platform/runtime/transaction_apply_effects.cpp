@@ -67,7 +67,7 @@ namespace cata::lua_platform
 
 using namespace runtime_detail;
 
-void content_transaction::impl::apply_effects( std::string &error )
+void content_transaction::impl::apply_start_locations_and_climbing_aids()
 {
     for( const start_location_registration &entry : start_locations ) {
         const start_location_id id( entry.definition->id );
@@ -142,7 +142,10 @@ void content_transaction::impl::apply_effects( std::string &error )
     if( !climbing_aids.empty() ) {
         detail::refresh_climbing_aid_registry();
     }
+}
 
+void content_transaction::impl::apply_weather_types()
+{
     for( const weather_type_registration &entry : weather_types ) {
         const weather_type_id id( entry.definition->id );
         weather_type_undo.emplace_back(
@@ -160,8 +163,7 @@ void content_transaction::impl::apply_effects( std::string &error )
         native.ranged_penalty = static_cast<int>( source.ranged_penalty );
         native.sight_penalty = static_cast<float>( source.sight_penalty );
         native.light_modifier = static_cast<int>( source.light_modifier );
-        native.temperature_modifier = units::from_kelvin_delta(
-                                          source.temperature_delta_kelvin );
+        native.temperature_modifier = units::from_kelvin_delta( source.temperature_delta_kelvin );
         native.light_multiplier = static_cast<float>( source.light_multiplier );
         native.sun_multiplier = static_cast<float>( source.sun_multiplier );
         native.tint_color.r = source.tint_color[0] / 255.0f;
@@ -225,7 +227,10 @@ void content_transaction::impl::apply_effects( std::string &error )
     if( !weather_types.empty() ) {
         detail::weather_type_registry().finalize();
     }
+}
 
+void content_transaction::impl::apply_events_and_relic_procgens()
+{
     for( const event_transformation_registration &entry : event_transformations ) {
         event_transformation_undo.emplace_back(
             entry.definition->id,
@@ -249,8 +254,7 @@ void content_transaction::impl::apply_effects( std::string &error )
     for( const relic_procgen_registration &entry : relic_procgens ) {
         const relic_procgen_id id( entry.definition->id );
         relic_procgen_undo.emplace_back(
-            id, id.is_valid() ? std::optional<relic_procgen_data>( id.obj() ) :
-            std::nullopt );
+            id, id.is_valid() ? std::optional<relic_procgen_data>( id.obj() ) : std::nullopt );
         relic_procgen_data native;
         native.id = id;
         native.src.emplace_back( id, mod_id( owner ) );
@@ -266,11 +270,9 @@ void content_transaction::impl::apply_effects( std::string &error )
             value.ench_has = io::string_to_enum<enchantment::has>( source.has );
             value.was_loaded = true;
             if( source.kind == "passive_enchantment_add" ) {
-                native.passive_add_procgen_values.add(
-                    value, static_cast<int>( source.weight ) );
+                native.passive_add_procgen_values.add( value, static_cast<int>( source.weight ) );
             } else {
-                native.passive_mult_procgen_values.add(
-                    value, static_cast<int>( source.weight ) );
+                native.passive_mult_procgen_values.add( value, static_cast<int>( source.weight ) );
             }
         }
         for( const relic_procgen_active_definition_data &source :
@@ -294,14 +296,12 @@ void content_transaction::impl::apply_effects( std::string &error )
         }
         for( const auto &[kind, weight] : entry.definition->type_weights ) {
             native.type_weights.add(
-                io::string_to_enum<relic_procgen_data::type>( kind ),
-                static_cast<int>( weight ) );
+                io::string_to_enum<relic_procgen_data::type>( kind ), static_cast<int>( weight ) );
         }
         for( const auto &[item_id, weight] : entry.definition->item_weights ) {
             native.item_weights.add( itype_id( item_id ), static_cast<int>( weight ) );
         }
-        for( const relic_procgen_charge_definition_data &source :
-             entry.definition->charges ) {
+        for( const relic_procgen_charge_definition_data &source : entry.definition->charges ) {
             relic_charge_template value;
             value.init_charges = { static_cast<int>( source.initial_minimum ),
                                    static_cast<int>( source.initial_maximum )
@@ -325,11 +325,10 @@ void content_transaction::impl::apply_effects( std::string &error )
     if( !relic_procgens.empty() ) {
         detail::relic_procgen_registry().finalize();
     }
+}
 
-    if( !presentation.apply( error ) ) {
-        throw std::runtime_error( error );
-    }
-
+void content_transaction::impl::apply_attack_vectors()
+{
     for( const attack_vector_registration &entry : attack_vectors ) {
         const attack_vector_id id( entry.definition->id );
         attack_vector_undo.emplace_back(
@@ -363,14 +362,14 @@ void content_transaction::impl::apply_effects( std::string &error )
         native.was_loaded = true;
         detail::attack_vector_registry().restore( native );
     }
+}
 
-    apply_character_phase( character_content_apply_phase::technique, error );
-    apply_character_phase( character_content_apply_phase::martial_art, error );
+void content_transaction::impl::apply_traps()
+{
     for( const trap_registration &entry : traps ) {
         const trap_str_id id( entry.definition->id );
         trap_undo.emplace_back(
-            id, id.is_valid() ? std::optional<trap>( id.obj() ) :
-            std::nullopt );
+            id, id.is_valid() ? std::optional<trap>( id.obj() ) : std::nullopt );
         const trap_definition_data &source = *entry.definition;
         trap native;
         native.id = id;
@@ -405,16 +404,14 @@ void content_transaction::impl::apply_effects( std::string &error )
         native.always_invisible = source.always_invisible;
         native.funnel_radius_mm = static_cast<int>( source.funnel_radius );
         native.comfort = static_cast<int>( source.comfort );
-        native.trigger_weight = units::from_gram(
-                                    static_cast<int>( source.trigger_weight_grams ) );
+        native.trigger_weight = units::from_gram( static_cast<int>( source.trigger_weight_grams ) );
         native.sound_threshold = {
             static_cast<int>( source.sound_threshold_min ),
             static_cast<int>( source.sound_threshold_max )
         };
         for( const auto &[item, quantity, charges] : source.drops ) {
             native.components.push_back( trap::comp{
-                itype_id( item ), static_cast<int>( quantity ),
-                static_cast<int>( charges )
+                itype_id( item ), static_cast<int>( quantity ), static_cast<int>( charges )
             } );
         }
         native.was_loaded = true;
@@ -423,18 +420,18 @@ void content_transaction::impl::apply_effects( std::string &error )
     if( !traps.empty() ) {
         detail::trap_registry().finalize();
     }
+}
 
+void content_transaction::impl::apply_constructions()
+{
     // The global finalizer combines requirements after Mods and vehicle frames are loaded.
     for( const construction_registration &entry : constructions ) {
         const construction_str_id id( entry.definition->id );
         construction_undo.emplace_back(
-            id, id.is_valid() ? std::optional<construction>( id.obj() ) :
-            std::nullopt );
+            id, id.is_valid() ? std::optional<construction>( id.obj() ) : std::nullopt );
         const construction_definition_data &source = *entry.definition;
-        const requirement_id inline_requirement(
-            "inline_construction_" + source.id );
-        const auto previous_requirement =
-            requirement_data::registry().find( inline_requirement );
+        const requirement_id inline_requirement( "inline_construction_" + source.id );
+        const auto previous_requirement = requirement_data::registry().find( inline_requirement );
         construction_requirement_undo.emplace_back(
             inline_requirement,
             previous_requirement == requirement_data::registry().end() ?
@@ -480,19 +477,20 @@ void content_transaction::impl::apply_effects( std::string &error )
         native.was_loaded = true;
         detail::construction_registry().restore( native );
     }
+}
 
+void content_transaction::impl::apply_furniture()
+{
     for( const furniture_registration &entry : furniture ) {
         const furn_str_id id( entry.definition->id );
         furniture_undo.emplace_back(
-            id, id.is_valid() ? std::optional<furn_t>( id.obj() ) :
-            std::nullopt );
+            id, id.is_valid() ? std::optional<furn_t>( id.obj() ) : std::nullopt );
         const furniture_definition_data &source = *entry.definition;
         furn_t native;
         native.id = id;
         native.name_ = source.name.native();
         native.description = source.description.native();
-        native.color_.fill( color_from_string( source.color,
-                                               report_color_error::no ) );
+        native.color_.fill( color_from_string( source.color, report_color_error::no ) );
         native.symbol_.fill( static_cast<int>( source.symbol[0] ) );
         native.looks_like = source.looks_like;
         native.coverage = static_cast<int>( source.coverage );
@@ -503,10 +501,8 @@ void content_transaction::impl::apply_effects( std::string &error )
         native.max_volume = source.max_volume_ml ?
                             units::from_milliliter( static_cast<int>( *source.max_volume_ml ) ) :
                             default_tile_volume;
-        native.mass = units::from_gram(
-                          static_cast<int>( source.mass_grams ) );
-        native.keg_capacity = units::from_milliliter(
-                                  static_cast<int>( source.keg_capacity_ml ) );
+        native.mass = units::from_gram( static_cast<int>( source.mass_grams ) );
+        native.keg_capacity = units::from_milliliter( static_cast<int>( source.keg_capacity_ml ) );
         native.transparent = source.transparent;
         for( const std::string &flag : source.flags ) {
             native.set_flag( flag );
@@ -527,7 +523,8 @@ void content_transaction::impl::apply_effects( std::string &error )
         native.hacksaw = cata::make_value<activity_data_furn>();
         native.prying = cata::make_value<activity_data_furn>();
         if( source.surgery_skill_multiplier ) {
-            native.surgery_skill_multiplier = cata::make_value<float>( *source.surgery_skill_multiplier );
+            native.surgery_skill_multiplier =
+                cata::make_value<float>( *source.surgery_skill_multiplier );
         }
         if( source.bash ) {
             native.bash.emplace();
@@ -546,8 +543,7 @@ void content_transaction::impl::apply_effects( std::string &error )
         if( !source.examine_handler.empty() ) {
             native.examine_actor.emplace_back(
                 make_lua_examine_actor(
-                    "furniture", source.id, owner,
-                    source.examine_handler, source.examine_name ) );
+                    "furniture", source.id, owner, source.examine_handler, source.examine_name ) );
         }
         native.was_loaded = true;
         detail::furniture_registry().restore( native );
@@ -555,7 +551,22 @@ void content_transaction::impl::apply_effects( std::string &error )
     if( !furniture.empty() ) {
         detail::furniture_registry().finalize();
     }
+}
 
+void content_transaction::impl::apply_effects( std::string &error )
+{
+    apply_start_locations_and_climbing_aids();
+    apply_weather_types();
+    apply_events_and_relic_procgens();
+    if( !presentation.apply( error ) ) {
+        throw std::runtime_error( error );
+    }
+    apply_attack_vectors();
+    apply_character_phase( character_content_apply_phase::technique, error );
+    apply_character_phase( character_content_apply_phase::martial_art, error );
+    apply_traps();
+    apply_constructions();
+    apply_furniture();
 }
 
 

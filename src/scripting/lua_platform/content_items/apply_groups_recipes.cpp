@@ -5,6 +5,295 @@
 namespace cata::lua_platform
 {
 
+namespace
+{
+
+std::unique_ptr<Single_item_creator> load_item_group_reference(
+    const item_group_reference &reference,
+    const Item_spawn_data &parent, const std::string &context )
+{
+    auto result = std::make_unique<Single_item_creator>(
+                      reference.id, reference.group ? Single_item_creator::S_ITEM_GROUP :
+                      Single_item_creator::S_ITEM, 100, context );
+    result->inherit_ammo_mag_chances( parent.group_ammo_chance(),
+                                      parent.group_magazine_chance() );
+    return result;
+}
+
+std::unique_ptr<Item_spawn_data> load_item_group_contents(
+    const std::vector<item_group_reference> &contents,
+    const Item_spawn_data &parent )
+{
+    const std::string context = "contents of " + parent.context();
+    if( contents.size() == 1 ) {
+        return load_item_group_reference( contents.front(), parent, context );
+    }
+    auto result = std::make_unique<Item_group>( Item_group::G_COLLECTION, 100,
+                  parent.group_ammo_chance(), parent.group_magazine_chance(), context );
+    for( const item_group_reference &child : contents ) {
+        if( child.group ) {
+            result->add_group_entry( item_group_id( child.id ), 100 );
+        } else {
+            result->add_item_entry( itype_id( child.id ), 100 );
+        }
+    }
+    return result;
+}
+
+void append_item_group_entries(
+    Item_spawn_data &parent, const std::string &source_id,
+    const std::vector<item_group_entry_definition_data> &entries )
+{
+    for( const item_group_entry_definition_data &source_entry : entries ) {
+        if( source_entry.subgroup ) {
+            auto subgroup = std::make_unique<Item_group>(
+                                *source_entry.subgroup, static_cast<int>( source_entry.probability ),
+                                parent.group_ammo_chance(), parent.group_magazine_chance(),
+                                parent.context(), source_entry.event );
+            append_item_group_entries( *subgroup, source_id, source_entry.children );
+            parent.add_entry( std::move( subgroup ) );
+            continue;
+        }
+        const Single_item_creator::Type entry_type = source_entry.group ?
+                Single_item_creator::S_ITEM_GROUP : Single_item_creator::S_ITEM;
+        // The native finalizer applies blacklists and migrations after all Mods
+        // have loaded. Replacing or skipping here would change the spawn pool.
+        auto native_entry = std::make_unique<Single_item_creator>(
+                                source_entry.id, entry_type,
+                                static_cast<int>( source_entry.probability ),
+                                "Lua-first item-group entry " + source_id, source_entry.event );
+        native_entry->active = source_entry.active;
+        if( source_entry.artifact ) {
+            native_entry->artifact = cata::make_value<Item_spawn_data::relic_generator>(
+                                         *source_entry.artifact );
+        }
+        if( !source_entry.components.empty() ) {
+            auto &components = native_entry->components_items.emplace();
+            components.reserve( source_entry.components.size() );
+            for( const std::string &component : source_entry.components ) {
+                components.emplace_back( component );
+            }
+        }
+        if( source_entry.count_specified || source_entry.variant_specified ||
+            !source_entry.variant.empty() ||
+            source_entry.charges_specified || source_entry.container || source_entry.ammo ||
+            source_entry.sealed || source_entry.damage || source_entry.dirt ||
+            source_entry.variables || !source_entry.flags.empty() || !source_entry.contents.empty() ) {
+            native_entry->modifier.emplace();
+            native_entry->modifier->count = {
+                static_cast<int>( source_entry.count_min ),
+                static_cast<int>( source_entry.count_max )
+            };
+            native_entry->modifier->variant = source_entry.variant;
+            native_entry->modifier->charges = {
+                static_cast<int>( source_entry.charges_min ),
+                static_cast<int>( source_entry.charges_max )
+            };
+            if( source_entry.damage ) {
+                native_entry->modifier->damage = {
+                    source_entry.damage->first * itype::damage_scale,
+                    source_entry.damage->second * itype::damage_scale
+                };
+            }
+            if( source_entry.dirt ) {
+                native_entry->modifier->dirt = *source_entry.dirt;
+            }
+            if( !source_entry.contents.empty() ) {
+                native_entry->modifier->contents = load_item_group_contents( source_entry.contents, parent );
+            }
+            if( source_entry.container ) {
+                native_entry->modifier->container = load_item_group_reference(
+                                                        *source_entry.container, parent,
+                                                        "container of " + parent.context() );
+            }
+            if( source_entry.ammo ) {
+                native_entry->modifier->ammo = load_item_group_reference(
+                                                   *source_entry.ammo, parent,
+                                                   "ammo of " + parent.context() );
+            }
+            if( source_entry.sealed ) {
+                native_entry->modifier->sealed = *source_entry.sealed;
+            }
+            for( const std::string &flag : source_entry.flags ) {
+                native_entry->modifier->custom_flags.emplace_back( flag );
+            }
+            if( source_entry.variables ) {
+                native_entry->modifier->item_vars.insert( source_entry.variables->begin(),
+                        source_entry.variables->end() );
+            }
+        }
+        if( source_entry.wrapper ) {
+            native_entry->container_item = itype_id( *source_entry.wrapper );
+            native_entry->container_item_variant = source_entry.wrapper_variant;
+        }
+        parent.add_entry( std::move( native_entry ) );
+    }
+}
+
+template<typename Dest>
+void assign_recipe_requirement_sets( Dest &destination, const recipe_requirement_sets &source )
+{
+    for( const auto &[requirement, multiplier] : source ) {
+        destination.emplace_back( requirement_id( requirement ), static_cast<int>( multiplier ) );
+    }
+}
+
+} // namespace
+
+void items_content_transaction::impl::stage_recipe_requirements(
+    const bool targets_uncraft, const requirement_id &req_id,
+    requirement_data inline_requirements )
+{
+    const auto old_requirements = requirement_data::registry().find( req_id );
+    recipe_requirement_undo.emplace_back(
+        req_id, old_requirements == requirement_data::registry().end() ?
+        std::nullopt : std::make_optional( old_requirements->second ) );
+    inline_requirements.id_ = req_id;
+    requirement_data::register_requirement_layer( {
+        std::move( inline_requirements ), std::nullopt, owner, !targets_uncraft
+    } );
+    requirement_changes = true;
+}
+
+void items_content_transaction::impl::populate_recipe_core_fields(
+    const recipe_id &id, const recipe_registration &entry, recipe &native ) const
+{
+    if( !entry.definition->result.empty() ) {
+        native.result_ = itype_id( entry.definition->result );
+    }
+    native.name_ = entry.definition->name.native();
+    native.description = entry.definition->description.native();
+    native.flags = entry.definition->flags;
+    if( entry.definition->result_charges ) {
+        native.charges = static_cast<int>( *entry.definition->result_charges );
+    }
+    native.result_mult = static_cast<int>( entry.definition->result_multiplier );
+    native.time = entry.definition->time_moves;
+    if( !entry.definition->category.empty() ) {
+        native.category = crafting_category_id( entry.definition->category );
+    }
+    native.subcategory = entry.definition->subcategory;
+    native.autolearn = entry.definition->autolearn;
+    native.never_learn = entry.definition->never_learn;
+    for( const auto &[skill, level] : entry.definition->autolearn_skills ) {
+        native.autolearn_requirements.emplace( skill_id( skill ), level );
+    }
+    native.reversible = entry.definition->reversible;
+    native.uncraft_time = entry.definition->disassembly_moves;
+    native.variant_ = entry.definition->variant;
+    native.contained = entry.definition->contained;
+    native.sealed = entry.definition->sealed;
+    if( !entry.definition->container.empty() ) {
+        native.container = itype_id( entry.definition->container );
+    }
+    native.container_variant = entry.definition->container_variant;
+    native.batch_info = entry.definition->batching;
+    for( const auto &[byproduct, count] : entry.definition->byproducts ) {
+        native.byproducts.emplace( itype_id( byproduct ), count );
+    }
+    if( !entry.definition->byproduct_group.empty() ) {
+        native.byproduct_group = item_group_id( entry.definition->byproduct_group );
+    }
+    for( const std::string &flag : entry.definition->removed_result_flags ) {
+        native.flags_to_delete.emplace( flag );
+    }
+    native.morale_modifier = { entry.definition->morale_bonus, entry.definition->morale_duration };
+    native.practice_data = entry.definition->practice;
+    native.character_resources = entry.definition->character_resources;
+    native.character_requirements_ = entry.definition->required_stats;
+    for( const auto &[skill, level] : entry.definition->disassembly_learning ) {
+        native.learn_by_disassembly[skill_id( skill )] = static_cast<int>( level );
+    }
+    native.exertion = static_cast<float>( entry.definition->activity_level );
+    native.was_loaded = true;
+    native.src.emplace_back( id, mod_id( owner ) );
+    native.lua_platform_mod = owner;
+    native.lua_platform_result_handler = entry.definition->result_handler;
+    native.lua_platform_scripted_output = entry.definition->scripted_output;
+    for( const recipe_proficiency_data &source : entry.definition->proficiencies ) {
+        native.proficiencies.push_back( make_recipe_proficiency( source ) );
+    }
+    for( const auto &[book, properties] : entry.definition->books ) {
+        native.booksets.emplace( itype_id( book ), book_recipe_data{
+            properties.level,
+            properties.name.empty() ? std::nullopt : std::make_optional( properties.name.native() ),
+            properties.hidden
+        } );
+    }
+}
+
+void items_content_transaction::impl::populate_recipe_steps_and_blueprint(
+    const bool targets_uncraft, const recipe_id &id,
+    const recipe_registration &entry, recipe &native )
+{
+    const requirement_id inline_id = recipe_root_requirement_id( id, *entry.definition );
+    stage_recipe_requirements( targets_uncraft, inline_id,
+                               make_recipe_requirements( entry.definition->tools,
+                                       entry.definition->qualities,
+                                       entry.definition->components ) );
+    native.reqs_internal.emplace_back( inline_id, 1 );
+    assign_recipe_requirement_sets( native.reqs_external, entry.definition->external_requirements );
+    for( const recipe_step_definition_data &source : entry.definition->steps ) {
+        const requirement_id step_id( inline_id.str() + "_step_" +
+                                      std::to_string( native.steps_.size() ) );
+        stage_recipe_requirements( targets_uncraft, step_id,
+                                   make_recipe_requirements( source.tools, source.qualities ) );
+        recipe_step &step = native.steps_.emplace_back();
+        step.name = source.name.native();
+        step.time = source.moves;
+        step.exertion = static_cast<float>( source.activity );
+        step.attention = source.attention;
+        step.max_time = source.max_time;
+        step.grace_period = source.grace_period;
+        step.unattend_message = source.unattended_message.native();
+        step.batch_info = source.batching;
+        step.reqs_internal.emplace_back( step_id, 1 );
+        assign_recipe_requirement_sets( step.reqs_external, source.requirements );
+        for( const recipe_proficiency_data &proficiency : source.proficiencies ) {
+            step.proficiencies.push_back( make_recipe_proficiency( proficiency ) );
+        }
+    }
+    if( const auto &blueprint = entry.definition->blueprint ) {
+        native.blueprint = update_mapgen_id( blueprint->update );
+        native.bp_name = blueprint->name.native();
+        for( const std::string &resource : blueprint->resources ) {
+            native.bp_resources.emplace_back( resource );
+        }
+        native.bp_provides = blueprint->provides;
+        native.bp_provides.emplace_back( native.result_.str(), 1 );
+        native.bp_requires = blueprint->requires_tokens;
+        native.bp_excludes.emplace_back( native.result_.str(), 1 );
+        native.bp_excludes.insert( native.bp_excludes.end(), blueprint->excludes.begin(),
+                                   blueprint->excludes.end() );
+        for( const auto &[parameter, labels] : blueprint->parameter_labels ) {
+            auto &translations = native.bp_parameter_names[parameter];
+            for( const auto &[value, label] : labels ) {
+                translations.emplace( value, label.native() );
+            }
+        }
+        native.check_blueprint_needs = blueprint->check_needs;
+        native.bp_autocalc = blueprint->check_needs && !blueprint->needs;
+        if( native.bp_parameter_names.empty() ) {
+            native.bp_build_reqs = cata::make_value<parameterized_build_reqs>();
+            build_reqs &build_requirements =
+                native.bp_build_reqs->reqs_by_parameters.emplace().first->second;
+            if( const auto &needs = blueprint->needs ) {
+                build_requirements.time = needs->time;
+                for( const auto &[skill, level] : needs->skills ) {
+                    build_requirements.skills.emplace( skill_id( skill ), level );
+                }
+                if( !needs->tools.empty() || !needs->qualities.empty() || !needs->components.empty() ) {
+                    const requirement_id needs_id( "inline_blueprint_recipe_" + id.str() );
+                    stage_recipe_requirements( targets_uncraft, needs_id,
+                                               make_recipe_requirements( needs->tools, needs->qualities,
+                                                       needs->components ) );
+                    build_requirements.raw_reqs.emplace( needs_id, 1 );
+                }
+            }
+        }
+    }
+}
+
 void items_content_transaction::impl::apply_ammunition_effects()
 {
     auto *pimpl_ = this;
@@ -140,8 +429,7 @@ void items_content_transaction::impl::apply_metadata()
 
 void items_content_transaction::impl::apply_item_groups()
 {
-    auto *pimpl_ = this;
-    for( const item_group_registration &entry : pimpl_->item_groups ) {
+    for( const item_group_registration &entry : item_groups ) {
         const item_group_id id( entry.definition->id );
         auto previous = item_controller->m_template_groups.find( id );
         const item_group_definition_data &source = *entry.definition;
@@ -159,13 +447,13 @@ void items_content_transaction::impl::apply_item_groups()
                 throw std::runtime_error( "cannot extend missing or mismatched item group '" +
                                           source.id + "'" );
             }
-            pimpl_->item_group_extension_undo.emplace_back( id, native->entry_count() );
+            item_group_extension_undo.emplace_back( id, native->entry_count() );
         } else {
             std::unique_ptr<Item_spawn_data> snapshot;
             if( previous != item_controller->m_template_groups.end() ) {
                 snapshot = std::move( previous->second );
             }
-            pimpl_->item_group_undo.emplace_back( id, std::move( snapshot ) );
+            item_group_undo.emplace_back( id, std::move( snapshot ) );
             replacement = std::make_unique<Item_group>(
                               kind, 100, static_cast<int>( source.with_ammo ),
                               static_cast<int>( source.with_magazine ),
@@ -178,121 +466,7 @@ void items_content_transaction::impl::apply_item_groups()
             replacement->sealed = source.sealed;
             native = replacement.get();
         }
-        const auto load_reference = []( const item_group_reference & reference,
-        const Item_spawn_data & parent, const std::string & context ) {
-            auto result = std::make_unique<Single_item_creator>(
-                              reference.id, reference.group ? Single_item_creator::S_ITEM_GROUP :
-                              Single_item_creator::S_ITEM, 100, context );
-            result->inherit_ammo_mag_chances( parent.group_ammo_chance(),
-                                              parent.group_magazine_chance() );
-            return result;
-        };
-        const auto load_contents = [&load_reference]( const std::vector<item_group_reference> &contents,
-        const Item_spawn_data & parent ) -> std::unique_ptr<Item_spawn_data> {
-            const std::string context = "contents of " + parent.context();
-            if( contents.size() == 1 )
-            {
-                return load_reference( contents.front(), parent, context );
-            }
-            auto result = std::make_unique<Item_group>( Item_group::G_COLLECTION, 100,
-                parent.group_ammo_chance(), parent.group_magazine_chance(), context );
-            for( const item_group_reference &child : contents )
-            {
-                if( child.group ) {
-                    result->add_group_entry( item_group_id( child.id ), 100 );
-                } else {
-                    result->add_item_entry( itype_id( child.id ), 100 );
-                }
-            }
-            return result;
-        };
-        const auto append_entries = [&]( const auto & self, Item_spawn_data & parent,
-        const std::vector<item_group_entry_definition_data> &entries ) -> void {
-for( const item_group_entry_definition_data &source_entry : entries )
-        {
-            if( source_entry.subgroup ) {
-                    auto subgroup = std::make_unique<Item_group>(
-                        *source_entry.subgroup, static_cast<int>( source_entry.probability ),
-                        parent.group_ammo_chance(), parent.group_magazine_chance(),
-                        parent.context(), source_entry.event );
-                    self( self, *subgroup, source_entry.children );
-                    parent.add_entry( std::move( subgroup ) );
-                    continue;
-                }
-                const Single_item_creator::Type entry_type = source_entry.group ?
-                    Single_item_creator::S_ITEM_GROUP : Single_item_creator::S_ITEM;
-                // The native finalizer applies blacklists and migrations after all Mods
-                // have loaded. Replacing or skipping here would change the spawn pool.
-                auto native_entry = std::make_unique<Single_item_creator>(
-                                        source_entry.id, entry_type,
-                                        static_cast<int>( source_entry.probability ),
-                                        "Lua-first item-group entry " + source.id, source_entry.event );
-                native_entry->active = source_entry.active;
-                if( source_entry.artifact ) {
-                    native_entry->artifact = cata::make_value<Item_spawn_data::relic_generator>(
-                                                 *source_entry.artifact );
-                }
-                if( !source_entry.components.empty() ) {
-                    auto &components = native_entry->components_items.emplace();
-                    components.reserve( source_entry.components.size() );
-                    for( const std::string &component : source_entry.components ) {
-                        components.emplace_back( component );
-                    }
-                }
-                if( source_entry.count_specified || source_entry.variant_specified ||
-                    !source_entry.variant.empty() ||
-                    source_entry.charges_specified || source_entry.container || source_entry.ammo ||
-                    source_entry.sealed || source_entry.damage || source_entry.dirt ||
-                    source_entry.variables || !source_entry.flags.empty() || !source_entry.contents.empty() ) {
-                    native_entry->modifier.emplace();
-                    native_entry->modifier->count = {
-                        static_cast<int>( source_entry.count_min ),
-                        static_cast<int>( source_entry.count_max )
-                    };
-                    native_entry->modifier->variant = source_entry.variant;
-                    native_entry->modifier->charges = {
-                        static_cast<int>( source_entry.charges_min ),
-                        static_cast<int>( source_entry.charges_max )
-                    };
-                    if( source_entry.damage ) {
-                        native_entry->modifier->damage = {
-                            source_entry.damage->first *itype::damage_scale,
-                            source_entry.damage->second *itype::damage_scale
-                        };
-                    }
-                    if( source_entry.dirt ) {
-                        native_entry->modifier->dirt = *source_entry.dirt;
-                    }
-                    if( !source_entry.contents.empty() ) {
-                        native_entry->modifier->contents = load_contents( source_entry.contents, parent );
-                    }
-                    if( source_entry.container ) {
-                        native_entry->modifier->container = load_reference( *source_entry.container, parent,
-                            "container of " + parent.context() );
-                    }
-                    if( source_entry.ammo ) {
-                        native_entry->modifier->ammo = load_reference( *source_entry.ammo, parent,
-                            "ammo of " + parent.context() );
-                    }
-                    if( source_entry.sealed ) {
-                        native_entry->modifier->sealed = *source_entry.sealed;
-                    }
-                    for( const std::string &flag : source_entry.flags ) {
-                        native_entry->modifier->custom_flags.emplace_back( flag );
-                    }
-                    if( source_entry.variables ) {
-                        native_entry->modifier->item_vars.insert( source_entry.variables->begin(),
-                                source_entry.variables->end() );
-                    }
-                }
-                if( source_entry.wrapper ) {
-                    native_entry->container_item = itype_id( *source_entry.wrapper );
-                    native_entry->container_item_variant = source_entry.wrapper_variant;
-                }
-                parent.add_entry( std::move( native_entry ) );
-            }
-        };
-        append_entries( append_entries, *native, source.entries );
+        append_item_group_entries( *native, source.id, source.entries );
         if( replacement ) {
             item_controller->m_template_groups[id] = std::move( replacement );
         }
@@ -346,15 +520,14 @@ void items_content_transaction::impl::apply_recipe_groups()
 
 void items_content_transaction::impl::apply_recipes()
 {
-    auto *pimpl_ = this;
     const DynamicDataLoader &loader = DynamicDataLoader::get_instance();
-    const auto owner_order = loader.source_load_order( pimpl_->owner );
-    for( recipe_registration &entry : pimpl_->recipes ) {
+    const auto owner_order = loader.source_load_order( owner );
+    for( recipe_registration &entry : recipes ) {
         const bool targets_uncraft = entry.definition->uncraft;
         const recipe_id id( targets_uncraft ? recipe_id( entry.definition->result ) :
                             recipe_id( entry.definition->id ) );
         auto &native_dict = targets_uncraft ? recipe_dict.uncraft : recipe_dict.recipes;
-        auto &undo_list = targets_uncraft ? pimpl_->uncraft_undo : pimpl_->recipe_undo;
+        auto &undo_list = targets_uncraft ? uncraft_undo : recipe_undo;
         const auto previous = native_dict.find( id );
         // Lua transactions follow JSON loading. A retirement must keep the normal Mod precedence.
         entry.shadowed_by_later_source = entry.definition->obsolete &&
@@ -373,7 +546,7 @@ void items_content_transaction::impl::apply_recipes()
             native.result_ = itype_id( entry.definition->result );
             native.obsolete = true;
             native.was_loaded = true;
-            native.src.emplace_back( id, mod_id( pimpl_->owner ) );
+            native.src.emplace_back( id, mod_id( owner ) );
             native_dict[id] = std::move( native );
             continue;
         }
@@ -395,154 +568,15 @@ void items_content_transaction::impl::apply_recipes()
                 native.nested_category_data.emplace( member.first );
             }
             native.was_loaded = true;
-            native.src.emplace_back( id, mod_id( pimpl_->owner ) );
+            native.src.emplace_back( id, mod_id( owner ) );
             recipe_dict.recipes[id] = std::move( native );
             continue;
         }
-        if( !entry.definition->result.empty() ) {
-            native.result_ = itype_id( entry.definition->result );
-        }
-        native.name_ = entry.definition->name.native();
-        native.description = entry.definition->description.native();
-        native.flags = entry.definition->flags;
-        if( entry.definition->result_charges ) {
-            native.charges = static_cast<int>( *entry.definition->result_charges );
-        }
-        native.result_mult = static_cast<int>( entry.definition->result_multiplier );
-        native.time = entry.definition->time_moves;
-        if( !entry.definition->category.empty() ) {
-            native.category = crafting_category_id( entry.definition->category );
-        }
-        native.subcategory = entry.definition->subcategory;
-        native.autolearn = entry.definition->autolearn;
-        native.never_learn = entry.definition->never_learn;
-        for( const auto &[skill, level] : entry.definition->autolearn_skills ) {
-            native.autolearn_requirements.emplace( skill_id( skill ), level );
-        }
-        native.reversible = entry.definition->reversible;
-        native.uncraft_time = entry.definition->disassembly_moves;
-        native.variant_ = entry.definition->variant;
-        native.contained = entry.definition->contained;
-        native.sealed = entry.definition->sealed;
-        if( !entry.definition->container.empty() ) {
-            native.container = itype_id( entry.definition->container );
-        }
-        native.container_variant = entry.definition->container_variant;
-        native.batch_info = entry.definition->batching;
-        for( const auto &[byproduct, count] : entry.definition->byproducts ) {
-            native.byproducts.emplace( itype_id( byproduct ), count );
-        }
-        if( !entry.definition->byproduct_group.empty() ) {
-            native.byproduct_group = item_group_id( entry.definition->byproduct_group );
-        }
-        for( const std::string &flag : entry.definition->removed_result_flags ) {
-            native.flags_to_delete.emplace( flag );
-        }
-        native.morale_modifier = { entry.definition->morale_bonus, entry.definition->morale_duration };
-        native.practice_data = entry.definition->practice;
-        native.character_resources = entry.definition->character_resources;
-        native.character_requirements_ = entry.definition->required_stats;
-        for( const auto &[skill, level] : entry.definition->disassembly_learning ) {
-            native.learn_by_disassembly[skill_id( skill )] = static_cast<int>( level );
-        }
-        native.exertion = static_cast<float>( entry.definition->activity_level );
-        native.was_loaded = true;
-        native.src.emplace_back( id, mod_id( pimpl_->owner ) );
-        native.lua_platform_mod = pimpl_->owner;
-        native.lua_platform_result_handler = entry.definition->result_handler;
-        native.lua_platform_scripted_output = entry.definition->scripted_output;
-        for( const recipe_proficiency_data &source : entry.definition->proficiencies ) {
-            native.proficiencies.push_back( make_recipe_proficiency( source ) );
-        }
-        for( const auto &[book, properties] : entry.definition->books ) {
-            native.booksets.emplace( itype_id( book ), book_recipe_data{
-                properties.level,
-                properties.name.empty() ? std::nullopt : std::make_optional( properties.name.native() ),
-                properties.hidden
-            } );
-        }
-        const requirement_id inline_id = recipe_root_requirement_id( id, *entry.definition );
-        const auto stage_requirements = [&]( const requirement_id & req_id,
-        requirement_data inline_requirements ) {
-            const auto old_requirements = requirement_data::registry().find( req_id );
-            pimpl_->recipe_requirement_undo.emplace_back(
-                req_id, old_requirements == requirement_data::registry().end() ?
-                std::nullopt : std::make_optional( old_requirements->second ) );
-            inline_requirements.id_ = req_id;
-            requirement_data::register_requirement_layer( {
-                std::move( inline_requirements ), std::nullopt, pimpl_->owner, !targets_uncraft
-            } );
-            pimpl_->requirement_changes = true;
-        };
-        const auto assign_requirement_sets = []( auto & destination,
-        const recipe_requirement_sets & source ) {
-            for( const auto &[requirement, multiplier] : source ) {
-                destination.emplace_back( requirement_id( requirement ), static_cast<int>( multiplier ) );
-            }
-        };
-        stage_requirements( inline_id, make_recipe_requirements(
-                                entry.definition->tools, entry.definition->qualities, entry.definition->components ) );
-        native.reqs_internal.emplace_back( inline_id, 1 );
-        assign_requirement_sets( native.reqs_external, entry.definition->external_requirements );
-        for( const recipe_step_definition_data &source : entry.definition->steps ) {
-            const requirement_id step_id( inline_id.str() + "_step_" +
-                                          std::to_string( native.steps_.size() ) );
-            stage_requirements( step_id, make_recipe_requirements( source.tools, source.qualities ) );
-            recipe_step &step = native.steps_.emplace_back();
-            step.name = source.name.native();
-            step.time = source.moves;
-            step.exertion = static_cast<float>( source.activity );
-            step.attention = source.attention;
-            step.max_time = source.max_time;
-            step.grace_period = source.grace_period;
-            step.unattend_message = source.unattended_message.native();
-            step.batch_info = source.batching;
-            step.reqs_internal.emplace_back( step_id, 1 );
-            assign_requirement_sets( step.reqs_external, source.requirements );
-            for( const recipe_proficiency_data &proficiency : source.proficiencies ) {
-                step.proficiencies.push_back( make_recipe_proficiency( proficiency ) );
-            }
-        }
-        if( const auto &blueprint = entry.definition->blueprint ) {
-            native.blueprint = update_mapgen_id( blueprint->update );
-            native.bp_name = blueprint->name.native();
-            for( const std::string &resource : blueprint->resources ) {
-                native.bp_resources.emplace_back( resource );
-            }
-            native.bp_provides = blueprint->provides;
-            native.bp_provides.emplace_back( native.result_.str(), 1 );
-            native.bp_requires = blueprint->requires_tokens;
-            native.bp_excludes.emplace_back( native.result_.str(), 1 );
-            native.bp_excludes.insert( native.bp_excludes.end(), blueprint->excludes.begin(),
-                                       blueprint->excludes.end() );
-            for( const auto &[parameter, labels] : blueprint->parameter_labels ) {
-                auto &translations = native.bp_parameter_names[parameter];
-                for( const auto &[value, label] : labels ) {
-                    translations.emplace( value, label.native() );
-                }
-            }
-            native.check_blueprint_needs = blueprint->check_needs;
-            native.bp_autocalc = blueprint->check_needs && !blueprint->needs;
-            if( native.bp_parameter_names.empty() ) {
-                native.bp_build_reqs = cata::make_value<parameterized_build_reqs>();
-                build_reqs &requirements = native.bp_build_reqs->reqs_by_parameters.emplace().first->second;
-                if( const auto &needs = blueprint->needs ) {
-                    requirements.time = needs->time;
-                    for( const auto &[skill, level] : needs->skills ) {
-                        requirements.skills.emplace( skill_id( skill ), level );
-                    }
-                    if( !needs->tools.empty() || !needs->qualities.empty() || !needs->components.empty() ) {
-                        const requirement_id needs_id( "inline_blueprint_recipe_" + id.str() );
-                        stage_requirements( needs_id, make_recipe_requirements( needs->tools, needs->qualities,
-                                needs->components ) );
-                        requirements.raw_reqs.emplace( needs_id, 1 );
-                    }
-                }
-            }
-        }
+        populate_recipe_core_fields( id, entry, native );
+        populate_recipe_steps_and_blueprint( targets_uncraft, id, entry, native );
         native_dict[id] = std::move( native );
     }
-    for( const plant_lifecycle_registration &entry : pimpl_->plant_lifecycles ) {
+    for( const plant_lifecycle_registration &entry : plant_lifecycles ) {
         // Plant lifecycle definitions are consumed by the Lua
         // lookup path and deliberately have no native registry.
         static_cast<void>( entry );

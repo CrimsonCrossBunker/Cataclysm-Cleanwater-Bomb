@@ -109,15 +109,14 @@ void install_map_api(
     services["map"] = std::move( map_api );
 }
 
-void install_world_api(
-    sol::table &services,
-    const std::function<game_handle_runtime()> &current_runtime_generation,
-    const std::function<std::size_t()> &current_world_generation,
+namespace
+{
+
+void install_world_tile_and_spatial_queries(
+    sol::table &world,
     const std::function<void()> &require_read,
     const std::function<void()> &require_write )
 {
-    sol::state_view lua( services.lua_state() );
-    sol::table world = lua.create_table();
     world.set_function(
         "to_absolute",
     [require_read]( const script_tripoint_coord & position ) {
@@ -198,6 +197,14 @@ void install_world_api(
                    lua_state, origin, read_optional_table( selector, "services.world.find_location selector" ),
                    options );
     } );
+}
+
+void install_world_area_queries(
+    sol::table &world,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read )
+{
     world.set_function(
         "region",
         [current_runtime_generation,
@@ -253,6 +260,12 @@ void install_world_api(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+}
+
+void install_world_transform_and_schedule_functions(
+    sol::table &world,
+    const std::function<void()> &require_write )
+{
     world.set_function(
         "transform_line",
         [require_write](
@@ -333,6 +346,14 @@ void install_world_api(
         return emit_field_at(
                    lua_state, position, emission, chance );
     } );
+}
+
+void install_world_item_functions(
+    sol::table &world,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_write )
+{
     world.set_function(
         "spawn_item",
         [current_runtime_generation,
@@ -398,6 +419,25 @@ void install_world_api(
                    current_runtime_generation(),
                    current_world_generation() );
     } );
+}
+
+} // namespace
+
+void install_world_api(
+    sol::table &services,
+    const std::function<game_handle_runtime()> &current_runtime_generation,
+    const std::function<std::size_t()> &current_world_generation,
+    const std::function<void()> &require_read,
+    const std::function<void()> &require_write )
+{
+    sol::state_view lua( services.lua_state() );
+    sol::table world = lua.create_table();
+    install_world_tile_and_spatial_queries( world, require_read, require_write );
+    install_world_area_queries(
+        world, current_runtime_generation, current_world_generation, require_read );
+    install_world_transform_and_schedule_functions( world, require_write );
+    install_world_item_functions(
+        world, current_runtime_generation, current_world_generation, require_write );
     services["world"] = std::move( world );
 }
 

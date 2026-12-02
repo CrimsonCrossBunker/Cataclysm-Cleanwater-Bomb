@@ -4,8 +4,19 @@
 
 namespace cata::lua_platform
 {
+namespace
+{
 
-void worldgen_content_transaction::impl::apply_regions()
+void apply_region_water_and_ravines(
+    const std::vector<region_settings_ravine_registration> &region_settings_ravines,
+    std::vector<std::pair<region_settings_ravine_id, std::optional<region_settings_ravine>>>
+    &region_settings_ravine_undo,
+    const std::vector<region_settings_lake_registration> &region_settings_lakes,
+    std::vector<std::pair<region_settings_lake_id, std::optional<region_settings_lake>>>
+    &region_settings_lake_undo,
+    const std::vector<region_settings_ocean_registration> &region_settings_oceans,
+    std::vector<std::pair<region_settings_ocean_id, std::optional<region_settings_ocean>>>
+    &region_settings_ocean_undo )
 {
     for( const region_settings_ravine_registration &entry : region_settings_ravines ) {
         const region_settings_ravine_id id( entry.definition->id );
@@ -46,7 +57,8 @@ void worldgen_content_transaction::impl::apply_regions()
             shore_extendable_overmap_terrain_alias alias;
             alias.overmap_terrain = alias_data.om_terrain;
             alias.alias = oter_str_id( alias_data.alias );
-            const std::optional<ot_match_type> match = platform_ot_match_type( alias_data.match_type );
+            const std::optional<ot_match_type> match =
+                platform_ot_match_type( alias_data.match_type );
             alias.match_type = match.value_or( ot_match_type::exact );
             native.shore_extendable_overmap_terrain_aliases.push_back( std::move( alias ) );
         }
@@ -85,7 +97,27 @@ void worldgen_content_transaction::impl::apply_regions()
     if( !region_settings_oceans.empty() ) {
         detail::region_settings_ocean_registry().finalize();
     }
+}
 
+void apply_region_biomes_and_extras(
+    const std::vector<region_settings_forest_registration> &region_settings_forests,
+    std::vector<std::pair<region_settings_forest_id, std::optional<region_settings_forest>>>
+    &region_settings_forest_undo,
+    const std::vector<region_settings_river_registration> &region_settings_rivers,
+    std::vector<std::pair<region_settings_river_id, std::optional<region_settings_river>>>
+    &region_settings_river_undo,
+    const std::vector<region_settings_forest_mapgen_registration> &region_settings_forest_mapgens,
+    std::vector<std::pair<region_settings_forest_mapgen_id,
+    std::optional<region_settings_forest_mapgen>>> &region_settings_forest_mapgen_undo,
+    const std::vector<region_settings_map_extras_registration> &region_settings_map_extrases,
+    std::vector<std::pair<region_settings_map_extras_id,
+    std::optional<region_settings_map_extras>>> &region_settings_map_extras_undo,
+    const std::vector<region_settings_terrain_furniture_registration>
+    &region_settings_terrain_furnitures,
+    std::vector<std::pair<region_settings_terrain_furniture_id,
+    std::optional<region_settings_terrain_furniture>>>
+    &region_settings_terrain_furniture_undo )
+{
     for( const region_settings_forest_registration &entry : region_settings_forests ) {
         const region_settings_forest_id id( entry.definition->id );
         region_settings_forest_undo.emplace_back(
@@ -132,7 +164,8 @@ void worldgen_content_transaction::impl::apply_regions()
          region_settings_forest_mapgens ) {
         const region_settings_forest_mapgen_id id( entry.definition->id );
         region_settings_forest_mapgen_undo.emplace_back(
-            id, id.is_valid() ? std::optional<region_settings_forest_mapgen>( id.obj() ) : std::nullopt );
+            id, id.is_valid() ? std::optional<region_settings_forest_mapgen>( id.obj() ) :
+            std::nullopt );
         region_settings_forest_mapgen native;
         native.id = id;
         for( const std::string &biome_id : entry.definition->biomes ) {
@@ -148,7 +181,8 @@ void worldgen_content_transaction::impl::apply_regions()
     for( const region_settings_map_extras_registration &entry : region_settings_map_extrases ) {
         const region_settings_map_extras_id id( entry.definition->id );
         region_settings_map_extras_undo.emplace_back(
-            id, id.is_valid() ? std::optional<region_settings_map_extras>( id.obj() ) : std::nullopt );
+            id, id.is_valid() ? std::optional<region_settings_map_extras>( id.obj() ) :
+            std::nullopt );
         region_settings_map_extras native;
         native.id = id;
         for( const std::string &extra_id : entry.definition->extras ) {
@@ -165,7 +199,8 @@ void worldgen_content_transaction::impl::apply_regions()
          region_settings_terrain_furnitures ) {
         const region_settings_terrain_furniture_id id( entry.definition->id );
         region_settings_terrain_furniture_undo.emplace_back(
-            id, id.is_valid() ? std::optional<region_settings_terrain_furniture>( id.obj() ) : std::nullopt );
+            id, id.is_valid() ? std::optional<region_settings_terrain_furniture>( id.obj() ) :
+            std::nullopt );
         region_settings_terrain_furniture native;
         native.id = id;
         for( const std::string &tf_id : entry.definition->ter_furn ) {
@@ -177,12 +212,21 @@ void worldgen_content_transaction::impl::apply_regions()
     if( !region_settings_terrain_furnitures.empty() ) {
         detail::region_settings_terrain_furniture_registry().finalize();
     }
+}
 
-    for( const region_settings_forest_trail_registration &entry :
-         region_settings_forest_trails ) {
+void apply_region_trails_and_highways(
+    const std::vector<region_settings_forest_trail_registration> &region_settings_forest_trails,
+    std::vector<std::pair<region_settings_forest_trail_id,
+    std::optional<region_settings_forest_trail>>> &region_settings_forest_trail_undo,
+    const std::vector<region_settings_highway_registration> &region_settings_highways,
+    std::vector<std::pair<region_settings_highway_id,
+    std::optional<region_settings_highway>>> &region_settings_highway_undo )
+{
+    for( const region_settings_forest_trail_registration &entry : region_settings_forest_trails ) {
         const region_settings_forest_trail_id id( entry.definition->id );
         region_settings_forest_trail_undo.emplace_back(
-            id, id.is_valid() ? std::optional<region_settings_forest_trail>( id.obj() ) : std::nullopt );
+            id, id.is_valid() ? std::optional<region_settings_forest_trail>( id.obj() ) :
+            std::nullopt );
         region_settings_forest_trail native;
         native.id = id;
         native.chance = static_cast<int>( entry.definition->chance );
@@ -190,9 +234,11 @@ void worldgen_content_transaction::impl::apply_regions()
         native.minimum_forest_size = static_cast<int>( entry.definition->minimum_forest_size );
         native.random_point_min = static_cast<int>( entry.definition->random_point_min );
         native.random_point_max = static_cast<int>( entry.definition->random_point_max );
-        native.random_point_size_scalar = static_cast<int>( entry.definition->random_point_size_scalar );
+        native.random_point_size_scalar =
+            static_cast<int>( entry.definition->random_point_size_scalar );
         native.trailhead_chance = static_cast<int>( entry.definition->trailhead_chance );
-        native.trailhead_road_distance = static_cast<int>( entry.definition->trailhead_road_distance );
+        native.trailhead_road_distance =
+            static_cast<int>( entry.definition->trailhead_road_distance );
         for( const auto &[special, weight] : entry.definition->trailheads ) {
             native.trailheads.add( overmap_special_id( special ), static_cast<int>( weight ) );
         }
@@ -200,8 +246,7 @@ void worldgen_content_transaction::impl::apply_regions()
         detail::region_settings_forest_trail_registry().insert( native );
     }
 
-    for( const region_settings_highway_registration &entry :
-         region_settings_highways ) {
+    for( const region_settings_highway_registration &entry : region_settings_highways ) {
         const region_settings_highway_id id( entry.definition->id );
         region_settings_highway_undo.emplace_back(
             id, id.is_valid() ? std::optional<region_settings_highway>( id.obj() ) : std::nullopt );
@@ -213,7 +258,8 @@ void worldgen_content_transaction::impl::apply_regions()
             native.reserved_terrain_id = oter_type_str_id( entry.definition->reserved_terrain_id );
         }
         if( !entry.definition->reserved_terrain_water_id.empty() ) {
-            native.reserved_terrain_water_id = oter_type_str_id( entry.definition->reserved_terrain_water_id );
+            native.reserved_terrain_water_id =
+                oter_type_str_id( entry.definition->reserved_terrain_water_id );
         }
         if( !entry.definition->segment_flat_special.empty() ) {
             native.segment_flat = overmap_special_id( entry.definition->segment_flat_special );
@@ -222,7 +268,8 @@ void worldgen_content_transaction::impl::apply_regions()
             native.segment_ramp = overmap_special_id( entry.definition->segment_ramp_special );
         }
         if( !entry.definition->segment_road_bridge_special.empty() ) {
-            native.segment_road_bridge = overmap_special_id( entry.definition->segment_road_bridge_special );
+            native.segment_road_bridge =
+                overmap_special_id( entry.definition->segment_road_bridge_special );
         }
         if( !entry.definition->segment_bridge_special.empty() ) {
             native.segment_bridge = overmap_special_id( entry.definition->segment_bridge_special );
@@ -232,17 +279,20 @@ void worldgen_content_transaction::impl::apply_regions()
                 overmap_special_id( entry.definition->segment_bridge_supports_special );
         }
         if( !entry.definition->segment_overpass_special.empty() ) {
-            native.segment_overpass = overmap_special_id( entry.definition->segment_overpass_special );
+            native.segment_overpass =
+                overmap_special_id( entry.definition->segment_overpass_special );
         }
         if( !entry.definition->clockwise_slant_special.empty() ) {
-            native.clockwise_slant = overmap_special_id( entry.definition->clockwise_slant_special );
+            native.clockwise_slant =
+                overmap_special_id( entry.definition->clockwise_slant_special );
         }
         if( !entry.definition->counterclockwise_slant_special.empty() ) {
             native.counterclockwise_slant =
                 overmap_special_id( entry.definition->counterclockwise_slant_special );
         }
         if( !entry.definition->fallback_onramp_special.empty() ) {
-            native.fallback_onramp = overmap_special_id( entry.definition->fallback_onramp_special );
+            native.fallback_onramp =
+                overmap_special_id( entry.definition->fallback_onramp_special );
         }
         if( !entry.definition->fallback_bend_special.empty() ) {
             native.fallback_bend = overmap_special_id( entry.definition->fallback_bend_special );
@@ -259,16 +309,19 @@ void worldgen_content_transaction::impl::apply_regions()
             native.fallback_supports = oter_type_str_id( entry.definition->fallback_supports );
         }
         for( const auto &[special, weight] : entry.definition->four_way_intersections ) {
-            native.four_way_intersections.add( overmap_special_id( special ), static_cast<int>( weight ) );
+            native.four_way_intersections.add( overmap_special_id( special ),
+                                               static_cast<int>( weight ) );
         }
         for( const auto &[special, weight] : entry.definition->three_way_intersections ) {
-            native.three_way_intersections.add( overmap_special_id( special ), static_cast<int>( weight ) );
+            native.three_way_intersections.add( overmap_special_id( special ),
+                                                static_cast<int>( weight ) );
         }
         for( const auto &[special, weight] : entry.definition->bends ) {
             native.bends.add( overmap_special_id( special ), static_cast<int>( weight ) );
         }
         for( const auto &[special, weight] : entry.definition->road_connections ) {
-            native.road_connections.add( overmap_special_id( special ), static_cast<int>( weight ) );
+            native.road_connections.add( overmap_special_id( special ),
+                                         static_cast<int>( weight ) );
         }
         for( const auto &[special, weight] : entry.definition->interchanges ) {
             native.interchanges.add( overmap_special_id( special ), static_cast<int>( weight ) );
@@ -276,14 +329,30 @@ void worldgen_content_transaction::impl::apply_regions()
         native.was_loaded = true;
         detail::region_settings_highway_registry().insert( native );
     }
+}
 
+void apply_region_settings_entries(
+    const std::vector<region_settings_registration> &region_settings,
+    std::vector<std::pair<region_settings_id, std::optional<::region_settings>>>
+    &region_settings_undo )
+{
+    const auto assign_profile = []( auto & destination, const auto & value ) {
+        if( value ) {
+            if( value->empty() ) {
+                destination.reset();
+            } else {
+                destination.emplace( *value );
+            }
+        }
+    };
     for( const region_settings_registration &entry : region_settings ) {
         const region_settings_id id( entry.definition->id );
         region_settings_undo.emplace_back(
             id, id.is_valid() ? std::optional<::region_settings>( id.obj() ) : std::nullopt );
         const region_settings_definition_data &definition = *entry.definition;
         ::region_settings native = definition.extends.empty() ?
-                                   ::region_settings() : region_settings_id( definition.extends ).obj();
+                                   ::region_settings() :
+                                   region_settings_id( definition.extends ).obj();
         native.id = id;
         if( !definition.default_oter.empty() ) {
             native.finalized = false;
@@ -307,15 +376,6 @@ void worldgen_content_transaction::impl::apply_regions()
         if( !definition.weather.empty() ) {
             native.weather = weather_generator_id( definition.weather );
         }
-        const auto assign_profile = []( auto & destination, const auto & value ) {
-            if( value ) {
-                if( value->empty() ) {
-                    destination.reset();
-                } else {
-                    destination.emplace( *value );
-                }
-            }
-        };
         assign_profile( native.forest_trail, definition.forest_trails );
         assign_profile( native.overmap_forest, definition.forests );
         assign_profile( native.overmap_river, definition.rivers );
@@ -324,8 +384,7 @@ void worldgen_content_transaction::impl::apply_regions()
         assign_profile( native.overmap_highway, definition.highways );
         assign_profile( native.overmap_ravine, definition.ravines );
         if( !definition.map_extras.empty() ) {
-            native.region_extras = region_settings_map_extras_id(
-                                       definition.map_extras );
+            native.region_extras = region_settings_map_extras_id( definition.map_extras );
         }
         if( !definition.terrain_furniture.empty() ) {
             native.region_terrain_and_furniture = region_settings_terrain_furniture_id(
@@ -347,28 +406,28 @@ void worldgen_content_transaction::impl::apply_regions()
             native.overmap_connection = region_settings_overmap_connection();
         }
         if( !definition.trail_connection.empty() ) {
-            native.overmap_connection.trail_connection = overmap_connection_id(
-                    definition.trail_connection );
+            native.overmap_connection.trail_connection =
+                overmap_connection_id( definition.trail_connection );
         }
         if( !definition.sewer_connection.empty() ) {
-            native.overmap_connection.sewer_connection = overmap_connection_id(
-                    definition.sewer_connection );
+            native.overmap_connection.sewer_connection =
+                overmap_connection_id( definition.sewer_connection );
         }
         if( !definition.subway_connection.empty() ) {
-            native.overmap_connection.subway_connection = overmap_connection_id(
-                    definition.subway_connection );
+            native.overmap_connection.subway_connection =
+                overmap_connection_id( definition.subway_connection );
         }
         if( !definition.rail_connection.empty() ) {
-            native.overmap_connection.rail_connection = overmap_connection_id(
-                    definition.rail_connection );
+            native.overmap_connection.rail_connection =
+                overmap_connection_id( definition.rail_connection );
         }
         if( !definition.intra_city_road_connection.empty() ) {
-            native.overmap_connection.intra_city_road_connection = overmap_connection_id(
-                    definition.intra_city_road_connection );
+            native.overmap_connection.intra_city_road_connection =
+                overmap_connection_id( definition.intra_city_road_connection );
         }
         if( !definition.inter_city_road_connection.empty() ) {
-            native.overmap_connection.inter_city_road_connection = overmap_connection_id(
-                    definition.inter_city_road_connection );
+            native.overmap_connection.inter_city_road_connection =
+                overmap_connection_id( definition.inter_city_road_connection );
         }
         assign_region_setting( native.place_swamps, definition.place_swamps );
         assign_region_setting( native.place_roads, definition.place_roads );
@@ -383,6 +442,26 @@ void worldgen_content_transaction::impl::apply_regions()
         native.was_loaded = true;
         detail::region_settings_registry().insert( native );
     }
+}
+
+} // namespace
+
+void worldgen_content_transaction::impl::apply_regions()
+{
+    apply_region_water_and_ravines( region_settings_ravines, region_settings_ravine_undo,
+                                    region_settings_lakes, region_settings_lake_undo,
+                                    region_settings_oceans, region_settings_ocean_undo );
+    apply_region_biomes_and_extras( region_settings_forests, region_settings_forest_undo,
+                                    region_settings_rivers, region_settings_river_undo,
+                                    region_settings_forest_mapgens,
+                                    region_settings_forest_mapgen_undo,
+                                    region_settings_map_extrases, region_settings_map_extras_undo,
+                                    region_settings_terrain_furnitures,
+                                    region_settings_terrain_furniture_undo );
+    apply_region_trails_and_highways( region_settings_forest_trails,
+                                      region_settings_forest_trail_undo,
+                                      region_settings_highways, region_settings_highway_undo );
+    apply_region_settings_entries( region_settings, region_settings_undo );
 }
 
 } // namespace cata::lua_platform

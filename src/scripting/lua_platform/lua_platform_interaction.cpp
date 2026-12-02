@@ -452,22 +452,17 @@ sol::table choose_interaction_entry(
     return value;
 }
 
-} // namespace
-void install_game_interaction_api(
-    sol::table &services,
+void register_interaction_service(
+    sol::state_view state, sol::table &services,
     const std::function<void()> &require_actions,
     const std::function<bool()> &has_active_callback )
 {
-    sol::state_view state( services.lua_state() );
-
     sol::table interaction = state.create_table();
     interaction.set_function(
         "confirm",
-        [require_actions, has_active_callback](
-    const std::string & message ) {
+        [require_actions, has_active_callback]( const std::string & message ) {
         require_actions();
-        require_active_callback(
-            has_active_callback, "services.interaction.confirm" );
+        require_active_callback( has_active_callback, "services.interaction.confirm" );
         return confirm_interaction( message );
     } );
     interaction.set_function(
@@ -476,23 +471,16 @@ void install_game_interaction_api(
             sol::this_state lua, const sol::object & title,
     const sol::optional<sol::table> &options ) {
         require_actions();
-        require_active_callback(
-            has_active_callback, "services.interaction.input_text" );
-        return input_interaction_text(
-                   lua, title, options );
+        require_active_callback( has_active_callback, "services.interaction.input_text" );
+        return input_interaction_text( lua, title, options );
     } );
     interaction.set_function(
         "input_number",
         [require_actions, has_active_callback](
-            sol::this_state lua,
-            const std::string & description,
-    const int default_value ) {
+            sol::this_state lua, const std::string & description, const int default_value ) {
         require_actions();
-        require_active_callback(
-            has_active_callback,
-            "services.interaction.input_number" );
-        return input_interaction_number(
-                   lua, description, default_value );
+        require_active_callback( has_active_callback, "services.interaction.input_number" );
+        return input_interaction_number( lua, description, default_value );
     } );
     interaction.set_function(
         "choose",
@@ -500,13 +488,17 @@ void install_game_interaction_api(
             sol::this_state lua, const sol::table & entries,
     const sol::optional<sol::table> &options ) {
         require_actions();
-        require_active_callback(
-            has_active_callback, "services.interaction.choose" );
-        return choose_interaction_entry(
-                   lua, entries, options );
+        require_active_callback( has_active_callback, "services.interaction.choose" );
+        return choose_interaction_entry( lua, entries, options );
     } );
     services["interaction"] = std::move( interaction );
+}
 
+void register_sound_service(
+    sol::state_view state, sol::table &services,
+    const std::function<void()> &require_actions,
+    const std::function<bool()> &has_active_callback )
+{
     sol::table sound = state.create_table();
     sound.set_function(
         "play",
@@ -514,8 +506,7 @@ void install_game_interaction_api(
             const std::string_view id, const std::string_view variant,
     const int volume, const sol::optional<sol::table> &options ) {
         require_actions();
-        require_active_callback(
-            has_active_callback, "services.sound.play" );
+        require_active_callback( has_active_callback, "services.sound.play" );
         play_variant_sound( id, variant, volume, options );
     } );
     sound.set_function(
@@ -524,8 +515,7 @@ void install_game_interaction_api(
             const std::string_view id, const std::string_view variant,
     const int volume, const sol::optional<sol::table> &options ) {
         require_actions();
-        require_active_callback(
-            has_active_callback, "services.sound.play_ambient" );
+        require_active_callback( has_active_callback, "services.sound.play_ambient" );
         play_ambient_sound( id, variant, volume, options );
     } );
     sound.set_function(
@@ -538,11 +528,8 @@ void install_game_interaction_api(
             const sol::optional<std::string> &id,
     const sol::optional<std::string> &variant ) {
         require_actions();
-        require_active_callback(
-            has_active_callback, "services.sound.emit" );
-        emit_gameplay_sound(
-            position, volume, category, description,
-            ambient, id, variant );
+        require_active_callback( has_active_callback, "services.sound.emit" );
+        emit_gameplay_sound( position, volume, category, description, ambient, id, variant );
     } );
     sound.set_function(
         "channels",
@@ -551,41 +538,36 @@ void install_game_interaction_api(
         sol::state_view lua_state( lua );
         sol::table result = lua_state.create_table(
                                 static_cast<int>( ambient_channel_names.size() ), 0 );
-        for( std::size_t index = 0;
-             index < ambient_channel_names.size(); ++index ) {
-            result[index + 1] =
-                std::string( ambient_channel_names[index].first );
+        for( std::size_t index = 0; index < ambient_channel_names.size(); ++index ) {
+            result[index + 1] = std::string( ambient_channel_names[index].first );
         }
         return result;
     } );
     services["sound"] = std::move( sound );
+}
 
-    const auto authorize = [
-                               require_actions,
-                               has_active_callback
-    ]( const std::string_view api_name ) {
+void register_targeting_position_services(
+    sol::table &targeting,
+    const std::function<void()> &require_actions,
+    const std::function<bool()> &has_active_callback )
+{
+    const auto authorize = [require_actions, has_active_callback]( const std::string_view api_name ) {
         require_actions();
-        require_active_callback(
-            has_active_callback, api_name );
+        require_active_callback( has_active_callback, api_name );
     };
-    sol::table targeting = state.create_table();
     targeting.set_function(
         "choose_adjacent",
-        [authorize](
-            sol::this_state lua, const std::string & message,
+        [authorize]( sol::this_state lua, const std::string & message,
     const sol::optional<bool> &allow_vertical ) {
         authorize( "services.targeting.choose_adjacent" );
-        return choose_adjacent_position(
-                   lua, message, allow_vertical.value_or( false ) );
+        return choose_adjacent_position( lua, message, allow_vertical.value_or( false ) );
     } );
     targeting.set_function(
         "choose_direction",
-        [authorize](
-            sol::this_state lua, const std::string & message,
+        [authorize]( sol::this_state lua, const std::string & message,
     const sol::optional<bool> &allow_vertical ) {
         authorize( "services.targeting.choose_direction" );
-        return choose_direction_offset(
-                   lua, message, allow_vertical.value_or( false ) );
+        return choose_direction_offset( lua, message, allow_vertical.value_or( false ) );
     } );
     targeting.set_function(
         "look_around",
@@ -595,93 +577,94 @@ void install_game_interaction_api(
     } );
     targeting.set_function(
         "choose_map_square",
-        [authorize](
-            sol::this_state lua, const std::string & message,
-            const sol::optional<script_tripoint_coord> &center,
+        [authorize]( sol::this_state lua, const std::string & message,
+                     const sol::optional<script_tripoint_coord> &center,
     const sol::optional<bool> &allow_vertical ) {
         authorize( "services.targeting.choose_map_square" );
-        return choose_map_square(
-                   lua, message, center,
-                   allow_vertical.value_or( false ) );
+        return choose_map_square( lua, message, center, allow_vertical.value_or( false ) );
     } );
     targeting.set_function(
         "choose_visible_map_square",
-        [authorize](
-            sol::this_state lua, const std::string & message,
-    const int range ) {
-        authorize(
-            "services.targeting.choose_visible_map_square" );
-        return choose_visible_map_square(
-                   lua, message, range );
+        [authorize]( sol::this_state lua, const std::string & message, const int range ) {
+        authorize( "services.targeting.choose_visible_map_square" );
+        return choose_visible_map_square( lua, message, range );
     } );
     targeting.set_function(
         "choose_overmap_point",
-        [authorize](
-            sol::this_state lua, const std::string & message,
-            const sol::optional<script_tripoint_coord> &center,
+        [authorize]( sol::this_state lua, const std::string & message,
+                     const sol::optional<script_tripoint_coord> &center,
     const sol::optional<int> &distance ) {
         authorize( "services.targeting.choose_overmap_point" );
-        return choose_overmap_point(
-                   lua, message, center, distance );
+        return choose_overmap_point( lua, message, center, distance );
     } );
     targeting.set_function(
         "choose_area",
-        [authorize](
-            sol::this_state lua, const std::string & message,
-            const sol::optional<script_tripoint_coord> &start,
+        [authorize]( sol::this_state lua, const std::string & message,
+                     const sol::optional<script_tripoint_coord> &start,
     const sol::optional<bool> &allow_vertical ) {
         authorize( "services.targeting.choose_area" );
-        return choose_area(
-                   lua, message, start,
-                   allow_vertical.value_or( false ) );
+        return choose_area( lua, message, start, allow_vertical.value_or( false ) );
     } );
+}
+
+void register_targeting_adjacent_services(
+    sol::table &targeting,
+    const std::function<void()> &require_actions,
+    const std::function<bool()> &has_active_callback )
+{
+    const auto authorize = [require_actions, has_active_callback]( const std::string_view api_name ) {
+        require_actions();
+        require_active_callback( has_active_callback, api_name );
+    };
     targeting.set_function(
         "choose_adjacent_for_action",
-        [authorize](
-            sol::this_state lua, const std::string & message,
-            const std::string & failure_message,
-            const std::string & action,
-            const sol::optional<bool> &allow_vertical,
+        [authorize]( sol::this_state lua, const std::string & message,
+                     const std::string & failure_message, const std::string & action,
+                     const sol::optional<bool> &allow_vertical,
     const sol::optional<bool> &allow_autoselect ) {
-        authorize(
-            "services.targeting.choose_adjacent_for_action" );
+        authorize( "services.targeting.choose_adjacent_for_action" );
         return choose_adjacent_for_action(
                    lua, message, failure_message, action,
-                   allow_vertical.value_or( false ),
-                   allow_autoselect.value_or( true ) );
+                   allow_vertical.value_or( false ), allow_autoselect.value_or( true ) );
     } );
     targeting.set_function(
         "choose_adjacent_where",
-        [authorize](
-            sol::this_state lua, const std::string & message,
-            const std::string & failure_message,
-            const sol::table & candidates,
-            const sol::optional<bool> &allow_vertical,
+        [authorize]( sol::this_state lua, const std::string & message,
+                     const std::string & failure_message, const sol::table & candidates,
+                     const sol::optional<bool> &allow_vertical,
     const sol::optional<bool> &allow_autoselect ) {
         authorize( "services.targeting.choose_adjacent_where" );
         return choose_adjacent_where(
                    lua, message, failure_message, candidates,
-                   allow_vertical.value_or( false ),
-                   allow_autoselect.value_or( true ) );
+                   allow_vertical.value_or( false ), allow_autoselect.value_or( true ) );
     } );
     targeting.set_function(
         "choose_adjacent_where_at",
-        [authorize](
-            sol::this_state lua,
-            const script_tripoint_coord & center,
-            const std::string & message,
-            const std::string & failure_message,
-            const sol::optional<sol::table> &candidates,
-            const sol::optional<bool> &allow_vertical,
+        [authorize]( sol::this_state lua, const script_tripoint_coord & center,
+                     const std::string & message, const std::string & failure_message,
+                     const sol::optional<sol::table> &candidates,
+                     const sol::optional<bool> &allow_vertical,
     const sol::optional<bool> &allow_autoselect ) {
-        authorize(
-            "services.targeting.choose_adjacent_where_at" );
+        authorize( "services.targeting.choose_adjacent_where_at" );
         return choose_adjacent_where_at(
-                   lua, center, message, failure_message,
-                   candidates,
-                   allow_vertical.value_or( false ),
-                   allow_autoselect.value_or( true ) );
+                   lua, center, message, failure_message, candidates,
+                   allow_vertical.value_or( false ), allow_autoselect.value_or( true ) );
     } );
+}
+
+} // namespace
+
+void install_game_interaction_api(
+    sol::table &services,
+    const std::function<void()> &require_actions,
+    const std::function<bool()> &has_active_callback )
+{
+    sol::state_view state( services.lua_state() );
+    register_interaction_service( state, services, require_actions, has_active_callback );
+    register_sound_service( state, services, require_actions, has_active_callback );
+    sol::table targeting = state.create_table();
+    register_targeting_position_services( targeting, require_actions, has_active_callback );
+    register_targeting_adjacent_services( targeting, require_actions, has_active_callback );
     services["targeting"] = std::move( targeting );
 }
 

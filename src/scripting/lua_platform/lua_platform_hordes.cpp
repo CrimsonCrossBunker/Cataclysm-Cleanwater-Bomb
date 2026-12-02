@@ -59,6 +59,185 @@ void reset_horde_tokens() noexcept
     owner = std::make_shared<horde_token_owner>( next_generation );
 }
 
+namespace
+{
+
+struct horde_api_callbacks {
+    std::function<game_handle_runtime()> current_runtime_generation;
+    std::function<std::size_t()> current_world_generation;
+    std::function<void()> require_read;
+    std::function<void()> require_write;
+};
+
+void register_horde_query_functions(
+    sol::table &hordes, const horde_api_callbacks &cb )
+{
+    hordes.set_function(
+        "limits",
+    [cb]( sol::this_state lua_state ) {
+        cb.require_read();
+        return horde_limits( lua_state );
+    } );
+    hordes.set_function(
+        "definitions",
+        [cb]( sol::this_state lua_state,
+    const sol::optional<sol::table> &options ) {
+        cb.require_read();
+        return list_group_definitions( lua_state, options );
+    } );
+    hordes.set_function(
+        "definition",
+        [cb]( sol::this_state lua_state, const script_game_id & id,
+    const sol::optional<sol::table> &options ) {
+        cb.require_read();
+        return get_group_definition( lua_state, id, options );
+    } );
+    hordes.set_function(
+        "monsters",
+        [cb]( sol::this_state lua_state, const script_game_id & id,
+              const sol::optional<bool> &recursive,
+    const sol::optional<sol::table> &options ) {
+        cb.require_read();
+        return group_monsters(
+                   lua_state, id, recursive.value_or( false ), options );
+    } );
+    hordes.set_function(
+        "contains",
+        [cb]( const script_game_id & group,
+    const script_game_id & monster ) {
+        cb.require_read();
+        return group_contains( group, monster );
+    } );
+    hordes.set_function(
+        "entities",
+        [cb]( sol::this_state lua_state,
+              const script_tripoint_coord & center,
+    const sol::optional<sol::table> &options ) {
+        cb.require_read();
+        return list_entities(
+                   lua_state, center, options,
+                   cb.current_runtime_generation(),
+                   cb.current_world_generation() );
+    } );
+    hordes.set_function(
+        "entity",
+        [cb]( sol::this_state lua_state,
+    const horde_entity_token & token ) {
+        cb.require_read();
+        return get_entity(
+                   lua_state, token,
+                   cb.current_runtime_generation(),
+                   cb.current_world_generation() );
+    } );
+    hordes.set_function(
+        "legacy_groups",
+        [cb]( sol::this_state lua_state,
+              const script_tripoint_coord & center,
+    const sol::optional<sol::table> &options ) {
+        cb.require_read();
+        return list_legacy_groups(
+                   lua_state, center, options,
+                   cb.current_runtime_generation(),
+                   cb.current_world_generation() );
+    } );
+    hordes.set_function(
+        "legacy_group",
+        [cb]( sol::this_state lua_state,
+    const legacy_horde_token & token ) {
+        cb.require_read();
+        return get_legacy_group(
+                   lua_state, token,
+                   cb.current_runtime_generation(),
+                   cb.current_world_generation() );
+    } );
+    hordes.set_function(
+        "summary",
+        [cb]( sol::this_state lua_state,
+    const script_tripoint_coord & position ) {
+        cb.require_read();
+        return horde_summary( lua_state, position );
+    } );
+}
+
+void register_horde_mutation_functions(
+    sol::table &hordes, const horde_api_callbacks &cb )
+{
+    hordes.set_function(
+        "spawn_entity",
+        [cb]( sol::this_state lua_state,
+              const script_tripoint_coord & position,
+    const script_game_id & monster ) {
+        cb.require_write();
+        return spawn_entity(
+                   lua_state, position, monster,
+                   cb.current_runtime_generation(),
+                   cb.current_world_generation() );
+    } );
+    hordes.set_function(
+        "alert_entity",
+        [cb]( sol::this_state lua_state,
+              const horde_entity_token & token,
+              const script_tripoint_coord & destination,
+    const int intensity ) {
+        cb.require_write();
+        return alert_entity(
+                   lua_state, token, destination, intensity,
+                   cb.current_runtime_generation(),
+                   cb.current_world_generation() );
+    } );
+    hordes.set_function(
+        "broadcast_signal",
+        [cb]( sol::this_state lua_state,
+              const script_tripoint_coord & center,
+    const sol::object & signal_power ) {
+        cb.require_write();
+        return broadcast_signal( lua_state, center, signal_power );
+    } );
+    hordes.set_function(
+        "remove_entity",
+        [cb]( sol::this_state lua_state,
+    const horde_entity_token & token ) {
+        cb.require_write();
+        return remove_entity(
+                   lua_state, token,
+                   cb.current_runtime_generation(),
+                   cb.current_world_generation() );
+    } );
+    hordes.set_function(
+        "spawn_legacy_group",
+        [cb]( sol::this_state lua_state,
+    const sol::table & options ) {
+        cb.require_write();
+        return spawn_legacy_group(
+                   lua_state, options,
+                   cb.current_runtime_generation(),
+                   cb.current_world_generation() );
+    } );
+    hordes.set_function(
+        "update_legacy_group",
+        [cb]( sol::this_state lua_state,
+              const legacy_horde_token & token,
+    const sol::table & options ) {
+        cb.require_write();
+        return update_legacy_group(
+                   lua_state, token, options,
+                   cb.current_runtime_generation(),
+                   cb.current_world_generation() );
+    } );
+    hordes.set_function(
+        "remove_legacy_group",
+        [cb]( sol::this_state lua_state,
+    const legacy_horde_token & token ) {
+        cb.require_write();
+        return remove_legacy_group(
+                   lua_state, token,
+                   cb.current_runtime_generation(),
+                   cb.current_world_generation() );
+    } );
+}
+
+} // namespace
+
 void install_horde_api(
     sol::table &services,
     const std::function<game_handle_runtime()> &current_runtime_generation,
@@ -148,210 +327,13 @@ void install_horde_api(
         return lhs == rhs;
     } );
 
+    const horde_api_callbacks cb{
+        current_runtime_generation, current_world_generation,
+        require_read, require_write
+    };
     sol::table hordes = lua.create_table();
-    hordes.set_function(
-        "limits",
-    [require_read]( sol::this_state lua_state ) {
-        require_read();
-        return horde_limits( lua_state );
-    } );
-    hordes.set_function(
-        "definitions",
-        [require_read](
-            sol::this_state lua_state,
-    const sol::optional<sol::table> &options ) {
-        require_read();
-        return list_group_definitions(
-                   lua_state, options );
-    } );
-    hordes.set_function(
-        "definition",
-        [require_read](
-            sol::this_state lua_state,
-            const script_game_id & id,
-    const sol::optional<sol::table> &options ) {
-        require_read();
-        return get_group_definition(
-                   lua_state, id, options );
-    } );
-    hordes.set_function(
-        "monsters",
-        [require_read](
-            sol::this_state lua_state,
-            const script_game_id & id,
-            const sol::optional<bool> &recursive,
-    const sol::optional<sol::table> &options ) {
-        require_read();
-        return group_monsters(
-                   lua_state, id,
-                   recursive.value_or( false ),
-                   options );
-    } );
-    hordes.set_function(
-        "contains",
-        [require_read](
-            const script_game_id & group,
-    const script_game_id & monster ) {
-        require_read();
-        return group_contains(
-                   group, monster );
-    } );
-    hordes.set_function(
-        "entities",
-        [current_runtime_generation,
-         current_world_generation,
-         require_read](
-            sol::this_state lua_state,
-            const script_tripoint_coord & center,
-    const sol::optional<sol::table> &options ) {
-        require_read();
-        return list_entities(
-                   lua_state, center, options,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    hordes.set_function(
-        "entity",
-        [current_runtime_generation,
-         current_world_generation,
-         require_read](
-            sol::this_state lua_state,
-    const horde_entity_token & token ) {
-        require_read();
-        return get_entity(
-                   lua_state, token,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    hordes.set_function(
-        "legacy_groups",
-        [current_runtime_generation,
-         current_world_generation,
-         require_read](
-            sol::this_state lua_state,
-            const script_tripoint_coord & center,
-    const sol::optional<sol::table> &options ) {
-        require_read();
-        return list_legacy_groups(
-                   lua_state, center, options,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    hordes.set_function(
-        "legacy_group",
-        [current_runtime_generation,
-         current_world_generation,
-         require_read](
-            sol::this_state lua_state,
-    const legacy_horde_token & token ) {
-        require_read();
-        return get_legacy_group(
-                   lua_state, token,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    hordes.set_function(
-        "summary",
-        [require_read](
-            sol::this_state lua_state,
-    const script_tripoint_coord & position ) {
-        require_read();
-        return horde_summary(
-                   lua_state, position );
-    } );
-    hordes.set_function(
-        "spawn_entity",
-        [current_runtime_generation,
-         current_world_generation,
-         require_write](
-            sol::this_state lua_state,
-            const script_tripoint_coord & position,
-    const script_game_id & monster ) {
-        require_write();
-        return spawn_entity(
-                   lua_state, position, monster,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    hordes.set_function(
-        "alert_entity",
-        [current_runtime_generation,
-         current_world_generation,
-         require_write](
-            sol::this_state lua_state,
-            const horde_entity_token & token,
-            const script_tripoint_coord & destination,
-    const int intensity ) {
-        require_write();
-        return alert_entity(
-                   lua_state, token,
-                   destination, intensity,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    hordes.set_function(
-        "broadcast_signal",
-        [require_write](
-            sol::this_state lua_state,
-            const script_tripoint_coord & center,
-    const sol::object & signal_power ) {
-        require_write();
-        return broadcast_signal(
-                   lua_state, center, signal_power );
-    } );
-    hordes.set_function(
-        "remove_entity",
-        [current_runtime_generation,
-         current_world_generation,
-         require_write](
-            sol::this_state lua_state,
-    const horde_entity_token & token ) {
-        require_write();
-        return remove_entity(
-                   lua_state, token,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    hordes.set_function(
-        "spawn_legacy_group",
-        [current_runtime_generation,
-         current_world_generation,
-         require_write](
-            sol::this_state lua_state,
-    const sol::table & options ) {
-        require_write();
-        return spawn_legacy_group(
-                   lua_state, options,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    hordes.set_function(
-        "update_legacy_group",
-        [current_runtime_generation,
-         current_world_generation,
-         require_write](
-            sol::this_state lua_state,
-            const legacy_horde_token & token,
-    const sol::table & options ) {
-        require_write();
-        return update_legacy_group(
-                   lua_state, token, options,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
-    hordes.set_function(
-        "remove_legacy_group",
-        [current_runtime_generation,
-         current_world_generation,
-         require_write](
-            sol::this_state lua_state,
-    const legacy_horde_token & token ) {
-        require_write();
-        return remove_legacy_group(
-                   lua_state, token,
-                   current_runtime_generation(),
-                   current_world_generation() );
-    } );
+    register_horde_query_functions( hordes, cb );
+    register_horde_mutation_functions( hordes, cb );
     services["hordes"] = std::move( hordes );
 }
 

@@ -196,182 +196,103 @@ sol::table source_page(
     } );
 }
 
-sol::table snapshot_definition(
-    sol::state_view lua, const spell_type &definition )
+namespace
 {
-    sol::table result = lua.create_table();
-    result["id"] = script_game_id(
-                       "spell", definition.id.str() );
-    result["name"] = definition.name.translated();
-    result["description"] =
-        definition.description.translated();
-    result["message"] = definition.message.translated();
-    result["teachable"] = definition.teachable;
-    result["effect"] = definition.effect_name;
-    result["effect_data"] = definition.effect_str;
-    result["shape"] =
-        io::enum_to_string( definition.spell_area );
-    result["energy_source"] =
-        io::enum_to_string(
-            definition.get_energy_source() );
 
-    set_optional_typed_id(
-        result, "skill", definition.skill, "skill" );
-    set_optional_typed_id(
-        result, "spell_class",
-        definition.spell_class, "mutation" );
-    set_optional_typed_id(
-        result, "damage_type",
-        definition.dmg_type, "damage_type" );
+void populate_spell_references(
+    sol::table &result, const spell_type &definition )
+{
+    set_optional_typed_id( result, "skill", definition.skill, "skill" );
+    set_optional_typed_id( result, "spell_class", definition.spell_class, "mutation" );
+    set_optional_typed_id( result, "damage_type", definition.dmg_type, "damage_type" );
     if( definition.field ) {
-        result["field"] = script_game_id(
-                              "field",
-                              definition.field->id().str() );
+        result["field"] = script_game_id( "field", definition.field->id().str() );
     } else {
         result["field"] = sol::nil;
     }
     if( definition.magic_type ) {
-        result["magic_type"] =
-            definition.magic_type->str();
+        result["magic_type"] = definition.magic_type->str();
     } else {
         result["magic_type"] = sol::nil;
     }
-    set_optional_string_id(
-        result, "components",
-        definition.spell_components );
-    set_optional_string_id(
-        result, "explosion_light",
-        definition.explosion_light );
-    if( definition.get_energy_source() ==
-        magic_energy_type::vitamin ) {
-        result["vitamin_energy_source"] =
-            script_game_id(
-                "vitamin",
-                definition.vitamin_energy_source().str() );
+    set_optional_string_id( result, "components", definition.spell_components );
+    set_optional_string_id( result, "explosion_light", definition.explosion_light );
+    if( definition.get_energy_source() == magic_energy_type::vitamin ) {
+        result["vitamin_energy_source"] = script_game_id(
+                                              "vitamin", definition.vitamin_energy_source().str() );
     } else {
         result["vitamin_energy_source"] = sol::nil;
     }
+}
 
+sol::table snapshot_spell_formulas(
+    sol::state_view lua, const spell_type &definition )
+{
     sol::table formulas = lua.create_table();
-    formulas["field_chance"] = numeric_formula(
-                                   lua,
-                                   definition.field_chance );
-    formulas["minimum_field_intensity"] = numeric_formula(
-            lua, definition.min_field_intensity );
+    formulas["field_chance"] = numeric_formula( lua, definition.field_chance );
+    formulas["minimum_field_intensity"] = numeric_formula( lua, definition.min_field_intensity );
     formulas["field_intensity_increment"] = numeric_formula(
             lua, definition.field_intensity_increment );
-    formulas["maximum_field_intensity"] = numeric_formula(
-            lua, definition.max_field_intensity );
+    formulas["maximum_field_intensity"] = numeric_formula( lua, definition.max_field_intensity );
     formulas["field_intensity_variance"] = numeric_formula(
             lua, definition.field_intensity_variance );
-    formulas["minimum_accuracy"] = numeric_formula(
-                                       lua,
-                                       definition.min_accuracy );
-    formulas["accuracy_increment"] = numeric_formula(
-                                         lua,
-                                         definition.accuracy_increment );
-    formulas["maximum_accuracy"] = numeric_formula(
-                                       lua,
-                                       definition.max_accuracy );
-    formulas["minimum_damage"] = numeric_formula(
-                                     lua,
-                                     definition.min_damage );
-    formulas["damage_increment"] = numeric_formula(
-                                       lua,
-                                       definition.damage_increment );
-    formulas["maximum_damage"] = numeric_formula(
-                                     lua,
-                                     definition.max_damage );
-    formulas["minimum_range"] = numeric_formula(
-                                    lua,
-                                    definition.min_range );
-    formulas["range_increment"] = numeric_formula(
-                                      lua,
-                                      definition.range_increment );
-    formulas["maximum_range"] = numeric_formula(
-                                    lua,
-                                    definition.max_range );
-    formulas["minimum_area"] = numeric_formula(
-                                   lua, definition.min_aoe );
-    formulas["area_increment"] = numeric_formula(
-                                     lua, definition.aoe_increment );
-    formulas["maximum_area"] = numeric_formula(
-                                   lua, definition.max_aoe );
-    formulas["minimum_damage_over_time"] = numeric_formula(
-            lua, definition.min_dot );
-    formulas["damage_over_time_increment"] = numeric_formula(
-            lua, definition.dot_increment );
-    formulas["maximum_damage_over_time"] = numeric_formula(
-            lua, definition.max_dot );
-    formulas["minimum_duration_moves"] = numeric_formula(
-            lua, definition.min_duration );
-    formulas["duration_increment_moves"] = numeric_formula(
-            lua, definition.duration_increment );
-    formulas["maximum_duration_moves"] = numeric_formula(
-            lua, definition.max_duration );
-    formulas["minimum_pierce"] = numeric_formula(
-                                     lua,
-                                     definition.min_pierce );
-    formulas["pierce_increment"] = numeric_formula(
-                                       lua,
-                                       definition.pierce_increment );
-    formulas["maximum_pierce"] = numeric_formula(
-                                     lua,
-                                     definition.max_pierce );
-    formulas["minimum_bash_scaling"] = numeric_formula(
-                                           lua, definition.min_bash_scaling );
-    formulas["bash_scaling_increment"] = numeric_formula(
-            lua, definition.bash_scaling_increment );
-    formulas["maximum_bash_scaling"] = numeric_formula(
-                                           lua, definition.max_bash_scaling );
-    formulas["base_energy_cost"] = numeric_formula(
-                                       lua,
-                                       definition.base_energy_cost );
-    formulas["energy_increment"] = numeric_formula(
-                                       lua,
-                                       definition.energy_increment );
-    formulas["final_energy_cost"] = numeric_formula(
-                                        lua,
-                                        definition.final_energy_cost );
-    formulas["difficulty"] = numeric_formula(
-                                 lua, definition.difficulty );
-    formulas["projectiles"] = numeric_formula(
-                                  lua,
-                                  definition.multiple_projectiles );
-    formulas["maximum_level"] = numeric_formula(
-                                    lua,
-                                    definition.max_level );
-    formulas["base_casting_time_moves"] = numeric_formula(
-            lua, definition.base_casting_time );
+    formulas["minimum_accuracy"] = numeric_formula( lua, definition.min_accuracy );
+    formulas["accuracy_increment"] = numeric_formula( lua, definition.accuracy_increment );
+    formulas["maximum_accuracy"] = numeric_formula( lua, definition.max_accuracy );
+    formulas["minimum_damage"] = numeric_formula( lua, definition.min_damage );
+    formulas["damage_increment"] = numeric_formula( lua, definition.damage_increment );
+    formulas["maximum_damage"] = numeric_formula( lua, definition.max_damage );
+    formulas["minimum_range"] = numeric_formula( lua, definition.min_range );
+    formulas["range_increment"] = numeric_formula( lua, definition.range_increment );
+    formulas["maximum_range"] = numeric_formula( lua, definition.max_range );
+    formulas["minimum_area"] = numeric_formula( lua, definition.min_aoe );
+    formulas["area_increment"] = numeric_formula( lua, definition.aoe_increment );
+    formulas["maximum_area"] = numeric_formula( lua, definition.max_aoe );
+    formulas["minimum_damage_over_time"] = numeric_formula( lua, definition.min_dot );
+    formulas["damage_over_time_increment"] = numeric_formula( lua, definition.dot_increment );
+    formulas["maximum_damage_over_time"] = numeric_formula( lua, definition.max_dot );
+    formulas["minimum_duration_moves"] = numeric_formula( lua, definition.min_duration );
+    formulas["duration_increment_moves"] = numeric_formula( lua, definition.duration_increment );
+    formulas["maximum_duration_moves"] = numeric_formula( lua, definition.max_duration );
+    formulas["minimum_pierce"] = numeric_formula( lua, definition.min_pierce );
+    formulas["pierce_increment"] = numeric_formula( lua, definition.pierce_increment );
+    formulas["maximum_pierce"] = numeric_formula( lua, definition.max_pierce );
+    formulas["minimum_bash_scaling"] = numeric_formula( lua, definition.min_bash_scaling );
+    formulas["bash_scaling_increment"] = numeric_formula( lua, definition.bash_scaling_increment );
+    formulas["maximum_bash_scaling"] = numeric_formula( lua, definition.max_bash_scaling );
+    formulas["base_energy_cost"] = numeric_formula( lua, definition.base_energy_cost );
+    formulas["energy_increment"] = numeric_formula( lua, definition.energy_increment );
+    formulas["final_energy_cost"] = numeric_formula( lua, definition.final_energy_cost );
+    formulas["difficulty"] = numeric_formula( lua, definition.difficulty );
+    formulas["projectiles"] = numeric_formula( lua, definition.multiple_projectiles );
+    formulas["maximum_level"] = numeric_formula( lua, definition.max_level );
+    formulas["base_casting_time_moves"] = numeric_formula( lua, definition.base_casting_time );
     formulas["casting_time_increment_moves"] = numeric_formula(
             lua, definition.casting_time_increment );
-    formulas["final_casting_time_moves"] = numeric_formula(
-            lua, definition.final_casting_time );
-    result["formulas"] = std::move( formulas );
+    formulas["final_casting_time_moves"] = numeric_formula( lua, definition.final_casting_time );
+    return formulas;
+}
 
+void populate_spell_metadata_and_relations(
+    sol::state_view lua, sol::table &result, const spell_type &definition )
+{
     sol::table channel = lua.create_table();
     channel["turns"] = definition.channelling_turns;
     channel["spell"] = definition.channel_spell;
     channel["end_spell"] = definition.channel_end_spell;
-    channel["interrupt_spell"] =
-        definition.channel_interrupt_spell;
-    channel["uses_energy"] =
-        definition.channel_uses_energy;
+    channel["interrupt_spell"] = definition.channel_interrupt_spell;
+    channel["uses_energy"] = definition.channel_uses_energy;
     result["channel"] = std::move( channel );
 
     sol::table sound = lua.create_table();
-    sound["description"] =
-        definition.sound_description.translated();
+    sound["description"] = definition.sound_description.translated();
     sound["ambient"] = definition.sound_ambient;
     sound["id"] = definition.sound_id;
     sound["variant"] = definition.sound_variant;
     result["sound"] = std::move( sound );
 
-    result["valid_targets"] = valid_target_page(
-                                  lua,
-                                  definition.valid_targets );
-    result["flags"] = detail::make_string_page(
-                          lua, maximum_relation_values, definition.flags );
+    result["valid_targets"] = valid_target_page( lua, definition.valid_targets );
+    result["flags"] = detail::make_string_page( lua, maximum_relation_values, definition.flags );
     result["targeted_monsters"] = detail::make_typed_id_page(
                                       lua, maximum_relation_values, definition.targeted_monster_ids,
                                       "monster" );
@@ -381,14 +302,29 @@ sol::table snapshot_definition(
     result["ignored_species"] = detail::make_typed_id_page(
                                     lua, maximum_relation_values, definition.ignored_species_ids,
                                     "species" );
-    result["additional_spells"] = additional_spell_page(
-                                      lua,
-                                      definition.additional_spells );
-    result["learned_spells"] = learned_spell_page(
-                                   lua,
-                                   definition.learn_spells );
-    result["sources"] = source_page(
-                            lua, definition.src );
+    result["additional_spells"] = additional_spell_page( lua, definition.additional_spells );
+    result["learned_spells"] = learned_spell_page( lua, definition.learn_spells );
+    result["sources"] = source_page( lua, definition.src );
+}
+
+} // namespace
+
+sol::table snapshot_definition(
+    sol::state_view lua, const spell_type &definition )
+{
+    sol::table result = lua.create_table();
+    result["id"] = script_game_id( "spell", definition.id.str() );
+    result["name"] = definition.name.translated();
+    result["description"] = definition.description.translated();
+    result["message"] = definition.message.translated();
+    result["teachable"] = definition.teachable;
+    result["effect"] = definition.effect_name;
+    result["effect_data"] = definition.effect_str;
+    result["shape"] = io::enum_to_string( definition.spell_area );
+    result["energy_source"] = io::enum_to_string( definition.get_energy_source() );
+    populate_spell_references( result, definition );
+    result["formulas"] = snapshot_spell_formulas( lua, definition );
+    populate_spell_metadata_and_relations( lua, result, definition );
     return result;
 }
 

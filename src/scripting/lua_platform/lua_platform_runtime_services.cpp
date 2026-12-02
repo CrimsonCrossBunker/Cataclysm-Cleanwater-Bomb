@@ -432,6 +432,71 @@ class use_context_lease
         use_context_data &context_;
 };
 
+rt_services_detail::service_install_context make_service_install_context(
+    const std::weak_ptr<runtime> &weak )
+{
+    auto runtime_generation = [weak]() {
+        const std::shared_ptr<runtime> owner = weak.lock();
+        return owner ? owner->handle_runtime() :
+               cata::lua_platform::game_handle_runtime();
+    };
+    auto world_generation = []() {
+        return active_world_generation;
+    };
+    auto require_read = [weak]() {
+        require_live_runtime( weak, "Platform domain services" );
+    };
+    auto require_write = [weak]() {
+        require_live_runtime( weak, "Platform domain mutations" );
+        if( !runtime_callback_is_active( weak ) ) {
+            throw std::runtime_error(
+                "Platform domain mutations are only available inside a runtime callback" );
+        }
+        if( platform_mapgen_callback_write_depth > 0 ) {
+            throw std::runtime_error(
+                "Mapgen callbacks may mutate only through ScriptMapgenContext" );
+        }
+        cata::lua_platform::bump_item_query_mutation_epoch();
+    };
+    auto has_callback = [weak]() {
+        return runtime_callback_is_active( weak );
+    };
+    auto random_index = [weak]( const std::size_t count ) {
+        const std::shared_ptr<runtime> owner = weak.lock();
+        if( !owner || !owner->world_is_ready || owner->callback_depth <= 0 ) {
+            throw std::runtime_error(
+                "Platform gameplay randomness is only available inside a runtime callback" );
+        }
+        if( count == 0 ) {
+            throw std::invalid_argument( "Platform random selection requires a non-empty range" );
+        }
+        std::uniform_int_distribution<std::size_t> distribution( 0, count - 1 );
+        return distribution( owner->random_engine );
+    };
+    return rt_services_detail::service_install_context{
+        weak, std::move( runtime_generation ), std::move( world_generation ),
+        std::move( require_read ), std::move( require_write ),
+        std::move( has_callback ), std::move( random_index )
+    };
+}
+
+std::function<void()> make_require_values_guard( const std::weak_ptr<runtime> &weak )
+{
+    return [weak]() {
+        if( weak.expired() ) {
+            throw std::runtime_error( "stale Platform runtime" );
+        }
+    };
+}
+
+std::function<bool()> make_has_avatar_death_callback( const std::weak_ptr<runtime> &weak )
+{
+    return [weak]() {
+        const std::shared_ptr<runtime> owner = weak.lock();
+        return owner && owner->avatar_death_callback;
+    };
+}
+
 } // namespace
 
 std::optional<int> invoke_use_handler( std::string_view mod_id,
@@ -628,154 +693,67 @@ void install_runtime_api( const std::shared_ptr<runtime> &value,
         "set_value", &computer_access_context::set_value,
         "remove_value", &computer_access_context::remove_value );
     detail::install_runtime_dialogue_presentation_api( value, lua, ccb );
-
     detail::install_runtime_callback_api( value, lua, ccb );
-
     detail::install_runtime_state_task_api( value, lua, ccb );
-
-    const std::weak_ptr<runtime> weak = value;
-
-    sol::table services = lua.create_table();
 
     // Platform installs the domain-shaped services directly into its one
     // authoring contract. No legacy global table or compatibility namespace is
     // created.
-    const auto runtime_generation = [weak]() {
-        const std::shared_ptr<runtime> owner = weak.lock();
-        return owner ? owner->handle_runtime() :
-               cata::lua_platform::game_handle_runtime();
-    };
-    const auto world_generation = []() {
-        return active_world_generation;
-    };
-    const auto require_read = [weak]() {
-        require_live_runtime( weak, "Platform domain services" );
-    };
-    const auto require_write = [weak]() {
-        require_live_runtime( weak, "Platform domain mutations" );
-        if( !runtime_callback_is_active( weak ) ) {
-            throw std::runtime_error(
-                "Platform domain mutations are only available inside a runtime callback" );
-        }
-        if( platform_mapgen_callback_write_depth > 0 ) {
-            throw std::runtime_error(
-                "Mapgen callbacks may mutate only through ScriptMapgenContext" );
-        }
-        cata::lua_platform::bump_item_query_mutation_epoch();
-    };
-    const auto has_callback = [weak]() {
-        return runtime_callback_is_active( weak );
-    };
-    const auto random_index = [weak]( const std::size_t count ) {
-        const std::shared_ptr<runtime> owner = weak.lock();
-        if( !owner || !owner->world_is_ready || owner->callback_depth <= 0 ) {
-            throw std::runtime_error(
-                "Platform gameplay randomness is only available inside a runtime callback" );
-        }
-        if( count == 0 ) {
-            throw std::invalid_argument( "Platform random selection requires a non-empty range" );
-        }
-        std::uniform_int_distribution<std::size_t> distribution( 0, count - 1 );
-        return distribution( owner->random_engine );
-    };
-    const auto require_values = [weak]() {
-        if( weak.expired() ) {
-            throw std::runtime_error( "stale Platform runtime" );
-        }
-    };
-
-    const rt_services_detail::service_install_context ctx{
-        weak, runtime_generation, world_generation, require_read,
-        require_write, has_callback, random_index
-    };
+    const std::weak_ptr<runtime> weak = value;
+    sol::table services = lua.create_table();
+    const rt_services_detail::service_install_context ctx =
+        make_service_install_context( weak );
+    const auto &rt = ctx.runtime_generation;
+    const auto &wg = ctx.world_generation;
+    const auto &rd = ctx.require_read;
+    const auto &wr = ctx.require_write;
 
     rt_services_detail::install_services_core( lua, services, ctx );
-    cata::lua_platform::install_mapgen_service_api(
-        services, runtime_generation, world_generation, require_read, require_write );
-    cata::lua_platform::install_value_type_api( lua, services, require_values );
-    cata::lua_platform::install_registry_api( lua, services, require_read, require_read );
-    cata::lua_platform::install_time_api( services, require_read, require_write );
-    cata::lua_platform::install_game_handle_api( lua, services, runtime_generation,
-            world_generation, require_read );
-    cata::lua_platform::install_creature_api( services, runtime_generation, world_generation,
-            require_read, require_write );
-    cata::lua_platform::install_effect_api( services, runtime_generation, world_generation,
-                                            require_read, require_write );
-    cata::lua_platform::install_bionic_api( services, runtime_generation, world_generation,
-                                            require_read, require_write );
-    cata::lua_platform::install_mutation_api( services, runtime_generation, world_generation,
-            require_read, require_write );
-    cata::lua_platform::install_skill_api( services, runtime_generation, world_generation,
-                                           require_read, require_write );
-    cata::lua_platform::install_proficiency_api( services, runtime_generation, world_generation,
-            require_read, require_write );
-    cata::lua_platform::install_vitamin_api( services, runtime_generation, world_generation,
-            require_read, require_write );
-    cata::lua_platform::install_addiction_api( services, runtime_generation, world_generation,
-            require_read, require_write );
-    cata::lua_platform::install_need_api( services, runtime_generation, world_generation,
-                                          require_read, require_write );
-    cata::lua_platform::install_activity_api(
-        services, runtime_generation, world_generation,
-        require_read, require_write, has_callback );
-    cata::lua_platform::install_martial_art_api( services, runtime_generation, world_generation,
-            require_read, require_write );
+    cata::lua_platform::install_mapgen_service_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_value_type_api( lua, services, make_require_values_guard( weak ) );
+    cata::lua_platform::install_registry_api( lua, services, rd, rd );
+    cata::lua_platform::install_time_api( services, rd, wr );
+    cata::lua_platform::install_game_handle_api( lua, services, rt, wg, rd );
+    cata::lua_platform::install_creature_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_effect_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_bionic_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_mutation_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_skill_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_proficiency_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_vitamin_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_addiction_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_need_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_activity_api( services, rt, wg, rd, wr, ctx.has_callback );
+    cata::lua_platform::install_martial_art_api( services, rt, wg, rd, wr );
     rt_services_detail::install_services_character_extras( lua, services, ctx );
-
-    cata::lua_platform::install_vehicle_api( services, runtime_generation, world_generation,
-            require_read, require_write );
-    cata::lua_platform::install_npc_api(
-        services, runtime_generation, world_generation,
-        require_read, require_write, runtime_npc_identity_changed );
-    cata::lua_platform::install_trade_api( services, runtime_generation, world_generation,
-                                           require_read, require_write );
-    cata::lua_platform::install_magic_api( services, runtime_generation, world_generation,
-                                           require_read, require_write );
-    cata::lua_platform::install_mission_api( services, runtime_generation, world_generation,
-            require_read, require_write );
-    cata::lua_platform::install_horde_api( services, runtime_generation, world_generation,
-                                           require_read, require_write );
-    cata::lua_platform::install_world_api( services, runtime_generation, world_generation,
-                                           require_read, require_write );
-    cata::lua_platform::install_map_api( services, runtime_generation, world_generation,
-                                         require_read, require_write );
-    cata::lua_platform::install_item_api( services, runtime_generation, world_generation,
-                                          require_read, require_write );
-    cata::lua_platform::install_zone_api( lua, services, runtime_generation, world_generation,
-                                          require_read, require_write );
-    cata::lua_platform::install_achievement_api( services, require_read, require_write );
-    cata::lua_platform::install_statistics_api( services, require_read );
-    cata::lua_platform::install_faction_api(
-        services, runtime_generation, world_generation,
-        require_read, require_write );
-    cata::lua_platform::install_camp_api(
-        services, runtime_generation, world_generation,
-        require_read, require_write );
-    cata::lua_platform::install_weather_api( services, require_read, require_write );
-    cata::lua_platform::install_crafting_api(
-        services, runtime_generation, world_generation,
-        require_read, require_write );
+    cata::lua_platform::install_vehicle_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_npc_api( services, rt, wg, rd, wr, runtime_npc_identity_changed );
+    cata::lua_platform::install_trade_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_magic_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_mission_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_horde_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_world_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_map_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_item_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_zone_api( lua, services, rt, wg, rd, wr );
+    cata::lua_platform::install_achievement_api( services, rd, wr );
+    cata::lua_platform::install_statistics_api( services, rd );
+    cata::lua_platform::install_faction_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_camp_api( services, rt, wg, rd, wr );
+    cata::lua_platform::install_weather_api( services, rd, wr );
+    cata::lua_platform::install_crafting_api( services, rt, wg, rd, wr );
     rt_services_detail::install_services_world_extras( services, ctx );
-
-    cata::lua_platform::install_overmap_api( services, runtime_generation, world_generation,
-            require_read, require_write, random_index );
-    cata::lua_platform::install_snapshot_api(
-        services, runtime_generation, world_generation, require_read );
-    cata::lua_platform::install_world_info_api( services, require_read, require_write,
-            has_callback );
+    cata::lua_platform::install_overmap_api( services, rt, wg, rd, wr, ctx.random_index );
+    cata::lua_platform::install_snapshot_api( services, rt, wg, rd );
+    cata::lua_platform::install_world_info_api( services, rd, wr, ctx.has_callback );
     rt_services_detail::install_services_text_random( lua, services, ctx );
     rt_services_detail::install_services_gameplay_events( lua, services, ctx );
-
-    cata::lua_platform::install_game_interaction_api( services, require_write, has_callback );
+    cata::lua_platform::install_game_interaction_api( services, wr, ctx.has_callback );
     rt_services_detail::install_services_sound_extras( services, ctx );
     cata::lua_platform::install_game_world_service_api(
-        services, runtime_generation, world_generation, require_read, require_write,
-    require_write, has_callback, [weak]() {
-        const std::shared_ptr<runtime> owner = weak.lock();
-        return owner && owner->avatar_death_callback;
-    } );
-    cata::lua_platform::install_variable_api( services, runtime_generation, world_generation,
-            require_read, require_write, has_callback );
+        services, rt, wg, rd, wr, wr, ctx.has_callback,
+        make_has_avatar_death_callback( weak ) );
+    cata::lua_platform::install_variable_api( services, rt, wg, rd, wr, ctx.has_callback );
     ccb["services"] = std::move( services );
 }
 

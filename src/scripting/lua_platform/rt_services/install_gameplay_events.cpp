@@ -42,12 +42,54 @@ namespace cata::lua_platform::rt_services_detail
 
 using detail::find_active_runtime;
 
-void install_services_gameplay_events( sol::state &lua, sol::table &services,
-                                       const service_install_context &ctx )
+namespace
 {
-    const auto &require_read = ctx.require_read;
-    const auto &require_write = ctx.require_write;
-    sol::table gameplay = lua.create_table();
+
+void require_option_id( std::string_view id )
+{
+    if( id.empty() || id.size() > 256 ||
+        !std::all_of(
+            id.begin(), id.end(),
+    []( const unsigned char ch ) {
+        return ch >= 0x20U && ch != 0x7fU;
+    } ) ) {
+        throw std::invalid_argument(
+            "services.gameplay.options requires a 1..256 byte "
+            "non-control option id" );
+    }
+}
+
+sol::table option_snapshot( sol::state_view state, const std::string &id )
+{
+    options_manager::cOpt &entry = get_options().get_option( id );
+    sol::table value = state.create_table();
+    value["id"] = id;
+    value["type"] = entry.getType();
+    value["value"] = entry.getValue();
+    value["display_value"] = entry.getValueName();
+    value["default_value"] = entry.getDefaultText( false );
+    value["name"] = entry.getMenuText();
+    value["description"] = entry.getTooltip();
+    value["page"] = entry.getPage();
+    value["hidden"] = entry.is_hidden();
+    value["prerequisite_satisfied"] = entry.checkPrerequisite();
+    return value;
+}
+
+tripoint_abs_ms require_environment_absolute_position(
+    const cata::lua_platform::script_tripoint_coord &position,
+    const std::string &api_name )
+{
+    if( position.native_origin() != coords::origin::abs ||
+        position.native_scale() != coords::scale::map_square ) {
+        throw std::invalid_argument(
+            api_name + " requires an absolute map-square Tripoint" );
+    }
+    return tripoint_abs_ms( position.to_native() );
+}
+
+void install_gameplay_strings( sol::state &lua, sol::table &gameplay )
+{
     sol::table strings = lua.create_table();
     strings.set_function( "any_equal", []( const sol::table & values ) {
         const std::size_t count = require_dense_array(
@@ -87,7 +129,12 @@ void install_services_gameplay_events( sol::state &lua, sol::table &services,
         return true;
     } );
     gameplay["strings"] = std::move( strings );
+}
 
+void install_gameplay_mods( sol::state &lua, sol::table &gameplay,
+                            const service_install_context &ctx )
+{
+    const auto &require_read = ctx.require_read;
     sol::table mods = lua.create_table();
     mods.set_function( "is_loaded", [require_read]( const std::string & id ) {
         require_read();
@@ -136,40 +183,15 @@ void install_services_gameplay_events( sol::state &lua, sol::table &services,
                static_cast<int>( std::distance( order.begin(), found ) );
     } );
     gameplay["mods"] = std::move( mods );
+}
 
-    const auto require_option_id = []( std::string_view id ) {
-        if( id.empty() || id.size() > 256 ||
-            !std::all_of(
-                id.begin(), id.end(),
-        []( const unsigned char ch ) {
-        return ch >= 0x20U && ch != 0x7fU;
-    } ) ) {
-            throw std::invalid_argument(
-                "services.gameplay.options requires a 1..256 byte "
-                "non-control option id" );
-        }
-    };
-    const auto option_snapshot = []( sol::state_view state,
-    const std::string & id ) {
-        options_manager::cOpt &entry =
-            get_options().get_option( id );
-        sol::table value = state.create_table();
-        value["id"] = id;
-        value["type"] = entry.getType();
-        value["value"] = entry.getValue();
-        value["display_value"] = entry.getValueName();
-        value["default_value"] = entry.getDefaultText( false );
-        value["name"] = entry.getMenuText();
-        value["description"] = entry.getTooltip();
-        value["page"] = entry.getPage();
-        value["hidden"] = entry.is_hidden();
-        value["prerequisite_satisfied"] =
-            entry.checkPrerequisite();
-        return value;
-    };
+void install_gameplay_options( sol::state &lua, sol::table &gameplay,
+                               const service_install_context &ctx )
+{
+    const auto &require_read = ctx.require_read;
     sol::table gameplay_options = lua.create_table();
     gameplay_options.set_function(
-    "has", [require_read, require_option_id]( const std::string & id ) {
+    "has", [require_read]( const std::string & id ) {
         require_read();
         require_option_id( id );
         return get_options().has_option( id );
@@ -185,8 +207,7 @@ void install_services_gameplay_events( sol::state &lua, sol::table &services,
         return ::get_option<float>( id, true );
     } );
     gameplay_options.set_function(
-        "get", [require_read, require_option_id, option_snapshot](
-    sol::this_state lua_state, const std::string & id ) {
+    "get", [require_read]( sol::this_state lua_state, const std::string & id ) {
         require_read();
         require_option_id( id );
         sol::state_view state( lua_state );
@@ -197,8 +218,7 @@ void install_services_gameplay_events( sol::state &lua, sol::table &services,
                    state, option_snapshot( state, id ) );
     } );
     gameplay_options.set_function(
-        "value", [require_read, require_option_id](
-    sol::this_state lua_state, const std::string & id ) {
+    "value", [require_read]( sol::this_state lua_state, const std::string & id ) {
         require_read();
         require_option_id( id );
         sol::state_view state( lua_state );
@@ -209,8 +229,13 @@ void install_services_gameplay_events( sol::state &lua, sol::table &services,
                    state, get_options().get_option( id ).getValue() );
     } );
     gameplay["options"] = std::move( gameplay_options );
+}
 
-    sol::table environment = lua.create_table();
+void install_environment_dimensions( sol::table &environment,
+                                     const service_install_context &ctx )
+{
+    const auto &require_read = ctx.require_read;
+    const auto &require_write = ctx.require_write;
     environment.set_function( "dimension", [require_read]() {
         require_read();
         if( g == nullptr ) {
@@ -232,7 +257,7 @@ void install_services_gameplay_events( sol::state &lua, sol::table &services,
             !std::all_of(
                 dimension.begin(), dimension.end(),
         []( const unsigned char ch ) {
-        return std::isalnum( ch ) || ch == '_' || ch == '-';
+            return std::isalnum( ch ) || ch == '_' || ch == '-';
         } ) ) {
             throw std::invalid_argument(
                 "services.gameplay.environment.clear_saved_dimension requires a safe 1..128 byte dimension id" );
@@ -266,18 +291,14 @@ void install_services_gameplay_events( sol::state &lua, sol::table &services,
         require_read();
         return ::is_night( calendar::turn );
     } );
-    const auto require_environment_absolute_position = [](
-            const cata::lua_platform::script_tripoint_coord & position,
-    const std::string & api_name ) {
-        if( position.native_origin() != coords::origin::abs ||
-            position.native_scale() != coords::scale::map_square ) {
-            throw std::invalid_argument(
-                api_name + " requires an absolute map-square Tripoint" );
-        }
-        return tripoint_abs_ms( position.to_native() );
-    };
-    environment.set_function( "is_outside", [require_read,
-            require_environment_absolute_position](
+}
+
+void install_environment_spatial( sol::table &environment,
+                                  const service_install_context &ctx )
+{
+    const auto &require_read = ctx.require_read;
+    const auto &require_write = ctx.require_write;
+    environment.set_function( "is_outside", [require_read](
     const cata::lua_platform::script_tripoint_coord & position ) {
         require_read();
         map &here = get_map();
@@ -288,7 +309,7 @@ void install_services_gameplay_events( sol::state &lua, sol::table &services,
         }
         return here.is_outside( here.get_bub( absolute ) );
     } );
-    environment.set_function( "is_passable", [require_read, require_environment_absolute_position](
+    environment.set_function( "is_passable", [require_read](
     const cata::lua_platform::script_tripoint_coord & position ) {
         require_read();
         map &here = get_map();
@@ -296,7 +317,7 @@ void install_services_gameplay_events( sol::state &lua, sol::table &services,
                                              position, "services.gameplay.environment.is_passable" );
         return !here.impassable( here.get_bub( absolute ) );
     } );
-    environment.set_function( "marlossify", [require_write, require_environment_absolute_position](
+    environment.set_function( "marlossify", [require_write](
     const cata::lua_platform::script_tripoint_coord & position ) {
         require_write();
         map &here = get_map();
@@ -305,7 +326,7 @@ void install_services_gameplay_events( sol::state &lua, sol::table &services,
         fungal_effects().marlossify( here.get_bub( absolute ) );
     } );
     environment.set_function( "line_of_sight",
-                              [require_read, require_environment_absolute_position](
+                              [require_read](
                                   const cata::lua_platform::script_tripoint_coord & from,
                                   const cata::lua_platform::script_tripoint_coord & to,
                                   const double range,
@@ -329,6 +350,13 @@ void install_services_gameplay_events( sol::state &lua, sol::table &services,
         return here.sees( first, second, static_cast<int>( native_range ),
                           with_fields.value_or( true ) );
     } );
+}
+
+void install_environment_tile_mutations( sol::table &environment,
+        const service_install_context &ctx )
+{
+    const auto &require_read = ctx.require_read;
+    const auto &require_write = ctx.require_write;
     environment.set_function( "furniture_has_flag", [require_read](
     const cata::lua_platform::script_tripoint_coord & position, const std::string & flag ) {
         require_read();
@@ -372,8 +400,7 @@ void install_services_gameplay_events( sol::state &lua, sol::table &services,
         const tripoint_abs_ms absolute( position.to_native() );
         return here.furn( here.get_bub( absolute ) ).id().str();
     } );
-    environment.set_function( "set_furniture", [require_write,
-            require_environment_absolute_position](
+    environment.set_function( "set_furniture", [require_write](
                                   const cata::lua_platform::script_tripoint_coord & position,
                                   const std::string & furniture_id,
                                   const sol::optional<double> &requested_radius,
@@ -387,8 +414,7 @@ void install_services_gameplay_events( sol::state &lua, sol::table &services,
                                        requested_square.value_or( false ),
                                        requested_avoid_creatures.value_or( false ) );
     } );
-    environment.set_function( "set_terrain", [require_write,
-            require_environment_absolute_position](
+    environment.set_function( "set_terrain", [require_write](
                                   const cata::lua_platform::script_tripoint_coord & position,
                                   const std::string & terrain_id,
                                   const sol::optional<double> &requested_radius,
@@ -402,8 +428,7 @@ void install_services_gameplay_events( sol::state &lua, sol::table &services,
                                      requested_square.value_or( false ),
                                      requested_avoid_creatures.value_or( false ) );
     } );
-    environment.set_function( "set_trap_area", [require_write,
-            require_environment_absolute_position](
+    environment.set_function( "set_trap_area", [require_write](
                                   const cata::lua_platform::script_tripoint_coord & position,
                                   const std::string & trap_id,
                                   const sol::optional<double> &requested_radius,
@@ -415,8 +440,7 @@ void install_services_gameplay_events( sol::state &lua, sol::table &services,
                                        requested_radius.value_or( 1.0 ),
                                        requested_square.value_or( false ) );
     } );
-    environment.set_function( "add_field_area", [require_write,
-            require_environment_absolute_position](
+    environment.set_function( "add_field_area", [require_write](
                                   const cata::lua_platform::script_tripoint_coord & position,
     const std::string & field_id, const sol::optional<sol::table> &options ) {
         require_write();
@@ -424,6 +448,12 @@ void install_services_gameplay_events( sol::state &lua, sol::table &services,
                                              position, "services.gameplay.environment.add_field_area" );
         return add_platform_field_area( absolute, field_id, options );
     } );
+}
+
+void install_environment_tile_queries( sol::table &environment,
+                                       const service_install_context &ctx )
+{
+    const auto &require_read = ctx.require_read;
     environment.set_function( "field_exists", [require_read](
                                   const cata::lua_platform::script_tripoint_coord & position, const std::string & field_id,
     const sol::optional<bool> &alive_only ) {
@@ -497,9 +527,12 @@ void install_services_gameplay_events( sol::state &lua, sol::table &services,
         return get_avatar().get_mon_visible().dangerous[
                    static_cast<int>( *dir )];
     } );
-    gameplay["environment"] = std::move( environment );
-    services["gameplay"] = std::move( gameplay );
+}
 
+void install_native_events( sol::state &lua, sol::table &services,
+                            const service_install_context &ctx )
+{
+    const auto &require_write = ctx.require_write;
     sol::table native_events = lua.create_table();
     native_events.set_function(
         "emit",
@@ -571,7 +604,27 @@ void install_services_gameplay_events( sol::state &lua, sol::table &services,
         return true;
     } );
     services["native_events"] = std::move( native_events );
+}
 
+} // namespace
+
+void install_services_gameplay_events( sol::state &lua, sol::table &services,
+                                       const service_install_context &ctx )
+{
+    sol::table gameplay = lua.create_table();
+    install_gameplay_strings( lua, gameplay );
+    install_gameplay_mods( lua, gameplay, ctx );
+    install_gameplay_options( lua, gameplay, ctx );
+
+    sol::table environment = lua.create_table();
+    install_environment_dimensions( environment, ctx );
+    install_environment_spatial( environment, ctx );
+    install_environment_tile_mutations( environment, ctx );
+    install_environment_tile_queries( environment, ctx );
+    gameplay["environment"] = std::move( environment );
+    services["gameplay"] = std::move( gameplay );
+
+    install_native_events( lua, services, ctx );
 }
 
 } // namespace cata::lua_platform::rt_services_detail

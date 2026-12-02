@@ -5,19 +5,26 @@
 namespace cata::lua_platform
 {
 
-void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) const
+namespace
 {
-    const auto hash_optional = [&]( const auto & value ) {
-        hash_part( state, value ? "specified" : "inherit" );
-        if( value ) {
-            if constexpr( std::is_same_v<std::decay_t<decltype( *value )>, std::string> ) {
-                hash_part( state, *value );
-            } else {
-                hash_part( state, std::to_string( *value ) );
-            }
+
+template<typename Optional>
+void hash_optional( std::uint64_t &state, const Optional &value )
+{
+    hash_part( state, value ? "specified" : "inherit" );
+    if( value ) {
+        if constexpr( std::is_same_v<std::decay_t<decltype( *value )>, std::string> ) {
+            hash_part( state, *value );
+        } else {
+            hash_part( state, std::to_string( *value ) );
         }
-    };
-    for( const region_settings_ravine_registration &entry : pimpl_->region_settings_ravines ) {
+    }
+}
+
+template<typename Impl>
+void hash_terrain_feature_regions( const Impl &self, std::uint64_t &state )
+{
+    for( const region_settings_ravine_registration &entry : self.region_settings_ravines ) {
         hash_part( state, "region_settings_ravine" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -26,7 +33,7 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
         hash_part( state, std::to_string( entry.definition->ravine_width ) );
         hash_part( state, std::to_string( entry.definition->ravine_depth ) );
     }
-    for( const region_settings_lake_registration &entry : pimpl_->region_settings_lakes ) {
+    for( const region_settings_lake_registration &entry : self.region_settings_lakes ) {
         hash_part( state, "region_settings_lake" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -54,7 +61,7 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
             hash_part( state, alias.match_type );
         }
     }
-    for( const region_settings_ocean_registration &entry : pimpl_->region_settings_oceans ) {
+    for( const region_settings_ocean_registration &entry : self.region_settings_oceans ) {
         hash_part( state, "region_settings_ocean" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -72,7 +79,7 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
         hash_optional_distance( "ocean_start_south", entry.definition->ocean_start_south );
         hash_part( state, std::to_string( entry.definition->sandy_beach_width ) );
     }
-    for( const region_settings_forest_registration &entry : pimpl_->region_settings_forests ) {
+    for( const region_settings_forest_registration &entry : self.region_settings_forests ) {
         hash_part( state, "region_settings_forest" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -87,7 +94,7 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
             hash_part( state, std::to_string( inc ) );
         }
     }
-    for( const region_settings_river_registration &entry : pimpl_->region_settings_rivers ) {
+    for( const region_settings_river_registration &entry : self.region_settings_rivers ) {
         hash_part( state, "region_settings_river" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -97,8 +104,13 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
         hash_part( state, std::to_string( entry.definition->river_branch_remerge_chance ) );
         hash_part( state, std::to_string( entry.definition->river_branch_scale_decrease ) );
     }
+}
+
+template<typename Impl>
+void hash_mapgen_and_highway_regions( const Impl &self, std::uint64_t &state )
+{
     for( const region_settings_forest_mapgen_registration &entry :
-         pimpl_->region_settings_forest_mapgens ) {
+         self.region_settings_forest_mapgens ) {
         hash_part( state, "region_settings_forest_mapgen" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -108,7 +120,7 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
             hash_part( state, biome_id );
         }
     }
-    for( const region_settings_map_extras_registration &entry : pimpl_->region_settings_map_extrases ) {
+    for( const region_settings_map_extras_registration &entry : self.region_settings_map_extrases ) {
         hash_part( state, "region_settings_map_extras" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -119,7 +131,7 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
         }
     }
     for( const region_settings_terrain_furniture_registration &entry :
-         pimpl_->region_settings_terrain_furnitures ) {
+         self.region_settings_terrain_furnitures ) {
         hash_part( state, "region_settings_terrain_furniture" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -130,7 +142,7 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
         }
     }
     for( const region_settings_forest_trail_registration &entry :
-         pimpl_->region_settings_forest_trails ) {
+         self.region_settings_forest_trails ) {
         hash_part( state, "region_settings_forest_trail" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -150,7 +162,7 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
         }
     }
     for( const region_settings_highway_registration &entry :
-         pimpl_->region_settings_highways ) {
+         self.region_settings_highways ) {
         hash_part( state, "region_settings_highway" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -172,7 +184,7 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
         hash_part( state, entry.definition->fallback_four_way_intersection_special );
         hash_part( state, entry.definition->fallback_supports );
 
-        const auto hash_building_bin = [&]( const char *name,
+        const auto hash_building_bin = [&state]( const char *name,
         const std::vector<std::pair<std::string, std::int64_t>> &bin ) {
             hash_part( state, name );
             hash_part( state, std::to_string( bin.size() ) );
@@ -187,7 +199,12 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
         hash_building_bin( "road_connections", entry.definition->road_connections );
         hash_building_bin( "interchanges", entry.definition->interchanges );
     }
-    for( const region_settings_registration &entry : pimpl_->region_settings ) {
+}
+
+template<typename Impl>
+void hash_region_settings_and_dimensions( const Impl &self, std::uint64_t &state )
+{
+    for( const region_settings_registration &entry : self.region_settings ) {
         const region_settings_definition_data &value = *entry.definition;
         hash_part( state, "region_settings" );
         hash_part( state, operation_name( entry.operation ) );
@@ -207,14 +224,14 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
         }
         hash_part( state, value.cities );
         hash_part( state, value.forest_composition );
-        hash_optional( value.forest_trails );
+        hash_optional( state, value.forest_trails );
         hash_part( state, value.weather );
-        hash_optional( value.forests );
-        hash_optional( value.rivers );
-        hash_optional( value.lakes );
-        hash_optional( value.ocean );
-        hash_optional( value.highways );
-        hash_optional( value.ravines );
+        hash_optional( state, value.forests );
+        hash_optional( state, value.rivers );
+        hash_optional( state, value.lakes );
+        hash_optional( state, value.ocean );
+        hash_optional( state, value.highways );
+        hash_optional( state, value.ravines );
         hash_part( state, value.map_extras );
         hash_part( state, value.terrain_furniture );
         hash_part( state, "feature_blacklist" );
@@ -236,14 +253,14 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
         hash_part( state, value.rail_connection );
         hash_part( state, value.intra_city_road_connection );
         hash_part( state, value.inter_city_road_connection );
-        hash_optional( value.place_swamps );
-        hash_optional( value.place_roads );
-        hash_optional( value.place_railroads );
-        hash_optional( value.place_railroads_before_roads );
-        hash_optional( value.place_specials );
-        hash_optional( value.neighbor_connections );
-        hash_optional( value.max_urbanity );
-        hash_optional( value.npc_spawn_time );
+        hash_optional( state, value.place_swamps );
+        hash_optional( state, value.place_roads );
+        hash_optional( state, value.place_railroads );
+        hash_optional( state, value.place_railroads_before_roads );
+        hash_optional( state, value.place_specials );
+        hash_optional( state, value.neighbor_connections );
+        hash_optional( state, value.max_urbanity );
+        hash_optional( state, value.npc_spawn_time );
         hash_part( state, value.urbanity_increase ? "specified" : "inherit" );
         if( value.urbanity_increase ) {
             for( const float increase : *value.urbanity_increase ) {
@@ -251,7 +268,7 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
             }
         }
     }
-    for( const option_slider_registration &entry : pimpl_->option_sliders ) {
+    for( const option_slider_registration &entry : self.option_sliders ) {
         const detail::option_slider_native_definition &value = *entry.definition;
         hash_part( state, "option_slider" );
         hash_part( state, operation_name( entry.operation ) );
@@ -273,20 +290,20 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
         }
     }
     for( const dimension_region_layout_registration &entry :
-         pimpl_->dimension_region_layouts ) {
+         self.dimension_region_layouts ) {
         hash_part( state, "dimension_region_layout" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
         hash_part( state, entry.definition->generation_mode );
         hash_part( state, entry.definition->uniform_region );
     }
-    for( const dimension_registration &entry : pimpl_->dimensions ) {
+    for( const dimension_registration &entry : self.dimensions ) {
         hash_part( state, "dimension" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
         hash_part( state, entry.definition->region_layout );
     }
-    for( const omt_placeholder_registration &entry : pimpl_->omt_placeholders ) {
+    for( const omt_placeholder_registration &entry : self.omt_placeholders ) {
         hash_part( state, "omt_placeholder" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -295,8 +312,13 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
             hash_part( state, row );
         }
     }
+}
+
+template<typename Impl>
+void hash_biomes_cities_and_missions( const Impl &self, std::uint64_t &state )
+{
     for( const region_terrain_furniture_registration &entry :
-         pimpl_->region_terrain_furnitures ) {
+         self.region_terrain_furnitures ) {
         hash_part( state, "region_terrain_furniture" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -316,7 +338,7 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
         }
     }
     for( const forest_biome_component_registration &entry :
-         pimpl_->forest_biome_components ) {
+         self.forest_biome_components ) {
         hash_part( state, "forest_biome_component" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -329,7 +351,7 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
             hash_part( state, std::to_string( weight ) );
         }
     }
-    for( const city_registration &entry : pimpl_->cities ) {
+    for( const city_registration &entry : self.cities ) {
         hash_part( state, "city" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -342,7 +364,7 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
         hash_part( state, std::to_string( entry.definition->pos[0] ) );
         hash_part( state, std::to_string( entry.definition->pos[1] ) );
     }
-    for( const faction_mission_registration &entry : pimpl_->faction_missions ) {
+    for( const faction_mission_registration &entry : self.faction_missions ) {
         hash_part( state, "faction_mission" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -367,19 +389,24 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
         }
         hash_part( state, entry.definition->footer );
     }
-    for( const region_settings_city_registration &entry : pimpl_->region_settings_cities ) {
+}
+
+template<typename Impl>
+void hash_city_settings_and_forest_mapgens( const Impl &self, std::uint64_t &state )
+{
+    for( const region_settings_city_registration &entry : self.region_settings_cities ) {
         hash_part( state, "region_settings_city" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
         hash_part( state, entry.definition->extends );
-        hash_optional( entry.definition->is_megacity );
-        hash_optional( entry.definition->city_size );
-        hash_optional( entry.definition->city_spacing );
-        hash_optional( entry.definition->shop_radius );
-        hash_optional( entry.definition->shop_sigma );
-        hash_optional( entry.definition->park_radius );
-        hash_optional( entry.definition->park_sigma );
-        hash_optional( entry.definition->name_snippet );
+        hash_optional( state, entry.definition->is_megacity );
+        hash_optional( state, entry.definition->city_size );
+        hash_optional( state, entry.definition->city_spacing );
+        hash_optional( state, entry.definition->shop_radius );
+        hash_optional( state, entry.definition->shop_sigma );
+        hash_optional( state, entry.definition->park_radius );
+        hash_optional( state, entry.definition->park_sigma );
+        hash_optional( state, entry.definition->name_snippet );
         hash_part( state, "houses" );
         hash_part( state, entry.definition->replace_houses ? "replace" : "extend" );
         hash_part( state, std::to_string( entry.definition->houses.size() ) );
@@ -402,7 +429,7 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
             hash_part( state, std::to_string( weight ) );
         }
     }
-    for( const forest_biome_mapgen_registration &entry : pimpl_->forest_biome_mapgens ) {
+    for( const forest_biome_mapgen_registration &entry : self.forest_biome_mapgens ) {
         hash_part( state, "forest_biome_mapgen" );
         hash_part( state, operation_name( entry.operation ) );
         hash_part( state, entry.definition->id );
@@ -438,6 +465,17 @@ void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) co
             }
         }
     }
+}
+
+} // namespace
+
+void worldgen_content_transaction::append_fingerprint( std::uint64_t &state ) const
+{
+    hash_terrain_feature_regions( *pimpl_, state );
+    hash_mapgen_and_highway_regions( *pimpl_, state );
+    hash_region_settings_and_dimensions( *pimpl_, state );
+    hash_biomes_cities_and_missions( *pimpl_, state );
+    hash_city_settings_and_forest_mapgens( *pimpl_, state );
 }
 
 } // namespace cata::lua_platform

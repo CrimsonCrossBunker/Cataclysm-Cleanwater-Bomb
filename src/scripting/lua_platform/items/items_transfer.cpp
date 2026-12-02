@@ -35,94 +35,40 @@ static bool same_item_holder(
     return false;
 }
 
-static std::optional<game_handle_error> insert_item_into_holder(
-    const resolved_item_holder &destination, const item &source_copy,
-    const item *source_original,
-    inserted_item &inserted )
+namespace
 {
-    inserted = {};
-    if( destination.descriptor.kind == item_holder_kind::character ) {
-        Character &character = *destination.character;
-        if( destination.descriptor.slot == "inventory" ) {
-            bool stack_conflict = false;
-            character.visit_items( [&source_copy, &stack_conflict, source_original](
-            item * candidate, item * ) {
-                if( candidate != nullptr && candidate != source_original &&
-                    candidate->stacks_with( source_copy ) ) {
-                    stack_conflict = true;
-                    return VisitResponse::ABORT;
-                }
-                return VisitResponse::NEXT;
-            } );
-            if( stack_conflict || !character.can_add(
-                    source_copy, source_original, false, false ) ) {
-                return game_handle_error{
-                    "destination_rejected",
-                    "The Character inventory rejected the exact Item transfer"
-                };
+
+std::optional<game_handle_error> insert_item_into_character_holder(
+    Character &character, const std::string &slot, const item &source_copy,
+    const item *source_original, inserted_item &inserted )
+{
+    if( slot == "inventory" ) {
+        bool stack_conflict = false;
+        character.visit_items( [&source_copy, &stack_conflict, source_original](
+        item * candidate, item * ) {
+            if( candidate != nullptr && candidate != source_original &&
+                candidate->stacks_with( source_copy ) ) {
+                stack_conflict = true;
+                return VisitResponse::ABORT;
             }
-            item_location location = character.try_add(
-                                         source_copy, source_original,
-                                         source_original,
-                                         false, false );
-            if( !location ) {
-                return game_handle_error{
-                    "destination_rejected",
-                    "The Character inventory rejected the exact Item transfer"
-                };
-            }
-            inserted.value = location.get_item();
-            inserted.rollback = [location]() mutable {
-                location.remove_item();
-                return location.get_item() == nullptr;
-            };
-            return std::nullopt;
-        }
-        if( destination.descriptor.slot == "wielded" ) {
-            if( character.has_weapon() ||
-                !character.can_wield( source_copy ).success() ) {
-                return game_handle_error{
-                    "destination_rejected",
-                    "The Character cannot accept the Item as its explicit weapon"
-                };
-            }
-            item copy = source_copy;
-            if( !character.wield( copy ) ) {
-                return game_handle_error{
-                    "destination_rejected",
-                    "The Character rejected the explicit wield destination"
-                };
-            }
-            item_location location = character.get_wielded_item();
-            if( !location ) {
-                return game_handle_error{
-                    "destination_rejected",
-                    "The explicit wield destination did not produce an Item"
-                };
-            }
-            inserted.value = location.get_item();
-            inserted.rollback = [location]() mutable {
-                location.remove_item();
-                return location.get_item() == nullptr;
-            };
-            return std::nullopt;
-        }
-        if( !character.can_wear( source_copy ).success() ) {
+            return VisitResponse::NEXT;
+        } );
+        if( stack_conflict || !character.can_add(
+                source_copy, source_original, false, false ) ) {
             return game_handle_error{
                 "destination_rejected",
-                "The Character rejected the explicit worn destination"
+                "The Character inventory rejected the exact Item transfer"
             };
         }
-        const item &copy = source_copy;
-        const std::optional<std::list<item>::iterator> worn =
-            character.wear_item( copy, false, true, true, true );
-        if( !worn ) {
+        item_location location = character.try_add(
+                                     source_copy, source_original,
+                                     source_original, false, false );
+        if( !location ) {
             return game_handle_error{
                 "destination_rejected",
-                "The Character rejected the explicit worn destination"
+                "The Character inventory rejected the exact Item transfer"
             };
         }
-        item_location location( character, & **worn );
         inserted.value = location.get_item();
         inserted.rollback = [location]() mutable {
             location.remove_item();
@@ -130,67 +76,128 @@ static std::optional<game_handle_error> insert_item_into_holder(
         };
         return std::nullopt;
     }
-
-    if( destination.descriptor.kind == item_holder_kind::map_tile ) {
-        map &here = get_map();
-        const tripoint_abs_ms absolute = destination.descriptor.tile->native_position();
-        const tripoint_bub_ms local = here.get_bub( absolute );
-        map_stack stack = here.i_at( local );
-        const int needed = source_copy.count_by_charges() ?
-                           source_copy.charges : 1;
-        if( !here.can_put_items( local ) ||
-            stack.amount_can_fit( source_copy ) < needed ) {
+    if( slot == "wielded" ) {
+        if( character.has_weapon() ||
+            !character.can_wield( source_copy ).success() ) {
             return game_handle_error{
                 "destination_rejected",
-                "The map tile cannot accept the complete Item transfer"
+                "The Character cannot accept the Item as its explicit weapon"
             };
         }
-        item &placed = here.add_item( local, source_copy );
-        if( placed.is_null() ) {
+        item copy = source_copy;
+        if( !character.wield( copy ) ) {
             return game_handle_error{
                 "destination_rejected",
-                "The map tile rejected the exact Item transfer"
+                "The Character rejected the explicit wield destination"
             };
         }
-        inserted.value = &placed;
-        inserted.rollback = [absolute, &placed]() mutable {
-            item_location location( map_cursor( absolute ), &placed );
+        item_location location = character.get_wielded_item();
+        if( !location ) {
+            return game_handle_error{
+                "destination_rejected",
+                "The explicit wield destination did not produce an Item"
+            };
+        }
+        inserted.value = location.get_item();
+        inserted.rollback = [location]() mutable {
             location.remove_item();
             return location.get_item() == nullptr;
         };
         return std::nullopt;
     }
-
-    if( destination.descriptor.kind == item_holder_kind::container_pocket ) {
-        if( destination.pocket->has_item_stacks_with( source_copy ) ) {
-            return game_handle_error{
-                "destination_rejected",
-                "The Item cannot be inserted into this container pocket"
-            };
-        }
-        const ret_val<item *> result = destination.pocket->insert_item(
-                                           source_copy, false, false, false );
-        if( !result.success() || result.value() == nullptr ) {
-            return game_handle_error{
-                "destination_rejected",
-                "The container pocket rejected the exact Item transfer"
-            };
-        }
-        destination.container->on_contents_changed();
-        inserted.value = result.value();
-        inserted.rollback = [pocket = destination.pocket,
-                             container = destination.container,
-        value = result.value()]() mutable {
-            const std::optional<item> removed = pocket->remove_item( *value );
-            if( removed )
-            {
-                container->on_contents_changed();
-            }
-            return removed.has_value();
+    if( !character.can_wear( source_copy ).success() ) {
+        return game_handle_error{
+            "destination_rejected",
+            "The Character rejected the explicit worn destination"
         };
-        return std::nullopt;
     }
+    const item &copy = source_copy;
+    const std::optional<std::list<item>::iterator> worn =
+        character.wear_item( copy, false, true, true, true );
+    if( !worn ) {
+        return game_handle_error{
+            "destination_rejected",
+            "The Character rejected the explicit worn destination"
+        };
+    }
+    item_location location( character, & **worn );
+    inserted.value = location.get_item();
+    inserted.rollback = [location]() mutable {
+        location.remove_item();
+        return location.get_item() == nullptr;
+    };
+    return std::nullopt;
+}
 
+std::optional<game_handle_error> insert_item_into_map_tile_holder(
+    const resolved_item_holder &destination, const item &source_copy,
+    inserted_item &inserted )
+{
+    map &here = get_map();
+    const tripoint_abs_ms absolute = destination.descriptor.tile->native_position();
+    const tripoint_bub_ms local = here.get_bub( absolute );
+    map_stack stack = here.i_at( local );
+    const int needed = source_copy.count_by_charges() ? source_copy.charges : 1;
+    if( !here.can_put_items( local ) ||
+        stack.amount_can_fit( source_copy ) < needed ) {
+        return game_handle_error{
+            "destination_rejected",
+            "The map tile cannot accept the complete Item transfer"
+        };
+    }
+    item &placed = here.add_item( local, source_copy );
+    if( placed.is_null() ) {
+        return game_handle_error{
+            "destination_rejected",
+            "The map tile rejected the exact Item transfer"
+        };
+    }
+    inserted.value = &placed;
+    inserted.rollback = [absolute, &placed]() mutable {
+        item_location location( map_cursor( absolute ), &placed );
+        location.remove_item();
+        return location.get_item() == nullptr;
+    };
+    return std::nullopt;
+}
+
+std::optional<game_handle_error> insert_item_into_container_pocket_holder(
+    const resolved_item_holder &destination, const item &source_copy,
+    inserted_item &inserted )
+{
+    if( destination.pocket->has_item_stacks_with( source_copy ) ) {
+        return game_handle_error{
+            "destination_rejected",
+            "The Item cannot be inserted into this container pocket"
+        };
+    }
+    const ret_val<item *> result = destination.pocket->insert_item(
+                                       source_copy, false, false, false );
+    if( !result.success() || result.value() == nullptr ) {
+        return game_handle_error{
+            "destination_rejected",
+            "The container pocket rejected the exact Item transfer"
+        };
+    }
+    destination.container->on_contents_changed();
+    inserted.value = result.value();
+    inserted.rollback = [pocket = destination.pocket,
+                         container = destination.container,
+    value = result.value()]() mutable {
+        const std::optional<item> removed = pocket->remove_item( *value );
+        if( removed )
+        {
+            container->on_contents_changed();
+        }
+        return removed.has_value();
+    };
+    return std::nullopt;
+}
+
+std::optional<game_handle_error> insert_item_into_vehicle_cargo_holder(
+    const resolved_item_holder &destination, const item &source_copy,
+    inserted_item &inserted )
+{
     if( destination.part->is_broken() ) {
         return game_handle_error{
             "destination_rejected",
@@ -198,8 +205,7 @@ static std::optional<game_handle_error> insert_item_into_holder(
         };
     }
     vehicle_stack stack = destination.vehicle->get_items( *destination.part );
-    const int needed = source_copy.count_by_charges() ?
-                       source_copy.charges : 1;
+    const int needed = source_copy.count_by_charges() ? source_copy.charges : 1;
     if( stack.stacks_with( source_copy ) != nullptr ||
         stack.amount_can_fit( source_copy ) < needed ) {
         return game_handle_error{
@@ -222,6 +228,46 @@ static std::optional<game_handle_error> insert_item_into_holder(
         return vehicle->remove_item( *part, value );
     };
     return std::nullopt;
+}
+
+sol::table build_transfer_result_table(
+    sol::state_view state, const std::int64_t quantity, const bool full_transfer,
+    const game_handle &new_handle, const item_holder_descriptor &source_descriptor,
+    const item_holder_descriptor &actual_destination, const item &inserted_entry )
+{
+    sol::table value = state.create_table();
+    value["accepted"] = true;
+    value["changed"] = true;
+    value["quantity"] = quantity;
+    value["source_handle_stale"] = full_transfer;
+    value["old_handle_stale"] = full_transfer;
+    value["handle"] = new_handle;
+    value["source_holder"] = item_holder_to_lua( state, source_descriptor );
+    value["holder"] = item_holder_to_lua( state, actual_destination );
+    value["item"] = snapshot_item( state, inserted_entry, 16 );
+    return value;
+}
+
+} // namespace
+
+static std::optional<game_handle_error> insert_item_into_holder(
+    const resolved_item_holder &destination, const item &source_copy,
+    const item *source_original,
+    inserted_item &inserted )
+{
+    inserted = {};
+    if( destination.descriptor.kind == item_holder_kind::character ) {
+        return insert_item_into_character_holder(
+                   *destination.character, destination.descriptor.slot,
+                   source_copy, source_original, inserted );
+    }
+    if( destination.descriptor.kind == item_holder_kind::map_tile ) {
+        return insert_item_into_map_tile_holder( destination, source_copy, inserted );
+    }
+    if( destination.descriptor.kind == item_holder_kind::container_pocket ) {
+        return insert_item_into_container_pocket_holder( destination, source_copy, inserted );
+    }
+    return insert_item_into_vehicle_cargo_holder( destination, source_copy, inserted );
 }
 
 static bool remove_item_from_holder( resolved_item_holder &source )
@@ -422,18 +468,9 @@ sol::table transfer_item(
     if( map_mutation ) {
         bump_map_mutation_epoch();
     }
-    sol::table value = state.create_table();
-    value["accepted"] = true;
-    value["changed"] = true;
-    value["quantity"] = quantity;
-    value["source_handle_stale"] = full_transfer;
-    value["old_handle_stale"] = full_transfer;
-    value["handle"] = new_handle;
-    value["source_holder"] = item_holder_to_lua(
-                                 state, source.descriptor );
-    value["holder"] = item_holder_to_lua(
-                          state, actual_destination );
-    value["item"] = snapshot_item( state, *inserted.value, 16 );
+    sol::table value = build_transfer_result_table(
+                           state, quantity, full_transfer, new_handle,
+                           source.descriptor, actual_destination, *inserted.value );
     return make_game_value_result(
                state, sol::make_object( state, std::move( value ) ) );
 }

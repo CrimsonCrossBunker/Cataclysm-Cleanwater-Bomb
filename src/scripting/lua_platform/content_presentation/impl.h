@@ -47,6 +47,14 @@ struct presentation_content_transaction::impl {
     playlist_undo;
     std::vector<sfx::sound_effect_key> sound_effect_undo;
     std::vector<sfx::sound_effect_key> sound_effect_preload_undo;
+
+    void apply_scores_overlays_zones_speech();
+    void apply_end_screens_and_activities();
+    void apply_help_topics_and_snippets();
+    void apply_audio_registrations();
+
+    void validate_help_topics_and_snippets( const runtime &owner_runtime,
+                                            bool check_engine_state ) const;
 };
 } // namespace cata::lua_platform
 

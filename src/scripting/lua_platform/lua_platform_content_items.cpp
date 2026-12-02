@@ -378,157 +378,52 @@ items_content_transaction::items_content_transaction( std::string owner,
 
 items_content_transaction::~items_content_transaction() = default;
 
-void items_content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
-        sol::table &content )
+namespace
 {
-    detail::install_content_text( content );
-    ccb.new_usertype<tool_quality_definition_handle>(
-        "ToolQualityDefinition", sol::no_constructor,
-        "id", sol::property( &tool_quality_definition_handle::id ),
-        "usage", &tool_quality_definition_handle::usage );
-    ccb.new_usertype<skill_display_definition_handle>(
-        "SkillDisplayDefinition", sol::no_constructor,
-        "id", sol::property( &skill_display_definition_handle::id ) );
-    ccb.new_usertype<skill_definition_handle>(
-        "SkillDefinition", sol::no_constructor,
-        "id", sol::property( &skill_definition_handle::id ),
-        "tag", &skill_definition_handle::tag,
-        "companion_practice", &skill_definition_handle::companion_practice,
-        "level_description", &skill_definition_handle::level_description,
-        "level_description_practice", &skill_definition_handle::level_description_practice,
-        "requires_all_trait", &skill_definition_handle::requires_all_trait,
-        "requires_any_trait", &skill_definition_handle::requires_any_trait,
-        "attack_time", &skill_definition_handle::attack_time,
-        "companion_rank_factors", &skill_definition_handle::companion_rank_factors );
-    ccb.new_usertype<vitamin_definition_handle>(
-        "VitaminDefinition", sol::no_constructor,
-        "id", sol::property( &vitamin_definition_handle::id ),
-        "weight_micrograms", &vitamin_definition_handle::weight_micrograms,
-        "deficiency_range", &vitamin_definition_handle::deficiency_range,
-        "excess_range", &vitamin_definition_handle::excess_range,
-        "decays_into", &vitamin_definition_handle::decays_into,
-        "flag", &vitamin_definition_handle::flag );
-    ccb.new_usertype<json_flag_definition_handle>(
-        "JsonFlagDefinition", sol::no_constructor,
-        "id", sol::property( &json_flag_definition_handle::id ),
-        "conflicts_with", &json_flag_definition_handle::conflicts_with );
-    ccb.new_usertype<math_function_definition_handle>(
-        "MathFunctionDefinition", sol::no_constructor,
-        "id", sol::property( &math_function_definition_handle::id ),
-        "arguments", &math_function_definition_handle::arguments,
-        "returns", &math_function_definition_handle::returns );
-    ccb.new_usertype<damage_type_definition_handle>(
-        "DamageTypeDefinition", sol::no_constructor,
-        "id", sol::property( &damage_type_definition_handle::id ),
-        "derived", &damage_type_definition_handle::derived,
-        "immune_character_flag", &damage_type_definition_handle::immune_character_flag,
-        "immune_monster_flag", &damage_type_definition_handle::immune_monster_flag,
-        "on_hit", &damage_type_definition_handle::on_hit,
-        "on_damage", &damage_type_definition_handle::on_damage );
-    ccb.new_usertype<material_definition_handle>(
-        "MaterialDefinition", sol::no_constructor,
-        "id", sol::property( &material_definition_handle::id ),
-        "resistance", &material_definition_handle::resistance,
-        "vitamin", &material_definition_handle::vitamin,
-        "damage_adjective", &material_definition_handle::damage_adjective,
-        "burn", &material_definition_handle::burn,
-        "burn_product", &material_definition_handle::burn_product,
-        "fuel", &material_definition_handle::fuel,
-        "fuel_explosion", &material_definition_handle::fuel_explosion );
-    ccb.new_usertype<ammunition_type_definition_handle>(
-        "AmmunitionTypeDefinition", sol::no_constructor,
-        "id", sol::property( &ammunition_type_definition_handle::id ) );
-    ccb.new_usertype<item_category_definition_handle>(
-        "ItemCategoryDefinition", sol::no_constructor,
-        "id", sol::property( &item_category_definition_handle::id ),
-        "priority_zone", &item_category_definition_handle::priority_zone );
-    ccb.new_usertype<crafting_category_definition_handle>(
-        "RecipeCategoryDefinition", sol::no_constructor,
-        "id", sol::property( &crafting_category_definition_handle::id ),
-        "subcategory", &crafting_category_definition_handle::subcategory );
-    ccb.new_usertype<proficiency_category_definition_handle>(
-        "ProficiencyCategoryDefinition", sol::no_constructor,
-        "id", sol::property( &proficiency_category_definition_handle::id ) );
-    ccb.new_usertype<proficiency_definition_handle>(
-        "ProficiencyDefinition", sol::no_constructor,
-        "id", sol::property( &proficiency_definition_handle::id ),
-        "requires", &proficiency_definition_handle::requires,
-        "bonus", &proficiency_definition_handle::bonus );
-    ccb.new_usertype<weapon_category_definition_handle>(
-        "WeaponCategoryDefinition", sol::no_constructor,
-        "id", sol::property( &weapon_category_definition_handle::id ),
-        "proficiency", &weapon_category_definition_handle::proficiency );
+
+void install_items_usertypes_item_def( sol::table &ccb )
+{
+    using H = item_definition_handle;
     ccb.new_usertype<item_definition_handle>(
-        "ItemDefinition", sol::no_constructor,
-        "id", sol::property( &item_definition_handle::id ),
-        "mass_grams", &item_definition_handle::mass,
-        "mass_milligrams", &item_definition_handle::mass_milligrams,
-        "volume_ml", &item_definition_handle::volume,
-        "price_cents", &item_definition_handle::price,
-        "price_postapoc_cents", &item_definition_handle::price_postapoc,
-        "melee_damage", &item_definition_handle::melee,
-        "clear_melee_damage", &item_definition_handle::clear_melee_damage,
-        "throwing_damage", &item_definition_handle::throwing_damage,
-        "throw_correction", &item_definition_handle::throw_correction,
-        "adjust_measurements", &item_definition_handle::adjust_measurements,
-        "adjust_melee_damage", &item_definition_handle::adjust_melee_damage,
-        "magazine_ammo", &item_definition_handle::magazine_ammo,
-        "magazine_capacity", &item_definition_handle::magazine_capacity,
-        "material", &item_definition_handle::material,
-        "replace_material", &item_definition_handle::replace_material,
-        "fault", &item_definition_handle::fault,
-        "fault_group", &item_definition_handle::fault_group,
-        "mounted_charge", &item_definition_handle::mounted_charge,
-        "clear_mounted_charge", &item_definition_handle::clear_mounted_charge,
-        "quality", &item_definition_handle::quality,
-        "adjust_quality", &item_definition_handle::adjust_quality,
-        "flag", &item_definition_handle::flag,
-        "clear_flags", &item_definition_handle::clear_flags,
-        "variants", &item_definition_handle::variants,
-        "conditional_names", &item_definition_handle::conditional_names,
-        "ammunition", &item_definition_handle::ammunition,
-        "comestible", &item_definition_handle::comestible,
-        "vitamin", &item_definition_handle::vitamin,
-        "book", &item_definition_handle::book,
-        "tool", &item_definition_handle::tool,
-        "magazine_well", &item_definition_handle::magazine_well,
-        "armor", &item_definition_handle::armor,
-        "armor_portion", &item_definition_handle::armor_portion,
-        "container_pocket", &item_definition_handle::container_pocket,
-        "magazine_pocket", &item_definition_handle::magazine_pocket,
-        "file_storage_pocket", &item_definition_handle::file_storage_pocket,
-        "deploy_furniture", &item_definition_handle::deploy_furniture,
-        "deploy_appliance", &item_definition_handle::deploy_appliance,
-        "reveal_map", &item_definition_handle::reveal_map,
-        "native_use", &item_definition_handle::native_use,
-        "link_cable", &item_definition_handle::link_cable,
-        "deploy_monster", &item_definition_handle::deploy_monster,
-        "firestarter", &item_definition_handle::firestarter,
-        "place_trap", &item_definition_handle::place_trap,
-        "message_on_use", &item_definition_handle::message_on_use,
-        "capture_creature", &item_definition_handle::capture_creature,
-        "heal", &item_definition_handle::heal,
-        "cast_spell", &item_definition_handle::cast_spell,
-        "cast_spell_on_expiry", &item_definition_handle::cast_spell_on_expiry,
-        "play_instrument", &item_definition_handle::play_instrument,
-        "assemble_ammo_belt", &item_definition_handle::assemble_ammo_belt,
-        "transform_on_use", &item_definition_handle::transform_on_use,
-        "transform_into", &item_definition_handle::transform_into,
-        "activate_effects", &item_definition_handle::activate_effects,
-        "ammo_pocket", &item_definition_handle::ammo_pocket,
-        "passive_enchantment", &item_definition_handle::passive_enchantment,
-        "teach_spells", &item_definition_handle::teach_spells,
-        "martial_arts_manual", &item_definition_handle::martial_arts_manual,
-        "clear_use_actions", &item_definition_handle::clear_use_actions,
-        "on_use", &item_definition_handle::on_use,
-        "clear_tick_actions", &item_definition_handle::clear_tick_actions,
-        "native_on_tick", &item_definition_handle::native_on_tick,
-        "native_on_expiry", &item_definition_handle::native_on_expiry,
-        "transform_on_tick", &item_definition_handle::transform_on_tick,
-        "sound_on_tick", &item_definition_handle::sound_on_tick,
-        "music_on_tick", &item_definition_handle::music_on_tick,
-        "on_tick", &item_definition_handle::on_tick,
-        "on_consume", &item_definition_handle::on_consume );
+        "ItemDefinition", sol::no_constructor, "id", sol::property( &H::id ),
+        "mass_grams", &H::mass, "mass_milligrams", &H::mass_milligrams,
+        "volume_ml", &H::volume, "price_cents", &H::price,
+        "price_postapoc_cents", &H::price_postapoc, "melee_damage", &H::melee,
+        "clear_melee_damage", &H::clear_melee_damage, "throwing_damage", &H::throwing_damage,
+        "throw_correction", &H::throw_correction, "adjust_measurements", &H::adjust_measurements,
+        "adjust_melee_damage", &H::adjust_melee_damage, "magazine_ammo", &H::magazine_ammo,
+        "magazine_capacity", &H::magazine_capacity, "material", &H::material,
+        "replace_material", &H::replace_material, "fault", &H::fault,
+        "fault_group", &H::fault_group, "mounted_charge", &H::mounted_charge,
+        "clear_mounted_charge", &H::clear_mounted_charge, "quality", &H::quality,
+        "adjust_quality", &H::adjust_quality, "flag", &H::flag,
+        "clear_flags", &H::clear_flags, "variants", &H::variants,
+        "conditional_names", &H::conditional_names, "ammunition", &H::ammunition,
+        "comestible", &H::comestible, "vitamin", &H::vitamin,
+        "book", &H::book, "tool", &H::tool, "magazine_well", &H::magazine_well,
+        "armor", &H::armor, "armor_portion", &H::armor_portion,
+        "container_pocket", &H::container_pocket, "magazine_pocket", &H::magazine_pocket,
+        "file_storage_pocket", &H::file_storage_pocket, "deploy_furniture", &H::deploy_furniture,
+        "deploy_appliance", &H::deploy_appliance, "reveal_map", &H::reveal_map,
+        "native_use", &H::native_use, "link_cable", &H::link_cable,
+        "deploy_monster", &H::deploy_monster, "firestarter", &H::firestarter,
+        "place_trap", &H::place_trap, "message_on_use", &H::message_on_use,
+        "capture_creature", &H::capture_creature, "heal", &H::heal,
+        "cast_spell", &H::cast_spell, "cast_spell_on_expiry", &H::cast_spell_on_expiry,
+        "play_instrument", &H::play_instrument, "assemble_ammo_belt", &H::assemble_ammo_belt,
+        "transform_on_use", &H::transform_on_use, "transform_into", &H::transform_into,
+        "activate_effects", &H::activate_effects, "ammo_pocket", &H::ammo_pocket,
+        "passive_enchantment", &H::passive_enchantment, "teach_spells", &H::teach_spells,
+        "martial_arts_manual", &H::martial_arts_manual, "clear_use_actions", &H::clear_use_actions,
+        "on_use", &H::on_use, "clear_tick_actions", &H::clear_tick_actions,
+        "native_on_tick", &H::native_on_tick, "native_on_expiry", &H::native_on_expiry,
+        "transform_on_tick", &H::transform_on_tick, "sound_on_tick", &H::sound_on_tick,
+        "music_on_tick", &H::music_on_tick, "on_tick", &H::on_tick,
+        "on_consume", &H::on_consume );
+}
+
+void install_items_usertypes_recipes_groups( sol::table &ccb )
+{
     ccb.new_usertype<recipe_definition_handle>(
         "RecipeDefinition", sol::no_constructor,
         "id", sol::property( &recipe_definition_handle::id ),
@@ -615,8 +510,12 @@ void items_content_transaction::install_lua_api( sol::state &lua, sol::table &cc
         "spell", &ammo_effect_definition_handle::spell,
         "cast_spells_on_miss", &ammo_effect_definition_handle::cast_spells_on_miss,
         "impact_policy", &ammo_effect_definition_handle::impact_policy );
+}
 
-    impl *const tx = pimpl_.get();
+template<typename Impl>
+void install_items_content_bindings( Impl *const tx,
+                                     sol::table &content )
+{
     const auto bind_ctor = [&]( const char *name, auto tag, auto builder ) {
         using H = std::decay_t<decltype( tag )>;
         content.set_function( name, [tx, builder]( const sol::table & options ) {
@@ -682,6 +581,93 @@ void items_content_transaction::install_lua_api( sol::state &lua, sol::table &cc
         return nested_recipe_category_definition_handle{
             clone_recipe_for_edit( tx->token, tx->recipes, id, true ), tx->token };
     } );
+}
+
+} // namespace
+
+void items_content_transaction::install_lua_api( sol::state &lua, sol::table &ccb,
+        sol::table &content )
+{
+    detail::install_content_text( content );
+    ccb.new_usertype<tool_quality_definition_handle>(
+        "ToolQualityDefinition", sol::no_constructor,
+        "id", sol::property( &tool_quality_definition_handle::id ),
+        "usage", &tool_quality_definition_handle::usage );
+    ccb.new_usertype<skill_display_definition_handle>(
+        "SkillDisplayDefinition", sol::no_constructor,
+        "id", sol::property( &skill_display_definition_handle::id ) );
+    ccb.new_usertype<skill_definition_handle>(
+        "SkillDefinition", sol::no_constructor,
+        "id", sol::property( &skill_definition_handle::id ),
+        "tag", &skill_definition_handle::tag,
+        "companion_practice", &skill_definition_handle::companion_practice,
+        "level_description", &skill_definition_handle::level_description,
+        "level_description_practice", &skill_definition_handle::level_description_practice,
+        "requires_all_trait", &skill_definition_handle::requires_all_trait,
+        "requires_any_trait", &skill_definition_handle::requires_any_trait,
+        "attack_time", &skill_definition_handle::attack_time,
+        "companion_rank_factors", &skill_definition_handle::companion_rank_factors );
+    ccb.new_usertype<vitamin_definition_handle>(
+        "VitaminDefinition", sol::no_constructor,
+        "id", sol::property( &vitamin_definition_handle::id ),
+        "weight_micrograms", &vitamin_definition_handle::weight_micrograms,
+        "deficiency_range", &vitamin_definition_handle::deficiency_range,
+        "excess_range", &vitamin_definition_handle::excess_range,
+        "decays_into", &vitamin_definition_handle::decays_into,
+        "flag", &vitamin_definition_handle::flag );
+    ccb.new_usertype<json_flag_definition_handle>(
+        "JsonFlagDefinition", sol::no_constructor,
+        "id", sol::property( &json_flag_definition_handle::id ),
+        "conflicts_with", &json_flag_definition_handle::conflicts_with );
+    ccb.new_usertype<math_function_definition_handle>(
+        "MathFunctionDefinition", sol::no_constructor,
+        "id", sol::property( &math_function_definition_handle::id ),
+        "arguments", &math_function_definition_handle::arguments,
+        "returns", &math_function_definition_handle::returns );
+    ccb.new_usertype<damage_type_definition_handle>(
+        "DamageTypeDefinition", sol::no_constructor,
+        "id", sol::property( &damage_type_definition_handle::id ),
+        "derived", &damage_type_definition_handle::derived,
+        "immune_character_flag", &damage_type_definition_handle::immune_character_flag,
+        "immune_monster_flag", &damage_type_definition_handle::immune_monster_flag,
+        "on_hit", &damage_type_definition_handle::on_hit,
+        "on_damage", &damage_type_definition_handle::on_damage );
+    ccb.new_usertype<material_definition_handle>(
+        "MaterialDefinition", sol::no_constructor,
+        "id", sol::property( &material_definition_handle::id ),
+        "resistance", &material_definition_handle::resistance,
+        "vitamin", &material_definition_handle::vitamin,
+        "damage_adjective", &material_definition_handle::damage_adjective,
+        "burn", &material_definition_handle::burn,
+        "burn_product", &material_definition_handle::burn_product,
+        "fuel", &material_definition_handle::fuel,
+        "fuel_explosion", &material_definition_handle::fuel_explosion );
+    ccb.new_usertype<ammunition_type_definition_handle>(
+        "AmmunitionTypeDefinition", sol::no_constructor,
+        "id", sol::property( &ammunition_type_definition_handle::id ) );
+    ccb.new_usertype<item_category_definition_handle>(
+        "ItemCategoryDefinition", sol::no_constructor,
+        "id", sol::property( &item_category_definition_handle::id ),
+        "priority_zone", &item_category_definition_handle::priority_zone );
+    ccb.new_usertype<crafting_category_definition_handle>(
+        "RecipeCategoryDefinition", sol::no_constructor,
+        "id", sol::property( &crafting_category_definition_handle::id ),
+        "subcategory", &crafting_category_definition_handle::subcategory );
+    ccb.new_usertype<proficiency_category_definition_handle>(
+        "ProficiencyCategoryDefinition", sol::no_constructor,
+        "id", sol::property( &proficiency_category_definition_handle::id ) );
+    ccb.new_usertype<proficiency_definition_handle>(
+        "ProficiencyDefinition", sol::no_constructor,
+        "id", sol::property( &proficiency_definition_handle::id ),
+        "requires", &proficiency_definition_handle::requires,
+        "bonus", &proficiency_definition_handle::bonus );
+    ccb.new_usertype<weapon_category_definition_handle>(
+        "WeaponCategoryDefinition", sol::no_constructor,
+        "id", sol::property( &weapon_category_definition_handle::id ),
+        "proficiency", &weapon_category_definition_handle::proficiency );
+    install_items_usertypes_item_def( ccb );
+    install_items_usertypes_recipes_groups( ccb );
+    install_items_content_bindings( pimpl_.get(), content );
     static_cast<void>( lua );
 }
 

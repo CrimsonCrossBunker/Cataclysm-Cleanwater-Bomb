@@ -155,6 +155,127 @@ sol::table set_creature_position(
     return make_game_value_result( state, sol::make_object( state, absolute_position( *value ) ) );
 }
 
+namespace
+{
+
+std::optional<game_handle_error> validate_npc_relocation_source(
+    map &here, const tripoint_abs_ms &source_abs )
+{
+    if( !here.inbounds_z( source_abs.z() ) ||
+        ( !here.supports_zlevels() &&
+          source_abs.z() != here.get_abs_sub().z() ) ||
+        !here.inbounds( source_abs ) ) {
+        return game_handle_error{
+            "source_unloaded",
+            "services.relocation.move requires the NPC source to be loaded and in bounds"
+        };
+    }
+    const tripoint_bub_ms source_local = here.get_bub( source_abs );
+    if( here.maptile_at( source_local ).wrapped_submap() == nullptr ) {
+        return game_handle_error{
+            "source_unloaded",
+            "services.relocation.move requires the NPC source to be loaded"
+        };
+    }
+    return std::nullopt;
+}
+
+std::optional<game_handle_error> validate_npc_relocation_target(
+    map &here, const tripoint_abs_ms &source_abs,
+    const tripoint_abs_ms &target_abs, const tripoint_bub_ms &target_local )
+{
+    if( target_abs.z() != source_abs.z() ) {
+        return game_handle_error{
+            "z_mismatch",
+            "services.relocation.move requires the target token to use the NPC source z-level"
+        };
+    }
+    if( !here.inbounds_z( target_abs.z() ) ||
+        ( !here.supports_zlevels() &&
+          target_abs.z() != here.get_abs_sub().z() ) ||
+        !here.inbounds( target_abs ) ) {
+        return game_handle_error{
+            "target_unloaded",
+            "services.relocation.move requires the NPC target to be loaded and in bounds"
+        };
+    }
+    if( here.maptile_at( target_local ).wrapped_submap() == nullptr ) {
+        return game_handle_error{
+            "target_unloaded",
+            "services.relocation.move requires the NPC target to be loaded"
+        };
+    }
+    if( here.veh_at( target_local ) ) {
+        return game_handle_error{
+            "vehicle_occupied",
+            "services.relocation.move target tile is occupied by a vehicle"
+        };
+    }
+    if( !here.passable( target_local ) ) {
+        return game_handle_error{
+            "blocked",
+            "services.relocation.move target tile is not passable"
+        };
+    }
+    if( !g->is_empty( &here, target_abs ) ) {
+        return game_handle_error{
+            "occupied",
+            "services.relocation.move target tile contains another Creature"
+        };
+    }
+    return std::nullopt;
+}
+
+std::optional<game_handle_error> validate_npc_relocation_state( const npc &value )
+{
+    if( value.is_mounted() || value.body_state().mounted_creature != nullptr ||
+        value.has_effect( effect_riding ) ) {
+        return game_handle_error{
+            "unsupported_state",
+            "services.relocation.move does not support a mounted or riding NPC"
+        };
+    }
+    if( value.body_state().in_vehicle ) {
+        return game_handle_error{
+            "unsupported_state",
+            "services.relocation.move does not support an NPC in a vehicle"
+        };
+    }
+    if( !value.mind().activity.is_null() ) {
+        return game_handle_error{
+            "unsupported_state",
+            "services.relocation.move does not support an NPC with an active activity"
+        };
+    }
+    if( value.is_auto_moving() || value.has_destination() ||
+        value.has_destination_activity() ) {
+        return game_handle_error{
+            "unsupported_state",
+            "services.relocation.move does not support an auto-moving NPC or an NPC with a destination"
+        };
+    }
+    const bool has_active_positional_role =
+        !value.companion_mission_role_id.empty() ||
+        value.has_companion_mission() ||
+        value.assigned_camp.has_value() ||
+        value.mission == NPC_MISSION_SHELTER ||
+        value.mission == NPC_MISSION_SHOPKEEP ||
+        value.mission == NPC_MISSION_GUARD_ALLY ||
+        value.mission == NPC_MISSION_GUARD ||
+        value.mission == NPC_MISSION_GUARD_PATROL ||
+        value.mission == NPC_MISSION_CAMP_RESIDENT ||
+        value.marked_for_death;
+    if( has_active_positional_role ) {
+        return game_handle_error{
+            "unsupported_state",
+            "services.relocation.move does not support an NPC with an active positional assignment or pending death"
+        };
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
 sol::table relocate_npc(
     sol::this_state lua, const game_handle &handle,
     const map_tile_token &target_token,
@@ -210,114 +331,22 @@ sol::table relocate_npc(
     const tripoint_bub_ms target_local = here.get_bub( target_abs );
     const tripoint_abs_ms source_abs = value->pos_abs();
 
-    if( !here.inbounds_z( source_abs.z() ) ||
-        ( !here.supports_zlevels() &&
-          source_abs.z() != here.get_abs_sub().z() ) ||
-        !here.inbounds( source_abs ) ) {
-        return make_game_error_result( state, {
-            "source_unloaded",
-            "services.relocation.move requires the NPC source to be loaded and in bounds"
-        } );
+    if( const std::optional<game_handle_error> source_error =
+            validate_npc_relocation_source( here, source_abs ) ) {
+        return make_game_error_result( state, *source_error );
     }
-    const tripoint_bub_ms source_local = here.get_bub( source_abs );
-    if( here.maptile_at( source_local ).wrapped_submap() == nullptr ) {
-        return make_game_error_result( state, {
-            "source_unloaded",
-            "services.relocation.move requires the NPC source to be loaded"
-        } );
-    }
-
     if( source_abs == target_abs ) {
         return creature_relocation_snapshot(
                    state, *value, false, runtime_generation,
                    world_generation );
     }
-
-    if( target_abs.z() != source_abs.z() ) {
-        return make_game_error_result( state, {
-            "z_mismatch",
-            "services.relocation.move requires the target token to use the NPC source z-level"
-        } );
+    if( const std::optional<game_handle_error> target_error =
+            validate_npc_relocation_target( here, source_abs, target_abs, target_local ) ) {
+        return make_game_error_result( state, *target_error );
     }
-    if( !here.inbounds_z( target_abs.z() ) ||
-        ( !here.supports_zlevels() &&
-          target_abs.z() != here.get_abs_sub().z() ) ||
-        !here.inbounds( target_abs ) ) {
-        return make_game_error_result( state, {
-            "target_unloaded",
-            "services.relocation.move requires the NPC target to be loaded and in bounds"
-        } );
-    }
-    if( here.maptile_at( target_local ).wrapped_submap() == nullptr ) {
-        return make_game_error_result( state, {
-            "target_unloaded",
-            "services.relocation.move requires the NPC target to be loaded"
-        } );
-    }
-
-    const optional_vpart_position target_vehicle = here.veh_at( target_local );
-    if( target_vehicle ) {
-        return make_game_error_result( state, {
-            "vehicle_occupied",
-            "services.relocation.move target tile is occupied by a vehicle"
-        } );
-    }
-    if( !here.passable( target_local ) ) {
-        return make_game_error_result( state, {
-            "blocked",
-            "services.relocation.move target tile is not passable"
-        } );
-    }
-    if( !g->is_empty( &here, target_abs ) ) {
-        return make_game_error_result( state, {
-            "occupied",
-            "services.relocation.move target tile contains another Creature"
-        } );
-    }
-
-    if( value->is_mounted() || value->body_state().mounted_creature != nullptr ||
-        value->has_effect( effect_riding ) ) {
-        return make_game_error_result( state, {
-            "unsupported_state",
-            "services.relocation.move does not support a mounted or riding NPC"
-        } );
-    }
-    if( value->body_state().in_vehicle ) {
-        return make_game_error_result( state, {
-            "unsupported_state",
-            "services.relocation.move does not support an NPC in a vehicle"
-        } );
-    }
-    if( !value->mind().activity.is_null() ) {
-        return make_game_error_result( state, {
-            "unsupported_state",
-            "services.relocation.move does not support an NPC with an active activity"
-        } );
-    }
-    if( value->is_auto_moving() || value->has_destination() ||
-        value->has_destination_activity() ) {
-        return make_game_error_result( state, {
-            "unsupported_state",
-            "services.relocation.move does not support an auto-moving NPC or an NPC with a destination"
-        } );
-    }
-
-    const bool has_active_positional_role =
-        !value->companion_mission_role_id.empty() ||
-        value->has_companion_mission() ||
-        value->assigned_camp.has_value() ||
-        value->mission == NPC_MISSION_SHELTER ||
-        value->mission == NPC_MISSION_SHOPKEEP ||
-        value->mission == NPC_MISSION_GUARD_ALLY ||
-        value->mission == NPC_MISSION_GUARD ||
-        value->mission == NPC_MISSION_GUARD_PATROL ||
-        value->mission == NPC_MISSION_CAMP_RESIDENT ||
-        value->marked_for_death;
-    if( has_active_positional_role ) {
-        return make_game_error_result( state, {
-            "unsupported_state",
-            "services.relocation.move does not support an NPC with an active positional assignment or pending death"
-        } );
+    if( const std::optional<game_handle_error> state_error =
+            validate_npc_relocation_state( *value ) ) {
+        return make_game_error_result( state, *state_error );
     }
 
     value->setpos( here, target_local, false );

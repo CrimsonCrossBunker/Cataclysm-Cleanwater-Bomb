@@ -90,6 +90,12 @@ struct creatures_content_transaction::impl {
     void apply_disease_type();
     void apply_wound_fix();
     void apply_monster();
+    void apply_monster_scalar_fields( mtype &native, const monster_definition_data &source,
+                                      bool inherited, MonsterGenerator &generator ) const;
+    void apply_monster_attacks( mtype &native, const monster_definition_data &source,
+                                bool inherited ) const;
+    static void apply_monster_collections( mtype &native, const monster_definition_data &source,
+                                           bool inherited );
     void apply_mutation();
     void apply_finalize();
 
