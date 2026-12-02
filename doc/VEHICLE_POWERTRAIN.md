@@ -529,6 +529,14 @@ Oversized vehicle sprites retain their tileset offsets and transform around the
 mount's ground-tile center. This keeps tall cart baskets and hand-truck plates
 aligned with their wheels when scaled or turned, including diagonal headings.
 
+Bare, unobstructed structural frames also provide standing positions on subtile
+vehicles. Seats and aisles remain the preferred passenger anchors; removing a
+seat leaves its frame usable for interior movement and boarding. Walls, windows
+and engine hoods at the same mount prevent using that frame as a standing
+position. Standing occupants retain their exact mount while the vehicle moves,
+contribute to its mass and unboard when their support is removed. This applies
+to existing saves without changing frame IDs or adding `BOARDABLE` to frames.
+
 Vehicle parts are drawn by location layer, with all background pads in a layer
 before its foreground sprites. This prevents one side's legacy background pad
 from erasing the opposite side's foreground, for cardinal and diagonal headings.

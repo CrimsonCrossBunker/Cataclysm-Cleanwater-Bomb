@@ -2828,8 +2828,8 @@ bool vehicle::remove_part( vehicle_part &vp, RemovePartHandler &handler )
                   name, type.str(), pos.to_string(), sm_pos.to_string() );
     }
 
-    // Unboard any entities standing on removed boardable parts
-    if( vpi.has_flag( "BOARDABLE" ) && vp.has_flag( vp_flag::passenger_flag ) ) {
+    // Standing passengers may be anchored to a bare sub-tile frame.
+    if( vp.has_flag( vp_flag::passenger_flag ) ) {
         handler.unboard( &handler.get_map_ref(), part_loc );
     }
 
@@ -2874,7 +2874,8 @@ bool vehicle::remove_part( vehicle_part &vp, RemovePartHandler &handler )
         handler.set_floor_cache_dirty( part_loc.z() + 1 );
     }
 
-    if( vpi.has_flag( VPFLAG_BOARDABLE ) ) {
+    if( vpi.has_flag( VPFLAG_BOARDABLE ) ||
+        ( is_subtile() && vpi.has_flag( "MOUNTABLE" ) ) ) {
         handler.set_floor_cache_dirty( part_loc.z() );
     }
     handler.get_map_ref().set_pathfinding_cache_dirty( part_loc );
@@ -3341,7 +3342,7 @@ bool vehicle::split_vehicles( map &here,
 
             Character *passenger = nullptr;
             // Unboard any entities standing on any transferred part
-            if( vpi_mov.has_flag( VPFLAG_BOARDABLE ) ) {
+            if( vpi_mov.has_flag( VPFLAG_BOARDABLE ) || vp_mov.has_flag( vp_flag::passenger_flag ) ) {
                 passenger = get_passenger( mov_part );
                 if( passenger ) {
                     passengers.push_back( passenger );
@@ -3494,7 +3495,7 @@ std::optional<vpart_reference> vpart_position::obstacle_at_part() const
         if( vp.removed || vp.is_broken() ) {
             continue;
         }
-        if( vp.info().has_flag( VPFLAG_BOARDABLE ) ) {
+        if( vp.info().has_flag( VPFLAG_BOARDABLE ) || veh.can_stand_on_part( idx ) ) {
             has_boardable = true;
         }
         if( !vp.info().has_flag( VPFLAG_CARGO_PASSABLE_BY_STORED ) ) {
@@ -3515,7 +3516,7 @@ std::optional<vpart_reference> vpart_position::obstacle_at_part() const
 
     if( veh.is_subtile() ) {
         // On a 0.125-tile vehicle, thin perimeter doors/boards/windows/shells alongside a
-        // boardable seat or aisle act as directional edge boundaries (checked in walk_move),
+        // seat, aisle or bare frame act as directional edge boundaries (checked in walk_move),
         // rather than making the interior cabin tile itself impassable.
         int fallback_obstacle = -1;
         for( const int idx : candidates ) {
@@ -3556,6 +3557,27 @@ std::optional<vpart_reference> vpart_position::obstacle_at_part() const
     }
 
     return part;
+}
+
+std::optional<vpart_reference> vpart_position::standing_part() const
+{
+    ::vehicle &veh = vehicle();
+    if( !veh.is_subtile() ) {
+        return part_with_feature( VPFLAG_BOARDABLE, true );
+    }
+    int frame = -1;
+    for( const int idx : veh.parts_at_world_tile( veh.part( part_index() ).precalc[0] ) ) {
+        if( !veh.can_stand_on_part( idx ) ) {
+            continue;
+        }
+        if( veh.part( idx ).info().has_flag( VPFLAG_BOARDABLE ) ) {
+            return vpart_reference( veh, idx );
+        }
+        if( frame < 0 ) {
+            frame = idx;
+        }
+    }
+    return frame >= 0 ? std::make_optional( vpart_reference( veh, frame ) ) : std::nullopt;
 }
 
 int vpart_position::get_movecost() const
@@ -3840,6 +3862,11 @@ std::optional<vpart_reference> optional_vpart_position::avail_part_with_feature(
 std::optional<vpart_reference> optional_vpart_position::obstacle_at_part() const
 {
     return has_value() ? value().obstacle_at_part() : std::nullopt;
+}
+
+std::optional<vpart_reference> optional_vpart_position::standing_part() const
+{
+    return has_value() ? value().standing_part() : std::nullopt;
 }
 
 std::optional<vpart_reference> optional_vpart_position::part_displayed() const
@@ -4728,9 +4755,11 @@ void vehicle::precalc_mounts( int idir, const units::angle &dir,
 std::vector<int> vehicle::boarded_parts() const
 {
     std::vector<int> res;
-    for( const vpart_reference &vp : get_avail_parts( VPFLAG_BOARDABLE ) ) {
-        if( vp.part().has_flag( vp_flag::passenger_flag ) ) {
-            res.push_back( static_cast<int>( vp.part_index() ) );
+    for( int idx = 0; idx < static_cast<int>( parts.size() ); ++idx ) {
+        const vehicle_part &vp = parts[idx];
+        if( !vp.removed && !vp.is_fake && vp.is_available() &&
+            vp.has_flag( vp_flag::passenger_flag ) ) {
+            res.push_back( idx );
         }
     }
     return res;
@@ -4740,12 +4769,10 @@ std::vector<rider_data> vehicle::get_riders() const
 {
     std::vector<rider_data> res;
     std::unordered_set<const Creature *> seen_riders;
-    for( const vpart_reference &vp : get_avail_parts( VPFLAG_BOARDABLE ) ) {
-        if( vp.part().has_flag( vp_flag::passenger_flag ) ) {
-            Character *psg = g->critter_by_id<Character>( vp.part().passenger_id );
-            if( psg != nullptr && seen_riders.insert( psg ).second ) {
-                res.push_back( { psg, static_cast<int>( vp.part_index() ) } );
-            }
+    for( const int idx : boarded_parts() ) {
+        Character *psg = get_passenger( idx );
+        if( psg != nullptr && seen_riders.insert( psg ).second ) {
+            res.push_back( { psg, idx } );
         }
     }
     creature_tracker &creatures = get_creature_tracker();
@@ -4774,6 +4801,10 @@ bool vehicle::is_passenger( Character &c ) const
 
 Character *vehicle::get_passenger( int you ) const
 {
+    if( you >= 0 && you < static_cast<int>( parts.size() ) &&
+        !parts[you].removed && parts[you].has_flag( vp_flag::passenger_flag ) ) {
+        return g->critter_by_id<Character>( parts[you].passenger_id );
+    }
     you = part_with_feature( you, VPFLAG_BOARDABLE, false );
     if( you >= 0 && parts[you].has_flag( vp_flag::passenger_flag ) ) {
         return g->critter_by_id<Character>( parts[you].passenger_id );
@@ -5520,6 +5551,44 @@ bool vehicle::subtile_overlaps_vehicle( const vehicle &other, const tripoint_rel
     return false;
 }
 
+bool vehicle::can_stand_on_part( const int part_idx ) const
+{
+    if( part_idx < 0 || part_idx >= static_cast<int>( parts.size() ) ) {
+        return false;
+    }
+    const vehicle_part &vp = parts[part_idx];
+    if( vp.removed || vp.is_fake || !vp.is_available() ) {
+        return false;
+    }
+    const vpart_info &vpi = vp.info();
+    if( vpi.has_flag( VPFLAG_BOARDABLE ) ) {
+        return true;
+    }
+    if( !is_subtile() || vpi.location != vpart_location_structure ||
+        !vpi.has_flag( "MOUNTABLE" ) || vpi.has_flag( "PROTRUSION" ) ||
+        vpi.has_flag( VPFLAG_OBSTACLE ) ) {
+        return false;
+    }
+    for( const int idx : parts_at_relative( vp.mount_pos3(), true ) ) {
+        if( idx == part_idx ) {
+            continue;
+        }
+        const vehicle_part &other = parts[idx];
+        if( other.removed || other.is_fake || !other.is_available() ) {
+            continue;
+        }
+        const vpart_info &opi = other.info();
+        // Keep seats as the passenger anchor, and never stand inside a wall or hood.
+        if( opi.has_flag( VPFLAG_BOARDABLE ) ||
+            ( opi.has_flag( VPFLAG_OBSTACLE ) &&
+              !( opi.has_flag( VPFLAG_OPENABLE ) && other.open &&
+                 !opi.has_flag( "ENGINE_HOOD" ) ) ) ) {
+            return false;
+        }
+    }
+    return true;
+}
+
 int vehicle::find_passenger_part( const Character &who ) const
 {
     for( int i = 0; i < static_cast<int>( parts.size() ); ++i ) {
@@ -5530,14 +5599,20 @@ int vehicle::find_passenger_part( const Character &who ) const
         }
     }
     const tripoint_abs_ms who_pos = who.pos_abs();
+    int frame = -1;
     for( int i = 0; i < static_cast<int>( parts.size() ); ++i ) {
         const vehicle_part &vp = parts[i];
-        if( !vp.removed && !vp.is_fake && vp.is_available() &&
-            vp.info().has_flag( VPFLAG_BOARDABLE ) && abs_part_pos( vp ) == who_pos ) {
-            return i;
+        if( can_stand_on_part( i ) && abs_part_pos( vp ) == who_pos &&
+            ( !vp.has_flag( vp_flag::passenger_flag ) || vp.passenger_id == who.getID() ) ) {
+            if( vp.info().has_flag( VPFLAG_BOARDABLE ) ) {
+                return i;
+            }
+            if( frame < 0 ) {
+                frame = i;
+            }
         }
     }
-    return -1;
+    return frame;
 }
 
 static bool segment_hits_subtile_box( const double ax, const double ay,
@@ -5678,7 +5753,7 @@ int vehicle::find_interior_move_target( int from_part, const point_rel_ms &world
             continue;
         }
         const vpart_info &vpi = cand.info();
-        if( !vpi.has_flag( VPFLAG_BOARDABLE ) ) {
+        if( !can_stand_on_part( idx ) ) {
             continue;
         }
         const bool is_openable_door = is_openable_door_part( vpi );
@@ -5883,7 +5958,7 @@ int vehicle::find_entry_seat_and_door( const tripoint_bub_ms &from_outside, cons
             continue;
         }
         const vpart_info &vpi = cand.info();
-        if( !vpi.has_flag( VPFLAG_BOARDABLE ) ) {
+        if( !can_stand_on_part( idx ) ) {
             continue;
         }
         const bool is_openable_door = is_openable_door_part( vpi );
@@ -11490,8 +11565,8 @@ bool vehicle::enclosed_at( map *here, const tripoint_bub_ms &pos )
 bool vehicle::enclosed_at( const tripoint_abs_ms &pos )
 {
     refresh_insides();
-    for( const vehicle_part *vp : get_parts_at( pos, "BOARDABLE", part_status_flag::working ) ) {
-        if( vp->inside ) {
+    for( const vehicle_part *vp : get_parts_at( pos, "", part_status_flag::working ) ) {
+        if( vp->inside && can_stand_on_part( index_of_part( vp ) ) ) {
             return true;
         }
     }
@@ -11655,8 +11730,7 @@ bool vpart_position::is_inside() const
     if( veh.is_subtile() ) {
         for( const int idx : veh.parts_at_world_tile( veh.part( part_index() ).precalc[0] ) ) {
             const vehicle_part &vp = veh.part( idx );
-            if( !vp.removed && !vp.is_fake && vp.is_available() &&
-                vp.info().has_flag( VPFLAG_BOARDABLE ) && vp.inside ) {
+            if( vp.inside && veh.can_stand_on_part( idx ) ) {
                 return true;
             }
         }
@@ -12940,7 +13014,7 @@ void vehicle::calc_mass_center( map &here, bool use_precalc ) const
         }
         m_part += m_part_items;
 
-        if( vp.has_feature( VPFLAG_BOARDABLE ) ) {
+        if( vp.has_feature( VPFLAG_BOARDABLE ) || vp.part().has_flag( vp_flag::passenger_flag ) ) {
             const Character *p = get_passenger( i );
             const monster *z = get_monster( here,  i );
             // Sometimes flag is wrongly set, don't crash!

@@ -1578,6 +1578,7 @@ class vehicle
                                              point sub ) const;
         std::vector<int> parts_at_subtile_world( const map &here, const tripoint_bub_ms &tile,
                 point sub, std::optional<int> deck_filter = std::nullopt ) const;
+        bool can_stand_on_part( int part_idx ) const;
         int find_passenger_part( const Character &who ) const;
         std::vector<int> cabin_windows_on_ray( const map &here, const Character &who,
                                                const tripoint_bub_ms &target ) const;
