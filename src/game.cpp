@@ -6701,7 +6701,7 @@ std::optional<tripoint_bub_ms> game::look_debug()
 ////////////////////////////////////////////////////////////////////////////////////////////
 
 void game::draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_variables &cache,
-                                    const std::optional<point> subtile )
+                                    [[maybe_unused]] const std::optional<point> subtile )
 {
     const map &here = get_map();
 
