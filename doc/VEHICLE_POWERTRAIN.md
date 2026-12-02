@@ -532,10 +532,17 @@ aligned with their wheels when scaled or turned, including diagonal headings.
 Bare, unobstructed structural frames also provide standing positions on subtile
 vehicles. Seats and aisles remain the preferred passenger anchors; removing a
 seat leaves its frame usable for interior movement and boarding. Walls, windows
-and engine hoods at the same mount prevent using that frame as a standing
+and engine hoods covering a frame prevent using it as a standing
 position. Standing occupants retain their exact mount while the vehicle moves,
 contribute to its mass and unboard when their support is removed. This applies
 to existing saves without changing frame IDs or adding `BOARDABLE` to frames.
+
+Subtile entry anchors belong to the requested map tile. Movement checks the
+whole segment, including both endpoints and one subtile of clearance around
+barriers. Closed doors still block when their mount is the passenger's current
+anchor or their center lies behind the movement direction; open doors do not
+cancel other walls on the same path. Door opening and lock checks remain in the
+normal movement interaction.
 
 Vehicle parts are drawn by location layer, with all background pads in a layer
 before its foreground sprites. This prevents one side's legacy background pad
