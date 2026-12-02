@@ -1,5 +1,5 @@
 #include "melee.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "sim/world/choice_session.h"
 
 #include "combat_internal.h"
 
@@ -355,8 +355,27 @@ void steal_from_npc( Character &actor, npc &target )
         return;
     }
 
-    item_location loc;
-    ccb::sim::prompts::inv_steal_into( target, loc );
+    std::vector<item_location> candidates = target.all_items_loc();
+    if( candidates.empty() ) {
+        actor.add_msg_if_player( _( "%s has nothing to steal." ), target.get_name() );
+        return;
+    }
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    opts.reserve( candidates.size() );
+    for( size_t i = 0; i < candidates.size(); ++i ) {
+        opts.push_back( {
+            std::to_string( i ), candidates[i]->display_name(), true
+        } );
+    }
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "melee::steal_item", _( "Steal what?" ), std::move( opts ) ) );
+    if( ans == nullptr || ans->cancelled || !ans->selected_index ||
+        *ans->selected_index < 0 ||
+        static_cast<size_t>( *ans->selected_index ) >= candidates.size() ) {
+        return;
+    }
+    item_location loc = candidates[*ans->selected_index];
     if( !loc ) {
         return;
     }

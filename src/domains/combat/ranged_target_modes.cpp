@@ -102,7 +102,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
-#include "sim/prompts/session_prompt_port.h"
+#include "sim/world/choice_session.h"
 
 static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const trait_id trait_BRAWLER( "BRAWLER" );
@@ -110,48 +110,64 @@ static const trait_id trait_GUNSHY( "GUNSHY" );
 
 namespace
 {
-target_handler::trajectory run_target_ui_bub( const ccb::sim::prompts::TargetUiRequest &req )
+target_handler::trajectory query_target_trajectory(
+    const Character &you, const std::string &choice_id, const int range,
+    bool *const out_cancelled = nullptr )
 {
-    const std::vector<ccb::protocol::world_coord> coords =
-        ccb::sim::prompts::run_target_ui( req );
-    target_handler::trajectory traj;
-    traj.reserve( coords.size() );
-    for( const ccb::protocol::world_coord &wc : coords ) {
-        traj.emplace_back( wc.x, wc.y, wc.z );
+    std::vector<ccb::protocol::ChoiceOption> hints;
+    hints.push_back( { "range", std::to_string( std::max( 1, range ) ), true } );
+    const std::optional<ccb::protocol::ChoiceAnswer> ans = ccb::sim::ChoiceSession::consume_active(
+        ccb::protocol::ChoiceSpec::target_coord( choice_id, _( "Select target" ),
+                std::move( hints ) ) );
+    if( !ans ) {
+        if( out_cancelled != nullptr && ccb::sim::active_choice_session() == nullptr ) {
+            *out_cancelled = true;
+        }
+        return {};
     }
-    return traj;
+    if( ans->cancelled || !ans->target_coord ) {
+        if( out_cancelled != nullptr ) {
+            *out_cancelled = true;
+        }
+        return {};
+    }
+    const map &here = get_map();
+    const tripoint_abs_ms target_abs(
+        ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );
+    if( !here.inbounds( target_abs ) ) {
+        return {};
+    }
+    const tripoint_bub_ms origin = you.pos_bub( here );
+    const tripoint_bub_ms dst = here.get_bub( target_abs );
+    if( dst == origin ) {
+        return { dst };
+    }
+    return line_to( origin, dst );
 }
 } // namespace
 
 target_handler::trajectory target_handler::mode_select_only( Character &you, int range )
 {
-    ccb::sim::prompts::TargetUiRequest req;
-    req.you = &you;
-    req.mode = ccb::sim::prompts::TargetUiMode::SelectOnly;
-    req.range = range;
-
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return run_target_ui_bub( req );
+    return query_target_trajectory( you, "ranged::mode_select_only", range );
 }
 
 target_handler::trajectory target_handler::mode_fire( avatar &you, aim_activity_actor &activity )
 {
-    ccb::sim::prompts::TargetUiRequest req;
-    req.you = &you;
-    req.mode = ccb::sim::prompts::TargetUiMode::Fire;
-    req.activity = &activity;
-    req.abort_if_no_targets = activity.abort_if_no_targets;
-    req.sweeping = activity.sweeping;
-    req.relevant = &*activity.get_weapon();
-    gun_mode gun = ccb::domains::items::gun_current_mode( *( req.relevant ) );
+    item *const relevant = &*activity.get_weapon();
+    gun_mode gun = ccb::domains::items::gun_current_mode( *relevant );
     if( !gun || ( activity.sweeping && !gun.full_auto() ) ) {
         activity.aborted = true;
         return {};
     }
-    req.range = ccb::domains::items::gun_range( *( gun.target ), &you );
-    req.ammo = ccb::domains::items::ammo_data( *( gun ) );
-
-    return run_target_ui_bub( req );
+    const int range = ccb::domains::items::gun_range( *( gun.target ), &you );
+    bool cancelled = false;
+    target_handler::trajectory traj =
+        query_target_trajectory( you, "ranged::mode_fire", range, &cancelled );
+    if( cancelled ) {
+        activity.aborted = true;
+    }
+    return traj;
 }
 
 target_handler::trajectory target_handler::mode_throw( Character &you, item &relevant,
@@ -167,81 +183,45 @@ target_handler::trajectory target_handler::mode_throw( Character &you, item &rel
         ccb::domains::maps::build_map_cache( here, blind_from->z() );
         here.update_visibility_cache( blind_from->z() );
     }
-    ccb::sim::prompts::TargetUiRequest req;
-    req.you = &you;
-    req.mode = blind_from ? ccb::sim::prompts::TargetUiMode::ThrowBlind
-               : ccb::sim::prompts::TargetUiMode::Throw;
-    req.defer_target_effects = cata_mp::is_client_mode();
-    req.relevant = &relevant;
-    req.range = ccb::domains::character::throw_range( you, relevant );
-
+    const int range = ccb::domains::character::throw_range( you, relevant );
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return run_target_ui_bub( req );
+    return query_target_trajectory(
+               you, blind_from ? "ranged::mode_throw_blind" : "ranged::mode_throw", range );
 }
 
-target_handler::trajectory target_handler::mode_sling( avatar &you, item &ammo, int moves )
+target_handler::trajectory target_handler::mode_sling( avatar &you, item &ammo, int /*moves*/ )
 {
-    ccb::sim::prompts::TargetUiRequest req;
-    req.you = &you;
-    req.mode = ccb::sim::prompts::TargetUiMode::Throw;
-    req.defer_target_effects = cata_mp::is_client_mode();
-    req.relevant = &ammo;
-    req.range = ccb::domains::character::throw_range( you, ammo );
-    req.sling_moves = moves;
+    const int range = ccb::domains::character::throw_range( you, ammo );
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return run_target_ui_bub( req );
+    return query_target_trajectory( you, "ranged::mode_sling", range );
 }
 
 target_handler::trajectory target_handler::mode_reach( avatar &you, item_location weapon )
 {
-    ccb::sim::prompts::TargetUiRequest req;
-    req.you = &you;
-    req.mode = ccb::sim::prompts::TargetUiMode::Reach;
-    req.relevant = weapon.get_item();
-    req.range = weapon ? ccb::domains::items::current_reach_range( *( weapon ), you ).first : 1;
-
+    const int range = weapon ? ccb::domains::items::current_reach_range( *weapon, you ).first : 1;
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return run_target_ui_bub( req );
+    return query_target_trajectory( you, "ranged::mode_reach", range );
 }
 
 target_handler::trajectory target_handler::mode_unarmed_reach( avatar &you )
 {
-    ccb::sim::prompts::TargetUiRequest req;
-    req.you = &you;
-    req.mode = ccb::sim::prompts::TargetUiMode::Reach;
-    req.range = std::max( 1, static_cast<int>( you.calculate_by_enchantment( 1,
-        enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
-
+    const int range = std::max( 1, static_cast<int>( you.calculate_by_enchantment( 1,
+                                enchant_vals::mod::MELEE_RANGE_MODIFIER ) ) );
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return run_target_ui_bub( req );
+    return query_target_trajectory( you, "ranged::mode_unarmed_reach", range );
 }
 
 target_handler::trajectory target_handler::mode_turret_manual( avatar &you, turret_data &turret,
-        item &preview, std::optional<firearm_sweep> *sweep, bool reaiming )
+        item & /*preview*/, std::optional<firearm_sweep> * /*sweep*/, bool /*reaiming*/ )
 {
-    ccb::sim::prompts::TargetUiRequest req;
-    req.you = &you;
-    req.mode = ccb::sim::prompts::TargetUiMode::TurretManual;
-    req.turret = &turret;
-    req.relevant = &preview;
-    req.sweeping = sweep != nullptr;
-    req.defer_target_effects = true;
-    req.abort_if_no_targets = reaiming;
-    req.range = turret.range();
-    req.ammo = turret.ammo_data();
-    req.out_selected_sweep = sweep;
-
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return run_target_ui_bub( req );
+    return query_target_trajectory( you, "ranged::mode_turret_manual", turret.range() );
 }
 
 target_handler::trajectory target_handler::mode_turrets( avatar &you, vehicle &veh,
         const std::vector<vehicle_part *> &turrets )
 {
     map &here = get_map();
-    // Find radius of a circle centered at u encompassing all points turrets can aim at
-    // FIXME: this calculation is fine for square distances, but results in an underestimation
-    //        when used with real circles
     int range_total = 0;
     for( vehicle_part *t : turrets ) {
         int range = ccb::domains::vehicles::interaction::turret_query( veh, *t ).range();
@@ -255,41 +235,15 @@ target_handler::trajectory target_handler::mode_turrets( avatar &you, vehicle &v
         range_total = std::max( range_total, res );
     }
 
-    ccb::sim::prompts::TargetUiRequest req;
-    req.you = &you;
-    req.mode = ccb::sim::prompts::TargetUiMode::Turrets;
-    req.defer_target_effects = true;
-    req.veh = &veh;
-    req.vturrets = &turrets;
-    req.range = range_total;
-
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return run_target_ui_bub( req );
+    return query_target_trajectory( you, "ranged::mode_turrets", range_total );
 }
 
-target_handler::trajectory target_handler::mode_spell( Character &you, spell &casting, bool no_fail,
-        bool no_mana )
+target_handler::trajectory target_handler::mode_spell( Character &you, spell &casting,
+        bool /*no_fail*/, bool /*no_mana*/ )
 {
-    ccb::sim::prompts::TargetUiRequest req;
-    req.you = &you;
-    req.mode = ccb::sim::prompts::TargetUiMode::Spell;
-    req.casting = &casting;
-    req.range = casting.range( you );
-    req.no_fail = no_fail;
-    req.no_mana = no_mana;
-
-    bool target_Creatures = casting.is_valid_target( spell_target::ally ) ||
-                            casting.is_valid_target( spell_target::hostile ) ||
-                            casting.is_valid_target( spell_target::self );
-    bool target_Vehicles = casting.is_valid_target( spell_target::vehicle );
-    if( target_Creatures && target_Vehicles ) {
-        req.legal_targets = ccb::sim::prompts::TargetUiLegalTargets::Both;
-    } else if( target_Vehicles ) {
-        req.legal_targets = ccb::sim::prompts::TargetUiLegalTargets::Vehicles;
-    }
-
     restore_on_out_of_scope view_offset_prev( you.mind().view_offset );
-    return run_target_ui_bub( req );
+    return query_target_trajectory( you, "ranged::mode_spell", casting.range( you ) );
 }
 
 

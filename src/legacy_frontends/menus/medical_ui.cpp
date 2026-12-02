@@ -12,6 +12,7 @@
 
 #include "activity_actor_definitions.h"
 #include "avatar_action.h"
+#include "legacy_frontends/input/avatar_action_ui.h"
 #include "bodypart.h"
 #include "calendar.h"
 #include "legacy_frontends/imgui/cata_imgui.h"
@@ -182,7 +183,7 @@ bool medical_ui::execute()
 
         if( last_action == "APPLY" ) {
             if( you->capabilities().requires_prompts ) {
-                avatar_action::use_item( *you );
+                ccb::legacy_frontends::input::use_item_interactive( *you );
             } else {
                 popup( _( "Applying not implemented for NPCs." ) );
             }

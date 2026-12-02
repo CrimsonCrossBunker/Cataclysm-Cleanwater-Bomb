@@ -18,6 +18,7 @@
 #include "action.h"
 #include "android_ui_mode.h" // IWYU pragma: keep
 #include "avatar.h"
+#include "avatar_action.h"
 #include "cached_options.h"
 #include "calendar.h"
 #include "catacharset.h"
@@ -27,12 +28,16 @@
 #include "debug.h"
 #include "do_turn.h"
 #include "game_constants.h"
+#include "game_inventory.h"
 #include "game_ui.h"
 #include "gamemode.h"
+#include "gunmod_ui.h"
 #include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
 #include "legacy_frontends/frontend_lifecycle.h"
+#include "legacy_frontends/menus/choice_spec_ui.h"
 #include "legacy_frontends/tileset_bridge.h"
+#include "sim/world/world_runtime.h"
 #include "level_cache.h"
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/menus/live_view.h"
@@ -430,6 +435,14 @@ bool game::handle_action()
     action_id act = ACTION_NULL;
     ccb::internal::combat_split::user_turn current_turn;
     avatar &player_character = sim_world().u;
+    if( runtime().activity_choices().has_pending_choice() ) {
+        if( std::optional<ccb::protocol::ChoiceSpec> spec =
+                runtime().activity_choices().take_pending_choice() ) {
+            runtime().activity_choices().push_answer(
+                ccb::legacy_frontends::menus::present_choice_spec( *spec ) );
+        }
+        return false;
+    }
     if( cata_mp::is_client_mode() &&
         player_character.is_auto_moving() &&
         ( cata_mp::is_client_waiting_for_ack() || player_character.get_moves() <= 0 ||
@@ -467,6 +480,19 @@ bool game::handle_action()
         std::optional<std::function<void()>> open_menu_tmp = std::nullopt;
         std::swap( uistate.open_menu, open_menu_tmp );
         open_menu_tmp.value()();
+        return false;
+    } else if( uistate.reopen_consume_menu ) {
+        uistate.reopen_consume_menu = false;
+        item_location consume_loc = game_menus::inv::consume(
+                                        uistate.consume_uistate.consume_menu_comestype );
+        avatar_action::eat_or_use( player_character, consume_loc );
+        return false;
+    } else if( uistate.reopen_gunmod_loc ) {
+        item_location gun_loc = std::move( uistate.reopen_gunmod_loc );
+        const bool wait_flag = uistate.reopen_gunmod_wait;
+        uistate.reopen_gunmod_loc = item_location::nowhere;
+        uistate.reopen_gunmod_wait = false;
+        gunmod_ui::show( player_character, gun_loc, wait_flag );
         return false;
     } else {
         // A consumed final step is not proof of arrival. With no pending

@@ -1,0 +1,74 @@
+#include "game.h"
+
+#include <optional>
+
+#include "action.h"
+#include "activity_actor_definitions.h"
+#include "avatar.h"
+#include "coordinates.h"
+#include "enums.h"
+#include "line.h"
+#include "map.h"
+#include "messages.h"
+#include "monster.h"
+#include "mp_inventory_activity.h"
+#include "mtype.h"
+#include "translations.h"
+#include "vertical_movement.h"
+
+void game::execute_contextual_action( const action_id action, const tripoint_bub_ms &target )
+{
+    map &here = get_map();
+    avatar &player_character = get_avatar();
+
+    if( !can_interact_at( action, here, target ) ) {
+        add_msg( m_info, _( "That action is no longer available at the selected tile." ) );
+        return;
+    }
+
+    const bool vertical_action = action == ACTION_MOVE_UP || action == ACTION_MOVE_DOWN;
+    if( ( vertical_action && target != player_character.pos_bub() ) ||
+        ( !vertical_action && square_dist( target.xy(), player_character.pos_bub().xy() ) > 1 ) ) {
+        add_msg( m_info, _( "You are no longer close enough to perform that action." ) );
+        return;
+    }
+
+    switch( action ) {
+        case ACTION_OPEN:
+            player_character.assign_activity( open_tile_activity_actor( target ) );
+            break;
+        case ACTION_CLOSE:
+            if( player_character.is_mounted() &&
+                !player_character.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+                add_msg( m_info, _( "You can't close things while you're riding." ) );
+            } else {
+                player_character.assign_activity( close_tile_activity_actor( target ) );
+            }
+            break;
+        case ACTION_EXAMINE:
+            examine( target );
+            break;
+        case ACTION_PICKUP:
+            pickup( target );
+            break;
+        case ACTION_BUTCHER:
+            butcher( target );
+            break;
+        case ACTION_CHAT:
+            chat( target );
+            break;
+        case ACTION_MOVE_UP:
+        case ACTION_MOVE_DOWN: {
+            const int direction = action == ACTION_MOVE_UP ? 1 : -1;
+            if( !cata_mp::client_query_vertical_move( direction ) ) {
+                if( const auto choice = query_vertical_move( player_character, here, direction ) ) {
+                    execute_vertical_move( player_character, here, *choice );
+                }
+            }
+            break;
+        }
+        default:
+            add_msg( m_info, _( "That action cannot be queued." ) );
+            break;
+    }
+}

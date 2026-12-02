@@ -334,6 +334,9 @@ class uistatedata
          * As it is not serialized it should not be used for any game state logic! Like moving a character.
          */
         std::optional<std::function<void()>> open_menu; // NOLINT(cata-serialize)
+        bool reopen_consume_menu = false; // NOLINT(cata-serialize)
+        item_location reopen_gunmod_loc; // NOLINT(cata-serialize)
+        bool reopen_gunmod_wait = false; // NOLINT(cata-serialize)
 
         // nice little convenience function for serializing an array, regardless of amount. :^)
         template<typename T>

@@ -23,10 +23,14 @@ class ChoiceSession
 {
     public:
         explicit ChoiceSession( const std::vector<protocol::ChoiceAnswer> &answers ) noexcept;
+        explicit ChoiceSession( std::vector<protocol::ChoiceAnswer> &mutable_answers ) noexcept;
 
         const protocol::ChoiceAnswer *find_answer( std::string_view choice_id ) const noexcept;
 
         void request_choice( protocol::ChoiceSpec spec );
+        void push_answer( protocol::ChoiceAnswer answer );
+        void erase_answer( std::string_view choice_id );
+        void clear() noexcept;
 
         bool has_pending_choice() const noexcept {
             return pending_choice_.has_value();
@@ -36,8 +40,24 @@ class ChoiceSession
         }
         std::optional<protocol::ChoiceSpec> take_pending_choice() noexcept;
 
+        /**
+         * Pure non-blocking query against the active ChoiceSession.
+         * If an answer for `spec.choice_id` is already supplied, returns it.
+         * Otherwise records `spec` as pending (when a session is active) and returns nullptr.
+         * Never blocks and never calls into any frontend.
+         */
+        static const protocol::ChoiceAnswer *query_active( protocol::ChoiceSpec spec );
+
+        /**
+         * Same as query_active, but returns a copy and removes the answer from a
+         * mutable persistent session (such as multi-turn activity choices) so later
+         * turns can request fresh decisions.
+         */
+        static std::optional<protocol::ChoiceAnswer> consume_active( protocol::ChoiceSpec spec );
+
     private:
         const std::vector<protocol::ChoiceAnswer> *answers_ = nullptr;
+        std::vector<protocol::ChoiceAnswer> *mutable_answers_ = nullptr;
         std::optional<protocol::ChoiceSpec> pending_choice_;
 };
 

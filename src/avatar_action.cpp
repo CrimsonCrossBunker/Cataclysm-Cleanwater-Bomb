@@ -1,5 +1,4 @@
 #include <coordinates.h>
-#include "sim/prompts/inventory_prompt_port.h"
 #include <cstdint>
 #include <input_enums.h>
 #include <item_disposition.h>
@@ -28,8 +27,8 @@
 #include "activity_actor_definitions.h"
 #include "avatar.h"
 #include "avatar_action.h"
-#include "sim/prompts/session_prompt_port.h"
 #include "sim/session/viewport_presentation_port.h"
+#include "sim/world/choice_session.h"
 #include "body_part_set.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
@@ -64,7 +63,6 @@
 #include "martialarts.h"
 #include "math_defines.h"
 #include "messages.h"
-#include "sim/prompts/movement_prompt_port.h"
 #include "monster.h"
 #include "mounted_charge.h"
 #include "move_mode.h"
@@ -108,8 +106,6 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_vehicle_ops.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 
 static const efftype_id effect_amigara( "amigara" );
 static const efftype_id effect_berserk( "berserk" );
@@ -157,113 +153,11 @@ bool avatar_action::confirm_non_hostile_melee_attack( Character &you, const mons
         critter.attitude_to( you ) == Creature::Attitude::HOSTILE ) {
         return true;
     }
-    return ccb::sim::prompts::confirm_non_hostile_melee(
-    { critter.name() },
-    []() {
-        return uistate.distraction_non_hostile_melee;
-    } );
-}
-
-std::optional<walk_move_choices> avatar_action::query_walk( avatar &you, map &m,
-        const tripoint_rel_ms &d )
-{
-    const restore_on_out_of_scope restore_rng( rng_get_engine() );
-    const character_action_guard lifetime( you );
-    if( !lifetime || !g->check_safe_mode_allowed() || d.z() != 0 ||
-        std::abs( d.x() ) > 1 || std::abs( d.y() ) > 1 || d == tripoint_rel_ms::zero ) {
-        return std::nullopt;
-    }
-    const tripoint_abs_ms origin = you.pos_abs();
-    tripoint_bub_ms destination = you.pos_bub( m ) + d;
-    if( !m.inbounds( destination ) ) {
-        return std::nullopt;
-    }
-    if( m.has_flag( ter_furn_flag::TFLAG_RAMP_UP, destination ) ) {
-        destination.z() += 1;
-    } else if( m.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, destination ) ) {
-        destination.z() -= 1;
-    }
-    if( !m.inbounds( destination ) ) {
-        return std::nullopt;
-    }
-    walk_move_choices choices;
-    choices.destination = m.get_abs( destination );
-    const ter_id terrain = m.ter( destination );
-    const furn_id furniture = m.furn( destination );
-    const auto unchanged = [&]() {
-        return lifetime && you.pos_abs() == origin && m.inbounds( *choices.destination ) &&
-               m.ter( m.get_bub( *choices.destination ) ) == terrain &&
-               m.furn( m.get_bub( *choices.destination ) ) == furniture;
-    };
-    // Modal UI may pump network updates. Carry identities, never borrowed parts.
-    const std::vector<tripoint_abs_ms> targets = { *choices.destination,
-                                                   m.get_abs( you.pos_bub( m ) + you.body_state().grab_point )
-                                                 };
-    for( const auto &target : targets ) {
-        const optional_vpart_position vp = m.veh_at( m.get_bub( target ) );
-        if( !vp || !vp->vehicle().has_owner() || vp->vehicle().is_owned_by( you ) ||
-            choices.permits_theft( vp->vehicle() ) ) {
-            continue;
-        }
-        const int64_t identity = vp->vehicle().uid().get_value();
-        const std::string owner = vp->vehicle().get_owner_name();
-        const std::string theft_msg = string_format(
-                                          _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
-                                          owner );
-        if( !ccb::sim::prompts::confirm_movement_yn(
-                "avatar_action::query_walk_theft", theft_msg ) || !unchanged() ) {
-            return std::nullopt;
-        }
-        const optional_vpart_position current = m.veh_at( m.get_bub( target ) );
-        if( !current || current->vehicle().uid().get_value() != identity ) {
-            return std::nullopt;
-        }
-        choices.allow_theft = true;
-        choices.theft_vehicles.push_back( identity );
-    }
-    const optional_vpart_position from = m.veh_at( you.pos_bub( m ) );
-    const bool dive_from_vehicle = from && std::abs( from->vehicle().velocity ) > 100 &&
-                                   !m.veh_at( destination );
-    if( dive_from_vehicle ) {
-        choices.allow_dismount = ccb::sim::prompts::confirm_movement_yn(
-                                     "avatar_action::query_walk_dismount", _( "Dive from moving vehicle?" ) );
-        if( !choices.allow_dismount || !unchanged() ) {
-            return std::nullopt;
-        }
-    }
-    const bool swimming = m.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, destination ) &&
-                          m.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, destination ) &&
-                          !m.has_flag_furn( "BRIDGE", destination ) && !m.veh_at( destination ) &&
-                          !you.has_flag( json_flag_WATERWALKING );
-    if( swimming ) {
-        const bool already_swimming = !from &&
-                                      m.has_flag( ter_furn_flag::TFLAG_SWIMMABLE, you.pos_bub( m ) ) &&
-                                      m.has_flag( ter_furn_flag::TFLAG_DEEP_WATER, you.pos_bub( m ) );
-        choices.allow_swimming = already_swimming ||
-                                 ccb::domains::movement::confirm_water_affect_items_for( you );
-        if( !choices.allow_swimming || !unchanged() ) {
-            return std::nullopt;
-        }
-    } else {
-        auto dangers = g->get_dangerous_tile( you, destination );
-        if( !dangers.empty() ) {
-            const std::string policy = get_option<std::string>( "DANGEROUS_TERRAIN_WARNING_PROMPT" );
-            const move_mode_id mode = you.can_switch_to( you.get_desired_move_mode() ) ?
-                                      you.get_desired_move_mode() : you.current_movement_mode();
-            if( ( ( policy == "RUNNING" || policy == "NEVER" ) && mode->type() != move_mode_type::RUNNING ) ||
-                ( policy == "CROUCHING" && mode->type() != move_mode_type::CROUCHING ) ) {
-                you.add_msg_if_player( m_warning,
-                                       _( "Change movement mode before entering dangerous terrain." ) );
-                return std::nullopt;
-            }
-            choices.allow_danger = policy == "NEVER" ||
-                                   g->prompt_dangerous_tile( you, destination, &dangers );
-            if( !choices.allow_danger ) {
-                return std::nullopt;
-            }
-        }
-    }
-    return unchanged() ? std::optional<walk_move_choices>( choices ) : std::nullopt;
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::confirm(
+            "melee::non_hostile",
+            string_format( _( "Really attack the %s?" ), critter.name() ) ) );
+    return ans != nullptr && ans->confirmed && !ans->cancelled;
 }
 
 bool avatar_action::move( avatar &you, map &m, const tripoint_rel_ms &d )
@@ -485,151 +379,6 @@ void avatar_action::autoattack( avatar &you, map &m )
     }
 }
 
-void avatar_action::active_technique( avatar &you, map &m )
-{
-    if( you.is_mounted() && you.body_state().mounted_creature &&
-        you.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
-        add_msg( m_info, _( "You cannot use an active technique while piloting a mech." ) );
-        return;
-    }
-    const std::vector<matec_id> available = ccb::domains::character::active_techniques( you,  true );
-    if( available.empty() ) {
-        add_msg( m_info,
-                 _( "You have no active techniques available with your current style and weapon." ) );
-        return;
-    }
-
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
-    options.reserve( available.size() );
-    for( size_t i = 0; i < available.size(); ++i ) {
-        const matec_id technique = available[i];
-        const ret_val<void> status = you.active_technique_availability( technique );
-        bool enabled = status.success() && ( technique != tec_mounted_charge ||
-                                             ( !cata_mp::is_client_mode() && mounted_charge_available( you ) ) );
-        const std::string state = status.success() ? _( "Ready" ) : status.str();
-        std::string description = technique->get_description() + "\n" + state;
-        if( !technique->grapple_action.empty() ) {
-            enabled = enabled && technique->activation_allowed( you, "start" );
-            if( you.has_effect( technique->grapple_cooldown_effect() ) ) {
-                const effect &cooldown = you.get_effect( technique->grapple_cooldown_effect() );
-                description += string_format( _( "\nRecovering: %s remaining.\n" ),
-                                              to_string( cooldown.get_duration() ) );
-            }
-        }
-        options.emplace_back(
-            static_cast<int>( i ),
-            technique.str(),
-            technique->name.translated() + "  [" + state + "]",
-            enabled,
-            -1,
-            description );
-    }
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.title = _( "Use which active technique?" );
-    cfg.desc_enabled = true;
-    cfg.hilight_disabled = true;
-    const int selected_ret = ccb::sim::prompts::choose_gameplay_menu(
-                                 "avatar_action::use_active_technique", cfg, options );
-    if( selected_ret < 0 || static_cast<size_t>( selected_ret ) >= available.size() ) {
-        return;
-    }
-    const matec_id technique = available[selected_ret];
-    if( technique == tec_mounted_charge ) {
-        mounted_charge( you );
-        return;
-    }
-
-    if( technique->targets_position() ) {
-        if( cata_mp::is_client_mode() ) {
-            add_msg( m_info, _( "Position techniques are not available to remote players yet." ) );
-            return;
-        }
-        const auto eligible_position = [&you, &technique]( const tripoint_bub_ms & position ) {
-            return ccb::domains::character::can_use_active_technique_at( you,  position, technique );
-        };
-        const std::optional<ccb::protocol::world_coord> pos_wc =
-            ccb::sim::prompts::choose_adjacent_highlight_pred(
-                m, _( "Use the technique where?" ), _( "No eligible position is adjacent." ),
-                [&eligible_position]( const ccb::protocol::world_coord c ) { return eligible_position( tripoint_bub_ms( c.x, c.y, c.z ) ); },
-                false, false );
-        const std::optional<tripoint_bub_ms> position = pos_wc
-            ? std::optional<tripoint_bub_ms>( tripoint_bub_ms( pos_wc->x, pos_wc->y, pos_wc->z ) )
-            : std::nullopt;
-        if( position && eligible_position( *position ) &&
-            ccb::domains::character::try_break_relax_gas( you,  _( "Your willpower asserts itself, and so do you!" ),
-                                     _( "You're too pacified to strike anything." ) ) &&
-            !ccb::domains::character::use_active_technique( you,  *position, technique ) ) {
-            add_msg( m_info, _( "You cannot use that technique at this position right now." ) );
-        }
-        return;
-    }
-
-    const auto eligible_target = [&you, &m, &technique]( const tripoint_bub_ms & p ) {
-        Creature *const target = get_creature_tracker().creature_at( p, true );
-        if( !target || target == &you || target->is_dead_state() || !you.sees( m, *target ) ) {
-            return false;
-        }
-        return technique->activation_allowed( you, "target", target );
-    };
-    bool has_target = false;
-    for( const tripoint_bub_ms &p : m.points_in_radius( you.pos_bub( m ), 1 ) ) {
-        if( eligible_target( p ) ) {
-            has_target = true;
-            break;
-        }
-    }
-    if( !has_target && ccb::domains::character::active_technique_range( you,  technique ) <= 1 ) {
-        add_msg( m_info, _( "No eligible creature is adjacent." ) );
-        return;
-    }
-    std::optional<tripoint_bub_ms> target_pos;
-    if( ccb::domains::character::active_technique_range( you,  technique ) > 1 ) {
-        const target_handler::trajectory trajectory = target_handler::mode_select_only(
-                you, ccb::domains::character::active_technique_range( you,  technique ) );
-        if( !trajectory.empty() ) {
-            target_pos = trajectory.back();
-        }
-    } else if( const std::optional<ccb::protocol::world_coord> wc =
-                   ccb::sim::prompts::choose_adjacent_highlight_pred(
-                       m, _( "Use the technique on whom?" ), _( "No eligible creature is adjacent." ),
-                       [&eligible_target]( const ccb::protocol::world_coord c ) { return eligible_target( tripoint_bub_ms( c.x, c.y, c.z ) ); },
-                       false, false ) ) {
-        target_pos = tripoint_bub_ms( wc->x, wc->y, wc->z );
-    }
-    if( !target_pos || !eligible_target( *target_pos ) ) {
-        return;
-    }
-
-    Creature *const target = get_creature_tracker().creature_at( *target_pos, true );
-    if( !target ) {
-        return;
-    }
-    if( const monster *const creature = target->as_monster();
-        creature && !confirm_non_hostile_melee_attack( you, *creature ) ) {
-        return;
-    }
-    if( const npc *const person = target->as_npc();
-        person && !person->is_enemy() &&
-        !ccb::sim::prompts::confirm_gameplay_yn(
-            "avatar_action::use_active_technique_npc",
-            string_format( _( "Really use %1$s on the non-hostile %2$s?" ),
-                           technique->name.translated(), person->disp_name() ) ) ) {
-        return;
-    }
-    if( cata_mp::is_client_mode() ) {
-        cata_mp::client_request_melee( *target_pos, cata_mp::melee_action::technique, technique );
-        return;
-    }
-    if( !ccb::domains::character::try_break_relax_gas( you,  _( "Your willpower asserts itself, and so do you!" ),
-                                  _( "You're too pacified to strike anything." ) ) ) {
-        return;
-    }
-    if( !ccb::domains::character::use_active_technique( you,  *target, technique ) ) {
-        add_msg( m_info, _( "You cannot use that technique on this target right now." ) );
-        return;
-    }
-}
-
 bool avatar_action::mounted_charge_available( const avatar &you )
 {
     const item_location weapon = you.get_wielded_item();
@@ -842,11 +591,6 @@ void avatar_action::plthrow( avatar &you, item_location loc,
     }
 
     if( !loc ) {
-        ccb::sim::prompts::inv_titled_menu_into( you, _( "Throw item" ), _( "You don't have any items to throw." ), loc );
-    }
-
-    if( !loc ) {
-        add_msg( _( "Never mind." ) );
         return;
     }
 
@@ -1019,12 +763,6 @@ static void update_lum( item_location loc, bool add )
     }
 }
 
-void avatar_action::use_item( Character &you )
-{
-    item_location loc;
-    avatar_action::use_item( you, loc );
-}
-
 void avatar_action::use_item( Character &you, item_location &loc, std::string const &method )
 {
     map &here = get_map();
@@ -1039,33 +777,29 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
     bool use_in_place = false;
 
     if( !loc ) {
-        ccb::sim::prompts::inv_use_into( loc );
-
-        if( !loc ) {
-            add_msg( _( "Never mind." ) );
-            return;
-        }
+        return;
     }
 
     if( loc->is_gun() && !loc->is_gunmod() && method.empty() ) {
         bool manage = true;
         if( loc->type->has_use() || ccb::domains::items::has_relic_activation( *(loc) ) ) {
-            const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-                { 0, "manage", _( "Manage gun modifications" ), true, 'm' },
-                { 1, "activate", _( "Activate item" ), true, 'a' }
+            const std::vector<ccb::protocol::ChoiceOption> options = {
+                { "manage", _( "Manage gun modifications" ), true },
+                { "activate", _( "Activate item" ), true }
             };
-            ccb::sim::prompts::PromptMenuConfig cfg;
-            cfg.text = loc->tname();
-            const int chosen = ccb::sim::prompts::choose_gameplay_menu(
-                                   "avatar_action::use_item_gun", cfg, options );
-            if( chosen < 0 || ( chosen != 0 && chosen != 1 ) ) {
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::select_one(
+                    "item::use_gun_choice", loc->tname(), options ) );
+            if( ans == nullptr || ans->cancelled ||
+                ( ans->selected_id != "manage" && ans->selected_id != "activate" ) ) {
                 return;
             }
-            manage = chosen == 0;
+            manage = ans->selected_id == "manage";
         }
         if( manage ) {
             if( avatar_action::check_stealing( get_player_character(), *loc.get_item() ) ) {
-                ccb::sim::prompts::show_gunmod_ui( you, loc );
+                uistate.reopen_gunmod_loc = loc;
+                uistate.reopen_gunmod_wait = false;
             }
             return;
         }
@@ -1099,9 +833,11 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
     loc.overflow( here );
 
     if( loc->wetness && loc->has_flag( flag_WATER_BREAK_ACTIVE ) ) {
-        if( ccb::sim::prompts::confirm_gameplay_yn(
-                "avatar_action::use_item_wet",
-                _( "This item is still wet and it will break if you turn it on.  Proceed?" ) ) ) {
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm(
+                "item::use_wet",
+                _( "This item is still wet and it will break if you turn it on.  Proceed?" ) ) );
+        if( ans != nullptr && ans->confirmed && !ans->cancelled ) {
             loc->deactivate();
             ccb::domains::items::set_random_fault_of_type( *(loc.get_item()),  "wet", true );
             // An electronic item in water is also shorted.
@@ -1174,40 +910,4 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
     you.body_state().recoil = MAX_RECOIL;
 
     you.invalidate_crafting_inventory();
-}
-
-void avatar_action::unload( avatar &you )
-{
-    std::pair<item_location, bool> ret;
-    ret.second = ccb::sim::prompts::inv_unload_into( you, ret.first );
-    if( !ret.first ) {
-        add_msg( _( "Never mind." ) );
-        return;
-    }
-
-    if( ret.second || !ret.first->is_container() ) {
-        // Auto contain
-        if( cata_mp::is_client_mode() ) {
-            cata_mp::client_select_unload( ret.first );
-        } else {
-            ccb::domains::character::unload( you,  ret.first );
-        }
-    } else {
-        // Manual contain
-        item_location new_container;
-        ccb::sim::prompts::inv_map_splice_loc_into( [&you]( const item_location & it ) {
-            return it->is_container() && !it->is_corpse() &&
-                   ccb::domains::character::rate_action_insert( you, it ) == hint_rating::good;
-        }, _( "Insert item" ), 1, _( "You have no container to insert items." ), new_container );
-
-        if( !new_container ) {
-            add_msg( _( "Never mind." ) );
-            return;
-        }
-        if( cata_mp::is_client_mode() ) {
-            cata_mp::client_select_unload( ret.first, new_container );
-        } else {
-            ccb::domains::character::unload( you,  ret.first, false, new_container );
-        }
-    }
 }

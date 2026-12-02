@@ -23,12 +23,14 @@
 #include "legacy_frontends/frontend_lifecycle.h"
 #include "legacy_frontends/map_draw_ui.h"
 #include "legacy_frontends/menus/panels.h"
+#include "legacy_frontends/menus/ui_manager.h"
 #include "legacy_frontends/tileset_bridge.h"
 #include "loading_ui.h"
 #include "memory_fast.h"
 #include "monster.h"
 #include "mp_gamestate.h"
 #include "output.h"
+#include "overmap_ui.h"
 #include "sdlsound.h"
 #include "sim/session/frontend_hooks.h"
 #include "sim/session/viewport_presentation_port.h"
@@ -483,6 +485,12 @@ class LegacyViewportPresentationAdapter final : public ss::IViewportPresentation
         }
         void sync_music_volume() override {
             ::update_music_volume();
+        }
+        void omap_force_quit() override {
+            ui::omap::force_quit();
+        }
+        void redraw_viewport() override {
+            ui_manager::redraw();
         }
 };
 

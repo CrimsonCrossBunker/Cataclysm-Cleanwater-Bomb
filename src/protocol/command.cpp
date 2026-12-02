@@ -16,6 +16,72 @@ bool ChoiceOption::operator!=( const ChoiceOption &other ) const noexcept
     return !( *this == other );
 }
 
+ChoiceSpec ChoiceSpec::confirm( std::string id, std::string prompt, const bool cancelable )
+{
+    ChoiceSpec spec;
+    spec.choice_id = std::move( id );
+    spec.kind = ChoiceKind::confirm;
+    spec.prompt_fallback = std::move( prompt );
+    spec.allow_cancel = cancelable;
+    return spec;
+}
+
+ChoiceSpec ChoiceSpec::select_one( std::string id, std::string prompt,
+                                   std::vector<ChoiceOption> opts, const bool cancelable )
+{
+    ChoiceSpec spec;
+    spec.choice_id = std::move( id );
+    spec.kind = ChoiceKind::select_one;
+    spec.prompt_fallback = std::move( prompt );
+    spec.options = std::move( opts );
+    spec.allow_cancel = cancelable;
+    return spec;
+}
+
+ChoiceSpec ChoiceSpec::select_many( std::string id, std::string prompt,
+                                    std::vector<ChoiceOption> opts, const bool cancelable )
+{
+    ChoiceSpec spec;
+    spec.choice_id = std::move( id );
+    spec.kind = ChoiceKind::select_many;
+    spec.prompt_fallback = std::move( prompt );
+    spec.options = std::move( opts );
+    spec.allow_cancel = cancelable;
+    return spec;
+}
+
+ChoiceSpec ChoiceSpec::target_coord( std::string id, std::string prompt,
+                                     std::vector<ChoiceOption> hints, const bool cancelable )
+{
+    ChoiceSpec spec;
+    spec.choice_id = std::move( id );
+    spec.kind = ChoiceKind::target_coord;
+    spec.prompt_fallback = std::move( prompt );
+    spec.options = std::move( hints );
+    spec.allow_cancel = cancelable;
+    return spec;
+}
+
+ChoiceSpec ChoiceSpec::integer_input( std::string id, std::string prompt, const bool cancelable )
+{
+    ChoiceSpec spec;
+    spec.choice_id = std::move( id );
+    spec.kind = ChoiceKind::integer_input;
+    spec.prompt_fallback = std::move( prompt );
+    spec.allow_cancel = cancelable;
+    return spec;
+}
+
+ChoiceSpec ChoiceSpec::text_input( std::string id, std::string prompt, const bool cancelable )
+{
+    ChoiceSpec spec;
+    spec.choice_id = std::move( id );
+    spec.kind = ChoiceKind::text_input;
+    spec.prompt_fallback = std::move( prompt );
+    spec.allow_cancel = cancelable;
+    return spec;
+}
+
 bool ChoiceSpec::operator==( const ChoiceSpec &other ) const noexcept
 {
     return choice_id == other.choice_id && kind == other.kind &&

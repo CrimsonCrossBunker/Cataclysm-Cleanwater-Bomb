@@ -30,7 +30,7 @@
 #include "item_location.h"
 #include "itype.h"
 #include "iuse.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "magic.h"
 #include "map.h"
 #include "martialarts.h"
@@ -53,7 +53,6 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
-#include "sim/prompts/prompt_port_registry.h"
 
 static const itype_id itype_guidebook( "guidebook" );
 static const itype_id itype_mut_longpull( "mut_longpull" );
@@ -188,15 +187,18 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
                                   string_format( _( "Reading %1$s (can train %2$s from %3$d to %4$d)" ), book->type_name(),
                                       skill_name, type->req, type->level );
         const int lvl = actor.get_knowledge_level( skill );
-        std::vector<ccb::sim::prompts::PromptMenuOption> options;
-        options.emplace_back( 0, "read_once", _( "Read once" ), true, '0' );
-        options.emplace_back(
+        std::vector<ccb::protocol::ChoiceOption> options;
+        std::vector<int> retvals;
+        auto push_opt = [&]( int retval, std::string id, std::string label, bool enabled ) {
+            options.push_back( { std::move( id ), std::move( label ), enabled } );
+            retvals.push_back( retval );
+        };
+        push_opt( 0, "read_once", _( "Read once" ), true );
+        push_opt(
             2 + actor.getID().get_value(),
             "read_self_level",
             string_format( _( "Read until you gain a level | current level: %d" ), lvl ),
-            lvl < type->level,
-            '1'
-        );
+            lvl < type->level );
         auto length = []( const std::pair<Character *, std::string> &elem ) {
             return utf8_width( elem.first->disp_name() ) + utf8_width( elem.second );
         };
@@ -216,44 +218,44 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
             const std::string name_text = elem.first->disp_name() + elem.second;
             return string_format( "%s%s", left_justify( name_text, max_length( m ) ), lvl_text );
         };
-        auto add_header = [&options]( const std::string & str ) {
-            options.emplace_back( -1, "", "", false, -1 );
-            ccb::sim::prompts::PromptMenuOption hdr( -1, "", str, false, -1 );
-            hdr.header_yellow = true;
-            options.push_back( std::move( hdr ) );
+        auto add_header = [&]( const std::string & str ) {
+            push_opt( -1, "", str, false );
         };
         if( !learners.empty() ) {
             add_header( _( "Read until this character gains a level:" ) );
             for( const std::pair<Character *const, std::string> &elem : learners ) {
-                options.emplace_back(
+                push_opt(
                     2 + elem.first->getID().get_value(),
                     std::to_string( elem.first->getID().get_value() ),
                     get_text( learners, elem ),
-                    true
-                );
+                    true );
             }
         }
         if( !fun_learners.empty() ) {
             add_header( _( "Reading for fun:" ) );
             for( const std::pair<Character *const, std::string> &elem : fun_learners ) {
-                options.emplace_back( -1, "", get_text( fun_learners, elem ), false );
+                push_opt( -1, "", get_text( fun_learners, elem ), false );
             }
         }
         if( !nonlearners.empty() ) {
             add_header( _( "Not participating:" ) );
             for( const std::pair<Character *const, std::string> &elem : nonlearners ) {
-                options.emplace_back( -1, "", get_text( nonlearners, elem ), false );
+                push_opt( -1, "", get_text( nonlearners, elem ), false );
             }
         }
-        ccb::sim::prompts::PromptMenuConfig cfg;
-        cfg.title = title;
-        if( lvl < type->level ) {
-            cfg.initial_selected = 1;
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "character::read_book", title, std::move( options ) ) );
+        int choice = -1;
+        if( ans != nullptr && !ans->cancelled && ans->selected_index &&
+            *ans->selected_index >= 0 &&
+            static_cast<size_t>( *ans->selected_index ) < retvals.size() ) {
+            choice = retvals[*ans->selected_index];
         }
-        const int choice = ccb::sim::prompts::choose_gameplay_menu(
-                               "avatar::read_book", cfg, options );
-        if( choice < 0 || choice == ccb::sim::prompts::PROMPT_CANCEL ) {
-            actor.add_msg_if_player( m_info, _( "Never mind." ) );
+        if( choice < 0 ) {
+            if( ans != nullptr ) {
+                actor.add_msg_if_player( m_info, _( "Never mind." ) );
+            }
             return false;
         } else if( choice >= 2 ) {
             continuous = true;
@@ -269,22 +271,21 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
 
         const std::string title = string_format( _( "Train %s from manual:" ),
             martial_art_learned_from( *book->type )->name );
-        const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-            { 1, "train_once", _( "Train once" ), true, '1' },
-            { 2, "train_until_tired", _( "Train until tired or success" ), true, '0' }
+        const std::vector<ccb::protocol::ChoiceOption> options = {
+            { "train_once", _( "Train once" ), true },
+            { "train_until_tired", _( "Train until tired or success" ), true }
         };
-        ccb::sim::prompts::PromptMenuConfig cfg;
-        cfg.title = title;
-        const int choice = ccb::sim::prompts::choose_gameplay_menu(
-                               "avatar::read_martial_arts", cfg, options );
-        if( choice != 1 && choice != 2 ) {
-            actor.add_msg_if_player( m_info, _( "Never mind." ) );
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "character::read_martial_arts", title, options ) );
+        if( ans == nullptr || ans->cancelled ||
+            ( ans->selected_id != "train_once" && ans->selected_id != "train_until_tired" ) ) {
+            if( ans != nullptr ) {
+                actor.add_msg_if_player( m_info, _( "Never mind." ) );
+            }
             return false;
-        } else if( choice == 1 ) {
-            continuous = false;
-        } else {
-            continuous = true;
         }
+        continuous = ans->selected_id == "train_until_tired";
     }
 
     actor.add_msg_if_player( m_info, _( "Now reading %s, %s to stop early." ),

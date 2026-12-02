@@ -3,15 +3,28 @@
 #include <algorithm>
 #include <cstddef>
 #include <optional>
+#include <set>
+#include <sstream>
 #include <string>
 #include <utility>
+#include <vector>
 
+#include "activity_actor_definitions.h"
+#include "avatar.h"
 #include "coordinates.h"
+#include "domains/game/sim_world.h"
+#include "domains/items/item_firearm_ops.h"
+#include "game.h"
+#include "gun_mode.h"
 #include "legacy_frontends/menus/input_popup.h"
+#include "legacy_frontends/menus/legacy_prompt_helpers.h"
+#include "legacy_frontends/menus/ranged_target_ui.h"
 #include "legacy_frontends/menus/string_input_popup.h"
+#include "legacy_frontends/menus/surroundings_menu.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/output_ui.h"
 #include "map.h"
+#include "player_activity.h"
 #include "sim/world/command_dispatcher.h"
 #include "sim/world/world_mutation_log.h"
 #include "sim/world/world_runtime.h"
@@ -19,6 +32,153 @@
 
 namespace ccb::legacy_frontends::menus
 {
+namespace
+{
+
+std::optional<protocol::world_coord> parse_world_coord( const std::string &s )
+{
+    int x = 0;
+    int y = 0;
+    int z = 0;
+    char c1 = 0;
+    char c2 = 0;
+    std::istringstream iss( s );
+    if( ( iss >> x >> c1 >> y >> c2 >> z ) && c1 == ',' && c2 == ',' ) {
+        return protocol::world_coord{ x, y, z };
+    }
+    return std::nullopt;
+}
+
+protocol::ChoiceAnswer present_target_coord_spec( const protocol::ChoiceSpec &spec,
+        const std::string &prompt )
+{
+    protocol::ChoiceAnswer ans;
+    ans.choice_id = spec.choice_id;
+    map &here = get_map();
+
+    if( spec.prompt_key == "relative_dir" ) {
+        const std::optional<tripoint_rel_ms> dir = menus::prompt_push_direction( prompt );
+        if( !dir ) {
+            ans.cancelled = true;
+            return ans;
+        }
+        ans.confirmed = true;
+        ans.target_coord = protocol::world_coord{ dir->x(), dir->y(), dir->z() };
+        return ans;
+    }
+
+    if( spec.choice_id.rfind( "ranged::", 0 ) == 0 && g != nullptr ) {
+        avatar &you = g->sim_world().u;
+        int range = 60;
+        for( const protocol::ChoiceOption &opt : spec.options ) {
+            if( opt.id == "range" ) {
+                try {
+                    range = std::stoi( opt.label );
+                } catch( ... ) {
+                    range = 60;
+                }
+            }
+        }
+        ccb::internal::combat_split::target_ui ui;
+        ui.you = &you;
+        ui.range = range;
+        ui.mode = ccb::internal::combat_split::target_ui::TargetMode::SelectOnly;
+        if( spec.choice_id == "ranged::mode_fire" && you.mind().activity &&
+            you.mind().activity.actor ) {
+            if( auto *aim = dynamic_cast<aim_activity_actor *>( you.mind().activity.actor.get() ) ) {
+                item_location weap = aim->get_weapon();
+                if( weap ) {
+                    gun_mode gmode = ccb::domains::items::gun_current_mode( *weap );
+                    ui.mode = ccb::internal::combat_split::target_ui::TargetMode::Fire;
+                    ui.activity = aim;
+                    ui.abort_if_no_targets = aim->abort_if_no_targets;
+                    ui.sweeping = aim->sweeping;
+                    ui.relevant = &*weap;
+                    if( gmode ) {
+                        ui.range = ccb::domains::items::gun_range( *( gmode.target ), &you );
+                        ui.ammo = ccb::domains::items::ammo_data( *gmode );
+                    }
+                }
+            }
+        }
+        const target_handler::trajectory traj = ui.run();
+        if( traj.empty() ) {
+            ans.cancelled = true;
+            return ans;
+        }
+        const tripoint_abs_ms abs_p = here.get_abs( traj.back() );
+        ans.confirmed = true;
+        ans.target_coord = protocol::world_coord{ abs_p.x(), abs_p.y(), abs_p.z() };
+        return ans;
+    }
+
+    if( spec.prompt_key == "climb_landing" && !spec.options.empty() ) {
+        std::vector<tripoint_bub_ms> pts;
+        for( const protocol::ChoiceOption &opt : spec.options ) {
+            if( const std::optional<protocol::world_coord> c = parse_world_coord( opt.id ) ) {
+                const tripoint_abs_ms abs_c( c->x, c->y, c->z );
+                if( here.inbounds( abs_c ) ) {
+                    pts.push_back( here.get_bub( abs_c ) );
+                }
+            }
+        }
+        tripoint_bub_ms origin = g != nullptr ? g->sim_world().u.pos_bub( here ) : tripoint_bub_ms::zero;
+        if( spec.suggested_target ) {
+            const tripoint_abs_ms abs_o( spec.suggested_target->x, spec.suggested_target->y,
+                                         spec.suggested_target->z );
+            if( here.inbounds( abs_o ) ) {
+                origin = here.get_bub( abs_o );
+            }
+        }
+        const std::optional<tripoint_bub_ms> picked = menus::select_point_menu( origin, pts, true );
+        if( !picked ) {
+            ans.cancelled = true;
+            return ans;
+        }
+        const tripoint_abs_ms abs_p = here.get_abs( *picked );
+        ans.confirmed = true;
+        ans.target_coord = protocol::world_coord{ abs_p.x(), abs_p.y(), abs_p.z() };
+        return ans;
+    }
+
+    if( !spec.options.empty() ) {
+        std::set<tripoint_abs_ms> allowed;
+        for( const protocol::ChoiceOption &opt : spec.options ) {
+            if( opt.enabled ) {
+                if( const std::optional<protocol::world_coord> c = parse_world_coord( opt.id ) ) {
+                    allowed.emplace( c->x, c->y, c->z );
+                }
+            }
+        }
+        if( !allowed.empty() ) {
+            const std::optional<tripoint_bub_ms> picked = ::choose_adjacent_highlight(
+                here, prompt, _( "No valid adjacent target." ),
+                [&here, &allowed]( const tripoint_bub_ms & p ) {
+                    return allowed.count( here.get_abs( p ) ) > 0;
+                }, false, false );
+            if( !picked ) {
+                ans.cancelled = true;
+                return ans;
+            }
+            const tripoint_abs_ms abs_p = here.get_abs( *picked );
+            ans.confirmed = true;
+            ans.target_coord = protocol::world_coord{ abs_p.x(), abs_p.y(), abs_p.z() };
+            return ans;
+        }
+    }
+
+    const std::optional<tripoint_bub_ms> chosen = choose_adjacent( prompt );
+    if( !chosen ) {
+        ans.cancelled = true;
+        return ans;
+    }
+    const tripoint_abs_ms abs_p = here.get_abs( *chosen );
+    ans.confirmed = true;
+    ans.target_coord = protocol::world_coord{ abs_p.x(), abs_p.y(), abs_p.z() };
+    return ans;
+}
+
+} // namespace
 
 protocol::ChoiceAnswer present_choice_spec( const protocol::ChoiceSpec &spec )
 {
@@ -90,15 +250,7 @@ protocol::ChoiceAnswer present_choice_spec( const protocol::ChoiceSpec &spec )
             return ans;
         }
         case protocol::ChoiceKind::target_coord: {
-            const std::optional<tripoint_bub_ms> chosen = choose_adjacent( prompt );
-            if( !chosen ) {
-                ans.cancelled = true;
-                return ans;
-            }
-            const tripoint_abs_ms abs_p = get_map().get_abs( *chosen );
-            ans.confirmed = true;
-            ans.target_coord = protocol::world_coord{ abs_p.x(), abs_p.y(), abs_p.z() };
-            return ans;
+            return present_target_coord_spec( spec, prompt );
         }
         case protocol::ChoiceKind::integer_input: {
             int val = 0;

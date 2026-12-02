@@ -144,7 +144,7 @@
 #include "worldfactory.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_movement_ops.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/world/choice_session.h"
 
 
 static const damage_type_id damage_bash( "bash" );
@@ -546,9 +546,15 @@ void ccb::domains::character::dismount( Character &char_self )
         add_msg_debug( debugmode::DF_CHARACTER, "dismount called when not riding" );
         return;
     }
-    if( const std::optional<ccb::protocol::world_coord> pnt_wc =
-            ccb::sim::prompts::choose_adjacent_tile( _( "Dismount where?" ) ) ) {
-        const std::optional<tripoint_bub_ms> pnt( tripoint_bub_ms( pnt_wc->x, pnt_wc->y, pnt_wc->z ) );
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::target_coord( "character::dismount", _( "Dismount where?" ) ) );
+    if( ans != nullptr && !ans->cancelled && ans->target_coord ) {
+        const tripoint_abs_ms abs_pt(
+            ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );
+        if( !here.inbounds( abs_pt ) ) {
+            return;
+        }
+        const std::optional<tripoint_bub_ms> pnt( here.get_bub( abs_pt ) );
         if( !g->is_empty( *pnt ) ) {
             add_msg( m_warning, _( "You cannot dismount there!" ) );
             return;

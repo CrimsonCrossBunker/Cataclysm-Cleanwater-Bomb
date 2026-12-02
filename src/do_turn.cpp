@@ -1,5 +1,7 @@
 #include "do_turn.h"
 #include "sim/session/viewport_presentation_port.h"
+#include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
 
 #include "mp_client_conn.h"
 #include "mp_gamestate.h"
@@ -388,7 +390,13 @@ void process_avatar_activity( avatar &u, const bool poll_interrupt = true )
     // the currently running actor.  Some zone stages do not consume moves,
     // so waiting until the whole move budget is spent can starve input.
     static std::chrono::steady_clock::time_point last_poll = std::chrono::steady_clock::now();
+    ccb::sim::ChoiceSession *const choices =
+        g != nullptr ? &g->runtime().activity_choices() : nullptr;
+    const ccb::sim::ScopedChoiceSession bind_choices( choices );
     while( u.get_moves() > 0 && u.mind().activity ) {
+        if( choices != nullptr && choices->has_pending_choice() ) {
+            break;
+        }
         if( poll_interrupt ) {
             const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
             // A charge advances one tile per actor call.  Poll at every tile so a
@@ -403,6 +411,9 @@ void process_avatar_activity( avatar &u, const bool poll_interrupt = true )
             }
         }
         u.mind().activity.do_turn( u );
+        if( choices != nullptr && choices->has_pending_choice() ) {
+            break;
+        }
     }
 }
 
@@ -1103,12 +1114,17 @@ bool game::do_avatar_action_loop()
 
                 {
                     save_pending_dimension_checkpoint();
+                    const bool had_pending_choice = runtime().activity_choices().has_pending_choice();
                     if( ccb::sim::prompts::handle_player_turn_action() ) {
                         ++sim_world().moves_since_last_save;
                         ccb::domains::character::action_taken( sim_world().u );
                         if( cata_mp::is_hosting() ) {
                             cata_mp::host_broadcast_post_action();
                         }
+                    } else if( had_pending_choice && runtime().activity_choices().has_pending_choice() ) {
+                        // Headless or non-interactive loop did not answer the pending choice:
+                        // yield cleanly rather than spinning on remaining moves.
+                        break;
                     }
                 }
 

@@ -9,6 +9,7 @@
 
 #include "core/world_services_fwd.h"
 #include "sim/scripting/script_hook_registry.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/command_dispatcher.h"
 #include "sim/world/content_database.h"
 #include "sim/world/message_sink.h"
@@ -135,6 +136,13 @@ class WorldRuntime
             return commands_;
         }
 
+        ChoiceSession &activity_choices() noexcept {
+            return activity_choices_;
+        }
+        const ChoiceSession &activity_choices() const noexcept {
+            return activity_choices_;
+        }
+
         MessageSink &message_sink() noexcept {
             return message_sink_;
         }
@@ -198,6 +206,8 @@ class WorldRuntime
         SimulationRegionRegistry regions_;
         WorldMutationLog mutation_log_;
         CommandDispatcher commands_;
+        std::vector<protocol::ChoiceAnswer> activity_choice_answers_;
+        ChoiceSession activity_choices_{ activity_choice_answers_ };
         MessageSink message_sink_;
         TurnClock clock_;
         SeededRandomSource default_rng_;

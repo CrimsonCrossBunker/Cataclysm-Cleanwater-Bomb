@@ -211,29 +211,31 @@ protocol::WorldCommand make_world_cmd( const actor_handle actor,
     };
 }
 
-bool apply_world_cmd( sim::WorldRuntime &rt, sim::CommandDispatcher &dispatcher,
-                      const actor_handle actor, protocol::WorldCommandPayload payload,
-                      std::string &err, std::string *detail_out = nullptr )
-{
-    sim::WorldMutationLog log;
-    const protocol::CommandResult res =
-        dispatcher.dispatch( rt, log, make_world_cmd( actor, std::move( payload ) ) );
-    if( res.status != protocol::CommandStatus::applied ) {
-        err = !res.detail.empty() ? res.detail
-              : ( !res.reason_code.empty() ? res.reason_code : "Command rejected" );
-        return false;
+struct live_adapter_base {
+    sim::WorldRuntime &runtime;
+    sim::CommandDispatcher &commands;
+
+    bool apply( const actor_handle actor, protocol::WorldCommandPayload payload,
+                std::string &err, std::string *detail_out = nullptr ) const {
+        sim::WorldMutationLog log;
+        const protocol::CommandResult res =
+            commands.dispatch( runtime, log, make_world_cmd( actor, std::move( payload ) ) );
+        if( res.status != protocol::CommandStatus::applied ) {
+            err = !res.detail.empty() ? res.detail
+                  : ( !res.reason_code.empty() ? res.reason_code : "Command rejected" );
+            return false;
+        }
+        if( detail_out != nullptr ) {
+            *detail_out = res.detail;
+        }
+        return true;
     }
-    if( detail_out != nullptr ) {
-        *detail_out = res.detail;
-    }
-    return true;
-}
+};
 
 class live_map_adapter final : public sim::map_ops::map_world_iface
 {
     public:
-        live_map_adapter( sim::WorldRuntime &rt, sim::CommandDispatcher &dispatcher )
-            : rt_( rt ), dispatcher_( dispatcher ) {}
+        explicit live_map_adapter( const live_adapter_base &base ) : base_( base ) {}
 
         std::optional<world_coord> actor_pos( actor_handle actor ) const override {
             return get_actor_pos( actor );
@@ -247,7 +249,7 @@ class live_map_adapter final : public sim::map_ops::map_world_iface
             walk.dz = dz;
             walk.allow_danger = true;
             walk.allow_swimming = true;
-            if( !apply_world_cmd( rt_, dispatcher_, actor, std::move( walk ), err ) ) {
+            if( !base_.apply( actor, std::move( walk ), err ) ) {
                 return false;
             }
             if( const std::optional<world_coord> pos = get_actor_pos( actor ) ) {
@@ -258,19 +260,17 @@ class live_map_adapter final : public sim::map_ops::map_world_iface
         bool interact_tile( actor_handle actor, const world_coord &target, std::string &out_desc,
                             std::string &err ) override {
             protocol::InteractTileCmd interact{ target, {} };
-            return apply_world_cmd( rt_, dispatcher_, actor, std::move( interact ), err, &out_desc );
+            return base_.apply( actor, std::move( interact ), err, &out_desc );
         }
 
     private:
-        sim::WorldRuntime &rt_;
-        sim::CommandDispatcher &dispatcher_;
+        live_adapter_base base_;
 };
 
 class live_item_adapter final : public sim::items::item_world_iface
 {
     public:
-        live_item_adapter( sim::WorldRuntime &rt, sim::CommandDispatcher &dispatcher )
-            : rt_( rt ), dispatcher_( dispatcher ) {}
+        explicit live_item_adapter( const live_adapter_base &base ) : base_( base ) {}
 
         std::optional<world_coord> actor_pos( actor_handle actor ) const override {
             return get_actor_pos( actor );
@@ -282,7 +282,7 @@ class live_item_adapter final : public sim::items::item_world_iface
             pickup.item_id = item_id;
             pickup.source_pos = source;
             pickup.count = count;
-            return apply_world_cmd( rt_, dispatcher_, actor, std::move( pickup ), err );
+            return base_.apply( actor, std::move( pickup ), err );
         }
 
         bool drop_item( actor_handle actor, const std::string &item_id, int count,
@@ -290,7 +290,7 @@ class live_item_adapter final : public sim::items::item_world_iface
             protocol::DropItemCmd drop;
             drop.item_id = item_id;
             drop.count = count;
-            return apply_world_cmd( rt_, dispatcher_, actor, std::move( drop ), err );
+            return base_.apply( actor, std::move( drop ), err );
         }
 
         bool wear_item( actor_handle actor, const std::string &item_id, bool wear,
@@ -298,13 +298,13 @@ class live_item_adapter final : public sim::items::item_world_iface
             protocol::EquipItemCmd eq;
             eq.item_id = item_id;
             eq.wear = wear;
-            return apply_world_cmd( rt_, dispatcher_, actor, std::move( eq ), err );
+            return base_.apply( actor, std::move( eq ), err );
         }
 
         bool wield_item( actor_handle actor, const std::string &item_id, std::string &err ) override {
             protocol::WieldItemCmd wield;
             wield.item_id = item_id;
-            return apply_world_cmd( rt_, dispatcher_, actor, std::move( wield ), err );
+            return base_.apply( actor, std::move( wield ), err );
         }
 
         bool use_item( actor_handle actor, const std::string &item_id, const protocol::world_target &target,
@@ -314,20 +314,18 @@ class live_item_adapter final : public sim::items::item_world_iface
             if( const auto *c = std::get_if<world_coord>( &target ) ) {
                 use.target = *c;
             }
-            return apply_world_cmd( rt_, dispatcher_, actor, std::move( use ), err );
+            return base_.apply( actor, std::move( use ), err );
         }
 
     private:
-        sim::WorldRuntime &rt_;
-        sim::CommandDispatcher &dispatcher_;
+        live_adapter_base base_;
 };
 
 class live_combat_adapter final : public sim::combat::combat_world_iface
 {
     public:
-        live_combat_adapter( live_body_adapter &body, sim::WorldRuntime &rt,
-                             sim::CommandDispatcher &dispatcher )
-            : body_( body ), rt_( rt ), dispatcher_( dispatcher ) {}
+        live_combat_adapter( live_body_adapter &body, const live_adapter_base &base )
+            : body_( body ), base_( base ) {}
 
         std::optional<world_coord> actor_pos( actor_handle actor ) const override {
             return get_actor_pos( actor );
@@ -349,7 +347,7 @@ class live_combat_adapter final : public sim::combat::combat_world_iface
             melee.origin = to_wc( who->pos_abs() );
             melee.target = target;
             melee.technique = technique_id;
-            if( !apply_world_cmd( rt_, dispatcher_, actor, std::move( melee ), info.failure_reason ) ) {
+            if( !base_.apply( actor, std::move( melee ), info.failure_reason ) ) {
                 return info;
             }
             if( victim != nullptr ) {
@@ -373,7 +371,7 @@ class live_combat_adapter final : public sim::combat::combat_world_iface
             fire.burst_rounds = std::max( 1, burst );
             fire.origin = to_wc( who->pos_abs() );
             fire.target = target;
-            if( !apply_world_cmd( rt_, dispatcher_, actor, std::move( fire ), info.failure_reason ) ) {
+            if( !base_.apply( actor, std::move( fire ), info.failure_reason ) ) {
                 return info;
             }
             if( victim != nullptr ) {
@@ -396,7 +394,7 @@ class live_combat_adapter final : public sim::combat::combat_world_iface
             thr.origin = to_wc( who->pos_abs() );
             thr.target = target;
             thr.item_id = item_id;
-            if( !apply_world_cmd( rt_, dispatcher_, actor, std::move( thr ), info.failure_reason ) ) {
+            if( !base_.apply( actor, std::move( thr ), info.failure_reason ) ) {
                 return info;
             }
             if( victim != nullptr ) {
@@ -414,15 +412,13 @@ class live_combat_adapter final : public sim::combat::combat_world_iface
             return nullptr;
         }
         live_body_adapter &body_;
-        sim::WorldRuntime &rt_;
-        sim::CommandDispatcher &dispatcher_;
+        live_adapter_base base_;
 };
 
 class live_craft_adapter final : public sim::crafting::craft_world_iface
 {
     public:
-        live_craft_adapter( sim::WorldRuntime &rt, sim::CommandDispatcher &dispatcher )
-            : rt_( rt ), dispatcher_( dispatcher ) {}
+        explicit live_craft_adapter( const live_adapter_base &base ) : base_( base ) {}
 
         std::vector<protocol::craft_recipe_view> list_recipes( actor_handle actor ) const override {
             std::vector<protocol::craft_recipe_view> out;
@@ -447,12 +443,11 @@ class live_craft_adapter final : public sim::crafting::craft_world_iface
         bool start_or_run_craft( actor_handle actor, const std::string &id, int batch,
                                  std::string &err ) override {
             protocol::CraftRecipeCmd craft{ id, batch };
-            return apply_world_cmd( rt_, dispatcher_, actor, std::move( craft ), err );
+            return base_.apply( actor, std::move( craft ), err );
         }
 
     private:
-        sim::WorldRuntime &rt_;
-        sim::CommandDispatcher &dispatcher_;
+        live_adapter_base base_;
 };
 class live_dialogue_adapter final : public sim::creatures::dialogue_world_iface
 {
@@ -476,13 +471,14 @@ class live_dialogue_adapter final : public sim::creatures::dialogue_world_iface
 dispatch_result dispatch_live_play( const protocol::play_command_envelope &cmd,
                                     sim::prompt_queue &prompts,
                                     sim::WorldRuntime &runtime,
-                                    sim::CommandDispatcher &dispatcher )
+                                    sim::CommandDispatcher &commands )
 {
     live_body_adapter body;
-    live_item_adapter items( runtime, dispatcher );
-    live_combat_adapter combat( body, runtime, dispatcher );
-    live_map_adapter map_ops( runtime, dispatcher );
-    live_craft_adapter crafting( runtime, dispatcher );
+    const live_adapter_base base{ runtime, commands };
+    live_item_adapter items( base );
+    live_combat_adapter combat( body, base );
+    live_map_adapter map_ops( base );
+    live_craft_adapter crafting( base );
     live_dialogue_adapter dialogue;
     router_deps deps{ items, combat, body, map_ops, crafting, dialogue, prompts };
     return dispatch_play( cmd, deps );

@@ -53,7 +53,7 @@
 #include "item_tname.h"
 #include "item_unload.h"
 #include "json.h"
-#include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "itype.h"
 #include "iuse.h"
 #include "iuse_actor.h"
@@ -532,12 +532,20 @@ bool ccb::domains::character::wield_contents( Character &char_self,  item &conta
             return elem->display_name();
         } );
         if( opts.size() > 1 ) {
-            const int pos = ccb::sim::prompts::choose_gameplay_label(
-                                "avatar::wield_contents", _( "Wield what?" ), opts );
-            if( pos < 0 || static_cast<size_t>( pos ) >= opts.size() ) {
+            std::vector<ccb::protocol::ChoiceOption> choice_opts;
+            choice_opts.reserve( opts.size() );
+            for( size_t i = 0; i < opts.size(); ++i ) {
+                choice_opts.push_back( { std::to_string( i ), opts[i], true } );
+            }
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::select_one(
+                    "character::wield_contents", _( "Wield what?" ), std::move( choice_opts ) ) );
+            if( ans == nullptr || ans->cancelled || !ans->selected_index ||
+                *ans->selected_index < 0 ||
+                static_cast<size_t>( *ans->selected_index ) >= opts.size() ) {
                 return false;
             }
-            internal_item = *std::next( container_contents.begin(), pos );
+            internal_item = *std::next( container_contents.begin(), *ans->selected_index );
         } else {
             internal_item = container_contents.front();
         }

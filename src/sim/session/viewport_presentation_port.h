@@ -181,6 +181,8 @@ class IViewportPresentationPort
             bool reset, const cata_mp::dialogue_view_prompt &prompt ) = 0;
         virtual void clear_mp_dialogue_view() = 0;
         virtual void sync_music_volume() = 0;
+        virtual void omap_force_quit() = 0;
+        virtual void redraw_viewport() = 0;
 };
 
 void register_viewport_presentation_port( IViewportPresentationPort *port ) noexcept;
@@ -294,6 +296,8 @@ void render_terminal_screen(
 void sync_mp_dialogue_view( bool reset, const cata_mp::dialogue_view_prompt &prompt );
 void clear_mp_dialogue_view();
 void sync_music_volume();
+void omap_force_quit();
+void redraw_viewport();
 
 } // namespace ccb::sim::session
 

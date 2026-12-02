@@ -79,6 +79,17 @@ struct ChoiceSpec {
     std::optional<world_coord> suggested_target;
     bool allow_cancel = true;
 
+    static ChoiceSpec confirm( std::string id, std::string prompt, bool cancelable = true );
+    static ChoiceSpec select_one( std::string id, std::string prompt,
+                                  std::vector<ChoiceOption> opts, bool cancelable = true );
+    static ChoiceSpec select_many( std::string id, std::string prompt,
+                                   std::vector<ChoiceOption> opts, bool cancelable = true );
+    static ChoiceSpec target_coord( std::string id, std::string prompt,
+                                    std::vector<ChoiceOption> hints = {},
+                                    bool cancelable = true );
+    static ChoiceSpec integer_input( std::string id, std::string prompt, bool cancelable = true );
+    static ChoiceSpec text_input( std::string id, std::string prompt, bool cancelable = true );
+
     bool operator==( const ChoiceSpec &other ) const noexcept;
     bool operator!=( const ChoiceSpec &other ) const noexcept;
 };

@@ -607,4 +607,18 @@ void sync_music_volume()
     }
 }
 
+void omap_force_quit()
+{
+    if( g_viewport_presentation_port != nullptr ) {
+        g_viewport_presentation_port->omap_force_quit();
+    }
+}
+
+void redraw_viewport()
+{
+    if( g_viewport_presentation_port != nullptr ) {
+        g_viewport_presentation_port->redraw_viewport();
+    }
+}
+
 } // namespace ccb::sim::session

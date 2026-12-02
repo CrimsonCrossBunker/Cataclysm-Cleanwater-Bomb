@@ -108,7 +108,6 @@
 #include "messages.h"
 #include "monster.h"
 #include "morale.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
 #ifdef MP_ENABLED
     #include "mp_client_conn.h"
     #include "mp_gamestate.h"
@@ -384,7 +383,7 @@ void ccb::domains::character::abort_automove( Character &char_self )
 
     ccb::domains::character::clear_destination( char_self );
     if( g->overmap_data.overmap_only_auto_travel && char_self.capabilities().requires_prompts ) {
-        ccb::sim::prompts::omap_force_quit();
+        ccb::sim::session::omap_force_quit();
     }
 }
 

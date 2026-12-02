@@ -449,6 +449,12 @@ class MockViewportPresentationPort final : public ss::IViewportPresentationPort
         void sync_music_volume() override {
             ++draw_calls;
         }
+        void omap_force_quit() override {
+            ++draw_calls;
+        }
+        void redraw_viewport() override {
+            ++draw_calls;
+        }
 };
 
 class MockLegacyRuntimeBridge final : public ss::ILegacyRuntimeBridgePort

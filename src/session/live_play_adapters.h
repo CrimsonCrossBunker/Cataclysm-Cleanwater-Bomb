@@ -21,7 +21,7 @@ dispatch_result dispatch_live_play( const protocol::play_command_envelope &cmd,
 dispatch_result dispatch_live_play( const protocol::play_command_envelope &cmd,
                                     sim::prompt_queue &prompts,
                                     sim::WorldRuntime &runtime,
-                                    sim::CommandDispatcher &dispatcher );
+                                    sim::CommandDispatcher &commands );
 
 } // namespace ccb::session
 

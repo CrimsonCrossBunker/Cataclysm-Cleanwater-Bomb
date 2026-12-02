@@ -9,7 +9,7 @@
 #include <vector>
 #include "activity_actor_definitions.h"
 #include "calendar.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "craft_command.h"
 #include "crafting.h"
 #include "debug.h"
@@ -571,8 +571,15 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
         if( rec.is_practice() && !is_long && ccb::domains::items::get_making_batch_size( craft ) == 1 ) {
             if( crafter.capabilities().requires_prompts ) {
                 const std::string prompt_msg = _( "Keep practicing until proficiency increases?" );
-                if( ccb::sim::prompts::confirm_item_yn(
-                        "p1_craft::keep_practicing", prompt_msg ) ) {
+                const std::optional<ccb::protocol::ChoiceAnswer> ans =
+                    ccb::sim::ChoiceSession::consume_active(
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "activity::keep_practicing", prompt_msg ) );
+                if( !ans && ccb::sim::active_choice_session() != nullptr &&
+                    ccb::sim::active_choice_session()->has_pending_choice() ) {
+                    return;
+                }
+                if( ans && ans->confirmed && !ans->cancelled ) {
                     is_long = true;
                     *( crafter.inventory_state().last_craft ) = craft_command( &ccb::domains::items::get_making( craft ), 1, is_long, &crafter, location );
                 }
@@ -596,8 +603,11 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
                 return;
             } else if( crafter.capabilities().requires_prompts ) {
                 const std::string prompt_msg = _( "Your proficiency has increased.  Stop practicing?" );
-                if( ccb::sim::prompts::confirm_item_yn(
-                        "p1_craft::stop_practicing", prompt_msg ) ) {
+                const std::optional<ccb::protocol::ChoiceAnswer> ans =
+                    ccb::sim::ChoiceSession::consume_active(
+                        ccb::protocol::ChoiceSpec::confirm(
+                            "activity::stop_practicing", prompt_msg ) );
+                if( ans && ans->confirmed && !ans->cancelled ) {
                     crafter.cancel_activity();
                     return;
                 }

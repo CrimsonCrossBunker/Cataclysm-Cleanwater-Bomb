@@ -1,5 +1,5 @@
 #include <activity_tracker.h>
-#include "sim/prompts/inventory_prompt_port.h"
+#include "uistate.h"
 #include <body_part_set.h>
 #include <bodypart.h>
 #include <character_id.h>
@@ -645,11 +645,9 @@ void Character::use( item_location loc, int pre_obtain_moves, std::string const 
 
     if( capabilities().requires_prompts && used.is_gun() && !used.is_gunmod() && method.empty() &&
         !used.type->has_use() && !ccb::domains::items::has_relic_activation( used ) ) {
-        const int menu_moves = get_moves();
-        ccb::sim::prompts::show_gunmod_ui( *this, loc );
-        if( !mind_.activity && get_moves() == menu_moves ) {
-            set_moves( pre_obtain_moves );
-        }
+        uistate.reopen_gunmod_loc = loc;
+        uistate.reopen_gunmod_wait = false;
+        set_moves( pre_obtain_moves );
         return;
     }
 

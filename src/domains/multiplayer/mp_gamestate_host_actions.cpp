@@ -189,14 +189,14 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
             const bool step = action == "inventory_activity" && jo.get_string( "operation" ) != "cancel" &&
                               granted;
             ccb::sim::WorldRuntime &rt = g->runtime();
-            ccb::sim::CommandDispatcher &dispatcher = rt.commands();
+            ccb::sim::CommandDispatcher &commands = rt.commands();
             ccb::sim::WorldMutationLog action_log;
-            ccb::domains::game::WorldCommandExecContext exec_ctx;
-            exec_ctx.actor_override = remote;
-            exec_ctx.inventory_activity_state = &recipient.inventory_activity;
-            exec_ctx.pickup_state = &recipient.pickup;
-            exec_ctx.authorized = cancel || ( step && recipient.firearm.weapon == 0 );
-            const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &exec_ctx );
+            ccb::domains::game::WorldCommandExecContext ctx;
+            ctx.actor_override = remote;
+            ctx.inventory_activity_state = &recipient.inventory_activity;
+            ctx.pickup_state = &recipient.pickup;
+            ctx.authorized = cancel || ( step && recipient.firearm.weapon == 0 );
+            const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &ctx );
             ccb::protocol::InventoryActivityCmd inv_payload;
             inv_payload.operation = jo.get_string( "operation" );
             inv_payload.request_seq = jo.get_int64( "request" );
@@ -208,9 +208,9 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
                 ccb::protocol::command_authority::player,
                 std::move( inv_payload )
             };
-            dispatcher.dispatch( rt, action_log, inv_cmd );
+            commands.dispatch( rt, action_log, inv_cmd );
             publish_mutation_log( action_log );
-            result = std::move( exec_ctx.raw_response );
+            result = std::move( ctx.raw_response );
         } catch( const JsonError &error ) {
             if( const auto server = get_active_server() ) {
                 server->post_reject( recipient.admission,
@@ -355,9 +355,9 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
                     ccb::protocol::command_authority::player,
                     drv_payload
                 };
-                ccb::domains::game::WorldCommandExecContext exec_ctx;
-                exec_ctx.actor_override = remote;
-                const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &exec_ctx );
+                ccb::domains::game::WorldCommandExecContext ctx;
+                ctx.actor_override = remote;
+                const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &ctx );
                 const ccb::protocol::CommandResult drv_res =
                     rt.commands().dispatch( rt, action_log, drv_cmd );
                 publish_mutation_log( action_log );
@@ -411,9 +411,9 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
                 ccb::protocol::command_authority::player,
                 std::move( door_payload )
             };
-            ccb::domains::game::WorldCommandExecContext exec_ctx;
-            exec_ctx.actor_override = remote;
-            const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &exec_ctx );
+            ccb::domains::game::WorldCommandExecContext ctx;
+            ctx.actor_override = remote;
+            const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &ctx );
             ccb::sim::WorldRuntime &rt = g->runtime();
             ccb::sim::WorldMutationLog action_log;
             rt.commands().dispatch( rt, action_log, door_cmd );
@@ -428,16 +428,16 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
         try {
             if( Character *target = resolve_partner_target( recipient, jo ) ) {
                 auto *other = mp_session().find_remote( target->getID() );
-                ccb::domains::game::WorldCommandExecContext exec_ctx;
-                exec_ctx.actor_override = remote;
-                exec_ctx.partner_target = target;
-                exec_ctx.swap_partner = []( Character & a, Character & b ) {
+                ccb::domains::game::WorldCommandExecContext ctx;
+                ctx.actor_override = remote;
+                ctx.partner_target = target;
+                ctx.swap_partner = []( Character & a, Character & b ) {
                     return g->swap_critters( a, b );
                 };
-                exec_ctx.tap_partner = []( Character & a, Character & b ) {
+                ctx.tap_partner = []( Character & a, Character & b ) {
                     tap_waiting_partner( a, b );
                 };
-                const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &exec_ctx );
+                const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &ctx );
                 ccb::protocol::PartnerActionCmd partner_payload;
                 partner_payload.operation = action;
                 const ccb::protocol::WorldCommand partner_cmd{
@@ -451,7 +451,7 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
                 const ccb::protocol::CommandResult res =
                     rt.commands().dispatch( rt, action_log, partner_cmd );
                 publish_mutation_log( action_log );
-                if( res.status == ccb::protocol::CommandStatus::applied && exec_ctx.partner_moved ) {
+                if( res.status == ccb::protocol::CommandStatus::applied && ctx.partner_moved ) {
                     if( action == "swap_with_partner" ) {
                         if( other ) {
                             other->turn.pending_partner_swap = true;
@@ -655,9 +655,9 @@ void handle_remote_action( remote_player_session &recipient,  const std::string_
     if( action == "wait" ) {
         mp_log( "[cdda-mp] wait recv: ctrl_veh=" + std::to_string( remote->body_state().controlling_vehicle ) +
                 " g_remote_moves=" + std::to_string( recipient.turn.remote_moves ) );
-        ccb::domains::game::WorldCommandExecContext exec_ctx;
-        exec_ctx.actor_override = remote;
-        const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &exec_ctx );
+        ccb::domains::game::WorldCommandExecContext ctx;
+        ctx.actor_override = remote;
+        const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &ctx );
         ccb::sim::WorldRuntime &rt = g->runtime();
         ccb::sim::WorldMutationLog action_log;
         const ccb::protocol::WorldCommand wait_cmd{

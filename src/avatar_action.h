@@ -34,7 +34,6 @@ bool move( avatar &you, map &m, const tripoint_rel_ms &d );
 // Shared native simulation. Explicit choices never open the host player's UI.
 bool move( Character &you, map &m, const tripoint_rel_ms &d,
            const walk_move_choices *choices );
-std::optional<walk_move_choices> query_walk( avatar &you, map &m, const tripoint_rel_ms &d );
 /** Handles swimming by the player. Called by avatar_action::move(). */
 void swim( map &m, avatar &you, const tripoint_bub_ms &p );
 void swim( map &m, Character &you, const tripoint_bub_ms &p,
@@ -42,7 +41,6 @@ void swim( map &m, Character &you, const tripoint_bub_ms &p,
 
 bool confirm_non_hostile_melee_attack( Character &you, const monster &critter );
 void autoattack( avatar &you, map &m );
-void active_technique( avatar &you, map &m );
 /** Whether the currently wielded weapon offers a usable mounted charge. */
 bool mounted_charge_available( const avatar &you );
 void mounted_charge( avatar &you );
@@ -81,15 +79,8 @@ void plthrow( avatar &you, item_location loc,
 void plthrow_wielded( avatar &you,
                       const std::optional<tripoint_bub_ms> &blind_throw_from_pos = std::nullopt );
 
-/**
- * Opens up a menu to Unload a container, gun, or tool
- * If it's a gun, some gunmods can also be loaded
- */
-void unload( avatar &you );
-
 // Use item; also tries E,R,W  'a'
 void use_item( Character &you, item_location &loc, std::string const &method = {} );
-void use_item( Character &you );
 
 /** Check if avatar is stealing a weapon. */
 bool check_stealing( Character &who, item &weapon );

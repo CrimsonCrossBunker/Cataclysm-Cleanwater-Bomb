@@ -17,7 +17,7 @@
 #include "charcoal_kiln.h"
 #include "smoking_rack.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "craft_command.h"
 #include "debug.h"
 #include "event.h"
@@ -287,16 +287,16 @@ void reload_activity_actor::reload( player_activity &act, Character &who, int lo
         // remote operation opening a menu on the host.
         reload_ret = 2;
     } else {
-        ccb::sim::prompts::PromptMenuConfig cfg;
-        cfg.title = prompt_text;
-        cfg.text = prompt_text;
-        const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-            { 1, "wield", wield_label, wield_check, 'w', {}, {} },
-            { 2, "drop", drop_label, true, 'd', {}, {} },
+        const std::vector<ccb::protocol::ChoiceOption> options = {
+            { "wield", wield_label, wield_check },
+            { "drop", drop_label, true }
         };
-        const int chosen = ccb::sim::prompts::choose_item_menu(
-                               "p1_reload::overflow", cfg, options );
-        reload_ret = ( chosen == 1 && wield_check ) ? 1 : 2;
+        const std::optional<ccb::protocol::ChoiceAnswer> ans =
+            ccb::sim::ChoiceSession::consume_active(
+                ccb::protocol::ChoiceSpec::select_one(
+                    "activity::reload_overflow", prompt_text, options ) );
+        reload_ret = ( ans && !ans->cancelled && ans->selected_id == "wield" && wield_check )
+                     ? 1 : 2;
     }
 
     switch( reload_ret ) {

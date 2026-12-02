@@ -22,7 +22,7 @@
 #include "enums.h"
 #include "flag.h"
 #include "item_location.h"
-#include "sim/prompts/movement_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "magic_enchantment.h"
 #include "map.h"
 #include "mapdata.h"
@@ -316,11 +316,15 @@ bool try_avatar_vehicle_or_water_step( Character &you, map &m, map &here,
     if( veh0 != nullptr && std::abs( veh0->velocity ) > 100 ) {
         out_handled = true;
         if( veh1 == nullptr ) {
-            const bool dismount_ok = choices
-                                     ? choices->allow_dismount && choices->confirms( m.get_abs( dest_loc ) )
-                                     : local_input && ccb::sim::prompts::confirm_movement_yn(
-                                         "avatar_action::move_dismount",
-                                         _( "Dive from moving vehicle?" ) );
+            bool dismount_ok = false;
+            if( choices ) {
+                dismount_ok = choices->allow_dismount && choices->confirms( m.get_abs( dest_loc ) );
+            } else if( local_input ) {
+                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "move::dismount", _( "Dive from moving vehicle?" ) ) );
+                dismount_ok = ans != nullptr && ans->confirmed && !ans->cancelled;
+            }
             if( dismount_ok && at_origin() ) {
                 ccb::internal::game_split::moving_vehicle_dismount( you, dest_loc );
             }
@@ -493,23 +497,35 @@ bool confirm_water_affect_items_for( Character &you )
     if( you.has_effect( effect_stunned ) || you.has_effect( effect_psi_stunned ) ) {
         return true;
     }
-    ccb::sim::prompts::WaterAffectPromptData data;
+    std::vector<std::string> dissolved;
+    std::vector<std::string> destroyed;
+    std::vector<std::string> wet;
     for( item_location &loc : you.all_items_loc() ) {
         if( you.has_flag( json_flag_ITEM_WATERPROOFING ) ) {
             break;
         }
         if( loc->has_flag( flag_WATER_DISSOLVE ) && !loc.protected_from_liquids() ) {
-            data.dissolved.push_back( loc->display_name() );
+            dissolved.push_back( loc->display_name() );
         } else if( loc->has_flag( flag_WATER_BREAK ) && !loc->is_broken() &&
                    !loc.protected_from_liquids() ) {
-            data.destroyed.push_back( loc->display_name() );
+            destroyed.push_back( loc->display_name() );
         } else if( loc->has_flag( flag_WATER_BREAK_ACTIVE ) && !loc->is_broken() &&
                    !loc.protected_from_liquids() ) {
-            data.wet.push_back( loc->display_name() );
+            wet.push_back( loc->display_name() );
         }
     }
-    if( !ccb::sim::prompts::confirm_water_affect_items( data ) ) {
-        you.add_msg_if_player( _( "You back away from the water." ) );
+    std::string prompt;
+    if( dissolved.empty() && destroyed.empty() && wet.empty() ) {
+        prompt = _( "Dive into the water?" );
+    } else {
+        prompt = _( "Entering the water will affect carried items.  Dive into the water anyway?" );
+    }
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::confirm( "move::water_affect_items", std::move( prompt ) ) );
+    if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
+        if( ans != nullptr ) {
+            you.add_msg_if_player( _( "You back away from the water." ) );
+        }
         return false;
     }
     return true;

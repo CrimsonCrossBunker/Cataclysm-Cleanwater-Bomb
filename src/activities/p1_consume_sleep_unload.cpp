@@ -1,5 +1,4 @@
 #include "activity_actor.h"
-#include "sim/prompts/inventory_prompt_port.h"
 #include <item_source.h>
 #include <item_unload.h>
 #include <mp_firearm.h>
@@ -19,7 +18,7 @@
 #include "smoking_rack.h"
 #include "contents_change_handler.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "creature.h"
 #include "enums.h"
 #include "event.h"
@@ -183,11 +182,7 @@ void consume_activity_actor::finish( player_activity &act, Character &who )
         uistate.consume_uistate.consume_menu_selected_items = { location };
     }
     if( !avatar_action::eat_here( who ) && reprompt ) {
-        uistate.open_menu = []() {
-            item_location consume_loc;
-            ccb::sim::prompts::inv_consume_into( uistate.consume_uistate.consume_menu_comestype, nullptr, consume_loc );
-            avatar_action::eat_or_use( get_avatar(), consume_loc );
-        };
+        uistate.reopen_consume_menu = true;
     }
 }
 
@@ -324,28 +319,29 @@ void try_sleep_activity_actor::query_keep_trying( player_activity &act, Characte
         return;
     }
 
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.title = _( "You have trouble sleeping, keep trying?" );
-    cfg.text = _( "You have trouble sleeping, keep trying?" );
-    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-        { 1, "stop", _( "Stop trying to fall asleep and get up." ), true, 'S', {}, {} },
-        { 2, "continue", _( "Continue trying to fall asleep." ), true, 'c', {}, {} },
-        { 3, "continue_always", _( "Continue trying to fall asleep and don't ask again." ), true, 'C', {}, {} },
+    const std::vector<ccb::protocol::ChoiceOption> options = {
+        { "stop", _( "Stop trying to fall asleep and get up." ), true },
+        { "continue", _( "Continue trying to fall asleep." ), true },
+        { "continue_always", _( "Continue trying to fall asleep and don't ask again." ), true }
     };
-    const int sleep_choice = ccb::sim::prompts::choose_item_menu(
-                                 "p1_consume_sleep_unload::keep_trying_sleep", cfg, options );
-    switch( sleep_choice ) {
-        case ccb::sim::prompts::PROMPT_CANCEL:
-        case 1:
-            act.set_to_null();
-            who.set_movement_mode( move_mode_walk );
-            break;
-        case 3:
-            disable_query = true;
-            break;
-        case 2:
-        default:
-            break;
+    const std::optional<ccb::protocol::ChoiceAnswer> ans = ccb::sim::ChoiceSession::consume_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "activity::keep_trying_sleep",
+            _( "You have trouble sleeping, keep trying?" ), options ) );
+    if( !ans ) {
+        if( ccb::sim::active_choice_session() != nullptr &&
+            ccb::sim::active_choice_session()->has_pending_choice() ) {
+            return;
+        }
+        act.set_to_null();
+        who.set_movement_mode( move_mode_walk );
+        return;
+    }
+    if( ans->cancelled || ans->selected_id == "stop" ) {
+        act.set_to_null();
+        who.set_movement_mode( move_mode_walk );
+    } else if( ans->selected_id == "continue_always" ) {
+        disable_query = true;
     }
 }
 

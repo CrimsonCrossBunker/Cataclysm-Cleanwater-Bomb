@@ -21,7 +21,7 @@
 #include "cata_scope_helpers.h"
 #include "crafting.h"
 #include "contents_change_handler.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "debug.h"
 #include "enums.h"
 #include "faction.h"
@@ -100,27 +100,29 @@ static pickup_answer handle_problematic_pickup( Character &u, const item &it,
     empty_it.get_contents().clear_items();
     const bool can_pickup = ccb::domains::character::can_stash( u,  empty_it ) && ccb::domains::character::can_pickWeight( u,  empty_it );
 
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.title = explain;
-    cfg.text = explain;
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
+    std::vector<int> retvals;
     if( ccb::domains::items::is_bucket_nonempty( it ) ) {
         options.push_back( {
-            WIELD, "WIELD", string_format( _( "Wield %s" ), it.display_name() ), true, 'w', {}, {}
+            "WIELD", string_format( _( "Wield %s" ), it.display_name() ), true
         } );
+        retvals.push_back( WIELD );
         options.push_back( {
-            SPILL, "SPILL",
+            "SPILL",
             string_format( _( "Spill contents of %s, then pick up %s" ), it.tname(), it.display_name() ),
-            can_pickup, 's', {}, {}
+            can_pickup
         } );
+        retvals.push_back( SPILL );
     }
-    const int chosen = ccb::sim::prompts::choose_item_menu(
-                           "pickup::problematic_pickup", cfg, options );
-    const bool valid = std::any_of( options.begin(), options.end(),
-    [&chosen]( const ccb::sim::prompts::PromptMenuOption & opt ) {
-        return opt.enabled && opt.retval == chosen;
-    } );
-    const int choice = valid ? chosen : CANCEL;
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "pickup::problematic_pickup", explain, std::move( options ) ) );
+    int choice = CANCEL;
+    if( ans != nullptr && !ans->cancelled && ans->selected_index &&
+        *ans->selected_index >= 0 &&
+        static_cast<size_t>( *ans->selected_index ) < retvals.size() ) {
+        choice = retvals[*ans->selected_index];
+    }
 
     if( choice <= CANCEL || choice >= NUM_ANSWERS ) {
         return CANCEL;
@@ -131,12 +133,19 @@ static pickup_answer handle_problematic_pickup( Character &u, const item &it,
 
 bool Pickup::query_thief( const item &it )
 {
-    const bool force_uc = get_option<bool>( "FORCE_CAPITAL_YN" );
     const std::string stealing_prompt = string_format(
                                             _( "Picking up %s will be considered stealing from %s, continue?" ), it.display_name(),
                                             ccb::domains::items::get_owner_name( it ) );
-    const std::string answer = ccb::sim::prompts::prompt_yes_no_always_never(
-                                   "pickup::query_thief", stealing_prompt, force_uc );
+    const std::vector<ccb::protocol::ChoiceOption> opts = {
+        { "YES", _( "Yes" ), true },
+        { "NO", _( "No" ), true },
+        { "ALWAYS", _( "Always" ), true },
+        { "NEVER", _( "Never" ), true }
+    };
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one( "pickup::query_thief", stealing_prompt, opts ) );
+    const std::string answer = ( ans != nullptr && !ans->cancelled && !ans->selected_id.empty() )
+                               ? ans->selected_id : std::string( "NO" );
     // Get faction info for item so we can set steal persist
     const faction_id owner = it.get_owner();
     faction *owner_fac = g->sim_world().faction_manager_ptr->get( owner, false );

@@ -1,6 +1,6 @@
 #include "activity_actor.h"
 #include "sim/session/viewport_presentation_port.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "uistate.h"
 #include <cata_scope_helpers.h>
 #include <mp_firearm.h>
 #include <algorithm>
@@ -524,7 +524,8 @@ void gunmod_remove_activity_actor::finish( player_activity &act, Character &who 
     gunmod_remove( who, *it_gun, *it_mod );
     it_gun->on_contents_changed();
     if( show_menu ) {
-        ccb::sim::prompts::show_gunmod_ui( who, gun_location, true );
+        uistate.reopen_gunmod_loc = gun_location;
+        uistate.reopen_gunmod_wait = true;
     }
 }
 
