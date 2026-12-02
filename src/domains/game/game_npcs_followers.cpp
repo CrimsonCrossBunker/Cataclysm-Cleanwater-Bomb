@@ -123,6 +123,7 @@
     #include "mp_melee.h"
     #include "mp_unload.h"
     #include "mp_equipment.h"
+#include "domains/game/sim_world.h"
 #endif
 
 static const efftype_id effect_fake_common_cold( "fake_common_cold" );
@@ -140,7 +141,7 @@ void game::load_npcs()
 {
     map &here = get_map();
     activate_npcs( here, overmap_buffer.get_npcs_near_player( HALF_MAPSIZE - 1 ) );
-    npcs_dirty = false;
+    sim_world().npcs_dirty = false;
 }
 
 void game::load_npcs( map *here )
@@ -150,7 +151,7 @@ void game::load_npcs( map *here )
     const swap_map context( *here );
     activate_npcs( *here, overmap_buffer.get_npcs_near( center, radius ) );
     if( here == &reality_bubble() ) {
-        npcs_dirty = false;
+        sim_world().npcs_dirty = false;
     }
 }
 
@@ -158,13 +159,13 @@ void game::unload_creatures_outside_resident_maps()
 {
     map &primary = reality_bubble();
     const cata_mp::world_session &session = multiplayer_session();
-    for( auto it = critter_tracker->active_npc.begin(); it != critter_tracker->active_npc.end(); ) {
+    for( auto it = sim_world().critter_tracker->active_npc.begin(); it != sim_world().critter_tracker->active_npc.end(); ) {
         npc &actor = **it;
         if( actor.has_native_player_control() || session.loaded_map_at( primary, actor.pos_abs_sm() ) ) {
             ++it;
         } else {
             actor.on_unload();
-            it = critter_tracker->active_npc.erase( it );
+            it = sim_world().critter_tracker->active_npc.erase( it );
         }
     }
     for( monster &actor : all_monsters() ) {
@@ -172,7 +173,7 @@ void game::unload_creatures_outside_resident_maps()
             despawn_monster( actor );
         }
     }
-    critter_tracker->invalidate_reachability_cache();
+    sim_world().critter_tracker->invalidate_reachability_cache();
 }
 
 void game::activate_npcs( map &here, const std::vector<shared_ptr_fast<npc>> &nearby )
@@ -186,12 +187,12 @@ void game::activate_npcs( map &here, const std::vector<shared_ptr_fast<npc>> &ne
             continue;
         }
         const character_id &id = temp->getID();
-        const auto found = std::find_if( critter_tracker->active_npc.begin(),
-                                         critter_tracker->active_npc.end(),
+        const auto found = std::find_if( sim_world().critter_tracker->active_npc.begin(),
+                                         sim_world().critter_tracker->active_npc.end(),
         [id]( const shared_ptr_fast<npc> &n ) {
             return n->getID() == id;
         } );
-        if( found != critter_tracker->active_npc.end() || temp->is_active() ) {
+        if( found != sim_world().critter_tracker->active_npc.end() || temp->is_active() ) {
             continue;
         }
 
@@ -206,7 +207,7 @@ void game::activate_npcs( map &here, const std::vector<shared_ptr_fast<npc>> &ne
         if( temp->marked_for_death ) {
             temp->die( &here, nullptr );
         } else {
-            critter_tracker->active_npc.push_back( temp );
+            sim_world().critter_tracker->active_npc.push_back( temp );
             just_added.push_back( temp );
         }
     }
@@ -218,7 +219,7 @@ void game::activate_npcs( map &here, const std::vector<shared_ptr_fast<npc>> &ne
 
 void game::on_witness_theft( const item &target )
 {
-    on_witness_theft( target, u );
+    on_witness_theft( target, sim_world().u );
 }
 
 void game::on_witness_theft( const item &target, Character &p )
@@ -247,22 +248,22 @@ void game::on_witness_theft( const item &target, Character &p )
 
 void game::unload_npcs()
 {
-    for( const auto &npc : critter_tracker->active_npc ) {
+    for( const auto &npc : sim_world().critter_tracker->active_npc ) {
         npc->on_unload();
     }
 
-    critter_tracker->clear_npcs();
+    sim_world().critter_tracker->clear_npcs();
 }
 
 void game::remove_npc( character_id const &id )
 {
-    std::list<shared_ptr_fast<npc>> &active_npc = critter_tracker->active_npc;
+    std::list<shared_ptr_fast<npc>> &active_npc = sim_world().critter_tracker->active_npc;
     auto const it = std::find_if( active_npc.begin(), active_npc.end(),
     [id]( shared_ptr_fast<npc> const & n ) {
         return n->getID() == id;
     } );
     if( it != active_npc.end() ) {
-        u.get_mon_visible().remove_npc( it->get() );
+        sim_world().u.get_mon_visible().remove_npc( it->get() );
         retire_npc_lifetime( **it );
         active_npc.erase( it );
     }
@@ -278,7 +279,7 @@ void game::reload_npcs()
 
 const kill_statistics &game::get_kill_tracker() const
 {
-    return ccb::domains::character::get_kill_statistics( u );
+    return ccb::domains::character::get_kill_statistics( sim_world().u );
 }
 
 void game::create_starting_npcs()
@@ -295,9 +296,9 @@ void game::create_starting_npcs()
     tmp->randomize( one_in( 2 ) ? NC_DOCTOR : npc_class_id::NULL_ID() );
     // hardcoded, consistent NPC position
     // start_loc::place_player relies on this and must be updated if this is changed
-    tmp->spawn_at_precise( u.pos_abs() + point::north_west );
+    tmp->spawn_at_precise( sim_world().u.pos_abs() + point::north_west );
     omb.insert_npc( tmp );
-    tmp->form_opinion( u );
+    tmp->form_opinion( sim_world().u );
     tmp->set_attitude( NPCATT_NULL );
     //This sets the NPC mission. This NPC remains in the starting location.
     tmp->mission = NPC_MISSION_SHELTER;
@@ -321,12 +322,12 @@ npc *game::find_npc_by_unique_id( const std::string &unique_id )
 
 void game::add_npc_follower( const character_id &id )
 {
-    u.follower_ids.insert( id );
+    sim_world().u.follower_ids.insert( id );
 }
 
 void game::remove_npc_follower( const character_id &id )
 {
-    u.follower_ids.erase( id );
+    sim_world().u.follower_ids.erase( id );
 }
 
 static void update_faction_api( npc *guy )
@@ -392,7 +393,7 @@ void game::validate_npc_followers()
         }
     }
     // Make sure that serialized player followers sync up with game list
-    for( const character_id &temp_id : u.follower_ids ) {
+    for( const character_id &temp_id : sim_world().u.follower_ids ) {
         add_npc_follower( temp_id );
     }
 }
@@ -402,21 +403,21 @@ void game::validate_camps()
     map &here = get_map();
     overmapbuffer &omb = overmap_buffer;
 
-    basecamp camp = ccb::domains::maps::hoist_submap_camp( here,  u.pos_bub() );
+    basecamp camp = ccb::domains::maps::hoist_submap_camp( here,  sim_world().u.pos_bub() );
     if( camp.is_valid() ) {
         omb.add_camp( camp );
-        ccb::domains::maps::remove_submap_camp( here,  u.pos_bub() );
+        ccb::domains::maps::remove_submap_camp( here,  sim_world().u.pos_bub() );
     } else if( camp.camp_omt_pos() != tripoint_abs_omt() ) {
         std::string camp_name = _( "Faction Camp" );
         camp.set_name( camp_name );
         omb.add_camp( camp );
-        ccb::domains::maps::remove_submap_camp( here,  u.pos_bub() );
+        ccb::domains::maps::remove_submap_camp( here,  sim_world().u.pos_bub() );
     }
 }
 
 std::set<character_id> game::get_follower_list()
 {
-    return u.get_followers();
+    return sim_world().u.get_followers();
 }
 void game::reset_npc_dispositions()
 {
@@ -455,7 +456,7 @@ void game::disp_NPC_epilogues()
 
 void game::display_faction_epilogues()
 {
-    for( const auto &elem : faction_manager_ptr->all() ) {
+    for( const auto &elem : sim_world().faction_manager_ptr->all() ) {
         if( elem.second.known_by_u ) {
             const std::vector<std::string> epilogue = elem.second.epilogue();
             if( !epilogue.empty() ) {
@@ -516,7 +517,7 @@ faction *forbidden_local_faction( Character &who, bool public_goods )
         base.allowed_access_by( who, public_goods ) || base.get_owner()->likes_u < -10 ) {
         return nullptr;
     }
-    return g->faction_manager_ptr->get( base.get_owner() );
+    return g->sim_world().faction_manager_ptr->get( base.get_owner() );
 }
 } // namespace
 
@@ -549,7 +550,7 @@ bool game::warn_character_maybe_anger_local_faction( Character &who, bool really
 bool game::warn_player_maybe_anger_local_faction( bool really_bad_offense,
         bool asking_for_public_goods ) const
 {
-    return warn_character_maybe_anger_local_faction( u, really_bad_offense,
+    return warn_character_maybe_anger_local_faction( sim_world().u, really_bad_offense,
             asking_for_public_goods, std::nullopt );
 }
 void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
@@ -560,7 +561,7 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
     // Create a new NPC?
 
     overmapbuffer &omb = overmap_buffer;
-    const double spawn_time = omb.get_settings( u.pos_abs_omt() ).npc_spawn_time *
+    const double spawn_time = omb.get_settings( sim_world().u.pos_abs_omt() ).npc_spawn_time *
                               get_option<float>( "NPC_SPAWNTIME" ) / 4.0;
     if( !ignore_spawn_timers_and_rates && spawn_time == 0.0 ) {
         return;
@@ -594,7 +595,7 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
         if( counter >= 10 ) {
             return;
         }
-        const tripoint_abs_omt u_omt = u.pos_abs_omt();
+        const tripoint_abs_omt u_omt = sim_world().u.pos_abs_omt();
         spawn_point = u_omt + point( rng( -radius_spawn_range, radius_spawn_range ),
                                      rng( -radius_spawn_range, radius_spawn_range ) );
         // Only spawn random NPCs on z-level 0
@@ -623,13 +624,13 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
     new_fac_id += tmp->identity().name;
     new_fac_id += std::to_string( tmp->getID().get_value() );
     // create a new "lone wolf" faction for this one NPC
-    faction *new_solo_fac = faction_manager_ptr->add_new_faction( tmp->identity().name, faction_id( new_fac_id ),
+    faction *new_solo_fac = sim_world().faction_manager_ptr->add_new_faction( tmp->identity().name, faction_id( new_fac_id ),
         faction_no_faction );
     tmp->set_fac( new_solo_fac ? new_solo_fac->id : faction_no_faction );
     // adds the npc to the correct overmap.
     tmp->spawn_at_omt( spawn_point );
     omb.insert_npc( tmp );
-    tmp->form_opinion( u );
+    tmp->form_opinion( sim_world().u );
     tmp->mission = NPC_MISSION_NULL;
     tmp->long_term_goal_action();
     tmp->add_new_mission( mission::reserve_random( ORIGIN_ANY_NPC, tmp->pos_abs_omt(),

@@ -77,6 +77,7 @@
 #include "units_utility.h"
 #include "vitamin.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/sim_world.h"
 
 static const activity_id ACT_FETCH_REQUIRED( "ACT_FETCH_REQUIRED" );
 
@@ -378,7 +379,7 @@ void Character::store( JsonOut &json ) const
 
     // storing the mount
     if( is_mounted() ) {
-        json.member( "mounted_creature", g->critter_tracker->temporary_id( *body_state_.mounted_creature ) );
+        json.member( "mounted_creature", g->sim_world().critter_tracker->temporary_id( *body_state_.mounted_creature ) );
     }
 
     mind_.morale->store( json );
@@ -462,7 +463,7 @@ void Character::store( JsonOut &json ) const
             json.member( "last_target_type", +1 );
         } else if( const monster *const mon = dynamic_cast<const monster *>( lt_ptr.get() ) ) {
             // monsters don't have IDs, so get its index in the creature_tracker instead
-            json.member( "last_target", g->critter_tracker->temporary_id( *mon ) );
+            json.member( "last_target", g->sim_world().critter_tracker->temporary_id( *mon ) );
             json.member( "last_target_type", -1 );
         }
     } else {

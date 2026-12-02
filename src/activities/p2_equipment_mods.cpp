@@ -32,6 +32,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/game/sim_world.h"
 
 static const activity_id ACT_GUNMOD_ADD( "ACT_GUNMOD_ADD" );
 static const activity_id ACT_WEAR( "ACT_WEAR" );
@@ -208,7 +209,7 @@ static bool check_stealing( Character &who, item &it )
             return false;
         } else if( thief_mode != "THIEF_STEAL" ) {
             // Default (THIEF_ASK) - check faction steal_persist
-            faction *owner_fac = g->faction_manager_ptr->get( it.get_owner(), false );
+            faction *owner_fac = g->sim_world().faction_manager_ptr->get( it.get_owner(), false );
             if( owner_fac && owner_fac->steal_persist.has_value() ) {
                 if( !*owner_fac->steal_persist ) {
                     return false; // NEVER

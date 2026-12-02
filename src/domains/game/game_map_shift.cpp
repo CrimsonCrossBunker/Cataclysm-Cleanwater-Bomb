@@ -122,6 +122,7 @@
     #include "mp_melee.h"
     #include "mp_unload.h"
     #include "mp_equipment.h"
+#include "domains/game/sim_world.h"
 #endif
 
 bool game::travel_to_dimension( dimension_id dimension_destination,
@@ -146,13 +147,13 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
         return false;
     }
     map &here = get_map();
-    avatar &player = u;
+    avatar &player = sim_world().u;
     std::vector<npc_ptr> moving_npcs;
     moving_npcs.reserve( npc_travellers.size() );
     if( !npc_travellers.empty() ) {
         int traveller_count = npc_travellers.size();
         overmap &old_om = overmap_buffer.get( project_to<coords::om>( player.pos_abs().xy() ) );
-        for( auto it = critter_tracker->active_npc.begin(); it != critter_tracker->active_npc.end(); ) {
+        for( auto it = sim_world().critter_tracker->active_npc.begin(); it != sim_world().critter_tracker->active_npc.end(); ) {
             // skip unloading a traveller
             bool skip = false;
             if( traveller_count > 0 ) {
@@ -166,7 +167,7 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
             }
             if( !skip ) {
                 ( *it )->on_unload();
-                it = critter_tracker->active_npc.erase( it );
+                it = sim_world().critter_tracker->active_npc.erase( it );
             } else {
                 if( const npc_ptr ptr = old_om.erase_npc( ( *it++ )->getID() ) ) {
                     moving_npcs.push_back( ptr );
@@ -209,8 +210,8 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
     ccb::domains::maps::rebuild_vehicle_level_caches( here );
     // Inputting an empty string to the text input EOC fails
     // so i'm using 'default' as empty/main dimension
-    dimension_id previous_dimension = dimension_prefix;
-    dimension_prefix = dimension_destination;
+    dimension_id previous_dimension = sim_world().dimension_prefix;
+    sim_world().dimension_prefix = dimension_destination;
     // Clear the previous dimension before loading the destination's global state.
     overmap_buffer.clear();
     // Load in data specific to the dimension (like weather)
@@ -220,7 +221,7 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
     MAPBUFFER.clear();
     // hack to prevent crashes from temperature checks
     // This returns to false in 'on_turn()' so it should be fine?
-    swapping_dimensions = true;
+    sim_world().swapping_dimensions = true;
     overmap_buffer.init_region_layout();
     // load/create new overmap
     overmap &new_om = overmap_buffer.get( project_to<coords::om>( player.pos_abs().xy() ) );
@@ -256,8 +257,8 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
     // Handle static monsters
     here.spawn_monsters( true, true );
     // updates the weather, if the weather settings are different in the new world
-    weather.weather_override = WEATHER_NULL;
-    weather.set_nextweather( calendar::turn );
+    sim_world().weather.weather_override = WEATHER_NULL;
+    sim_world().weather.set_nextweather( calendar::turn );
     update_overmap_seen();
     if( undo_shift ) {
         travel_to_dimension( previous_dimension, npc_travellers, {}, std::nullopt, veh );
@@ -269,9 +270,9 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
         }
     }
     game::mon_info_update();
-    dimension_checkpoint_pending = true;
+    sim_world().dimension_checkpoint_pending = true;
     get_event_bus().send<event_type::dimension_travel>( player.getID(), previous_dimension,
-            dimension_prefix );
+            sim_world().dimension_prefix );
     return true;
 }
 bool game::vertical_shift( const int z_after )
@@ -284,10 +285,10 @@ bool game::vertical_shift( const int z_after )
         return false;
     }
 
-    scent.reset();
+    sim_world().scent.reset();
 
-    const int z_before = u.posz();
-    u.move_to( tripoint_abs_ms( u.pos_abs().xy(), z_after ) );
+    const int z_before = sim_world().u.posz();
+    sim_world().u.move_to( tripoint_abs_ms( sim_world().u.pos_abs().xy(), z_after ) );
 
     // Shift the map itself
     ccb::domains::maps::vertical_shift( here,  z_after );
@@ -315,7 +316,7 @@ void game::vertical_notes( int z_before, int z_after )
     // Fill in all the tiles we know about (e.g. subway stations)
     static const int REVEAL_RADIUS = 40;
     overmapbuffer &omb = overmap_buffer;
-    for( const tripoint_abs_omt &p : points_in_radius( u.pos_abs_omt(), REVEAL_RADIUS ) ) {
+    for( const tripoint_abs_omt &p : points_in_radius( sim_world().u.pos_abs_omt(), REVEAL_RADIUS ) ) {
         const tripoint_abs_omt cursp_before( p.xy(), z_before );
         const tripoint_abs_omt cursp_after( p.xy(), z_after );
 
@@ -466,7 +467,7 @@ point_rel_sm game::update_map( int &x, int &y, bool z_level_changed )
 
     if( shift == point_rel_sm::zero ) {
         // adjust player position
-        u.setpos( here, tripoint_bub_ms( x, y, here.get_abs_sub().z() ) );
+        sim_world().u.setpos( here, tripoint_bub_ms( x, y, here.get_abs_sub().z() ) );
         if( z_level_changed ) {
             // Update what parts of the world map we can see
             // We may be able to see farther now that the z-level has changed.
@@ -500,10 +501,10 @@ point_rel_sm game::update_map( int &x, int &y, bool z_level_changed )
     // Shift monsters
     shift_monsters( { shift, 0 } );
     const point_rel_ms shift_ms = coords::project_to<coords::ms>( shift );
-    ccb::domains::character::shift_destination( u,  -shift_ms );
+    ccb::domains::character::shift_destination( sim_world().u,  -shift_ms );
 
     // Shift NPCs
-    for( auto it = critter_tracker->active_npc.begin(); it != critter_tracker->active_npc.end(); ) {
+    for( auto it = sim_world().critter_tracker->active_npc.begin(); it != sim_world().critter_tracker->active_npc.end(); ) {
         npc &actor = **it;
         if( regions ) {
             if( map *const owner = session.loaded_map_at( here, actor.pos_abs_sm() ) ) {
@@ -521,18 +522,18 @@ point_rel_sm game::update_map( int &x, int &y, bool z_level_changed )
             pos.y() < 0 || pos.y() >= MAPSIZE_Y ) {
             //Remove the npc from the active list. It remains in the overmap list.
             actor.on_unload();
-            it = critter_tracker->active_npc.erase( it );
+            it = sim_world().critter_tracker->active_npc.erase( it );
         } else {
             ++it;
         }
     }
 
-    scent.shift( shift_ms );
+    sim_world().scent.shift( shift_ms );
 
     // Also ensure the player is on current z-level
     // m.get_abs_sub().z should later be removed, when there is no longer such a thing
     // as "current z-level"
-    u.setpos( here, tripoint_bub_ms( x, y, here.get_abs_sub().z() ) );
+    sim_world().u.setpos( here, tripoint_bub_ms( x, y, here.get_abs_sub().z() ) );
 
     // Only do the loading after all coordinates have been shifted.
 
@@ -558,8 +559,8 @@ point_rel_sm game::update_map( int &x, int &y, bool z_level_changed )
 
 void game::update_overmap_seen()
 {
-    const tripoint_abs_omt ompos = u.pos_abs_omt();
-    const int dist = ccb::domains::character::overmap_modified_sight_range( u,  light_level( u.posz() ) );
+    const tripoint_abs_omt ompos = sim_world().u.pos_abs_omt();
+    const int dist = ccb::domains::character::overmap_modified_sight_range( sim_world().u,  light_level( sim_world().u.posz() ) );
     const int dist_squared = dist * dist;
     overmapbuffer &omb = overmap_buffer;
     // We can always see where we're standing

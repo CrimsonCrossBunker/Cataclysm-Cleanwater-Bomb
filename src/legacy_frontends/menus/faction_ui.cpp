@@ -30,6 +30,7 @@
 #include "faction.h"
 #include "faction_camp.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "legacy_frontends/input/input_context.h"
 #include "line.h"
 #include "localized_comparator.h"
@@ -610,7 +611,7 @@ void faction_ui::draw_other_factions_tab()
 void faction_ui::draw_other_factions_list()
 {
     std::vector<const faction *> factions;
-    for( const auto &elem : g->faction_manager_ptr->all() ) {
+    for( const auto &elem : g->sim_world().faction_manager_ptr->all() ) {
         if( elem.second.known_by_u &&
             elem.second.id != faction_your_followers &&
             !elem.second.lone_wolf_faction ) {

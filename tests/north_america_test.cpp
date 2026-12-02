@@ -6,6 +6,7 @@
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "item_group.h"
 #include "mapdata.h"
 #include "north_america.h"
@@ -18,7 +19,7 @@
 
 TEST_CASE( "north_america_sets_local_civic_flags_and_supplies", "[north_america][worldgen]" )
 {
-    const restore_on_out_of_scope saved_mode( g->north_america_world );
+    const restore_on_out_of_scope saved_mode( g->sim_world().north_america_world );
     const item_group_id produce( "fresh_produce" );
     const item_group_id police( "police_armory_any_pistol" );
     const item_group_id swat_drops( "guns_swat" );
@@ -26,7 +27,7 @@ TEST_CASE( "north_america_sets_local_civic_flags_and_supplies", "[north_america]
     const point_abs_ms toronto( -649984, -162480 );
     const point_abs_ms mexico_city( -2966130, 2139454 );
 
-    g->north_america_world = true;
+    g->sim_world().north_america_world = true;
     {
         const north_america::scoped_regional_loot canada( toronto );
         CHECK( north_america::civic_flag_variant() == "canadian_flag" );
@@ -44,7 +45,7 @@ TEST_CASE( "north_america_sets_local_civic_flags_and_supplies", "[north_america]
                item_group_id( "police_armory_any_pistol-MX" ) );
         CHECK( north_america::regional_item_group( swat_drops ) == item_group_id( "guns_swat-MX" ) );
     }
-    g->north_america_world = false;
+    g->sim_world().north_america_world = false;
     const north_america::scoped_regional_loot classic( toronto );
     CHECK( north_america::civic_flag_variant().empty() );
     CHECK( north_america::regional_item_group( produce ) == produce );
@@ -148,8 +149,8 @@ TEST_CASE( "atlas_roads_agree_across_chunk_edges", "[north_america][worldgen]" )
 TEST_CASE( "reusing_climate_normals_preserves_water_freeze_temperature_samples",
            "[north_america][weather]" )
 {
-    const restore_on_out_of_scope saved_mode( g->north_america_world );
-    g->north_america_world = true;
+    const restore_on_out_of_scope saved_mode( g->sim_world().north_america_world );
+    g->sim_world().north_america_world = true;
     const auto &generator = get_weather().get_cur_weather_gen();
     const tripoint_abs_ms water( -1825851, -1120910, 0 );
     const auto climate = generator.climate_at( water );
@@ -168,8 +169,8 @@ TEST_CASE( "atlas_subsoil_uses_permafrost_and_annual_normals", "[north_america][
     CHECK( north_america::permafrost_coverage_at( point_abs_ms( -2272670, -3965536 ) ) == 70 );
     CHECK( north_america::permafrost_coverage_at( point_abs_ms::zero ) == 0 );
 
-    const restore_on_out_of_scope saved_mode( g->north_america_world );
-    g->north_america_world = true;
+    const restore_on_out_of_scope saved_mode( g->sim_world().north_america_world );
+    g->sim_world().north_america_world = true;
     const weather_generator &generator = get_weather().get_cur_weather_gen();
     const time_point summer = calendar::turn_zero + calendar::season_length() * 1.5;
     const time_point winter = calendar::turn_zero + calendar::season_length() * 3.5;
@@ -195,7 +196,7 @@ TEST_CASE( "north_america_jurisdictions_follow_borders", "[north_america][worldg
 TEST_CASE( "north_america_regional_loot_scope_uses_spawn_location",
            "[north_america][item_group]" )
 {
-    const restore_on_out_of_scope saved_mode( g->north_america_world );
+    const restore_on_out_of_scope saved_mode( g->sim_world().north_america_world );
     const item_group_id magazines( "mags_common" );
     const item_group_id texas_magazines( "mags_common-US-TX" );
     const item_group_id police_footwear( "cop_shoes" );
@@ -205,14 +206,14 @@ TEST_CASE( "north_america_regional_loot_scope_uses_spawn_location",
     const mtype_id ert( "mon_zombie_swat_ca" );
     REQUIRE( item_group::group_is_defined( texas_magazines ) );
 
-    g->north_america_world = false;
+    g->sim_world().north_america_world = false;
     {
         const north_america::scoped_regional_loot classic( dallas );
         CHECK( north_america::regional_item_group( magazines ) == magazines );
         CHECK( north_america::regional_monster( swat, toronto ) == swat );
     }
 
-    g->north_america_world = true;
+    g->sim_world().north_america_world = true;
     {
         const north_america::scoped_regional_loot texas( dallas );
         CHECK( north_america::regional_item_group( magazines ) == texas_magazines );
@@ -238,8 +239,8 @@ TEST_CASE( "north_america_is_a_new_world_map_option", "[north_america][option]" 
     CHECK_FALSE( north_america::available() );
     CHECK_FALSE( north_america::offer_starting_city() );
 
-    const restore_on_out_of_scope saved_mode( g->north_america_world );
-    g->north_america_world = true;
+    const restore_on_out_of_scope saved_mode( g->sim_world().north_america_world );
+    g->sim_world().north_america_world = true;
     CHECK( north_america::active() );
 }
 

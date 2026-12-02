@@ -137,6 +137,7 @@
     #include "mp_melee.h"
     #include "mp_unload.h"
     #include "mp_equipment.h"
+#include "domains/game/sim_world.h"
 #endif
 
 static const dimension_id dimension_world_default( "default" );
@@ -147,20 +148,20 @@ static const overmap_special_id overmap_special_world( "world" );
 // Set up all default values for a new game
 bool game::start_game()
 {
-    if( !gamemode ) {
-        gamemode = std::make_unique<special_game>();
+    if( !sim_world().gamemode ) {
+        sim_world().gamemode = std::make_unique<special_game>();
     }
 
-    new_game = true;
+    sim_world().new_game = true;
     start_calendar();
-    weather.nextweather = calendar::turn;
-    safe_mode = get_option<bool>( "SAFEMODEDEFAULTSTATE" ) ? SAFE_MODE_ON : SAFE_MODE_OFF;
-    mostseen = 0; // ...and mostseen is 0, we haven't seen any monsters yet.
+    sim_world().weather.nextweather = calendar::turn;
+    sim_world().safe_mode = get_option<bool>( "SAFEMODEDEFAULTSTATE" ) ? SAFE_MODE_ON : SAFE_MODE_OFF;
+    sim_world().mostseen = 0; // ...and mostseen is 0, we haven't seen any monsters yet.
     get_safemode().load_global();
 
     init_autosave();
     //Needs to be explicitly reset so a previously loaded world state doesn't leak into the new game
-    dimension_prefix = dimension_world_default;
+    sim_world().dimension_prefix = dimension_world_default;
     overmapbuffer &omb = overmap_buffer;
     omb.init_region_layout();
 
@@ -169,23 +170,23 @@ bool game::start_game()
 
     load_master();
     if( north_america::offer_starting_city() ) {
-        north_america_world = true;
+        sim_world().north_america_world = true;
     }
 #ifdef MP_ENABLED
     cata_mp::mp_client_prepare_spawn();
 #endif
-    ccb::domains::character::setID( u,  assign_npc_id() ); // should be as soon as possible, but *after* load_master
+    ccb::domains::character::setID( sim_world().u,  assign_npc_id() ); // should be as soon as possible, but *after* load_master
     // A template can carry a previous world's profile. Starting a new game
     // creates a new local player even when its character was imported.
-    u.assign_new_player_id();
+    sim_world().u.assign_new_player_id();
 
     // Make sure the items are added after the calendar is started
-    ccb::domains::character::add_profession_items( u );
+    ccb::domains::character::add_profession_items( sim_world().u );
     // Move items from the raw inventory to item_location s. See header TODO.
-    ccb::domains::character::migrate_items_to_storage( u,  true );
+    ccb::domains::character::migrate_items_to_storage( sim_world().u,  true );
 
-    const start_location &start_loc = u.identity().random_start_location ? scen->random_start_location().obj() :
-                                      u.identity().start_location.obj();
+    const start_location &start_loc = sim_world().u.identity().random_start_location ? sim_world().scen->random_start_location().obj() :
+                                      sim_world().u.identity().start_location.obj();
 #ifdef MP_ENABLED
     tripoint_abs_omt omtstart = cata_mp::is_client_mode()
                                 ? cata_mp::mp_client_spawn_omt()
@@ -202,18 +203,18 @@ bool game::start_game()
         }
 #endif
         if( select_starting_city && !north_america::active() && !city::get_all().empty() ) {
-            if( !u.identity().starting_city.has_value() ) {
-                u.identity().starting_city = random_entry( city::get_all() );
-                u.identity().world_origin = u.identity().starting_city->pos_om;
+            if( !sim_world().u.identity().starting_city.has_value() ) {
+                sim_world().u.identity().starting_city = random_entry( city::get_all() );
+                sim_world().u.identity().world_origin = sim_world().u.identity().starting_city->pos_om;
             }
-            auto ret = u.identity().start_outskirts ?
-                       start_loc.find_player_initial_location( u.identity().starting_city->pos_om, true ) :
-                       start_loc.find_player_initial_location( *u.identity().starting_city );
+            auto ret = sim_world().u.identity().start_outskirts ?
+                       start_loc.find_player_initial_location( sim_world().u.identity().starting_city->pos_om, true ) :
+                       start_loc.find_player_initial_location( *sim_world().u.identity().starting_city );
             omtstart = ret.first;
             associated_parameters = ret.second;
         } else {
-            auto ret = start_loc.find_player_initial_location( u.identity().world_origin.value_or( point_abs_om() ),
-                u.identity().start_outskirts );
+            auto ret = start_loc.find_player_initial_location( sim_world().u.identity().world_origin.value_or( point_abs_om() ),
+                sim_world().u.identity().start_outskirts );
             omtstart = ret.first;
             associated_parameters = ret.second;
         }
@@ -236,10 +237,10 @@ bool game::start_game()
 
     start_loc.prepare_map( omtstart );
 
-    if( scen->has_map_extra() ) {
+    if( sim_world().scen->has_map_extra() ) {
         // Map extras can add monster spawn points and similar and should be done before the main
         // map is loaded.
-        start_loc.add_map_extra( omtstart, scen->get_map_extra() );
+        start_loc.add_map_extra( omtstart, sim_world().scen->get_map_extra() );
     }
 
     tripoint_abs_sm lev = project_to<coords::sm>( omtstart );
@@ -247,18 +248,18 @@ bool game::start_game()
     lev -= point( HALF_MAPSIZE, HALF_MAPSIZE );
     load_map( lev, /*pump_events=*/true );
 
-    start_loc.place_player( u, omtstart );
-    if( !weather.climate_origin && world_generator->active_world->world_saves.empty() ) {
-        weather.climate_origin = u.pos_abs().xy();
+    start_loc.place_player( sim_world().u, omtstart );
+    if( !sim_world().weather.climate_origin && world_generator->active_world->world_saves.empty() ) {
+        sim_world().weather.climate_origin = sim_world().u.pos_abs().xy();
     }
-    weather.update_solar_location();
+    sim_world().weather.update_solar_location();
     // Set spawn location for starting items (maps need it to be readable)
-    const tripoint_abs_ms player_pos = u.pos_abs();
-    u.visit_items( [&player_pos]( item * it, item * ) {
+    const tripoint_abs_ms player_pos = sim_world().u.pos_abs();
+    sim_world().u.visit_items( [&player_pos]( item * it, item * ) {
         ccb::domains::items::preserve_location( *(it),  player_pos );
         return VisitResponse::NEXT;
     } );
-    map &here = m;
+    map &here = sim_world().m;
     int level = here.get_abs_sub().z();
     // Rebuild map cache because we want visibility cache to avoid spawning monsters in sight
     here.invalidate_map_cache( level );
@@ -270,10 +271,10 @@ bool game::start_game()
             return true;
         }, atlas_start );
     };
-    reveal_start( tripoint_abs_omt( u.pos_abs_omt().xy(), 0 ),
+    reveal_start( tripoint_abs_omt( sim_world().u.pos_abs_omt().xy(), 0 ),
                   get_scenario()->get_distance_initial_visibility() );
 
-    const int city_size = omb.get_settings( u.pos_abs_omt() ).get_settings_city().city_size;
+    const int city_size = omb.get_settings( sim_world().u.pos_abs_omt() ).get_settings_city().city_size;
     if( get_scenario()->get_reveal_locale() && city_size > 0 ) {
         city_reference nearest_city = omb.closest_city( here.get_abs_sub() );
         const tripoint_abs_omt city_center_omt = project_to<coords::omt>( nearest_city.abs_sm_pos );
@@ -286,13 +287,13 @@ bool game::start_game()
         reveal_start( city_center_omt, city_size );
     }
 
-    u.set_moves( 0 );
-    u.process_turn(); // process_turn adds the initial move points
-    u.set_stamina( u.get_stamina_max() );
-    weather.temperature = SPRING_TEMPERATURE;
-    weather.update_weather();
-    u.body_state().next_climate_control_check = calendar::before_time_starts; // Force recheck at startup
-    u.body_state().last_climate_control_ret = false;
+    sim_world().u.set_moves( 0 );
+    sim_world().u.process_turn(); // process_turn adds the initial move points
+    sim_world().u.set_stamina( sim_world().u.get_stamina_max() );
+    sim_world().weather.temperature = SPRING_TEMPERATURE;
+    sim_world().weather.update_weather();
+    sim_world().u.body_state().next_climate_control_check = calendar::before_time_starts; // Force recheck at startup
+    sim_world().u.body_state().last_climate_control_ret = false;
 
     //Reset character safe mode/pickup rules
     get_auto_pickup().clear_character_rules();
@@ -327,22 +328,22 @@ bool game::start_game()
     // This can happen in lab starts
     if( !spawn_near ) {
         for( monster &critter : all_monsters() ) {
-            if( rl_dist( critter.pos_bub(), u.pos_bub() ) <= 5 ||
-                here.clear_path( critter.pos_bub(), u.pos_bub(), 40, 1, 100 ) ) {
+            if( rl_dist( critter.pos_bub(), sim_world().u.pos_bub() ) <= 5 ||
+                here.clear_path( critter.pos_bub(), sim_world().u.pos_bub(), 40, 1, 100 ) ) {
                 remove_zombie( critter );
             }
         }
     }
 
     //Create mutation_category_level
-    ccb::domains::character::calc_mutation_levels( u );
+    ccb::domains::character::calc_mutation_levels( sim_world().u );
     //Calculate mutation drench protection stats
-    ccb::domains::character::drench_mut_calc( u );
-    if( scen->has_flag( "FIRE_START" ) ) {
+    ccb::domains::character::drench_mut_calc( sim_world().u );
+    if( sim_world().scen->has_flag( "FIRE_START" ) ) {
         start_loc.burn( omtstart, 3, 3 );
     }
-    if( scen->has_flag( "HELI_CRASH" ) ) {
-        start_loc.handle_heli_crash( u );
+    if( sim_world().scen->has_flag( "HELI_CRASH" ) ) {
+        start_loc.handle_heli_crash( sim_world().u );
         bool success = false;
         for( wrapped_vehicle v : here.get_vehicles() ) {
             std::string name = v.v->type.str();
@@ -350,16 +351,16 @@ bool game::start_game()
             if( name.find( search ) != std::string::npos ) {
                 for( const vpart_reference &vp : v.v->get_any_parts( VPFLAG_CONTROLS ) ) {
                     const tripoint_abs_ms pos = vp.pos_abs();
-                    u.setpos( pos );
+                    sim_world().u.setpos( pos );
 
                     // Delete the items that would have spawned here from a "corpse"
                     for( const int sp : v.v->parts_at_relative( vp.mount_pos3(), true ) ) {
                         vpart_reference( *v.v, sp ).items().clear();
                     }
 
-                    auto mons = critter_tracker->find( u.pos_abs() );
+                    auto mons = sim_world().critter_tracker->find( sim_world().u.pos_abs() );
                     if( mons != nullptr ) {
-                        critter_tracker->remove( *mons );
+                        sim_world().critter_tracker->remove( *mons );
                     }
 
                     success = true;
@@ -372,8 +373,8 @@ bool game::start_game()
             }
         }
     }
-    if( scen->has_flag( "BORDERED" ) ) {
-        const point_abs_omt p_player = u.pos_abs_omt().xy();
+    if( sim_world().scen->has_flag( "BORDERED" ) ) {
+        const point_abs_omt p_player = sim_world().u.pos_abs_omt().xy();
         point_abs_om om;
         point_om_omt omt;
         std::tie( om, omt ) = project_remain<coords::om>( p_player );
@@ -415,44 +416,44 @@ bool game::start_game()
             }
         }
     }
-    for( item *&e : u.inv_dump() ) {
-        e->set_owner( u );
+    for( item *&e : sim_world().u.inv_dump() ) {
+        e->set_owner( sim_world().u );
     }
     // Now that we're done handling coordinates, ensure the player's submap is in the center of the map
-    update_map( u );
+    update_map( sim_world().u );
     // Profession pets
-    for( const mtype_id &elem : u.starting_pets ) {
-        if( monster *const mon = place_critter_around( elem, u.pos_bub(), 5 ) ) {
+    for( const mtype_id &elem : sim_world().u.starting_pets ) {
+        if( monster *const mon = place_critter_around( elem, sim_world().u.pos_bub(), 5 ) ) {
             mon->friendly = -1;
             mon->add_effect( effect_pet, 1_turns, true );
         } else {
             add_msg_debug( debugmode::DF_GAME, "cannot place starting pet, no space!" );
         }
     }
-    if( u.starting_vehicle &&
-        !place_vehicle_nearby( u.starting_vehicle, u.pos_abs_omt().xy(), 1, 30,
+    if( sim_world().u.starting_vehicle &&
+        !place_vehicle_nearby( sim_world().u.starting_vehicle, sim_world().u.pos_abs_omt().xy(), 1, 30,
                                std::vector<std::string> {} ) ) {
         debugmsg( "could not place starting vehicle" );
     }
     // Assign all of this scenario's missions to the player.
-    for( const mission_type_id &m : scen->missions() ) {
+    for( const mission_type_id &m : sim_world().scen->missions() ) {
         mission *new_mission = mission::reserve_new( m, character_id() );
-        new_mission->assign( u );
+        new_mission->assign( sim_world().u );
     }
 
     // Same for profession missions
-    if( !!u.identity().prof ) {
-        for( const mission_type_id &m : u.identity().prof->missions() ) {
+    if( !!sim_world().u.identity().prof ) {
+        for( const mission_type_id &m : sim_world().u.identity().prof->missions() ) {
             mission *new_mission = mission::reserve_new( m, character_id() );
-            new_mission->assign( u );
+            new_mission->assign( sim_world().u );
         }
     }
     // ... and for hobbies
-    for( const profession *hby : u.identity().hobbies ) {
+    for( const profession *hby : sim_world().u.identity().hobbies ) {
         if( !!hby ) {
             for( const mission_type_id &m : hby->missions() ) {
                 mission *new_mission = mission::reserve_new( m, character_id() );
-                new_mission->assign( u );
+                new_mission->assign( sim_world().u );
             }
         }
     }
@@ -463,14 +464,14 @@ bool game::start_game()
     }
     get_event_bus().send<event_type::game_start>( getVersionString() );
     get_event_bus().send<event_type::game_avatar_new>( /*is_new_game=*/true, /*is_debug=*/false,
-            u.getID(), u.identity().name, u.identity().custom_profession );
-    time_played_at_last_load = std::chrono::seconds( 0 );
-    time_of_last_load = std::chrono::steady_clock::now();
-    tripoint_abs_omt abs_omt = u.pos_abs_omt();
+            sim_world().u.getID(), sim_world().u.identity().name, sim_world().u.identity().custom_profession );
+    sim_world().time_played_at_last_load = std::chrono::seconds( 0 );
+    sim_world().time_of_last_load = std::chrono::steady_clock::now();
+    tripoint_abs_omt abs_omt = sim_world().u.pos_abs_omt();
     const oter_id &cur_ter = omb.ter( abs_omt );
     get_event_bus().send<event_type::avatar_enters_omt>( abs_omt.raw(), cur_ter );
 
-    ccb::domains::character::init_new_character( u );
+    ccb::domains::character::init_new_character( sim_world().u );
     if( debug_menu::is_debug_character() ) {
         debug_menu::do_debug_quick_setup();
         add_msg( m_good, _( "Debug character detected.  Quick setup applied, good luck on the testing!" ) );

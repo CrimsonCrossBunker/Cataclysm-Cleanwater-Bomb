@@ -19,6 +19,7 @@
 #include "debug.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "item.h"
 #include "itype.h"
 #include "json.h"
@@ -312,7 +313,7 @@ TEST_CASE( "lua_platform_character_and_avatar_turn_tasks_roundtrip",
     REQUIRE( ccb["tasks"]["ensure_avatar_turn"]( 5, "avatar_tick" ).valid() );
     CHECK( ccb["tasks"]["has_character_turn"]( you_handle, "char_tick" ).get<bool>() );
     CHECK( ccb["tasks"]["has_avatar_turn"]( "avatar_tick" ).get<bool>() );
-    CHECK( g->lua_avatar_turn_tasks.size() == 1 );
+    CHECK( g->sim_world().lua_avatar_turn_tasks.size() == 1 );
 
     // Character lua_turn_tasks round-trip and omit retired C++ EOC keys.
     std::ostringstream char_buf;
@@ -347,7 +348,7 @@ TEST_CASE( "lua_platform_character_and_avatar_turn_tasks_roundtrip",
     REQUIRE( ccb["tasks"]["after_character_turn"]( you_handle, 10, "char_tick" ).valid() );
     ccb::domains::character::clear_turn_tasks( you );
     CHECK( you.identity().lua_turn_tasks.empty() );
-    CHECK( g->lua_avatar_turn_tasks.empty() );
+    CHECK( g->sim_world().lua_avatar_turn_tasks.empty() );
 }
 
 TEST_CASE( "lua_platform_retired_eoc_compatibility_stubs",

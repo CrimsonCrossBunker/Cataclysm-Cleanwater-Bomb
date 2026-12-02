@@ -18,6 +18,7 @@
 #include "cursesdef.h"
 #include "display.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "get_version.h"
 #include "legacy_frontends/menus/legacy_prompt_helpers.h"
 #include "messages.h"
@@ -412,7 +413,7 @@ void mp_open_chat()
 
 void mp_open_session_menu()
 {
-    if( is_client_mode() || is_server_mode() || g->uquit != QUIT_NO ||
+    if( is_client_mode() || is_server_mode() || g->sim_world().uquit != QUIT_NO ||
         !world_generator || !world_generator->active_world ) {
         return;
     }

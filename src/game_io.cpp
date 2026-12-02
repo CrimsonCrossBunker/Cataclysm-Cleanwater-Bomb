@@ -55,6 +55,7 @@
 #include "filesystem.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "gamemode.h"
 #include "get_version.h"
 #include "hash_utils.h"
@@ -374,7 +375,7 @@ void game::move_save_to_graveyard()
 {
     const cata_path save_dir      = PATH_INFO::world_base_save_path();
     const cata_path graveyard_dir = PATH_INFO::graveyarddir_path() / timestamp_now();
-    const std::string prefix      = base64_encode( u.get_save_id() ) + ".";
+    const std::string prefix      = base64_encode( sim_world().u.get_save_id() ) + ".";
 
     if( !assure_dir_exist( graveyard_dir ) ) {
         debugmsg( "could not create graveyard path '%s'", graveyard_dir );
@@ -489,8 +490,8 @@ bool game::load( const save_t &name )
                 _( "Character save" ), [&]()
                 {
 
-                    u = avatar();
-                    u.set_save_id( name.decoded_name() );
+                    sim_world().u = avatar();
+                    sim_world().u.set_save_id( name.decoded_name() );
 
                     if( world_generator->active_world->has_compression_enabled() ) {
                         std::optional<zzip> z = zzip::load( ( save_file_path + zzip_suffix ).get_unrelative_path() );
@@ -512,14 +513,14 @@ bool game::load( const save_t &name )
                 _( "Map memory" ), [&]()
                 {
                     if( !cata_mp::is_client_mode() ) {
-                        u.load_map_memory();
+                        sim_world().u.load_map_memory();
                     }
                 }
             },
             {
                 _( "Diary" ), [&]()
                 {
-                    u.get_avatar_diary()->load();
+                    sim_world().u.get_avatar_diary()->load();
                 }
             },
             {
@@ -548,14 +549,14 @@ bool game::load( const save_t &name )
 
                     // Now that the player's worn items are updated, their sight limits need to be
                     // recalculated. (This would be cleaner if u.worn were private.)
-                    weather.update_solar_location();
-                    ccb::domains::character::recalc_sight_limits( u );
+                    sim_world().weather.update_solar_location();
+                    ccb::domains::character::recalc_sight_limits( sim_world().u );
 
-                    if( !gamemode ) {
-                        gamemode = std::make_unique<special_game>();
+                    if( !sim_world().gamemode ) {
+                        sim_world().gamemode = std::make_unique<special_game>();
                     }
 
-                    mostseen = 0; // ...and mostseen is 0, we haven't seen any monsters yet.
+                    sim_world().mostseen = 0; // ...and mostseen is 0, we haven't seen any monsters yet.
 
                     init_autosave();
                     get_auto_pickup().load_character(); // Load character auto pickup rules
@@ -573,26 +574,26 @@ bool game::load( const save_t &name )
                     validate_mounted_npcs();
                     validate_camps();
                     validate_linked_vehicles();
-                    update_map( u );
-                    for( item *&e : u.inv_dump() ) {
-                        e->set_owner( u );
+                    update_map( sim_world().u );
+                    for( item *&e : sim_world().u.inv_dump() ) {
+                        e->set_owner( sim_world().u );
                     }
                     // legacy, needs to be here as we access the map.
-                    if( !u.getID().is_valid() ) {
+                    if( !sim_world().u.getID().is_valid() ) {
                         // player does not have a real id, so assign a new one,
-                        ccb::domains::character::setID( u,  assign_npc_id() );
+                        ccb::domains::character::setID( sim_world().u,  assign_npc_id() );
                         // The vehicle stores the IDs of the boarded players, so update it, too.
-                        if( u.body_state().in_vehicle ) {
+                        if( sim_world().u.body_state().in_vehicle ) {
                             if( const std::optional<vpart_reference> vp = here.veh_at(
-                                    u.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
-                                vp->part().passenger_id = u.getID();
+                                    sim_world().u.pos_bub() ).part_with_feature( "BOARDABLE", true ) ) {
+                                vp->part().passenger_id = sim_world().u.getID();
                             }
                         }
                     }
 
                     // Old saves acquire an identity once; the normal player
                     // save persists it alongside its current Character.
-                    u.ensure_player_id();
+                    sim_world().u.ensure_player_id();
                     bind_local_player_control();
 
                     // populate calendar caches now, after active world is set, but before we do
@@ -606,29 +607,29 @@ bool game::load( const save_t &name )
                     calendar::set_eternal_day(
                         ::get_option<std::string>( "ETERNAL_TIME_OF_DAY" ) == "day" );
 
-                    u.reset();
+                    sim_world().u.reset();
                     cata::lua_platform::on_world_ready( false, [this]() {
-                        u.recalculate_enchantment_cache();
-                        u.enchantment_cache->activate_passive( u );
+                        sim_world().u.recalculate_enchantment_cache();
+                        sim_world().u.enchantment_cache->activate_passive( sim_world().u );
                     } );
                     for( const cata::event &event : stats().take_restored_avatar_events() ) {
                         cata::lua_platform::on_restored_avatar_event( event );
                     }
                     events().send<event_type::game_load>( getVersionString() );
-                    time_of_last_load = std::chrono::steady_clock::now();
-                    time_played_at_last_load = std::chrono::seconds( 0 );
+                    sim_world().time_of_last_load = std::chrono::steady_clock::now();
+                    sim_world().time_played_at_last_load = std::chrono::seconds( 0 );
                     std::optional<event_multiset::summaries_type::value_type> last_save =
                         stats().get_events( event_type::game_save ).last();
                     if( last_save ) {
                         auto time_played_it = last_save->first.find( "total_time_played" );
                         if( time_played_it != last_save->first.end() &&
                             time_played_it->second.type() == cata_variant_type::chrono_seconds ) {
-                            time_played_at_last_load =
+                            sim_world().time_played_at_last_load =
                                 time_played_it->second.get<std::chrono::seconds>();
                         }
                     }
 
-                    ccb::domains::character::init_existing_character( u );
+                    ccb::domains::character::init_existing_character( sim_world().u );
                     // recalculate light level for correctly resuming crafting and disassembly
                     ccb::domains::maps::build_map_cache( here,  here.get_abs_sub().z() );
 
@@ -869,7 +870,7 @@ bool game::save_player_data()
             serialize_json( fout );
         }, _( "player data" ) );
     }
-    const bool saved_map_memory = u.save_map_memory();
+    const bool saved_map_memory = sim_world().u.save_map_memory();
     const bool saved_log = write_to_file( playerfile + SAVE_EXTENSION_LOG, [&](
     std::ostream & fout ) {
         memorial().save( fout );
@@ -880,7 +881,7 @@ bool game::save_player_data()
         save_shortcuts( fout );
     }, _( "quick shortcuts" ) );
 #endif
-    const bool saved_diary = u.get_avatar_diary()->store();
+    const bool saved_diary = sim_world().u.get_avatar_diary()->store();
     return saved_data && saved_map_memory && saved_log && saved_diary
 #if defined(__ANDROID__)
            && saved_shortcuts
@@ -903,7 +904,7 @@ bool game::save_achievements()
     constexpr size_t suffix_len = 24 + 1;
     constexpr size_t max_name_len = FILENAME_MAX - suffix_len;
 
-    const size_t name_len = u.identity().name.size();
+    const size_t name_len = sim_world().u.identity().name.size();
     // Here -1 leaves space for the ~
     const size_t truncated_name_len = ( name_len >= max_name_len ) ? ( max_name_len - 1 ) : name_len;
 
@@ -914,13 +915,13 @@ bool game::save_achievements()
     if( get_options().has_option( "ENCODING_CONV" ) && !get_option<bool>( "ENCODING_CONV" ) ) {
         // Use the default locale to replace non-printable characters with _ in the player name.
         std::locale locale{ "C" };
-        std::replace_copy_if( std::begin( u.identity().name ), std::begin( u.identity().name ) + truncated_name_len,
+        std::replace_copy_if( std::begin( sim_world().u.identity().name ), std::begin( sim_world().u.identity().name ) + truncated_name_len,
                               std::ostream_iterator<char>( achievement_file_path ),
         [&]( const char c ) {
             return !std::isgraph( c, locale ) || !is_char_allowed( c );
         }, '_' );
     } else {
-        std::replace_copy_if( std::begin( u.identity().name ), std::end( u.identity().name ),
+        std::replace_copy_if( std::begin( sim_world().u.identity().name ), std::end( sim_world().u.identity().name ),
                               std::ostream_iterator<char>( achievement_file_path ),
         [&]( const char c ) {
             return !is_char_allowed( c );
@@ -933,12 +934,12 @@ bool game::save_achievements()
     // Add world timestamp to distinguish characters from different worlds with the same name
     achievement_file_path << world_generator->active_world->timestamp << "-";
 
-    const int character_id = u.getID().get_value();
+    const int character_id = sim_world().u.getID().get_value();
     const std::string json_path_string = achievement_file_path.str() + std::to_string(
             character_id ) + ".json";
 
     return write_to_file( json_path_string, [&]( std::ostream & fout ) {
-        get_achievements().write_json_achievements( fout, u.identity().name );
+        get_achievements().write_json_achievements( fout, sim_world().u.identity().name );
     }, _( "player achievements" ) );
 
 }
@@ -990,11 +991,11 @@ bool game::save()
     restore_on_out_of_scope restore_saving( save_in_progress );
     save_in_progress = true;
     if( cata_mp::is_client_mode() ) {
-        return !u.has_guest_map_memory() || u.save_map_memory();
+        return !sim_world().u.has_guest_map_memory() || sim_world().u.save_map_memory();
     }
     std::optional<swap_map> primary_context;
-    if( &get_map() != &m ) {
-        primary_context.emplace( m );
+    if( &get_map() != &sim_world().m ) {
+        primary_context.emplace( sim_world().m );
     }
     // total_time_played accumulates real wall-clock seconds, which is inherently
     // non-deterministic. Under input replay we freeze the delta at 0 so the
@@ -1005,8 +1006,8 @@ bool game::save()
         replay_mode == replay_mode_t::replay
         ? std::chrono::seconds( 0 )
         : std::chrono::duration_cast<std::chrono::seconds>(
-            std::chrono::steady_clock::now() - time_of_last_load );
-    std::chrono::seconds total_time_played = time_played_at_last_load + time_since_load;
+            std::chrono::steady_clock::now() - sim_world().time_of_last_load );
+    std::chrono::seconds total_time_played = sim_world().time_played_at_last_load + time_since_load;
     if constexpr( cata::lua_platform::is_enabled() ) {
         cata::lua_platform::before_save();
     }
@@ -1043,18 +1044,18 @@ bool game::save()
                     add_msg( m_warning,
                              _( "Game saved, but Lua-first Platform state could not be saved: %s" ),
                              platform_state_error );
-                    if( dimension_checkpoint_pending ) {
+                    if( sim_world().dimension_checkpoint_pending ) {
                         cata::lua_platform::after_save( false, platform_state_error );
                         return false;
                     }
                 }
             }
             world_generator->last_world_name = world_generator->active_world->world_name;
-            world_generator->last_character_name = u.identity().name;
+            world_generator->last_character_name = sim_world().u.identity().name;
             world_generator->save_last_world_info();
-            world_generator->active_world->add_save( save_t::from_save_id( u.get_save_id() ) );
+            world_generator->active_world->add_save( save_t::from_save_id( sim_world().u.get_save_id() ) );
             write_to_file( PATH_INFO::world_base_save_path() / ( base64_encode(
-            u.get_save_id() ) + ".pt" ), [&total_time_played]( std::ostream & fout ) {
+            sim_world().u.get_save_id() ) + ".pt" ), [&total_time_played]( std::ostream & fout ) {
                 fout.imbue( std::locale::classic() );
                 fout << total_time_played.count();
             } );
@@ -1063,7 +1064,7 @@ bool game::save()
             // is called.
             EM_ASM( window.game_unsaved = false; );
 #endif
-            if( dimension_checkpoint_pending &&
+            if( sim_world().dimension_checkpoint_pending &&
                 !save_snapshot::finish_dimension_transition( PATH_INFO::world_base_save_path() ) ) {
                 add_msg( m_warning,
                          _( "Could not complete the dimension travel checkpoint.  Saving will be retried." ) );
@@ -1072,7 +1073,7 @@ bool game::save()
                 }
                 return false;
             }
-            dimension_checkpoint_pending = false;
+            sim_world().dimension_checkpoint_pending = false;
             if constexpr( cata::lua_platform::is_enabled() ) {
                 cata::lua_platform::after_save( platform_state_saved,
                                                 platform_state_error );
@@ -1129,7 +1130,7 @@ void game::write_memorial_file( std::string sLastWords )
     constexpr size_t suffix_len   = 24 + 1;
     constexpr size_t max_name_len = FILENAME_MAX - suffix_len;
 
-    const size_t name_len = u.identity().name.size();
+    const size_t name_len = sim_world().u.identity().name.size();
     // Here -1 leaves space for the ~
     const size_t truncated_name_len = ( name_len >= max_name_len ) ? ( max_name_len - 1 ) : name_len;
 
@@ -1139,13 +1140,13 @@ void game::write_memorial_file( std::string sLastWords )
     if( get_options().has_option( "ENCODING_CONV" ) && !get_option<bool>( "ENCODING_CONV" ) ) {
         // Use the default locale to replace non-printable characters with _ in the player name.
         std::locale locale {"C"};
-        std::replace_copy_if( std::begin( u.identity().name ), std::begin( u.identity().name ) + truncated_name_len,
+        std::replace_copy_if( std::begin( sim_world().u.identity().name ), std::begin( sim_world().u.identity().name ) + truncated_name_len,
                               std::ostream_iterator<char>( memorial_file_path ),
         [&]( const char c ) {
             return !std::isgraph( c, locale ) || !is_char_allowed( c );
         }, '_' );
     } else {
-        std::replace_copy_if( std::begin( u.identity().name ), std::end( u.identity().name ),
+        std::replace_copy_if( std::begin( sim_world().u.identity().name ), std::end( sim_world().u.identity().name ),
                               std::ostream_iterator<char>( memorial_file_path ),
         [&]( const char c ) {
             return !is_char_allowed( c );
@@ -1190,8 +1191,8 @@ void game::write_memorial_file( std::string sLastWords )
 
 void game::init_autosave()
 {
-    moves_since_last_save = 0;
-    last_save_timestamp = std::time( nullptr );
+    sim_world().moves_since_last_save = 0;
+    sim_world().last_save_timestamp = std::time( nullptr );
 }
 
 void game::quicksave( bool automatic )
@@ -1200,8 +1201,8 @@ void game::quicksave( bool automatic )
     // Android can pump focus events from loading screens and save popups.
     // Only save a running session, never a half-loaded avatar/map or a save
     // already in progress. Check this here so every quicksave caller is safe.
-    if( !world_generator || !world_generator->active_world || new_game ||
-        !should_draw || uquit != QUIT_NO || save_in_progress || quicksave_in_progress ) {
+    if( !world_generator || !world_generator->active_world || sim_world().new_game ||
+        !should_draw || sim_world().uquit != QUIT_NO || save_in_progress || quicksave_in_progress ) {
         return;
     }
     restore_on_out_of_scope restore_quicksaving( quicksave_in_progress );
@@ -1215,7 +1216,7 @@ void game::quicksave( bool automatic )
     const bool finishing_dimension_rollback = !automatic &&
         save_snapshot::dimension_rollback_exists( world_generator->active_world->folder_path() );
     //Don't autosave if the player hasn't done anything since the last autosave/quicksave,
-    if( !moves_since_last_save && !dimension_checkpoint_pending &&
+    if( !sim_world().moves_since_last_save && !sim_world().dimension_checkpoint_pending &&
         !world_generator->active_world->world_saves.empty() && !finishing_dimension_rollback ) {
         return;
     }
@@ -1239,8 +1240,8 @@ void game::quicksave( bool automatic )
         discard_dimension_rollback_snapshot();
     }
     //Now reset counters for autosaving, so we don't immediately autosave after a quicksave or autosave.
-    moves_since_last_save = 0;
-    last_save_timestamp = now;
+    sim_world().moves_since_last_save = 0;
+    sim_world().last_save_timestamp = now;
 }
 
 void game::quickload()
@@ -1253,7 +1254,7 @@ void game::quickload()
         return;
     }
 
-    const std::string &save_id = u.get_save_id();
+    const std::string &save_id = sim_world().u.get_save_id();
     const save_t save_file = save_t::from_save_id( save_id );
 
     if( !active_world->save_exists( save_file ) ) {
@@ -1264,7 +1265,7 @@ void game::quickload()
 
     const cata_path world_dir = active_world->folder_path();
     const bool restore_dimension_rollback = save_snapshot::dimension_rollback_exists( world_dir );
-    if( moves_since_last_save == 0 && !restore_dimension_rollback ) {
+    if( sim_world().moves_since_last_save == 0 && !restore_dimension_rollback ) {
         // Nothing has happened since the last save; no need to reload.
         return;
     }
@@ -1274,7 +1275,7 @@ void game::quickload()
         // the complete pre-travel world, not just its older character file.
         MAPBUFFER.clear();
         overmap_buffer.clear();
-        m = map();
+        sim_world().m = map();
         if( !save_snapshot::restore_dimension_rollback( world_dir ) ) {
             ccb::sim::prompts::prompt_gameplay_getkey(
                 "game_io::quickload_rollback_failed", _( "Failed to restore the pre-travel save." ) );
@@ -1286,8 +1287,8 @@ void game::quickload()
 
     if( reload_active_save( save_file ) ) {
         add_msg( _( "Quick load successful!" ) );
-        moves_since_last_save = 0;
-        last_save_timestamp = std::time( nullptr );
+        sim_world().moves_since_last_save = 0;
+        sim_world().last_save_timestamp = std::time( nullptr );
     } else {
         ccb::sim::prompts::prompt_gameplay_getkey(
             "game_io::quickload_failed", _( "Quick load failed!" ) );
@@ -1324,7 +1325,7 @@ void game::snapshot_menu()
                 continue;
             }
             discard_dimension_rollback_snapshot();
-            if( save_snapshot::make_snapshot( world_dir, sel.new_name, u.get_name(),
+            if( save_snapshot::make_snapshot( world_dir, sel.new_name, sim_world().u.get_name(),
                                               to_turn<int>( calendar::turn ) ) ) {
                 add_msg( _( "Snapshot \"%s\" saved." ), sel.new_name );
             } else {
@@ -1356,7 +1357,7 @@ void game::snapshot_menu()
         // would make the restore's deletes fail; clearing here releases them.
         MAPBUFFER.clear();
         overmap_buffer.clear();
-        m = map();
+        sim_world().m = map();
 
         if( !save_snapshot::restore_snapshot( world_dir, sel.chosen.dir_name ) ) {
             ccb::sim::prompts::prompt_gameplay_getkey(
@@ -1367,7 +1368,7 @@ void game::snapshot_menu()
         // so load() picks the right codec.
         active_world->invalidate_compression_cache();
 
-        const save_t save_file = save_t::from_save_id( u.get_save_id() );
+        const save_t save_file = save_t::from_save_id( sim_world().u.get_save_id() );
         if( reload_active_save( save_file ) ) {
             add_msg( _( "Snapshot \"%s\" loaded." ), sel.chosen.name );
         } else {
@@ -1415,7 +1416,7 @@ void game::quit_to_last_snapshot()
     // leaving the map holding freed submap pointers.
     MAPBUFFER.clear();
     overmap_buffer.clear();
-    m = map();
+    sim_world().m = map();
 
     // Restore the snapshot's files over the world, then quit WITHOUT saving so
     // the discarded progress is never written back. The on-disk world is now a
@@ -1430,15 +1431,15 @@ void game::quit_to_last_snapshot()
     }
     active_world->invalidate_compression_cache();
 
-    u.set_moves( 0 );
-    uquit = QUIT_NOSAVED;
+    sim_world().u.set_moves( 0 );
+    sim_world().uquit = QUIT_NOSAVED;
 }
 
 void game::save_pending_dimension_checkpoint()
 {
-    if( !dimension_checkpoint_pending || !world_generator || !world_generator->active_world ||
-        new_game || !should_draw || uquit != QUIT_NO || save_in_progress ||
-        cata_mp::is_client_mode() || u.is_dead_state() ) {
+    if( !sim_world().dimension_checkpoint_pending || !world_generator || !world_generator->active_world ||
+        sim_world().new_game || !should_draw || sim_world().uquit != QUIT_NO || save_in_progress ||
+        cata_mp::is_client_mode() || sim_world().u.is_dead_state() ) {
         return;
     }
     // Bypass periodic autosave settings: source maps have already been written,
@@ -1455,7 +1456,7 @@ void game::ensure_dimension_rollback_snapshot()
     }
     const cata_path world_dir = world_generator->active_world->folder_path();
     if( !save_snapshot::dimension_rollback_exists( world_dir ) &&
-        !save_snapshot::make_dimension_rollback( world_dir, u.get_name(),
+        !save_snapshot::make_dimension_rollback( world_dir, sim_world().u.get_name(),
                 to_turn<int>( calendar::turn ) ) ) {
         add_msg( m_warning, _( "Could not preserve the last save before dimension travel." ) );
     }
@@ -1479,7 +1480,7 @@ void game::discard_dimension_rollback_snapshot()
 void game::autosave()
 {
     //Don't autosave if the min-autosave interval has not passed since the last autosave/quicksave.
-    if( std::time( nullptr ) < last_save_timestamp + 60 * get_option<int>( "AUTOSAVE_MINUTES" ) ) {
+    if( std::time( nullptr ) < sim_world().last_save_timestamp + 60 * get_option<int>( "AUTOSAVE_MINUTES" ) ) {
         return;
     }
     quicksave( true );    //Driving checks are handled by quicksave()

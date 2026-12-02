@@ -17,6 +17,7 @@
 
 #include "avatar.h"
 #include "game.h"
+#include "lua_platform_runtime.h"
 #include "lightmap.h"
 #include "messages.h"
 #include "options.h"
@@ -307,8 +308,8 @@ sol::table safety_snapshot( sol::this_state lua )
         directions[index + 1] = std::move( direction );
     }
     sol::table result = state.create_table();
-    result["mode"] = safe_mode_name( g->safe_mode );
-    result["triggered"] = g->safe_mode == SAFE_MODE_STOP;
+    result["mode"] = safe_mode_name( static_cast<safe_mode_type>( cata::lua_platform::game_safe_mode_value( *g ) ) );
+    result["triggered"] = static_cast<safe_mode_type>( cata::lua_platform::game_safe_mode_value( *g ) ) == SAFE_MODE_STOP;
     result["dangerous_in_proximity"] =
         visible.has_dangerous_creature_in_proximity;
     result["newly_seen"] = visible.new_seen_mon.size();

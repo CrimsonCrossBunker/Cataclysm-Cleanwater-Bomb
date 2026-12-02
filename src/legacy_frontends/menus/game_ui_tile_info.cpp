@@ -53,6 +53,7 @@
 #include "filesystem.h"
 #include "flag.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "game_constants.h"
 #include "game_ui.h"
 #include "iexamine.h"
@@ -199,15 +200,15 @@ void game_tile_info_ui::print_all_tile_info(
             static std::string raw_description;
             static std::string parsed_description;
             if( creature != nullptr ) {
-                const_dialogue d( get_const_talker_for( g_inst.u ), get_const_talker_for( *creature ) );
-                const enchant_cache::special_vision sees_with_special = g_inst.u.enchantment_cache->get_vision( d );
+                const_dialogue d( get_const_talker_for( g_inst.sim_world().u ), get_const_talker_for( *creature ) );
+                const enchant_cache::special_vision sees_with_special = g_inst.sim_world().u.enchantment_cache->get_vision( d );
                 if( !sees_with_special.is_empty() ) {
                     // handling against re-evaluation and snippet replacement on redraw
                     if( raw_description.empty() ) {
                         const enchant_cache::special_vision_descriptions special_vis_desc =
-                            g_inst.u.enchantment_cache->get_vision_description_struct( sees_with_special, d );
+                            g_inst.sim_world().u.enchantment_cache->get_vision_description_struct( sees_with_special, d );
                         raw_description = special_vis_desc.description.translated();
-                        parse_tags( raw_description, *g_inst.u.as_character(), *creature );
+                        parse_tags( raw_description, *g_inst.sim_world().u.as_character(), *creature );
                         parsed_description = raw_description;
                     }
                     mvwprintw( w_look, point( 1, ++line ), parsed_description );
@@ -353,7 +354,7 @@ void game_tile_info_ui::print_terrain_info(
     // Next print the string on any SIGN flagged furniture if any.
     std::string signage = here.get_signage( lp );
     if( !signage.empty() ) {
-        std::string sign_string = g_inst.u.has_trait( trait_ILLITERATE ) ? "???" : signage;
+        std::string sign_string = g_inst.sim_world().u.has_trait( trait_ILLITERATE ) ? "???" : signage;
         const int lines = fold_and_print( w_look, point( column, ++line ), max_width, c_light_gray,
                                           _( "Sign: %s" ), sign_string );
         line += lines - 1;
@@ -503,7 +504,7 @@ void game_tile_info_ui::print_trap_info( const game &g_inst, const tripoint_bub_
         return; // Nothing here!
     }
 
-    if( tr.can_see( lp, g_inst.u ) ) {
+    if( tr.can_see( lp, g_inst.sim_world().u ) ) {
         // Header. Only printed if we actually know there's a trap there. ;)
         mvwprintz( w_look, point( column, ++line ), c_light_blue, _( "-----TRAP-----" ) );
 
@@ -539,7 +540,7 @@ void game_tile_info_ui::print_creature_info( const game &g_inst, const Creature 
     const map &here = get_map();
 
     int vLines = last_line - line;
-    if( creature != nullptr && ( g_inst.u.sees( here, *creature ) || creature == &g_inst.u ) ) {
+    if( creature != nullptr && ( g_inst.sim_world().u.sees( here, *creature ) || creature == &g_inst.sim_world().u ) ) {
         line = creature_ui::print_info( *creature, w_look, ++line, vLines, column );
     }
 }
@@ -576,13 +577,13 @@ void game_tile_info_ui::print_items_info( const game &g_inst, const tripoint_bub
 {
     map &here = get_map();
 
-    if( !ccb::domains::maps::sees_some_items( here,  lp, g_inst.u ) ) {
+    if( !ccb::domains::maps::sees_some_items( here,  lp, g_inst.sim_world().u ) ) {
         return;
     } else if( here.has_flag( ter_furn_flag::TFLAG_CONTAINER, lp ) &&
-               !ccb::domains::maps::could_see_items( here,  lp, g_inst.u ) ) {
+               !ccb::domains::maps::could_see_items( here,  lp, g_inst.sim_world().u ) ) {
         mvwprintw( w_look, point( column, ++line ), _( "You cannot see what is inside of it." ) );
-    } else if( g_inst.u.has_effect_with_flag( json_flag_BLIND ) ||
-               g_inst.u.worn_with_flag( flag_BLIND ) ) {
+    } else if( g_inst.sim_world().u.has_effect_with_flag( json_flag_BLIND ) ||
+               g_inst.sim_world().u.worn_with_flag( flag_BLIND ) ) {
         mvwprintz( w_look, point( column, ++line ), c_yellow,
                    _( "There's something there, but you can't see what it is." ) );
         return;
@@ -1701,19 +1702,19 @@ void game::mark_main_ui_adaptor_resize() const
     }
 }
 
-game::draw_callback_t::draw_callback_t( const std::function<void()> &cb )
+game_draw_callback_t::game_draw_callback_t( const std::function<void()> &cb )
     : cb( cb )
 {
 }
 
-game::draw_callback_t::~draw_callback_t()
+game_draw_callback_t::~game_draw_callback_t()
 {
     if( added ) {
         g->invalidate_main_ui_adaptor();
     }
 }
 
-void game::draw_callback_t::operator()()
+void game_draw_callback_t::operator()()
 {
     if( cb ) {
         cb();
@@ -1748,12 +1749,12 @@ void game::draw( ui_adaptor &ui )
 
     try_activate_zone_sort_viewport();
 
-    const tripoint_rel_ms real_offset = u.mind().view_offset;
-    if( u.zone_sort_viewport.active ) {
-        u.mind().view_offset = here.get_bub( u.zone_sort_viewport.center ) - u.pos_bub( here );
+    const tripoint_rel_ms real_offset = sim_world().u.mind().view_offset;
+    if( sim_world().u.zone_sort_viewport.active ) {
+        sim_world().u.mind().view_offset = here.get_bub( sim_world().u.zone_sort_viewport.center ) - sim_world().u.pos_bub( here );
     }
 
-    ter_view_p.z() = ( u.pos_bub() + u.mind().view_offset ).z();
+    ter_view_p.z() = ( sim_world().u.pos_bub() + sim_world().u.mind().view_offset ).z();
     ccb::domains::maps::build_map_cache( here,  ter_view_p.z() );
     here.update_visibility_cache( ter_view_p.z() );
 
@@ -1787,9 +1788,9 @@ void game::draw( ui_adaptor &ui )
     draw_panels( true );
 #endif
 
-    ui.set_cursor( w_ter, -u.mind().view_offset.xy().raw() + point( POSX, POSY ) );
+    ui.set_cursor( w_ter, -sim_world().u.mind().view_offset.xy().raw() + point( POSX, POSY ) );
 
-    u.mind().view_offset = real_offset;
+    sim_world().u.mind().view_offset = real_offset;
 }
 
 void game_tile_info_ui::draw_pixel_minimap( game &g_inst, const catacurses::window &w )
@@ -1801,7 +1802,7 @@ bool game::is_in_viewport( const tripoint_bub_ms &p, int margin ) const
 {
     map &here = get_map();
 
-    const tripoint_rel_ms diff( u.pos_bub( here ) + u.mind().view_offset - p );
+    const tripoint_rel_ms diff( sim_world().u.pos_bub( here ) + sim_world().u.mind().view_offset - p );
     const catacurses::window &w_ter = game_windows( *this ).w_terrain;
 
     return ( std::abs( diff.x() ) <= getmaxx( w_ter ) / 2 - margin ) &&
@@ -2345,17 +2346,17 @@ bool game_tile_info_ui::handle_player_turn_action( game &g_inst )
 
 void game::draw_trail_to_square( const tripoint_rel_ms &t, bool bDrawX )
 {
-    ccb::legacy_frontends::menus::draw_trail_between( u.pos_bub(), u.pos_bub() + t, bDrawX );
+    ccb::legacy_frontends::menus::draw_trail_between( sim_world().u.pos_bub(), sim_world().u.pos_bub() + t, bDrawX );
 }
 
 void game::draw_async_anim_curses()
 {
     map &here = get_map();
-    const tripoint_bub_ms pos = u.pos_bub( here );
+    const tripoint_bub_ms pos = sim_world().u.pos_bub( here );
     const catacurses::window &w_ter = game_windows( *this ).w_terrain;
 
     for( const auto &anim : async_anim_layer_curses ) {
-        const tripoint_bub_ms p = anim.first - u.mind().view_offset + tripoint( POSX - pos.x(), POSY - pos.y(),
+        const tripoint_bub_ms p = anim.first - sim_world().u.mind().view_offset + tripoint( POSX - pos.x(), POSY - pos.y(),
             -pos.z() );
         mvwprintz( w_ter, p.xy().raw(), anim.second.second, "%s", anim.second.first );
     }
@@ -2364,12 +2365,12 @@ void game::draw_async_anim_curses()
 void game::draw_blink_curses()
 {
     map &here = get_map();
-    const tripoint_bub_ms pos = u.pos_bub( here );
+    const tripoint_bub_ms pos = sim_world().u.pos_bub( here );
     const catacurses::window &w_ter = game_windows( *this ).w_terrain;
 
     for( const auto &anim : blink_layer_curses ) {
-        const tripoint_bub_ms p = anim.first - u.mind().view_offset + tripoint( POSX - pos.x(), POSY - pos.y(),
-            -u.posz() );
+        const tripoint_bub_ms p = anim.first - sim_world().u.mind().view_offset + tripoint( POSX - pos.x(), POSY - pos.y(),
+            -sim_world().u.posz() );
         mvwprintz( w_ter, p.xy().raw(), anim.second.second, "%s", anim.second.first );
     }
 }
@@ -2378,13 +2379,13 @@ void game::draw_vehicle_guidance()
 {
     static const skill_id skill_driving_ui( "driving" );
     map &here = get_map();
-    const vehicle *veh = controlled_vehicle( u, here );
-    if( !vehicle_guidance || !veh || is_looking || u.mind().view_offset.z() != 0 ||
+    const vehicle *veh = controlled_vehicle( sim_world().u, here );
+    if( !vehicle_guidance || !veh || is_looking || sim_world().u.mind().view_offset.z() != 0 ||
         veh->skidding || veh->is_flying_in_air() || veh->is_on_ramp ) {
         return;
     }
     const tripoint_bub_ms origin = veh->pos_bub( here );
-    const tripoint_bub_ms center = u.pos_bub( here ) + u.mind().view_offset;
+    const tripoint_bub_ms center = sim_world().u.pos_bub( here ) + sim_world().u.mind().view_offset;
     const double heading = to_radians( veh->face.dir() );
     double left = 0.0;
     double right = 0.0;
@@ -2401,7 +2402,7 @@ void game::draw_vehicle_guidance()
     }
     const int steps = std::clamp( static_cast<int>( std::ceil( std::abs( veh->velocity ) /
         vehicles::vmiph_per_tile ) ), 0, 60 );
-    const double skill = u.get_skill_level( skill_driving_ui );
+    const double skill = sim_world().u.get_skill_level( skill_driving_ui );
     const int uncertainty = std::clamp( static_cast<int>( std::ceil( steps /
         ( 2.0 * ( skill + 1.0 ) ) ) ), 0, 6 );
     std::set<tripoint_bub_ms> guides;
@@ -2465,7 +2466,7 @@ void game::draw_vehicle_guidance()
     guides.insert( estimate.begin(), estimate.end() );
     const catacurses::window &w_ter = game_windows( *this ).w_terrain;
     for( const tripoint_bub_ms &p : guides ) {
-        if( !here.inbounds( p ) || !is_in_viewport( p ) || !u.sees( here, p ) ) {
+        if( !here.inbounds( p ) || !is_in_viewport( p ) || !sim_world().u.sees( here, p ) ) {
             continue;
         }
         if( use_tiles ) {
@@ -2490,27 +2491,27 @@ void game::draw_critter( const Creature &critter, const tripoint_bub_ms &center 
     }
     if( critter_pos.z() != center.z() ) {
         if( critter_pos.z() == center.z() - 1 &&
-            ( debug_mode || u.sees( here, critter ) ) &&
+            ( debug_mode || sim_world().u.sees( here, critter ) ) &&
             ccb::domains::maps::valid_move( here, critter_pos, critter_pos + tripoint::above, false, true ) ) {
             init_draw_blink_curses( { critter_pos.xy(), center.z() }, "v", c_green_cyan );
         }
         if( critter_pos.z() == center.z() + 1 &&
-            ( debug_mode || u.sees( here, critter ) ) &&
+            ( debug_mode || sim_world().u.sees( here, critter ) ) &&
             ccb::domains::maps::valid_move( here, critter_pos, critter_pos + tripoint::below, false, true ) ) {
             init_draw_blink_curses( { critter_pos.xy(), center.z() }, "^", c_green_cyan );
         }
         return;
     }
     const catacurses::window &w_ter = game_windows( *this ).w_terrain;
-    if( u.sees( here, critter ) || &critter == &u ) {
+    if( sim_world().u.sees( here, critter ) || &critter == &sim_world().u ) {
         creature_ui::draw( critter, w_ter, center.xy(), false );
         return;
     }
-    const_dialogue d( get_const_talker_for( u ), get_const_talker_for( critter ) );
-    const enchant_cache::special_vision sees_with_special = u.enchantment_cache->get_vision( d );
+    const_dialogue d( get_const_talker_for( sim_world().u ), get_const_talker_for( critter ) );
+    const enchant_cache::special_vision sees_with_special = sim_world().u.enchantment_cache->get_vision( d );
     if( !sees_with_special.is_empty() ) {
         const enchant_cache::special_vision_descriptions special_vis_desc =
-            u.enchantment_cache->get_vision_description_struct( sees_with_special, d );
+            sim_world().u.enchantment_cache->get_vision_description_struct( sees_with_special, d );
         mvwputch( w_ter, point( mx, my ), special_vis_desc.color, special_vis_desc.symbol );
     }
 }
@@ -2520,7 +2521,7 @@ void game::draw_veh_dir_indicator( bool next )
     if( const std::optional<tripoint_rel_ms> indicator_offset = get_veh_dir_indicator_location(
             next ) ) {
         nc_color col = next ? c_white : c_dark_gray;
-        const point sp = indicator_offset->raw().xy() - u.mind().view_offset.xy().raw() + point( POSX, POSY );
+        const point sp = indicator_offset->raw().xy() - sim_world().u.mind().view_offset.xy().raw() + point( POSX, POSY );
         mvwputch( game_windows( *this ).w_terrain, sp, col, 'X' );
     }
 }
@@ -2536,7 +2537,7 @@ void game::draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_
             return;
         }
 #endif
-        const tripoint_bub_ms view_center = u.pos_bub() + u.mind().view_offset;
+        const tripoint_bub_ms view_center = sim_world().u.pos_bub() + sim_world().u.mind().view_offset;
         visibility_type visibility = visibility_type::HIDDEN;
         const bool inbounds = here.inbounds( lp );
         if( inbounds ) {
@@ -2546,7 +2547,7 @@ void game::draw_look_around_cursor( const tripoint_bub_ms &lp, const visibility_
         const catacurses::window &w_ter = game_windows( *this ).w_terrain;
         if( visibility == visibility_type::CLEAR ) {
             const Creature *const creature = get_creature_tracker().creature_at( lp, true );
-            if( creature != nullptr && u.sees( here, *creature ) ) {
+            if( creature != nullptr && sim_world().u.sees( here, *creature ) ) {
                 creature_ui::draw( *creature, w_ter, view_center, true );
             } else {
                 map_draw_ui::drawsq( here, w_ter, lp,
@@ -2596,8 +2597,8 @@ void game::display_scent()
         }
         div = *chosen_div;
         shared_ptr_fast<game::draw_callback_t> scent_cb = make_shared_fast<game::draw_callback_t>( [&]() {
-            const tripoint_bub_ms center = u.pos_bub() + u.mind().view_offset;
-            ccb::legacy_frontends::menus::draw_scent_map_on_terrain( *this, scent, div * 2, center );
+            const tripoint_bub_ms center = sim_world().u.pos_bub() + sim_world().u.mind().view_offset;
+            ccb::legacy_frontends::menus::draw_scent_map_on_terrain( *this, sim_world().scent, div * 2, center );
         } );
         add_draw_callback( scent_cb );
 

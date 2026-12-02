@@ -11,8 +11,40 @@
 #include "sim/world/simulation_region.h"
 #include "sim/world/world_runtime.h"
 
+namespace ccb::sim
+{
+struct SimWorld {
+    int marker = 0;
+    bool *destroyed_flag = nullptr;
+    ~SimWorld() {
+        if( destroyed_flag != nullptr ) {
+            *destroyed_flag = true;
+        }
+    }
+};
+} // namespace ccb::sim
+
 namespace
 {
+
+void test_world_runtime_sim_world_ownership()
+{
+    bool destroyed = false;
+    ccb::sim::ContentDatabase db;
+    const ccb::sim::SimConfig cfg = ccb::sim::SimConfig::defaults();
+    {
+        ccb::sim::WorldRuntime rt = ccb::sim::WorldRuntime::create_standalone( db, cfg, 7 );
+        assert( rt.sim_world() == nullptr );
+        auto world = std::make_shared<ccb::sim::SimWorld>();
+        world->marker = 42;
+        world->destroyed_flag = &destroyed;
+        rt.attach_sim_world( std::move( world ) );
+        assert( rt.sim_world() != nullptr );
+        assert( rt.sim_world()->marker == 42 );
+        assert( !destroyed );
+    }
+    assert( destroyed );
+}
 
 class recording_script_hooks final : public ccb::sim::IScriptHookRegistry
 {
@@ -195,6 +227,7 @@ int main()
 {
     test_content_database_and_sim_config();
     test_world_runtime_clock_rng_and_thread_boundary();
+    test_world_runtime_sim_world_ownership();
     test_simulation_regions_solo_and_mp_overlap();
     test_script_hook_registry_headless_and_mounted();
     return 0;

@@ -6,6 +6,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/game/sim_world.h"
 
 static const faction_id faction_no_faction( "no_faction" );
 static const item_group_id Item_spawn_data_npc_eyes( "npc_eyes" );
@@ -261,7 +262,7 @@ void npc::set_fac( const faction_id &id )
     if( identity_.my_fac ) {
         identity_.my_fac->remove_member( getID() );
     }
-    identity_.my_fac = g->faction_manager_ptr->get( id );
+    identity_.my_fac = g->sim_world().faction_manager_ptr->get( id );
     if( identity_.my_fac ) {
         if( !is_fake() && !is_hallucination() ) {
             identity_.my_fac->add_to_membership( getID(), disp_name(), known_to_u );
@@ -288,7 +289,7 @@ faction_id npc::get_fac_id() const
 faction *npc::get_faction() const
 {
     if( !identity_.my_fac ) {
-        return g->faction_manager_ptr->get( faction_no_faction );
+        return g->sim_world().faction_manager_ptr->get( faction_no_faction );
     }
     return identity_.my_fac;
 }

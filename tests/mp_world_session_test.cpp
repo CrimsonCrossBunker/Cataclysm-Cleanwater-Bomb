@@ -8,6 +8,7 @@
 #include "flag.h"
 #include "effect.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "json_loader.h"
 #include "mp_player_feedback.h"
 #include "sim/world/world_mutation_log.h"
@@ -1076,7 +1077,7 @@ TEST_CASE( "mp_return_to_menu_closes_modes_bindings_and_pending_events",
     REQUIRE_FALSE( cata_mp::is_session_active() );
     REQUIRE( cata_mp::get_mp_queue().empty() );
     auto &session = g->multiplayer_session();
-    const restore_on_out_of_scope restore_quit( g->uquit );
+    const restore_on_out_of_scope restore_quit( g->sim_world().uquit );
     const on_out_of_scope cleanup( []() {
         cata_mp::mp_on_world_exit();
         cata_mp::mp_event event;
@@ -1093,7 +1094,7 @@ TEST_CASE( "mp_return_to_menu_closes_modes_bindings_and_pending_events",
     REQUIRE( cata_mp::get_mp_queue().push( {cata_mp::mp_event::type::disconnect, "player", "", cata_mp::peer_admission::create( 101 )} ) );
     cata_mp::mp_set_host_world_name( "world being closed" );
     cata_mp::mp_set_host_player_name( "old host" );
-    g->uquit = QUIT_SAVED;
+    g->sim_world().uquit = QUIT_SAVED;
     session.client_apply_watchdog.begin( "world exit" );
     REQUIRE( session.client_apply_watchdog.running() );
 
@@ -1139,7 +1140,7 @@ TEST_CASE( "mp_room_closes_and_reopens_in_the_loaded_world",
     const restore_on_out_of_scope restore_world( world_generator->active_world );
     const restore_on_out_of_scope restore_last_world( world_generator->last_world_name );
     const restore_on_out_of_scope restore_last_character( world_generator->last_character_name );
-    const restore_on_out_of_scope restore_quit( g->uquit );
+    const restore_on_out_of_scope restore_quit( g->sim_world().uquit );
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     const auto save_root = PATH_INFO::world_base_save_path() / "room_switch";
     REQUIRE( std::filesystem::create_directory( save_root.get_unrelative_path() ) );
@@ -1163,7 +1164,7 @@ TEST_CASE( "mp_room_closes_and_reopens_in_the_loaded_world",
     clear_overmaps();
     clear_avatar();
     clear_map_without_vision();
-    g->uquit = QUIT_NO;
+    g->sim_world().uquit = QUIT_NO;
     avatar &host = get_avatar();
     map &here = get_map();
     host.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
@@ -1321,7 +1322,7 @@ TEST_CASE( "mp_room_closes_and_reopens_in_the_loaded_world",
     REQUIRE( cata_mp::mp_close_host_session() );
     CHECK_FALSE( cata_mp::is_session_active() );
     CHECK_FALSE( cata_mp::is_hosting() );
-    CHECK( g->uquit == QUIT_NO );
+    CHECK( g->sim_world().uquit == QUIT_NO );
     CHECK( host.getID() == local_id );
     CHECK( host.pos_abs() == position );
     CHECK( calendar::turn == turn );

@@ -34,6 +34,7 @@
 #include "faction.h"
 #include "field.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "item.h"
 #include "item_location.h"
 #include "itype.h"
@@ -415,14 +416,14 @@ double encumbrance_eval( const_dialogue const & d, char scope,
 double faction_like_eval( const_dialogue const & d, char /* scope */,
                           std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
     return fac->likes_u;
 }
 
 void faction_like_ass( double val, dialogue & d, char /* scope */,
                        std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
     fac->likes_u = val;
 }
 
@@ -430,28 +431,28 @@ double faction_respect_eval( const_dialogue const & d, char /* scope */,
                              std::vector<diag_value> const & params,
                              diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
     return fac->respects_u;
 }
 
 void faction_respect_ass( double val, dialogue & d, char /* scope */,
                           std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
     fac->respects_u = val;
 }
 
 double faction_trust_eval( const_dialogue const & d, char /* scope */,
                            std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
     return fac->trusts_u;
 }
 
 void faction_trust_ass( double val, dialogue & d, char /* scope */,
                         std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
     fac->trusts_u = val;
 }
 
@@ -459,7 +460,7 @@ double faction_food_supply_eval( const_dialogue const & d, char /* scope */,
                                  std::vector<diag_value> const & params, diag_kwargs const & kwargs )
 {
     diag_value vit_val = kwargs.kwarg_or( "vitamin" );
-    faction *fac = g->faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
     if( !vit_val.is_empty() ) {
         return static_cast<double>(
                    fac->food_supply().get_vitamin( vitamin_id( vit_val.str( d ) ) ) );
@@ -471,42 +472,42 @@ double faction_wealth_eval( const_dialogue const & d, char /* scope */,
                             std::vector<diag_value> const & params,
                             diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
     return fac->wealth;
 }
 
 void faction_wealth_ass( double val, dialogue & d, char /* scope */,
                          std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
     fac->wealth = val;
 }
 
 double faction_power_eval( const_dialogue const & d, char /* scope */,
                            std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
     return fac->power;
 }
 
 void faction_power_ass( double val, dialogue & d, char /* scope */,
                         std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
     fac->power = val;
 }
 
 double faction_size_eval( const_dialogue const & d, char /* scope */,
                           std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
     return fac->size;
 }
 
 void faction_size_ass( double val, dialogue & d, char /* scope */,
                        std::vector<diag_value> const & params, diag_kwargs const & /* kwargs */ )
 {
-    faction *fac = g->faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
+    faction *fac = g->sim_world().faction_manager_ptr->get( faction_id( params[0].str( d ) ) );
     fac->size = val;
 }
 

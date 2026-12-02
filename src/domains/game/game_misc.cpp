@@ -108,6 +108,7 @@
     #include "mp_melee.h"
     #include "mp_unload.h"
     #include "mp_equipment.h"
+#include "domains/game/sim_world.h"
 #endif
 
 static int veh_lumi( vehicle &veh )
@@ -136,8 +137,8 @@ void game::calc_driving_offset( vehicle *veh )
         set_driving_view_offset( point_rel_ms::zero );
         return;
     }
-    const int g_light_level = static_cast<int>( light_level( u.posz() ) );
-    const int light_sight_range = u.sight_range( g_light_level );
+    const int g_light_level = static_cast<int>( light_level( sim_world().u.posz() ) );
+    const int light_sight_range = sim_world().u.sight_range( g_light_level );
     int sight = std::max( veh_lumi( *veh ), light_sight_range );
 
     // The maximal offset will leave at least this many tiles
@@ -155,7 +156,7 @@ void game::calc_driving_offset( vehicle *veh )
                                  vehicles::vmiph_per_tile;
     float velocity = veh->velocity;
     rl_vec2d offset = ccb::domains::vehicles::kinematics::move_vec( *(veh) );
-    if( !veh->skidding && veh->player_in_control( here,  u ) &&
+    if( !veh->skidding && veh->player_in_control( here,  sim_world().u ) &&
         std::abs( veh->cruise_velocity - veh->velocity ) < 7 * vehicles::vmiph_per_tile ) {
         // Use cruise_velocity, but only if
         // it is not too different from the actual velocity.
@@ -229,10 +230,10 @@ void game::set_driving_view_offset( const point_rel_ms &p )
 {
     // remove the previous driving offset,
     // store the new offset and apply the new offset.
-    u.mind().view_offset.raw() -=
+    sim_world().u.mind().view_offset.raw() -=
                      driving_view_offset.raw(); // TODO: Implement -= etc. for relative coordinates.
     driving_view_offset = p;
-    u.mind().view_offset.raw() +=
+    sim_world().u.mind().view_offset.raw() +=
                      driving_view_offset.raw(); // TODO: Implement -= etc. for relative coordinates.
 }
 void game::init_draw_async_anim_curses( const tripoint_bub_ms &p, const std::string &ncstr,
@@ -271,7 +272,7 @@ bool game::has_blink_curses()
 void game::vehicle_turning_assist()
 {
     map &here = get_map();
-    vehicle *veh = controlled_vehicle( u, here );
+    vehicle *veh = controlled_vehicle( sim_world().u, here );
     if( !veh ) {
         add_msg( m_info, _( "You must be driving to choose a turning control point." ) );
         return;
@@ -287,7 +288,7 @@ void game::vehicle_turning_assist()
     }
     if( veh->velocity <= 0 || veh->skidding || veh->is_flying_in_air() || veh->is_on_ramp ||
         veh->can_use_rails( here ) || !ccb::domains::vehicles::kinematics::valid_wheel_config( *(veh),  here ) ||
-        ccb::domains::vehicles::kinematics::steering_effectiveness( *(veh),  here ) <= 0.0f || !ccb::domains::vehicles::kinematics::can_control_on_land( *(veh),  u ) ||
+        ccb::domains::vehicles::kinematics::steering_effectiveness( *(veh),  here ) <= 0.0f || !ccb::domains::vehicles::kinematics::can_control_on_land( *(veh),  sim_world().u ) ||
         veh->is_autodriving || veh->autopilot_on ) {
         add_msg( m_info,
                  _( "Turning assistance requires a forward-moving land vehicle under your control." ) );
@@ -300,11 +301,11 @@ void game::vehicle_turning_assist()
     const std::optional<tripoint_bub_ms> target =
         target_wc ? std::make_optional( tripoint_bub_ms( target_wc->x, target_wc->y, target_wc->z ) )
         : std::nullopt;
-    if( !target || !lifetime || controlled_vehicle( u, here ) != veh ) {
+    if( !target || !lifetime || controlled_vehicle( sim_world().u, here ) != veh ) {
         return;
     }
     const tripoint_bub_ms origin = veh->pos_bub( here );
-    if( target->z() != origin.z() || !here.inbounds( *target ) || !u.sees( here, *target ) ) {
+    if( target->z() != origin.z() || !here.inbounds( *target ) || !sim_world().u.sees( here, *target ) ) {
         add_msg( m_info, _( "Choose a visible point on the same level as your vehicle." ) );
         return;
     }
@@ -318,7 +319,7 @@ void game::vehicle_turning_assist()
                  _( "That point requires too sharp a turn.  Choose a point farther ahead and to one side." ) );
         return;
     }
-    ccb::domains::vehicles::kinematics::pldrive( *(veh),  here, u, 0, 0, 0, arc );
+    ccb::domains::vehicles::kinematics::pldrive( *(veh),  here, sim_world().u, 0, 0, 0, arc );
     if( lifetime && veh->turning_arc ) {
         vehicle_guidance = true;
         add_msg( m_info,
@@ -336,7 +337,7 @@ std::optional<tripoint_rel_ms> game::get_veh_dir_indicator_location( bool next )
 #ifdef MP_ENABLED
     if( cata_mp::is_client_mode() && cata_mp::client_ctrl_veh() ) {
         vehicle *veh = nullptr;
-        if( const optional_vpart_position vp = here.veh_at( u.pos_bub() ) ) {
+        if( const optional_vpart_position vp = here.veh_at( sim_world().u.pos_bub() ) ) {
             veh = &vp->vehicle();
         } else {
             const tripoint_abs_ms vabs = cata_mp::client_ctrl_veh_abs();
@@ -352,17 +353,17 @@ std::optional<tripoint_rel_ms> game::get_veh_dir_indicator_location( bool next )
         rl_vec2d face = next ? ccb::domains::vehicles::kinematics::dir_vec( *(veh) ) : ccb::domains::vehicles::kinematics::face_vec( *(veh) );
         float r = 10.0f;
         return tripoint_rel_ms( static_cast<int>( r * face.x ), static_cast<int>( r * face.y ),
-                                u.posz() );
+                                sim_world().u.posz() );
     }
 #endif
-    const optional_vpart_position vp = here.veh_at( u.pos_bub() );
+    const optional_vpart_position vp = here.veh_at( sim_world().u.pos_bub() );
     if( !vp ) {
         return std::nullopt;
     }
     vehicle *const veh = &vp->vehicle();
     rl_vec2d face = next ? ccb::domains::vehicles::kinematics::dir_vec( *(veh) ) : ccb::domains::vehicles::kinematics::face_vec( *(veh) );
     float r = 10.0f;
-    return tripoint_rel_ms( static_cast<int>( r * face.x ), static_cast<int>( r * face.y ), u.posz() );
+    return tripoint_rel_ms( static_cast<int>( r * face.x ), static_cast<int>( r * face.y ), sim_world().u.posz() );
 }
 
 void game::toggle_debug_hour_timer()
@@ -370,14 +371,14 @@ void game::toggle_debug_hour_timer()
     debug_hour_timer.toggle();
 }
 
-void game::debug_hour_timer::toggle()
+void game_debug_hour_timer::toggle()
 {
     enabled = !enabled;
     start_time = std::nullopt;
     add_msg( string_format( "debug timer %s", enabled ? "enabled" : "disabled" ) );
 }
 
-void game::debug_hour_timer::print_time()
+void game_debug_hour_timer::print_time()
 {
     if( enabled ) {
         if( calendar::once_every( time_duration::from_hours( 1 ) ) ) {

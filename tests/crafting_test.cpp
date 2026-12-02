@@ -35,6 +35,7 @@
 #include "faction.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -1708,8 +1709,8 @@ TEST_CASE( "crafting_does_not_consume_map_components_owned_by_another_faction",
     const tripoint_bub_ms available_pos = player_pos + tripoint_rel_ms::east;
     player.setpos( here, player_pos );
 
-    g->faction_manager_ptr->create_if_needed();
-    REQUIRE( g->faction_manager_ptr->get( faction_free_merchants, false ) != nullptr );
+    g->sim_world().faction_manager_ptr->create_if_needed();
+    REQUIRE( g->sim_world().faction_manager_ptr->get( faction_free_merchants, false ) != nullptr );
 
     item owned_component( itype_2x4, calendar::turn );
     owned_component.set_owner( faction_free_merchants );

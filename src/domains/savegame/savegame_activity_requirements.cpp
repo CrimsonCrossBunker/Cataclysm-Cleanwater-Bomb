@@ -23,6 +23,7 @@
 #include "point.h"
 #include "requirements.h"
 #include "type_id.h"
+#include "domains/game/sim_world.h"
 
 static const activity_id ACT_FILL_LIQUID( "ACT_FILL_LIQUID" );
 static const activity_id ACT_MIGRATION_CANCEL( "ACT_MIGRATION_CANCEL" );
@@ -53,7 +54,7 @@ static void deserialize( weak_ptr_fast<monster> &obj, const JsonObject &data )
 
     obj.reset();
     if( data.read( "monster_at", temp_pos ) ) {
-        const auto monp = g->critter_tracker->find( temp_pos );
+        const auto monp = g->sim_world().critter_tracker->find( temp_pos );
 
         if( monp == nullptr ) {
             debugmsg( "no monster found at %s", temp_pos.to_string_writable() );

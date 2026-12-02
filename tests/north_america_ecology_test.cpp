@@ -5,6 +5,7 @@
 
 #include "cata_scope_helpers.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "coordinates.h"
 #include "north_america.h"
 #include "north_america_ecology.h"
@@ -126,10 +127,10 @@ TEST_CASE( "north_america_plans_connected_street_classes", "[north_america]" )
 
 TEST_CASE( "winnipeg_city_blocks_fill_across_a_whole_overmap", "[north_america][worldgen]" )
 {
-    const restore_on_out_of_scope saved_mode( g->north_america_world );
+    const restore_on_out_of_scope saved_mode( g->sim_world().north_america_world );
     // NOLINTNEXTLINE(cata-determinism)
     const restore_on_out_of_scope saved_rng( rng_get_engine() );
-    g->north_america_world = true;
+    g->sim_world().north_america_world = true;
     rng_set_engine_seed( 1320 );
     const point_abs_om location = project_to<coords::om>( point_abs_omt( -76078, -46705 ) );
     const auto om = std::make_unique<overmap>( location );
@@ -180,9 +181,9 @@ TEST_CASE( "winnipeg_city_blocks_fill_across_a_whole_overmap", "[north_america][
 TEST_CASE( "atlas_special_placement_does_not_generate_neighbor_overmaps",
            "[north_america][worldgen]" )
 {
-    const restore_on_out_of_scope saved_mode( g->north_america_world );
+    const restore_on_out_of_scope saved_mode( g->sim_world().north_america_world );
     const restore_on_out_of_scope saved_rng( rng_get_engine() );
-    g->north_america_world = true;
+    g->sim_world().north_america_world = true;
     rng_set_engine_seed( 1326 );
 
     const point_abs_om origin( -951, 582 );

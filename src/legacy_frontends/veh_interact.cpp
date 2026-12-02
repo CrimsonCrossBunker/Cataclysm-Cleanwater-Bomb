@@ -44,6 +44,7 @@
 #include "fault.h"
 #include "flag.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "game_constants.h"
 #include "handle_liquid.h"
 #define IMGUI_DEFINE_MATH_OPERATORS
@@ -592,9 +593,9 @@ void veh_interact::do_main_loop( map &here )
                                  veh->handle_potential_theft( player_character, true );
     faction *owner_fac;
     if( veh->has_owner() ) {
-        owner_fac = g->faction_manager_ptr->get( veh->get_owner() );
+        owner_fac = g->sim_world().faction_manager_ptr->get( veh->get_owner() );
     } else {
-        owner_fac = g->faction_manager_ptr->get( faction_no_faction );
+        owner_fac = g->sim_world().faction_manager_ptr->get( faction_no_faction );
     }
 
     shared_ptr_fast<ui_adaptor> current_ui = create_or_get_ui_adaptor( here );

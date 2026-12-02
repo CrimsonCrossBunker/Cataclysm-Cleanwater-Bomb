@@ -1,3 +1,4 @@
+#include "lua_platform_runtime.h"
 #include "scripting/lua_platform/camps/camps_internal.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -259,7 +260,7 @@ static sol::table create_camp( sol::this_state lua,
         return make_game_error_result( state, *error );
     }
     if( g == nullptr ||
-        g->faction_manager_ptr->get( owner, false ) == nullptr ) {
+        cata::lua_platform::game_factions( *g ).get( owner, false ) == nullptr ) {
         return make_game_error_result( state, {
             "owner_not_found", "The requested camp owner faction is not live"
         } );
@@ -443,7 +444,7 @@ static sol::table set_owner( sol::this_state lua, const game_handle &camp_handle
         return make_game_error_result( state, *error );
     }
     if( g == nullptr ||
-        g->faction_manager_ptr->get( faction_id( owner.value() ), false ) == nullptr ) {
+        cata::lua_platform::game_factions( *g ).get( faction_id( owner.value() ), false ) == nullptr ) {
         return make_game_error_result( state, {
             "owner_not_found", "The requested owner faction does not exist"
         } );

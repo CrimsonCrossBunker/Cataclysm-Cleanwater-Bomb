@@ -89,6 +89,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/game/sim_world.h"
 
 
 static const itype_id itype_pickaxe( "pickaxe" );
@@ -388,7 +389,7 @@ units::mass ccb::domains::character::weight_carried_with_tweaks( const Character
     }
 
     // Exclude wielded item if using lifting tool
-    if( ( weaponweight + ret <= char_self.weight_capacity() ) || ( g->new_game ||
+    if( ( weaponweight + ret <= char_self.weight_capacity() ) || ( g->sim_world().new_game ||
             ccb::domains::character::best_nearby_lifting_assist( char_self ) < weaponweight ) ) {
         ret += weaponweight;
         char_self.inventory_state().using_lifting_assist = false;

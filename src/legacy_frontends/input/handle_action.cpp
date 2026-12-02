@@ -1,4 +1,5 @@
 #include "game.h" // IWYU pragma: associated
+#include "domains/game/sim_world.h"
 #include "domains/combat/combat_internal.h"
 
 #include <coordinates.h>
@@ -126,10 +127,10 @@ input_context game::get_player_input( std::string &action )
     CATA_PROFILE_SCOPE_NAMED( "input.acquire" );
     map &here = get_map();
 
-    const tripoint_bub_ms pos = u.pos_bub( here );
+    const tripoint_bub_ms pos = sim_world().u.pos_bub( here );
 
     input_context ctxt;
-    if( uquit == QUIT_WATCH ) {
+    if( sim_world().uquit == QUIT_WATCH ) {
         ctxt = input_context( "DEFAULTMODE", keyboard_mode::keycode );
         ctxt.set_iso( true );
         // The list of allowed actions in death-cam mode in game::handle_action
@@ -168,10 +169,10 @@ input_context game::get_player_input( std::string &action )
         }
 
         //x% of the Viewport, only shown on visible areas
-        const weather_animation_t weather_info = weather.weather_id->weather_animation;
+        const weather_animation_t weather_info = sim_world().weather.weather_id->weather_animation;
         const ccb::sim::prompts::ScreenDims2D td = ccb::sim::prompts::gameplay_terrain_window_dims();
         const point terrain_dims( td.width, td.height );
-        point offset( u.mind().view_offset.xy().raw() + point( -terrain_dims.x / 2 + pos.x(),
+        point offset( sim_world().u.mind().view_offset.xy().raw() + point( -terrain_dims.x / 2 + pos.x(),
                 -terrain_dims.y / 2 + pos.y() ) );
 
 #if defined(TILES)
@@ -192,7 +193,7 @@ input_context game::get_player_input( std::string &action )
         weather_printable wPrint;
         wPrint.colGlyph = weather_info.color;
         wPrint.cGlyph = weather_info.symbol;
-        wPrint.wtype = weather.weather_id;
+        wPrint.wtype = sim_world().weather.weather_id;
         wPrint.vdrops.clear();
 
         // MP: BOTH sides poll on input TIMEOUT — the client to process the
@@ -215,7 +216,7 @@ input_context game::get_player_input( std::string &action )
         make_shared_fast<game::draw_callback_t>( [&]() {
             draw_weather( wPrint );
 
-            if( uquit != QUIT_WATCH ) {
+            if( sim_world().uquit != QUIT_WATCH ) {
                 draw_sct();
             }
         } );
@@ -284,9 +285,9 @@ input_context game::get_player_input( std::string &action )
                 }
             }
             // don't bother calculating SCT if we won't show it
-            if( do_discrete_step && uquit != QUIT_WATCH && get_option<bool>( "ANIMATION_SCT" ) &&
+            if( do_discrete_step && sim_world().uquit != QUIT_WATCH && get_option<bool>( "ANIMATION_SCT" ) &&
                 !SCT.vSCT.empty() ) {
-                ccb::internal::combat_split::advance_sct_animations( here, creatures, u );
+                ccb::internal::combat_split::advance_sct_animations( here, creatures, sim_world().u );
             }
 
             if( pixel_minimap_option && ccb::sim::prompts::has_gameplay_pixel_minimap() ) {
@@ -302,7 +303,7 @@ input_context game::get_player_input( std::string &action )
             }
 
             std::optional<ccb::sim::prompts::ScopedGameplayDeathcamPopup> deathcam_msg_popup;
-            if( uquit == QUIT_WATCH ) {
+            if( sim_world().uquit == QUIT_WATCH ) {
                 deathcam_msg_popup.emplace(
                     string_format( _( "Press %s to accept your fate…" ), ctxt.get_desc( "QUIT" ) ) );
             }
@@ -350,7 +351,7 @@ input_context game::get_player_input( std::string &action )
             // monsters move visually without advancing local game time.
             if( cata_mp::is_client_mode() && action == "TIMEOUT" ) {
                 cata_mp::client_process_incoming();
-                if( uquit != QUIT_NO ) {
+                if( sim_world().uquit != QUIT_NO ) {
                     break;
                 }
                 invalidate_main_ui_adaptor();
@@ -366,7 +367,7 @@ input_context game::get_player_input( std::string &action )
             // exit the input poll on TIMEOUT regardless of TURN_DURATION so
             // the do_turn loop ticks the activity and dispatches a wait.
             if( cata_mp::is_client_mode() && action == "TIMEOUT" &&
-                u.mind().activity ) {
+                sim_world().u.mind().activity ) {
                 break;
             }
             // Host symmetric escape: when wait_for_client_action() called us
@@ -379,7 +380,7 @@ input_context game::get_player_input( std::string &action )
                 break;
             }
 #endif
-        } while( handle_mouseview( ctxt, action ) && uquit != QUIT_WATCH
+        } while( handle_mouseview( ctxt, action ) && sim_world().uquit != QUIT_WATCH
                  && ( action != "TIMEOUT" || !current_turn.has_timeout_elapsed() ) );
         ctxt.reset_timeout();
     } else {
@@ -403,11 +404,11 @@ input_context game::get_player_input( std::string &action )
                 }
                 if( cata_mp::is_client_mode() ) {
                     cata_mp::client_process_incoming();
-                    if( uquit != QUIT_NO ) {
+                    if( sim_world().uquit != QUIT_NO ) {
                         break;
                     }
                     invalidate_main_ui_adaptor();
-                    if( u.mind().activity ) {
+                    if( sim_world().u.mind().activity ) {
                         break;
                     }
                 }
@@ -428,7 +429,7 @@ bool game::handle_action()
     input_context ctxt;
     action_id act = ACTION_NULL;
     ccb::internal::combat_split::user_turn current_turn;
-    avatar &player_character = u;
+    avatar &player_character = sim_world().u;
     if( cata_mp::is_client_mode() &&
         player_character.is_auto_moving() &&
         ( cata_mp::is_client_waiting_for_ack() || player_character.get_moves() <= 0 ||
@@ -476,7 +477,7 @@ bool game::handle_action()
         ctxt = get_player_input( action );
     }
 
-    if( cata_mp::is_client_mode() && uquit != QUIT_NO ) {
+    if( cata_mp::is_client_mode() && sim_world().uquit != QUIT_NO ) {
         return false;
     }
 
@@ -503,8 +504,8 @@ bool game::handle_action()
     // of location clicked.
     std::optional<tripoint_bub_ms> mouse_target;
 
-    if( uquit == QUIT_WATCH && action == "QUIT" ) {
-        uquit = QUIT_DIED;
+    if( sim_world().uquit == QUIT_WATCH && action == "QUIT" ) {
+        sim_world().uquit = QUIT_DIED;
         return false;
     }
 
@@ -517,7 +518,7 @@ bool game::handle_action()
         }
 
         if( act == ACTION_MAIN_MENU ) {
-            if( uquit == QUIT_WATCH ) {
+            if( sim_world().uquit == QUIT_WATCH ) {
                 return false;
             }
             // No auto-move actions have or can be set at this point.
@@ -564,7 +565,7 @@ bool game::handle_action()
 #endif
 
         if( act == ACTION_ACTIONMENU ) {
-            if( uquit == QUIT_WATCH ) {
+            if( sim_world().uquit == QUIT_WATCH ) {
                 return false;
             }
             // No auto-move actions have or can be set at this point.
@@ -669,12 +670,12 @@ bool game::handle_action()
     CATA_PROFILE_PLOT( "game.action_id", static_cast<int64_t>( act ) );
 
     // This has no action unless we're in a special game mode.
-    gamemode->pre_action( act );
+    sim_world().gamemode->pre_action( act );
 
     int before_action_moves = player_character.get_moves();
 
     // These actions are allowed while deathcam is active. Registered in game::get_player_input
-    if( uquit == QUIT_WATCH || !player_character.is_dead_state() ) {
+    if( sim_world().uquit == QUIT_WATCH || !player_character.is_dead_state() ) {
         ccb::internal::combat_split::do_deathcam_action( act, player_character );
     }
 
@@ -691,7 +692,7 @@ bool game::handle_action()
         player_character.progression().magic->break_channeling( player_character );
     }
 
-    gamemode->post_action( act );
+    sim_world().gamemode->post_action( act );
 
     player_character.movecounter = ( !player_character.is_dead_state() ? ( before_action_moves -
         player_character.get_moves() ) : 0 );

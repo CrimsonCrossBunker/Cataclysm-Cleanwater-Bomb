@@ -1,6 +1,7 @@
 #define MP_ENABLED
 #include "domains/game/game_internal.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 
 #include <chrono>
 #include <ctime>
@@ -141,15 +142,15 @@
 
 void game::bind_local_player_control()
 {
-    if( u.is_dead_state() ) {
-        local_player_control_ptr->reset();
+    if( sim_world().u.is_dead_state() ) {
+        sim_world().local_player_control_ptr->reset();
         return;
     }
-    if( local_player_control_ptr->get() == &u &&
-        local_player_control_ptr->player() == u.get_player_id() ) {
+    if( sim_world().local_player_control_ptr->get() == &sim_world().u &&
+        sim_world().local_player_control_ptr->player() == sim_world().u.get_player_id() ) {
         return;
     }
-    *local_player_control_ptr = player_controls_ptr->claim( u.get_player_id(), u );
+    *sim_world().local_player_control_ptr = sim_world().player_controls_ptr->claim( sim_world().u.get_player_id(), sim_world().u );
 }
 
 ccb::sim::WorldRuntime &game::runtime()
@@ -186,7 +187,7 @@ bool game::setup()
         return false;
     }
     world_generator->active_world->identity();
-    new_game = true;
+    sim_world().new_game = true;
     // A full world setup replaces every finalized registry.  Retire the
     // previous world's Platform states while their world and native content
     // are still valid, before load_core_data() unloads those registries.
@@ -210,7 +211,7 @@ bool game::setup()
     // Panel manager needs JSON data to be loaded before init
     ccb::sim::session::panel_manager_init();
 
-    m = map();
+    sim_world().m = map();
 
     reset_game_state();
     // back to menu for save loading, new game etc
@@ -223,23 +224,23 @@ bool game::setup()
 // (quickload / snapshot restore) which deliberately skip JSON/mod reloading.
 void game::reset_game_state()
 {
-    multiplayer_session_ptr->prepare_for_world_load();
-    u.use_local_map_memory();
-    u.clear_map_memory();
-    player_controls_ptr->reset();
-    local_player_control_ptr->reset();
-    npc_lifetimes_ptr->reset();
-    new_game = true;
-    north_america_world = false;
-    dimension_checkpoint_pending = false;
+    sim_world().multiplayer_session_ptr->prepare_for_world_load();
+    sim_world().u.use_local_map_memory();
+    sim_world().u.clear_map_memory();
+    sim_world().player_controls_ptr->reset();
+    sim_world().local_player_control_ptr->reset();
+    sim_world().npc_lifetimes_ptr->reset();
+    sim_world().new_game = true;
+    sim_world().north_america_world = false;
+    sim_world().dimension_checkpoint_pending = false;
 
-    next_npc_id = character_id( 1 );
-    next_mission_id = 1;
-    next_item_uid = 1;
-    next_monster_uid = 1;
-    next_vehicle_uid = 1;
-    next_construction_uid = 1;
-    uquit = QUIT_NO;   // We haven't quit the game
+    sim_world().next_npc_id = character_id( 1 );
+    sim_world().next_mission_id = 1;
+    sim_world().next_item_uid = 1;
+    sim_world().next_monster_uid = 1;
+    sim_world().next_vehicle_uid = 1;
+    sim_world().next_construction_uid = 1;
+    sim_world().uquit = QUIT_NO;   // We haven't quit the game
     bVMonsterLookFire = true;
 
     calendar::set_eternal_night( ::get_option<std::string>( "ETERNAL_TIME_OF_DAY" ) == "night" );
@@ -247,36 +248,36 @@ void game::reset_game_state()
 
     calendar::set_location( ::get_option<float>( "LATITUDE" ), ::get_option<float>( "LONGITUDE" ) );
 
-    weather.weather_id = WEATHER_CLEAR;
-    weather.climate_origin.reset();
-    weather.climate_precipitation_mm_per_hour.reset();
+    sim_world().weather.weather_id = WEATHER_CLEAR;
+    sim_world().weather.climate_origin.reset();
+    sim_world().weather.climate_precipitation_mm_per_hour.reset();
     // Weather shift in 30
-    weather.nextweather = calendar::start_of_game + 30_minutes;
+    sim_world().weather.nextweather = calendar::start_of_game + 30_minutes;
 
-    turnssincelastmon = 0_turns; //Auto safe mode init
+    sim_world().turnssincelastmon = 0_turns; //Auto safe mode init
 
     sounds::reset_sounds();
     clear_zombies();
-    critter_tracker->clear_npcs();
-    faction_manager_ptr->clear();
-    power_networks_ptr->clear();
+    sim_world().critter_tracker->clear_npcs();
+    sim_world().faction_manager_ptr->clear();
+    sim_world().power_networks_ptr->clear();
     mission::clear_all();
     Messages::clear_messages();
-    timed_events = timed_event_manager();
+    sim_world().timed_events = timed_event_manager();
 
     SCT.vSCT.clear(); //Delete pending messages
 
     stats().clear();
     // reset kill counts
-    ccb::domains::character::get_kill_statistics( u ).clear();
-    achievements_tracker_ptr->clear();
+    ccb::domains::character::get_kill_statistics( sim_world().u ).clear();
+    sim_world().achievements_tracker_ptr->clear();
     // reset follower list
-    scent.reset();
-    ccb::domains::character::clear_turn_tasks( u );
-    u.character_mood_face( true );
+    sim_world().scent.reset();
+    ccb::domains::character::clear_turn_tasks( sim_world().u );
+    sim_world().u.character_mood_face( true );
     global_variables &globvars = get_globals();
     globvars.clear_global_values();
-    unique_npcs.clear();
+    sim_world().unique_npcs.clear();
     get_weather().weather_override = WEATHER_NULL;
 }
 
@@ -309,7 +310,7 @@ bool game::reload_active_save( const save_t &save_file )
     MAPBUFFER.clear();
     overmap_buffer.clear();
 
-    m = map();
+    sim_world().m = map();
 
     // Reset all per-game runtime state to a clean slate (sets new_game = true,
     // resets ID counters, trackers, EOC queues, global variables, etc.).
@@ -326,18 +327,18 @@ bool game::reload_active_save( const save_t &save_file )
     // The in-place teardown already cleared the map/overmap and reset runtime
     // state, so there is nothing playable left in memory. Bail to the main menu
     // rather than leaving the player stranded in an empty world.
-    uquit = QUIT_NOSAVED;
+    sim_world().uquit = QUIT_NOSAVED;
     return false;
 }
 
 bool game::has_gametype() const
 {
-    return gamemode && gamemode->id() != special_game_type::NONE;
+    return sim_world().gamemode && sim_world().gamemode->id() != special_game_type::NONE;
 }
 
 special_game_type game::gametype() const
 {
-    return gamemode ? gamemode->id() : special_game_type::NONE;
+    return sim_world().gamemode ? sim_world().gamemode->id() : special_game_type::NONE;
 }
 
 void game::legacy_migrate_npctalk_var_prefix( global_variables::impl_t &map_of_vars )
@@ -364,70 +365,70 @@ void game::legacy_migrate_npctalk_var_prefix( global_variables::impl_t &map_of_v
 bool game::is_game_over()
 {
     if( cata_mp::is_client_mode() ) {
-        if( uquit == QUIT_NO && !u.is_dead_state() ) {
+        if( sim_world().uquit == QUIT_NO && !sim_world().u.is_dead_state() ) {
             return false;
         }
-        uquit = QUIT_NOSAVED;
+        sim_world().uquit = QUIT_NOSAVED;
         return true;
     }
     map &here = get_map();
 
-    if( uquit == QUIT_DIED || uquit == QUIT_WATCH ) {
-        Creature *player_killer = u.get_killer();
+    if( sim_world().uquit == QUIT_DIED || sim_world().uquit == QUIT_WATCH ) {
+        Creature *player_killer = sim_world().u.get_killer();
         if( const Character *killer_ch = player_killer != nullptr ? player_killer->as_character() : nullptr ) {
             events().send<event_type::character_kills_character>(
-                killer_ch->getID(), u.getID(), u.get_name(), "" );
+                killer_ch->getID(), sim_world().u.getID(), sim_world().u.get_name(), "" );
         }
-        events().send<event_type::character_dies>( u.getID() );
+        events().send<event_type::character_dies>( sim_world().u.getID() );
         events().send<event_type::avatar_dies>();
     }
-    if( uquit == QUIT_WATCH ) {
+    if( sim_world().uquit == QUIT_WATCH ) {
         // deny player movement and dodging
-        u.set_moves( 0 );
+        sim_world().u.set_moves( 0 );
         // prevent pain from updating
-        u.set_pain( 0 );
+        sim_world().u.set_pain( 0 );
         // prevent dodging
-        ccb::domains::character::set_dodges_left( u,  0 );
+        ccb::domains::character::set_dodges_left( sim_world().u,  0 );
         return false;
     }
-    if( uquit == QUIT_DIED ) {
-        if( u.body_state().in_vehicle ) {
-            ccb::domains::maps::unboard_vehicle( here,  u.pos_bub() );
+    if( sim_world().uquit == QUIT_DIED ) {
+        if( sim_world().u.body_state().in_vehicle ) {
+            ccb::domains::maps::unboard_vehicle( here,  sim_world().u.pos_bub() );
         }
-        ccb::domains::character::place_corpse( u,  &here );
+        ccb::domains::character::place_corpse( sim_world().u,  &here );
         return true;
     }
-    if( uquit == QUIT_SUICIDE ) {
+    if( sim_world().uquit == QUIT_SUICIDE ) {
         bury_screen();
-        if( u.body_state().in_vehicle ) {
-            ccb::domains::maps::unboard_vehicle( here,  u.pos_bub() );
+        if( sim_world().u.body_state().in_vehicle ) {
+            ccb::domains::maps::unboard_vehicle( here,  sim_world().u.pos_bub() );
         }
         return true;
     }
-    if( uquit != QUIT_NO ) {
+    if( sim_world().uquit != QUIT_NO ) {
         return true;
     }
     // is_dead_state() already checks hp_torso && hp_head, no need to for loop it
-    if( u.is_dead_state() ) {
-        cata::lua_platform::dispatch_avatar_fatal( u, u.get_killer() );
-        if( !u.is_dead_state() ) {
+    if( sim_world().u.is_dead_state() ) {
+        cata::lua_platform::dispatch_avatar_fatal( sim_world().u, sim_world().u.get_killer() );
+        if( !sim_world().u.is_dead_state() ) {
             return false;
         }
         bury_screen();
-        cata::lua_platform::notify_avatar_death( u );
+        cata::lua_platform::notify_avatar_death( sim_world().u );
         Messages::deactivate();
         if( get_option<std::string>( "DEATHCAM" ) == "always" ) {
-            uquit = QUIT_WATCH;
+            sim_world().uquit = QUIT_WATCH;
         } else if( get_option<std::string>( "DEATHCAM" ) == "ask" ) {
-            uquit = ccb::sim::prompts::confirm_gameplay_yn( "game::deathcam",
+            sim_world().uquit = ccb::sim::prompts::confirm_gameplay_yn( "game::deathcam",
                 _( "Watch the last moments of your life…?" ) ) ?
                     QUIT_WATCH : QUIT_DIED;
         } else if( get_option<std::string>( "DEATHCAM" ) == "never" ) {
-            uquit = QUIT_DIED;
+            sim_world().uquit = QUIT_DIED;
         } else {
             // Something funky happened here, just die.
             dbg( D_ERROR ) << "no deathcam option given to options, defaulting to QUIT_DIED";
-            uquit = QUIT_DIED;
+            sim_world().uquit = QUIT_DIED;
         }
         return is_game_over();
     }
@@ -439,11 +440,11 @@ void game::bury_screen() const
     end_screen_data new_instance;
     const std::string last_words =
         ccb::sim::prompts::show_end_screen_ui( new_instance, true );
-    const bool is_suicide = uquit == QUIT_SUICIDE;
-    get_event_bus().send<event_type::game_avatar_death>( u.getID(), u.identity().name, is_suicide,
+    const bool is_suicide = sim_world().uquit == QUIT_SUICIDE;
+    get_event_bus().send<event_type::game_avatar_death>( sim_world().u.getID(), sim_world().u.identity().name, is_suicide,
             last_words );
 
-    sfx::do_player_death_hurt( u, true );
+    sfx::do_player_death_hurt( sim_world().u, true );
     sfx::fade_audio_group( sfx::group::weather, 2000 );
     sfx::fade_audio_group( sfx::group::time_of_day, 2000 );
     sfx::fade_audio_group( sfx::group::context_themes, 2000 );
@@ -452,9 +453,9 @@ void game::bury_screen() const
 
 void game::death_screen()
 {
-    gamemode->game_over();
+    sim_world().gamemode->game_over();
     Messages::display_messages();
-    u.get_avatar_diary()->death_entry();
+    sim_world().u.get_avatar_diary()->death_entry();
     ccb::sim::prompts::show_scores_ui();
     disp_NPC_epilogues();
     display_faction_epilogues();
@@ -473,33 +474,33 @@ std::string game::timestamp_now()
 }
 event_bus &game::events()
 {
-    return *event_bus_ptr;
+    return *sim_world().event_bus_ptr;
 }
 
 stats_tracker &game::stats()
 {
-    return *stats_tracker_ptr;
+    return *sim_world().stats_tracker_ptr;
 }
 
 achievements_tracker &game::achievements()
 {
-    return *achievements_tracker_ptr;
+    return *sim_world().achievements_tracker_ptr;
 }
 
 memorial_logger &game::memorial()
 {
-    return *memorial_logger_ptr;
+    return *sim_world().memorial_logger_ptr;
 }
 
 void game::update_unique_npc_location( const std::string &id, point_abs_om loc )
 {
-    unique_npcs[id] = loc;
+    sim_world().unique_npcs[id] = loc;
 }
 
 point_abs_om game::get_unique_npc_location( const std::string &id )
 {
     if( unique_npc_exists( id ) ) {
-        return unique_npcs[id];
+        return sim_world().unique_npcs[id];
     } else {
         debugmsg( "Tried to find npc %s which doesn't exist.", id );
         return point_abs_om();
@@ -508,26 +509,26 @@ point_abs_om game::get_unique_npc_location( const std::string &id )
 
 bool game::unique_npc_exists( const std::string &id )
 {
-    return unique_npcs.count( id ) > 0;
+    return sim_world().unique_npcs.count( id ) > 0;
 }
 
 void game::unique_npc_despawn( const std::string &id )
 {
-    unique_npcs.erase( id );
+    sim_world().unique_npcs.erase( id );
 }
 
 spell_events &game::spell_events_subscriber()
 {
-    return *spell_events_ptr;
+    return *sim_world().spell_events_ptr;
 }
 
 power_network_manager &game::power_networks()
 {
-    return *power_networks_ptr;
+    return *sim_world().power_networks_ptr;
 }
 int game::get_moves_since_last_save() const
 {
-    return moves_since_last_save;
+    return sim_world().moves_since_last_save;
 }
 
 int game::get_user_action_counter() const
@@ -536,8 +537,8 @@ int game::get_user_action_counter() const
 }
 void game::start_calendar()
 {
-    calendar::start_of_cataclysm = scen->start_of_cataclysm();
-    calendar::start_of_game = scen->start_of_game();
+    calendar::start_of_cataclysm = sim_world().scen->start_of_cataclysm();
+    calendar::start_of_game = sim_world().scen->start_of_game();
     calendar::turn = calendar::start_of_game;
     calendar::initial_season = static_cast<season_type>( ( to_days<int>( calendar::start_of_game -
         calendar::turn_zero ) / get_option<int>( "SEASON_LENGTH" ) ) % season_type::NUM_SEASONS );

@@ -122,6 +122,7 @@
     #include "mp_melee.h"
     #include "mp_unload.h"
     #include "mp_equipment.h"
+#include "domains/game/sim_world.h"
 #endif
 
 static const climbing_aid_id climbing_aid_default( "default" );
@@ -133,7 +134,7 @@ static const skill_id skill_firstaid( "firstaid" );
 bool game::npc_menu( npc &who )
 {
     if( !cata::lua_platform::begin_native_npc_interaction(
-            u, who ) ) {
+            sim_world().u, who ) ) {
         return false;
     }
 
@@ -155,7 +156,7 @@ bool game::npc_menu( npc &who )
         trade
     };
 
-    const bool obeys = debug_mode || ( who.is_friendly( u ) && !who.in_sleep_state() );
+    const bool obeys = debug_mode || ( who.is_friendly( sim_world().u ) && !who.in_sleep_state() );
     const std::string title = string_format( _( "What to do with %s?" ), who.disp_name() );
 
     struct npc_menu_entry {
@@ -173,7 +174,7 @@ bool game::npc_menu( npc &who )
 #ifdef MP_ENABLED
     }
 #endif
-    entries.push_back( { swap_pos, obeys && !who.is_mounted() && !u.is_mounted(), 's', "swap_pos", _( "Swap positions" ) } );
+    entries.push_back( { swap_pos, obeys && !who.is_mounted() && !sim_world().u.is_mounted(), 's', "swap_pos", _( "Swap positions" ) } );
     entries.push_back( { push, ( debug_mode || ( !who.is_enemy() && !who.in_sleep_state() ) ) && !who.is_mounted(), 'p', "push", _( "Push away" ) } );
 #ifdef MP_ENABLED
     if( ( cata_mp::is_client_mode() || cata_mp::is_hosting() ) &&
@@ -184,7 +185,7 @@ bool game::npc_menu( npc &who )
     if( ( cata_mp::is_client_mode() || cata_mp::is_hosting() ) &&
         cata_mp::is_partner_npc( who.getID() ) &&
         cata_mp::partner_activity_accepts_help( who.getID() ) &&
-        !u.mind().activity ) {
+        !sim_world().u.mind().activity ) {
         entries.push_back( { help_with_task, true, 'h', "help_with_task", _( "Help with task" ) } );
     }
     if( ( cata_mp::is_client_mode() || cata_mp::is_hosting() ) &&
@@ -227,12 +228,12 @@ bool game::npc_menu( npc &who )
                             cata_mp::is_partner_npc( who.getID() );
 #endif
     if( choice == talk ) {
-        u.talk_to( get_talker_for( who ) );
+        sim_world().u.talk_to( get_talker_for( who ) );
     } else if( choice == swap_pos ) {
         if( !prompt_dangerous_tile( who.pos_bub() ) ) {
             return true;
         }
-        if( u.get_grab_type() != object_type::NONE ) {
+        if( sim_world().u.get_grab_type() != object_type::NONE ) {
             add_msg( _( "You cannot swap places while grabbing something." ) );
         } else {
 #ifdef MP_ENABLED
@@ -240,14 +241,14 @@ bool game::npc_menu( npc &who )
                 add_msg( _( "You swap places with %s." ), who.get_name() );
                 cata_mp::client_send( cata_mp::client_partner_action( "swap_with_partner", who.getID() ) );
                 cata_mp::client_mark_action_sent();
-                u.mod_moves( -200 );
+                sim_world().u.mod_moves( -200 );
             } else {
 #endif
                 // TODO: Make NPCs protest when displaced onto dangerous crap
                 add_msg( _( "You swap places with %s." ), who.get_name() );
-                swap_critters( u, who );
+                swap_critters( sim_world().u, who );
                 // TODO: Make that depend on stuff
-                u.mod_moves( -200 );
+                sim_world().u.mod_moves( -200 );
 #ifdef MP_ENABLED
                 if( cata_mp::is_hosting() && cata_mp::is_partner_npc( who.getID() ) ) {
                     cata_mp::mark_partner_swap_pending( who.getID() );
@@ -266,7 +267,7 @@ bool game::npc_menu( npc &who )
             attitude.anger += 3;
             attitude.trust -= 3;
             attitude.value -= 1;
-            who.form_opinion( u );
+            who.form_opinion( sim_world().u );
 
         }
 #ifdef MP_ENABLED
@@ -274,13 +275,13 @@ bool game::npc_menu( npc &who )
             add_msg( _( "You push %s." ), who.get_name() );
             cata_mp::client_send( cata_mp::client_partner_action( "push_partner", who.getID() ) );
             cata_mp::client_mark_action_sent();
-            u.mod_moves( -20 );
+            sim_world().u.mod_moves( -20 );
         } else {
 #endif
             // TODO: Make NPCs protest when displaced onto dangerous crap
             tripoint_bub_ms oldpos = who.pos_bub();
-            who.move_away_from( u.pos_bub(), true );
-            u.mod_moves( -20 );
+            who.move_away_from( sim_world().u.pos_bub(), true );
+            sim_world().u.mod_moves( -20 );
             if( oldpos != who.pos_bub() ) {
                 add_msg( _( "%s moves out of the way." ), who.get_name() );
 #ifdef MP_ENABLED
@@ -300,12 +301,12 @@ bool game::npc_menu( npc &who )
             add_msg( _( "You tap %s on the shoulder." ), who.get_name() );
             cata_mp::client_send( cata_mp::client_partner_action( "tap_partner", who.getID() ) );
             cata_mp::client_mark_action_sent();
-            u.mod_moves( -10 );
+            sim_world().u.mod_moves( -10 );
         } else if( cata_mp::is_hosting() && cata_mp::is_partner_npc( who.getID() ) ) {
             const std::string name = who.get_name();
-            if( cata_mp::tap_waiting_partner( u, who ) ) {
+            if( cata_mp::tap_waiting_partner( sim_world().u, who ) ) {
                 add_msg( _( "You tap %s on the shoulder." ), name );
-                u.mod_moves( -10 );
+                sim_world().u.mod_moves( -10 );
             }
         }
 #endif
@@ -326,16 +327,16 @@ bool game::npc_menu( npc &who )
     } else if( choice == examine_wounds ) {
         ///\EFFECT_PER slightly increases precision when examining NPCs' wounds
         ///\EFFECT_FIRSTAID increases precision when examining NPCs' wounds
-        float prof_bonus = u.get_skill_level( skill_firstaid );
-        prof_bonus = u.has_proficiency( proficiency_prof_wound_care ) ? prof_bonus + 1 : prof_bonus;
-        prof_bonus = u.has_proficiency( proficiency_prof_wound_care_expert ) ? prof_bonus + 2 : prof_bonus;
-        const bool precise = prof_bonus * 4 + u.get_per() >= 20;
+        float prof_bonus = sim_world().u.get_skill_level( skill_firstaid );
+        prof_bonus = sim_world().u.has_proficiency( proficiency_prof_wound_care ) ? prof_bonus + 1 : prof_bonus;
+        prof_bonus = sim_world().u.has_proficiency( proficiency_prof_wound_care_expert ) ? prof_bonus + 2 : prof_bonus;
+        const bool precise = prof_bonus * 4 + sim_world().u.get_per() >= 20;
         ccb::domains::character::body_window( who,  _( "Limbs of: " ) + who.disp_name(), true, precise, 0, 0, 0, 0.0f, 0.0f, 0.0f,
                          0.0f, 0.0f );
     } else if( choice == examine_status ) {
         const npc *who_npc = who.as_npc();
         if( debug_mode || ( who_npc != nullptr && ( who_npc->op_of_u.trust >= 5 ||
-                                              who.is_friendly( u ) ) ) ||
+                                              who.is_friendly( sim_world().u ) ) ) ||
             who.in_sleep_state() ) {
             ccb::sim::prompts::show_bodygraph( who, "" );
         } else {
@@ -361,7 +362,7 @@ bool game::npc_menu( npc &who )
                    actor->healing_torso_power() >= 0;
         };
         item_location loc;
-        ccb::sim::prompts::inv_titled_filter_item_into( will_accept, u, _( "Use which item?" ), -1, {}, loc );
+        ccb::sim::prompts::inv_titled_filter_item_into( will_accept, sim_world().u, _( "Use which item?" ), -1, {}, loc );
 
         if( !loc ) {
             add_msg( _( "Never mind" ) );
@@ -371,13 +372,13 @@ bool game::npc_menu( npc &who )
         if( used.has_flag( json_flag_SPLINT ) ) {
             std::string reason = _( "Nope." );
             if( who.wear_if_wanted( used, reason ) ) {
-                u.i_rem( &used );
+                sim_world().u.i_rem( &used );
             }
         } else {
-            bool did_use = u.invoke_item( &used, heal_string, who.pos_bub() );
+            bool did_use = sim_world().u.invoke_item( &used, heal_string, who.pos_bub() );
             if( did_use ) {
                 // Note: exiting a body part selection menu counts as use here
-                u.mod_moves( -300 );
+                sim_world().u.mod_moves( -300 );
             }
         }
     } else if( choice == sort_armor ) {
@@ -385,7 +386,7 @@ bool game::npc_menu( npc &who )
             who.say( SNIPPET.random_from_category( "<no>" ).value_or( translation() ).translated() );
         } else {
             ccb::sim::prompts::sort_armor_ui( who );
-            u.mod_moves( -100 );
+            sim_world().u.mod_moves( -100 );
         }
     } else if( choice == attack ) {
         if( who.is_enemy() || ccb::sim::prompts::confirm_gameplay_yn( "game::npc_attack",
@@ -393,18 +394,18 @@ bool game::npc_menu( npc &who )
             if( cata_mp::is_client_mode() ) {
                 cata_mp::client_request_melee( who.pos_bub(), cata_mp::melee_action::strike );
             } else {
-                u.melee_attack( who, true );
-                who.on_attacked( u );
+                sim_world().u.melee_attack( who, true );
+                who.on_attacked( sim_world().u );
             }
         }
     } else if( choice == disarm ) {
         if( who.is_enemy() || ccb::sim::prompts::confirm_gameplay_yn( "game::npc_disarm",
                 _( "You may be attacked!  Proceed?" ) ) ) {
-            ccb::domains::character::disarm_npc( u, who );
+            ccb::domains::character::disarm_npc( sim_world().u, who );
         }
     } else if( choice == steal && ccb::sim::prompts::confirm_gameplay_yn( "game::npc_steal",
             _( "You may be attacked!  Proceed?" ) ) ) {
-        ccb::domains::character::steal_from_npc( u, who );
+        ccb::domains::character::steal_from_npc( sim_world().u, who );
     } else if( choice == trade ) {
         if( who.is_hallucination() ) {
             who.say( SNIPPET.random_from_category( "<hallu_dont_trade>" ).value_or(

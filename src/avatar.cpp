@@ -42,6 +42,7 @@
 #include "faction.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "input_replay.h"
@@ -524,7 +525,7 @@ mfaction_id avatar::get_monster_faction() const
 
 faction *avatar::get_faction() const
 {
-    return g->faction_manager_ptr->get( faction_your_followers );
+    return g->sim_world().faction_manager_ptr->get( faction_your_followers );
 }
 
 bool avatar::is_ally( const Character &p ) const

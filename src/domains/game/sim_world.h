@@ -1,0 +1,144 @@
+#pragma once
+#ifndef CATA_SRC_DOMAINS_GAME_SIM_WORLD_H
+#define CATA_SRC_DOMAINS_GAME_SIM_WORLD_H
+
+#include <array>
+#include <chrono>
+#include <cstdint>
+#include <ctime>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "calendar.h"
+#include "character_id.h"
+#include "coordinates.h"
+#include "domains/character/character_types.h"
+#include "domains/game/game_types.h"
+#include "global_vars.h"
+#include "map_scale_constants.h"
+#include "memory_fast.h"
+#include "pimpl.h"
+#include "type_id.h"
+#include "weather.h"
+
+class Character;
+class achievements_tracker;
+class avatar;
+class creature_tracker;
+class current_map;
+class event_bus;
+class faction_manager;
+class game;
+class item_wakeup_manager;
+class kill_tracker;
+class map;
+class memorial_logger;
+class npc_lifetime_registry;
+class player_control;
+class player_control_registry;
+class power_network_manager;
+class scenario;
+class scent_map;
+class spell_events;
+class stats_tracker;
+class timed_event_manager;
+struct special_game;
+
+namespace cata_mp
+{
+struct world_session;
+} // namespace cata_mp
+
+namespace ccb::sim
+{
+
+class SimulationRegion;
+struct ContentDatabase;
+struct SimConfig;
+
+/**
+ * Simulation-owned world state container held by WorldRuntime.
+ * Keeps all authoritative world, entity, tracker, weather, faction, ID-allocator,
+ * and session simulation state separated from the legacy game/viewport shell.
+ */
+struct SimWorld {
+    explicit SimWorld( const game &gm );
+    ~SimWorld();
+    SimWorld( const SimWorld & ) = delete;
+    SimWorld &operator=( const SimWorld & ) = delete;
+
+    pimpl<map> map_ptr; // NOLINT(cata-serialize)
+    pimpl<::current_map> current_map_ptr; // NOLINT(cata-serialize)
+    pimpl<avatar> u_ptr; // NOLINT(cata-serialize)
+    pimpl<scent_map> scent_ptr; // NOLINT(cata-serialize)
+    pimpl<timed_event_manager> timed_event_manager_ptr; // NOLINT(cata-serialize)
+    pimpl<item_wakeup_manager> item_wakeup_manager_ptr;
+    pimpl<event_bus> event_bus_ptr; // NOLINT(cata-serialize)
+    pimpl<stats_tracker> stats_tracker_ptr;
+    pimpl<achievements_tracker> achievements_tracker_ptr;
+    pimpl<kill_tracker> kill_tracker_ptr;
+    pimpl<memorial_logger> memorial_logger_ptr; // NOLINT(cata-serialize)
+    pimpl<spell_events> spell_events_ptr; // NOLINT(cata-serialize)
+    pimpl<power_network_manager> power_networks_ptr;
+    pimpl<cata_mp::world_session> multiplayer_session_ptr; // NOLINT(cata-serialize)
+    pimpl<npc_lifetime_registry> npc_lifetimes_ptr; // NOLINT(cata-serialize)
+    pimpl<player_control_registry> player_controls_ptr; // NOLINT(cata-serialize)
+    pimpl<player_control> local_player_control_ptr; // NOLINT(cata-serialize)
+    std::unique_ptr<ccb::sim::ContentDatabase> content_db_ptr; // NOLINT(cata-serialize)
+    std::unique_ptr<ccb::sim::SimConfig> sim_config_ptr; // NOLINT(cata-serialize)
+    std::unique_ptr<ccb::sim::SimulationRegion> primary_region_ptr; // NOLINT(cata-serialize)
+
+    map &m; // NOLINT(cata-serialize)
+    ::current_map &current_map; // NOLINT(cata-serialize)
+    avatar &u;
+    scent_map &scent;
+    const scenario *scen = nullptr; // NOLINT(cata-serialize)
+    timed_event_manager &timed_events; // NOLINT(cata-serialize)
+
+    global_variables global_variables_instance;
+    std::unordered_map<std::string, point_abs_om> unique_npcs;
+    std::vector<lua_turn_task> lua_avatar_turn_tasks;
+
+    pimpl<creature_tracker> critter_tracker;
+    pimpl<faction_manager> faction_manager_ptr; // NOLINT(cata-serialize)
+
+    bool north_america_world = false;
+    quit_status uquit = QUIT_NO; // NOLINT(cata-serialize)
+    bool new_game = false; // NOLINT(cata-serialize)
+    bool auto_travel_mode = false;
+    safe_mode_type safe_mode = SAFE_MODE_ON;
+    time_duration turnssincelastmon = 0_turns;
+    weather_manager weather; // NOLINT(cata-serialize)
+    int mostseen = 0;
+
+    shared_ptr_fast<Character> u_shared_ptr; // NOLINT(cata-serialize)
+
+    bool safe_mode_warning_logged = false; // NOLINT(cata-serialize)
+    character_id next_npc_id; // NOLINT(cata-serialize)
+    int next_mission_id = 0; // NOLINT(cata-serialize)
+    int64_t next_item_uid = 1; // NOLINT(cata-serialize)
+    int64_t next_monster_uid = 1; // NOLINT(cata-serialize)
+    int64_t next_vehicle_uid = 1; // NOLINT(cata-serialize)
+    int64_t next_construction_uid = 1; // NOLINT(cata-serialize)
+
+    std::chrono::seconds time_played_at_last_load; // NOLINT(cata-serialize)
+    std::chrono::time_point<std::chrono::steady_clock> time_of_last_load; // NOLINT(cata-serialize)
+    int moves_since_last_save = 0; // NOLINT(cata-serialize)
+    std::time_t last_save_timestamp = 0; // NOLINT(cata-serialize)
+
+    mutable std::array<float, OVERMAP_LAYERS> latest_lightlevels; // NOLINT(cata-serialize)
+    bool npcs_dirty = false; // NOLINT(cata-serialize)
+    bool critter_died = false; // NOLINT(cata-serialize)
+    std::unique_ptr<special_game> gamemode; // NOLINT(cata-serialize)
+    unsigned int seed = 0; // NOLINT(cata-serialize)
+
+    bool swapping_dimensions = false; // NOLINT(cata-serialize)
+    bool dimension_checkpoint_pending = false; // NOLINT(cata-serialize)
+    dimension_id dimension_prefix;
+};
+
+} // namespace ccb::sim
+
+#endif // CATA_SRC_DOMAINS_GAME_SIM_WORLD_H

@@ -2,6 +2,7 @@
 #include <stdexcept>
 
 #include "current_map.h"
+#include "domains/game/sim_world.h"
 #include "game.h"
 
 current_map::current_map( map &initial ) : current( &initial ), base( &initial )
@@ -29,7 +30,7 @@ current_map &swap_map::active_context()
     if( !g ) {
         throw std::logic_error( "No active game map context" );
     }
-    return g->current_map;
+    return g->sim_world().current_map;
 }
 
 swap_map::swap_map( map &new_map ) : swap_map( active_context(), new_map )

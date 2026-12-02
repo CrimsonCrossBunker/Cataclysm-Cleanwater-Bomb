@@ -3,6 +3,7 @@
 #include "lua_platform_test_support.h"
 #include "cata_scope_helpers.h"
 #include "faction.h"
+#include "domains/game/sim_world.h"
 
 TEST_CASE( "lua_platform_faction_for_character_requires_exact_live_handle",
            "[lua][platform][factions]" )
@@ -122,7 +123,7 @@ TEST_CASE( "lua_platform_sets_absolute_faction_reputation",
         return std::size_t( 25 );
     }, []() {}, []() {} );
 
-    faction *const exodii = g->faction_manager_ptr->get( faction_id( "exodii" ) );
+    faction *const exodii = g->sim_world().faction_manager_ptr->get( faction_id( "exodii" ) );
     REQUIRE( exodii != nullptr );
     const restore_on_out_of_scope restore_likes( exodii->likes_u );
     const restore_on_out_of_scope restore_respects( exodii->respects_u );

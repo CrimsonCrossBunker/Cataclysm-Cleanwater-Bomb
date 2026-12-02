@@ -1,6 +1,7 @@
 #define MP_ENABLED
 
 #include "game.h"
+#include "domains/game/sim_world.h"
 
 #include "combat_internal.h"
 #include "sim/prompts/session_prompt_port.h"
@@ -216,12 +217,12 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
         return true;
     }
 
-    if( u.has_effect( effect_incorporeal ) && actions_disabled_in_incorporeal().count( act ) > 0 ) {
+    if( sim_world().u.has_effect( effect_incorporeal ) && actions_disabled_in_incorporeal().count( act ) > 0 ) {
         add_msg( m_info, _( "You lack the substance to affect anything." ) );
         return true;
     }
 
-    if( u.has_flag( json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS ) &&
+    if( sim_world().u.has_flag( json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS ) &&
         disabled_while_handless_shapeshifted.count( act ) > 0 ) {
         add_msg( m_info, _( "You can't do that while shapeshifted." ) );
         return true;
@@ -326,7 +327,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
                 action_pldrive( get_delta_from_movement_action( act, iso_rotate::no ) );
             } else {
                 if( run_avatar_walk_action( act, player_character, here, desired_move_mode_cost,
-                                            weapon, auto_travel_mode, destination_preview ) ) {
+                                            weapon, sim_world().auto_travel_mode, destination_preview ) ) {
                     return true;
                 }
             }
@@ -532,24 +533,24 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
             break;
 
         case ACTION_TOGGLE_AUTO_TRAVEL_MODE:
-            auto_travel_mode = !auto_travel_mode;
-            add_msg( m_info, auto_travel_mode ? _( "Auto travel mode ON!" ) : _( "Auto travel mode OFF!" ) );
+            sim_world().auto_travel_mode = !sim_world().auto_travel_mode;
+            add_msg( m_info, sim_world().auto_travel_mode ? _( "Auto travel mode ON!" ) : _( "Auto travel mode OFF!" ) );
             break;
 
         case ACTION_TOGGLE_SAFEMODE:
-            if( safe_mode == SAFE_MODE_OFF ) {
+            if( sim_world().safe_mode == SAFE_MODE_OFF ) {
                 set_safe_mode( SAFE_MODE_ON );
-                mostseen = 0;
+                sim_world().mostseen = 0;
                 add_msg( m_info, _( "Safe mode ON!" ) );
             } else {
-                turnssincelastmon = 0_turns;
+                sim_world().turnssincelastmon = 0_turns;
                 set_safe_mode( SAFE_MODE_OFF );
                 add_msg( m_info, get_option<bool>( "AUTOSAFEMODE" )
                          ? _( "Safe mode OFF!  (Auto safe mode still enabled!)" ) : _( "Safe mode OFF!" ) );
             }
             if( player_character.has_effect( effect_laserlocked ) ) {
                 player_character.remove_effect( effect_laserlocked );
-                safe_mode_warning_logged = false;
+                sim_world().safe_mode_warning_logged = false;
             }
             break;
 
@@ -560,7 +561,7 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
         }
 
         case ACTION_IGNORE_ENEMY:
-            if( safe_mode == SAFE_MODE_STOP ) {
+            if( sim_world().safe_mode == SAFE_MODE_STOP ) {
                 add_msg( m_info, _( "Ignoring enemy!" ) );
                 for( auto &elem : player_character.get_mon_visible().new_seen_mon ) {
                     monster &critter = *elem;
@@ -574,17 +575,17 @@ bool game::do_regular_action( action_id &act, avatar &player_character,
                     add_msg( m_info, _( "Ignoring laser targeting!" ) );
                 }
                 player_character.remove_effect( effect_laserlocked );
-                safe_mode_warning_logged = false;
+                sim_world().safe_mode_warning_logged = false;
             }
             break;
 
         case ACTION_WHITELIST_ENEMY:
-            if( safe_mode == SAFE_MODE_STOP && !get_safemode().empty() ) {
+            if( sim_world().safe_mode == SAFE_MODE_STOP && !get_safemode().empty() ) {
                 get_safemode().add_rule( get_safemode().lastmon_whitelist, Creature::Attitude::ANY, 0,
                                          rule_state::WHITELISTED );
                 add_msg( m_info, _( "Creature whitelisted: %s" ), get_safemode().lastmon_whitelist );
                 set_safe_mode( SAFE_MODE_ON );
-                mostseen = 0;
+                sim_world().mostseen = 0;
             } else {
                 ccb::sim::prompts::show_safemode_ui( get_safemode() );
             }

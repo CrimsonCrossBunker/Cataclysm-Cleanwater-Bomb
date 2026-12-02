@@ -15,6 +15,7 @@
 #include "cuboid_rectangle.h"
 #include "enums.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "map_iterator.h"
@@ -99,8 +100,8 @@ TEST_CASE( "automove_continues_and_arrives_across_map_shifts", "[automove][overm
     clear_map_without_vision();
     avatar &traveler = get_avatar();
     map &here = get_map();
-    const restore_on_out_of_scope restore_safe_mode( g->safe_mode );
-    g->safe_mode = SAFE_MODE_OFF;
+    const restore_on_out_of_scope restore_safe_mode( g->sim_world().safe_mode );
+    g->sim_world().safe_mode = SAFE_MODE_OFF;
     const tripoint_rel_ms direction = GENERATE( tripoint_rel_ms::north,
         tripoint_rel_ms::east, tripoint_rel_ms::south, tripoint_rel_ms::west,
         tripoint_rel_ms::north_east, tripoint_rel_ms::south_east,
@@ -152,8 +153,8 @@ TEST_CASE( "automove_map_context_checks_preserve_cancellation_and_replacement",
     clear_map_without_vision();
     avatar &traveler = get_avatar();
     map &here = get_map();
-    const restore_on_out_of_scope restore_safe_mode( g->safe_mode );
-    g->safe_mode = SAFE_MODE_OFF;
+    const restore_on_out_of_scope restore_safe_mode( g->sim_world().safe_mode );
+    g->sim_world().safe_mode = SAFE_MODE_OFF;
     traveler.setpos( here, tripoint_bub_ms( 71, 66, 0 ) );
     const tripoint_abs_ms origin = traveler.pos_abs();
     const tripoint_abs_ms target = origin + tripoint_rel_ms::east;

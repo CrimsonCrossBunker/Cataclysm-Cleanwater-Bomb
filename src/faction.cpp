@@ -20,6 +20,7 @@
 #include "debug.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "lua_platform_content.h"
 #include "pimpl.h"
 #include "string_formatter.h"
@@ -229,7 +230,7 @@ void faction::remove_member( const character_id &guy_id )
                 return;
             }
         }
-        g->faction_manager_ptr->remove_faction( id );
+        g->sim_world().faction_manager_ptr->remove_faction( id );
     }
 }
 
@@ -497,7 +498,7 @@ std::string fac_combat_ability_text( int val )
 
 void npc_factions::finalize()
 {
-    g->faction_manager_ptr->create_if_needed();
+    g->sim_world().faction_manager_ptr->create_if_needed();
 }
 
 void faction_manager::clear()
@@ -595,5 +596,5 @@ faction *faction_manager::get( const faction_id &id, const bool complain )
 template<>
 bool string_id<faction>::is_valid() const
 {
-    return g->faction_manager_ptr->get( *this, false ) != nullptr;
+    return g->sim_world().faction_manager_ptr->get( *this, false ) != nullptr;
 }

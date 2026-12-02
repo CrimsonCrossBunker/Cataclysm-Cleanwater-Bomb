@@ -25,6 +25,7 @@
 
 #include "faction.h"
 #include "game.h"
+#include "lua_platform_runtime.h"
 #include "lua_platform_bindings_values.h"
 #include "lua_platform_handle.h"
 
@@ -97,7 +98,7 @@ std::vector<const faction *> matching_factions(
     const std::string query =
         lowercase_ascii( requested_query );
     for( const auto &pair :
-         g->faction_manager_ptr->all() ) {
+         cata::lua_platform::game_factions( *g ).all() ) {
         const faction &entry = pair.second;
         if( query.empty() ||
             lowercase_ascii(
@@ -234,7 +235,7 @@ faction *resolve_faction( const script_game_id &id )
     if( g == nullptr ) {
         return nullptr;
     }
-    return g->faction_manager_ptr->get(
+    return cata::lua_platform::game_factions( *g ).get(
                faction_id( id.value() ), false );
 }
 

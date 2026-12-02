@@ -34,6 +34,7 @@
 #include "faction.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "global_vars.h"
 #include "input_enums.h"
 #include "inventory.h"
@@ -225,7 +226,7 @@ static npc &prep_test( dialogue &d, bool shopkeep = false )
     const tripoint_bub_ms test_origin( 15, 15, 0 );
     player_character.setpos( here, test_origin );
 
-    g->faction_manager_ptr->create_if_needed();
+    g->sim_world().faction_manager_ptr->create_if_needed();
 
     npc &beta = create_test_talker( shopkeep );
     beta.set_value( "test_var", "It's npc" );

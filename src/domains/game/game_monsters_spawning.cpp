@@ -74,6 +74,7 @@
     #include "mp_melee.h"
     #include "mp_unload.h"
     #include "mp_equipment.h"
+#include "domains/game/sim_world.h"
 #endif
 
 static const efftype_id effect_ridden( "ridden" );
@@ -196,7 +197,7 @@ monster *game::place_critter_around( const shared_ptr_fast<monster> &mon,
         return nullptr;
     }
     mon->spawn( *where );
-    if( critter_tracker->add( mon ) ) {
+    if( sim_world().critter_tracker->add( mon ) ) {
         mon->gravity_check();
         return mon.get();
     }
@@ -228,7 +229,7 @@ monster *game::place_critter_within( const shared_ptr_fast<monster> &mon,
         return nullptr;
     }
     mon->spawn( *where );
-    if( critter_tracker->add( mon ) ) {
+    if( sim_world().critter_tracker->add( mon ) ) {
         mon->gravity_check();
         return mon.get();
     }
@@ -250,7 +251,7 @@ monster *game::place_critter_at_or_within( const shared_ptr_fast<monster> &mon, 
         return nullptr;
     }
     mon->spawn( here->get_abs( where.value() ) );
-    if( critter_tracker->add( mon ) ) {
+    if( sim_world().critter_tracker->add( mon ) ) {
         mon->gravity_check();
         cata::lua_platform::dispatch_native_monster_spawn(
             *mon, "mapgen" );
@@ -262,23 +263,23 @@ monster *game::place_critter_at_or_within( const shared_ptr_fast<monster> &mon, 
 size_t game::num_creatures() const
 {
     // Plus one for the player.
-    return critter_tracker->size() + critter_tracker->active_npc.size() + 1;
+    return sim_world().critter_tracker->size() + sim_world().critter_tracker->active_npc.size() + 1;
 }
 
 bool game::update_zombie_pos( const monster &critter, const tripoint_abs_ms &old_pos,
                               const tripoint_abs_ms &new_pos )
 {
-    return critter_tracker->update_pos( critter, old_pos, new_pos );
+    return sim_world().critter_tracker->update_pos( critter, old_pos, new_pos );
 }
 
 void game::remove_zombie( const monster &critter )
 {
-    critter_tracker->remove( critter );
+    sim_world().critter_tracker->remove( critter );
 }
 
 void game::clear_zombies()
 {
-    critter_tracker->clear();
+    sim_world().critter_tracker->clear();
 }
 
 bool game::find_nearby_spawn_point( const tripoint_bub_ms &target, const mtype_id &mt,
@@ -395,7 +396,7 @@ bool game::spawn_hallucination( const tripoint_bub_ms &p, const mtype_id &mt,
     }
     //Don't attempt to place phantasms inside of other creatures
     if( !get_creature_tracker().creature_at( phantasm->pos_bub(), true ) ) {
-        if( critter_tracker->add( phantasm ) ) {
+        if( sim_world().critter_tracker->add( phantasm ) ) {
             cata::lua_platform::dispatch_native_monster_spawn(
                 *phantasm, "hallucination" );
             return true;
@@ -449,9 +450,9 @@ void game::shift_monsters( const tripoint_rel_sm &shift )
             critter.shift( shift.xy() );
         }
 
-        if( m.inbounds( critter.pos_abs() ) ||
+        if( sim_world().m.inbounds( critter.pos_abs() ) ||
             ( multiplayer_session().has_regions() &&
-              multiplayer_session().loaded_map_at( m, critter.pos_abs_sm() ) ) ) {
+              multiplayer_session().loaded_map_at( sim_world().m, critter.pos_abs_sm() ) ) ) {
             // We're inbounds, so don't despawn after all.
             continue;
         }

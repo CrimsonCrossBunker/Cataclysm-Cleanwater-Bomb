@@ -21,6 +21,7 @@
 #include "debug.h"
 #include "enums.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "game_constants.h"
 #include "itype.h"
 #include "item.h"
@@ -423,7 +424,7 @@ bool veh_menu::query()
         return false;
     }
     chosen._on_submit();
-    if( !g->swapping_dimensions ) {
+    if( !g->sim_world().swapping_dimensions ) {
         map &here = get_map();
         veh.refresh();
         here.invalidate_visibility_cache();

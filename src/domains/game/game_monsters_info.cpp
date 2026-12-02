@@ -111,6 +111,7 @@
     #include "mp_melee.h"
     #include "mp_unload.h"
     #include "mp_equipment.h"
+#include "domains/game/sim_world.h"
 #endif
 
 static const damage_type_id damage_bash( "bash" );
@@ -127,8 +128,8 @@ void game::catch_a_monster( monster *fish, const tripoint_bub_ms &pos, Character
     //spawn the corpse, rotten by a part of the duration
     here.add_item_or_charges( pos, item::make_corpse( fish->type->id, calendar::turn + rng( 0_turns,
             catch_duration ) ) );
-    if( u.sees( here, pos ) ) {
-        u.add_msg_if_player( m_good, _( "You caught a %s." ), fish->type->nname() );
+    if( sim_world().u.sees( here, pos ) ) {
+        sim_world().u.add_msg_if_player( m_good, _( "You caught a %s." ), fish->type->nname() );
     }
     //quietly kill the caught
     fish->no_corpse_quiet = true;
@@ -148,8 +149,8 @@ Creature *game::is_hostile_very_close( bool dangerous )
 
 Creature *game::is_hostile_within( int distance, bool dangerous )
 {
-    for( Creature *&critter : ccb::domains::character::get_visible_creatures( u,  distance ) ) {
-        if( u.attitude_to( *critter ) == Creature::Attitude::HOSTILE ) {
+    for( Creature *&critter : ccb::domains::character::get_visible_creatures( sim_world().u,  distance ) ) {
+        if( sim_world().u.attitude_to( *critter ) == Creature::Attitude::HOSTILE ) {
             if( dangerous ) {
                 if( critter->is_ranged_attacker() ) {
                     return critter;
@@ -157,7 +158,7 @@ Creature *game::is_hostile_within( int distance, bool dangerous )
 
                 const pathfinding_settings pf_settings = pathfinding_settings{ {{{ damage_bash, 8}}}, distance, distance * 2, 4, true, true, false, true, false, false };
                 const pathfinding_target pf_t = pathfinding_target::point( critter->pos_bub() );
-                if( !ccb::domains::maps::route( get_map(),  u.pos_bub(), pf_t, pf_settings ).empty() ) {
+                if( !ccb::domains::maps::route( get_map(),  sim_world().u.pos_bub(), pf_t, pf_settings ).empty() ) {
                     return critter;
                 }
                 continue;
@@ -172,12 +173,12 @@ Creature *game::is_hostile_within( int distance, bool dangerous )
 field_entry *game::is_in_dangerous_field()
 {
     map &here = get_map();
-    for( std::pair<const field_type_id, field_entry> &field : here.field_at( u.pos_bub() ) ) {
+    for( std::pair<const field_type_id, field_entry> &field : here.field_at( sim_world().u.pos_bub() ) ) {
         if( field.first.obj().has_acid && !get_option<bool>( "ACID_DANGER_WARNING" ) ) {
             continue;
         }
-        if( u.is_dangerous_field( field.second ) ) {
-            if( u.body_state().in_vehicle ) {
+        if( sim_world().u.is_dangerous_field( field.second ) ) {
+            if( sim_world().u.body_state().in_vehicle ) {
                 bool not_safe = false;
                 for( const field_effect &fe : field.second.field_effects() ) {
                     not_safe |= !fe.immune_inside_vehicle;
@@ -270,14 +271,14 @@ std::vector<monster *> game::get_fishable_monsters( std::unordered_set<tripoint_
 void game::mon_info_update( )
 {
     const map &here = get_map();
-    const tripoint_bub_ms pos = u.pos_bub( here );
+    const tripoint_bub_ms pos = sim_world().u.pos_bub( here );
 
     int newseen = 0;
     const int safe_proxy_dist = get_option<int>( "SAFEMODEPROXIMITY" );
     const int iProxyDist = ( safe_proxy_dist <= 0 ) ? MAX_VIEW_DISTANCE :
                            safe_proxy_dist;
 
-    monster_visible_info &mon_visible = u.get_mon_visible();
+    monster_visible_info &mon_visible = sim_world().u.get_mon_visible();
     auto &new_seen_mon = mon_visible.new_seen_mon;
     auto &unique_types = mon_visible.unique_types;
     auto &unique_mons = mon_visible.unique_mons;
@@ -295,14 +296,14 @@ void game::mon_info_update( )
     }
     std::fill( dangerous.begin(), dangerous.end(), false );
 
-    const tripoint_bub_ms view = pos + u.mind().view_offset;
+    const tripoint_bub_ms view = pos + sim_world().u.mind().view_offset;
     new_seen_mon.clear();
 
     static time_point previous_turn = calendar::turn_zero;
     const time_duration sm_ignored_turns =
         time_duration::from_turns( get_option<int>( "SAFEMODEIGNORETURNS" ) );
 
-    for( Creature *c : ccb::domains::character::get_visible_creatures( u,  MAPSIZE_X ) ) {
+    for( Creature *c : ccb::domains::character::get_visible_creatures( sim_world().u,  MAPSIZE_X ) ) {
         monster *m = dynamic_cast<monster *>( c );
         npc *p = dynamic_cast<npc *>( c );
         const tripoint_bub_ms c_pos = c->pos_bub( here );
@@ -371,20 +372,20 @@ void game::mon_info_update( )
             //Safemode monster check
             monster &critter = *m;
 
-            const monster_attitude matt = critter.attitude( &u );
+            const monster_attitude matt = critter.attitude( &sim_world().u );
             const int mon_dist = rl_dist( pos, critter.pos_bub( here ) );
             if( !safemode_empty ) {
                 need_processing = get_safemode().check_monster(
                                       critter.name(),
-                                      critter.attitude_to( u ),
+                                      critter.attitude_to( sim_world().u ),
                                       mon_dist,
-                                      u.body_state().controlling_vehicle ) == rule_state::BLACKLISTED;
+                                      sim_world().u.body_state().controlling_vehicle ) == rule_state::BLACKLISTED;
             } else {
                 need_processing =  MATT_ATTACK == matt || ( MATT_FOLLOW == matt &&
-                    critter.get_dest() == u.pos_abs() );
+                    critter.get_dest() == sim_world().u.pos_abs() );
             }
             if( need_processing ) {
-                if( index < 8 && critter.sees( here, u ) ) {
+                if( index < 8 && critter.sees( here, sim_world().u ) ) {
                     dangerous[index] = true;
                 }
 
@@ -392,7 +393,7 @@ void game::mon_info_update( )
                     bool passmon = false;
                     mon_visible.has_dangerous_creature_in_proximity = true;
                     if( critter.ignoring > 0 ) {
-                        if( safe_mode != SAFE_MODE_ON ) {
+                        if( sim_world().safe_mode != SAFE_MODE_ON ) {
                             critter.ignoring = 0;
                         } else if( ( sm_ignored_turns == time_duration() ||
                                      ( critter.lastseen_turn &&
@@ -423,13 +424,13 @@ void game::mon_info_update( )
         } else if( p != nullptr ) {
             //Safe mode NPC check
 
-            const int npc_dist = rl_dist( u.pos_abs(), p->pos_abs() );
+            const int npc_dist = rl_dist( sim_world().u.pos_abs(), p->pos_abs() );
             if( !safemode_empty ) {
                 need_processing = get_safemode().check_monster(
                                       get_safemode().npc_type_name(),
-                                      p->attitude_to( u ),
+                                      p->attitude_to( sim_world().u ),
                                       npc_dist,
-                                      u.body_state().controlling_vehicle ) == rule_state::BLACKLISTED ;
+                                      sim_world().u.body_state().controlling_vehicle ) == rule_state::BLACKLISTED ;
             }
             if( !need_processing ) {
                 need_processing = npc_dist <= iProxyDist &&
@@ -443,20 +444,20 @@ void game::mon_info_update( )
         }
     }
 
-    if( uistate.distraction_hostile_spotted && newseen > mostseen ) {
-        if( newseen - mostseen == 1 ) {
+    if( uistate.distraction_hostile_spotted && newseen > sim_world().mostseen ) {
+        if( newseen - sim_world().mostseen == 1 ) {
             if( !new_seen_mon.empty() ) {
                 monster &critter = *new_seen_mon.back();
                 cancel_activity_or_ignore_query( distraction_type::hostile_spotted_far,
                                                  string_format( _( "%s spotted!" ), critter.name() ) );
-                if( u.has_trait( trait_M_DEFENDER ) && critter.type->in_species( species_PLANT ) ) {
+                if( sim_world().u.has_trait( trait_M_DEFENDER ) && critter.type->in_species( species_PLANT ) ) {
                     add_msg( m_warning, _( "We have detected a %s - an enemy of the Mycus!" ), critter.name() );
-                    if( !u.has_effect( effect_adrenaline_mycus ) ) {
-                        u.add_effect( effect_adrenaline_mycus, 30_minutes );
-                    } else if( u.get_effect_int( effect_adrenaline_mycus ) == 1 ) {
+                    if( !sim_world().u.has_effect( effect_adrenaline_mycus ) ) {
+                        sim_world().u.add_effect( effect_adrenaline_mycus, 30_minutes );
+                    } else if( sim_world().u.get_effect_int( effect_adrenaline_mycus ) == 1 ) {
                         // Triffids present.  We ain't got TIME to adrenaline comedown!
-                        u.add_effect( effect_adrenaline_mycus, 15_minutes );
-                        u.mod_pain( 3 ); // Does take it out of you, though
+                        sim_world().u.add_effect( effect_adrenaline_mycus, 15_minutes );
+                        sim_world().u.mod_pain( 3 ); // Does take it out of you, though
                         add_msg( m_info, _( "Our fibers strain with renewed wrath!" ) );
                     }
                 }
@@ -468,31 +469,31 @@ void game::mon_info_update( )
         } else {
             cancel_activity_or_ignore_query( distraction_type::hostile_spotted_far, _( "Monsters spotted!" ) );
         }
-        turnssincelastmon = 0_turns;
-        if( safe_mode == SAFE_MODE_ON ) {
+        sim_world().turnssincelastmon = 0_turns;
+        if( sim_world().safe_mode == SAFE_MODE_ON ) {
             set_safe_mode( SAFE_MODE_STOP );
         }
     } else if( calendar::turn > previous_turn && get_option<bool>( "AUTOSAFEMODE" ) &&
                newseen == 0 ) { // Auto safe mode, but only if it's a new turn
-        turnssincelastmon += calendar::turn - previous_turn;
+        sim_world().turnssincelastmon += calendar::turn - previous_turn;
         time_duration auto_safe_mode =
             time_duration::from_turns( get_option<int>( "AUTOSAFEMODETURNS" ) );
-        if( turnssincelastmon >= auto_safe_mode && safe_mode == SAFE_MODE_OFF ) {
+        if( sim_world().turnssincelastmon >= auto_safe_mode && sim_world().safe_mode == SAFE_MODE_OFF ) {
             set_safe_mode( SAFE_MODE_ON );
             add_msg( m_info, _( "Safe mode ON!" ) );
         }
     }
 
-    if( newseen == 0 && safe_mode == SAFE_MODE_STOP ) {
+    if( newseen == 0 && sim_world().safe_mode == SAFE_MODE_STOP ) {
         set_safe_mode( SAFE_MODE_ON );
     }
 
 #ifdef MP_ENABLED
-    cata_mp::mp_log_safemode_check( newseen, mostseen, static_cast<int>( safe_mode ) );
+    cata_mp::mp_log_safemode_check( newseen, sim_world().mostseen, static_cast<int>( sim_world().safe_mode ) );
 #endif
 
     previous_turn = calendar::turn;
-    mostseen = newseen;
+    sim_world().mostseen = newseen;
 }
 
 void game::cleanup_dead()
@@ -501,15 +502,15 @@ void game::cleanup_dead()
 
     // Dead monsters need to stay in the tracker until everything else that needs to die does so
     // This is because dying monsters can still interact with other dying monsters (@ref Creature::killer)
-    bool monster_is_dead = critter_tracker->kill_marked_for_death();
+    bool monster_is_dead = sim_world().critter_tracker->kill_marked_for_death();
 
     bool npc_is_dead = false;
     // can't use all_npcs as that does not include dead ones
-    for( const auto &n : critter_tracker->active_npc ) {
+    for( const auto &n : sim_world().critter_tracker->active_npc ) {
         if( n->is_dead() ) {
             const cata_mp::world_session &session = multiplayer_session();
             if( session.has_regions() ) {
-                map &owner = session.map_for( m, n->pos_abs_sm() );
+                map &owner = session.map_for( sim_world().m, n->pos_abs_sm() );
                 const swap_map context( owner );
                 n->die( &owner, nullptr );
             } else {
@@ -521,21 +522,21 @@ void game::cleanup_dead()
 
     if( monster_is_dead ) {
         // From here on, pointers to creatures get invalidated as dead creatures get removed.
-        critter_tracker->remove_dead();
+        sim_world().critter_tracker->remove_dead();
     }
 
     if( npc_is_dead ) {
-        for( auto it = critter_tracker->active_npc.begin(); it != critter_tracker->active_npc.end(); ) {
+        for( auto it = sim_world().critter_tracker->active_npc.begin(); it != sim_world().critter_tracker->active_npc.end(); ) {
             if( ( *it )->is_dead() ) {
-                u.get_mon_visible().remove_npc( ( *it ).get() );
+                sim_world().u.get_mon_visible().remove_npc( ( *it ).get() );
                 remove_npc_follower( ( *it )->getID() );
                 overmap_buffer.remove_npc( ( *it )->getID() );
-                it = critter_tracker->active_npc.erase( it );
+                it = sim_world().critter_tracker->active_npc.erase( it );
             } else {
                 ++it;
             }
         }
     }
 
-    critter_died = false;
+    sim_world().critter_died = false;
 }

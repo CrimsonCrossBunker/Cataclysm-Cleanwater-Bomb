@@ -111,6 +111,7 @@
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "domains/game/sim_world.h"
 
 
 static const material_id material_wool( "wool" );
@@ -232,7 +233,7 @@ bool item::is_owned_by( const monster &m, bool available_to_take ) const
     if( get_owner().is_null() ) {
         return available_to_take;
     }
-    for( const std::pair<const faction_id, faction> &fact : g->faction_manager_ptr->all() ) {
+    for( const std::pair<const faction_id, faction> &fact : g->sim_world().faction_manager_ptr->all() ) {
         if( fact.second.mon_faction != m.faction.id() ) {
             continue;
         }
@@ -255,20 +256,20 @@ bool ccb::domains::items::is_old_owner( const item &item_self,  const Character 
 
 std::string ccb::domains::items::get_old_owner_name( const item &item_self )
 {
-    if( !g->faction_manager_ptr->get( item_self.get_old_owner() ) ) {
+    if( !g->sim_world().faction_manager_ptr->get( item_self.get_old_owner() ) ) {
         debugmsg( "item::get_owner_name() item %s has no valid nor null faction id", item_self.tname() );
         return "no owner";
     }
-    return g->faction_manager_ptr->get( item_self.get_old_owner() )->get_name();
+    return g->sim_world().faction_manager_ptr->get( item_self.get_old_owner() )->get_name();
 }
 
 std::string ccb::domains::items::get_owner_name( const item &item_self )
 {
-    if( !g->faction_manager_ptr->get( item_self.get_owner() ) ) {
+    if( !g->sim_world().faction_manager_ptr->get( item_self.get_owner() ) ) {
         debugmsg( "item::get_owner_name() item %s has no valid nor null faction id ", item_self.tname() );
         return "no owner";
     }
-    return g->faction_manager_ptr->get( item_self.get_owner() )->get_name();
+    return g->sim_world().faction_manager_ptr->get( item_self.get_owner() )->get_name();
 }
 
 void item::set_owner( const faction_id &new_owner )
@@ -302,10 +303,10 @@ faction_id item::get_old_owner() const
 
 void ccb::domains::items::validate_ownership( const item &item_self )
 {
-    if( !item_self.runtime_state().old_owner.is_null() && !g->faction_manager_ptr->get( item_self.runtime_state().old_owner, false ) ) {
+    if( !item_self.runtime_state().old_owner.is_null() && !g->sim_world().faction_manager_ptr->get( item_self.runtime_state().old_owner, false ) ) {
         ccb::domains::items::remove_old_owner( item_self );
     }
-    if( !item_self.runtime_state().owner.is_null() && !g->faction_manager_ptr->get( item_self.runtime_state().owner, false ) ) {
+    if( !item_self.runtime_state().owner.is_null() && !g->sim_world().faction_manager_ptr->get( item_self.runtime_state().owner, false ) ) {
         ccb::domains::items::remove_owner( item_self );
     }
 }

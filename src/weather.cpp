@@ -27,6 +27,7 @@
 #include "debug.h"
 #include "enums.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "current_map.h"
 #include "item.h"
 #include "item_contents.h"
@@ -1119,7 +1120,7 @@ void weather_manager::update_solar_location()
     if( north_america::active() ) {
         const auto solar_location = north_america::location( get_player_character().pos_abs().xy() );
         calendar::set_location( solar_location.latitude, solar_location.longitude );
-    } else if( g && g->north_america_world ) {
+    } else if( g && g->sim_world().north_america_world ) {
         calendar::set_location( get_option<float>( "LATITUDE" ), get_option<float>( "LONGITUDE" ) );
     }
 }
@@ -1457,7 +1458,7 @@ units::temperature weather_manager::get_temperature( const tripoint_bub_ms &loca
                               get_area_temperature( project_to<coords::omt>( get_map().get_abs( location ) ) ) :
                               temperature;
 
-    if( !g->new_game && !g->swapping_dimensions ) {
+    if( !g->sim_world().new_game && !g->sim_world().swapping_dimensions ) {
         const map &here = get_map();
         const tripoint_bub_ms player = get_player_character().pos_bub();
         if( location.z() >= 0 && here.inbounds( location ) &&

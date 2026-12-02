@@ -167,7 +167,7 @@ sol::table leave_npc_player(
         "solo_" + entry->identity().name +
         std::to_string( entry->getID().get_value() ) );
     entry->job.clear_all_priorities();
-    faction *created = g->faction_manager_ptr->add_new_faction(
+    faction *created = cata::lua_platform::game_factions( *g ).add_new_faction(
                            entry->identity().name, solo_faction,
                            faction_no_faction );
     entry->set_fac(

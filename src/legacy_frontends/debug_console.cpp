@@ -57,6 +57,7 @@
 #include "filesystem.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "global_vars.h"
 #include "legacy_frontends/input/input_context.h"
 #include "input_enums.h"
@@ -4784,7 +4785,7 @@ void tab_data_view::draw_item_wakeups_table()
 
 void tab_data_view::draw_faction_browser()
 {
-    const auto &factions = g->faction_manager_ptr->all();
+    const auto &factions = g->sim_world().faction_manager_ptr->all();
     std::string header = string_format( "Factions (%d##factions_header)",
                                         static_cast<int>( factions.size() ) );
     if( !ImGui::CollapsingHeader( header.c_str() ) ) {
@@ -4922,7 +4923,7 @@ void tab_data_view::draw_faction_browser()
                     ImGui::OpenPopup( "fac_edit_popup" );
                 }
                 if( ImGui::MenuItem( "Reset relations to 0" ) ) {
-                    if( faction *f = g->faction_manager_ptr->get( fid, false ) ) {
+                    if( faction *f = g->sim_world().faction_manager_ptr->get( fid, false ) ) {
                         f->likes_u = 0;
                         f->respects_u = 0;
                         f->trusts_u = 0;
@@ -4964,7 +4965,7 @@ void tab_data_view::draw_faction_browser()
             ImGui::SetNextItemWidth( 220.0f );
             ImGui::InputInt( "Trust##fac_edit", &faction_browser.edit_trusts );
             if( ImGui::Button( "Save##fac_edit" ) ) {
-                if( faction *f = g->faction_manager_ptr->get( faction_browser.edit_fid,
+                if( faction *f = g->sim_world().faction_manager_ptr->get( faction_browser.edit_fid,
                     false ) ) {
                     f->likes_u = faction_browser.edit_likes;
                     f->respects_u = faction_browser.edit_respects;

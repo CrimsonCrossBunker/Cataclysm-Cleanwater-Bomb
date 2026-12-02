@@ -28,6 +28,7 @@
 #include "faction.h"
 #include "field.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "global_vars.h"
 #include "item.h"
 #include "item_location.h"
@@ -275,7 +276,7 @@ std::function<std::string()> world_active_eoc_depth()
 {
     return []() {
         return string_format( "global=%d avatar=%d",
-                              static_cast<int>( g->lua_avatar_turn_tasks.size() ),
+                              static_cast<int>( g->sim_world().lua_avatar_turn_tasks.size() ),
                               static_cast<int>( get_avatar().identity().lua_turn_tasks.size() ) );
     };
 }
@@ -683,7 +684,7 @@ std::function<std::string()> npc_distance( std::string name )
 std::function<std::string()> faction_stats( faction_id fid )
 {
     return [fid]() {
-        faction *f = g->faction_manager_ptr->get( fid, false );
+        faction *f = g->sim_world().faction_manager_ptr->get( fid, false );
         if( f == nullptr ) {
             return string_format( "%s (unknown)", fid.str() );
         }

@@ -64,6 +64,7 @@
 #include "type_id.h"
 #include "world_identity.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/sim_world.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -73,7 +74,7 @@ using namespace ccb::internal::mp_split;
 
 bool client_apply_message( const std::string &msg )
 {
-    if( !is_client_mode() || g->uquit != QUIT_NO ) {
+    if( !is_client_mode() || g->sim_world().uquit != QUIT_NO ) {
         return false;
     }
     const restore_on_out_of_scope restore_rng( rng_get_engine() );

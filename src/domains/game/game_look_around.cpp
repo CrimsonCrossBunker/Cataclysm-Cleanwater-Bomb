@@ -1,6 +1,7 @@
 #define MP_ENABLED
 #include "domains/game/game_internal.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 
 #include <algorithm>
 #include <functional>
@@ -176,15 +177,15 @@ std::optional<std::vector<tripoint_bub_ms>> game::safe_route_to( Character &who,
 
 std::optional<view_action> game::list_surroundings( bool defer_action )
 {
-    defer_action = defer_action || ccb::domains::maps::observer_viewpoint( m, u ).has_value();
-    const std::optional<tripoint_bub_ms> path_start = ccb::domains::maps::observer_position( m, u );
+    defer_action = defer_action || ccb::domains::maps::observer_viewpoint( sim_world().m, sim_world().u ).has_value();
+    const std::optional<tripoint_bub_ms> path_start = ccb::domains::maps::observer_position( sim_world().m, sim_world().u );
     std::optional<ccb::protocol::world_coord> start_wc;
     if( path_start ) {
         start_wc = ccb::protocol::world_coord{ path_start->x(), path_start->y(), path_start->z() };
     }
     std::optional<view_action> selection;
     ccb::sim::prompts::run_surroundings_menu(
-        u, m, defer_action, 55, start_wc,
+        sim_world().u, sim_world().m, defer_action, 55, start_wc,
     [&selection]( const view_action &sel ) {
         selection = sel;
     } );
@@ -194,27 +195,27 @@ std::optional<view_action> game::list_surroundings( bool defer_action )
 bool game::apply_view_action( const view_action &selection )
 {
     map &here = get_map();
-    if( ccb::domains::maps::observer_viewpoint( here,  u ) || !selection.visible_to( u, here ) ) {
+    if( ccb::domains::maps::observer_viewpoint( here,  sim_world().u ) || !selection.visible_to( sim_world().u, here ) ) {
         return false;
     }
     // visibility was queried through the copied observation; all gameplay below
     // uses the real actor and restored sight caches.
-    ccb::domains::maps::build_map_cache( here,  u.posz() );
-    here.update_visibility_cache( u.posz() );
+    ccb::domains::maps::build_map_cache( here,  sim_world().u.posz() );
+    here.update_visibility_cache( sim_world().u.posz() );
     if( selection.action == view_action::kind::travel ) {
-        const auto route = safe_route_to( u, here.get_bub( selection.target ), selection.distance,
+        const auto route = safe_route_to( sim_world().u, here.get_bub( selection.target ), selection.distance,
         []( const std::string & msg ) {
             add_msg( msg );
         }, true );
         if( route && !route->empty() ) {
-            ccb::domains::character::set_destination( u,  *route );
+            ccb::domains::character::set_destination( sim_world().u,  *route );
             return true;
         }
     } else if( selection.action == view_action::kind::fire ) {
-        if( selection.subject && u.sees( here, *selection.subject ) ) {
-            u.mind().last_target = shared_from( *selection.subject );
-            u.body_state().recoil = MAX_RECOIL;
-            avatar_action::fire_wielded_weapon( u );
+        if( selection.subject && sim_world().u.sees( here, *selection.subject ) ) {
+            sim_world().u.mind().last_target = shared_from( *selection.subject );
+            sim_world().u.body_state().recoil = MAX_RECOIL;
+            avatar_action::fire_wielded_weapon( sim_world().u );
             return true;
         }
     } else if( selection.action == view_action::kind::blind_throw ||
@@ -222,10 +223,10 @@ bool game::apply_view_action( const view_action &selection )
         if( selection.observation ) {
             const tripoint_bub_ms from = here.get_bub( selection.observation->position );
             if( selection.action == view_action::kind::blind_throw_wielded ) {
-                avatar_action::plthrow_wielded( u, from );
+                avatar_action::plthrow_wielded( sim_world().u, from );
             } else {
                 item_location source;
-                avatar_action::plthrow( u, source, from );
+                avatar_action::plthrow( sim_world().u, source, from );
             }
             return true;
         }

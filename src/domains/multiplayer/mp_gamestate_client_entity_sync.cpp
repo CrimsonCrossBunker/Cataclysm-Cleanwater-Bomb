@@ -59,6 +59,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "domains/game/sim_world.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -281,7 +282,7 @@ void leave_client_replica( const std::string &reason )
     // Retain the client role until world cleanup. The loaded world contains
     // replica state and must never fall through to the solo simulation.
     get_avatar().set_moves( 0 );
-    g->uquit = QUIT_NOSAVED;
+    g->sim_world().uquit = QUIT_NOSAVED;
     mp_log_client( reason );
     mp_session().client_turn.exit_reason = reason;
 }

@@ -37,6 +37,7 @@
 #include "field.h"
 #include "field_type.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "inventory.h"
 #include "item.h"
 #include "item_group.h"
@@ -704,7 +705,7 @@ TEST_CASE( "npc-movement" )
 
 TEST_CASE( "npc_can_target_player" )
 {
-    g->faction_manager_ptr->create_if_needed();
+    g->sim_world().faction_manager_ptr->create_if_needed();
 
     clear_map_without_vision();
     clear_avatar();
@@ -732,7 +733,7 @@ static void advance_turn( Character &guy )
 
 TEST_CASE( "npc_uses_guns", "[npc_ai]" )
 {
-    g->faction_manager_ptr->create_if_needed();
+    g->sim_world().faction_manager_ptr->create_if_needed();
 
     clear_map_without_vision();
     clear_avatar();
@@ -773,7 +774,7 @@ TEST_CASE( "npc_uses_guns", "[npc_ai]" )
 
 TEST_CASE( "npc_prefers_guns", "[npc_ai]" )
 {
-    g->faction_manager_ptr->create_if_needed();
+    g->sim_world().faction_manager_ptr->create_if_needed();
 
     clear_map_without_vision();
     clear_avatar();
@@ -827,7 +828,7 @@ TEST_CASE( "npc_prefers_guns", "[npc_ai]" )
 
 TEST_CASE( "npc_extracts_weapon_from_wielded_container", "[npc_ai]" )
 {
-    g->faction_manager_ptr->create_if_needed();
+    g->sim_world().faction_manager_ptr->create_if_needed();
 
     clear_map_without_vision();
     clear_avatar();
@@ -1417,7 +1418,7 @@ TEST_CASE( "npc_nonally_sleeps_when_tired", "[npc][needs]" )
 
 TEST_CASE( "faction_hostile_npc_detects_player_threat", "[npc][npc_ai]" )
 {
-    g->faction_manager_ptr->create_if_needed();
+    g->sim_world().faction_manager_ptr->create_if_needed();
     clear_map_without_vision();
     clear_avatar();
     set_time_to_day();
@@ -1440,7 +1441,7 @@ TEST_CASE( "faction_hostile_npc_detects_player_threat", "[npc][npc_ai]" )
 
 TEST_CASE( "faction_hostile_tired_npc_fights_not_sleeps", "[npc][npc_ai][needs]" )
 {
-    g->faction_manager_ptr->create_if_needed();
+    g->sim_world().faction_manager_ptr->create_if_needed();
     clear_map_without_vision();
     clear_avatar();
     // 30+ minutes past turn_zero so can_sleep() cooldown does not interfere.

@@ -22,6 +22,7 @@
 #include "explosion.h"
 #include "explosion_light.h" // IWYU pragma: keep
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "game_constants.h"
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/input/input.h"
@@ -821,7 +822,7 @@ void game::draw_bullet( const tripoint_bub_ms &t, const int i,
                         const std::vector<tripoint_bub_ms> &trajectory,
                         const char bullet, std::string_view /*custom_sprite*/ )
 {
-    draw_bullet_curses( m, t, bullet, &trajectory[i] );
+    draw_bullet_curses( sim_world().m, t, bullet, &trajectory[i] );
 }
 #endif
 
@@ -1017,7 +1018,7 @@ void game::draw_hit_mon( const tripoint_bub_ms &p, const monster &m, const bool 
     }
 
     if( !use_tiles ) {
-        draw_hit_mon_curses( p, m, u, dead );
+        draw_hit_mon_curses( p, m, sim_world().u, dead );
         return;
     }
 
@@ -1039,7 +1040,7 @@ void game::draw_hit_mon( const tripoint_bub_ms &p, const monster &m, const bool 
 void game::draw_hit_mon( const tripoint_bub_ms &p, const monster &m, const bool dead, const int,
                          const Creature * )
 {
-    draw_hit_mon_curses( p, m, u, dead );
+    draw_hit_mon_curses( p, m, sim_world().u, dead );
 }
 #endif
 
@@ -1139,7 +1140,7 @@ void game::draw_line( const tripoint_bub_ms &p, const tripoint_bub_ms &center,
 {
     const map &here = get_map();
 
-    if( !u.sees( here, p ) ) {
+    if( !sim_world().u.sees( here, p ) ) {
         return;
     }
 
@@ -1157,7 +1158,7 @@ void game::draw_line( const tripoint_bub_ms &p, const tripoint_bub_ms &center,
 {
     const map &here = get_map();
 
-    if( !u.sees( here, p ) ) {
+    if( !sim_world().u.sees( here, p ) ) {
         return;
     }
 
@@ -1361,7 +1362,7 @@ void game::draw_async_anim( const tripoint_bub_ms &p, std::string_view tile_id,
         return;
     }
 
-    if( !u.sees( here, p ) ) {
+    if( !sim_world().u.sees( here, p ) ) {
         return;
     }
 

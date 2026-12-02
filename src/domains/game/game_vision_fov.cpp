@@ -2,6 +2,7 @@
 #include "domains/game/game_internal.h"
 #include "sim/prompts/session_prompt_port.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 
 #include <algorithm>
 #include <climits>
@@ -104,9 +105,9 @@ float game::natural_light_level( const int zlev ) const
         return LIGHT_AMBIENT_MINIMAL;
     }
 
-    if( latest_lightlevels[zlev] > std::numeric_limits<float>::lowest() ) {
+    if( sim_world().latest_lightlevels[zlev] > std::numeric_limits<float>::lowest() ) {
         // Already found the light level for now?
-        return latest_lightlevels[zlev];
+        return sim_world().latest_lightlevels[zlev];
     }
 
     float ret = LIGHT_AMBIENT_MINIMAL;
@@ -122,7 +123,7 @@ float game::natural_light_level( const int zlev ) const
     float mod_ret = -1;
     // Each artifact change does std::max(mod_ret, new val) since a brighter end value
     // will trump a lower one.
-    if( const timed_event *e = timed_events.get( timed_event_type::DIM ) ) {
+    if( const timed_event *e = sim_world().timed_events.get( timed_event_type::DIM ) ) {
         // timed_event_type::DIM slowly dims the natural sky level, then relights it.
         const time_duration left = e->when - calendar::turn;
         // timed_event_type::DIM has an occurrence date of turn + 50, so the first 25 dim it,
@@ -133,11 +134,11 @@ float game::natural_light_level( const int zlev ) const
             mod_ret = std::max( static_cast<double>( mod_ret ), ( ret * ( 25_turns - left ) ) / 25_turns );
         }
     }
-    if( timed_events.queued( timed_event_type::ARTIFACT_LIGHT ) ) {
+    if( sim_world().timed_events.queued( timed_event_type::ARTIFACT_LIGHT ) ) {
         // timed_event_type::ARTIFACT_LIGHT causes everywhere to become as bright as day.
         mod_ret = std::max<float>( ret, default_daylight_level() );
     }
-    if( const timed_event *e = timed_events.get( timed_event_type::CUSTOM_LIGHT_LEVEL ) ) {
+    if( const timed_event *e = sim_world().timed_events.get( timed_event_type::CUSTOM_LIGHT_LEVEL ) ) {
         mod_ret = e->strength;
     }
     // If we had a changed light level due to an artifact event then it overwrites
@@ -149,7 +150,7 @@ float game::natural_light_level( const int zlev ) const
     // Cap everything to our minimum light level
     ret = std::max<float>( LIGHT_AMBIENT_MINIMAL, ret );
 
-    latest_lightlevels[zlev] = ret;
+    sim_world().latest_lightlevels[zlev] = ret;
 
     return ret;
 }
@@ -162,7 +163,7 @@ unsigned char game::light_level( const int zlev ) const
 
 void game::reset_light_level()
 {
-    for( float &lev : latest_lightlevels ) {
+    for( float &lev : sim_world().latest_lightlevels ) {
         lev = std::numeric_limits<float>::lowest();
     }
 }
@@ -213,10 +214,10 @@ bool game::is_sheltered( map *here, const tripoint_bub_ms &p )
 void game::peek()
 {
     map &here = get_map();
-    const tripoint_abs_ms origin = u.pos_abs();
+    const tripoint_abs_ms origin = sim_world().u.pos_abs();
     const std::optional<ccb::protocol::world_coord> p_wc =
         ccb::sim::prompts::choose_direction_delta( _( "Peek where?" ), true );
-    if( !p_wc || u.pos_abs() != origin ) {
+    if( !p_wc || sim_world().u.pos_abs() != origin ) {
         return;
     }
     const std::optional<tripoint_rel_ms> p( tripoint_rel_ms( p_wc->x, p_wc->y, p_wc->z ) );
@@ -224,16 +225,16 @@ void game::peek()
         if( cata_mp::client_query_peek( p->z() ) ) {
             return;
         }
-        const vertical_move_prompt prompt = make_peek_prompt( u, here, p->z() );
-        if( const auto choice = prompt.query( u ) ) {
-            const auto current = peek_destinations( u, here, p->z() );
+        const vertical_move_prompt prompt = make_peek_prompt( sim_world().u, here, p->z() );
+        if( const auto choice = prompt.query( sim_world().u ) ) {
+            const auto current = peek_destinations( sim_world().u, here, p->z() );
             if( std::find( current.begin(), current.end(), choice->target ) != current.end() ) {
                 peek( here.get_bub( choice->target ) );
             }
         }
         return;
     }
-    const auto target = u.pos_bub( here ) + *p;
+    const auto target = sim_world().u.pos_bub( here ) + *p;
     if( cata_mp::is_client_mode() || ( here.inbounds( target ) && here.passable( target ) ) ) {
         peek( target );
     }
@@ -246,7 +247,7 @@ look_around_result game::look_from( const tripoint_bub_ms &p, bool standing, int
         return {};
     }
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
-    const scoped_map_viewpoint view( here, u, here.get_abs( p ), standing, z_range );
+    const scoped_map_viewpoint view( here, sim_world().u, here.get_abs( p ), standing, z_range );
     tripoint_bub_ms center = p;
     ccb::domains::maps::build_map_cache( here,  p.z() );
     here.update_visibility_cache( p.z() );
@@ -273,17 +274,17 @@ look_around_result game::look_from( const tripoint_bub_ms &p, bool standing, int
 void game::peek( const tripoint_bub_ms &p )
 {
     map &here = get_map();
-    if( cata_mp::client_peek( u.pos_abs(), here.get_abs( p ) ) ) {
+    if( cata_mp::client_peek( sim_world().u.pos_abs(), here.get_abs( p ) ) ) {
         return;
     }
     if( !here.inbounds( p ) ) {
         return;
     }
-    const tripoint_abs_ms origin = u.pos_abs();
+    const tripoint_abs_ms origin = sim_world().u.pos_abs();
     const tripoint_abs_ms peek_position = here.get_abs( p );
-    u.mod_moves( -u.get_speed() * 2 );
-    const look_around_result result = look_from( p, p == u.pos_bub( here ) && u.is_crouching() );
-    if( u.pos_abs() != origin || !here.inbounds( peek_position ) ) {
+    sim_world().u.mod_moves( -sim_world().u.get_speed() * 2 );
+    const look_around_result result = look_from( p, p == sim_world().u.pos_bub( here ) && sim_world().u.is_crouching() );
+    if( sim_world().u.pos_abs() != origin || !here.inbounds( peek_position ) ) {
         return;
     }
     if( result.selection ) {
@@ -292,9 +293,9 @@ void game::peek( const tripoint_bub_ms &p )
     if( result.peek_action ) {
         if( *result.peek_action == PA_BLIND_THROW ) {
             item_location loc;
-            avatar_action::plthrow( u, loc, here.get_bub( peek_position ) );
+            avatar_action::plthrow( sim_world().u, loc, here.get_bub( peek_position ) );
         } else if( *result.peek_action == PA_BLIND_THROW_WIELDED ) {
-            avatar_action::plthrow_wielded( u, here.get_bub( peek_position ) );
+            avatar_action::plthrow_wielded( sim_world().u, here.get_bub( peek_position ) );
         }
     }
 }
@@ -329,7 +330,7 @@ void game::display_visibility()
             std::vector< tripoint_bub_ms > locations;
             std::vector<std::string> labels;
             labels.emplace_back( _( "You" ) );
-            locations.emplace_back( u.pos_bub() ); // add player first.
+            locations.emplace_back( sim_world().u.pos_bub() ); // add player first.
             for( const Creature &critter : all_creatures() ) {
                 if( critter.capabilities().requires_prompts ) {
                     continue;

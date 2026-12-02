@@ -14,6 +14,7 @@
 #include "creature_tracker.h"
 #include "display.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "json.h"
 #include "json_loader.h"
 #include "map.h"
@@ -142,14 +143,14 @@ TEST_CASE( "mp_client_exits_replica_without_switching_to_solo",
 {
     auto &session = g->multiplayer_session();
     session.reset();
-    const restore_on_out_of_scope restore_quit( g->uquit );
+    const restore_on_out_of_scope restore_quit( g->sim_world().uquit );
     avatar &guest = get_avatar();
     const int previous_moves = guest.get_moves();
     const on_out_of_scope cleanup( [&]() {
         session.reset();
         guest.set_moves( previous_moves );
     } );
-    g->uquit = QUIT_NO;
+    g->sim_world().uquit = QUIT_NO;
     guest.set_moves( 100 );
     cata_mp::set_client_mode( true );
     const std::string packet = GENERATE(
@@ -159,7 +160,7 @@ TEST_CASE( "mp_client_exits_replica_without_switching_to_solo",
     REQUIRE( cata_mp::client_apply_message( packet ) );
     CHECK( cata_mp::is_client_mode() );
     CHECK( guest.get_moves() == 0 );
-    CHECK( g->uquit == QUIT_NOSAVED );
+    CHECK( g->sim_world().uquit == QUIT_NOSAVED );
     CHECK_FALSE( session.client_turn.exit_reason.empty() );
     CHECK_FALSE( cata_mp::client_apply_message( packet ) );
 }
@@ -175,8 +176,8 @@ TEST_CASE( "mp_client_applies_terrain_after_following_a_distant_authoritative_po
         session.reset();
         clear_overmaps();
     } );
-    const restore_on_out_of_scope restore_quit( g->uquit );
-    g->uquit = QUIT_NO;
+    const restore_on_out_of_scope restore_quit( g->sim_world().uquit );
+    g->sim_world().uquit = QUIT_NO;
     cata_mp::set_client_mode( true );
     map &here = get_map();
     const tripoint_bub_ms local( HALF_MAPSIZE_X, HALF_MAPSIZE_Y, 0 );

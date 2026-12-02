@@ -107,6 +107,7 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "domains/game/sim_world.h"
 
 static const bionic_id bio_probability_travel( "bio_probability_travel" );
 static const trait_id trait_CENOBITE( "CENOBITE" );
@@ -115,7 +116,7 @@ static const trait_id trait_MASOCHIST_MED( "MASOCHIST_MED" );
 
 bool game::phasing_move( const tripoint_bub_ms &dest_loc, const bool via_ramp )
 {
-    return phasing_move( u, dest_loc, via_ramp );
+    return phasing_move( sim_world().u, dest_loc, via_ramp );
 }
 
 bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const bool via_ramp )
@@ -213,7 +214,7 @@ bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const 
 
 bool game::phasing_move_enchant( const tripoint_bub_ms &dest_loc, const int phase_distance )
 {
-    return phasing_move_enchant( u, dest_loc, phase_distance );
+    return phasing_move_enchant( sim_world().u, dest_loc, phase_distance );
 }
 
 bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc,
@@ -304,17 +305,17 @@ bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc
 
 bool game::can_move_furniture( tripoint_bub_ms fdest, const tripoint_rel_ms &dp )
 {
-    return can_move_furniture( u, fdest, dp );
+    return can_move_furniture( sim_world().u, fdest, dp );
 }
 
 int game::grabbed_furn_move_time( const tripoint_rel_ms &dp )
 {
-    return grabbed_furn_move_time( u, dp );
+    return grabbed_furn_move_time( sim_world().u, dp );
 }
 
 bool game::grabbed_furn_move( const tripoint_rel_ms &dp )
 {
-    return grabbed_furn_move( u, dp );
+    return grabbed_furn_move( sim_world().u, dp );
 }
 
 bool game::can_move_furniture( Character &who, tripoint_bub_ms fdest, const tripoint_rel_ms &dp )
@@ -632,7 +633,7 @@ bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
 
 bool game::grabbed_move( const tripoint_rel_ms &dp, const bool via_ramp, bool stairs_move )
 {
-    return grabbed_move( u, dp, via_ramp, stairs_move );
+    return grabbed_move( sim_world().u, dp, via_ramp, stairs_move );
 }
 
 bool game::grabbed_move( Character &who, const tripoint_rel_ms &dp, const bool via_ramp,
@@ -668,7 +669,7 @@ bool game::grabbed_move( Character &who, const tripoint_rel_ms &dp, const bool v
 bool game::walk_move( const tripoint_bub_ms &dest_loc, const bool via_ramp,
                       const bool furniture_move )
 {
-    return walk_move( u, dest_loc, via_ramp, furniture_move );
+    return walk_move( sim_world().u, dest_loc, via_ramp, furniture_move );
 }
 
 bool game::walk_move( Character &who, const tripoint_bub_ms &dest_loc, const bool via_ramp,
@@ -680,7 +681,7 @@ bool game::walk_move( Character &who, const tripoint_bub_ms &dest_loc, const boo
 
 void game::vertical_move( int movez, bool force, bool peeking )
 {
-    vertical_move( u, movez, force, peeking );
+    vertical_move( sim_world().u, movez, force, peeking );
 }
 
 void game::vertical_move( Character &who, int movez, bool force, bool peeking,

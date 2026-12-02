@@ -83,6 +83,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "domains/game/sim_world.h"
 
 struct mutation_branch;
 
@@ -392,7 +393,7 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
         int temp_id;
         if( data.read( "mounted_creature", temp_id ) ) {
             body_state_.mounted_creature_id = temp_id;
-            body_state_.mounted_creature = g->critter_tracker->from_temporary_id( temp_id );
+            body_state_.mounted_creature = g->sim_world().critter_tracker->from_temporary_id( temp_id );
         } else {
             body_state_.mounted_creature = nullptr;
         }
@@ -670,7 +671,7 @@ void Character::load( const JsonObject &data, const JsonObject *legacy_kills )
         mind_.last_target = overmap_buffer.find_npc( character_id( tmptar ) );
     } else if( tmptartyp == -1 ) {
         // Need to do this *after* the monsters have been loaded!
-        mind_.last_target = g->critter_tracker->from_temporary_id( tmptar );
+        mind_.last_target = g->sim_world().critter_tracker->from_temporary_id( tmptar );
     }
     data.read( "destination_point", mind_.destination_point );
     identity_.camps.clear();

@@ -1,5 +1,6 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "lua_platform_test_support.h"
+#include "domains/game/sim_world.h"
 
 TEST_CASE( "lua_platform_camp_resource_work_create_keeps_typed_descriptor_detached",
            "[lua][platform][camp][tasks][resource_work]" )
@@ -134,7 +135,7 @@ TEST_CASE( "lua_platform_camp_resource_work_reservation_liability_has_a_bounded_
     Character &avatar = get_avatar();
     REQUIRE( avatar.get_faction() != nullptr );
     REQUIRE( g != nullptr );
-    faction *owner_faction = g->faction_manager_ptr->get(
+    faction *owner_faction = g->sim_world().faction_manager_ptr->get(
                                   avatar.get_faction()->id, false );
     REQUIRE( owner_faction != nullptr );
     platform_food_state_scope food_scope( *owner_faction );
@@ -519,7 +520,7 @@ TEST_CASE( "lua_platform_camp_resource_work_death_and_owner_change_refund",
     Character &avatar = get_avatar();
     REQUIRE( avatar.get_faction() != nullptr );
     REQUIRE( g != nullptr );
-    faction *owner_faction = g->faction_manager_ptr->get(
+    faction *owner_faction = g->sim_world().faction_manager_ptr->get(
                                   avatar.get_faction()->id, false );
     REQUIRE( owner_faction != nullptr );
     platform_food_state_scope food_scope( *owner_faction );
@@ -579,7 +580,7 @@ TEST_CASE( "lua_platform_camp_resource_work_camp_removal_records_discard_when_re
     Character &avatar = get_avatar();
     REQUIRE( avatar.get_faction() != nullptr );
     REQUIRE( g != nullptr );
-    faction *owner_faction = g->faction_manager_ptr->get(
+    faction *owner_faction = g->sim_world().faction_manager_ptr->get(
                                   avatar.get_faction()->id, false );
     REQUIRE( owner_faction != nullptr );
     platform_food_state_scope food_scope( *owner_faction );

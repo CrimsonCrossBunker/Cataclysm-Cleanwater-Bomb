@@ -6,6 +6,10 @@
 
 class map;
 class swap_map;
+namespace ccb::sim
+{
+struct SimWorld;
+} // namespace ccb::sim
 
 // The purpose of this class is to contain a reference to the current map.
 // This map is typically the reality bubble map, but will differ e.g. when
@@ -15,6 +19,7 @@ class swap_map;
 class current_map
 {
         friend class game;
+        friend struct ccb::sim::SimWorld;
         friend class swap_map;
 
     public:

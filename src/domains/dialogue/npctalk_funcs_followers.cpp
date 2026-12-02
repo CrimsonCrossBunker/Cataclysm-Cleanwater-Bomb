@@ -4,6 +4,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "sim/prompts/camp_mission_prompt_port.h"
 #include "sim/prompts/session_prompt_port.h"
+#include "domains/game/sim_world.h"
 
 static const efftype_id effect_allow_sleep( "allow_sleep" );
 static const efftype_id effect_asked_for_item( "asked_for_item" );
@@ -276,7 +277,7 @@ void talk_function::leave( npc &p )
     new_fac_id += std::to_string( p.getID().get_value() );
     p.job.clear_all_priorities();
     // create a new "lone wolf" faction for this one NPC
-    faction *new_solo_fac = g->faction_manager_ptr->add_new_faction( p.identity().name,
+    faction *new_solo_fac = g->sim_world().faction_manager_ptr->add_new_faction( p.identity().name,
         faction_id( new_fac_id ), faction_no_faction );
     p.set_fac( new_solo_fac ? new_solo_fac->id : faction_no_faction );
     if( new_solo_fac ) {

@@ -57,6 +57,7 @@
 #include "flag.h"
 #include "legacy_frontends/sdl/font_loader.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "game_constants.h"
 #include "game_ui.h"
 #include "legacy_frontends/game_windows.h"
@@ -7021,7 +7022,7 @@ static void CheckMessages()
                 case CATA_WINDOWEVENT_FOCUS_LOST:
                     if( world_generator &&
                         world_generator->active_world &&
-                        g && g->uquit == QUIT_NO &&
+                        g && g->sim_world().uquit == QUIT_NO &&
                         get_option<bool>( "ANDROID_QUICKSAVE" ) &&
                         !std::uncaught_exception() ) {
                         g->quicksave( true );

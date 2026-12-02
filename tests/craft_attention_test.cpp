@@ -39,6 +39,7 @@
 #include "flag.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "inventory.h"
 #include "item.h"
 #include "item_components.h"
@@ -6747,7 +6748,7 @@ TEST_CASE( "automation_leaves_a_container_holding_a_live_craft",
 TEST_CASE( "reservation_keeps_node_local_npc_selectors_off_a_bound_item",
            "[craft][attention][reservation][npc]" )
 {
-    g->faction_manager_ptr->create_if_needed();
+    g->sim_world().faction_manager_ptr->create_if_needed();
     clear_avatar();
     clear_map();
     set_time_to_day();
@@ -6799,7 +6800,7 @@ TEST_CASE( "reservation_keeps_node_local_npc_selectors_off_a_bound_item",
 TEST_CASE( "reservation_keeps_npc_pickup_off_a_bound_provider",
            "[craft][attention][reservation][npc][pickup]" )
 {
-    g->faction_manager_ptr->create_if_needed();
+    g->sim_world().faction_manager_ptr->create_if_needed();
     clear_avatar();
     clear_map();
     avatar &u = get_avatar();
@@ -7288,7 +7289,7 @@ TEST_CASE( "reservation_keeps_direct_quality_selection_off_a_bound_tool",
 TEST_CASE( "reservation_keeps_npc_selectors_off_a_bound_provider",
            "[craft][attention][reservation][npc]" )
 {
-    g->faction_manager_ptr->create_if_needed();
+    g->sim_world().faction_manager_ptr->create_if_needed();
     clear_map_without_vision();
     clear_avatar();
     set_time_to_day();

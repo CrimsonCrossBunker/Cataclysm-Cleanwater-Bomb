@@ -229,6 +229,8 @@ class creature_tracker
         std::unique_ptr<target_candidate_state> target_candidates_; // NOLINT(cata-serialize)
 
         friend game;
+        friend class game_creature_range;
+        friend class game_npc_range;
 };
 
 creature_tracker &get_creature_tracker();

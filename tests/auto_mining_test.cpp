@@ -6,6 +6,7 @@
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "item.h"
 #include "item_location.h"
 #include "itype.h"
@@ -46,8 +47,8 @@ TEST_CASE( "automatic_mining_recognizes_powered_mining_tools", "[movement][minin
     map &here = get_map();
     const override_option auto_features( "AUTO_FEATURES", "true" );
     const override_option auto_mining( "AUTO_MINING", "true" );
-    restore_on_out_of_scope restore_mostseen( g->mostseen );
-    g->mostseen = 0;
+    restore_on_out_of_scope restore_mostseen( g->sim_world().mostseen );
+    g->sim_world().mostseen = 0;
     const tripoint_bub_ms pos = you.pos_bub();
     const tripoint_bub_ms target = pos + tripoint::east;
     here.ter_set( target, ter_t_rock );

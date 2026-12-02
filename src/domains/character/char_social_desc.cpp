@@ -155,6 +155,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "domains/game/sim_world.h"
 
 
 std::vector<std::pair<std::string, std::string>> Character::get_overlay_ids() const
@@ -551,7 +552,7 @@ bool ccb::domains::character::add_faction_warning( const Character &char_self,  
     } else {
         char_self.identity().warning_record[id] = std::make_pair( 1, calendar::turn );
     }
-    faction *fac = g->faction_manager_ptr->get( id );
+    faction *fac = g->sim_world().faction_manager_ptr->get( id );
     if( fac != nullptr && char_self.capabilities().requires_prompts && !fac->lone_wolf_faction ) {
         fac->likes_u -= 1;
         fac->respects_u -= 1;

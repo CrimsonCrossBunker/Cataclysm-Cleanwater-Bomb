@@ -27,6 +27,7 @@
 #include "faction.h"
 #include "filesystem.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "handle_liquid.h"
 #include "item.h"
 #include "item_location.h"
@@ -92,8 +93,8 @@ struct isolated_save_world {
     time_point old_turn = calendar::turn;
     restore_on_out_of_scope<time_point> restore_turn{ calendar::turn };
     restore_on_out_of_scope<cata_default_random_engine> restore_rng{ rng_get_engine() };
-    restore_on_out_of_scope<quit_status> restore_quit{ g->uquit };
-    restore_on_out_of_scope<bool> restore_new_game{ g->new_game };
+    restore_on_out_of_scope<quit_status> restore_quit{ g->sim_world().uquit };
+    restore_on_out_of_scope<bool> restore_new_game{ g->sim_world().new_game };
     restore_on_out_of_scope<bool> restore_should_draw{ g->should_draw };
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     std::vector<std::shared_ptr<cata::lua_platform::runtime>> old_runtimes;
@@ -140,8 +141,8 @@ struct isolated_save_world {
         clear_map_without_vision();
         clear_npcs();
         get_creature_tracker().clear();
-        g->uquit = QUIT_NO;
-        g->new_game = false;
+        g->sim_world().uquit = QUIT_NO;
+        g->sim_world().new_game = false;
         g->should_draw = false;
     }
 

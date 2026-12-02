@@ -17,6 +17,7 @@
 #include "flag.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "generic_factory.h"
 #include "item.h"
 #include "item_group.h"
@@ -577,7 +578,7 @@ void profession::check_definition() const
 
 bool profession::has_initialized()
 {
-    if( !g || g->new_game ) {
+    if( !g || g->sim_world().new_game ) {
         return false;
     }
     const string_id<profession> generic_profession_id(

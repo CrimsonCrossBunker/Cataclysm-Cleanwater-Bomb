@@ -63,6 +63,7 @@
 #include "mp_unload.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/game/sim_world.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -472,7 +473,7 @@ bool client_examine_pry( const item_location &tool, const tripoint_abs_ms &targe
 
 bool client_auto_mine( const tripoint_abs_ms &target )
 {
-    if( !is_client_mode() || g->mostseen != 0 || !get_option<bool>( "AUTO_FEATURES" ) ||
+    if( !is_client_mode() || g->sim_world().mostseen != 0 || !get_option<bool>( "AUTO_FEATURES" ) ||
         !get_option<bool>( "AUTO_MINING" ) ) {
         return false;
     }

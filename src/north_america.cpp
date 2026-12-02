@@ -9,6 +9,7 @@
 #include "city.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "mongroup.h"
 #include "mp_client_conn.h"
 #include "options.h"
@@ -411,7 +412,7 @@ bool available()
 bool active()
 {
     static const dimension_id earth( "default" );
-    return g && g->north_america_world && g->get_dimension_prefix() == earth;
+    return g && g->sim_world().north_america_world && g->get_dimension_prefix() == earth;
 }
 
 std::string_view jurisdiction_at( point_abs_ms position )

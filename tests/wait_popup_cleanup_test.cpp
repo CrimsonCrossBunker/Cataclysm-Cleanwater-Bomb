@@ -15,6 +15,7 @@
 #include "clzones.h"
 #include "coordinates.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "imgui/imgui.h"
 #include "mapbuffer.h"
 #include "player_activity.h"
@@ -75,7 +76,7 @@ TEST_CASE( "session_cleanup_removes_wait_popup_and_restarts_progress_ui",
     io.Fonts->GetTexDataAsRGBA32( &pixels, &width, &height );
 
     restore_on_out_of_scope restore_turn( calendar::turn );
-    restore_on_out_of_scope restore_quit( g->uquit );
+    restore_on_out_of_scope restore_quit( g->sim_world().uquit );
     restore_on_out_of_scope restore_activity( u.mind().activity );
     restore_on_out_of_scope restore_backlog( u.mind().backlog );
     restore_on_out_of_scope restore_view_offset( u.mind().view_offset );
@@ -115,7 +116,7 @@ TEST_CASE( "session_cleanup_removes_wait_popup_and_restarts_progress_ui",
 
     // Exercise the shared end-of-session cleanup without death screens or
     // graveyard/world writes. The caller has already saved before QUIT_SAVED.
-    g->uquit = QUIT_SAVED;
+    g->sim_world().uquit = QUIT_SAVED;
     CHECK( cleanup_preserving_loaded_submaps() );
     CHECK( ui_adaptor::ui_stack_size() == baseline );
     CHECK( cleanup_preserving_loaded_submaps() );
@@ -124,7 +125,7 @@ TEST_CASE( "session_cleanup_removes_wait_popup_and_restarts_progress_ui",
     // Independently verify first-frame state, even if the cleanup assertion
     // above fails on the old implementation and leaves the popup alive.
     g->wait_popup_reset();
-    g->uquit = QUIT_NO;
+    g->sim_world().uquit = QUIT_NO;
     calendar::turn += 1_seconds;
     REQUIRE_FALSE( calendar::once_every( 1_minutes ) );
     if( !has_popup ) {

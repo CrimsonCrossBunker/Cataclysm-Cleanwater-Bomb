@@ -3,6 +3,7 @@
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/prompts/session_prompt_port.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 
 #include <algorithm>
 #include <array>
@@ -119,12 +120,12 @@
 
 vehicle *game::remoteveh()
 {
-    return get_remote_vehicle( u, get_map() );
+    return get_remote_vehicle( sim_world().u, get_map() );
 }
 
 void game::setremoteveh( vehicle *veh )
 {
-    set_remote_vehicle( u, get_map(), veh );
+    set_remote_vehicle( sim_world().u, get_map(), veh );
 }
 
 bool game::try_get_left_click_action( action_id &act, const tripoint_bub_ms &mouse_target )
@@ -135,12 +136,12 @@ bool game::try_get_left_click_action( action_id &act, const tripoint_bub_ms &mou
         if( final_destination.xy() == mouse_target.xy() ) {
             // Second click
             new_destination = false;
-            ccb::domains::character::set_destination( u,  destination_preview );
+            ccb::domains::character::set_destination( sim_world().u,  destination_preview );
             destination_preview.clear();
-            act = ccb::domains::character::get_next_auto_move_direction( u );
+            act = ccb::domains::character::get_next_auto_move_direction( sim_world().u );
             if( act == ACTION_NULL ) {
                 // Something went wrong
-                ccb::domains::character::clear_destination( u );
+                ccb::domains::character::clear_destination( sim_world().u );
                 return false;
             }
         }
@@ -148,7 +149,7 @@ bool game::try_get_left_click_action( action_id &act, const tripoint_bub_ms &mou
 
     if( new_destination ) {
         const std::optional<std::vector<tripoint_bub_ms>> try_route =
-        safe_route_to( u, mouse_target, 0, []( const std::string & msg ) {
+        safe_route_to( sim_world().u, mouse_target, 0, []( const std::string & msg ) {
             add_msg( msg );
         } );
         if( try_route.has_value() ) {
@@ -180,19 +181,19 @@ bool game::queue_contextual_actions( const tripoint_bub_ms &target,
     []( const action_id action ) {
         return action == ACTION_MOVE_UP || action == ACTION_MOVE_DOWN;
     } );
-    if( needs_current_tile && target != u.pos_bub() ) {
+    if( needs_current_tile && target != sim_world().u.pos_bub() ) {
         add_msg( m_info, _( "Vertical movement can only be queued for your current tile." ) );
         return false;
     }
 
     const player_activity queued_action( contextual_action_activity_actor( here.get_abs( target ),
             actions ) );
-    if( square_dist( target.xy(), u.pos_bub().xy() ) <= 1 ) {
-        u.assign_activity( queued_action );
+    if( square_dist( target.xy(), sim_world().u.pos_bub().xy() ) <= 1 ) {
+        sim_world().u.assign_activity( queued_action );
         return true;
     }
 
-    const std::optional<std::vector<tripoint_bub_ms>> route = safe_route_to( u, target, 1,
+    const std::optional<std::vector<tripoint_bub_ms>> route = safe_route_to( sim_world().u, target, 1,
     []( const std::string & msg ) {
         add_msg( msg );
     } );
@@ -200,7 +201,7 @@ bool game::queue_contextual_actions( const tripoint_bub_ms &target,
         return false;
     }
 
-    ccb::domains::character::set_destination( u,  *route, queued_action );
+    ccb::domains::character::set_destination( sim_world().u,  *route, queued_action );
     add_msg( m_info, n_gettext( "Queued %d action at the selected tile.",
                                 "Queued %d actions at the selected tile.", actions.size() ),
              static_cast<int>( actions.size() ) );
@@ -212,7 +213,7 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
     map &here = get_map();
 
     const bool cleared_destination = !destination_preview.empty();
-    ccb::domains::character::clear_destination( u );
+    ccb::domains::character::clear_destination( sim_world().u );
     destination_preview.clear();
 
     if( cleared_destination ) {
@@ -327,15 +328,15 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
     }
 #endif
 
-    const bool is_adjacent = square_dist( mouse_target.xy(), u.pos_bub().xy() ) <= 1;
-    const bool is_self = square_dist( mouse_target.xy(), u.pos_bub().xy() ) <= 0;
+    const bool is_adjacent = square_dist( mouse_target.xy(), sim_world().u.pos_bub().xy() ) <= 1;
+    const bool is_self = square_dist( mouse_target.xy(), sim_world().u.pos_bub().xy() ) <= 0;
     if( const monster *const mon = get_creature_tracker().creature_at<monster>( mouse_target ) ) {
-        if( !u.sees( here, *mon ) ) {
+        if( !sim_world().u.sees( here, *mon ) ) {
             add_msg( _( "Nothing relevant here." ) );
             return false;
         }
 
-        if( !u.get_wielded_item() || !u.get_wielded_item()->is_gun() ) {
+        if( !sim_world().u.get_wielded_item() || !sim_world().u.get_wielded_item()->is_gun() ) {
             add_msg( m_info, _( "You are not wielding a ranged weapon." ) );
             return false;
         }
@@ -344,8 +345,8 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
 
         act = ACTION_FIRE;
     } else if( is_adjacent &&
-               here.close_door( tripoint_bub_ms( mouse_target.xy(), u.posz() ),
-                                !here.is_outside( u.pos_bub() ), true ) ) {
+               here.close_door( tripoint_bub_ms( mouse_target.xy(), sim_world().u.posz() ),
+                                !here.is_outside( sim_world().u.pos_bub() ), true ) ) {
         act = ACTION_CLOSE;
     } else if( is_self ) {
         act = ACTION_PICKUP;

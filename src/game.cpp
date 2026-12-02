@@ -1,5 +1,6 @@
 #include "game.h"
 #include "domains/game/game_internal.h"
+#include "domains/game/sim_world.h"
 
 #include <algorithm>
 #include <chrono>
@@ -57,6 +58,7 @@
 #include "power_network.h"
 #include "render_backend.h"
 #include "scent_map.h"
+#include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/content_database.h"
 #include "sim/world/sim_config.h"
@@ -74,7 +76,6 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "worldfactory.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 
 //The one and only game instance
 std::unique_ptr<game> g;
@@ -132,8 +133,11 @@ void achievement_failed( const achievement *a, bool achievements_enabled )
 
 } // namespace
 
-game::game() :
-    scent_ptr( *this ),
+namespace ccb::sim
+{
+
+SimWorld::SimWorld( const game &gm ) :
+    scent_ptr( gm ),
     achievements_tracker_ptr( *stats_tracker_ptr, achievement_attained, achievement_failed, true ),
     m( *map_ptr ),
     current_map( *current_map_ptr ),
@@ -148,50 +152,63 @@ game::game() :
     next_item_uid( 1 ),
     next_monster_uid( 1 ),
     next_vehicle_uid( 1 ),
-    last_mouse_edge_scroll( std::chrono::steady_clock::now() ),
-    dimension_prefix( dimension_world_default ),
-    frontend_windows_( nullptr, []( game_frontend_windows * ) {} )
+    dimension_prefix( dimension_world_default )
 {
     current_map.set( &m );
+    content_db_ptr = std::make_unique<ContentDatabase>( ContentDatabase::empty() );
+    sim_config_ptr = std::make_unique<SimConfig>( SimConfig::defaults() );
+    primary_region_ptr = std::make_unique<SimulationRegion>( ObserverId::primary() );
+    primary_region_ptr->bind( &m, &scent, ccb::protocol::world_coord{}, 11 );
+}
+
+SimWorld::~SimWorld() = default;
+
+} // namespace ccb::sim
+
+game::game() :
+    last_mouse_edge_scroll( std::chrono::steady_clock::now() ),
+    frontend_windows_( nullptr, []( game_frontend_windows * ) {} )
+{
+    auto sim_world_owned = std::make_shared<ccb::sim::SimWorld>( *this );
+    ccb::sim::SimWorld &sw = *sim_world_owned;
+
+    ccb::sim::WorldRuntimeServices services;
+    services.content = sw.content_db_ptr.get();
+    services.config = sw.sim_config_ptr.get();
+    services.primary_map = &sw.m;
+    services.active_map = &sw.current_map;
+    services.primary_scent = &sw.scent;
+    services.creatures = &*sw.critter_tracker;
+    services.weather = &sw.weather;
+    services.events = &*sw.event_bus_ptr;
+    services.timed_events = &sw.timed_events;
+    services.stats = &*sw.stats_tracker_ptr;
+    services.achievements = &*sw.achievements_tracker_ptr;
+    services.memorial = &*sw.memorial_logger_ptr;
+    services.globals = &sw.global_variables_instance;
+    services.item_wakeups = &*sw.item_wakeup_manager_ptr;
+    services.controls = &*sw.player_controls_ptr;
+    services.npc_lifetimes = &*sw.npc_lifetimes_ptr;
+    services.primary_avatar = &sw.u;
+    services.player_view = &sw.u;
+    services.active_scenario = sw.scen;
+
+    world_runtime_ptr = std::make_unique<ccb::sim::WorldRuntime>( services, 1 );
+    world_runtime_ptr->attach_sim_world( std::move( sim_world_owned ) );
+    world_runtime_ptr->regions().register_primary( sw.primary_region_ptr.get() );
+    world_runtime_ptr->bind_owner_thread(
+        static_cast<std::uint64_t>( std::hash<std::thread::id> {}( std::this_thread::get_id() ) ) );
+
     first_redraw_since_waiting_started = true;
     reset_light_level();
-    events().subscribe( &*stats_tracker_ptr );
-    events().subscribe( &*kill_tracker_ptr );
-    events().subscribe( &*memorial_logger_ptr );
-    events().subscribe( &*achievements_tracker_ptr );
-    events().subscribe( &*spell_events_ptr );
+    events().subscribe( &*sw.stats_tracker_ptr );
+    events().subscribe( &*sw.kill_tracker_ptr );
+    events().subscribe( &*sw.memorial_logger_ptr );
+    events().subscribe( &*sw.achievements_tracker_ptr );
+    events().subscribe( &*sw.spell_events_ptr );
     debug_menu::debug_capture::instance().on_game_load( events() );
     world_generator = std::make_unique<worldfactory>();
     render_backend_ptr = create_render_backend();
-    content_db_ptr = std::make_unique<ccb::sim::ContentDatabase>( ccb::sim::ContentDatabase::empty() );
-    sim_config_ptr = std::make_unique<ccb::sim::SimConfig>( ccb::sim::SimConfig::defaults() );
-    primary_region_ptr = std::make_unique<ccb::sim::SimulationRegion>(
-                             ccb::sim::ObserverId::primary() );
-    primary_region_ptr->bind( &m, &scent, ccb::protocol::world_coord{}, 11 );
-    ccb::sim::WorldRuntimeServices services;
-    services.content = content_db_ptr.get();
-    services.config = sim_config_ptr.get();
-    services.primary_map = &m;
-    services.active_map = &current_map;
-    services.primary_scent = &scent;
-    services.creatures = &*critter_tracker;
-    services.weather = &weather;
-    services.events = &*event_bus_ptr;
-    services.timed_events = &timed_events;
-    services.stats = &*stats_tracker_ptr;
-    services.achievements = &*achievements_tracker_ptr;
-    services.memorial = &*memorial_logger_ptr;
-    services.globals = &global_variables_instance;
-    services.item_wakeups = &*item_wakeup_manager_ptr;
-    services.controls = &*player_controls_ptr;
-    services.npc_lifetimes = &*npc_lifetimes_ptr;
-    services.primary_avatar = &u;
-    services.player_view = &u;
-    services.active_scenario = scen;
-    world_runtime_ptr = std::make_unique<ccb::sim::WorldRuntime>( services, 1 );
-    world_runtime_ptr->regions().register_primary( primary_region_ptr.get() );
-    world_runtime_ptr->bind_owner_thread(
-        static_cast<std::uint64_t>( std::hash<std::thread::id> {}( std::this_thread::get_id() ) ) );
 }
 
 game::~game()
@@ -208,3 +225,62 @@ game::~game()
     }
 }
 
+ccb::sim::SimWorld &game::sim_world()
+{
+    return *world_runtime_ptr->sim_world();
+}
+
+const ccb::sim::SimWorld &game::sim_world() const
+{
+    return *world_runtime_ptr->sim_world();
+}
+
+cata_mp::world_session &game::multiplayer_session()
+{
+    return *sim_world().multiplayer_session_ptr;
+}
+
+npc_lifetime_registry &game::npc_lifetimes()
+{
+    return *sim_world().npc_lifetimes_ptr;
+}
+
+player_control_registry &game::player_controls()
+{
+    return *sim_world().player_controls_ptr;
+}
+
+player_control &game::local_player_controller()
+{
+    return *sim_world().local_player_control_ptr;
+}
+
+dimension_id game::get_dimension_prefix()
+{
+    return sim_world().dimension_prefix;
+}
+
+void game::set_seed( unsigned int s )
+{
+    sim_world().seed = s;
+}
+
+namespace cata::lua_platform
+{
+
+faction_manager &game_factions( game &gm )
+{
+    return *gm.sim_world().faction_manager_ptr;
+}
+
+int game_safe_mode_value( const game &gm )
+{
+    return static_cast<int>( gm.sim_world().safe_mode );
+}
+
+std::vector<lua_turn_task> &game_avatar_turn_tasks( game &gm )
+{
+    return gm.sim_world().lua_avatar_turn_tasks;
+}
+
+} // namespace cata::lua_platform

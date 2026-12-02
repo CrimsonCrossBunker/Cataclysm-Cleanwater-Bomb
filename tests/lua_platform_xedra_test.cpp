@@ -19,6 +19,7 @@
 #include "faction.h"
 #include "flag.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "global_vars.h"
 #include "item.h"
 #include "item_location.h"
@@ -407,7 +408,7 @@ TEST_CASE( "xedra_vampire_ascension_uses_native_kill_and_dialogue", "[.][mods][x
         const mission_type_id mission_type( "KILL_YOUR_BEST_FRIEND" );
         mission *first = create_mission( owner, mission_type );
         mission *second = create_mission( owner, mission_type );
-        faction *hunters = g->faction_manager_ptr->get( faction_id( "vampire_hunters" ), false );
+        faction *hunters = g->sim_world().faction_manager_ptr->get( faction_id( "vampire_hunters" ), false );
         REQUIRE( hunters != nullptr );
         const restore_on_out_of_scope restore_likes( hunters->likes_u );
         const restore_on_out_of_scope restore_respects( hunters->respects_u );
@@ -885,7 +886,7 @@ struct xedra_timer {
     void isolate( Character &character ) const {
         isolate( character.identity().lua_turn_tasks );
         if( character.capabilities().requires_prompts ) {
-            g->lua_avatar_turn_tasks.clear();
+            g->sim_world().lua_avatar_turn_tasks.clear();
         }
     }
 };
@@ -917,7 +918,7 @@ TEST_CASE( "xedra_anathema_sunlight_preserves_burn_and_sunrise_deadlines",
     const efftype_id fire( "onfire" );
     const xedra_timer burn_tick{ "anathema_sun_burn_due" };
     const xedra_timer daily{ "anathema_sunrise_due" };
-    std::vector<lua_turn_task> &global_tasks = g->lua_avatar_turn_tasks;
+    std::vector<lua_turn_task> &global_tasks = g->sim_world().lua_avatar_turn_tasks;
     const auto move = [&] {
         get_event_bus().send<event_type::avatar_moves>( mtype_id::NULL_ID(), here.ter( tile ).id(),
         move_mode_id( "walk" ), false, tile.z() );
@@ -1309,7 +1310,7 @@ TEST_CASE( "xedra_vampire_infection_preserves_progression_and_saved_timers",
         get_globals().set_global_value( "ps_min_woc", diag_value( 600.0 ) );
         get_globals().set_global_value( "ps_max_woc", diag_value( 900.0 ) );
         player.add_effect( sickness, 1_turns, true, 3 );
-        std::vector<lua_turn_task> &global = g->lua_avatar_turn_tasks;
+        std::vector<lua_turn_task> &global = g->sim_world().lua_avatar_turn_tasks;
         global.push_back( { due, "xedra_evolved", avatar_infection.handler, {} } );
         reload_xedra_avatar( player );
         CHECK( avatar_infection.due( global ) == due );

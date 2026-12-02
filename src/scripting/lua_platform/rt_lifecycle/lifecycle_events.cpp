@@ -515,7 +515,7 @@ bool has_character_turn_task( const Character &actor, std::string_view mod,
 
 bool has_avatar_turn_task( std::string_view mod, std::string_view handler )
 {
-    return g && has_turn_task_entry( g->lua_avatar_turn_tasks, mod, handler );
+    return g && has_turn_task_entry( cata::lua_platform::game_avatar_turn_tasks( *g ), mod, handler );
 }
 
 void queue_avatar_turn_task( time_point due, std::string_view mod, std::string_view handler )
@@ -523,7 +523,7 @@ void queue_avatar_turn_task( time_point due, std::string_view mod, std::string_v
     if( !g ) {
         return;
     }
-    g->lua_avatar_turn_tasks.push_back( lua_turn_task{
+    cata::lua_platform::game_avatar_turn_tasks( *g ).push_back( lua_turn_task{
         due, std::string( mod ), std::string( handler ), {}
     } );
 }
@@ -540,7 +540,7 @@ void process_character_turn_tasks( Character &actor )
     const time_point now = calendar::turn;
     const bool actor_alive = process_turn_task_queue( actor.identity().lua_turn_tasks, actor, now );
     if( actor_alive && actor.capabilities().requires_prompts && g ) {
-        process_turn_task_queue( g->lua_avatar_turn_tasks, actor, now );
+        process_turn_task_queue( cata::lua_platform::game_avatar_turn_tasks( *g ), actor, now );
     }
 }
 
@@ -548,7 +548,7 @@ void clear_character_turn_tasks( Character &actor )
 {
     actor.identity().lua_turn_tasks.clear();
     if( g ) {
-        g->lua_avatar_turn_tasks.clear();
+        cata::lua_platform::game_avatar_turn_tasks( *g ).clear();
     }
 }
 

@@ -63,6 +63,7 @@
 #include "current_map.h"
 #include "mp_queue.h"
 #include "mtype.h"
+#include "domains/game/sim_world.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -299,7 +300,7 @@ void grant_client_turn()
     // game state. Runs before the connected-check so it's current the moment a
     // client joins. Seed is constant for a session; the store is idempotent.
     mp_session().host_info.seed = g->get_seed();
-    mp_session().host_info.north_america_world = g->north_america_world;
+    mp_session().host_info.north_america_world = g->sim_world().north_america_world;
     // Capture the host avatar's OMT for the join 'welcome' so a client spawns into
     // the host's area, not its own scenario start_location.
     mp_capture_host_omt( get_avatar().pos_abs_omt() );
@@ -329,7 +330,7 @@ void wait_for_client_action()
     mp_session().host_waiting_for_clients = true;
     const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
     std::string previous_activity = get_avatar().mind().activity ? get_avatar().mind().activity.id().str() : "";
-    while( g->uquit == QUIT_NO && remote_turns_pending() ) {
+    while( g->sim_world().uquit == QUIT_NO && remote_turns_pending() ) {
         get_mp_queue().wait_for_event( std::chrono::milliseconds( 16 ) );
         process_mp_events();
         if( !remote_turns_pending() ) {

@@ -247,8 +247,8 @@
   "last": {
     "function_metrics_mode": "libclang",
     "metrics": {
-      "G1": 4547,
-      "G2": 955,
+      "G1": 4529,
+      "G2": 944,
       "G3": 449,
       "G4": 4873,
       "U1": 0,
@@ -266,7 +266,7 @@
       "F2": 458,
       "S1": 1180,
       "S2": 78,
-      "S3": 20,
+      "S3": 19,
       "H1_total": 1195,
       "D1": 0,
       "D2": 0,
@@ -296,7 +296,7 @@
       "U4_mp_reachable": 355,
       "U5_calls": 0,
       "V1_calls": 172,
-      "R1_wp_base": "aa2034e0086e3212ab2cd3e255e0d9f0bb489127",
+      "R1_wp_base": "8d47a540c74",
       "K1_by_symbol": {
         "CommandDispatcher": 0,
         "ChoiceSpec": 0,

@@ -87,6 +87,7 @@
     #include "mp_melee.h"
     #include "mp_unload.h"
     #include "mp_equipment.h"
+#include "domains/game/sim_world.h"
 #endif
 
 namespace ccb::internal::game_split
@@ -108,31 +109,31 @@ bool cancel_auto_move( Character &you, const std::string &text )
 } // namespace ccb::internal::game_split
 unsigned int game::get_seed() const
 {
-    return seed;
+    return sim_world().seed;
 }
 
 void game::set_npcs_dirty()
 {
-    npcs_dirty = true;
+    sim_world().npcs_dirty = true;
 }
 
 void game::set_critter_died()
 {
-    critter_died = true;
+    sim_world().critter_died = true;
 }
 int game::assign_mission_id()
 {
-    int ret = next_mission_id;
-    next_mission_id++;
+    int ret = sim_world().next_mission_id;
+    sim_world().next_mission_id++;
     return ret;
 }
 character_id game::assign_npc_id()
 {
-    if( next_npc_id.get_value() == std::numeric_limits<int>::max() ) {
+    if( sim_world().next_npc_id.get_value() == std::numeric_limits<int>::max() ) {
         throw std::overflow_error( "Character ID space exhausted" );
     }
-    character_id ret = next_npc_id;
-    ++next_npc_id;
+    character_id ret = sim_world().next_npc_id;
+    ++sim_world().next_npc_id;
     return ret;
 }
 
@@ -141,25 +142,25 @@ void game::observe_npc_id( character_id id )
     if( !id.is_valid() || id.get_value() == std::numeric_limits<int>::max() ) {
         throw std::invalid_argument( "Invalid persisted character ID" );
     }
-    if( !( id < next_npc_id ) ) {
-        next_npc_id = character_id( id.get_value() + 1 );
+    if( !( id < sim_world().next_npc_id ) ) {
+        sim_world().next_npc_id = character_id( id.get_value() + 1 );
     }
 }
 
 int64_t game::assign_item_uid()
 {
-    return next_item_uid++;
+    return sim_world().next_item_uid++;
 }
 
 int64_t game::assign_monster_uid()
 {
-    if( next_monster_uid <= 0 ) {
-        next_monster_uid = 1;
+    if( sim_world().next_monster_uid <= 0 ) {
+        sim_world().next_monster_uid = 1;
     }
-    if( next_monster_uid == std::numeric_limits<int64_t>::max() ) {
+    if( sim_world().next_monster_uid == std::numeric_limits<int64_t>::max() ) {
         return 0;
     }
-    return next_monster_uid++;
+    return sim_world().next_monster_uid++;
 }
 
 void game::observe_monster_uid( const int64_t uid )
@@ -170,21 +171,21 @@ void game::observe_monster_uid( const int64_t uid )
 
     constexpr int64_t max_uid = std::numeric_limits<int64_t>::max();
     if( uid == max_uid ) {
-        next_monster_uid = max_uid;
+        sim_world().next_monster_uid = max_uid;
     } else {
-        next_monster_uid = std::max( next_monster_uid, uid + 1 );
+        sim_world().next_monster_uid = std::max( sim_world().next_monster_uid, uid + 1 );
     }
 }
 
 int64_t game::assign_vehicle_uid()
 {
-    if( next_vehicle_uid <= 0 ) {
-        next_vehicle_uid = 1;
+    if( sim_world().next_vehicle_uid <= 0 ) {
+        sim_world().next_vehicle_uid = 1;
     }
-    if( next_vehicle_uid == std::numeric_limits<int64_t>::max() ) {
+    if( sim_world().next_vehicle_uid == std::numeric_limits<int64_t>::max() ) {
         return 0;
     }
-    return next_vehicle_uid++;
+    return sim_world().next_vehicle_uid++;
 }
 
 void game::observe_vehicle_uid( const int64_t uid )
@@ -195,25 +196,25 @@ void game::observe_vehicle_uid( const int64_t uid )
 
     constexpr int64_t max_uid = std::numeric_limits<int64_t>::max();
     if( uid == max_uid ) {
-        next_vehicle_uid = max_uid;
+        sim_world().next_vehicle_uid = max_uid;
     } else {
-        next_vehicle_uid = std::max( next_vehicle_uid, uid + 1 );
+        sim_world().next_vehicle_uid = std::max( sim_world().next_vehicle_uid, uid + 1 );
     }
 }
 
 int64_t game::assign_construction_uid()
 {
-    next_construction_uid = std::max<int64_t>( next_construction_uid, 1 );
-    if( next_construction_uid == std::numeric_limits<int64_t>::max() ) {
+    sim_world().next_construction_uid = std::max<int64_t>( sim_world().next_construction_uid, 1 );
+    if( sim_world().next_construction_uid == std::numeric_limits<int64_t>::max() ) {
         return 0;
     }
-    return next_construction_uid++;
+    return sim_world().next_construction_uid++;
 }
 
 void game::observe_construction_uid( int64_t uid )
 {
     if( uid > 0 ) {
-        next_construction_uid = std::max( next_construction_uid,
+        sim_world().next_construction_uid = std::max( sim_world().next_construction_uid,
                                           uid == std::numeric_limits<int64_t>::max() ? uid : uid + 1 );
     }
 }
@@ -315,7 +316,7 @@ const scenario *get_scenario()
 }
 void set_scenario( const scenario *new_scenario )
 {
-    g->scen = new_scenario;
+    g->sim_world().scen = new_scenario;
     legacy_runtime().set_scenario( new_scenario );
 }
 

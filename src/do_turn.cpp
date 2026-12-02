@@ -50,6 +50,7 @@
 #include "explosion.h"
 #include "field.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "game_constants.h"
 #include "gamemode.h"
 #include "help.h"
@@ -151,7 +152,7 @@ bool cleanup_at_end()
         ccb::sim::prompts::notify_gameplay_popup(
             "turn_handler::cleanup_at_end", client_exit_reason );
     }
-    if( g->uquit == QUIT_DIED || g->uquit == QUIT_SUICIDE ) {
+    if( g->sim_world().uquit == QUIT_DIED || g->sim_world().uquit == QUIT_SUICIDE ) {
         // Put (non-hallucinations) into the overmap so they are not lost.
         for( monster &critter : g->all_monsters() ) {
             g->despawn_monster( critter );
@@ -184,8 +185,8 @@ bool cleanup_at_end()
             replay_mode == replay_mode_t::replay
             ? std::chrono::seconds( 0 )
             : std::chrono::duration_cast<std::chrono::seconds>(
-                std::chrono::steady_clock::now() - g->time_of_last_load );
-        std::chrono::seconds total_time_played = g->time_played_at_last_load + time_since_load;
+                std::chrono::steady_clock::now() - g->sim_world().time_of_last_load );
+        std::chrono::seconds total_time_played = g->sim_world().time_played_at_last_load + time_since_load;
         get_event_bus().send<event_type::game_over>( total_time_played );
         // Struck the save_player_data here to forestall Weirdness
         g->move_save_to_graveyard();
@@ -264,8 +265,8 @@ bool cleanup_at_end()
             ccb::sim::prompts::notify_gameplay_popup(
                 "turn_handler::cleanup_at_end", retained_msg );
         }
-        if( g->gamemode ) {
-            g->gamemode = std::make_unique<special_game>(); // null gamemode or something..
+        if( g->sim_world().gamemode ) {
+            g->sim_world().gamemode = std::make_unique<special_game>(); // null gamemode or something..
         }
     }
 
@@ -728,7 +729,7 @@ void game::handle_progress_ui()
 {
 
     // handle activity/progress/waiting UI
-    const bool player_is_sleeping = u.has_effect( effect_sleep );
+    const bool player_is_sleeping = sim_world().u.has_effect( effect_sleep );
     bool wait_redraw = false;
     std::string wait_message;
     time_duration wait_refresh_rate;
@@ -736,24 +737,24 @@ void game::handle_progress_ui()
         wait_redraw = true;
         wait_message = _( "Wait till you wake up…" );
         wait_refresh_rate = 30_minutes;
-    } else if( const std::optional<std::string> progress = u.mind().activity.get_progress_message( u ) ) {
+    } else if( const std::optional<std::string> progress = sim_world().u.mind().activity.get_progress_message( sim_world().u ) ) {
         wait_redraw = true;
         wait_message = *progress;
         // MP: when our local activity is ACT_HELP_PARTNER, mirror the partner's
         // reported progress.  Our own moves_total uses a long fallback that
         // doesn't track the actual craft/build/etc the partner is doing.
         if( ( cata_mp::is_client_mode() || cata_mp::is_hosting() ) &&
-            u.mind().activity.id().str() == "ACT_HELP_PARTNER" ) {
+            sim_world().u.mind().activity.id().str() == "ACT_HELP_PARTNER" ) {
             wait_message = string_format( _( "%s: %d%%" ),
-                                          u.mind().activity.get_verb().translated(),
+                                          sim_world().u.mind().activity.get_verb().translated(),
                                           cata_mp::partner_activity_pct() );
         }
-        if( u.mind().activity.is_interruptible() && u.mind().activity.interruptable_with_kb ) {
+        if( sim_world().u.mind().activity.is_interruptible() && sim_world().u.mind().activity.interruptable_with_kb ) {
             wait_message += string_format( _( "\n%s to interrupt" ), press_x( ACTION_PAUSE ) );
         }
-        if( u.mind().activity.id() == ACT_AUTODRIVE ) {
+        if( sim_world().u.mind().activity.id() == ACT_AUTODRIVE ) {
             wait_refresh_rate = 1_turns;
-        } else if( u.mind().activity.id() == ACT_FIRSTAID ) {
+        } else if( sim_world().u.mind().activity.id() == ACT_FIRSTAID ) {
             wait_refresh_rate = 5_turns;
         } else {
             wait_refresh_rate = 5_minutes;
@@ -817,7 +818,7 @@ bool game::do_turn()
         if( input_replay::had_input_failure() || !save() ) {
             throw input_replay::replay_error( "Replay did not reach a successful save boundary" );
         }
-        uquit = QUIT_SAVED;
+        sim_world().uquit = QUIT_SAVED;
     }
 
     if( is_game_over() ) {
@@ -838,8 +839,8 @@ bool game::do_turn()
         const bool advance_view = cata_mp::client_begin_simulation_turn();
         map &here = get_map();
         if( advance_view ) {
-            if( new_game ) {
-                new_game = false;
+            if( sim_world().new_game ) {
+                sim_world().new_game = false;
                 get_weather().on_game_start();
             }
             get_weather().temperature_cache.clear();
@@ -848,34 +849,34 @@ bool game::do_turn()
             for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
                 ccb::domains::maps::set_lightmap_cache_dirty( here,  z );
             }
-            const bool sleeping = u.has_effect( effect_sleep );
-            const int moves = u.get_moves();
-            const activity_id activity = u.mind().activity.id();
-            cata_mp::set_client_turn_activity( u.mind().activity ? activity.str() : "" );
-            process_avatar_activity( u );
-            if( moves > 0 && ( sleeping || u.has_effect( effect_sleep ) ) ) {
-                u.set_moves( 0 );
+            const bool sleeping = sim_world().u.has_effect( effect_sleep );
+            const int moves = sim_world().u.get_moves();
+            const activity_id activity = sim_world().u.mind().activity.id();
+            cata_mp::set_client_turn_activity( sim_world().u.mind().activity ? activity.str() : "" );
+            process_avatar_activity( sim_world().u );
+            if( moves > 0 && ( sleeping || sim_world().u.has_effect( effect_sleep ) ) ) {
+                sim_world().u.set_moves( 0 );
             }
-            if( moves > 0 && u.get_moves() <= 0 ) {
+            if( moves > 0 && sim_world().u.get_moves() <= 0 ) {
                 cata_mp::client_dispatch_wait_for_activity( activity, true );
             }
         }
         if( do_avatar_action_loop() ) {
             return turn_handler::cleanup_at_end();
         }
-        if( u.get_moves() <= 0 ) {
+        if( sim_world().u.get_moves() <= 0 ) {
             ccb::sim::session::pump_input_events();
             handle_key_blocking_activity( 0 );
             std::this_thread::sleep_for( std::chrono::milliseconds( 10 ) );
         }
         if( advance_view ) {
-            update_avatar_memory( u );
+            update_avatar_memory( sim_world().u );
             here.invalidate_visibility_cache();
             // Body, effects, item processing and recurring scripts belong to
             // the server. A new view clock only advances presentation/input.
-            u.body_state().volume = 0;
-            update_avatar_power_display( u );
-            sounds::process_sound_markers( &u );
+            sim_world().u.body_state().volume = 0;
+            update_avatar_power_display( sim_world().u );
+            sounds::process_sound_markers( &sim_world().u );
         }
         present_turn();
         return false;
@@ -914,8 +915,8 @@ bool game::step_headless_turn( bool process_avatar_activities )
         return true;
     }
 
-    if( process_avatar_activities && u.mind().activity ) {
-        process_avatar_activity( u, /*poll_interrupt=*/false );
+    if( process_avatar_activities && sim_world().u.mind().activity ) {
+        process_avatar_activity( sim_world().u, /*poll_interrupt=*/false );
         if( is_game_over() ) {
             return true;
         }
@@ -932,11 +933,11 @@ void game::simulate_turn_prefix()
     weather_manager &weather = get_weather();
 
     // Increment game turn
-    if( new_game ) {
-        new_game = false;
+    if( sim_world().new_game ) {
+        sim_world().new_game = false;
         weather.on_game_start();
     } else {
-        gamemode->per_turn();
+        sim_world().gamemode->per_turn();
         // Only the authority advances the calendar; clients observe host time.
         if( cata_mp::should_advance_calendar() ) {
             calendar::turn += 1_turns;
@@ -946,15 +947,15 @@ void game::simulate_turn_prefix()
         cata::lua_platform::on_turn();
     }
     //used for dimension swapping
-    if( swapping_dimensions ) {
-        swapping_dimensions = false;
+    if( sim_world().swapping_dimensions ) {
+        sim_world().swapping_dimensions = false;
     }
     play_music( music::get_music_id_string() );
 
     // starting a new turn, clear out temperature cache
     weather.temperature_cache.clear();
 
-    if( npcs_dirty ) {
+    if( sim_world().npcs_dirty ) {
         load_npcs();
     }
 
@@ -966,15 +967,15 @@ void game::simulate_turn_prefix()
     }
     mission::process_all();
     map &m = get_map();
-    if( calendar::once_every( 1_days ) && !u.in_sleep_state() ) {
-        ccb::domains::character::maybe_gain_insensitivity( u );
+    if( calendar::once_every( 1_days ) && !sim_world().u.in_sleep_state() ) {
+        ccb::domains::character::maybe_gain_insensitivity( sim_world().u );
     }
     // If controlling a vehicle that is owned by someone else
     if( calendar::once_every( 1_minutes ) ) {
-        if( u.body_state().in_vehicle && u.body_state().controlling_vehicle ) {
-            vehicle *veh = veh_pointer_or_null( m.veh_at( u.pos_bub() ) );
-            if( veh && !veh->handle_potential_theft( u, true ) ) {
-                veh->handle_potential_theft( u, false, false );
+        if( sim_world().u.body_state().in_vehicle && sim_world().u.body_state().controlling_vehicle ) {
+            vehicle *veh = veh_pointer_or_null( m.veh_at( sim_world().u.pos_bub() ) );
+            if( veh && !veh->handle_potential_theft( sim_world().u, true ) ) {
+                veh->handle_potential_theft( sim_world().u, false, false );
             }
         }
     }
@@ -982,14 +983,14 @@ void game::simulate_turn_prefix()
     // If you're inside a wall or something and haven't been telefragged, let's get you out.
     // In client MP mode the server is authoritative for position.
     if( !cata_mp::is_client_mode() &&
-        ( m.impassable( u.pos_bub() ) && !ccb::domains::maps::impassable_field_at( m,  u.pos_bub() ) ) &&
-        !m.has_flag( ter_furn_flag::TFLAG_CLIMBABLE, u.pos_bub() ) ) {
-        ccb::domains::character::stagger( u );
+        ( m.impassable( sim_world().u.pos_bub() ) && !ccb::domains::maps::impassable_field_at( m,  sim_world().u.pos_bub() ) ) &&
+        !m.has_flag( ter_furn_flag::TFLAG_CLIMBABLE, sim_world().u.pos_bub() ) ) {
+        ccb::domains::character::stagger( sim_world().u );
     }
 
     // If riding a horse - chance to spook
-    if( u.is_mounted() ) {
-        ccb::domains::character::check_mount_is_spooked( u );
+    if( sim_world().u.is_mounted() ) {
+        ccb::domains::character::check_mount_is_spooked( sim_world().u );
     }
     overmapbuffer &omb = overmap_buffer;
     if( calendar::once_every( 1_days ) ) {
@@ -1009,7 +1010,7 @@ void game::simulate_turn_prefix()
 
     // Use the normal character and map save cycle for eviction. Check cache
     // pressure at most once per game minute.
-    if( !cata_mp::is_client_mode() && get_option<bool>( "AUTOSAVE" ) && !u.is_dead_state() ) {
+    if( !cata_mp::is_client_mode() && get_option<bool>( "AUTOSAVE" ) && !sim_world().u.is_dead_state() ) {
         if( calendar::once_every( 1_turns * get_option<int>( "AUTOSAVE_TURNS" ) ) ) {
             autosave();
         } else if( calendar::once_every( 1_minutes ) ) {
@@ -1036,28 +1037,28 @@ void game::simulate_turn_prefix()
 
     // In server mode the avatar is a simulation host, not a controllable player.
     if( cata_mp::is_server_mode() ) {
-        u.set_moves( 0 );
-        u.set_hunger( 0 );
-        u.set_thirst( 0 );
-        u.set_sleep_deprivation( 0 );
-        u.set_stamina( u.get_stamina_max() );
-        u.healall( 100 );
+        sim_world().u.set_moves( 0 );
+        sim_world().u.set_hunger( 0 );
+        sim_world().u.set_thirst( 0 );
+        sim_world().u.set_sleep_deprivation( 0 );
+        sim_world().u.set_stamina( sim_world().u.get_stamina_max() );
+        sim_world().u.healall( 100 );
     }
 
     // Clients use their host-clocked character phase in do_turn().
     if( !g_suppress_prefix_avatar_activity ) {
-        process_avatar_activity( u );
+        process_avatar_activity( sim_world().u );
     }
 
     // Process NPC sound events before they move or they hear themselves talking
-    process_npc_sounds( *this, u );
+    process_npc_sounds( *this, sim_world().u );
 
     music::deactivate_music_id( music::music_id::sound );
 
     // Process sound events into sound markers for display to the player.
-    sounds::process_sound_markers( &u );
+    sounds::process_sound_markers( &sim_world().u );
 
-    if( u.is_deaf() ) {
+    if( sim_world().u.is_deaf() ) {
         sfx::do_hearing_loss();
     }
 }
@@ -1068,18 +1069,18 @@ bool game::do_avatar_action_loop()
     map &m = get_map();
 
     // Capture pre-loop state for MP client dispatch.
-    const int pre_act_moves = u.get_moves();
-    const bool pre_act_had_activity = static_cast<bool>( u.mind().activity );
+    const int pre_act_moves = sim_world().u.get_moves();
+    const bool pre_act_had_activity = static_cast<bool>( sim_world().u.mind().activity );
 
     // avatar processes human input through handle_action()
-    if( !u.has_effect( effect_sleep ) || uquit == QUIT_WATCH ) {
-        if( u.get_moves() > 0 || uquit == QUIT_WATCH ) {
+    if( !sim_world().u.has_effect( effect_sleep ) || sim_world().uquit == QUIT_WATCH ) {
+        if( sim_world().u.get_moves() > 0 || sim_world().uquit == QUIT_WATCH ) {
             // Tracks the position last memorized inside the step loop below.
             // Seeded with the turn-start position, which the previous turn's
             // end-of-turn update_map_memory already recorded, so a turn that is
             // a single step (the common case) triggers no extra memorise here.
-            tripoint_bub_ms last_memorized_pos = u.pos_bub( m );
-            while( u.get_moves() > 0 || uquit == QUIT_WATCH ) {
+            tripoint_bub_ms last_memorized_pos = sim_world().u.pos_bub( m );
+            while( sim_world().u.get_moves() > 0 || sim_world().uquit == QUIT_WATCH ) {
 
                 // handle_action() may cause map updates, creatures to die
                 ccb::domains::maps::process_falling( m );
@@ -1087,12 +1088,12 @@ bool game::do_avatar_action_loop()
 
                 mon_info_update();
                 // Process any new sounds the player caused during their turn.
-                process_npc_sounds( *this, u );
+                process_npc_sounds( *this, sim_world().u );
                 explosion_handler::process_explosions();
-                sounds::process_sound_markers( &u );
-                if( !u.mind().activity && uquit != QUIT_WATCH
-                    && ( !ccb::domains::character::has_distant_destination( u ) || calendar::once_every( 10_seconds ) ) ) {
-                    render_mid_step( u, m, last_memorized_pos );
+                sounds::process_sound_markers( &sim_world().u );
+                if( !sim_world().u.mind().activity && sim_world().uquit != QUIT_WATCH
+                    && ( !ccb::domains::character::has_distant_destination( sim_world().u ) || calendar::once_every( 10_seconds ) ) ) {
+                    render_mid_step( sim_world().u, m, last_memorized_pos );
                 }
 
                 if( queue_screenshot ) {
@@ -1103,8 +1104,8 @@ bool game::do_avatar_action_loop()
                 {
                     save_pending_dimension_checkpoint();
                     if( ccb::sim::prompts::handle_player_turn_action() ) {
-                        ++moves_since_last_save;
-                        ccb::domains::character::action_taken( u );
+                        ++sim_world().moves_since_last_save;
+                        ccb::domains::character::action_taken( sim_world().u );
                         if( cata_mp::is_hosting() ) {
                             cata_mp::host_broadcast_post_action();
                         }
@@ -1122,25 +1123,25 @@ bool game::do_avatar_action_loop()
                     return true;
                 }
 
-                if( uquit == QUIT_WATCH ) {
+                if( sim_world().uquit == QUIT_WATCH ) {
                     break;
                 }
 
                 // avatar processes moves for activities started by handle_action()
-                const activity_id iter_pre_act = u.mind().activity ? u.mind().activity.id()
+                const activity_id iter_pre_act = sim_world().u.mind().activity ? sim_world().u.mind().activity.id()
                                                  : activity_id::NULL_ID();
-                process_avatar_activity( u );
+                process_avatar_activity( sim_world().u );
                 // Client: if a multi-turn activity just ended mid-input-loop,
                 // emit the end signal immediately and burn remaining moves to ack.
                 const std::string &mid_iter_act = cata_mp::get_client_turn_activity();
                 const bool mid_iter_orphan =
-                    !mid_iter_act.empty() && !u.mind().activity;
-                if( cata_mp::is_client_mode() && ( iter_pre_act || mid_iter_orphan ) && !u.mind().activity ) {
+                    !mid_iter_act.empty() && !sim_world().u.mind().activity;
+                if( cata_mp::is_client_mode() && ( iter_pre_act || mid_iter_orphan ) && !sim_world().u.mind().activity ) {
                     const std::string ended_id = iter_pre_act ? iter_pre_act.str() : mid_iter_act;
                     cata_mp::set_client_turn_activity( std::string() );
                     cata_mp::client_send_activity_end( ended_id );
                     if( !cata_mp::is_client_waiting_for_ack() ) {
-                        u.set_moves( 0 );
+                        sim_world().u.set_moves( 0 );
                         cata_mp::client_dispatch_wait_for_activity(
                             activity_id(), /*force_idle=*/true );
                     }
@@ -1148,11 +1149,11 @@ bool game::do_avatar_action_loop()
             }
             // Client: detect activity end post-loop.
             const std::string &post_loop_act = cata_mp::get_client_turn_activity();
-            const bool post_orphan = !post_loop_act.empty() && !u.mind().activity;
-            const bool activity_just_ended = ( pre_act_had_activity || post_orphan ) && !u.mind().activity;
-            const bool moves_consumed = pre_act_moves > 0 && u.get_moves() <= 0;
+            const bool post_orphan = !post_loop_act.empty() && !sim_world().u.mind().activity;
+            const bool activity_just_ended = ( pre_act_had_activity || post_orphan ) && !sim_world().u.mind().activity;
+            const bool moves_consumed = pre_act_moves > 0 && sim_world().u.get_moves() <= 0;
             if( cata_mp::is_client_mode() && activity_just_ended ) {
-                const std::string ended_id = pre_act_had_activity ? u.mind().activity ?
+                const std::string ended_id = pre_act_had_activity ? sim_world().u.mind().activity ?
                                              activity_id::NULL_ID().str() : "" : post_loop_act;
                 cata_mp::set_client_turn_activity( std::string() );
                 if( !ended_id.empty() ) {
@@ -1163,7 +1164,7 @@ bool game::do_avatar_action_loop()
                 ( moves_consumed || activity_just_ended ) &&
                 !cata_mp::is_client_waiting_for_ack() ) {
                 cata_mp::client_dispatch_wait_for_activity(
-                    u.mind().activity ? u.mind().activity.id() : activity_id::NULL_ID(), /*force_idle=*/true );
+                    sim_world().u.mind().activity ? sim_world().u.mind().activity.id() : activity_id::NULL_ID(), /*force_idle=*/true );
             }
             // Reset displayed sound markers now that the turn is over.
             sounds::reset_markers();
@@ -1178,9 +1179,9 @@ bool game::do_avatar_action_loop()
                                  std::chrono::steady_clock::now() );
             if( ( now - start ).count() > 100 ) {
                 // Client: detect activity cancellation during passive wait.
-                const bool had_act_pre = cata_mp::is_client_mode() && u.mind().activity;
+                const bool had_act_pre = cata_mp::is_client_mode() && sim_world().u.mind().activity;
                 handle_key_blocking_activity( 0 );
-                if( cata_mp::is_client_mode() && had_act_pre && !u.mind().activity ) {
+                if( cata_mp::is_client_mode() && had_act_pre && !sim_world().u.mind().activity ) {
                     cata_mp::set_client_turn_activity( std::string() );
                     cata_mp::client_send_activity_end( "" );
                     if( !cata_mp::is_client_waiting_for_ack() ) {
@@ -1196,8 +1197,8 @@ bool game::do_avatar_action_loop()
             // If player is performing a task, a monster is dangerously close,
             // and monster can reach to the player or it has some sort of a ranged attack,
             // warn them regardless of previous safemode warnings
-            if( u.mind().activity ) {
-                for( std::pair<const distraction_type, std::string> &dist : u.mind().activity.get_distractions() ) {
+            if( sim_world().u.mind().activity ) {
+                for( std::pair<const distraction_type, std::string> &dist : sim_world().u.mind().activity.get_distractions() ) {
                     if( cancel_activity_or_ignore_query( dist.first, dist.second ) ) {
                         break;
                     }
@@ -1221,18 +1222,18 @@ void game::simulate_turn_suffix()
         // or the option has been deactivated,
         // might also happen when someone dives from a moving car.
         // or when using the handbrake.
-        vehicle *veh = veh_pointer_or_null( m.veh_at( u.pos_bub() ) );
+        vehicle *veh = veh_pointer_or_null( m.veh_at( sim_world().u.pos_bub() ) );
         calc_driving_offset( veh );
     }
 
     scent_map &scent = get_scent();
     overmapbuffer &omb = overmap_buffer;
     // No-scent debug mutation has to be processed here or else it takes time to start working
-    if( !u.has_flag( json_flag_NO_SCENT ) ) {
-        scent.set( u.pos_bub(), u.body_state().scent, ccb::domains::character::get_type_of_scent( u ) );
-        omb.set_scent( u.pos_abs_omt(), u.body_state().scent );
+    if( !sim_world().u.has_flag( json_flag_NO_SCENT ) ) {
+        scent.set( sim_world().u.pos_bub(), sim_world().u.body_state().scent, ccb::domains::character::get_type_of_scent( sim_world().u ) );
+        omb.set_scent( sim_world().u.pos_abs_omt(), sim_world().u.body_state().scent );
     }
-    scent.update( u.pos_bub(), m );
+    scent.update( sim_world().u.pos_bub(), m );
 
     // We need floor cache before checking falling 'n stuff
     ccb::domains::maps::build_floor_caches( m );
@@ -1274,7 +1275,7 @@ void game::simulate_turn_suffix()
         ccb::domains::maps::process_items( m );
     }
     explosion_handler::process_explosions();
-    ccb::domains::maps::creature_in_field( m,  u );
+    ccb::domains::maps::creature_in_field( m,  sim_world().u );
 
     // Apply sounds from previous turn to monster and NPC AI.
     sounds::process_sounds();
@@ -1292,10 +1293,10 @@ void game::simulate_turn_suffix()
     if( cata_mp::is_hosting() ) {
         cata_mp::wait_for_client_action();
     }
-    monmove( *this, u );
+    monmove( *this, sim_world().u );
 
     if( calendar::once_every( time_between_npc_OM_moves ) ) {
-        overmap_npc_move( *this, u );
+        overmap_npc_move( *this, sim_world().u );
     }
     if( session.has_regions() ) {
         const map_simulation_regions regions = session.simulation_regions( m );
@@ -1312,18 +1313,18 @@ void game::simulate_turn_suffix()
     // Replenish moves through the current local character assignment.
     local_player_controller().process_turn();
 
-    update_avatar_memory( u );
+    update_avatar_memory( sim_world().u );
 
     // Per-turn world-state updates previously ran inside present_turn().
     // Moving them here keeps simulation advancing every tick regardless of
     // whether the renderer is gated.
-    if( session.has_regions() || ( levz >= 0 && !u.is_underwater() ) ) {
+    if( session.has_regions() || ( levz >= 0 && !sim_world().u.is_underwater() ) ) {
         handle_weather_effects( get_weather().weather_id );
     }
 
     m.invalidate_visibility_cache();
 
-    update_character_environment( u );
+    update_character_environment( sim_world().u );
     if( calendar::once_every( 1_minutes ) ) {
         for( npc &guy : all_npcs() ) {
             if( guy.has_native_player_control() ) {
@@ -1334,22 +1335,22 @@ void game::simulate_turn_suffix()
         }
     }
 
-    finish_character_turn( u );
-    update_avatar_power_display( u );
+    finish_character_turn( sim_world().u );
+    update_avatar_power_display( sim_world().u );
 }
 
 void game::present_turn()
 {
     CATA_PROFILE_SCOPE();
 
-    if( u.get_moves() < 0 && get_option<bool>( "FORCE_REDRAW" ) ) {
+    if( sim_world().u.get_moves() < 0 && get_option<bool>( "FORCE_REDRAW" ) ) {
         ccb::sim::prompts::redraw_gameplay_ui();
         ccb::sim::session::refresh_display();
     }
 
     handle_progress_ui();
 
-    if( !u.is_deaf() ) {
+    if( !sim_world().u.is_deaf() ) {
         sfx::remove_hearing_loss();
     }
     sfx::do_danger_music();

@@ -20,6 +20,7 @@
 #include "effect.h"
 #include "faction.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "game_constants.h"
 #include "map.h"
 #include "mood_face.h"
@@ -536,19 +537,19 @@ std::pair<std::string, nc_color> display::safe_mode_text_color( const bool class
     // draw_stat_narrow and draw_stat_wide display "On" or "Off" value
     std::string s_text;
     if( classic_mode ) {
-        if( g->safe_mode || get_option<bool>( "AUTOSAFEMODE" ) ) {
+        if( g->sim_world().safe_mode || get_option<bool>( "AUTOSAFEMODE" ) ) {
             s_text = _( "SAFE" );
         }
     } else {
-        s_text = g->safe_mode ? _( "On" ) : _( "Off" );
+        s_text = g->sim_world().safe_mode ? _( "On" ) : _( "Off" );
     }
 
     // By default, color is green if safe, red otherwise
-    nc_color s_color = g->safe_mode ? c_green : c_red;
+    nc_color s_color = g->sim_world().safe_mode ? c_green : c_red;
     // If auto-safe-mode is enabled, go to light red, yellow, and green as the turn limit approaches
-    if( g->safe_mode == SAFE_MODE_OFF && get_option<bool>( "AUTOSAFEMODE" ) ) {
+    if( g->sim_world().safe_mode == SAFE_MODE_OFF && get_option<bool>( "AUTOSAFEMODE" ) ) {
         time_duration s_return = time_duration::from_turns( get_option<int>( "AUTOSAFEMODETURNS" ) );
-        int iPercent = g->turnssincelastmon * 100 / s_return;
+        int iPercent = g->sim_world().turnssincelastmon * 100 / s_return;
         if( iPercent >= 100 ) {
             s_color = c_green;
         } else if( iPercent >= 75 ) {

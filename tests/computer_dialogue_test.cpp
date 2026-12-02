@@ -14,6 +14,7 @@
 #include "dialogue.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "item_location.h"
 #include "json_loader.h"
 #include "map.h"
@@ -116,12 +117,12 @@ TEST_CASE( "dimension_travel_invalidates_the_departed_terminal_safely",
     restore_on_out_of_scope restore_saves( world_generator->active_world->world_saves );
     world_generator->active_world->world_saves.clear();
     const dimension_id origin = g->get_dimension_prefix();
-    const bool previous_checkpoint = g->dimension_checkpoint_pending;
+    const bool previous_checkpoint = g->sim_world().dimension_checkpoint_pending;
     on_out_of_scope return_home( [&]() {
         if( g->get_dimension_prefix() != origin ) {
             g->travel_to_dimension( origin, {}, {}, std::nullopt, nullptr );
         }
-        g->dimension_checkpoint_pending = previous_checkpoint;
+        g->sim_world().dimension_checkpoint_pending = previous_checkpoint;
     } );
     map &here = get_map();
     const tripoint_bub_ms position( 60, 60, 0 );
@@ -133,7 +134,7 @@ TEST_CASE( "dimension_travel_invalidates_the_departed_terminal_safely",
     REQUIRE( g->travel_to_dimension( dimension_world_netherum_labyrinth_safehouse, {}, {},
                                      std::nullopt, nullptr ) );
 
-    CHECK( g->dimension_checkpoint_pending );
+    CHECK( g->sim_world().dimension_checkpoint_pending );
     CHECK( speaker->get_computer() == nullptr );
     CHECK( speaker->disp_name() == "Labyrinth terminal" );
     CHECK( speaker->pos_abs() == original_position );

@@ -123,6 +123,7 @@
     #include "mp_melee.h"
     #include "mp_unload.h"
     #include "mp_equipment.h"
+#include "domains/game/sim_world.h"
 #endif
 
 static const damage_type_id damage_bash( "bash" );
@@ -296,7 +297,7 @@ static void autopulp_or_butcher( Character &u )
 
 point_rel_sm game::place_player( const tripoint_bub_ms &dest_loc, bool quick )
 {
-    return place_character( u, dest_loc, quick );
+    return place_character( sim_world().u, dest_loc, quick );
 }
 
 point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_loc, bool quick )
@@ -540,7 +541,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
         return point_rel_sm::zero;
     }
     //Auto pulp or butcher and Auto foraging
-    if( is_primary_player( who ) && !quick && get_option<bool>( "AUTO_FEATURES" )  && mostseen == 0 &&
+    if( is_primary_player( who ) && !quick && get_option<bool>( "AUTO_FEATURES" )  && sim_world().mostseen == 0 &&
         !who.is_mounted() ) {
         static constexpr std::array<direction, 8> adjacentDir = {
             direction::NORTH, direction::NORTHEAST, direction::EAST, direction::SOUTHEAST,
@@ -730,10 +731,10 @@ void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_play
     map &here = get_map();
 
     // if player is teleporting around, they don't bring their horse with them
-    if( u.is_mounted() ) {
-        u.remove_effect( effect_riding );
-        u.body_state().mounted_creature->remove_effect( effect_ridden );
-        u.body_state().mounted_creature = nullptr;
+    if( sim_world().u.is_mounted() ) {
+        sim_world().u.remove_effect( effect_riding );
+        sim_world().u.body_state().mounted_creature->remove_effect( effect_ridden );
+        sim_world().u.body_state().mounted_creature = nullptr;
     }
     const bool hosting = cata_mp::is_hosting() && &here == &reality_bubble();
     if( hosting ) {
@@ -745,8 +746,8 @@ void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_play
             despawn_monster( critter );
         }
     }
-    if( u.body_state().in_vehicle ) {
-        ccb::domains::maps::unboard_vehicle( here,  u.pos_bub() );
+    if( sim_world().u.body_state().in_vehicle ) {
+        ccb::domains::maps::unboard_vehicle( here,  sim_world().u.pos_bub() );
     }
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
         ccb::domains::maps::clear_vehicle_list( here,  z );
@@ -758,7 +759,7 @@ void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_play
     // player will be centered in the middle of the map.
     const tripoint_abs_sm map_sm_pos =
         project_to<coords::sm>( om_dest ) - point( HALF_MAPSIZE, HALF_MAPSIZE );
-    const tripoint_bub_ms player_pos( u.pos_bub().xy(), map_sm_pos.z() );
+    const tripoint_bub_ms player_pos( sim_world().u.pos_bub().xy(), map_sm_pos.z() );
     load_map( map_sm_pos );
     if( hosting ) {
         unload_creatures_outside_resident_maps();
@@ -772,7 +773,7 @@ void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_play
     }
     update_overmap_seen();
     // update weather now as it could be different on the new location
-    weather.set_nextweather( calendar::turn );
+    sim_world().weather.set_nextweather( calendar::turn );
     if( move_player ) {
         place_player( player_pos );
     }

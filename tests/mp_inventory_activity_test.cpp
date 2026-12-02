@@ -40,6 +40,7 @@
 #include "event_bus.h"
 #include "event_subscriber.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "game_constants.h"
 #include "clzones.h"
 #include "zone_edit.h"
@@ -3595,8 +3596,8 @@ TEST_CASE( "automatic_and_examine_tool_entries_only_create_client_views",
     const tripoint_bub_ms target = who.pos_bub() + tripoint::east;
     const override_option auto_features( "AUTO_FEATURES", "true" );
     const override_option auto_mining( "AUTO_MINING", "true" );
-    restore_on_out_of_scope restore_mostseen( g->mostseen );
-    g->mostseen = 0;
+    restore_on_out_of_scope restore_mostseen( g->sim_world().mostseen );
+    g->sim_world().mostseen = 0;
     cata_mp::set_client_mode( true );
     who.set_moves( 100 );
     auto rng_before = rng_get_engine();

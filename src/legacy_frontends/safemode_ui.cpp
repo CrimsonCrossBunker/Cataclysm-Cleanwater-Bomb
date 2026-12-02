@@ -32,6 +32,7 @@
 #include "filesystem.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "legacy_frontends/input/input_context.h"
 #include "json.h"
 #include "json_loader.h"
@@ -498,8 +499,8 @@ void safemode::show( const std::string &custom_name_in, bool is_safemode_in )
         mvwprintz( w_header, point( locx, 2 ), c_white, safe_mode_enabled_text );
         locx += utf8_width( safe_mode_enabled_text );
         locx += shortcut_print( w_header, point( locx + 1, 2 ),
-                                ( g->safe_mode == SAFE_MODE_ON ? c_light_green : c_light_red ), c_white,
-                                ( g->safe_mode == SAFE_MODE_ON ? _( "True" ) : _( "False" ) ) );
+                                ( g->sim_world().safe_mode == SAFE_MODE_ON ? c_light_green : c_light_red ), c_white,
+                                ( g->sim_world().safe_mode == SAFE_MODE_ON ? _( "True" ) : _( "False" ) ) );
 
         wattron( w_header, c_light_gray );
         for( auto &pos : column_pos ) {

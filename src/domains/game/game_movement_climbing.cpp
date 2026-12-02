@@ -117,6 +117,7 @@
     #include "mp_melee.h"
     #include "mp_unload.h"
     #include "mp_equipment.h"
+#include "domains/game/sim_world.h"
 #endif
 
 static const character_modifier_id character_modifier_slip_prevent_mod( "slip_prevent_mod" );
@@ -130,7 +131,7 @@ static const trait_id trait_BADKNEES( "BADKNEES" );
 float game::slip_down_chance( climb_maneuver maneuver, climbing_aid_id aid_id,
                               bool show_chance_messages )
 {
-    return slip_down_chance( u, maneuver, aid_id, show_chance_messages );
+    return slip_down_chance( sim_world().u, maneuver, aid_id, show_chance_messages );
 }
 
 float game::slip_down_chance( const Character &who, climb_maneuver, climbing_aid_id aid_id,
@@ -283,7 +284,7 @@ float game::slip_down_chance( const Character &who, climb_maneuver, climbing_aid
 bool game::slip_down( climb_maneuver maneuver, climbing_aid_id aid_id,
                       bool show_chance_messages )
 {
-    return slip_down( u, maneuver, aid_id, show_chance_messages );
+    return slip_down( sim_world().u, maneuver, aid_id, show_chance_messages );
 }
 
 bool game::slip_down( Character &who, climb_maneuver maneuver, climbing_aid_id aid_id,
@@ -319,15 +320,15 @@ void game::climb_down( const tripoint_bub_ms &examp )
     if( cata_mp::client_query_vertical_move( -1, here.get_abs( examp ) ) ) {
         return;
     }
-    if( const auto choice = query_climb_down( u, here, examp ) ) {
-        execute_vertical_move( u, here, *choice );
+    if( const auto choice = query_climb_down( sim_world().u, here, examp ) ) {
+        execute_vertical_move( sim_world().u, here, *choice );
     }
 }
 
 void game::climb_down_using( const tripoint_bub_ms &examp, climbing_aid_id aid_id,
                              bool deploy_affordance )
 {
-    climb_down_using( u, examp, aid_id, deploy_affordance, false );
+    climb_down_using( sim_world().u, examp, aid_id, deploy_affordance, false );
 }
 
 bool game::can_climb_down_using( Character &who, const tripoint_bub_ms &examp,

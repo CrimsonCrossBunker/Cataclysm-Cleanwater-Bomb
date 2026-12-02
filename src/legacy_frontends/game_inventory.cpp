@@ -63,6 +63,7 @@
 #include "flag.h"
 #include "flat_set.h"
 #include "flexbuffer_json.h"
+#include "domains/game/sim_world.h"
 #include "game.h"
 #include "game_constants.h"
 #include "gunmod_ui.h"
@@ -569,7 +570,7 @@ item_location game_menus::inv::take_off()
 item_location game::inv_map_splice( const item_filter &filter, const std::string &title, int radius,
                                     const std::string &none_message )
 {
-    return inv_internal( u, inventory_filter_preset( convert_filter( filter ) ),
+    return inv_internal( sim_world().u, inventory_filter_preset( convert_filter( filter ) ),
                          title, radius, none_message );
 }
 
@@ -577,13 +578,13 @@ item_location game::inv_map_splice( const inventory_selector_preset &preset,
                                     const std::string &title,
                                     int radius, const std::string &none_message )
 {
-    return inv_internal( u, preset, title, radius, none_message );
+    return inv_internal( sim_world().u, preset, title, radius, none_message );
 }
 
 item_location game::inv_map_splice( const item_location_filter &filter, const std::string &title,
                                     int radius, const std::string &none_message )
 {
-    return inv_internal( u, inventory_filter_preset( filter ),
+    return inv_internal( sim_world().u, inventory_filter_preset( filter ),
                          title, radius, none_message );
 }
 
@@ -4474,6 +4475,7 @@ int game::inventory_item_menu( item_location locThisItem,
                                const std::function<int()> &iWidth,
                                const inventory_item_menu_position position )
 {
+    avatar &u = sim_world().u;
     int cMenu = static_cast<int>( '+' );
 
     item &oThisItem = *locThisItem;
@@ -5035,7 +5037,7 @@ void ccb::legacy_frontends::menus::open_item_action_menu( avatar &u, item_locati
 
 void game::item_action_menu( item_location loc )
 {
-    ccb::legacy_frontends::menus::open_item_action_menu( u, std::move( loc ) );
+    ccb::legacy_frontends::menus::open_item_action_menu( sim_world().u, std::move( loc ) );
 }
 
 namespace
@@ -5232,6 +5234,7 @@ void game::reload_item()
 
 void game::disp_NPCs()
 {
+    avatar &u = sim_world().u;
     map &here = get_map();
 
     const tripoint_abs_omt ppos = u.pos_abs_omt();
@@ -5302,6 +5305,7 @@ void game::disp_NPCs()
 
 std::optional<tripoint_bub_ms> game::look_around()
 {
+    avatar &u = sim_world().u;
     tripoint_bub_ms center = u.pos_bub() + u.mind().view_offset;
     look_around_result result = look_around( /*show_window=*/true, center, center, false, false,
         false );
@@ -5317,6 +5321,7 @@ look_around_result game::look_around(
     if( ccb::legacy_frontends::menus::is_prompt_headless() ) {
         return look_around_result{};
     }
+    avatar &u = sim_world().u;
     map &here = get_map();
     const int view_z_range = ccb::domains::maps::observer_z_range( here,  u );
 
@@ -5708,7 +5713,7 @@ void game::draw_panels( bool force_draw )
                 if( panel.always_draw || draw_this_turn ) {
                     catacurses::window w = catacurses::newwin( h, panel.get_width(),
                         point( sidebar_right ? TERMX - panel.get_width() : 0, y ) );
-                    int tmp_h = panel.draw( { u, w, panel.get_widget() } );
+                    int tmp_h = panel.draw( { sim_world().u, w, panel.get_widget() } );
                     h += tmp_h;
                     if( tmp_h < 0 ) {
                         y += h;
@@ -5748,6 +5753,7 @@ void game::draw_panels( bool force_draw )
 
 void game::draw_ter( const bool draw_sounds )
 {
+    avatar &u = sim_world().u;
     map &here = get_map();
 
     draw_ter( u.pos_bub( here ) + u.mind().view_offset, is_looking,
@@ -5756,6 +5762,7 @@ void game::draw_ter( const bool draw_sounds )
 
 void game::draw_ter( const tripoint_bub_ms &center, const bool looking, const bool draw_sounds )
 {
+    avatar &u = sim_world().u;
     map &here = get_map();
     const tripoint_bub_ms pos = u.pos_bub();
 

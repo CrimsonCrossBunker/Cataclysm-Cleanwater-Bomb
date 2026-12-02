@@ -34,6 +34,7 @@
 #include "faction.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "item.h"
 #include "item_location.h"
 #include "json_loader.h"
@@ -162,7 +163,7 @@ TEST_CASE( "lua_platform_drop_stolen_items_matches_native_item_return",
         clear_map_without_vision();
     } );
 
-    g->faction_manager_ptr->create_if_needed();
+    g->sim_world().faction_manager_ptr->create_if_needed();
     avatar &setup_player = get_avatar();
     npc &subject = spawn_npc( setup_player.pos_bub().xy() + point::east, "thug" );
     subject.set_fac( faction_your_followers );

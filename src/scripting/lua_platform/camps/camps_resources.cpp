@@ -1,3 +1,4 @@
+#include "lua_platform_runtime.h"
 #include "scripting/lua_platform/camps/camps_internal.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -17,7 +18,7 @@ static faction *resolve_camp_owner( basecamp &camp,
         error = game_handle_error{ "invalid_owner", "The camp has no owner faction" };
         return nullptr;
     }
-    faction *owner = g->faction_manager_ptr->get( owner_id, false );
+    faction *owner = cata::lua_platform::game_factions( *g ).get( owner_id, false );
     if( owner == nullptr ) {
         error = game_handle_error{ "invalid_owner", "The camp owner faction is not live" };
         return nullptr;

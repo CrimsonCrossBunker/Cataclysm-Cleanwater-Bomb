@@ -27,6 +27,7 @@
 #include "faction.h"
 #include "faction_camp.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "game_constants.h"
 #include "item.h"
 #include "item_components.h"
@@ -87,12 +88,12 @@ void reserve_platform_camp_id( const std::uint64_t id )
 template<>
 const faction &string_id<faction>::obj() const
 {
-    return *g->faction_manager_ptr->get( *this );
+    return *g->sim_world().faction_manager_ptr->get( *this );
 }
 
 faction *basecamp::fac() const
 {
-    return g->faction_manager_ptr->get( owner );
+    return g->sim_world().faction_manager_ptr->get( owner );
 }
 
 

@@ -27,6 +27,7 @@
 #include "faction.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "game_constants.h"
 #include "input_enums.h"
 #include "item.h"
@@ -138,7 +139,7 @@ bool Pickup::query_thief( const item &it )
                                    "pickup::query_thief", stealing_prompt, force_uc );
     // Get faction info for item so we can set steal persist
     const faction_id owner = it.get_owner();
-    faction *owner_fac = g->faction_manager_ptr->get( owner, false );
+    faction *owner_fac = g->sim_world().faction_manager_ptr->get( owner, false );
     if( answer == "YES" ) {
         if( owner_fac ) {
             owner_fac->steal_persist = std::nullopt;
@@ -224,7 +225,7 @@ static bool pick_one_up( Character &player_character, item_location &loc, int qu
             return true;
         } else if( thief_mode != "THIEF_STEAL" ) {
             // Default (THIEF_ASK) - check faction steal_persist
-            faction *owner_fac = g->faction_manager_ptr->get( newit.get_owner(), false );
+            faction *owner_fac = g->sim_world().faction_manager_ptr->get( newit.get_owner(), false );
             if( owner_fac && owner_fac->steal_persist.has_value() ) {
                 if( !*owner_fac->steal_persist ) {
                     return true; // NEVER

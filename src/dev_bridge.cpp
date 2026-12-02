@@ -49,6 +49,7 @@
 #include "effect.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "get_version.h"
 #include "input_enums.h"
 #include "item.h"
@@ -187,7 +188,7 @@ bool is_world_ready()
 {
     return state().in_world.load( std::memory_order_acquire ) &&
            g != nullptr &&
-           g->uquit == QUIT_NO &&
+           g->sim_world().uquit == QUIT_NO &&
            world_generator != nullptr &&
            world_generator->active_world != nullptr;
 }
@@ -874,7 +875,7 @@ std::string handle_debug_action( const JsonObject &params )
     } else if( action == "quicksave" ) {
         g->quicksave();
     } else if( action == "quit_game" ) {
-        g->uquit = QUIT_NOSAVED;
+        g->sim_world().uquit = QUIT_NOSAVED;
     } else {
         throw std::runtime_error( "Unknown debug_action: " + action );
     }

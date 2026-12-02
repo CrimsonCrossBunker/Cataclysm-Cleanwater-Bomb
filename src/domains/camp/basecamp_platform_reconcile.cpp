@@ -9,6 +9,7 @@
 #include "avatar.h"
 #include "faction.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "npc.h"
 
 using namespace ccb::internal::camp_split;
@@ -117,7 +118,7 @@ bool basecamp::platform_reconcile_task_reservations(
             continue;
         }
         if( owner.is_null() || g == nullptr ||
-            g->faction_manager_ptr->get( owner, false ) == nullptr ) {
+            g->sim_world().faction_manager_ptr->get( owner, false ) == nullptr ) {
             task.awaiting_reconciliation = true;
             continue;
         }

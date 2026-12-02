@@ -102,6 +102,7 @@
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "domains/game/sim_world.h"
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
 static const efftype_id effect_contacts( "contacts" );
@@ -121,30 +122,30 @@ void game::use_computer( const tripoint_bub_ms &p )
 {
     map &here = get_map();
 
-    if( u.has_trait( trait_ILLITERATE ) ) {
+    if( sim_world().u.has_trait( trait_ILLITERATE ) ) {
         add_msg( m_info, _( "You can not read a computer screen!" ) );
         return;
     }
-    if( u.is_blind() ) {
+    if( sim_world().u.is_blind() ) {
         // we don't have screen readers in game
         add_msg( m_info, _( "You can not see a computer screen!" ) );
         return;
     }
-    if( u.has_flag( json_flag_HYPEROPIC ) && !u.worn_with_flag( flag_FIX_FARSIGHT ) &&
-        !u.has_effect( effect_contacts ) && !u.has_effect( effect_transition_contacts ) &&
-        !u.has_flag( json_flag_ENHANCED_VISION ) ) {
+    if( sim_world().u.has_flag( json_flag_HYPEROPIC ) && !sim_world().u.worn_with_flag( flag_FIX_FARSIGHT ) &&
+        !sim_world().u.has_effect( effect_contacts ) && !sim_world().u.has_effect( effect_transition_contacts ) &&
+        !sim_world().u.has_flag( json_flag_ENHANCED_VISION ) ) {
         add_msg( m_info, _( "You'll need to put on reading glasses before you can see the screen." ) );
         return;
     }
-    if( u.has_flag( json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS ) ) {
+    if( sim_world().u.has_flag( json_flag_TEMPORARY_SHAPESHIFT_NO_HANDS ) ) {
         add_msg( m_info, _( "Without hands, you can't use a computer." ) );
         return;
     }
-    if( u.has_effect( effect_incorporeal ) ) {
+    if( sim_world().u.has_effect( effect_incorporeal ) ) {
         add_msg( m_info, _( "You lack the substance to use the computer." ) );
         return;
     }
-    if( u.has_flag( json_flag_CANNOT_USE_COMPUTERS ) ) {
+    if( sim_world().u.has_flag( json_flag_CANNOT_USE_COMPUTERS ) ) {
         add_msg( m_info, _( "You don't have any idea how to use this thing." ) );
         return;
     }
@@ -164,14 +165,14 @@ void game::use_computer( const tripoint_bub_ms &p )
     const safe_reference<computer> terminal_reference = used->get_safe_reference();
     if( used->has_platform_access_handler() &&
         !cata::lua_platform::invoke_computer_access_handler(
-            *used, u ).value_or( false ) ) {
+            *used, sim_world().u ).value_or( false ) ) {
         return;
     }
     if( !terminal_reference ) {
         return;
     }
     if( used->dialogue_on_access ) {
-        u.talk_to( get_talker_for( used ) );
+        sim_world().u.talk_to( get_talker_for( used ) );
     } else {
         computer_session( *used ).use();
     }
@@ -195,12 +196,12 @@ void game::exam_vehicle( vehicle &veh, const point_rel_ms &c, int deck )
 
 void game::open_gate( const tripoint_bub_ms &p )
 {
-    gates::open_gate( p, u );
+    gates::open_gate( p, sim_world().u );
 }
 
 void game::moving_vehicle_dismount( const tripoint_bub_ms &dest_loc )
 {
-    moving_vehicle_dismount( u, dest_loc );
+    moving_vehicle_dismount( sim_world().u, dest_loc );
 }
 
 void game::moving_vehicle_dismount( Character &who, const tripoint_bub_ms &dest_loc )
@@ -251,7 +252,7 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
 {
     map &here = get_map();
 
-    if( !p && !here.veh_at( u.pos_bub() ) ) {
+    if( !p && !here.veh_at( sim_world().u.pos_bub() ) ) {
         if( vehicle *remote_veh = remoteveh() ) { // remote controls have priority
             for( const vpart_reference &vpr : remote_veh->get_avail_parts( "REMOTE_CONTROLS" ) ) {
                 ccb::domains::vehicles::interaction::interact_with( *(remote_veh),  &here, vpr.pos_bub( here ) );
@@ -263,7 +264,7 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
     vehicle *veh = nullptr;
     bool controls_ok = false;
     bool reins_ok = false;
-    const tripoint_bub_ms player_pos = u.pos_bub();
+    const tripoint_bub_ms player_pos = sim_world().u.pos_bub();
     const tripoint_bub_ms target_pos = p.value_or( player_pos );
 
     if( const optional_vpart_position vp = here.veh_at( target_pos ) ) {
@@ -276,12 +277,12 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
                    && ccb::domains::vehicles::fuel::get_harnessed_animal( *(veh),  here );
 
         if( target_pos == player_pos ) {
-            if( veh->player_in_control( here, u ) ) {
+            if( veh->player_in_control( here, sim_world().u ) ) {
                 // player already "driving" - offer ways to leave
                 if( controls_ok ) {
-                    ccb::domains::vehicles::interaction::interact_with( *(veh),  &here, u.pos_bub() );
+                    ccb::domains::vehicles::interaction::interact_with( *(veh),  &here, sim_world().u.pos_bub() );
                 } else if( reins_idx >= 0 ) {
-                    u.body_state().controlling_vehicle = false;
+                    sim_world().u.body_state().controlling_vehicle = false;
                     add_msg( m_info, _( "You let go of the reins." ) );
                 }
                 return;
@@ -293,8 +294,8 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
                 ccb::domains::vehicles::interaction::interact_with( *(veh),  &here, target_pos );
                 return; // interact_with offers to hotwire
             }
-            const auto selection = query_vehicle_control( u, here, *veh, here.get_abs( target_pos ), "take" );
-            if( !selection || !execute_vehicle_control( u, here, *selection ) ) {
+            const auto selection = query_vehicle_control( sim_world().u, here, *veh, here.get_abs( target_pos ), "take" );
+            if( !selection || !execute_vehicle_control( sim_world().u, here, *selection ) ) {
                 return;
             }
             // Native activity assignment can invoke callbacks that remove the vehicle.
@@ -303,9 +304,9 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
                 return;
             }
             // Success!
-            if( u.body_state().controlling_vehicle ) {
+            if( sim_world().u.body_state().controlling_vehicle ) {
                 for( const tripoint_abs_ms &target : veh->get_points() ) {
-                    u.memorize_clear_decoration( target, "vp_" );
+                    sim_world().u.memorize_clear_decoration( target, "vp_" );
                     ccb::domains::maps::memory_cache_dec_set_dirty( here,  here.get_bub( target ), true );
                 }
                 veh->is_following = false;
@@ -322,7 +323,7 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
         int num_valid_controls = 0;
         std::optional<tripoint_bub_ms> vehicle_position;
         std::optional<vpart_reference> vehicle_controls;
-        for( const tripoint_bub_ms &elem : here.points_in_radius( u.pos_bub(), 1 ) ) {
+        for( const tripoint_bub_ms &elem : here.points_in_radius( sim_world().u.pos_bub(), 1 ) ) {
             if( const optional_vpart_position vp = here.veh_at( elem ) ) {
                 const std::optional<vpart_reference> controls = vp.value().part_with_feature( "CONTROLS", true );
                 if( controls ) {
@@ -356,7 +357,7 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
         }
         if( vehicle_controls ) {
             veh = &vehicle_controls->vehicle();
-            if( !veh->handle_potential_theft( u ) ) {
+            if( !veh->handle_potential_theft( sim_world().u ) ) {
                 return;
             }
             ccb::domains::vehicles::interaction::interact_with( *(veh),  &here, *vehicle_position );
@@ -365,9 +366,9 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
         add_msg( _( "No vehicle controls found there." ) );
     }
 
-    if( u.body_state().controlling_vehicle && veh ) {
+    if( sim_world().u.body_state().controlling_vehicle && veh ) {
         for( const tripoint_abs_ms &target : veh->get_points() ) {
-            u.memorize_clear_decoration( target, "vp_" );
+            sim_world().u.memorize_clear_decoration( target, "vp_" );
             ccb::domains::maps::memory_cache_dec_set_dirty( here,  here.get_bub( target ), true );
         }
         veh->is_following = false;
@@ -382,9 +383,9 @@ void game::examine( bool with_pickup )
 
     // if we are driving a vehicle, examine the
     // current tile without asking.
-    const optional_vpart_position vp = here.veh_at( u.pos_bub() );
-    if( vp && vp->vehicle().player_in_control( here, u ) ) {
-        examine( u.pos_bub(), with_pickup );
+    const optional_vpart_position vp = here.veh_at( sim_world().u.pos_bub() );
+    if( vp && vp->vehicle().player_in_control( here, sim_world().u ) ) {
+        examine( sim_world().u.pos_bub(), with_pickup );
         return;
     }
 
@@ -407,9 +408,9 @@ void game::examine( bool with_pickup )
         return;
     }
     const tripoint_bub_ms examp( examp_wc->x, examp_wc->y, examp_wc->z );
-    u.mind().manual_examine = true;
+    sim_world().u.mind().manual_examine = true;
     examine( examp, with_pickup );
-    u.mind().manual_examine = false;
+    sim_world().u.mind().manual_examine = false;
 }
 
 std::string game::get_fire_fuel_string( const tripoint_bub_ms &examp ) const
@@ -427,7 +428,7 @@ std::string game::get_fire_fuel_string( const tripoint_bub_ms &examp ) const
             }
             time_duration fire_age = fire->get_field_age();
             // half-life inclusion
-            int mod = 5 - u.get_skill_level( skill_survival );
+            int mod = 5 - sim_world().u.get_skill_level( skill_survival );
             mod = std::max( mod, 0 );
             if( fire_age >= 0_turns ) {
                 if( mod >= 4 ) { // = survival level 0-1
@@ -493,8 +494,8 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
         if( mon != nullptr ) {
             add_msg( _( "There is a %s." ), mon->get_name() );
             if( cata::lua_platform::allow_native_monster_interaction(
-                    u, *mon ) ) {
-                if( mon->has_effect( effect_pet ) && !u.is_mounted() ) {
+                    sim_world().u, *mon ) ) {
+                if( mon->has_effect( effect_pet ) && !sim_world().u.is_mounted() ) {
                     if( monexamine::pet_menu( *mon ) ) {
                         return;
                     }
@@ -507,23 +508,23 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
                     if( monexamine::pay_bot( *mon ) ) {
                         return;
                     }
-                } else if( mon->attitude_to( u ) ==
+                } else if( mon->attitude_to( sim_world().u ) ==
                            Creature::Attitude::FRIENDLY &&
-                           !u.is_mounted() ) {
+                           !sim_world().u.is_mounted() ) {
                     if( monexamine::mfriend_menu( *mon ) ) {
                         return;
                     }
                 } else if( mon->has_flag(
                                mon_flag_CONVERSATION ) &&
                            !mon->type->chat_topics.empty() ) {
-                    u.talk_to( get_talker_for( mon ) );
+                    sim_world().u.talk_to( get_talker_for( mon ) );
                 }
             }
         } else {
-            ccb::domains::character::cant_do_mounted( u );
+            ccb::domains::character::cant_do_mounted( sim_world().u );
         }
         npc *np = dynamic_cast<npc *>( c );
-        if( np != nullptr && !ccb::domains::character::cant_do_mounted( u ) ) {
+        if( np != nullptr && !ccb::domains::character::cant_do_mounted( sim_world().u ) ) {
             if( npc_menu( *np ) ) {
                 return;
             }
@@ -532,7 +533,7 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
 
     const optional_vpart_position vp = here.veh_at( examp );
     if( vp ) {
-        if( !u.is_mounted() || u.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
+        if( !sim_world().u.is_mounted() || sim_world().u.body_state().mounted_creature->has_flag( mon_flag_RIDEABLE_MECH ) ) {
             if( !vp->vehicle().is_appliance() ) {
                 ccb::domains::vehicles::interaction::interact_with( vp->vehicle(),  &here, examp, with_pickup );
             } else {
@@ -544,42 +545,42 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
         }
     }
 
-    iexamine::part_con( u, examp );
+    iexamine::part_con( sim_world().u, examp );
     // trap::iexamine will handle the invisible traps.
     here.tr_at( examp ).examine( examp );
 
-    if( here.has_flag( ter_furn_flag::TFLAG_CONSOLE, examp ) && !u.is_mounted() ) {
+    if( here.has_flag( ter_furn_flag::TFLAG_CONSOLE, examp ) && !sim_world().u.is_mounted() ) {
         use_computer( examp );
         return;
-    } else if( here.has_flag( ter_furn_flag::TFLAG_CONSOLE, examp ) && u.is_mounted() ) {
+    } else if( here.has_flag( ter_furn_flag::TFLAG_CONSOLE, examp ) && sim_world().u.is_mounted() ) {
         add_msg( m_warning, _( "You cannot use a console while mounted." ) );
     }
     const furn_t &xfurn_t = here.furn( examp ).obj();
     const ter_t &xter_t = here.ter( examp ).obj();
 
-    const tripoint_bub_ms player_pos = u.pos_bub();
+    const tripoint_bub_ms player_pos = sim_world().u.pos_bub();
 
     if( here.has_furn( examp ) ) {
-        if( !ccb::domains::character::cant_do_mounted( u ) ) {
+        if( !ccb::domains::character::cant_do_mounted( sim_world().u ) ) {
             if( !here.has_flag( "FREE_TO_EXAMINE", examp ) &&
                 !warn_player_maybe_anger_local_faction( false, true ) ) {
                 return; // player declined to mess with faction's stuff
             }
-            xfurn_t.examine( u, examp );
+            xfurn_t.examine( sim_world().u, examp );
         }
     } else {
-        if( xter_t.can_examine( examp ) && !u.is_mounted() ) {
+        if( xter_t.can_examine( examp ) && !sim_world().u.is_mounted() ) {
             if( !here.has_flag( "FREE_TO_EXAMINE", examp ) &&
                 !warn_player_maybe_anger_local_faction( false, true ) ) {
                 return; // player declined to mess with faction's stuff
             }
-            xter_t.examine( u, examp );
+            xter_t.examine( sim_world().u, examp );
         }
     }
 
     // Did the player get moved? Bail out if so; our examp probably
     // isn't valid anymore.
-    if( player_pos != u.pos_bub() ) {
+    if( player_pos != sim_world().u.pos_bub() ) {
         return;
     }
 
@@ -589,7 +590,7 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
     }
 
     // In case of teleport trap or somesuch
-    if( player_pos != u.pos_bub() ) {
+    if( player_pos != sim_world().u.pos_bub() ) {
         return;
     }
 
@@ -617,9 +618,9 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
                    xfurn_t.has_examine( iexamine::workbench ) ) {
             return;
         } else {
-            sounds::process_sound_markers( &u );
+            sounds::process_sound_markers( &sim_world().u );
             // Pick up items, if there are any, unless there is reason to not to
-            if( with_pickup && here.has_items( examp ) && !u.is_mounted() &&
+            if( with_pickup && here.has_items( examp ) && !sim_world().u.is_mounted() &&
                 !here.has_flag( ter_furn_flag::TFLAG_NO_PICKUP_ON_EXAMINE, examp ) &&
                 !ccb::domains::maps::only_liquid_in_liquidcont( here,  examp ) ) {
                 pickup( examp );

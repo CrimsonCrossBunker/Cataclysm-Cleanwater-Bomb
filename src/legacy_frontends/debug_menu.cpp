@@ -75,6 +75,7 @@
 #include "faction.h"
 #include "filesystem.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "game_inventory.h"
 #include "global_vars.h"
 #include "imgui/imgui.h"
@@ -1944,8 +1945,8 @@ static void character_edit_desc_menu( Character &you )
 static faction *select_faction()
 {
     std::vector<faction *> factions;
-    for( const auto &elem : g->faction_manager_ptr->all() ) {
-        factions.push_back( g->faction_manager_ptr->get( elem.first ) );
+    for( const auto &elem : g->sim_world().faction_manager_ptr->all() ) {
+        factions.push_back( g->sim_world().faction_manager_ptr->get( elem.first ) );
     }
 
     if( factions.empty() ) {
@@ -3537,7 +3538,7 @@ static void spawn_npc()
     new_fac_id += temp->identity().name;
     new_fac_id += std::to_string( temp->getID().get_value() );
     // create a new "lone wolf" faction for this one NPC
-    faction *new_solo_fac = g->faction_manager_ptr->add_new_faction( temp->identity().name,
+    faction *new_solo_fac = g->sim_world().faction_manager_ptr->add_new_faction( temp->identity().name,
         faction_id( new_fac_id ), faction_no_faction );
     temp->set_fac( new_solo_fac ? new_solo_fac->id : faction_no_faction );
     g->load_npcs();
@@ -4314,7 +4315,7 @@ const std::vector<debug_action_entry> &all_actions()
             debug_menu_index::PRINT_FACTION_INFO, translate_marker( "Print faction info" ), "faction print", "Data", []()
             {
                 int count = 0;
-                for( const auto &elem : g->faction_manager_ptr->all() ) {
+                for( const auto &elem : g->sim_world().faction_manager_ptr->all() ) {
                     std::cout << std::to_string( count ) << " Faction_id key in factions map = " << elem.first.str() <<
                               std::endl;
                     std::cout << std::to_string( count ) << " Faction name associated with this id is " <<
@@ -4601,7 +4602,7 @@ const std::vector<debug_action_entry> &all_actions()
                 if( query_yn(
                         _( "Quit without saving?  This may cause issues such as duplicated or missing items and vehicles!" ) ) ) {
                     get_avatar().set_moves( 0 );
-                    g->uquit = QUIT_NOSAVED;
+                    g->sim_world().uquit = QUIT_NOSAVED;
                 }
             }
         },

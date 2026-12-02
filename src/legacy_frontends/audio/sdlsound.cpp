@@ -40,6 +40,7 @@
 #include "units.h"
 #include "avatar.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "mp_gamestate.h"
 
 #define dbg(x) DebugLog((x),D_SDL) << __FILE__ << ":" << __LINE__ << ": "
@@ -854,7 +855,7 @@ bool sfx::has_exact_variant_sound( std::string_view id, std::string_view variant
 
 static bool is_time_slowed()
 {
-    if( g == nullptr || g->uquit != QUIT_NO ) {
+    if( g == nullptr || g->sim_world().uquit != QUIT_NO ) {
         return false;
     }
     // if the player have significantly more moves than their speed, they probably used an artifact/CBM to slow time.

@@ -2,6 +2,7 @@
 #include "sim/session/viewport_presentation_port.h"
 
 #include "game.h" // IWYU pragma: associated
+#include "domains/game/sim_world.h"
 
 #include <algorithm>
 #include <fstream>
@@ -113,9 +114,9 @@ void game::serialize_json( std::ostream &fout )
     json.member( "game_start", calendar::start_of_game );
     json.member( "initial_season", static_cast<int>( calendar::initial_season ) );
     json.member( "dimension_prefix", get_dimension_prefix() );
-    json.member( "auto_travel_mode", auto_travel_mode );
-    json.member( "run_mode", static_cast<int>( safe_mode ) );
-    json.member( "mostseen", mostseen );
+    json.member( "auto_travel_mode", sim_world().auto_travel_mode );
+    json.member( "run_mode", static_cast<int>( sim_world().safe_mode ) );
+    json.member( "mostseen", sim_world().mostseen );
     // current map coordinates
     tripoint_abs_sm pos_abs_sm = get_map().get_abs_sub();
     point_abs_om pos_om;
@@ -127,28 +128,28 @@ void game::serialize_json( std::ostream &fout )
     json.member( "om_x", pos_om.x() );
     json.member( "om_y", pos_om.y() );
     // view offset
-    json.member( "view_offset_x", u.mind().view_offset.x() );
-    json.member( "view_offset_y", u.mind().view_offset.y() );
-    json.member( "view_offset_z", u.mind().view_offset.z() );
+    json.member( "view_offset_x", sim_world().u.mind().view_offset.x() );
+    json.member( "view_offset_y", sim_world().u.mind().view_offset.y() );
+    json.member( "view_offset_z", sim_world().u.mind().view_offset.z() );
 
-    json.member( "grscent", scent.serialize() );
-    json.member( "typescent", scent.serialize( true ) );
+    json.member( "grscent", sim_world().scent.serialize() );
+    json.member( "typescent", sim_world().scent.serialize( true ) );
 
     // Then each monster
-    json.member( "active_monsters", *critter_tracker );
+    json.member( "active_monsters", *sim_world().critter_tracker );
 
     json.member( "driving_view_offset", driving_view_offset );
-    json.member( "turnssincelastmon", turnssincelastmon );
+    json.member( "turnssincelastmon", sim_world().turnssincelastmon );
     json.member( "bVMonsterLookFire", bVMonsterLookFire );
 
     // save stats.
-    json.member( "stats_tracker", *stats_tracker_ptr );
-    json.member( "achievements_tracker", *achievements_tracker_ptr );
+    json.member( "stats_tracker", *sim_world().stats_tracker_ptr );
+    json.member( "achievements_tracker", *sim_world().achievements_tracker_ptr );
 
-    json.member( "player", u );
+    json.member( "player", sim_world().u );
     json.member( "lua_avatar_turn_tasks" );
     json.start_array();
-    for( const lua_turn_task &task : lua_avatar_turn_tasks ) {
+    for( const lua_turn_task &task : sim_world().lua_avatar_turn_tasks ) {
         json.start_object();
         json.member( "due", task.due );
         json.member( "mod", task.mod );
@@ -157,9 +158,9 @@ void game::serialize_json( std::ostream &fout )
         json.end_object();
     }
     json.end_array();
-    global_variables_instance.serialize( json );
+    sim_world().global_variables_instance.serialize( json );
     Messages::serialize( json );
-    json.member( "unique_npcs", unique_npcs );
+    json.member( "unique_npcs", sim_world().unique_npcs );
     json.end_object();
 }
 
@@ -260,22 +261,22 @@ void game::unserialize_impl( const JsonObject &data )
             debugmsg( "invalid dimension loaded, using default dimension instead" );
             loaded_dimension_prefix = dimension_world_default;
         }
-        dimension_prefix = loaded_dimension_prefix;
+        sim_world().dimension_prefix = loaded_dimension_prefix;
         load_dimension_data();
     }
 
-    data.read( "auto_travel_mode", auto_travel_mode );
+    data.read( "auto_travel_mode", sim_world().auto_travel_mode );
     data.read( "run_mode", tmprun );
-    data.read( "mostseen", mostseen );
+    data.read( "mostseen", sim_world().mostseen );
     data.read( "levx", lev.x() );
     data.read( "levy", lev.y() );
     data.read( "levz", lev.z() );
     data.read( "om_x", com.x() );
     data.read( "om_y", com.y() );
 
-    data.read( "view_offset_x", u.mind().view_offset.x() );
-    data.read( "view_offset_y", u.mind().view_offset.y() );
-    data.read( "view_offset_z", u.mind().view_offset.z() );
+    data.read( "view_offset_x", sim_world().u.mind().view_offset.x() );
+    data.read( "view_offset_y", sim_world().u.mind().view_offset.y() );
+    data.read( "view_offset_z", sim_world().u.mind().view_offset.z() );
 
     calendar::turn = time_point( tmpturn );
     calendar::start_of_cataclysm = time_point( tmpcalstart );
@@ -286,23 +287,23 @@ void game::unserialize_impl( const JsonObject &data )
 
     load_map( project_combine( com, lev ), /*pump_events=*/true );
 
-    safe_mode = static_cast<safe_mode_type>( tmprun );
+    sim_world().safe_mode = static_cast<safe_mode_type>( tmprun );
 
     std::string linebuff;
     std::string linebuf;
     if( data.read( "grscent", linebuf ) && data.read( "typescent", linebuff ) ) {
-        scent.deserialize( linebuf );
-        scent.deserialize( linebuff, true );
+        sim_world().scent.deserialize( linebuf );
+        sim_world().scent.deserialize( linebuff, true );
     } else {
-        scent.reset();
+        sim_world().scent.reset();
     }
-    data.read( "active_monsters", *critter_tracker );
+    data.read( "active_monsters", *sim_world().critter_tracker );
 
     data.has_null( "stair_monsters" ); // TEMPORARY until 0.G
     data.has_null( "monstairz" ); // TEMPORARY until 0.G
 
     data.read( "driving_view_offset", driving_view_offset );
-    data.read( "turnssincelastmon", turnssincelastmon );
+    data.read( "turnssincelastmon", sim_world().turnssincelastmon );
     data.read( "bVMonsterLookFire", bVMonsterLookFire );
 
     // Older saves kept this character's count in the game root. Migrate it
@@ -310,11 +311,11 @@ void game::unserialize_impl( const JsonObject &data )
     const JsonObject player_data = data.get_object( "player" );
     if( !player_data.has_member( "kill_tracker" ) && data.has_object( "kill_tracker" ) ) {
         const JsonObject legacy_kills = data.get_object( "kill_tracker" );
-        u.load( player_data, &legacy_kills );
+        sim_world().u.load( player_data, &legacy_kills );
     } else {
-        u.deserialize( player_data );
+        sim_world().u.deserialize( player_data );
     }
-    lua_avatar_turn_tasks.clear();
+    sim_world().lua_avatar_turn_tasks.clear();
     if( data.has_array( "lua_avatar_turn_tasks" ) ) {
         for( JsonObject elem : data.get_array( "lua_avatar_turn_tasks" ) ) {
             lua_turn_task temp;
@@ -322,7 +323,7 @@ void game::unserialize_impl( const JsonObject &data )
             elem.read( "mod", temp.mod );
             elem.read( "handler", temp.handler );
             elem.read( "data", temp.data );
-            lua_avatar_turn_tasks.push_back( std::move( temp ) );
+            sim_world().lua_avatar_turn_tasks.push_back( std::move( temp ) );
         }
     }
     // D1 save compatibility: gracefully skip legacy global EOC keys from old saves
@@ -334,11 +335,11 @@ void game::unserialize_impl( const JsonObject &data )
             static_cast<void>( data.get_member( legacy_key ) );
         }
     }
-    global_variables_instance.unserialize( data );
-    data.read( "unique_npcs", unique_npcs );
+    sim_world().global_variables_instance.unserialize( data );
+    data.read( "unique_npcs", sim_world().unique_npcs );
     ccb::sim::session::pump_input_events();
-    data.read( "stats_tracker", *stats_tracker_ptr );
-    data.read( "achievements_tracker", *achievements_tracker_ptr );
+    data.read( "stats_tracker", *sim_world().stats_tracker_ptr );
+    data.read( "achievements_tracker", *sim_world().achievements_tracker_ptr );
     ccb::sim::session::pump_input_events();
     Messages::deserialize( data );
 
@@ -1715,32 +1716,32 @@ void game::unserialize_master( const JsonValue &jv )
     // Reset state that has no clear-on-load hook of its own; otherwise a
     // save without the field inherits the previous game's queue.
     get_item_wakeups().clear();
-    north_america_world = false;
+    sim_world().north_america_world = false;
     JsonObject game_json = jv;
     for( JsonMember jsin : game_json ) {
         std::string name = jsin.name();
         if( name == "next_mission_id" ) {
-            next_mission_id = jsin.get_int();
+            sim_world().next_mission_id = jsin.get_int();
         } else if( name == "next_npc_id" ) {
-            next_npc_id.deserialize( jsin );
+            sim_world().next_npc_id.deserialize( jsin );
         } else if( name == "next_item_uid" ) {
-            jsin.read( next_item_uid );
+            jsin.read( sim_world().next_item_uid );
         } else if( name == "next_monster_uid" ) {
-            jsin.read( next_monster_uid );
+            jsin.read( sim_world().next_monster_uid );
         } else if( name == "next_vehicle_uid" ) {
-            jsin.read( next_vehicle_uid );
+            jsin.read( sim_world().next_vehicle_uid );
         } else if( name == "next_construction_uid" ) {
-            jsin.read( next_construction_uid );
+            jsin.read( sim_world().next_construction_uid );
         } else if( name == "active_missions" ) {
             mission::unserialize_all( jsin );
         } else if( name == "factions" ) {
-            jsin.read( *faction_manager_ptr );
+            jsin.read( *sim_world().faction_manager_ptr );
         } else if( name == "seed" ) {
-            jsin.read( seed );
+            jsin.read( sim_world().seed );
         } else if( name == "north_america_world" ) {
-            north_america_world = jsin.get_bool();
+            sim_world().north_america_world = jsin.get_bool();
         } else if( name == "climate_origin" ) {
-            jsin.read( weather.climate_origin );
+            jsin.read( sim_world().weather.climate_origin );
         } else if( name == "weather" ) {
             weather_manager::unserialize_all( jsin );
         } else if( name == "timed_events" ) {
@@ -1956,12 +1957,12 @@ void game::serialize_master( std::ostream &fout )
         JsonOut json( fout, true ); // pretty-print
         json.start_object();
 
-        json.member( "next_mission_id", next_mission_id );
-        json.member( "next_npc_id", next_npc_id );
-        json.member( "next_item_uid", next_item_uid );
-        json.member( "next_monster_uid", next_monster_uid );
-        json.member( "next_vehicle_uid", next_vehicle_uid );
-        json.member( "next_construction_uid", next_construction_uid );
+        json.member( "next_mission_id", sim_world().next_mission_id );
+        json.member( "next_npc_id", sim_world().next_npc_id );
+        json.member( "next_item_uid", sim_world().next_item_uid );
+        json.member( "next_monster_uid", sim_world().next_monster_uid );
+        json.member( "next_vehicle_uid", sim_world().next_vehicle_uid );
+        json.member( "next_construction_uid", sim_world().next_construction_uid );
 
         json.member( "active_missions" );
         mission::serialize_all( json );
@@ -1972,13 +1973,13 @@ void game::serialize_master( std::ostream &fout )
         json.member( "item_wakeups" );
         get_item_wakeups().serialize( json );
 
-        json.member( "factions", *faction_manager_ptr );
-        json.member( "seed", seed );
-        if( north_america_world ) {
-            json.member( "north_america_world", north_america_world );
+        json.member( "factions", *sim_world().faction_manager_ptr );
+        json.member( "seed", sim_world().seed );
+        if( sim_world().north_america_world ) {
+            json.member( "north_america_world", sim_world().north_america_world );
         }
-        if( weather.climate_origin ) {
-            json.member( "climate_origin", *weather.climate_origin );
+        if( sim_world().weather.climate_origin ) {
+            json.member( "climate_origin", *sim_world().weather.climate_origin );
         }
 
         json.end_object();

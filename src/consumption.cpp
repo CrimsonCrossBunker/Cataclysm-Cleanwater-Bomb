@@ -39,6 +39,7 @@
 #include "flag.h"
 #include "flat_set.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "game_constants.h"
 #include "item.h"
 #include "item_category.h"
@@ -1976,7 +1977,7 @@ bool query_consumption_ownership( const item &target, Character &p )
             return false;
         } else if( thief_mode != "THIEF_STEAL" ) {
             // Default (THIEF_ASK) - check faction steal_persist
-            faction *owner_fac = g->faction_manager_ptr->get( target.get_owner(), false );
+            faction *owner_fac = g->sim_world().faction_manager_ptr->get( target.get_owner(), false );
             if( owner_fac && owner_fac->steal_persist.has_value() ) {
                 if( !*owner_fac->steal_persist ) {
                     return false; // NEVER

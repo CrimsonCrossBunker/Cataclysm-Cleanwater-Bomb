@@ -9,6 +9,7 @@
 #include "debug.h"
 #include "faction.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "item.h"
 #include "map.h"
 #include "map_helpers.h"
@@ -65,7 +66,7 @@ TEST_CASE( "automatic_food_distribution_uses_an_accessible_camp", "[camp][npc]" 
         overmap_buffer.add_camp( allied_camp );
         accessible = true;
     }
-    faction &owner = *g->faction_manager_ptr->get( recipient );
+    faction &owner = *g->sim_world().faction_manager_ptr->get( recipient );
     owner.empty_food_supply();
     trader.get_faction()->empty_food_supply();
     zone_manager &zones = zone_manager::get_manager();

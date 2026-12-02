@@ -62,6 +62,7 @@
 #include "event_bus.h"
 #include "filesystem.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "game_constants.h"
 #include "game_ui.h"
 #include "get_version.h"
@@ -1116,7 +1117,7 @@ void run_replay_turns( replay_run_result &result )
         result.final_position = {{ position.x(), position.y(), position.z() }};
         if( ended ) {
             result.completion_wall_ns = elapsed;
-            result.quit_saved = g->uquit == QUIT_SAVED;
+            result.quit_saved = g->sim_world().uquit == QUIT_SAVED;
             return;
         }
         result.final_monsters = get_creature_tracker().size();

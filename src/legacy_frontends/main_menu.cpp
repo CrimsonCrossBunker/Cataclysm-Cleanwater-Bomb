@@ -50,6 +50,7 @@
 #include "enums.h"
 #include "filesystem.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "gamemode.h"
 #include "get_version.h"
 #include "help.h"
@@ -1192,11 +1193,11 @@ bool main_menu::start_tutorial()
 
     avatar &player_character = get_avatar();
     on_out_of_scope cleanup( [&player_character]() {
-        g->gamemode.reset();
+        g->sim_world().gamemode.reset();
         player_character = avatar();
         world_generator->set_active_world( nullptr );
     } );
-    g->gamemode = get_special_game( special_game_type::TUTORIAL );
+    g->sim_world().gamemode = get_special_game( special_game_type::TUTORIAL );
     WORLD *world = world_generator->make_new_world( special_game_type::TUTORIAL );
     if( world == nullptr ) {
         return false;
@@ -1211,7 +1212,7 @@ bool main_menu::start_tutorial()
         debugmsg( "Error: %s", err.what() );
         return false;
     }
-    if( !g->gamemode->init() ) {
+    if( !g->sim_world().gamemode->init() ) {
         return false;
     }
     cleanup.cancel();
@@ -2066,7 +2067,7 @@ bool main_menu::new_character_tab()
                     pc = avatar();
                     world_generator->set_active_world( nullptr );
                 } );
-                g->gamemode = nullptr;
+                g->sim_world().gamemode = nullptr;
                 WORLD *world = world_generator->pick_world();
                 if( world == nullptr ) {
                     continue;
@@ -2118,7 +2119,7 @@ bool main_menu::new_character_tab()
             pc = avatar();
             world_generator->set_active_world( nullptr );
         } );
-        g->gamemode = nullptr;
+        g->sim_world().gamemode = nullptr;
         // First load the mods, this is done by
         // loading the world.
         // Pick a world, suppressing prompts if it's "play now" mode.
@@ -2190,7 +2191,7 @@ bool main_menu::load_game( std::string const &worldname, save_t const &savegame 
         world_generator->set_active_world( nullptr );
     } );
 
-    g->gamemode = nullptr;
+    g->sim_world().gamemode = nullptr;
     WORLD *world = world_generator->get_world( worldname );
     world_generator->last_world_name = world->world_name;
     world_generator->last_character_name = savegame.decoded_name();

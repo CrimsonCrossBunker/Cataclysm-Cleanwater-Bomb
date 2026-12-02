@@ -32,6 +32,7 @@
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "json.h"
 #include "json_loader.h"
 #include "sim/prompts/gameplay_prompt_port.h"
@@ -361,7 +362,7 @@ using namespace ccb::internal::mp_split;
 
 void client_process_incoming()
 {
-    if( g->uquit != QUIT_NO ) {
+    if( g->sim_world().uquit != QUIT_NO ) {
         return;
     }
 
@@ -416,7 +417,7 @@ void client_process_incoming()
         mp_log( "[cdda-mp] CLI-RECV#" + std::to_string( recv_count ) + ": " + moves_str +
                 " pre_apply_moves=" + std::to_string( pre_apply_moves ) );
         client_apply_message( msg );
-        if( g->uquit != QUIT_NO ) {
+        if( g->sim_world().uquit != QUIT_NO ) {
             return;
         }
         const int post_apply_moves = get_avatar().get_moves();

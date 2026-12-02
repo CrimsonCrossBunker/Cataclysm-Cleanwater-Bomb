@@ -3,7 +3,9 @@
 #define CATA_SRC_SIM_WORLD_WORLD_RUNTIME_H
 
 #include <cstdint>
+#include <memory>
 #include <random>
+#include <utility>
 
 #include "core/world_services_fwd.h"
 #include "sim/scripting/script_hook_registry.h"
@@ -15,6 +17,8 @@
 
 namespace ccb::sim
 {
+
+struct SimWorld;
 
 /** Instance-owned simulation turn clock (decoupled from global calendar::turn). */
 class TurnClock
@@ -168,7 +172,19 @@ class WorldRuntime
             return owner_thread_token_ == 0 || owner_thread_token_ == token;
         }
 
+        void attach_sim_world( std::shared_ptr<SimWorld> world ) noexcept {
+            sim_world_ = std::move( world );
+        }
+        SimWorld *sim_world() noexcept {
+            return sim_world_.get();
+        }
+        const SimWorld *sim_world() const noexcept {
+            return sim_world_.get();
+        }
+
     private:
+        // Declared first so SimWorld outlives services_, regions_, and logs during teardown.
+        std::shared_ptr<SimWorld> sim_world_;
         WorldRuntimeServices services_;
         SimulationRegionRegistry regions_;
         WorldMutationLog mutation_log_;

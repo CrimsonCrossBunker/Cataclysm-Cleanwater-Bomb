@@ -34,6 +34,7 @@
 #include "flag.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "item.h"
@@ -1549,7 +1550,7 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
 
         units::temperature_delta temp_mod;
         // Toilets and vending machines will try to get the heat radiation and convection during mapgen and segfault.
-        if( !g->new_game && !g->swapping_dimensions ) {
+        if( !g->sim_world().new_game && !g->sim_world().swapping_dimensions ) {
             temp_mod = get_heat_radiation( pos );
             temp_mod += get_convection_temperature( pos );
             temp_mod += ccb::domains::maps::get_temperature_mod( here,  pos );

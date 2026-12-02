@@ -633,3 +633,17 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
 - `G4`: `4875 -> 4873` (`-2`), `F1`: `135 -> 134` (`-1`), `F2`: `459 -> 458` (`-1`)
 - `U1 = 0`, `U2 = 0`, `U3 = 0`, `U5 = 0`, `U4 = 1136`, `V1 = 172`, `B0 = 5`, `H1_total = 1195`, `S3 = 20`
 - `R1 = 0` (cumulative `aa2034e0086..WORKTREE`), `check_project_metadata`, `check_arch_boundaries --strict-target`, `check_ui_blocking` all PASS.
+
+## [R4.6] WP4.6 — Strip all simulation state from `class game` into `WorldRuntime`-owned `SimWorld` (`game.h` 1,557L -> 566L <= 600L)
+
+### Capability 5 (Explicit `WorldRuntime`) & Capability 1 (Engine independence) progress & demonstration
+- Moved all 59 simulation state fields (maps, avatar, scent, creature/faction/mission/NPC/control trackers, weather, global variables, UID/ID allocators, multiplayer session, regions, content/config, dimension & quit/safe-mode state) out of `class game` into `struct ccb::sim::SimWorld` (`src/domains/game/sim_world.h`, 144L) owned via `std::shared_ptr<SimWorld>` on `ccb::sim::WorldRuntime` (forward-declared in `src/sim/world/world_runtime.h` — zero upward includes in L1 `src/sim/`).
+- Extracted helper types, enums, and range iterators into `src/domains/game/game_types.h` (228L); slimmed `src/game.h` from 1,557L to 566L (`<= 600L` Phase 4 target) holding only `world_runtime_ptr` and legacy frontend/viewport shell state (zero simulation state fields on `class game`).
+- Added standalone ownership/teardown test `test_world_runtime_sim_world_ownership()` in `tests/standalone/world_runtime_test.cpp` (21/21 `ctest` passing).
+- Demonstrated end-to-end on dev `./cataclysm` with `tools/dev_mcp/smoke_e2e.py` (18/18, 0 errors), `tools/dev_mcp/scenario_regression.py --verify-determinism` (8/8 x 2, `CROSS-RUN DETERMINISM CHECK PASSED`), 16/16 `TILES=1 SOUND=1` frontend/core spot-builds, and `tools/test_android_activity_interrupt.py` (1/1).
+
+### New-caliber metrics (`check_refactor_completion.py --wp --wp-base 8d47a540c74 --update-ratchet`, 33/33 PASS)
+- `src/game.h`: `1,557L -> 566L` (`<= 600L`), `S3`: `20 -> 19` (`-1`)
+- `G1`: `4547 -> 4529` (`-18`), `G2`: `955 -> 944` (`-11`), `G3 = 449`, `G4 = 4873`
+- `U1 = 0`, `U2 = 0`, `U3 = 0`, `U5 = 0`, `U4 = 1136`, `V1 = 172`, `B0 = 5`, `H1_total = 1195`, `T1 = 668`, `T2 = 427`, `R1 = 0`
+- `check_project_metadata`, `check_arch_boundaries --strict-target` (0 errors), `check_ui_blocking` (0 errors) all PASS.

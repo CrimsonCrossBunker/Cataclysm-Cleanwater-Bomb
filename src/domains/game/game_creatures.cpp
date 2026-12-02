@@ -107,6 +107,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "domains/game/sim_world.h"
 
 static const efftype_id effect_downed( "downed" );
 static const string_id<npc_template> npc_template_cyborg_rescued( "cyborg_rescued" );
@@ -114,16 +115,16 @@ static const string_id<npc_template> npc_template_cyborg_rescued( "cyborg_rescue
 template<typename T>
 shared_ptr_fast<T> game::shared_from( const T &critter )
 {
-    if( static_cast<const Creature *>( &critter ) == static_cast<const Creature *>( &u ) ) {
+    if( static_cast<const Creature *>( &critter ) == static_cast<const Creature *>( &sim_world().u ) ) {
         // u is not stored in a shared_ptr, but it won't go out of scope anyway
-        return std::dynamic_pointer_cast<T>( u_shared_ptr );
+        return std::dynamic_pointer_cast<T>( sim_world().u_shared_ptr );
     }
-    if( const shared_ptr_fast<monster> mon_ptr = critter_tracker->find( critter.pos_abs() ) ) {
+    if( const shared_ptr_fast<monster> mon_ptr = sim_world().critter_tracker->find( critter.pos_abs() ) ) {
         if( static_cast<const Creature *>( mon_ptr.get() ) == static_cast<const Creature *>( &critter ) ) {
             return std::dynamic_pointer_cast<T>( mon_ptr );
         }
     }
-    for( auto &cur_npc : critter_tracker->active_npc ) {
+    for( auto &cur_npc : sim_world().critter_tracker->active_npc ) {
         if( static_cast<const Creature *>( cur_npc.get() ) == static_cast<const Creature *>( &critter ) ) {
             return std::dynamic_pointer_cast<T>( cur_npc );
         }
@@ -140,9 +141,9 @@ template shared_ptr_fast<npc> game::shared_from<npc>( const npc & );
 template<typename T>
 T *game::critter_by_id( const character_id &id )
 {
-    if( id == u.getID() ) {
+    if( id == sim_world().u.getID() ) {
         // player is always alive, therefore no is-dead check
-        return dynamic_cast<T *>( &u );
+        return dynamic_cast<T *>( &sim_world().u );
     }
     return find_npc( id );
 }
@@ -204,7 +205,7 @@ bool game::swap_critters( Creature &a, Creature &b )
             return false;
         }
 
-        critter_tracker->swap_positions( *static_cast<monster *>( lhs ),
+        sim_world().critter_tracker->swap_positions( *static_cast<monster *>( lhs ),
                                          *static_cast<monster *>( rhs ) );
         return true;
     }
@@ -281,7 +282,7 @@ bool game::revive_corpse( const tripoint_bub_ms &p, item &it, int radius )
     }
     // If this is not here, the game may attempt to spawn a monster before the map exists,
     // leading to it querying for furniture, and crashing.
-    if( new_game || swapping_dimensions ) {
+    if( sim_world().new_game || sim_world().swapping_dimensions ) {
         return false;
     }
     if( it.has_flag( flag_FIELD_DRESS ) || it.has_flag( flag_FIELD_DRESS_FAILED ) ||
@@ -426,7 +427,7 @@ std::vector<npc *> game::allies()
 {
     return get_npcs_if( [&]( const npc & guy ) {
         if( !guy.is_hallucination() ) {
-            return guy.is_ally( u );
+            return guy.is_ally( sim_world().u );
         } else {
             return false;
         }
@@ -484,21 +485,21 @@ std::vector<vehicle *> game::get_vehicles_if( const std::function<bool( const ve
 }
 
 template<>
-bool game::non_dead_range<monster>::iterator::valid()
+bool game_non_dead_range<monster>::iterator::valid()
 {
     current = iter->lock();
     return current && !current->is_dead();
 }
 
 template<>
-bool game::non_dead_range<npc>::iterator::valid()
+bool game_non_dead_range<npc>::iterator::valid()
 {
     current = iter->lock();
     return current && !current->is_dead();
 }
 
 template<>
-bool game::non_dead_range<Creature>::iterator::valid()
+bool game_non_dead_range<Creature>::iterator::valid()
 {
     current = iter->lock();
     // There is no Creature::is_dead function, so we can't write
@@ -514,25 +515,26 @@ bool monster::is_alive_in_range() const
     return !is_dead();
 }
 
-game::monster_range::monster_range( game &game_ref )
+game_monster_range::game_monster_range( game &game_ref )
 {
-    const auto &monsters = game_ref.critter_tracker->get_monsters_list();
+    const auto &monsters = game_ref.sim_world().critter_tracker->get_monsters_list();
     items.insert( items.end(), monsters.begin(), monsters.end() );
 }
 
-game::Creature_range::Creature_range( game &game_ref ) : u( &game_ref.u, []( Character * ) { } )
+game_creature_range::game_creature_range( game &game_ref ) :
+    u( &game_ref.sim_world().u, []( Character * ) { } )
 {
-    const auto &monsters = game_ref.critter_tracker->get_monsters_list();
+    const auto &monsters = game_ref.sim_world().critter_tracker->get_monsters_list();
     items.insert( items.end(), monsters.begin(), monsters.end() );
-    items.insert( items.end(), game_ref.critter_tracker->active_npc.begin(),
-                  game_ref.critter_tracker->active_npc.end() );
+    items.insert( items.end(), game_ref.sim_world().critter_tracker->active_npc.begin(),
+                  game_ref.sim_world().critter_tracker->active_npc.end() );
     items.emplace_back( u );
 }
 
-game::npc_range::npc_range( game &game_ref )
+game_npc_range::game_npc_range( game &game_ref )
 {
-    items.insert( items.end(), game_ref.critter_tracker->active_npc.begin(),
-                  game_ref.critter_tracker->active_npc.end() );
+    items.insert( items.end(), game_ref.sim_world().critter_tracker->active_npc.begin(),
+                  game_ref.sim_world().critter_tracker->active_npc.end() );
 }
 
 game::Creature_range game::all_creatures()
@@ -562,5 +564,5 @@ Creature *game::get_creature_if( const std::function<bool( const Creature & )> &
 
 bool game::is_primary_player( const Creature &c ) const
 {
-    return &c == &u;
+    return &c == &sim_world().u;
 }

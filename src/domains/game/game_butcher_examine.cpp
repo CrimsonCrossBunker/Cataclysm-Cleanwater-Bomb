@@ -117,6 +117,7 @@
     #include "mp_melee.h"
     #include "mp_unload.h"
     #include "mp_equipment.h"
+#include "domains/game/sim_world.h"
 #endif
 
 static const damage_type_id damage_acid( "acid" );
@@ -256,21 +257,21 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
     map &here = get_map();
 
     static const std::string salvage_string = "salvage";
-    if( u.body_state().controlling_vehicle ) {
+    if( sim_world().u.body_state().controlling_vehicle ) {
         add_msg( m_info, _( "You can't butcher while driving!" ) );
         return;
     }
 
-    const tripoint_bub_ms pos = p.value_or( u.pos_bub() );
+    const tripoint_bub_ms pos = p.value_or( sim_world().u.pos_bub() );
 
-    const int factor = u.max_quality( qual_BUTCHER, pickup_range );
-    const int factorD = u.max_quality( qual_CUT_FINE, pickup_range );
+    const int factor = sim_world().u.max_quality( qual_BUTCHER, pickup_range );
+    const int factorD = sim_world().u.max_quality( qual_CUT_FINE, pickup_range );
     const std::string no_knife_msg = _( "You don't have a butchering tool." );
     const std::string no_corpse_msg = _( "There are no corpses here to butcher." );
 
     //You can't butcher on sealed terrain- you have to smash/shovel/etc it open first
     if( here.has_flag( ter_furn_flag::TFLAG_SEALED, pos ) ) {
-        if( ccb::domains::maps::sees_some_items( here,  pos, u ) ) {
+        if( ccb::domains::maps::sees_some_items( here,  pos, sim_world().u ) ) {
             add_msg( m_info, _( "You can't access the items here." ) );
         } else if( factor > INT_MIN || factorD > INT_MIN ) {
             add_msg( m_info, no_corpse_msg );
@@ -286,7 +287,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
     std::vector<map_stack::iterator> disassembles;
     std::vector<map_stack::iterator> salvageables;
     map_stack items = here.i_at( pos );
-    const temp_crafting_inventory &crafting_inv = u.crafting_inventory();
+    const temp_crafting_inventory &crafting_inv = sim_world().u.crafting_inventory();
 
     // TODO: Properly handle different material whitelists
     // TODO: Improve quality of this section
@@ -295,12 +296,12 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         return usable != nullptr;
     };
 
-    std::vector< item * > salvage_tools = u.items_with( salvage_filter );
+    std::vector< item * > salvage_tools = sim_world().u.items_with( salvage_filter );
     item_location salvage_source;
     const salvage_actor *salvage_iuse = nullptr;
     if( !salvage_tools.empty() ) {
         item *usable = ccb::domains::items::get_usable_item( *(salvage_tools.front()),  salvage_string );
-        salvage_source = locate_cutting_tool( u, *usable );
+        salvage_source = locate_cutting_tool( sim_world().u, *usable );
         salvage_iuse = dynamic_cast<const salvage_actor *>(
                            usable->get_use( salvage_string )->get_actor_ptr() );
     }
@@ -321,7 +322,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
             if( salvage_source && salvage_iuse && salvage_iuse->valid_to_cut_up( nullptr, *it ) ) {
                 salvageables.push_back( it );
             }
-            if( ccb::domains::character::can_disassemble( u,  *it, crafting_inv ).success() ) {
+            if( ccb::domains::character::can_disassemble( sim_world().u,  *it, crafting_inv ).success() ) {
                 disassembles.push_back( it );
             } else if( !first_item_without_tools ) {
                 first_item_without_tools = &*it;
@@ -344,7 +345,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         if( first_item_without_tools ) {
             add_msg( m_info, _( "You don't have the necessary tools to disassemble any items here." ) );
             // Just for the "You need x to disassemble y" messages
-            const auto ret = ccb::domains::character::can_disassemble( u,  *first_item_without_tools, crafting_inv );
+            const auto ret = ccb::domains::character::can_disassemble( sim_world().u,  *first_item_without_tools, crafting_inv );
             if( !ret.success() ) {
                 add_msg( m_info, "%s", ret.c_str() );
             }
@@ -412,15 +413,15 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
                 }
 
                 const int time = uncraft_recipe.time_to_craft_moves(
-                                     u, {}, recipe_time_flag::ignore_proficiencies );
+                                     sim_world().u, {}, recipe_time_flag::ignore_proficiencies );
                 time_to_disassemble_once += time * stack.second;
                 if( stack.first->typeId() == itype_disassembly ) {
                     item test( uncraft_recipe.result(), calendar::turn, 1 );
                     time_to_disassemble_recursive += ccb::domains::items::get_recursive_disassemble_moves( test, 
-                                                         u ) * stack.second;
+                                                         sim_world().u ) * stack.second;
                 } else {
                     time_to_disassemble_recursive += ccb::domains::items::get_recursive_disassemble_moves( *(stack.first), 
-                                                         u ) * stack.second;
+                                                         sim_world().u ) * stack.second;
                 }
 
             }
@@ -492,7 +493,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         }
     }
 
-    if( !u.has_morale_to_craft() ) {
+    if( !sim_world().u.has_morale_to_craft() ) {
         if( butcher_select == BUTCHER_CORPSE || indexer_index == MULTIBUTCHER ) {
             add_msg( m_info,
                      _( "You are not in the mood and the prospect of guts and blood on your hands convinces you to turn away." ) );
@@ -502,16 +503,16 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         }
         return;
     }
-    const std::vector<Character *> helpers = ccb::domains::character::get_crafting_helpers( u );
+    const std::vector<Character *> helpers = ccb::domains::character::get_crafting_helpers( sim_world().u );
     for( std::size_t i = 0; i < helpers.size() && i < 3; i++ ) {
         add_msg( m_info, _( "%s helps with this task…" ), helpers[i]->get_name() );
     }
     const auto butcher_selected = [&]( const std::vector<item_location> &targets,
     butcher_type action ) {
         std::vector<butchery_selection> selected;
-        if( query_butchery_selection( u, targets, action, selected ) &&
+        if( query_butchery_selection( sim_world().u, targets, action, selected ) &&
             !cata_mp::client_start_butchery( selected ) ) {
-            start_owned_butchery( u, selected );
+            start_owned_butchery( sim_world().u, selected );
         }
     };
     const auto salvage_selected = [&]( const std::vector<item_location> &targets, bool bulk ) {
@@ -519,13 +520,13 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
             return;
         }
         item_activation_choices choices;
-        if( !salvage_iuse->confirm_salvage_choices( u, *salvage_source, targets, bulk, choices ) ||
+        if( !salvage_iuse->confirm_salvage_choices( sim_world().u, *salvage_source, targets, bulk, choices ) ||
             !salvage_source ) {
             return;
         }
         std::string method = "salvage";
         if( !cata_mp::client_activate_item( salvage_source, method, std::nullopt, &choices ) ) {
-            u.invoke_item( salvage_source.get_item(), method, u.pos_bub(), u.get_moves(), &choices );
+            sim_world().u.invoke_item( salvage_source.get_item(), method, sim_world().u.pos_bub(), sim_world().u.get_moves(), &choices );
         }
     };
     switch( butcher_select ) {
@@ -548,9 +549,9 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
                     butcher_selected( targets, *bt );
                 }
             } else if( indexer_index == MULTIDISASSEMBLE_ONE ) {
-                ccb::domains::character::disassemble_all( u,  true );
+                ccb::domains::character::disassemble_all( sim_world().u,  true );
             } else if( indexer_index == MULTIDISASSEMBLE_ALL ) {
-                ccb::domains::character::disassemble_all( u,  false );
+                ccb::domains::character::disassemble_all( sim_world().u,  false );
             } else {
                 debugmsg( "Invalid butchery type: %d", indexer_index );
                 return;
@@ -567,7 +568,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         case BUTCHER_DISASSEMBLE: {
             // Pick index of first item in the disassembly stack
             item *const target = &*disassembly_stacks[indexer_index].first;
-            ccb::domains::character::disassemble( u,  item_location( map_cursor( pos ), target ), true );
+            ccb::domains::character::disassemble( sim_world().u,  item_location( map_cursor( pos ), target ), true );
         }
         break;
         case BUTCHER_SALVAGE: {

@@ -115,6 +115,7 @@
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "domains/game/sim_world.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -170,11 +171,11 @@ bool vehicle::is_old_owner( const Character &c, bool available_to_take ) const
 
 std::string vehicle::get_owner_name() const
 {
-    if( !g->faction_manager_ptr->get( owner ) ) {
+    if( !g->sim_world().faction_manager_ptr->get( owner ) ) {
         debugmsg( "vehicle::get_owner_name() vehicle %s has no valid nor null faction id ", disp_name() );
         return _( "no owner" );
     }
-    return g->faction_manager_ptr->get( owner )->get_name();
+    return g->sim_world().faction_manager_ptr->get( owner )->get_name();
 }
 
 void vehicle::set_owner( const Character &c )

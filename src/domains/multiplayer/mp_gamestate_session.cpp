@@ -33,6 +33,7 @@
 #include "character.h"
 #include "coordinates.h"
 #include "game.h"
+#include "domains/game/sim_world.h"
 #include "json.h"
 #include "json_loader.h"
 #include "map.h"
@@ -184,7 +185,7 @@ void mp_start_pending_host()
         mp_session().host_info = {
             world.world_name, get_avatar().identity().name, g->get_seed(),
             std::array<int, 3>{ location.x(), location.y(), location.z() }, world.identity(),
-                    g->north_america_world
+                    g->sim_world().north_america_world
         };
     } catch( const std::exception &error ) {
         add_msg( m_bad, _( "Unable to start multiplayer host: %s" ), error.what() );
@@ -303,7 +304,7 @@ void mp_client_prepare_spawn()
         return;
     }
     mp_client_apply_host_seed();
-    g->north_america_world = mp_session().admission.client_host_north_america_world;
+    g->sim_world().north_america_world = mp_session().admission.client_host_north_america_world;
 }
 
 bool mp_request_host_session( uint16_t port, const std::string &password,
@@ -340,7 +341,7 @@ void mp_menu_cancel_host()
 
 bool mp_close_host_session()
 {
-    if( !is_host_mode() || is_client_mode() || is_server_mode() || g->uquit != QUIT_NO ||
+    if( !is_host_mode() || is_client_mode() || is_server_mode() || g->sim_world().uquit != QUIT_NO ||
         !world_generator || !world_generator->active_world || !g->save() ) {
         return false;
     }
