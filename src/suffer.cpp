@@ -33,6 +33,7 @@
 #include "debug.h"
 #include "dialogue.h"
 #include "effect.h"
+#include "sim/effects/periodic_effect_engine.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
@@ -877,250 +878,147 @@ std::map<bodypart_id, float> ccb::domains::character::bodypart_exposure( Charact
     return bp_exposure;
 }
 
-// Linear interpolation between start and end values.
-// Constant outside of interval (x_start; x_end)
-static float linear_interpolation( float x_start, float y_start, float x_end, float y_end, float x )
+static bool sunburn_bodypart_is_protected( const Character &you, const bodypart_id &bp,
+        float &exposure )
 {
-    if( x < x_start ) {
-        return y_start;
+    const bool supernatural = you.has_flag( json_flag_SUNBURN_SUPERNATURAL );
+    if( supernatural ) {
+        exposure = 1.0f;
+        return false;
     }
-    if( x > x_end ) {
-        return y_end;
-    }
-    float interval = x_end - x_start;
-    float perc_to_end = ( x - x_start ) / interval;
-    return ( 1 - perc_to_end ) * y_start + perc_to_end * y_end;
-}
-
-static float light_eff_chance( float exp )
-{
-    // Sharp increase until 5%
-    return linear_interpolation( 0.01, 0.0, 0.05, 1.0, exp );
-}
-
-static float medium_eff_chance( float exp )
-{
-    // Starts at 5%, peaks at 30%
-    return linear_interpolation( 0.05, 0.0, 0.55, 0.25, exp );
-}
-
-static float heavy_eff_chance( float exp )
-{
-    // Starts at 15%, increases to 0.1 at 100%
-    return linear_interpolation( 0.15, 0.0, 1.0, 0.1, exp );
-}
-
-void suffer::from_sunburn( Character &you, bool severe )
-{
-    // Sunburn effects and albinism/datura occur about once per minute unless you have the SUNBURN_SUPERNATURAL flag
-    if( !one_turn_in( 1_minutes ) && !you.has_flag( json_flag_SUNBURN_SUPERNATURAL ) ) {
-        return;
-    }
-
-    // If you have SUNBURN_SUPERNATURAL but some means of protection, you burn 75% slower
-    if( !one_turn_in( 4_seconds ) && you.has_flag( json_flag_SUNBURN_SUPERNATURAL ) &&
-        you.has_flag( json_flag_SUNBURN_SUPERNATURAL_REDUCTION ) ) {
-        return;
-    }
-
-    // TODO: Could factor bodypart_exposure out of Character too
-    std::map<bodypart_id, float> bp_exposure = ccb::domains::character::bodypart_exposure( you );
-
-    enum Sunburn { None, Focus_Loss, Pain, Damage };
-
-    auto heavy_sunburn = [severe, &you]( bodypart_id bp ) {
-        if( severe ) {
-            // Because hands and feet share an HP pool with arms and legs, and the mouth shares
-            // an HP pool with the head, those parts take an unfair share of damage in relation
-            // to the torso, which only has one part.  Increase torso damage to balance this.
-            if( bp == bodypart_id( "torso" ) ) {
-                you.apply_damage( nullptr, bp, 2 );
-            } else {
-                you.apply_damage( nullptr, bp, 1 );
-            }
-            return Damage;
-        } else {
-            you.mod_pain( 1 );
-            return Pain;
+    if( bp == bodypart_id( "eyes" ) ) {
+        if( you.has_flag( json_flag_GLARE_RESIST ) ||
+            you.worn_with_flag( flag_SUN_GLASSES ) ||
+            you.worn_with_flag( flag_BLIND ) ) {
+            return true;
         }
-    };
-    auto medium_sunburn = [severe, &you] {
-        if( severe )
-    {
+        exposure = 1.0f;
+        return false;
+    }
+    return ( you.get_wielded_item() && you.get_wielded_item()->has_flag( flag_RAIN_PROTECT ) ) ||
+           ( ( bp == body_part_hand_l || bp == body_part_hand_r ) &&
+             you.worn_with_flag( flag_POCKETS ) && ccb::domains::character::can_use_pockets( you ) ) ||
+           ( bp == body_part_head && you.worn_with_flag( flag_HOOD ) &&
+             ccb::domains::character::can_use_hood( you ) ) ||
+           ( bp == body_part_mouth && you.worn_with_flag( flag_COLLAR ) &&
+             ccb::domains::character::can_use_collar( you ) );
+}
+
+static void apply_sunburn_effect( Character &you, const bodypart_id &bp,
+                                  const ccb::sim::effects::SunburnSeverity sev )
+{
+    using ccb::sim::effects::SunburnSeverity;
+    if( sev == SunburnSeverity::damage ) {
+        you.apply_damage( nullptr, bp, bp == bodypart_id( "torso" ) ? 2 : 1 );
+    } else if( sev == SunburnSeverity::pain ) {
         you.mod_pain( 1 );
-            return Pain;
-        } else
-        {
-            you.mod_focus( -1 );
-            return Focus_Loss;
-        }
-    };
-    auto light_sunburn = [severe, &you] {
-        if( severe )
-    {
+    } else if( sev == SunburnSeverity::focus_loss ) {
         you.mod_focus( -1 );
-            return Focus_Loss;
-        } else
-        {
-            return None;
-        }
-    };
-
-    // Track body parts above the threshold
-    std::map<bodypart_id, Sunburn> affected_bodyparts;
-
-    for( auto &bp_exp : bp_exposure ) {
-        bodypart_id bp = bp_exp.first;
-        float exposure = bp_exp.second;
-
-        if( you.has_flag( json_flag_SUNBURN_SUPERNATURAL ) ) {
-            exposure = 1;
-        }
-
-        if( bp == bodypart_id( "eyes" ) && !you.has_flag( json_flag_SUNBURN_SUPERNATURAL ) ) {
-            // Sunglasses can keep the sun off the eyes. SUNBURN_SUPERNATURAL ignores clothing
-            if( you.has_flag( json_flag_GLARE_RESIST )
-                || you.worn_with_flag( flag_SUN_GLASSES )
-                || you.worn_with_flag( flag_BLIND ) ) {
-                continue;
-            }
-            // If no UV-/glare-protection gear is worn the eyes should be treated as unprotected
-            exposure = 1.0;
-        } else if( !you.has_flag( json_flag_SUNBURN_SUPERNATURAL ) && ( ( you.get_wielded_item() &&
-                you.get_wielded_item()->has_flag( flag_RAIN_PROTECT ) )
-                || ( ( bp == body_part_hand_l || bp == body_part_hand_r )
-                     && you.worn_with_flag( flag_POCKETS )
-                     && ccb::domains::character::can_use_pockets( you ) )
-                || ( bp == body_part_head
-                     && you.worn_with_flag( flag_HOOD )
-                     && ccb::domains::character::can_use_hood( you ) )
-                || ( bp == body_part_mouth
-                     && you.worn_with_flag( flag_COLLAR )
-                     && ccb::domains::character::can_use_collar( you ) ) ) ) {
-            // Eyes suffer even in the presence of the checks in this branch!
-            // Umbrellas can keep the sun off all bodyparts
-            // Pockets can keep the sun off your hands if you don't wield a too large item
-            // Hoods can keep the sun off your unencumbered head
-            // Collars can keep the sun off your unencumbered mouth
-            continue;
-        }
-
-        float heavy_cumul_chance = heavy_eff_chance( exposure );
-        float medium_cumul_chance = heavy_cumul_chance + medium_eff_chance( exposure );
-        float light_cumul_chance = medium_cumul_chance + light_eff_chance( exposure );
-        float roll = rng_float( 0.0, 1.0 );
-
-        Sunburn eff;
-        if( roll < heavy_cumul_chance ) {
-            eff = heavy_sunburn( bp );
-        } else if( roll < medium_cumul_chance ) {
-            eff = medium_sunburn( );
-        } else if( roll < light_cumul_chance ) {
-            eff = light_sunburn( );
-        } else {
-            // Do nothing. Assert that exposure is lower than 0.05 as above that point at least light_eff should always happen
-            if( exposure > 0.05 ) {
-                debugmsg( "No sunburn effect was applied although the bodypart %s is sufficiently exposed at %f exposure",
-                          body_part_name( bp ), exposure );
-            };
-            eff = None;
-        }
-        affected_bodyparts.emplace( bp, eff );
     }
+}
 
+static void report_sunburn_messages(
+    Character &you,
+    const std::map<bodypart_id, ccb::sim::effects::SunburnSeverity> &affected_bodyparts )
+{
+    using ccb::sim::effects::SunburnSeverity;
     std::vector<std::string> affected_part_names;
     std::unordered_set<bodypart_id> excluded_other_parts;
-
-    if( affected_bodyparts.empty() ) {
-        return;
-    }
-
-    Sunburn worst_effect = None;
+    SunburnSeverity worst_effect = SunburnSeverity::none;
     bool contains_eyes = false;
 
-    for( const std::pair<const bodypart_id, Sunburn> &exp_bp : affected_bodyparts ) {
-        const bodypart_id &bp = exp_bp.first;
-        const Sunburn effect = exp_bp.second;
-        if( excluded_other_parts.count( bp ) || effect < worst_effect ) {
+    for( const auto &[bp, sev] : affected_bodyparts ) {
+        if( excluded_other_parts.count( bp ) || sev < worst_effect ) {
             continue;
         }
-        if( effect > worst_effect ) {
-            worst_effect = effect;
+        if( sev > worst_effect ) {
+            worst_effect = sev;
             contains_eyes = false;
             excluded_other_parts.clear();
             affected_part_names.clear();
         }
-
         const bodypart_id &opposite_bp = bp->opposite_part;
-        // If these are different, we have a left/right part like a leg or arm.
-        // If same, it's a central body part with no opposite, like head or torso.
-        // Used to generate a simpler message when both arms or both legs are affected.
         int count_limbs = 1;
         if( bp == bodypart_id( "eyes" ) ) {
             contains_eyes = true;
         }
         if( bp != opposite_bp ) {
             const auto found = affected_bodyparts.find( opposite_bp );
-            // Is opposite part exposed to the same level?
-            // If it has a lower exposure, we don't include it in the message.
-            // If it has a higher exposure we can immediately skip as this bodypart won't be included in the message.
             if( found != affected_bodyparts.end() ) {
-                if( found->second > effect ) {
+                if( found->second > sev ) {
                     continue;
-                } else if( found->second == effect ) {
+                }
+                if( found->second == sev ) {
                     ++count_limbs;
                 }
                 excluded_other_parts.insert( opposite_bp );
             }
         }
-        // Get singular or plural body part name; append "and other body parts" if appropriate
-        std::string bp_name = body_part_name( bp, count_limbs );
-        affected_part_names.push_back( bp_name );
+        affected_part_names.push_back( body_part_name( bp, count_limbs ) );
     }
 
     const std::string all_parts_list = enumerate_as_string( affected_part_names );
-
     const int plurality = affected_part_names.size() + contains_eyes;
-
-    auto warn_and_wake_up = [ &you, &all_parts_list]
-    ( const char *message, game_message_type type ) {
+    const auto warn_and_wake_up = [&]( const char *message, const game_message_type type ) {
         you.add_msg_if_player( type, message, all_parts_list );
-        // Wake up from skin irritation/burning
         if( you.has_effect( effect_sleep ) ) {
             you.wake_up();
         }
     };
 
     switch( worst_effect ) {
-        case Damage:
-            //~ %s is a list of body parts.  The plurality integer is the total
-            //~ number of body parts (eyes count as 2 body parts)
-            //~ This message indicates damage to bodyparts through sunshine
+        case SunburnSeverity::damage:
             warn_and_wake_up( n_gettext( "Your %s is bathed in sunlight.  It feels like it is burning up.",
                                          "Your %s are bathed in sunlight.  They feel like they are burning up.",
-                                         plurality ),
-                              m_bad );
+                                         plurality ), m_bad );
             break;
-        case Pain:
-            //~ %s is a list of body parts.  The plurality integer is the total
-            //~ number of body parts (eyes count as 2 body parts)
-            //~ This message indicates pain through sunshine
+        case SunburnSeverity::pain:
             warn_and_wake_up( n_gettext( "The sunlight burns on your %s.",
-                                         "The sunlight burns on your %s.",
-                                         plurality ),
-                              m_bad );
+                                         "The sunlight burns on your %s.", plurality ), m_bad );
             break;
-        case Focus_Loss:
-            //~ %s is a list of body parts.  The plurality integer is the total
-            //~ number of body parts (eyes count as 2 body parts)
-            //~ This message indicates focus loss through sunshine
+        case SunburnSeverity::focus_loss:
             warn_and_wake_up( n_gettext( "The sunlight on your %s irritates you.",
-                                         "The sunlight on your %s irritates you.",
-                                         plurality ),
-                              m_bad );
+                                         "The sunlight on your %s irritates you.", plurality ), m_bad );
             break;
-        case None:
+        case SunburnSeverity::none:
             break;
+    }
+}
+
+void suffer::from_sunburn( Character &you, bool severe )
+{
+    if( !one_turn_in( 1_minutes ) && !you.has_flag( json_flag_SUNBURN_SUPERNATURAL ) ) {
+        return;
+    }
+    if( !one_turn_in( 4_seconds ) && you.has_flag( json_flag_SUNBURN_SUPERNATURAL ) &&
+        you.has_flag( json_flag_SUNBURN_SUPERNATURAL_REDUCTION ) ) {
+        return;
+    }
+
+    std::map<bodypart_id, float> bp_exposure = ccb::domains::character::bodypart_exposure( you );
+    std::map<bodypart_id, ccb::sim::effects::SunburnSeverity> affected_bodyparts;
+
+    for( auto &bp_exp : bp_exposure ) {
+        const bodypart_id bp = bp_exp.first;
+        float exposure = bp_exp.second;
+        if( sunburn_bodypart_is_protected( you, bp, exposure ) ) {
+            continue;
+        }
+        const float roll = rng_float( 0.0, 1.0 );
+        bool missed_expected = false;
+        const ccb::sim::effects::SunburnSeverity eff =
+            ccb::sim::effects::PeriodicEffectMath::classify_sunburn_roll(
+                exposure, roll, severe, &missed_expected );
+        if( missed_expected ) {
+            debugmsg( "No sunburn effect was applied although the bodypart %s is sufficiently exposed at %f exposure",
+                      body_part_name( bp ), exposure );
+        }
+        apply_sunburn_effect( you, bp, eff );
+        affected_bodyparts.emplace( bp, eff );
+    }
+
+    if( !affected_bodyparts.empty() ) {
+        report_sunburn_messages( you, affected_bodyparts );
     }
 }
 

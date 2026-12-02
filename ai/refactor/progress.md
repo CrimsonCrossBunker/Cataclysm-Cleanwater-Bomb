@@ -700,3 +700,28 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - Runtime MCP `smoke_e2e.py`: 18/18 PASS.
   - `scenario_regression.py --verify-determinism`: 8/8 × 2 PASS (0 errors / 0 debugmsg).
   - Focused Catch2 (`[melee]~[.]`, `[ranged]~[.],[explosion]~[.]` with `--rng-seed 1` — 33/33 cases, 466,241 assertions): PASS, 0 new failures.
+
+### WP5.2 — FieldRuleRegistry & Periodic Effects Engine (`[R5.2]`)
+- **Capability Advanced (§0.0 #1 & #3)**: Introduced two pure L1, zero-world-dependency simulation engines — `src/sim/map/field_rule_registry.{h,cpp}` (`FieldRuleRegistry`, `FireBurnPlan`) and `src/sim/effects/periodic_effect_engine.{h,cpp}` (`PeriodicEffectEngine`, `PeriodicEffectMath`) — verified with standalone unit tests (`tests/standalone/field_rule_registry_test.cpp`, `tests/standalone/periodic_effect_engine_test.cpp`, 24/24 standalone `ctest` including `sim_link_probe`). Refactored all 12 WP5.2 monolith functions across field simulation, hardcoded character effects, suffer, effect metadata/display, and monster effects onto these registries and staged helpers.
+- **Files Changed**:
+  - Added `src/sim/map/field_rule_registry.{h,cpp}`, `src/sim/effects/periodic_effect_engine.{h,cpp}`, `tests/standalone/field_rule_registry_test.cpp`, `tests/standalone/periodic_effect_engine_test.cpp` (registered in `tests/standalone/CMakeLists.txt`).
+  - `src/map_field.cpp`: Decomposed `field_processor_fd_fire` (483L) onto `FireBurnPlan` + 5 staged helpers; replaced `player_in_field` (316L) and `monster_in_field` (251L) monolith branches with `FieldRuleRegistry` `character_contact` / `monster_contact` dispatch.
+  - `src/player_hardcoded_effects.cpp`: Replaced `hardcoded_effects` (511L) 36-effect monolith with `PeriodicEffectEngine` + `PeriodicEffectMath` (`compute_evil_penalties`, `compute_infection_recovery_factor`); decomposed `eff_fun_sleep` (226L) using `compute_dream_strength`.
+  - `src/domains/character/char_effects.cpp`: Decomposed `Character::process_one_effect` (326L) onto `compute_sizing_modifier` + staged bounded-mod/vital/Lua helpers.
+  - `src/suffer.cpp`: Decomposed `suffer::from_sunburn` (212L) onto `PeriodicEffectMath::classify_sunburn_roll` + staged helpers.
+  - `src/effect.cpp`: Replaced `effect_type::load_mod_data` (264L) repetitive extraction with data-driven spec tables; decomposed `effect::disp_desc` (188L, using `classify_frequency_bucket`) and `weed_msg` (152L).
+  - `src/domains/creatures/mon_effects.cpp`: Decomposed `monster::move_effects` (188L) and `monster::process_effects` (180L).
+- **Metrics (New Caliber)**:
+  - Libclang `function_metrics.py --compile-commands compile_commands.json` across all 8 WP5.2 files: `>=300 = 0` (-4 F1), `>=150 = 0` (-12 F2), `max_cc = 41` (down from 154).
+  - `G4` net reduction of 23 calls from deduplicated loops/checks.
+  - `check_arch_boundaries.py --check --strict-target`: 0 errors / 0 warnings.
+  - `check_ui_blocking.py --check`: 0 errors.
+  - `check_project_metadata.py`: PASS.
+  - `check_rename_evasion.py --wp-base 7b66fd2f579`: `R1 = 0` (PASS).
+  - `check_sim_link_wall.py --obj-dir build/obj-dev`: `B0 = 5` (unchanged).
+- **Verification**:
+  - Dev build (`RELEASE=0 NOOPT=1 DEBUGSYMS=`): PASS.
+  - Standalone `ctest`: 24/24 PASS (`field_rule_registry`, `periodic_effect_engine`, `sim_link_probe`).
+  - Runtime MCP `smoke_e2e.py`: 18/18 PASS.
+  - `scenario_regression.py --verify-determinism`: 8/8 × 2 PASS (0 errors / 0 debugmsg).
+  - Focused Catch2 (`[field]~[.],[effect]~[.],[weary]~[.],[suffer]~[.]`): 0 new failures (the 2 reported failures — `monster_is_immune_effect` and `lua_first_enchantment_vision_reads_range_and_target_without_live_handles` — are pre-existing in `ai/refactor/catch2-baseline.json`).

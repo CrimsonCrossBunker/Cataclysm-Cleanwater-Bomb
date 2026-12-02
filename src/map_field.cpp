@@ -39,6 +39,7 @@
 #include "itype.h"
 #include "map.h"
 #include "map_field.h"
+#include "sim/map/field_rule_registry.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "map_simulation_regions.h"
@@ -1006,210 +1007,308 @@ static void field_processor_fire_reactions( const tripoint_bub_ms &p, field_entr
     }
 }
 
+static void fire_burn_items_on_tile( map &here, const tripoint_bub_ms &p, const field_entry &cur,
+                                     const bool can_spread, int &smoke, time_duration &time_added )
+{
+    map_stack items_here = here.i_at( p );
+    std::vector<item> new_content;
+    for( auto it = items_here.begin(); it != items_here.end(); ) {
+        if( ccb::domains::items::will_explode_in_fire( *it ) ) {
+            item copy = *it;
+            it = items_here.erase( it );
+            if( ccb::domains::items::detonate( copy, p, new_content ) ) {
+                it = items_here.begin();
+            }
+        } else {
+            ++it;
+        }
+    }
+
+    fire_data frd( cur.get_field_intensity(), !can_spread );
+    const int max_consume = cur.get_field_intensity() * 2;
+    int consumed = 0;
+
+    for( auto fuel = items_here.begin(); fuel != items_here.end() && consumed < max_consume; ) {
+        const units::mass old_weight = fuel->weight( false );
+        const bool destroyed = ccb::domains::items::burn( *fuel, frd );
+        const units::mass new_weight = destroyed ? 0_gram : fuel->weight( false );
+        if( old_weight != new_weight ) {
+            ccb::domains::maps::create_burnproducts( here, p, *fuel, old_weight - new_weight );
+        }
+        if( destroyed ) {
+            if( !fuel->has_flag( json_flag_NO_UNLOAD ) ) {
+                for( item *it : fuel->all_items_top() ) {
+                    if( !ccb::domains::items::is_irremovable( *it ) ) {
+                        new_content.emplace_back( *it );
+                    }
+                }
+            }
+            fuel = items_here.erase( fuel );
+            consumed++;
+        } else {
+            ++fuel;
+        }
+    }
+
+    here.spawn_items( p, new_content );
+    smoke = roll_remainder( frd.smoke_produced );
+    time_added = 1_turns * roll_remainder( frd.fuel_produced );
+}
+
+static bool fire_burn_terrain_and_fall( map &here, const tripoint_bub_ms &p, field_entry &cur,
+                                        const ter_t &ter, const furn_t &frn, const int windpower,
+                                        int &smoke, time_duration &time_added )
+{
+    using ccb::sim::map::FireBurnPlan;
+    if( ter.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ) {
+        cur.set_field_age( cur.get_field_age() + 4_minutes );
+    }
+
+    const int intensity = cur.get_field_intensity();
+    const auto add_flammable_feed = [&]( const bool hard ) {
+        time_added += 1_turns * FireBurnPlan::terrain_fuel_turns( intensity, hard );
+        smoke += FireBurnPlan::terrain_smoke( windpower );
+    };
+
+    if( ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_FLAMMABLE ) ) {
+        add_flammable_feed( false );
+        if( intensity > 1 && one_in( 200 - intensity * 50 ) ) {
+            ccb::domains::maps::bash( here, p, 999, false, true, true );
+        }
+    } else if( ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_FLAMMABLE_HARD ) && one_in( 3 ) ) {
+        add_flammable_feed( true );
+        if( intensity > 1 && one_in( 200 - intensity * 50 ) ) {
+            ccb::domains::maps::bash( here, p, 999, false, true, true );
+        }
+    } else if( ter.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH ) ) {
+        add_flammable_feed( false );
+        if( intensity > 1 && one_in( 200 - intensity * 50 ) ) {
+            ccb::domains::maps::bash( here, p, 999, false, true, true );
+            here.spawn_item( p, itype_ash, 1, rng( 10, 1000 ) );
+        }
+    } else if( frn.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH ) ) {
+        add_flammable_feed( false );
+        if( intensity > 1 && one_in( 200 - intensity * 50 ) ) {
+            here.furn_set( p, furn_f_ash );
+            here.add_item_or_charges( p, item( itype_ash ) );
+        }
+    } else if( ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) && p.z() > -OVERMAP_DEPTH ) {
+        const tripoint_bub_ms dst = p + tripoint::below;
+        if( ccb::domains::maps::valid_move( here, p, dst, true, true ) ) {
+            maptile dst_tile = ccb::domains::maps::maptile_at_internal( here, dst );
+            field_entry *fire_there = dst_tile.find_field( ::fd_fire );
+            if( !fire_there ) {
+                here.add_field( dst, ::fd_fire, 1, 0_turns, true, cur.get_effect_source() );
+                cur.mod_field_intensity( -1 );
+            } else {
+                int new_intensity = std::max( intensity, fire_there->get_field_intensity() );
+                if( new_intensity < 3 && intensity == fire_there->get_field_intensity() ) {
+                    new_intensity++;
+                }
+                if( fire_there->get_field_intensity() < 3 || one_in( 10 ) ) {
+                    cur.set_field_intensity( intensity - 1 );
+                }
+                fire_there->set_field_intensity( new_intensity );
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+static void fire_boost_or_grow_intensity(
+    std::array<std::pair<tripoint_bub_ms, maptile>, 8> &neighs,
+    const std::vector<size_t> &neighbour_vec, field_entry &cur,
+    const bool sheltered, const int windpower, const bool in_pit, int &adjacent_fires )
+{
+    if( cur.get_field_intensity() > 1 && one_in( 3 ) ) {
+        const bool use_all = sheltered || windpower < 5;
+        const size_t total = use_all ? neighs.size() : neighbour_vec.size();
+        const size_t end_it = static_cast<size_t>( rng( 0, total - 1 ) );
+        for( size_t i = ( end_it + 1 ) % total, count = 0;
+             count != total && cur.get_field_age() < 0_turns;
+             i = ( i + 1 ) % total, count++ ) {
+            maptile &dst = neighs[use_all ? i : neighbour_vec[i]].second;
+            field_entry *dstfld = dst.find_field( ::fd_fire );
+            if( dstfld &&
+                ( dstfld->get_field_intensity() <= cur.get_field_intensity() ||
+                  dstfld->get_field_age() > cur.get_field_age() ) &&
+                ( in_pit == ( dst.get_ter() == ter_t_pit ) ) ) {
+                if( dstfld->get_field_intensity() < 2 ) {
+                    dstfld->mod_field_intensity( 1 );
+                }
+                dstfld->mod_field_age( -5_minutes );
+                cur.set_field_age( cur.get_field_age() + 5_minutes );
+            }
+            if( dstfld ) {
+                adjacent_fires++;
+            }
+        }
+    } else if( cur.get_field_age() < 0_turns && cur.get_field_intensity() < 3 ) {
+        const int age_minutes = to_minutes<int>( cur.get_field_age() );
+        if( cur.get_field_age() >= -500_minutes ) {
+            for( auto &neigh : neighs ) {
+                if( neigh.second.get_field().find_field( ::fd_fire ) ) {
+                    adjacent_fires++;
+                }
+            }
+        }
+        const int maximum_intensity =
+            ccb::sim::map::FireBurnPlan::max_fire_intensity( age_minutes, adjacent_fires );
+        if( cur.get_field_intensity() < maximum_intensity && cur.get_field_age() < 0_turns ) {
+            cur.set_field_intensity( cur.get_field_intensity() + 1 );
+            cur.set_field_age( cur.get_field_age() + 10_minutes * cur.get_field_intensity() );
+        }
+    }
+}
+
+static void fire_spread_to_neighbors(
+    map &here, const tripoint_bub_ms &p, field_entry &cur,
+    std::array<std::pair<tripoint_bub_ms, maptile>, 8> &neighs,
+    const std::vector<size_t> &neighbour_vec, const bool sheltered,
+    const int windpower, const bool can_spread, const bool in_pit )
+{
+    if( ( cur.get_field_intensity() == 3 ||
+          here.ter( p ).obj().has_flag( ter_furn_flag::TFLAG_TREE ) ) && p.z() < OVERMAP_HEIGHT ) {
+        const tripoint_bub_ms dst_p = p + tripoint::above;
+        maptile dst = ccb::domains::maps::maptile_at_internal( here, dst_p );
+        const ter_t &dst_ter = dst.get_ter_t();
+        if( dst_ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
+            dst_ter.has_flag( ter_furn_flag::TFLAG_FLAMMABLE ) ||
+            dst_ter.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH ) ||
+            dst_ter.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_HARD ) ) {
+            if( field_entry *nearfire = dst.find_field( ::fd_fire ) ) {
+                nearfire->mod_field_age( -2_turns );
+            } else {
+                here.add_field( dst_p, ::fd_fire, 1, 0_turns, true, cur.get_effect_source() );
+            }
+        }
+    }
+
+    const bool use_all = sheltered || windpower < 5;
+    const size_t total = use_all ? neighs.size() : neighbour_vec.size();
+    const size_t end_i = static_cast<size_t>( rng( 0, total - 1 ) );
+    for( size_t i = ( end_i + 1 ) % total, count = 0; count != total; i = ( i + 1 ) % total, count++ ) {
+        if( one_in( cur.get_field_intensity() * 2 ) ) {
+            continue;
+        }
+        if( !use_all && neighbour_vec.empty() ) {
+            continue;
+        }
+        const size_t idx = use_all ? i : neighbour_vec[i];
+        tripoint_bub_ms &dst_p = neighs[idx].first;
+        maptile &dst = neighs[idx].second;
+        if( dst.find_field( ::fd_fire ) ) {
+            continue;
+        }
+
+        field_entry *nearwebfld = dst.find_field( fd_web );
+        const int spread_chance = ccb::sim::map::FireBurnPlan::spread_chance_percent(
+                                      cur.get_field_intensity(), nearwebfld != nullptr );
+        const ter_t &dster = dst.get_ter_t();
+        const furn_t &dsfrn = dst.get_furn_t();
+        const int power = cur.get_field_intensity() + one_in( 5 );
+        if( can_spread && rng( 1, 100 ) < spread_chance &&
+            ( in_pit == ( dster.id.id() == ter_t_pit ) ) &&
+            (
+                ( power >= 2 && ter_furn_has_flag( dster, dsfrn, ter_furn_flag::TFLAG_FLAMMABLE ) &&
+                  one_in( 2 ) ) ||
+                ( power >= 2 && ter_furn_has_flag( dster, dsfrn, ter_furn_flag::TFLAG_FLAMMABLE_ASH ) &&
+                  one_in( 2 ) ) ||
+                ( power >= 3 && ter_furn_has_flag( dster, dsfrn, ter_furn_flag::TFLAG_FLAMMABLE_HARD ) &&
+                  one_in( 5 ) ) ||
+                nearwebfld ||
+                ( one_in( 5 ) && dst.get_item_count() > 0 &&
+                  ccb::domains::maps::flammable_items_at( here, p + eight_horizontal_neighbors[i] ) )
+            ) ) {
+            if( here.add_field( dst_p, ::fd_fire, 1, 2_minutes, true, cur.get_effect_source() ) ) {
+                cur.set_field_age( cur.get_field_age() + 1_minutes );
+            }
+            if( nearwebfld ) {
+                nearwebfld->set_field_intensity( 0 );
+            }
+        }
+    }
+}
+
+static void fire_emit_smoke_and_hot_air( map &here, const tripoint_bub_ms &p,
+        const field_entry &cur, const ter_t &ter, const furn_t &frn,
+        const int windpower, const int smoke, const int adjacent_fires )
+{
+    if( !ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_SUPPRESS_SMOKE ) &&
+        rng( 0, 100 - windpower ) <= smoke &&
+        rng( 3, 35 ) < cur.get_field_intensity() * 10 ) {
+        bool smoke_up = p.z() < OVERMAP_HEIGHT;
+        if( smoke_up ) {
+            const tripoint_bub_ms up{ p + tripoint::above };
+            if( here.has_flag_ter( ter_furn_flag::TFLAG_NO_FLOOR, up ) ) {
+                here.add_field( up, fd_smoke, rng( 1, cur.get_field_intensity() ), 0_turns, false );
+            } else {
+                smoke_up = false;
+            }
+        }
+        if( !smoke_up ) {
+            here.add_field( p, fd_smoke, cur.get_field_intensity(), 0_turns, false );
+        }
+    }
+    if( adjacent_fires < 5 && rng( 0, 4 - adjacent_fires ) ) {
+        ccb::domains::maps::create_hot_air( here, p, cur.get_field_intensity() );
+    }
+}
+
 void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_proc_data &pd )
 {
-    const field_type_id fd_fire = ::fd_fire;
     map &here = pd.here;
     maptile &map_tile = pd.map_tile;
     const oter_id om_ter = pd.om_ter;
 
     cur.set_field_age( std::max( -24_hours, cur.get_field_age() ) );
-    // Entire objects for ter/frn for flags
-    bool sheltered = g->is_sheltered( p );
+    const bool sheltered = g->is_sheltered( p );
     weather_manager &weather = get_weather();
-    int winddirection = weather.winddirection;
-    int windpower = get_local_windpower( weather.windspeed, om_ter, get_map().get_abs( p ),
-                                         winddirection,
-                                         sheltered );
+    const int winddirection = weather.winddirection;
+    const int windpower = get_local_windpower( weather.windspeed, om_ter, get_map().get_abs( p ),
+                          winddirection, sheltered );
     const ter_t &ter = map_tile.get_ter_t();
     const furn_t &frn = map_tile.get_furn_t();
 
-    // We've got ter/furn cached, so let's use that
     const bool is_sealed = ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_SEALED ) &&
                            !ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_ALLOW_FIELD_EFFECT );
-    // Smoke generation probability, consumed items count
     int smoke = 0;
-    int consumed = 0;
-    // How much time to add to the fire's life due to burned items/terrain/furniture
     time_duration time_added = 0_turns;
-    // Checks if the fire can spread
     const bool can_spread = !ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_FIRE_CONTAINER );
-    // If the flames are in furniture with fire_container flag like brazier or oven,
-    // they're fully contained, so skip consuming terrain
-    const bool can_burn = ( ter.is_flammable() || frn.is_flammable() ) &&
-                          !ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_FIRE_CONTAINER );
-    // The huge indent below should probably be somehow moved away from here
-    // without forcing the function to use i_at( p ) for fires without items
+    const bool can_burn = ( ter.is_flammable() || frn.is_flammable() ) && can_spread;
+
     if( !is_sealed && map_tile.get_item_count() > 0 ) {
-        map_stack items_here = here.i_at( p );
-        std::vector<item> new_content;
-        for( auto it = items_here.begin(); it != items_here.end(); ) {
-            if( ccb::domains::items::will_explode_in_fire( *(it) ) ) {
-                // We need to make a copy because the iterator validity is not predictable
-                item copy = *it;
-                it = items_here.erase( it );
-                if( ccb::domains::items::detonate( copy,  p, new_content ) ) {
-                    // Need to restart, iterators may not be valid
-                    it = items_here.begin();
-                }
-            } else {
-                ++it;
-            }
-        }
-
-        fire_data frd( cur.get_field_intensity(), !can_spread );
-        // The highest # of items this fire can remove in one turn
-        int max_consume = cur.get_field_intensity() * 2;
-
-        for( auto fuel = items_here.begin(); fuel != items_here.end() && consumed < max_consume; ) {
-            // `item::burn` modifies the charges in order to simulate some of them getting
-            // destroyed by the fire, this changes the item weight, but may not actually
-            // destroy it. We need to spawn products anyway.
-            const units::mass old_weight = fuel->weight( false );
-            bool destroyed = ccb::domains::items::burn( *(fuel),  frd );
-            // If the item is considered destroyed, it may have negative charge count,
-            // see `item::burn?. This in turn means `item::weight` returns a negative value,
-            // which we can not use, so only call `weight` when it's still an existing item.
-            const units::mass new_weight = destroyed ? 0_gram : fuel->weight( false );
-            if( old_weight != new_weight ) {
-                ccb::domains::maps::create_burnproducts( here,  p, *fuel, old_weight - new_weight );
-            }
-
-            if( destroyed ) {
-                // If we decided the item was destroyed by fire, remove it.
-                // But remember its contents, except for irremovable stuff, if any
-                if( !fuel->has_flag( json_flag_NO_UNLOAD ) ) {
-                    const std::list<item *> content_list = fuel->all_items_top();
-                    for( item *it : content_list ) {
-                        if( !ccb::domains::items::is_irremovable( *(it) ) ) {
-                            new_content.emplace_back( *it );
-                        }
-                    }
-                }
-                fuel = items_here.erase( fuel );
-                consumed++;
-            } else {
-                ++fuel;
-            }
-        }
-
-        here.spawn_items( p, new_content );
-        smoke = roll_remainder( frd.smoke_produced );
-        time_added = 1_turns * roll_remainder( frd.fuel_produced );
+        fire_burn_items_on_tile( here, p, cur, can_spread, smoke, time_added );
     }
 
     int part;
-    // Get the part of the vehicle in the fire (_internal skips the boundary check)
-    vehicle *veh = ccb::domains::maps::veh_at_internal( here,  p, part );
-    if( veh != nullptr ) {
-        ccb::domains::vehicles::collision::damage( *(veh),  here, part, cur.get_field_intensity() * 10, damage_heat, true );
-        // Damage the vehicle in the fire.
+    if( vehicle *veh = ccb::domains::maps::veh_at_internal( here, p, part ) ) {
+        ccb::domains::vehicles::collision::damage(
+            *veh, here, part,
+            ccb::sim::map::FireBurnPlan::vehicle_heat_damage( cur.get_field_intensity() ),
+            damage_heat, true );
     }
-    if( can_burn ) {
-        if( ter.has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ) {
-            // Flames die quickly on water
-            cur.set_field_age( cur.get_field_age() + 4_minutes );
-        }
-
-        // Consume the terrain we're on
-        if( ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_FLAMMABLE ) ) {
-            // The fire feeds on the ground itself until max intensity.
-            time_added += 1_turns * ( 5 - cur.get_field_intensity() );
-            smoke += 2;
-            smoke += static_cast<int>( windpower / 5 );
-            if( cur.get_field_intensity() > 1 &&
-                one_in( 200 - cur.get_field_intensity() * 50 ) ) {
-                ccb::domains::maps::bash( here,  p, 999, false, true, true );
-            }
-
-        } else if( ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_FLAMMABLE_HARD ) &&
-                   one_in( 3 ) ) {
-            // The fire feeds on the ground itself until max intensity.
-            time_added += 1_turns * ( 4 - cur.get_field_intensity() );
-            smoke += 2;
-            smoke += static_cast<int>( windpower / 5 );
-            if( cur.get_field_intensity() > 1 &&
-                one_in( 200 - cur.get_field_intensity() * 50 ) ) {
-                ccb::domains::maps::bash( here,  p, 999, false, true, true );
-            }
-
-        } else if( ter.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH ) ) {
-            // The fire feeds on the ground itself until max intensity.
-            time_added += 1_turns * ( 5 - cur.get_field_intensity() );
-            smoke += 2;
-            smoke += static_cast<int>( windpower / 5 );
-            if( cur.get_field_intensity() > 1 &&
-                one_in( 200 - cur.get_field_intensity() * 50 ) ) {
-                ccb::domains::maps::bash( here,  p, 999, false, true, true );
-                here.spawn_item( p, itype_ash, 1, rng( 10, 1000 ) );
-            }
-
-        } else if( frn.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH ) ) {
-            // The fire feeds on the ground itself until max intensity.
-            time_added += 1_turns * ( 5 - cur.get_field_intensity() );
-            smoke += 2;
-            smoke += static_cast<int>( windpower / 5 );
-            if( cur.get_field_intensity() > 1 &&
-                one_in( 200 - cur.get_field_intensity() * 50 ) ) {
-                here.furn_set( p, furn_f_ash );
-                here.add_item_or_charges( p, item( itype_ash ) );
-            }
-
-        } else if( ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) && p.z() > -OVERMAP_DEPTH ) {
-            // We're hanging in the air - let's fall down
-            tripoint_bub_ms dst = p + tripoint::below;
-            if( ccb::domains::maps::valid_move( here,  p, dst, true, true ) ) {
-                maptile dst_tile = ccb::domains::maps::maptile_at_internal( here,  dst );
-                field_entry *fire_there = dst_tile.find_field( fd_fire );
-                if( !fire_there ) {
-                    here.add_field( dst, fd_fire, 1, 0_turns, true, cur.get_effect_source() );
-                    cur.mod_field_intensity( -1 );
-                } else {
-                    // Don't fuel raging fires or they'll burn forever
-                    // as they can produce small fires above themselves
-                    int new_intensity = std::max( cur.get_field_intensity(),
-                                                  fire_there->get_field_intensity() );
-                    // Allow smaller fires to combine
-                    if( new_intensity < 3 &&
-                        cur.get_field_intensity() == fire_there->get_field_intensity() ) {
-                        new_intensity++;
-                    }
-                    // A raging fire below us can support us for a while
-                    // Otherwise decay and decay fast
-                    if( fire_there->get_field_intensity() < 3 || one_in( 10 ) ) {
-                        cur.set_field_intensity( cur.get_field_intensity() - 1 );
-                    }
-                    fire_there->set_field_intensity( new_intensity );
-                }
-                return;
-            }
-        }
+    if( can_burn && fire_burn_terrain_and_fall( here, p, cur, ter, frn, windpower, smoke, time_added ) ) {
+        return;
     }
-    // Lower age is a longer lasting fire
+
     if( time_added != 0_turns ) {
         cur.set_field_age( cur.get_field_age() - time_added );
     } else if( can_burn ) {
-        // Nothing to burn = fire should be dying out faster
-        // Drain more power from big fires, so that they stop raging over nothing
-        // Except for fires on stoves and fireplaces, those are made to keep the fire alive
         cur.mod_field_age( 10_seconds * cur.get_field_intensity() );
     }
 
-    // Below we will access our nearest 8 neighbors, so let's cache them now
-    // This should probably be done more globally, because large fires will re-do it a lot
-    auto neighs = ccb::domains::maps::get_neighbors( here,  p );
-    // Get the neighbours that are allowed due to wind direction
-    auto maptiles = ccb::domains::maps::get_wind_blockers( here,  winddirection, p );
-    maptile remove_tile = std::get<0>( maptiles );
-    maptile remove_tile2 = std::get<1>( maptiles );
-    maptile remove_tile3 = std::get<2>( maptiles );
+    auto neighs = ccb::domains::maps::get_neighbors( here, p );
+    auto maptiles = ccb::domains::maps::get_wind_blockers( here, winddirection, p );
+    const maptile &remove_tile = std::get<0>( maptiles );
+    const maptile &remove_tile2 = std::get<1>( maptiles );
+    const maptile &remove_tile3 = std::get<2>( maptiles );
     std::vector<size_t> neighbour_vec;
     neighbour_vec.reserve( neighs.size() );
-    size_t end_it = static_cast<size_t>( rng( 0, neighs.size() - 1 ) );
-    // Start at end_it + 1, then wrap around until all elements have been processed
+    const size_t end_it = static_cast<size_t>( rng( 0, neighs.size() - 1 ) );
     for( size_t i = ( end_it + 1 ) % neighs.size(), count = 0;
-         count != neighs.size();
-         i = ( i + 1 ) % neighs.size(), count++ ) {
+         count != neighs.size(); i = ( i + 1 ) % neighs.size(), count++ ) {
         const maptile &neigh = neighs[i].second;
         if( ( neigh.pos().x() != remove_tile.pos().x() && neigh.pos().y() != remove_tile.pos().y() ) ||
             ( neigh.pos().x() != remove_tile2.pos().x() && neigh.pos().y() != remove_tile2.pos().y() ) ||
@@ -1218,277 +1317,16 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
             neighbour_vec.push_back( i );
         }
     }
-    // If the flames are in a pit, it can't spread to non-pit
+
     const bool in_pit = ter.id.id() == ter_t_pit;
-
-    // Count adjacent fires, to optimize out needless smoke and hot air
     int adjacent_fires = 0;
-
-    // If the flames are big, they contribute to adjacent flames
     if( can_spread ) {
-        if( cur.get_field_intensity() > 1 && one_in( 3 ) ) {
-            // Basically: Scan around for a spot,
-            // if there is more fire there, make it bigger and give it some fuel.
-            // This is how big fires spend their excess age:
-            // making other fires bigger. Flashpoint.
-            if( sheltered || windpower < 5 ) {
-                end_it = static_cast<size_t>( rng( 0, neighs.size() - 1 ) );
-                for( size_t i = ( end_it + 1 ) % neighs.size(), count = 0;
-                     count != neighs.size() && cur.get_field_age() < 0_turns;
-                     i = ( i + 1 ) % neighs.size(), count++ ) {
-                    maptile &dst = neighs[i].second;
-                    field_entry *dstfld = dst.find_field( fd_fire );
-                    // If the fire exists and is weaker than ours, boost it
-                    if( dstfld &&
-                        ( dstfld->get_field_intensity() <= cur.get_field_intensity() ||
-                          dstfld->get_field_age() > cur.get_field_age() ) &&
-                        ( in_pit == ( dst.get_ter() == ter_t_pit ) ) ) {
-                        if( dstfld->get_field_intensity() < 2 ) {
-                            // HACK: ignoring all map field caches, since field already exists
-                            // and intensity is increased, not decreased
-                            dstfld->mod_field_intensity( 1 );
-                        }
-
-                        dstfld->mod_field_age( -5_minutes );
-                        cur.set_field_age( cur.get_field_age() + 5_minutes );
-                    }
-                    if( dstfld ) {
-                        adjacent_fires++;
-                    }
-                }
-            } else {
-                end_it = static_cast<size_t>( rng( 0, neighbour_vec.size() - 1 ) );
-                for( size_t i = ( end_it + 1 ) % neighbour_vec.size(), count = 0;
-                     count != neighbour_vec.size() && cur.get_field_age() < 0_turns;
-                     i = ( i + 1 ) % neighbour_vec.size(), count++ ) {
-                    maptile &dst = neighs[neighbour_vec[i]].second;
-                    field_entry *dstfld = dst.find_field( fd_fire );
-                    // If the fire exists and is weaker than ours, boost it
-                    if( dstfld &&
-                        ( dstfld->get_field_intensity() <= cur.get_field_intensity() ||
-                          dstfld->get_field_age() > cur.get_field_age() ) &&
-                        ( in_pit == ( dst.get_ter() == ter_t_pit ) ) ) {
-                        if( dstfld->get_field_intensity() < 2 ) {
-                            // HACK: ignoring all map field caches, since field already exists
-                            // and intensity is increased, not decreased
-                            dstfld->mod_field_intensity( 1 );
-                        }
-
-                        dstfld->set_field_age( dstfld->get_field_age() - 5_minutes );
-                        cur.set_field_age( cur.get_field_age() + 5_minutes );
-                    }
-
-                    if( dstfld ) {
-                        adjacent_fires++;
-                    }
-                }
-            }
-        } else if( cur.get_field_age() < 0_turns && cur.get_field_intensity() < 3 ) {
-            // See if we can grow into a stage 2/3 fire, for this
-            // burning neighbors are necessary in addition to
-            // field age < 0, or alternatively, a LOT of fuel.
-
-            // The maximum fire intensity is 1 for a lone fire, 2 for at least 1 neighbor,
-            // 3 for at least 2 neighbors.
-            int maximum_intensity = 1;
-
-            // The following logic looks a bit complex due to optimization concerns, so here are the semantics:
-            // 1. Calculate maximum field intensity based on fuel, -50 minutes is 2(medium), -500 minutes is 3(raging)
-            // 2. Calculate maximum field intensity based on neighbors, 3 neighbors is 2(medium), 7 or more neighbors is 3(raging)
-            // 3. Pick the higher maximum between 1. and 2.
-            if( cur.get_field_age() < -500_minutes ) {
-                maximum_intensity = 3;
-            } else {
-                for( auto &neigh : neighs ) {
-                    if( neigh.second.get_field().find_field( fd_fire ) ) {
-                        adjacent_fires++;
-                    }
-                }
-                maximum_intensity = 1 + ( adjacent_fires >= 3 ) + ( adjacent_fires >= 7 );
-
-                if( maximum_intensity < 2 && cur.get_field_age() < -50_minutes ) {
-                    maximum_intensity = 2;
-                }
-            }
-
-            // If we consumed a lot, the flames grow higher
-            if( cur.get_field_intensity() < maximum_intensity && cur.get_field_age() < 0_turns ) {
-                // Fires under 0 age grow in size. Level 3 fires under 0 spread later on.
-                // Weaken the newly-grown fire
-                cur.set_field_intensity( cur.get_field_intensity() + 1 );
-                cur.set_field_age( cur.get_field_age() + 10_minutes * cur.get_field_intensity() );
-            }
-        }
+        fire_boost_or_grow_intensity( neighs, neighbour_vec, cur, sheltered, windpower, in_pit,
+                                      adjacent_fires );
     }
-    // Consume adjacent fuel / terrain / webs to spread.
-    // Allow raging fires (and only raging fires) to spread up
-    // Spreading down is achieved by wrecking the walls/floor and then falling
-    if( ( cur.get_field_intensity() == 3 ||
-          here.ter( p ).obj().has_flag( ter_furn_flag::TFLAG_TREE ) ) && p.z() < OVERMAP_HEIGHT ) {
-        const tripoint_bub_ms dst_p = p + tripoint::above;
-        // Let it burn through the floor
-        maptile dst = ccb::domains::maps::maptile_at_internal( here,  dst_p );
-        const ter_t &dst_ter = dst.get_ter_t();
-        if( dst_ter.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ||
-            dst_ter.has_flag( ter_furn_flag::TFLAG_FLAMMABLE ) ||
-            dst_ter.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_ASH ) ||
-            dst_ter.has_flag( ter_furn_flag::TFLAG_FLAMMABLE_HARD ) ) {
-            field_entry *nearfire = dst.find_field( fd_fire );
-            if( nearfire != nullptr ) {
-                nearfire->mod_field_age( -2_turns );
-            } else {
-                here.add_field( dst_p, fd_fire, 1, 0_turns, true, cur.get_effect_source() );
-            }
-            // Fueling fires above doesn't cost fuel
-        }
-    }
-    // Our iterator will start at end_i + 1 and increment from there and then wrap around.
-    // This guarantees it will check all neighbors, starting from a random one
-    if( sheltered || windpower < 5 ) {
-        const size_t end_i = static_cast<size_t>( rng( 0, neighs.size() - 1 ) );
-        for( size_t i = ( end_i + 1 ) % neighs.size(), count = 0;
-             count != neighs.size();
-             i = ( i + 1 ) % neighs.size(), count++ ) {
-            if( one_in( cur.get_field_intensity() * 2 ) ) {
-                // Skip some processing to save on CPU
-                continue;
-            }
-
-            tripoint_bub_ms &dst_p = neighs[i].first;
-            maptile &dst = neighs[i].second;
-            // No bounds checking here: we'll treat the invalid neighbors as valid.
-            // We're using the map tile wrapper, so we can treat invalid tiles as sentinels.
-            // This will create small oddities on map edges, but nothing more noticeable than
-            // "cut-off" that happens with bounds checks.
-
-            if( dst.find_field( fd_fire ) ) {
-                // We handled supporting fires in the section above, no need to do it here
-                continue;
-            }
-
-            field_entry *nearwebfld = dst.find_field( fd_web );
-            int spread_chance = 25 * ( cur.get_field_intensity() - 1 );
-            if( nearwebfld ) {
-                spread_chance = 50 + spread_chance / 2;
-            }
-
-            const ter_t &dster = dst.get_ter_t();
-            const furn_t &dsfrn = dst.get_furn_t();
-            // Allow weaker fires to spread occasionally
-            const int power = cur.get_field_intensity() + one_in( 5 );
-            if( can_spread && rng( 1, 100 ) < spread_chance &&
-                ( in_pit == ( dster.id.id() == ter_t_pit ) ) &&
-                (
-                    ( power >= 2 && ( ter_furn_has_flag( dster, dsfrn, ter_furn_flag::TFLAG_FLAMMABLE ) &&
-                                      one_in( 2 ) ) ) ||
-                    ( power >= 2 && ( ter_furn_has_flag( dster, dsfrn, ter_furn_flag::TFLAG_FLAMMABLE_ASH ) &&
-                                      one_in( 2 ) ) ) ||
-                    ( power >= 3 && ( ter_furn_has_flag( dster, dsfrn, ter_furn_flag::TFLAG_FLAMMABLE_HARD ) &&
-                                      one_in( 5 ) ) ) ||
-                    nearwebfld ||
-                    ( one_in( 5 ) && dst.get_item_count() > 0 &&
-                      ccb::domains::maps::flammable_items_at( here,  p + eight_horizontal_neighbors[i] ) )
-                ) ) {
-                // Nearby open flammable ground? Set it on fire.
-                // Make the new fire quite weak, so that it doesn't start jumping around instantly
-                if( here.add_field( dst_p, fd_fire, 1, 2_minutes, true, cur.get_effect_source() ) ) {
-                    // Consume a bit of our fuel
-                    cur.set_field_age( cur.get_field_age() + 1_minutes );
-                }
-                if( nearwebfld ) {
-                    nearwebfld->set_field_intensity( 0 );
-                }
-            }
-        }
-    } else {
-        const size_t end_i = static_cast<size_t>( rng( 0, neighbour_vec.size() - 1 ) );
-        for( size_t i = ( end_i + 1 ) % neighbour_vec.size(), count = 0;
-             count != neighbour_vec.size();
-             i = ( i + 1 ) % neighbour_vec.size(), count++ ) {
-            if( one_in( cur.get_field_intensity() * 2 ) ) {
-                // Skip some processing to save on CPU
-                continue;
-            }
-
-            if( neighbour_vec.empty() ) {
-                continue;
-            }
-
-            tripoint_bub_ms &dst_p = neighs[neighbour_vec[i]].first;
-            maptile &dst = neighs[neighbour_vec[i]].second;
-            // No bounds checking here: we'll treat the invalid neighbors as valid.
-            // We're using the map tile wrapper, so we can treat invalid tiles as sentinels.
-            // This will create small oddities on map edges, but nothing more noticeable than
-            // "cut-off" that happens with bounds checks.
-
-            if( dst.find_field( fd_fire ) ) {
-                // We handled supporting fires in the section above, no need to do it here
-                continue;
-            }
-
-            field_entry *nearwebfld = dst.find_field( fd_web );
-            int spread_chance = 25 * ( cur.get_field_intensity() - 1 );
-            if( nearwebfld ) {
-                spread_chance = 50 + spread_chance / 2;
-            }
-
-            const ter_t &dster = dst.get_ter_t();
-            const furn_t &dsfrn = dst.get_furn_t();
-            // Allow weaker fires to spread occasionally
-            const int power = cur.get_field_intensity() + one_in( 5 );
-            if( can_spread && rng( 1, 100 ) < spread_chance &&
-                ( in_pit == ( dster.id.id() == ter_t_pit ) ) &&
-                (
-                    ( power >= 2 && ( ter_furn_has_flag( dster, dsfrn, ter_furn_flag::TFLAG_FLAMMABLE ) &&
-                                      one_in( 2 ) ) ) ||
-                    ( power >= 2 && ( ter_furn_has_flag( dster, dsfrn, ter_furn_flag::TFLAG_FLAMMABLE_ASH ) &&
-                                      one_in( 2 ) ) ) ||
-                    ( power >= 3 && ( ter_furn_has_flag( dster, dsfrn, ter_furn_flag::TFLAG_FLAMMABLE_HARD ) &&
-                                      one_in( 5 ) ) ) ||
-                    nearwebfld ||
-                    ( one_in( 5 ) && dst.get_item_count() > 0 &&
-                      ccb::domains::maps::flammable_items_at( here,  p + eight_horizontal_neighbors[i] ) )
-                ) ) {
-                // Nearby open flammable ground? Set it on fire.
-                // Make the new fire quite weak, so that it doesn't start jumping around instantly
-                if( here.add_field( dst_p, fd_fire, 1, 2_minutes, true, cur.get_effect_source() ) ) {
-                    // Consume a bit of our fuel
-                    cur.set_field_age( cur.get_field_age() + 1_minutes );
-                }
-                if( nearwebfld ) {
-                    nearwebfld->set_field_intensity( 0 );
-                }
-            }
-        }
-    }
-    // Create smoke once - above us if possible, at us otherwise
-    if( !ter_furn_has_flag( ter, frn, ter_furn_flag::TFLAG_SUPPRESS_SMOKE ) &&
-        rng( 0, 100 - windpower ) <= smoke &&
-        rng( 3, 35 ) < cur.get_field_intensity() * 10 ) {
-        bool smoke_up = p.z() < OVERMAP_HEIGHT;
-        if( smoke_up ) {
-            tripoint_bub_ms up{p + tripoint::above};
-            if( here.has_flag_ter( ter_furn_flag::TFLAG_NO_FLOOR, up ) ) {
-                here.add_field( up, fd_smoke, rng( 1, cur.get_field_intensity() ), 0_turns, false );
-            } else {
-                // Can't create smoke above
-                smoke_up = false;
-            }
-        }
-
-        if( !smoke_up ) {
-            // Create thicker smoke
-            here.add_field( p, fd_smoke, cur.get_field_intensity(), 0_turns, false );
-        }
-    }
-
-    // Hot air is a load on the CPU
-    // Don't produce too much of it if we have a lot fires nearby, they produce
-    // radiant heat which does what hot air would do anyway
-    if( adjacent_fires < 5 && rng( 0, 4 - adjacent_fires ) ) {
-        ccb::domains::maps::create_hot_air( here,  p, cur.get_field_intensity() );
-    }
-
+    fire_spread_to_neighbors( here, p, cur, neighs, neighbour_vec, sheltered, windpower, can_spread,
+                              in_pit );
+    fire_emit_smoke_and_hot_air( here, p, cur, ter, frn, windpower, smoke, adjacent_fires );
 }
 
 static void field_processor_fd_last_known( const tripoint_bub_ms &p, field_entry &cur,
@@ -1509,319 +1347,610 @@ Triggers any active abilities a field effect would have. Fire burns you, acid me
 If you add a field effect that interacts with the player place a case statement in the switch here.
 If you wish for a field effect to do something over time (propagate, interact with terrain, etc) place it in process_subfields
 */
+namespace
+{
+
+struct char_field_contact_ctx {
+    map &here;
+    Character &you;
+    field_entry &cur;
+    bool inside = false;
+    bool skip_rest = false;
+};
+
+struct mon_field_contact_ctx {
+    map &here;
+    monster &z;
+    field_entry &cur;
+    int dam = 0;
+    bool early_return = false;
+};
+
+void char_field_acid( map & here, Character & you, field_entry & cur, bool /*inside*/, bool & /*skip_rest*/ )
+{
+    if( you.body_state().in_vehicle || you.has_trait( trait_ACIDPROOF ) ) {
+        return;
+    }
+    int total_damage = 0;
+    const bool on_ground = you.is_on_ground();
+    if( !on_ground ) {
+        for( const bodypart_id &bp : you.get_ground_contact_bodyparts() ) {
+            total_damage += ccb::domains::maps::burn_body_part( here, you, cur, bp, 2 );
+        }
+    } else {
+        for( const bodypart_id &bp : you.get_ground_contact_bodyparts( true ) ) {
+            total_damage += ccb::domains::maps::burn_body_part( here, you, cur, bp, 2 );
+        }
+        total_damage += ccb::domains::maps::burn_body_part( here, you, cur, bodypart_id( "torso" ), 2 );
+        if( ( !ccb::domains::character::has_two_arms_lifting( you ) && one_in( 4 ) ) || one_in( 2 ) ) {
+            total_damage += ccb::domains::maps::burn_body_part( here, you, cur, bodypart_id( "arm_l" ), 1 );
+            total_damage += ccb::domains::maps::burn_body_part( here, you, cur, bodypart_id( "arm_r" ), 1 );
+            total_damage += ccb::domains::maps::burn_body_part( here, you, cur, bodypart_id( "head" ), 1 );
+        }
+    }
+    if( on_ground && total_damage > 0 ) {
+        you.add_msg_player_or_npc( m_bad, _( "The acid burns your body!" ),
+                                       _( "The acid burns <npcname>'s body!" ) );
+    } else if( total_damage > 0 ) {
+        const std::vector<bodypart_id> bps = you.get_ground_contact_bodyparts();
+        you.add_msg_player_or_npc( m_bad,
+                                       string_format( _( "The acid burns your %s!" ), you.string_for_ground_contact_bodyparts( bps ) ),
+                                       string_format( _( "The acid burns <npcname>'s %s!" ),
+                                               you.string_for_ground_contact_bodyparts( bps ) ) );
+    } else if( on_ground ) {
+        you.add_msg_if_player( m_warning, _( "You're lying in a pool of acid!" ) );
+    } else if( !you.is_immune_field( fd_acid ) ) {
+        you.add_msg_if_player( m_warning, _( "You're standing in a pool of acid!" ) );
+    }
+    you.check_dead_state( &here );
+}
+
+void char_field_sap( map & here, Character & you, field_entry & cur, bool /*inside*/, bool & /*skip_rest*/ )
+{
+    if( !you.body_state().in_vehicle ) {
+        ccb::domains::maps::mod_field_intensity( here, you.pos_bub( here ),
+                cur.get_field_type(), -1 );
+    }
+}
+
+void char_field_sludge( map & /*here*/, Character & you, field_entry & cur, bool /*inside*/, bool & /*skip_rest*/ )
+{
+    if( !you.has_trait( trait_GASTROPOD_FOOT ) && !you.body_state().in_vehicle ) {
+        you.add_msg_if_player( m_bad, _( "The sludge is thick and sticky.  You struggle to pull free." ) );
+        you.mod_moves( -cur.get_field_intensity() * 300 );
+        cur.set_field_intensity( 0 );
+    }
+}
+
+void char_field_fire( map & here, Character & you, field_entry & cur, bool inside, bool & skip_rest )
+{
+    if( you.has_flag( json_flag_HEATSINK ) || you.has_flag( json_flag_HEAT_IMMUNE ) ) {
+        return;
+    }
+    const int raw_intensity = cur.get_field_intensity();
+    const int adjusted_intensity = ccb::sim::map::FireBurnPlan::character_fire_intensity(
+                                       raw_intensity, you.body_state().in_vehicle, inside );
+    if( raw_intensity == 1 || ( raw_intensity == 2 && !one_in( 10 ) ) ) {
+        skip_rest = true;
+        return;
+    }
+    if( adjusted_intensity < 1 ) {
+        return;
+    }
+    static const std::array<std::string, 4> player_burn_msg = { {
+            translate_marker( "You burn your legs and feet!" ),
+            translate_marker( "You're burning up!" ),
+            translate_marker( "You're set ablaze!" ),
+            translate_marker( "Your whole body is burning!" )
+        }
+    };
+    static const std::array<std::string, 4> npc_burn_msg = { {
+            translate_marker( "<npcname> burns their legs and feet!" ),
+            translate_marker( "<npcname> is burning up!" ),
+            translate_marker( "<npcname> is set ablaze!" ),
+            translate_marker( "<npcname>s whole body is burning!" )
+        }
+    };
+    static const std::array<std::string, 4> player_warn_msg = { {
+            translate_marker( "You're standing in a fire!" ),
+            translate_marker( "You're waist-deep in a fire!" ),
+            translate_marker( "You're surrounded by raging fire!" ),
+            translate_marker( "You're lying in fire!" )
+        }
+    };
+
+    const int burn_min = adjusted_intensity;
+    const int burn_max = 3 * adjusted_intensity + 3;
+    std::list<bodypart_id> parts_burned;
+    int msg_num = adjusted_intensity - 1;
+    if( !you.is_on_ground() ) {
+        switch( adjusted_intensity ) {
+            case 3:
+                parts_burned.emplace_back( "hand_l" );
+                parts_burned.emplace_back( "hand_r" );
+                parts_burned.emplace_back( "arm_l" );
+                parts_burned.emplace_back( "arm_r" );
+                [[fallthrough]];
+            case 2:
+                parts_burned.emplace_back( "torso" );
+                [[fallthrough]];
+            case 1:
+                parts_burned.emplace_back( "foot_l" );
+                parts_burned.emplace_back( "foot_r" );
+                parts_burned.emplace_back( "leg_l" );
+                parts_burned.emplace_back( "leg_r" );
+        }
+    } else {
+        msg_num = 3;
+        const std::vector<bodypart_id> all_parts = you.get_all_body_parts();
+        parts_burned.assign( all_parts.begin(), all_parts.end() );
+    }
+
+    int total_damage = 0;
+    for( const bodypart_id &part_burned : parts_burned ) {
+        const dealt_damage_instance dealt = you.deal_damage( cur.get_causer(), part_burned,
+                                            damage_instance( damage_heat, rng( burn_min, burn_max ) ) );
+        total_damage += dealt.type_damage( damage_heat );
+    }
+    if( total_damage > 0 ) {
+        you.add_msg_player_or_npc( m_bad, _( player_burn_msg[msg_num] ), _( npc_burn_msg[msg_num] ) );
+    } else {
+        you.add_msg_if_player( m_warning, _( player_warn_msg[msg_num] ) );
+    }
+    you.check_dead_state( &here );
+}
+
+void char_field_tear_gas( map & /*here*/, Character & you, field_entry & cur, bool inside, bool & /*skip_rest*/ )
+{
+    if( ( cur.get_field_intensity() > 1 || !one_in( 3 ) ) && ( !inside || one_in( 3 ) ) ) {
+        you.add_env_effect( effect_teargas, bodypart_id( "mouth" ), 5, 20_seconds );
+    }
+    if( cur.get_field_intensity() > 1 && ( !inside || one_in( 3 ) ) ) {
+        you.add_env_effect( effect_blind, bodypart_id( "eyes" ), cur.get_field_intensity() * 2,
+                                10_seconds );
+    }
+}
+
+void char_field_fungal_haze( map & /*here*/, Character & you, field_entry & /*cur*/, bool inside, bool & /*skip_rest*/ )
+{
+    if( !you.has_trait( trait_M_IMMUNE ) && ( !inside || one_in( 4 ) ) ) {
+        you.add_env_effect( effect_fungus, bodypart_id( "mouth" ), 4, 10_minutes, true );
+        you.add_env_effect( effect_fungus, bodypart_id( "eyes" ), 4, 10_minutes, true );
+    }
+}
+
+void char_field_flame_burst( map & here, Character & you, field_entry & /*cur*/, bool inside, bool & /*skip_rest*/ )
+{
+    if( inside ) {
+        return;
+    }
+    if( !you.has_flag( json_flag_HEATSINK ) ) {
+        you.add_msg_player_or_npc( m_bad, _( "You're torched by flames!" ),
+                                       _( "<npcname> is torched by flames!" ) );
+        you.deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_heat, rng( 2, 6 ) ) );
+        you.deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_heat, rng( 2, 6 ) ) );
+        you.deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_heat, rng( 4, 9 ) ) );
+        you.check_dead_state( &here );
+    } else {
+        you.add_msg_player_or_npc( _( "These flames do not burn you." ),
+                                       _( "Those flames do not burn <npcname>." ) );
+    }
+}
+
+void char_field_electricity( map & /*here*/, Character & you, field_entry & cur, bool /*inside*/, bool & /*skip_rest*/ )
+{
+    if( cur.get_field_intensity() <= 0 || you.is_elec_immune() ||
+        you.body_state().in_vehicle ) {
+        return;
+    }
+    const bodypart_id &main_part = bodypart_id( "torso" );
+    const int dmg = std::max( 1, rng( cur.get_field_intensity() / 2,
+                                      cur.get_field_intensity() ) );
+    const int main_part_damage = you.deal_damage( nullptr, main_part,
+                                 damage_instance( damage_electric, dmg ) ).total_damage();
+    if( main_part_damage > 0 ) {
+        for( const bodypart_id &bp : you.get_all_body_parts( get_body_part_flags::only_main ) ) {
+            if( bp != main_part ) {
+                you.apply_damage( nullptr, bp, dmg, true );
+            }
+        }
+    } else {
+        you.add_msg_player_or_npc( _( "The electric cloud doesn't affect you." ),
+                                       _( "The electric cloud doesn't seem to affect <npcname>." ) );
+    }
+}
+
+void char_field_fatigue( map & /*here*/, Character & you, field_entry & cur, bool /*inside*/, bool & /*skip_rest*/ )
+{
+    if( !you.body_state().in_vehicle &&
+        rng( 0, 2 ) < cur.get_field_intensity() &&
+        you.capabilities().requires_prompts ) {
+        add_msg( m_bad, _( "You're violently teleported!" ) );
+        you.hurtall( cur.get_field_intensity(), nullptr );
+        teleport::teleport_creature( you );
+    }
+}
+
+void char_field_clear_vent( map & /*here*/, Character & /*you*/, field_entry & cur, bool /*inside*/, bool & /*skip_rest*/ )
+{
+    cur.set_field_intensity( 0 );
+}
+
+void char_field_incendiary( map & /*here*/, Character & you, field_entry & cur, bool /*inside*/, bool & /*skip_rest*/ )
+{
+    if( you.has_trait( trait_M_SKIN2 ) || you.has_trait( trait_M_SKIN3 ) ||
+        cur.get_field_intensity() == 1 ) {
+        you.add_msg_player_or_npc( m_bad, _( "The incendiary burns you!" ),
+                                       _( "The incendiary burns <npcname>!" ) );
+        you.hurtall( rng( 1, 3 ), nullptr );
+    } else {
+        you.add_msg_player_or_npc( m_bad, _( "The incendiary melts into your skin!" ),
+                                       _( "The incendiary melts into <npcname>s skin!" ) );
+        you.add_effect( effect_onfire, 8_turns, bodypart_id( "torso" ) );
+        you.hurtall( rng( 2, 6 ), nullptr );
+    }
+}
+
+void char_field_bio_gas( map & /*here*/, Character & you, field_entry & cur, bool inside, bool & /*skip_rest*/ )
+{
+    if( inside ) {
+        return;
+    }
+    if( you.worn_with_flag( json_flag_GAS_PROOF ) &&
+        you.get_env_resist( bodypart_id( "mouth" ) ) >= 15 &&
+        you.get_env_resist( bodypart_id( "eyes" ) ) >= 15 ) {
+        return;
+    }
+    const int intensity = cur.get_field_intensity();
+    const field_type_id ft = cur.get_field_type();
+    bool inhaled = you.add_env_effect( effect_poison, bodypart_id( "mouth" ), 5,
+                                           intensity * 1_minutes );
+    if( you.has_trait( trait_THRESH_MYCUS ) || you.has_trait( trait_THRESH_MARLOSS ) ||
+        ( ft == fd_insecticidal_gas &&
+          ( you.has_trait( trait_THRESH_INSECT ) || you.has_trait( trait_THRESH_SPIDER ) ) ) ) {
+        inhaled |= you.add_env_effect( effect_badpoison, bodypart_id( "mouth" ), 5,
+                                           intensity * 1_minutes );
+        you.hurtall( rng( intensity, intensity * 2 ), nullptr );
+        you.add_msg_if_player( m_bad, _( "The %s burns your skin." ), cur.name() );
+    }
+    if( inhaled ) {
+        you.add_msg_if_player( m_bad, _( "The %s makes you feel sick." ), cur.name() );
+    }
+}
+
+void mon_field_acid( map & here, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
+{
+    if( !z.flies() ) {
+        const int d = rng( cur.get_field_intensity(), cur.get_field_intensity() * 3 );
+        z.deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_acid, d ) );
+        z.check_dead_state( &here );
+    }
+}
+
+void mon_field_sap( map & here, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
+{
+    z.mod_moves( -cur.get_field_intensity() * 5 );
+    ccb::domains::maps::mod_field_intensity( here, here.get_bub( z.pos_abs() ),
+            cur.get_field_type(), -1 );
+}
+
+void mon_field_sludge( map & /*here*/, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
+{
+    if( !z.digs() && !z.flies() && !z.has_flag( mon_flag_SLUDGEPROOF ) ) {
+        z.mod_moves( -cur.get_field_intensity() * 300 );
+        cur.set_field_intensity( 0 );
+    }
+}
+
+int mon_fire_material_base( const monster &z, const int flammable_bonus, const int flameres_penalty )
+{
+    int dam = 0;
+    if( z.made_of_any( Creature::cmat_flesh ) ) {
+        dam += 3;
+    }
+    if( z.made_of( material_veggy ) ) {
+        dam += 12;
+    }
+    if( z.made_of( phase_id::LIQUID ) || z.made_of_any( Creature::cmat_flammable ) ) {
+        dam += flammable_bonus;
+    }
+    if( z.made_of_any( Creature::cmat_flameres ) ) {
+        dam += flameres_penalty;
+    }
+    return dam;
+}
+
+void mon_field_fire( map & /*here*/, monster & z, field_entry & cur, int & dam, bool & early_return )
+{
+    if( z.has_flag( mon_flag_FIREPROOF ) || z.has_flag( mon_flag_FIREY ) ) {
+        early_return = true;
+        return;
+    }
+    dam += mon_fire_material_base( z, 20, -20 );
+    if( z.flies() ) {
+        dam -= 15;
+    }
+    dam -= z.get_armor_type( damage_heat, bodypart_id( "torso" ) );
+    const int intensity = cur.get_field_intensity();
+    if( intensity == 1 ) {
+        dam += rng( 2, 6 );
+    } else if( intensity == 2 ) {
+        dam += rng( 6, 12 );
+        if( !z.flies() ) {
+            z.mod_moves( -to_moves<int>( 1_seconds ) * 0.2 );
+            if( dam > 0 ) {
+                z.add_effect( effect_onfire, 1_turns * rng( dam / 2, dam * 2 ) );
+            }
+        }
+    } else if( intensity == 3 ) {
+        dam += rng( 10, 20 );
+        if( !z.flies() || one_in( 3 ) ) {
+            z.mod_moves( -to_moves<int>( 1_seconds ) * 0.4 );
+            if( dam > 0 ) {
+                z.add_effect( effect_onfire, 1_turns * rng( dam / 2, dam * 2 ) );
+            }
+        }
+    }
+}
+
+void mon_field_smoke( map & /*here*/, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
+{
+    if( z.has_flag( mon_flag_NO_BREATHE ) ) {
+        return;
+    }
+    if( cur.get_field_intensity() == 3 ) {
+        z.mod_moves( -to_moves<int>( 1_seconds ) * rng_float( 0.1, 0.2 ) );
+    }
+    if( z.made_of( material_veggy ) ) {
+        z.mod_moves( -to_moves<int>( 1_seconds ) *
+                         rng_float( 0.01, cur.get_field_intensity() * 0.12 ) );
+    }
+}
+
+void mon_field_tear_gas( map & /*here*/, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
+{
+    if( !z.made_of_any( Creature::cmat_fleshnveg ) || z.has_flag( mon_flag_NO_BREATHE ) ) {
+        return;
+    }
+    const int intensity = cur.get_field_intensity();
+    if( intensity == 3 ) {
+        z.add_effect( effect_stunned, rng( 1_minutes, 2_minutes ) );
+    } else if( intensity == 2 ) {
+        z.add_effect( effect_stunned, rng( 5_turns, 10_turns ) );
+    } else {
+        z.add_effect( effect_stunned, rng( 1_turns, 5_turns ) );
+    }
+    if( z.has_flag( mon_flag_SEES ) ) {
+        z.add_effect( effect_blind, intensity * 8_turns );
+    }
+}
+
+void mon_field_relax_gas( map & /*here*/, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
+{
+    if( z.made_of_any( Creature::cmat_fleshnveg ) && !z.has_flag( mon_flag_NO_BREATHE ) ) {
+        z.add_effect( effect_stunned, rng( cur.get_field_intensity() * 4_turns,
+                                               cur.get_field_intensity() * 8_turns ) );
+    }
+}
+
+void mon_field_dazzling( map & /*here*/, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
+{
+    if( z.has_flag( mon_flag_SEES ) && !z.has_flag( mon_flag_ELECTRONIC ) ) {
+        z.add_effect( effect_blind, cur.get_field_intensity() * 12_turns );
+        z.add_effect( effect_stunned, cur.get_field_intensity() * rng( 5_turns, 12_turns ) );
+    }
+}
+
+void mon_field_toxic_gas( map & /*here*/, monster & z, field_entry & cur, int & dam, bool & /*early_return*/ )
+{
+    if( !z.has_flag( mon_flag_NO_BREATHE ) ) {
+        dam += cur.get_field_intensity();
+        z.mod_moves( -cur.get_field_intensity() );
+    }
+}
+
+void mon_field_nuke_gas( map & /*here*/, monster & z, field_entry & cur, int & dam, bool & /*early_return*/ )
+{
+    if( z.has_flag( mon_flag_NO_BREATHE ) ) {
+        return;
+    }
+    const int intensity = cur.get_field_intensity();
+    if( intensity == 3 ) {
+        z.mod_moves( -to_moves<int>( 1_seconds ) * rng_float( 0.6, 1.2 ) );
+        dam += rng( 30, 50 );
+    } else if( intensity == 2 ) {
+        z.mod_moves( -to_moves<int>( 1_seconds ) * rng_float( 0.2, 0.5 ) );
+        dam += rng( 10, 25 );
+    } else {
+        z.mod_moves( -to_moves<int>( 1_seconds ) * rng_float( 0.0, 0.15 ) );
+        dam += rng( 0, 12 );
+    }
+    if( z.made_of( material_veggy ) ) {
+        z.mod_moves( -to_moves<int>( 1_seconds ) *
+                         rng_float( intensity * 0.05, intensity * 0.12 ) );
+        dam *= intensity;
+    }
+}
+
+void mon_field_flame_burst( map & /*here*/, monster & z, field_entry & /*cur*/, int & dam, bool & early_return )
+{
+    if( z.has_flag( mon_flag_FIREPROOF ) || z.has_flag( mon_flag_FIREY ) ) {
+        early_return = true;
+        return;
+    }
+    dam += mon_fire_material_base( z, 50, -25 ) + rng( 0, 8 );
+    z.mod_moves( -to_moves<int>( 1_seconds ) * 0.2 );
+}
+
+void mon_field_electricity( map & /*here*/, monster & z, field_entry & cur, int & /*dam*/, bool & /*early_return*/ )
+{
+    const int field_dmg = std::max( 1, rng( cur.get_field_intensity() / 2,
+                                            cur.get_field_intensity() ) );
+    z.deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_electric, field_dmg ) );
+}
+
+void mon_field_fatigue( map & /*here*/, monster & z, field_entry & cur, int & dam, bool & /*early_return*/ )
+{
+    if( rng( 0, 2 ) < cur.get_field_intensity() ) {
+        dam += cur.get_field_intensity();
+        teleport::teleport_creature( z );
+    }
+}
+
+void mon_field_incendiary( map & /*here*/, monster & z, field_entry & cur, int & dam, bool & early_return )
+{
+    if( z.has_flag( mon_flag_FIREPROOF ) || z.has_flag( mon_flag_FIREY ) ) {
+        early_return = true;
+        return;
+    }
+    dam += mon_fire_material_base( z, 20, -5 );
+    const int intensity = cur.get_field_intensity();
+    if( intensity == 1 ) {
+        dam += rng( 2, 6 );
+    } else if( intensity == 2 ) {
+        dam += rng( 6, 12 );
+        z.mod_moves( -to_moves<int>( 1_seconds ) * 0.2 );
+        if( !z.made_of( phase_id::LIQUID ) && !z.made_of_any( Creature::cmat_flameres ) ) {
+            z.add_effect( effect_onfire, rng( 8_turns, 12_turns ) );
+        }
+    } else if( intensity == 3 ) {
+        dam += rng( 10, 20 );
+        z.mod_moves( -to_moves<int>( 1_seconds ) * 0.4 );
+        if( !z.made_of( phase_id::LIQUID ) && !z.made_of_any( Creature::cmat_flameres ) ) {
+            z.add_effect( effect_onfire, rng( 12_turns, 16_turns ) );
+        }
+    }
+}
+
+void mon_field_fungal_haze( map & /*here*/, monster & z, field_entry & cur, int & dam, bool & /*early_return*/ )
+{
+    if( !z.type->in_species( species_FUNGUS ) &&
+        !z.type->has_flag( mon_flag_NO_BREATHE ) && !z.make_fungus() ) {
+        const int intensity = cur.get_field_intensity();
+        z.mod_moves( -rng( 10 * intensity, 30 * intensity ) );
+        dam += rng( 0, 10 * intensity );
+    }
+}
+
+void mon_field_fungicidal_gas( map & /*here*/, monster & z, field_entry & cur, int & dam, bool & /*early_return*/ )
+{
+    if( z.type->in_species( species_FUNGUS ) ) {
+        const int intensity = cur.get_field_intensity();
+        z.mod_moves( -rng( 10 * intensity, 30 * intensity ) );
+        dam += rng( 4, 7 * intensity );
+    }
+}
+
+void mon_field_insecticidal_gas( map & /*here*/, monster & z, field_entry & cur, int & dam, bool & /*early_return*/ )
+{
+    if( z.made_of( material_iflesh ) && !z.has_flag( mon_flag_INSECTICIDEPROOF ) ) {
+        const int intensity = cur.get_field_intensity();
+        z.mod_moves( -rng( 10 * intensity, 30 * intensity ) );
+        dam += rng( 4, 7 * intensity );
+    }
+}
+
+const ccb::sim::map::FieldRuleRegistry &contact_field_registry()
+{
+    static const ccb::sim::map::FieldRuleRegistry reg = []() {
+        using ccb::sim::map::FieldRulePhase;
+        using char_fn_t = void ( * )( map &, Character &, field_entry &, bool, bool & );
+        using mon_fn_t = void ( * )( map &, monster &, field_entry &, int &, bool & );
+        static constexpr std::array<std::pair<const char *, char_fn_t>, 14> char_rows = {{
+            { "fd_acid", &char_field_acid },
+            { "fd_sap", &char_field_sap },
+            { "fd_sludge", &char_field_sludge },
+            { "fd_fire", &char_field_fire },
+            { "fd_tear_gas", &char_field_tear_gas },
+            { "fd_fungal_haze", &char_field_fungal_haze },
+            { "fd_flame_burst", &char_field_flame_burst },
+            { "fd_electricity", &char_field_electricity },
+            { "fd_fatigue", &char_field_fatigue },
+            { "fd_shock_vent", &char_field_clear_vent },
+            { "fd_acid_vent", &char_field_clear_vent },
+            { "fd_incendiary", &char_field_incendiary },
+            { "fd_fungicidal_gas", &char_field_bio_gas },
+            { "fd_insecticidal_gas", &char_field_bio_gas },
+        }};
+        static constexpr std::array<std::pair<const char *, mon_fn_t>, 17> mon_rows = {{
+            { "fd_acid", &mon_field_acid },
+            { "fd_sap", &mon_field_sap },
+            { "fd_sludge", &mon_field_sludge },
+            { "fd_fire", &mon_field_fire },
+            { "fd_smoke", &mon_field_smoke },
+            { "fd_tear_gas", &mon_field_tear_gas },
+            { "fd_relax_gas", &mon_field_relax_gas },
+            { "fd_dazzling", &mon_field_dazzling },
+            { "fd_toxic_gas", &mon_field_toxic_gas },
+            { "fd_nuke_gas", &mon_field_nuke_gas },
+            { "fd_flame_burst", &mon_field_flame_burst },
+            { "fd_electricity", &mon_field_electricity },
+            { "fd_fatigue", &mon_field_fatigue },
+            { "fd_incendiary", &mon_field_incendiary },
+            { "fd_fungal_haze", &mon_field_fungal_haze },
+            { "fd_fungicidal_gas", &mon_field_fungicidal_gas },
+            { "fd_insecticidal_gas", &mon_field_insecticidal_gas },
+        }};
+        ccb::sim::map::FieldRuleRegistry r;
+        for( const auto &[id, fn] : char_rows ) {
+            r.register_rule( id, FieldRulePhase::character_contact, [fn]( void *raw ) {
+                auto &c = *static_cast<char_field_contact_ctx *>( raw );
+                fn( c.here, c.you, c.cur, c.inside, c.skip_rest );
+            } );
+        }
+        for( const auto &[id, fn] : mon_rows ) {
+            r.register_rule( id, FieldRulePhase::monster_contact, [fn]( void *raw ) {
+                auto &c = *static_cast<mon_field_contact_ctx *>( raw );
+                fn( c.here, c.z, c.cur, c.dam, c.early_return );
+            } );
+        }
+        return r;
+    }();
+    return reg;
+}
+
+} // namespace
+
 void ccb::domains::maps::player_in_field( map &map_self,  Character &you )
 {
-    // A copy of the current field for reference. Do not add fields to it, use map::add_field
     field &curfield = map_self.get_field( you.pos_bub( map_self ) );
-    // Are we inside?
     bool inside = false;
-    // If we are in a vehicle figure out if we are inside (reduces effects usually)
-    // and what part of the vehicle we need to deal with.
     if( you.body_state().in_vehicle ) {
         if( const optional_vpart_position vp = map_self.veh_at( you.pos_abs() ) ) {
             inside = vp->is_inside();
         }
     }
 
-    // Iterate through all field effects on this tile.
-    // Do not remove the field with remove_field, instead set it's intensity to 0. It will be removed
-    // later by the field processing, which will also adjust field_count accordingly.
+    const ccb::sim::map::FieldRuleRegistry &registry = contact_field_registry();
     for( auto &field_list_it : curfield ) {
         field_entry &cur = field_list_it.second;
         if( !cur.is_field_alive() ) {
             continue;
         }
-
-        // Do things based on what field effect we are currently in.
         const field_type_id ft = cur.get_field_type();
-        if( ft == fd_acid ) {
-            // Assume vehicles block acid damage entirely,
-            // you're certainly not standing in it.
-            if( !you.body_state().in_vehicle && !you.has_trait( trait_ACIDPROOF ) ) {
-                int total_damage = 0;
-                const bool on_ground = you.is_on_ground();
-                if( !on_ground ) {
-                    for( const bodypart_id &bp : you.get_ground_contact_bodyparts() ) {
-                        total_damage += ccb::domains::maps::burn_body_part( map_self,  you, cur, bp, 2 );
-                    }
-                } else {
-                    // Apply the effect to the remaining body parts
-                    for( const bodypart_id &bp : you.get_ground_contact_bodyparts( true ) ) {
-                        total_damage += ccb::domains::maps::burn_body_part( map_self,  you, cur, bp, 2 );
-                    }
-                    total_damage += ccb::domains::maps::burn_body_part( map_self,  you, cur, bodypart_id( "torso" ), 2 );
-                    // Less arms = less ability to keep upright
-                    if( ( !ccb::domains::character::has_two_arms_lifting( you ) && one_in( 4 ) ) || one_in( 2 ) ) {
-                        total_damage += ccb::domains::maps::burn_body_part( map_self,  you, cur, bodypart_id( "arm_l" ), 1 );
-                        total_damage += ccb::domains::maps::burn_body_part( map_self,  you, cur, bodypart_id( "arm_r" ), 1 );
-                        total_damage += ccb::domains::maps::burn_body_part( map_self,  you, cur, bodypart_id( "head" ), 1 );
-                    }
-                }
-
-                if( on_ground && total_damage > 0 ) {
-                    you.add_msg_player_or_npc( m_bad, _( "The acid burns your body!" ),
-                                               _( "The acid burns <npcname>'s body!" ) );
-                } else if( total_damage > 0 ) {
-                    std::vector<bodypart_id> bps = you.get_ground_contact_bodyparts();
-                    you.add_msg_player_or_npc( m_bad,
-                                               string_format( _( "The acid burns your %s!" ), you.string_for_ground_contact_bodyparts( bps ) ),
-                                               string_format( _( "The acid burns <npcname>'s %s!" ),
-                                                       you.string_for_ground_contact_bodyparts( bps ) ) );
-                } else if( on_ground ) {
-                    you.add_msg_if_player( m_warning, _( "You're lying in a pool of acid!" ) );
-                } else if( !you.is_immune_field( fd_acid ) ) {
-                    you.add_msg_if_player( m_warning, _( "You're standing in a pool of acid!" ) );
-                }
-
-                you.check_dead_state( (&map_self) );
-            }
-        }
-        if( ft == fd_sap ) {
-            // Sap does nothing to cars.
-            if( !you.body_state().in_vehicle ) {
-                // Use up sap.
-                ccb::domains::maps::mod_field_intensity( map_self,  you.pos_bub( map_self ), ft, -1 );
-            }
-        }
-        if( ft == fd_sludge ) {
-            // Sludge is on the ground, but you are above the ground when boarded on a vehicle
-            if( !you.has_trait( trait_GASTROPOD_FOOT ) && ( !you.body_state().in_vehicle ) ) {
-                you.add_msg_if_player( m_bad, _( "The sludge is thick and sticky.  You struggle to pull free." ) );
-                you.mod_moves( -cur.get_field_intensity() * 300 );
-                cur.set_field_intensity( 0 );
-            }
-        }
-        if( ft == fd_fire ) {
-            // Heatsink prevents ALL fire damage.
-            if( !you.has_flag( json_flag_HEATSINK ) && !you.has_flag( json_flag_HEAT_IMMUNE ) ) {
-
-                // To modify power of a field based on... whatever is relevant for the effect.
-                int adjusted_intensity = cur.get_field_intensity();
-                // Burn the player. Less so if you are in a car or ON a car.
-                if( you.body_state().in_vehicle ) {
-                    if( inside ) {
-                        adjusted_intensity -= 2;
-                    } else {
-                        adjusted_intensity -= 1;
-                    }
-                }
-
-                // After adjusting intensity, check if the fire is powerful enough to actually hurt us
-                if( cur.get_field_intensity() == 1 ) {
-                    continue; // Small piddly fire cannot hurt anything
-                }
-                if( cur.get_field_intensity() == 2 && !one_in( 10 ) ) {
-                    continue; // Active fire can barely hurt anything walking through, 10% chance
-                }
-
-                if( adjusted_intensity >= 1 ) {
-                    // Burn message by intensity
-                    static const std::array<std::string, 4> player_burn_msg = { {
-                            translate_marker( "You burn your legs and feet!" ),
-                            translate_marker( "You're burning up!" ),
-                            translate_marker( "You're set ablaze!" ),
-                            translate_marker( "Your whole body is burning!" )
-                        }
-                    };
-                    static const std::array<std::string, 4> npc_burn_msg = { {
-                            translate_marker( "<npcname> burns their legs and feet!" ),
-                            translate_marker( "<npcname> is burning up!" ),
-                            translate_marker( "<npcname> is set ablaze!" ),
-                            translate_marker( "<npcname>s whole body is burning!" )
-                        }
-                    };
-                    static const std::array<std::string, 4> player_warn_msg = { {
-                            translate_marker( "You're standing in a fire!" ),
-                            translate_marker( "You're waist-deep in a fire!" ),
-                            translate_marker( "You're surrounded by raging fire!" ),
-                            translate_marker( "You're lying in fire!" )
-                        }
-                    };
-
-                    const int burn_min = adjusted_intensity;
-                    const int burn_max = 3 * adjusted_intensity + 3;
-                    std::list<bodypart_id> parts_burned;
-                    int msg_num = adjusted_intensity - 1;
-                    if( !you.is_on_ground() ) {
-                        switch( adjusted_intensity ) {
-                            case 3:
-                                parts_burned.emplace_back( "hand_l" );
-                                parts_burned.emplace_back( "hand_r" );
-                                parts_burned.emplace_back( "arm_l" );
-                                parts_burned.emplace_back( "arm_r" );
-                                [[fallthrough]];
-                            case 2:
-                                parts_burned.emplace_back( "torso" );
-                                [[fallthrough]];
-                            case 1:
-                                parts_burned.emplace_back( "foot_l" );
-                                parts_burned.emplace_back( "foot_r" );
-                                parts_burned.emplace_back( "leg_l" );
-                                parts_burned.emplace_back( "leg_r" );
-                        }
-                    } else if( you.has_effect( effect_quadruped_full ) ||  you.has_effect( effect_quadruped_half ) ) {
-                        // Moving on all-fours through a fire is a bad idea, hits every body part.
-                        msg_num = 3;
-                        const std::vector<bodypart_id> all_parts = you.get_all_body_parts();
-                        parts_burned.assign( all_parts.begin(), all_parts.end() );
-                    } else {
-                        // Lying in the fire is BAAAD news, hits every body part.
-                        msg_num = 3;
-                        const std::vector<bodypart_id> all_parts = you.get_all_body_parts();
-                        parts_burned.assign( all_parts.begin(), all_parts.end() );
-                    }
-
-                    int total_damage = 0;
-                    for( const bodypart_id &part_burned : parts_burned ) {
-                        const dealt_damage_instance dealt = you.deal_damage( cur.get_causer(), part_burned,
-                                                            damage_instance( damage_heat, rng( burn_min, burn_max ) ) );
-                        total_damage += dealt.type_damage( damage_heat );
-                    }
-                    if( total_damage > 0 ) {
-                        you.add_msg_player_or_npc( m_bad, _( player_burn_msg[msg_num] ), _( npc_burn_msg[msg_num] ) );
-                    } else {
-                        you.add_msg_if_player( m_warning, _( player_warn_msg[msg_num] ) );
-                    }
-                    you.check_dead_state( (&map_self) );
-                }
-            }
-
-        }
-        if( ft == fd_tear_gas ) {
-            // Tear gas will both give you teargas disease and/or blind you.
-            if( ( cur.get_field_intensity() > 1 || !one_in( 3 ) ) && ( !inside || one_in( 3 ) ) ) {
-                you.add_env_effect( effect_teargas, bodypart_id( "mouth" ), 5, 20_seconds );
-            }
-            if( cur.get_field_intensity() > 1 && ( !inside || one_in( 3 ) ) ) {
-                you.add_env_effect( effect_blind, bodypart_id( "eyes" ), cur.get_field_intensity() * 2,
-                                    10_seconds );
-            }
-        }
-        if( ft == fd_fungal_haze ) {
-            if( !you.has_trait( trait_M_IMMUNE ) && ( !inside || one_in( 4 ) ) ) {
-                you.add_env_effect( effect_fungus, bodypart_id( "mouth" ), 4, 10_minutes, true );
-                you.add_env_effect( effect_fungus, bodypart_id( "eyes" ), 4, 10_minutes, true );
-            }
+        char_field_contact_ctx ctx{ map_self, you, cur, inside, false };
+        registry.dispatch( ccb::sim::map::FieldRulePhase::character_contact, ft.id().str(), &ctx );
+        if( ctx.skip_rest ) {
+            continue;
         }
 
         if( cur.get_intensity_level().extra_radiation_min > 0 ) {
             const field_intensity_level &int_level = cur.get_intensity_level();
-            // Get irradiated by the nuclear fallout.
             const float rads = rng( int_level.extra_radiation_min + 1,
                                     int_level.extra_radiation_max * ( int_level.extra_radiation_max + 1 ) );
-            const bool rad_proof = !ccb::domains::character::irradiate( you,  rads );
-            // TODO: Reduce damage for rad resistant?
+            const bool rad_proof = !ccb::domains::character::irradiate( you, rads );
             if( int_level.extra_radiation_min > 0 && !rad_proof ) {
                 you.add_msg_if_player( m_bad, int_level.radiation_hurt_message.translated() );
                 you.hurtall( rng( int_level.radiation_hurt_damage_min, int_level.radiation_hurt_damage_max ),
                              nullptr );
             }
         }
-        if( ft == fd_flame_burst ) {
-            // A burst of flame? Only hits the legs and torso.
-            if( !inside ) {
-                // Fireballs can't touch you inside a car.
-                // Heatsink stops fire.
-                if( !you.has_flag( json_flag_HEATSINK ) ) {
-                    you.add_msg_player_or_npc( m_bad, _( "You're torched by flames!" ),
-                                               _( "<npcname> is torched by flames!" ) );
-                    you.deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_heat, rng( 2, 6 ) ) );
-                    you.deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_heat, rng( 2, 6 ) ) );
-                    you.deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_heat, rng( 4, 9 ) ) );
-                    you.check_dead_state( (&map_self) );
-                } else {
-                    you.add_msg_player_or_npc( _( "These flames do not burn you." ),
-                                               _( "Those flames do not burn <npcname>." ) );
-                }
-            }
-        }
-        if( ft == fd_electricity ) {
-            // Small universal damage based on intensity, only if not electroproofed and not in vehicle.
-            if( cur.get_field_intensity() > 0 && !you.is_elec_immune() && !you.body_state().in_vehicle ) {
-                const bodypart_id &main_part = bodypart_id( "torso" );
-                const int dmg = std::max( 1, rng( cur.get_field_intensity() / 2, cur.get_field_intensity() ) );
-                const int main_part_damage = you.deal_damage( nullptr, main_part,
-                                             damage_instance( damage_electric, dmg ) ).total_damage();
-
-                if( main_part_damage > 0 ) {
-                    for( const bodypart_id &bp :
-                         you.get_all_body_parts( get_body_part_flags::only_main ) ) {
-                        if( bp == main_part ) {
-                            continue;
-                        }
-
-                        you.apply_damage( nullptr, bp, dmg, true );
-                    }
-                } else {
-                    you.add_msg_player_or_npc( _( "The electric cloud doesn't affect you." ),
-                                               _( "The electric cloud doesn't seem to affect <npcname>." ) );
-                }
-            }
-        }
-        if( ft == fd_fatigue ) {
-            // Assume the rift is on the ground for now to prevent issues with the player being unable access vehicle controls on the same tile due to teleportation.
-            if( !you.body_state().in_vehicle ) {
-                // Teleports you... somewhere.
-                if( rng( 0, 2 ) < cur.get_field_intensity() && you.capabilities().requires_prompts ) {
-                    add_msg( m_bad, _( "You're violently teleported!" ) );
-                    you.hurtall( cur.get_field_intensity(), nullptr );
-                    teleport::teleport_creature( you );
-                }
-            }
-        }
-        // Why do these get removed???
-        // Stepping on a shock vent shuts it down.
-        if( ft == fd_shock_vent || ft == fd_acid_vent ) {
-            cur.set_field_intensity( 0 );
-        }
-        if( ft == fd_incendiary ) {
-            // Mysterious incendiary substance melts you horribly.
-            if( you.has_trait( trait_M_SKIN2 ) ||
-                you.has_trait( trait_M_SKIN3 ) ||
-                cur.get_field_intensity() == 1 ) {
-                you.add_msg_player_or_npc( m_bad, _( "The incendiary burns you!" ),
-                                           _( "The incendiary burns <npcname>!" ) );
-                you.hurtall( rng( 1, 3 ), nullptr );
-            } else {
-                you.add_msg_player_or_npc( m_bad, _( "The incendiary melts into your skin!" ),
-                                           _( "The incendiary melts into <npcname>s skin!" ) );
-                you.add_effect( effect_onfire, 8_turns, bodypart_id( "torso" ) );
-                you.hurtall( rng( 2, 6 ), nullptr );
-            }
-        }
-        // Both gases are unhealthy and become deadly if you cross a related threshold.
-        if( ft == fd_fungicidal_gas || ft == fd_insecticidal_gas ) {
-            // The gas won't harm you inside a vehicle.
-            if( !inside ) {
-                // Full body suits protect you from the effects of the gas.
-                if( !( you.worn_with_flag( json_flag_GAS_PROOF ) &&
-                       you.get_env_resist( bodypart_id( "mouth" ) ) >= 15 &&
-                       you.get_env_resist( bodypart_id( "eyes" ) ) >= 15 ) ) {
-                    const int intensity = cur.get_field_intensity();
-                    bool inhaled = you.add_env_effect( effect_poison, bodypart_id( "mouth" ), 5,
-                                                       intensity * 1_minutes );
-                    if( you.has_trait( trait_THRESH_MYCUS ) || you.has_trait( trait_THRESH_MARLOSS ) ||
-                        ( ft == fd_insecticidal_gas &&
-                          ( you.has_trait( trait_THRESH_INSECT ) ||
-                            you.has_trait( trait_THRESH_SPIDER ) ) ) ) {
-                        inhaled |= you.add_env_effect( effect_badpoison, bodypart_id( "mouth" ), 5, intensity * 1_minutes );
-                        you.hurtall( rng( intensity, intensity * 2 ), nullptr );
-                        you.add_msg_if_player( m_bad, _( "The %s burns your skin." ), cur.name() );
-                    }
-
-                    if( inhaled ) {
-                        you.add_msg_if_player( m_bad, _( "The %s makes you feel sick." ), cur.name() );
-                    }
-                }
-            }
-        }
-        // Process npc complaints (moved here from fields processing)
         if( const int chance = std::get<0>( ft->npc_complain_data ) ) {
             if( npc *you_npc = you.as_npc(); you_npc != nullptr && chance > 0 && one_in( chance ) ) {
                 const auto &npc_complain_data = ft->npc_complain_data;
                 you_npc->complain_about( std::get<1>( npc_complain_data ),
-                        std::get<2>( npc_complain_data ),
-                        std::get<3>( npc_complain_data ).translated() );
+                                         std::get<2>( npc_complain_data ),
+                                         std::get<3>( npc_complain_data ).translated() );
             }
         }
     }
@@ -1910,253 +2039,26 @@ void ccb::domains::maps::creature_in_field( map &map_self,  Creature &critter )
 
 void ccb::domains::maps::monster_in_field( map &map_self,  monster &z )
 {
-    if( z.digging() ) {
-        // Digging monsters are immune to fields
-        return;
-    }
-    if( map_self.veh_at( z.pos_abs() ) ) {
-        // FIXME: Immune when in a vehicle for now.
+    if( z.digging() || map_self.veh_at( z.pos_abs() ) ) {
         return;
     }
     field &curfield = map_self.get_field( map_self.get_bub( z.pos_abs() ) );
-
-    // Iterate through all field effects on this tile.
-    // Do not remove the field with remove_field, instead set it's intensity to 0. It will be removed
-    // later by the field processing, which will also adjust field_count accordingly.
+    const ccb::sim::map::FieldRuleRegistry &registry = contact_field_registry();
     for( auto &field_list_it : curfield ) {
         field_entry &cur = field_list_it.second;
         if( !cur.is_field_alive() ) {
             continue;
         }
-
-        // How much damage does this field do?
-        // Resets on every iteration through the list, otherwise the damage stacks.
-        int dam = 0;
-        const field_type_id cur_field_type = cur.get_field_type();
-        if( cur_field_type == fd_acid ) {
-            if( !z.flies() ) {
-                const int d = rng( cur.get_field_intensity(), cur.get_field_intensity() * 3 );
-                z.deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_acid, d ) );
-                z.check_dead_state( (&map_self) );
-            }
-
+        mon_field_contact_ctx ctx{ map_self, z, cur, 0, false };
+        registry.dispatch( ccb::sim::map::FieldRulePhase::monster_contact,
+                           cur.get_field_type().id().str(), &ctx );
+        if( ctx.early_return ) {
+            return;
         }
-        if( cur_field_type == fd_sap ) {
-            z.mod_moves( -cur.get_field_intensity() * 5 );
-            ccb::domains::maps::mod_field_intensity( map_self,  map_self.get_bub( z.pos_abs() ), cur.get_field_type(), -1 );
-        }
-        if( cur_field_type == fd_sludge ) {
-            if( !z.digs() && !z.flies() &&
-                !z.has_flag( mon_flag_SLUDGEPROOF ) ) {
-                z.mod_moves( -cur.get_field_intensity() * 300 );
-                cur.set_field_intensity( 0 );
-            }
-        }
-        if( cur_field_type == fd_fire ) {
-            // TODO: MATERIALS Use fire resistance
-            if( z.has_flag( mon_flag_FIREPROOF ) || z.has_flag( mon_flag_FIREY ) ) {
-                return;
-            }
-            // TODO: Replace the section below with proper json values
-            if( z.made_of_any( Creature::cmat_flesh ) ) {
-                dam += 3;
-            }
-            if( z.made_of( material_veggy ) ) {
-                dam += 12;
-            }
-            if( z.made_of( phase_id::LIQUID ) || z.made_of_any( Creature::cmat_flammable ) ) {
-                dam += 20;
-            }
-            if( z.made_of_any( Creature::cmat_flameres ) ) {
-                dam += -20;
-            }
-            if( z.flies() ) {
-                dam -= 15;
-            }
-            dam -= z.get_armor_type( damage_heat, bodypart_id( "torso" ) );
-
-            if( cur.get_field_intensity() == 1 ) {
-                dam += rng( 2, 6 );
-            } else if( cur.get_field_intensity() == 2 ) {
-                dam += rng( 6, 12 );
-                if( !z.flies() ) {
-                    z.mod_moves( -to_moves<int>( 1_seconds ) * 0.2 );
-                    if( dam > 0 ) {
-                        z.add_effect( effect_onfire, 1_turns * rng( dam / 2, dam * 2 ) );
-                    }
-                }
-            } else if( cur.get_field_intensity() == 3 ) {
-                dam += rng( 10, 20 );
-                if( !z.flies() || one_in( 3 ) ) {
-                    z.mod_moves( -to_moves<int>( 1_seconds ) * 0.4 );
-                    if( dam > 0 ) {
-                        z.add_effect( effect_onfire, 1_turns * rng( dam / 2, dam * 2 ) );
-                    }
-                }
-            }
-        }
-        if( cur_field_type == fd_smoke ) {
-            if( !z.has_flag( mon_flag_NO_BREATHE ) ) {
-                if( cur.get_field_intensity() == 3 ) {
-                    z.mod_moves( -to_moves<int>( 1_seconds ) * rng_float( 0.1, 0.2 ) );
-                }
-                // Plants suffer from smoke even worse
-                if( z.made_of( material_veggy ) ) {
-                    z.mod_moves( -to_moves<int>( 1_seconds ) * rng_float( 0.01, cur.get_field_intensity() * 0.12 ) );
-                }
-            }
-
-        }
-        if( cur_field_type == fd_tear_gas ) {
-            if( z.made_of_any( Creature::cmat_fleshnveg ) && !z.has_flag( mon_flag_NO_BREATHE ) ) {
-                if( cur.get_field_intensity() == 3 ) {
-                    z.add_effect( effect_stunned, rng( 1_minutes, 2_minutes ) );
-                } else if( cur.get_field_intensity() == 2 ) {
-                    z.add_effect( effect_stunned, rng( 5_turns, 10_turns ) );
-                } else {
-                    z.add_effect( effect_stunned, rng( 1_turns, 5_turns ) );
-                }
-                if( z.has_flag( mon_flag_SEES ) ) {
-                    z.add_effect( effect_blind, cur.get_field_intensity() * 8_turns );
-                }
-            }
-
-        }
-        if( cur_field_type == fd_relax_gas ) {
-            if( z.made_of_any( Creature::cmat_fleshnveg ) && !z.has_flag( mon_flag_NO_BREATHE ) ) {
-                z.add_effect( effect_stunned, rng( cur.get_field_intensity() * 4_turns,
-                                                   cur.get_field_intensity() * 8_turns ) );
-            }
-        }
-        if( cur_field_type == fd_dazzling ) {
-            if( z.has_flag( mon_flag_SEES ) && !z.has_flag( mon_flag_ELECTRONIC ) ) {
-                z.add_effect( effect_blind, cur.get_field_intensity() * 12_turns );
-                z.add_effect( effect_stunned, cur.get_field_intensity() * rng( 5_turns, 12_turns ) );
-            }
-
-        }
-        if( cur_field_type == fd_toxic_gas ) {
-            if( !z.has_flag( mon_flag_NO_BREATHE ) ) {
-                dam += cur.get_field_intensity();
-                z.mod_moves( -cur.get_field_intensity() );
-            }
-
-        }
-        if( cur_field_type == fd_nuke_gas ) {
-            if( !z.has_flag( mon_flag_NO_BREATHE ) ) {
-                if( cur.get_field_intensity() == 3 ) {
-                    z.mod_moves( -to_moves<int>( 1_seconds ) * rng_float( 0.6, 1.2 ) );
-                    dam += rng( 30, 50 );
-                } else if( cur.get_field_intensity() == 2 ) {
-                    z.mod_moves( -to_moves<int>( 1_seconds ) * rng_float( 0.2, 0.5 ) );
-                    dam += rng( 10, 25 );
-                } else {
-                    z.mod_moves( -to_moves<int>( 1_seconds ) * rng_float( 0.0, 0.15 ) );
-                    dam += rng( 0, 12 );
-                }
-                if( z.made_of( material_veggy ) ) {
-                    z.mod_moves( -to_moves<int>( 1_seconds ) * rng_float( cur.get_field_intensity() * 0.05,
-                                 cur.get_field_intensity() * 0.12 ) );
-                    dam *= cur.get_field_intensity();
-                }
-            }
-
-        }
-        if( cur_field_type == fd_flame_burst ) {
-            // TODO: MATERIALS Use fire resistance
-            if( z.has_flag( mon_flag_FIREPROOF ) || z.has_flag( mon_flag_FIREY ) ) {
-                return;
-            }
-            if( z.made_of_any( Creature::cmat_flesh ) ) {
-                dam += 3;
-            }
-            if( z.made_of( material_veggy ) ) {
-                dam += 12;
-            }
-            if( z.made_of( phase_id::LIQUID ) || z.made_of_any( Creature::cmat_flammable ) ) {
-                dam += 50;
-            }
-            if( z.made_of_any( Creature::cmat_flameres ) ) {
-                dam += -25;
-            }
-            dam += rng( 0, 8 );
-            z.mod_moves( -to_moves<int>( 1_seconds ) * 0.2 );
-        }
-        if( cur_field_type == fd_electricity ) {
-            // We don't want to increase dam, but deal a separate hit so that it can apply effects
-            const int field_dmg = std::max( 1, rng( cur.get_field_intensity() / 2,
-                                                    cur.get_field_intensity() ) );
-            z.deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_electric, field_dmg ) );
-        }
-        if( cur_field_type == fd_fatigue ) {
-            if( rng( 0, 2 ) < cur.get_field_intensity() ) {
-                dam += cur.get_field_intensity();
-                teleport::teleport_creature( z );
-            }
-        }
-        if( cur_field_type == fd_incendiary ) {
-            // TODO: MATERIALS Use fire resistance
-            if( z.has_flag( mon_flag_FIREPROOF ) || z.has_flag( mon_flag_FIREY ) ) {
-                return;
-            }
-            if( z.made_of_any( Creature::cmat_flesh ) ) {
-                dam += 3;
-            }
-            if( z.made_of( material_veggy ) ) {
-                dam += 12;
-            }
-            if( z.made_of( phase_id::LIQUID ) || z.made_of_any( Creature::cmat_flammable ) ) {
-                dam += 20;
-            }
-            if( z.made_of_any( Creature::cmat_flameres ) ) {
-                dam += -5;
-            }
-
-            if( cur.get_field_intensity() == 1 ) {
-                dam += rng( 2, 6 );
-            } else if( cur.get_field_intensity() == 2 ) {
-                dam += rng( 6, 12 );
-                z.mod_moves( -to_moves<int>( 1_seconds ) * 0.2 );
-                if( !z.made_of( phase_id::LIQUID ) && !z.made_of_any( Creature::cmat_flameres ) ) {
-                    z.add_effect( effect_onfire, rng( 8_turns, 12_turns ) );
-                }
-            } else if( cur.get_field_intensity() == 3 ) {
-                dam += rng( 10, 20 );
-                z.mod_moves( -to_moves<int>( 1_seconds ) * 0.4 );
-                if( !z.made_of( phase_id::LIQUID ) && !z.made_of_any( Creature::cmat_flameres ) ) {
-                    z.add_effect( effect_onfire, rng( 12_turns, 16_turns ) );
-                }
-            }
-        }
-        if( cur_field_type == fd_fungal_haze ) {
-            if( !z.type->in_species( species_FUNGUS ) &&
-                !z.type->has_flag( mon_flag_NO_BREATHE ) &&
-                !z.make_fungus() ) {
-                // Don't insta-kill jabberwocks, that's silly
-                const int intensity = cur.get_field_intensity();
-                z.mod_moves( -rng( 10 * intensity, 30 * intensity ) );
-                dam += rng( 0, 10 * intensity );
-            }
-        }
-        if( cur_field_type == fd_fungicidal_gas ) {
-            if( z.type->in_species( species_FUNGUS ) ) {
-                const int intensity = cur.get_field_intensity();
-                z.mod_moves( -rng( 10 * intensity, 30 * intensity ) );
-                dam += rng( 4, 7 * intensity );
-            }
-        }
-        if( cur_field_type == fd_insecticidal_gas ) {
-            if( z.made_of( material_iflesh ) && !z.has_flag( mon_flag_INSECTICIDEPROOF ) ) {
-                const int intensity = cur.get_field_intensity();
-                z.mod_moves( -rng( 10 * intensity, 30 * intensity ) );
-                dam += rng( 4, 7 * intensity );
-            }
-        }
-
-        // Finally, apply damage
-        if( dam > 0 ) {
-            z.apply_damage( cur.get_causer(), z.get_random_body_part_of_type( bp_type::torso ), dam, true );
-            z.check_dead_state( (&map_self) );
+        if( ctx.dam > 0 ) {
+            z.apply_damage( cur.get_causer(), z.get_random_body_part_of_type( bp_type::torso ),
+                            ctx.dam, true );
+            z.check_dead_state( &map_self );
         }
     }
 }

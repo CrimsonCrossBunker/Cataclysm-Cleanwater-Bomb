@@ -1,4 +1,5 @@
 #include "effect.h"
+#include "sim/effects/periodic_effect_engine.h"
 
 #include <calendar.h>
 #include <translation.h>
@@ -150,154 +151,123 @@ bool string_id<effect_type>::is_valid() const
     return effect_types.count( *this ) > 0;
 }
 
+static void weed_msg_high( Character &p, const int smarts )
+{
+    switch( rng( 0, 5 ) ) {
+        case 0:
+            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Freakazoid_1" ).value_or( translation() ) );
+            return;
+        case 1:
+            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Simpsons_1" ).value_or( translation() ) );
+            p.mod_hunger( 2 );
+            return;
+        case 2:
+            if( smarts > 8 ) {
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Timothy_Leary" ).value_or( translation() ) );
+            } else if( smarts < 3 ) {
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_IASIF" ).value_or( translation() ) );
+            } else {
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Durr" ).value_or( translation() ) );
+            }
+            return;
+        case 3:
+            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Dazed_and_Confused_1" ).value_or( translation() ) );
+            if( one_in( 2 ) ) {
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Dazed_and_Confused_2" ).value_or( translation() ) );
+                if( one_in( 2 ) ) {
+                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Dazed_and_Confused_3" ).value_or( translation() ) );
+                }
+            }
+            return;
+        case 4:
+            if( p.has_amount( itype_money_one, 1 ) ) {
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Half_Baked_1" ).value_or( translation() ) );
+                if( one_in( 2 ) ) {
+                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Half_Baked_2" ).value_or( translation() ) );
+                    if( one_in( 3 ) ) {
+                        p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Half_Baked_3" ).value_or( translation() ) );
+                    }
+                }
+            } else if( p.has_amount( itype_holybook_bible, 1 ) ) {
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Bible" ).value_or( translation() ) );
+            } else {
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Big_Lebowski" ).value_or( translation() ) );
+            }
+            return;
+        case 5:
+            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Mitch_Hedberg" ).value_or( translation() ) );
+            return;
+        default:
+            return;
+    }
+}
+
+static void weed_msg_medium( Character &p, const int smarts )
+{
+    switch( rng( 0, 5 ) ) {
+        case 0:
+            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Bob_Marley" ).value_or( translation() ) );
+            return;
+        case 1:
+            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Freakazoid_2" ).value_or( translation() ) );
+            return;
+        case 2:
+            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Simpsons_2" ).value_or( translation() ) );
+            if( smarts > 2 && one_in( 2 ) ) {
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Simpsons_3" ).value_or( translation() ) );
+            }
+            return;
+        case 3:
+            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Bill_Hicks" ).value_or( translation() ) );
+            return;
+        case 4:
+            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Steve_Martin_1" ).value_or( translation() ) );
+            for( const char *cat : { "weed_Steve_Martin_2", "weed_Steve_Martin_3",
+                                     "weed_Steve_Martin_4", "weed_Steve_Martin_5" } ) {
+                if( one_in( 4 ) ) {
+                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( cat ).value_or( translation() ) );
+                }
+            }
+            if( smarts > 2 ) {
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Steve_Martin_6" ).value_or( translation() ) );
+            }
+            return;
+        default:
+            return;
+    }
+}
+
 void weed_msg( Character &p )
 {
     const time_duration howhigh = p.get_effect_dur( effect_weed_high );
-    ///\EFFECT_INT changes messages when smoking weed
-    int smarts = p.get_int();
+    const int smarts = p.get_int();
     if( howhigh > 12_minutes && one_in( 7 ) ) {
-        int msg = rng( 0, 5 );
-        switch( msg ) {
-            case 0:
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Freakazoid_1" ).value_or(
-                                         translation() ) );
-                return;
-            case 1:
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Simpsons_1" ).value_or(
-                                         translation() ) );
-                p.mod_hunger( 2 );
-                return;
-            case 2:
-                if( smarts > 8 ) {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Timothy_Leary" ).value_or(
-                                             translation() ) );
-                } else if( smarts < 3 ) {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_IASIF" ).value_or( translation() ) );
-                } else {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Durr" ).value_or( translation() ) );
-                }
-                return;
-            case 3:
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Dazed_and_Confused_1" ).value_or(
-                                         translation() ) );
-                if( one_in( 2 ) ) {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Dazed_and_Confused_2" ).value_or(
-                                             translation() ) );
-                    if( one_in( 2 ) ) {
-                        p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Dazed_and_Confused_3" ).value_or(
-                                                 translation() ) );
-                    }
-                }
-                return;
-            case 4:
-                if( p.has_amount( itype_money_one, 1 ) ) { // Half Baked
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Half_Baked_1" ).value_or(
-                                             translation() ) );
-                    if( one_in( 2 ) ) {
-                        p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Half_Baked_2" ).value_or(
-                                                 translation() ) );
-                        if( one_in( 3 ) ) {
-                            p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Half_Baked_3" ).value_or(
-                                                     translation() ) );
-                        }
-                    }
-                } else if( p.has_amount( itype_holybook_bible, 1 ) ) {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Bible" ).value_or( translation() ) );
-                } else {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Big_Lebowski" ).value_or(
-                                             translation() ) );
-                }
-                return;
-            case 5:
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Mitch_Hedberg" ).value_or(
-                                         translation() ) );
-                return;
-            default:
-                return;
-        }
+        weed_msg_high( p, smarts );
     } else if( howhigh > 10_minutes && one_in( 5 ) ) {
-        int msg = rng( 0, 5 );
-        switch( msg ) {
-            case 0:
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Bob_Marley" ).value_or(
-                                         translation() ) );
-                return;
-            case 1:
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Freakazoid_2" ).value_or(
-                                         translation() ) );
-                return;
-            case 2:
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Simpsons_2" ).value_or(
-                                         translation() ) );
-                if( smarts > 2 && one_in( 2 ) ) {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Simpsons_3" ).value_or(
-                                             translation() ) );
-                }
-                return;
-            case 3:
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Bill_Hicks" ).value_or(
-                                         translation() ) );
-                return;
-            case 4:
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Steve_Martin_1" ).value_or(
-                                         translation() ) );
-                if( one_in( 4 ) ) {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Steve_Martin_2" ).value_or(
-                                             translation() ) );
-                }
-                if( one_in( 4 ) ) {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Steve_Martin_3" ).value_or(
-                                             translation() ) );
-                }
-                if( one_in( 4 ) ) {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Steve_Martin_4" ).value_or(
-                                             translation() ) );
-                }
-                if( one_in( 4 ) ) {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Steve_Martin_5" ).value_or(
-                                             translation() ) );
-                }
-                if( smarts > 2 ) {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Steve_Martin_6" ).value_or(
-                                             translation() ) );
-                }
-                return;
-            case 5:
-            default:
-                return;
-        }
+        weed_msg_medium( p, smarts );
     } else if( howhigh > 5_minutes && one_in( 3 ) ) {
-        int msg = rng( 0, 5 );
-        switch( msg ) {
+        switch( rng( 0, 5 ) ) {
             case 0:
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Cheech_and_Chong" ).value_or(
-                                         translation() ) );
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Cheech_and_Chong" ).value_or( translation() ) );
                 return;
             case 1:
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Real_Life_1" ).value_or(
-                                         translation() ) );
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Real_Life_1" ).value_or( translation() ) );
                 p.mod_hunger( 4 );
                 if( p.has_trait( trait_VEGETARIAN ) ) {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Real_Life_2" ).value_or(
-                                             translation() ) );
+                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Real_Life_2" ).value_or( translation() ) );
                 } else if( p.has_trait( trait_LACTOSE ) ) {
-                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Real_Life_3" ).value_or(
-                                             translation() ) );
+                    p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Real_Life_3" ).value_or( translation() ) );
                 }
                 return;
             case 2:
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Dazed_and_Confused_4" ).value_or(
-                                         translation() ) );
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Dazed_and_Confused_4" ).value_or( translation() ) );
                 return;
             case 3:
-                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Half_Baked_4" ).value_or(
-                                         translation() ) );
+                p.add_msg_if_player( "%s", SNIPPET.random_from_category( "weed_Half_Baked_4" ).value_or( translation() ) );
                 return;
             case 4:
-                // re-roll
                 weed_msg( p );
                 return;
-            case 5:
             default:
                 return;
         }
@@ -357,268 +327,84 @@ void effect_type::extract_effect(
 
 void effect_type::load_mod_data( const JsonObject &j )
 {
-
-    // Fetch the JSON objects at the start so we can do unvisited member checking
     std::array<std::optional<JsonObject>, 2> to_extract;
     to_extract[0] = j.has_object( MOD_TYPE_STRINGS[0] ) ?
-                    std::optional<JsonObject>( j.get_object( MOD_TYPE_STRINGS[0] ) ) :
-                    std::nullopt;
+                    std::optional<JsonObject>( j.get_object( MOD_TYPE_STRINGS[0] ) ) : std::nullopt;
     to_extract[1] = j.has_object( MOD_TYPE_STRINGS[1] ) ?
-                    std::optional<JsonObject>( j.get_object( MOD_TYPE_STRINGS[1] ) ) :
-                    std::nullopt;
+                    std::optional<JsonObject>( j.get_object( MOD_TYPE_STRINGS[1] ) ) : std::nullopt;
 
-    // Stats first
-    extract_effect( to_extract, "STR",   { {"str_mod",   mod_action::MIN} } );
-    extract_effect( to_extract, "DEX",   { {"dex_mod",   mod_action::MIN} } );
-    extract_effect( to_extract, "PER",   { {"per_mod",   mod_action::MIN} } );
-    extract_effect( to_extract, "INT",   { {"int_mod",   mod_action::MIN} } );
-    extract_effect( to_extract, "SPEED", { {"speed_mod", mod_action::MIN} } );
+    const auto extract_periodic = [&]( const char *effect_name, const std::string &prefix,
+    const bool has_min_val, const bool has_max_val ) {
+        std::vector<std::pair<std::string, mod_action>> keys = {
+            { prefix + "_amount", mod_action::AMOUNT },
+            { prefix + "_min", mod_action::MIN },
+            { prefix + "_max", mod_action::MAX },
+            { prefix + "_chance", mod_action::CHANCE_TOP },
+            { prefix + "_chance_bot", mod_action::CHANCE_BOT },
+            { prefix + "_tick", mod_action::TICK },
+        };
+        if( has_min_val ) {
+            keys.emplace_back( prefix + "_min_val", mod_action::MIN_VAL );
+        }
+        if( has_max_val ) {
+            keys.emplace_back( prefix + "_max_val", mod_action::MAX_VAL );
+        }
+        extract_effect( to_extract, effect_name, keys );
+    };
 
-    // Then pain
-    extract_effect( to_extract, "PAIN", {
-        { "pain_amount",     mod_action::AMOUNT},
-        { "pain_min",        mod_action::MIN},
-        { "pain_max",        mod_action::MAX},
-        { "pain_max_val",    mod_action::MAX_VAL},
-        { "pain_chance",     mod_action::CHANCE_TOP},
-        { "pain_chance_bot", mod_action::CHANCE_BOT},
-        { "pain_tick",       mod_action::TICK},
-    } );
+    for( const auto &[name, key] : std::array<std::pair<const char *, const char *>, 10> {{
+            { "STR", "str_mod" }, { "DEX", "dex_mod" }, { "PER", "per_mod" },
+            { "INT", "int_mod" }, { "SPEED", "speed_mod" }, { "DODGE", "dodge_mod" },
+            { "HIT", "hit_mod" }, { "BASH", "bash_mod" }, { "CUT", "cut_mod" },
+            { "SIZE", "size_mod" }
+        }} ) {
+        extract_effect( to_extract, name, { { key, mod_action::MIN } } );
+    }
 
-    // Then hurt
-    extract_effect( to_extract, "HURT", {
-        {"hurt_amount",      mod_action::AMOUNT},
-        {"hurt_min",         mod_action::MIN},
-        {"hurt_max",         mod_action::MAX},
-        {"hurt_chance",      mod_action::CHANCE_TOP},
-        {"hurt_chance_bot",  mod_action::CHANCE_BOT},
-        {"hurt_tick",        mod_action::TICK},
-    } );
+    struct periodic_spec {
+        const char *name;
+        const char *prefix;
+        bool has_min_val;
+        bool has_max_val;
+    };
+    static constexpr std::array<periodic_spec, 19> periodic_specs = {{
+        { "PAIN", "pain", false, true },
+        { "HURT", "hurt", false, false },
+        { "SLEEP", "sleep", false, false },
+        { "PKILL", "pkill", false, true },
+        { "STIM", "stim", true, true },
+        { "FOCUS", "focus", true, true },
+        { "HEALTH", "health", true, true },
+        { "H_MOD", "h_mod", true, true },
+        { "SENSITIVE", "sensitive", true, true },
+        { "SEN_MOD", "sen_mod", true, true },
+        { "RAD", "rad", false, true },
+        { "HUNGER", "hunger", true, true },
+        { "THIRST", "thirst", true, true },
+        { "PERSPIRATION", "perspiration", true, true },
+        { "SLEEPINESS", "sleepiness", true, true },
+        { "STAMINA", "stamina", false, true },
+        { "BLOOD_PRESSURE", "blood_pressure", true, true },
+        { "HEART_RATE", "heart_rate", true, true },
+        { "RESPIRATORY_RATE", "respiratory_rate", true, true },
+    }};
+    for( const periodic_spec &spec : periodic_specs ) {
+        extract_periodic( spec.name, spec.prefix, spec.has_min_val, spec.has_max_val );
+    }
 
-    // Then sleep
-    extract_effect( to_extract, "SLEEP", {
-        {"sleep_amount",      mod_action::AMOUNT},
-        {"sleep_min",         mod_action::MIN},
-        {"sleep_max",         mod_action::MAX},
-        {"sleep_chance",      mod_action::CHANCE_TOP},
-        {"sleep_chance_bot",  mod_action::CHANCE_BOT},
-        {"sleep_tick",        mod_action::TICK},
-    } );
+    for( const auto &[name, prefix] : std::array<std::pair<const char *, std::string>, 2> {{
+            { "COUGH", "cough" }, { "VOMIT", "vomit" }
+        }} ) {
+        extract_effect( to_extract, name, {
+            { prefix + "_chance", mod_action::CHANCE_TOP },
+            { prefix + "_chance_bot", mod_action::CHANCE_BOT },
+            { prefix + "_tick", mod_action::TICK },
+        } );
+    }
 
-    // Then pkill
-    extract_effect( to_extract, "PKILL", {
-        {"pkill_amount",      mod_action::AMOUNT},
-        {"pkill_min",         mod_action::MIN},
-        {"pkill_max",         mod_action::MAX},
-        {"pkill_max_val",     mod_action::MAX_VAL},
-        {"pkill_chance",      mod_action::CHANCE_TOP},
-        {"pkill_chance_bot",  mod_action::CHANCE_BOT},
-        {"pkill_tick",        mod_action::TICK},
-    } );
-
-    // Then stim
-    extract_effect( to_extract, "STIM", {
-        {"stim_amount",      mod_action::AMOUNT},
-        {"stim_min",         mod_action::MIN},
-        {"stim_max",         mod_action::MAX},
-        {"stim_min_val",     mod_action::MIN_VAL},
-        {"stim_max_val",     mod_action::MAX_VAL},
-        {"stim_chance",      mod_action::CHANCE_TOP},
-        {"stim_chance_bot",  mod_action::CHANCE_BOT},
-        {"stim_tick",        mod_action::TICK},
-    } );
-
-    // Then focus
-    extract_effect( to_extract, "FOCUS", {
-        {"focus_amount",      mod_action::AMOUNT},
-        {"focus_min",         mod_action::MIN},
-        {"focus_max",         mod_action::MAX},
-        {"focus_min_val",     mod_action::MIN_VAL},
-        {"focus_max_val",     mod_action::MAX_VAL},
-        {"focus_chance",      mod_action::CHANCE_TOP},
-        {"focus_chance_bot",  mod_action::CHANCE_BOT},
-        {"focus_tick",        mod_action::TICK},
-    } );
-
-    // Then health
-    extract_effect( to_extract, "HEALTH", {
-        {"health_amount",      mod_action::AMOUNT},
-        {"health_min",         mod_action::MIN},
-        {"health_max",         mod_action::MAX},
-        {"health_min_val",     mod_action::MIN_VAL},
-        {"health_max_val",     mod_action::MAX_VAL},
-        {"health_chance",      mod_action::CHANCE_TOP},
-        {"health_chance_bot",  mod_action::CHANCE_BOT},
-        {"health_tick",        mod_action::TICK},
-    } );
-
-    // Then health mod
-    extract_effect( to_extract, "H_MOD", {
-        {"h_mod_amount",      mod_action::AMOUNT},
-        {"h_mod_min",         mod_action::MIN},
-        {"h_mod_max",         mod_action::MAX},
-        {"h_mod_min_val",     mod_action::MIN_VAL},
-        {"h_mod_max_val",     mod_action::MAX_VAL},
-        {"h_mod_chance",      mod_action::CHANCE_TOP},
-        {"h_mod_chance_bot",  mod_action::CHANCE_BOT},
-        {"h_mod_tick",        mod_action::TICK},
-    } );
-
-    // Then sensitivity current value
-    extract_effect( to_extract, "SENSITIVE", {
-        {"sensitive_amount",      mod_action::AMOUNT},
-        {"sensitive_min",         mod_action::MIN},
-        {"sensitive_max",         mod_action::MAX},
-        {"sensitive_min_val",     mod_action::MIN_VAL},
-        {"sensitive_max_val",     mod_action::MAX_VAL},
-        {"sensitive_chance",      mod_action::CHANCE_TOP},
-        {"sensitive_chance_bot",  mod_action::CHANCE_BOT},
-        {"sensitive_tick",        mod_action::TICK},
-    } );
-
-    // Then sensitivity equilibrium mod
-    extract_effect( to_extract, "SEN_MOD", {
-        {"sen_mod_amount",      mod_action::AMOUNT},
-        {"sen_mod_min",         mod_action::MIN},
-        {"sen_mod_max",         mod_action::MAX},
-        {"sen_mod_min_val",     mod_action::MIN_VAL},
-        {"sen_mod_max_val",     mod_action::MAX_VAL},
-        {"sen_mod_chance",      mod_action::CHANCE_TOP},
-        {"sen_mod_chance_bot",  mod_action::CHANCE_BOT},
-        {"sen_mod_tick",        mod_action::TICK},
-    } );
-
-    // Then radiation
-    extract_effect( to_extract, "RAD", {
-        {"rad_amount",      mod_action::AMOUNT},
-        {"rad_min",         mod_action::MIN},
-        {"rad_max",         mod_action::MAX},
-        {"rad_max_val",     mod_action::MAX_VAL},
-        {"rad_chance",      mod_action::CHANCE_TOP},
-        {"rad_chance_bot",  mod_action::CHANCE_BOT},
-        {"rad_tick",        mod_action::TICK},
-    } );
-
-    // Then hunger
-    extract_effect( to_extract, "HUNGER", {
-        {"hunger_amount",      mod_action::AMOUNT},
-        {"hunger_min",         mod_action::MIN},
-        {"hunger_max",         mod_action::MAX},
-        {"hunger_min_val",     mod_action::MIN_VAL},
-        {"hunger_max_val",     mod_action::MAX_VAL},
-        {"hunger_chance",      mod_action::CHANCE_TOP},
-        {"hunger_chance_bot",  mod_action::CHANCE_BOT},
-        {"hunger_tick",        mod_action::TICK},
-    } );
-
-    // Then thirst
-    extract_effect( to_extract, "THIRST", {
-        {"thirst_amount",      mod_action::AMOUNT},
-        {"thirst_min",         mod_action::MIN},
-        {"thirst_max",         mod_action::MAX},
-        {"thirst_min_val",     mod_action::MIN_VAL},
-        {"thirst_max_val",     mod_action::MAX_VAL},
-        {"thirst_chance",      mod_action::CHANCE_TOP},
-        {"thirst_chance_bot",  mod_action::CHANCE_BOT},
-        {"thirst_tick",        mod_action::TICK},
-    } );
-
-    // Then thirst
-    extract_effect( to_extract, "PERSPIRATION", {
-        {"perspiration_amount",      mod_action::AMOUNT},
-        {"perspiration_min",         mod_action::MIN},
-        {"perspiration_max",         mod_action::MAX},
-        {"perspiration_min_val",     mod_action::MIN_VAL},
-        {"perspiration_max_val",     mod_action::MAX_VAL},
-        {"perspiration_chance",      mod_action::CHANCE_TOP},
-        {"perspiration_chance_bot",  mod_action::CHANCE_BOT},
-        {"perspiration_tick",        mod_action::TICK},
-    } );
-
-    // Then sleepiness
-    extract_effect( to_extract, "SLEEPINESS", {
-        {"sleepiness_amount",      mod_action::AMOUNT},
-        {"sleepiness_min",         mod_action::MIN},
-        {"sleepiness_max",         mod_action::MAX},
-        {"sleepiness_min_val",     mod_action::MIN_VAL},
-        {"sleepiness_max_val",     mod_action::MAX_VAL},
-        {"sleepiness_chance",      mod_action::CHANCE_TOP},
-        {"sleepiness_chance_bot",  mod_action::CHANCE_BOT},
-        {"sleepiness_tick",        mod_action::TICK},
-    } );
-
-    // Then stamina
-    extract_effect( to_extract, "STAMINA", {
-        {"stamina_amount",      mod_action::AMOUNT},
-        {"stamina_min",         mod_action::MIN},
-        {"stamina_max",         mod_action::MAX},
-        {"stamina_max_val",     mod_action::MAX_VAL},
-        {"stamina_chance",      mod_action::CHANCE_TOP},
-        {"stamina_chance_bot",  mod_action::CHANCE_BOT},
-        {"stamina_tick",        mod_action::TICK},
-    } );
-
-    // Then blood pressure. No min/max val, as they are handled internally.
-    extract_effect( to_extract, "BLOOD_PRESSURE", {
-        {"blood_pressure_amount",      mod_action::AMOUNT},
-        {"blood_pressure_min",         mod_action::MIN},
-        {"blood_pressure_max",         mod_action::MAX},
-        {"blood_pressure_max_val",     mod_action::MAX_VAL},
-        {"blood_pressure_min_val",     mod_action::MIN_VAL},
-        {"blood_pressure_chance",      mod_action::CHANCE_TOP},
-        {"blood_pressure_chance_bot",  mod_action::CHANCE_BOT},
-        {"blood_pressure_tick",        mod_action::TICK},
-    } );
-
-    // Then Heart Rate
-    extract_effect( to_extract, "HEART_RATE", {
-        {"heart_rate_amount",      mod_action::AMOUNT},
-        {"heart_rate_min",         mod_action::MIN},
-        {"heart_rate_max",         mod_action::MAX},
-        {"heart_rate_max_val",     mod_action::MAX_VAL},
-        {"heart_rate_min_val",     mod_action::MIN_VAL},
-        {"heart_rate_chance",      mod_action::CHANCE_TOP},
-        {"heart_rate_chance_bot",  mod_action::CHANCE_BOT},
-        {"heart_rate_tick",        mod_action::TICK},
-    } );
-
-    // Then Respirato Rate
-    extract_effect( to_extract, "RESPIRATORY_RATE", {
-        {"respiratory_rate_amount",      mod_action::AMOUNT},
-        {"respiratory_rate_min",         mod_action::MIN},
-        {"respiratory_rate_max",         mod_action::MAX},
-        {"respiratory_rate_max_val",     mod_action::MAX_VAL},
-        {"respiratory_rate_min_val",     mod_action::MIN_VAL},
-        {"respiratory_rate_chance",      mod_action::CHANCE_TOP},
-        {"respiratory_rate_chance_bot",  mod_action::CHANCE_BOT},
-        {"respiratory_rate_tick",        mod_action::TICK},
-    } );
-
-    // Then coughing
-    extract_effect( to_extract, "COUGH", {
-        {"cough_chance",      mod_action::CHANCE_TOP},
-        {"cough_chance_bot",  mod_action::CHANCE_BOT},
-        {"cough_tick",        mod_action::TICK},
-    } );
-
-    // Then vomiting
-    extract_effect( to_extract, "VOMIT", {
-        {"vomit_chance",      mod_action::CHANCE_TOP},
-        {"vomit_chance_bot",  mod_action::CHANCE_BOT},
-        {"vomit_tick",        mod_action::TICK},
-    } );
-
-    // Then healing effects
-    extract_effect( to_extract, "HEAL_RATE",  { {"healing_rate",  mod_action::AMOUNT} } );
-    extract_effect( to_extract, "HEAL_HEAD",  { {"healing_head",  mod_action::AMOUNT} } );
-    extract_effect( to_extract, "HEAL_TORSO", { {"healing_torso", mod_action::AMOUNT} } );
-
-    // creature stats mod
-    extract_effect( to_extract, "DODGE", { {"dodge_mod", mod_action::MIN} } );
-    extract_effect( to_extract, "HIT",   { {"hit_mod",   mod_action::MIN} } );
-    extract_effect( to_extract, "BASH",  { {"bash_mod",  mod_action::MIN} } );
-    extract_effect( to_extract, "CUT",   { {"cut_mod",   mod_action::MIN} } );
-    extract_effect( to_extract, "SIZE",  { {"size_mod",  mod_action::MIN} } );
+    extract_effect( to_extract, "HEAL_RATE", { { "healing_rate", mod_action::AMOUNT } } );
+    extract_effect( to_extract, "HEAL_HEAD", { { "healing_head", mod_action::AMOUNT } } );
+    extract_effect( to_extract, "HEAL_TORSO", { { "healing_torso", mod_action::AMOUNT } } );
 }
 
 double effect_type::get_mod_value( const std::string &type, mod_action action,
@@ -867,161 +653,84 @@ std::string effect::disp_name() const
     return ret;
 }
 
-namespace
+static void append_effect_stat_mods( const effect &eff, const bool reduced, std::string &ret )
 {
-// Used in disp_desc()
-struct desc_freq {
-    double chance;
-    int val;
-    std::string pos_string;
-    std::string neg_string;
-
-    desc_freq( double c, int v, const std::string &pos, const std::string &neg ) : chance( c ),
-        val( v ), pos_string( pos ), neg_string( neg ) {}
-};
-} // namespace
-
-std::string effect::disp_desc( bool reduced ) const
-{
-    std::string ret;
-
-    std::string timestr;
-    time_duration effect_dur_elapsed = calendar::turn - start_time;
-    if( to_turns<int>( effect_dur_elapsed ) == 0 ) {
-        timestr = _( "just now" );
-    } else {
-        timestr = string_format( _( "%s ago" ),
-                                 debug_mode ? to_string( effect_dur_elapsed ) : to_string_clipped( effect_dur_elapsed ) );
-    }
-    ret += string_format( _( "Effect started: <color_white>%s</color>" ), timestr );
-    if( debug_mode ) {
-        ret += string_format( _( "Effect ends in: <color_white>%s</color>" ), to_string( duration ) );
-    }
-    //Newline if necessary
-    if( !ret.empty() && ret.back() != '\n' ) {
-        ret += "\n";
-    }
-
-    // First print stat changes, adding + if value is positive
-    int tmp = get_avg_mod( "STR", reduced );
-    if( tmp > 0 ) {
-        ret += string_format( _( "Strength <color_white>+%d</color>; " ), tmp );
-    } else if( tmp < 0 ) {
-        ret += string_format( _( "Strength <color_white>%d</color>; " ), tmp );
-    }
-    tmp = get_avg_mod( "DEX", reduced );
-    if( tmp > 0 ) {
-        ret += string_format( _( "Dexterity <color_white>+%d</color>; " ), tmp );
-    } else if( tmp < 0 ) {
-        ret += string_format( _( "Dexterity <color_white>%d</color>; " ), tmp );
-    }
-    tmp = get_avg_mod( "PER", reduced );
-    if( tmp > 0 ) {
-        ret += string_format( _( "Perception <color_white>+%d</color>; " ), tmp );
-    } else if( tmp < 0 ) {
-        ret += string_format( _( "Perception <color_white>%d</color>; " ), tmp );
-    }
-    tmp = get_avg_mod( "INT", reduced );
-    if( tmp > 0 ) {
-        ret += string_format( _( "Intelligence <color_white>+%d</color>; " ), tmp );
-    } else if( tmp < 0 ) {
-        ret += string_format( _( "Intelligence <color_white>%d</color>; " ), tmp );
-    }
-    tmp = get_avg_mod( "SPEED", reduced );
-    if( tmp > 0 ) {
-        ret += string_format( _( "Speed <color_white>+%d</color>; " ), tmp );
-    } else if( tmp < 0 ) {
-        ret += string_format( _( "Speed <color_white>%d</color>; " ), tmp );
-    }
-    // Newline if necessary
-    if( !ret.empty() && ret.back() != '\n' ) {
-        ret += "\n";
-    }
-
-    // Handle limb score modifiers if we have any
-    if( has_flag( flag_EFFECT_LIMB_SCORE_MOD_LOCAL ) || has_flag( flag_EFFECT_LIMB_SCORE_MOD ) ) {
-        const std::string global = has_flag( flag_EFFECT_LIMB_SCORE_MOD ) ? _( "Global" ) : _( "Local" );
-        for( limb_score_effect &effect : get_limb_score_data() ) {
-            // Only print modifiers if they are global or if the limb has the score in the first place
-            if( bp->has_limb_score( effect.score_id ) || has_flag( flag_EFFECT_LIMB_SCORE_MOD ) ) {
-                ret += string_format( _( "%s %s modifier: x%.1f\n" ), global, effect.score_id->name().translated(),
-                                      get_limb_score_mod( effect.score_id, reduced ) );
-            }
+    struct stat_fmt {
+        const char *key;
+        const char *pos_fmt;
+        const char *neg_fmt;
+    };
+    static constexpr std::array<stat_fmt, 5> stats = {{
+        { "STR", translate_marker( "Strength <color_white>+%d</color>; " ), translate_marker( "Strength <color_white>%d</color>; " ) },
+        { "DEX", translate_marker( "Dexterity <color_white>+%d</color>; " ), translate_marker( "Dexterity <color_white>%d</color>; " ) },
+        { "PER", translate_marker( "Perception <color_white>+%d</color>; " ), translate_marker( "Perception <color_white>%d</color>; " ) },
+        { "INT", translate_marker( "Intelligence <color_white>+%d</color>; " ), translate_marker( "Intelligence <color_white>%d</color>; " ) },
+        { "SPEED", translate_marker( "Speed <color_white>+%d</color>; " ), translate_marker( "Speed <color_white>%d</color>; " ) },
+    }};
+    for( const stat_fmt &s : stats ) {
+        const int tmp = eff.get_avg_mod( s.key, reduced );
+        if( tmp > 0 ) {
+            ret += string_format( _( s.pos_fmt ), tmp );
+        } else if( tmp < 0 ) {
+            ret += string_format( _( s.neg_fmt ), tmp );
         }
     }
+    if( !ret.empty() && ret.back() != '\n' ) {
+        ret += "\n";
+    }
+}
 
-    // Then print pain/damage/coughing/vomiting, we don't display pkill, health, or radiation
+static void append_effect_frequency_summary( const effect &eff, const bool reduced,
+        std::string &ret )
+{
+    struct freq_spec {
+        const char *key;
+        const char *pos_label;
+        const char *neg_label;
+    };
+    static constexpr std::array<freq_spec, 10> specs = {{
+        { "PAIN", translate_marker( "pain" ), translate_marker( "pain" ) },
+        { "HURT", translate_marker( "damage" ), translate_marker( "damage" ) },
+        { "STAMINA", translate_marker( "stamina recovery" ), translate_marker( "sleepiness" ) },
+        { "THIRST", translate_marker( "thirst" ), translate_marker( "quench" ) },
+        { "HUNGER", translate_marker( "hunger" ), translate_marker( "sate" ) },
+        { "SLEEPINESS", translate_marker( "sleepiness" ), translate_marker( "rest" ) },
+        { "FOCUS", translate_marker( "focus" ), translate_marker( "distraction" ) },
+        { "COUGH", translate_marker( "coughing" ), translate_marker( "coughing" ) },
+        { "VOMIT", translate_marker( "vomiting" ), translate_marker( "vomiting" ) },
+        { "SLEEP", translate_marker( "blackouts" ), translate_marker( "blackouts" ) },
+    }};
+
     std::vector<std::string> constant;
     std::vector<std::string> frequent;
     std::vector<std::string> uncommon;
     std::vector<std::string> rare;
-    std::vector<desc_freq> values;
-    values.reserve( 9 ); // Pre-allocate space for each value.
-    // Add various desc_freq structs to values. If more effects wish to be placed in the descriptions this is the
-    // place to add them.
-    int val = 0;
-    val = get_avg_mod( "PAIN", reduced );
-    values.emplace_back( get_percentage( "PAIN", val, reduced ), val, _( "pain" ),
-                         _( "pain" ) );
-    val = get_avg_mod( "HURT", reduced );
-    values.emplace_back( get_percentage( "HURT", val, reduced ), val, _( "damage" ),
-                         _( "damage" ) );
-    val = get_avg_mod( "STAMINA", reduced );
-    values.emplace_back( get_percentage( "STAMINA", val, reduced ), val,
-                         _( "stamina recovery" ), _( "sleepiness" ) );
-    val = get_avg_mod( "THIRST", reduced );
-    values.emplace_back( get_percentage( "THIRST", val, reduced ), val, _( "thirst" ),
-                         _( "quench" ) );
-    val = get_avg_mod( "HUNGER", reduced );
-    values.emplace_back( get_percentage( "HUNGER", val, reduced ), val, _( "hunger" ),
-                         _( "sate" ) );
-    val = get_avg_mod( "SLEEPINESS", reduced );
-    values.emplace_back( get_percentage( "SLEEPINESS", val, reduced ), val, _( "sleepiness" ),
-                         _( "rest" ) );
-    val = get_avg_mod( "FOCUS", reduced );
-    values.emplace_back( get_percentage( "FOCUS", val, reduced ), val, _( "focus" ),
-                         _( "distraction" ) );
-    val = get_avg_mod( "COUGH", reduced );
-    values.emplace_back( get_percentage( "COUGH", val, reduced ), val, _( "coughing" ),
-                         _( "coughing" ) );
-    val = get_avg_mod( "VOMIT", reduced );
-    values.emplace_back( get_percentage( "VOMIT", val, reduced ), val, _( "vomiting" ),
-                         _( "vomiting" ) );
-    val = get_avg_mod( "SLEEP", reduced );
-    values.emplace_back( get_percentage( "SLEEP", val, reduced ), val, _( "blackouts" ),
-                         _( "blackouts" ) );
 
-    for( desc_freq &i : values ) {
-        if( i.val > 0 ) {
-            // +50% chance, every other step
-            if( i.chance >= 50.0 ) {
-                constant.push_back( i.pos_string );
-                // +1% chance, every 100 steps
-            } else if( i.chance >= 1.0 ) {
-                frequent.push_back( i.pos_string );
-                // +.4% chance, every 250 steps
-            } else if( i.chance >= .4 ) {
-                uncommon.push_back( i.pos_string );
-                // <.4% chance
-            } else if( i.chance > 0 ) {
-                rare.push_back( i.pos_string );
-            }
-        } else if( i.val < 0 ) {
-            // +50% chance, every other step
-            if( i.chance >= 50.0 ) {
-                constant.push_back( i.neg_string );
-                // +1% chance, every 100 steps
-            } else if( i.chance >= 1.0 ) {
-                frequent.push_back( i.neg_string );
-                // +.4% chance, every 250 steps
-            } else if( i.chance >= .4 ) {
-                uncommon.push_back( i.neg_string );
-                // <.4% chance
-            } else if( i.chance > 0 ) {
-                rare.push_back( i.neg_string );
-            }
+    for( const freq_spec &spec : specs ) {
+        const int val = eff.get_avg_mod( spec.key, reduced );
+        if( val == 0 ) {
+            continue;
+        }
+        const double chance = eff.get_percentage( spec.key, val, reduced );
+        const std::string label = val > 0 ? _( spec.pos_label ) : _( spec.neg_label );
+        switch( ccb::sim::effects::PeriodicEffectMath::classify_frequency_bucket( chance ) ) {
+            case ccb::sim::effects::EffectFreqBucket::constant:
+                constant.push_back( label );
+                break;
+            case ccb::sim::effects::EffectFreqBucket::frequent:
+                frequent.push_back( label );
+                break;
+            case ccb::sim::effects::EffectFreqBucket::uncommon:
+                uncommon.push_back( label );
+                break;
+            case ccb::sim::effects::EffectFreqBucket::rare:
+                rare.push_back( label );
+                break;
+            case ccb::sim::effects::EffectFreqBucket::none:
+                break;
         }
     }
+
     if( !constant.empty() ) {
         ret += _( "Const: " ) + enumerate_as_string( constant ) + " ";
     }
@@ -1032,42 +741,56 @@ std::string effect::disp_desc( bool reduced ) const
         ret += _( "Unfreq: " ) + enumerate_as_string( uncommon ) + " ";
     }
     if( !rare.empty() ) {
-        ret += _( "Rare: " ) + enumerate_as_string( rare ); // No space needed at the end
+        ret += _( "Rare: " ) + enumerate_as_string( rare );
     }
+    if( !ret.empty() && ret.back() != '\n' ) {
+        ret += "\n";
+    }
+}
 
-    // Newline if necessary
+std::string effect::disp_desc( bool reduced ) const
+{
+    std::string ret;
+    const time_duration effect_dur_elapsed = calendar::turn - start_time;
+    const std::string timestr = to_turns<int>( effect_dur_elapsed ) == 0 ?
+                                _( "just now" ) :
+                                string_format( _( "%s ago" ),
+                                        debug_mode ? to_string( effect_dur_elapsed ) : to_string_clipped( effect_dur_elapsed ) );
+    ret += string_format( _( "Effect started: <color_white>%s</color>" ), timestr );
+    if( debug_mode ) {
+        ret += string_format( _( "Effect ends in: <color_white>%s</color>" ), to_string( duration ) );
+    }
     if( !ret.empty() && ret.back() != '\n' ) {
         ret += "\n";
     }
 
-    std::string tmp_str;
-    if( eff_type->use_desc_ints( reduced ) ) {
-        if( reduced ) {
-            tmp_str = eff_type->reduced_desc[intensity - 1].translated();
-        } else {
-            tmp_str = eff_type->desc[intensity - 1].translated();
-        }
-    } else {
-        if( reduced ) {
-            tmp_str = eff_type->reduced_desc[0].translated();
-        } else {
-            tmp_str = eff_type->desc[0].translated();
+    append_effect_stat_mods( *this, reduced, ret );
+
+    if( has_flag( flag_EFFECT_LIMB_SCORE_MOD_LOCAL ) || has_flag( flag_EFFECT_LIMB_SCORE_MOD ) ) {
+        const std::string global = has_flag( flag_EFFECT_LIMB_SCORE_MOD ) ? _( "Global" ) : _( "Local" );
+        for( limb_score_effect &eff : get_limb_score_data() ) {
+            if( bp->has_limb_score( eff.score_id ) || has_flag( flag_EFFECT_LIMB_SCORE_MOD ) ) {
+                ret += string_format( _( "%s %s modifier: x%.1f\n" ), global, eff.score_id->name().translated(),
+                                      get_limb_score_mod( eff.score_id, reduced ) );
+            }
         }
     }
-    // Then print the effect description
+
+    append_effect_frequency_summary( *this, reduced, ret );
+
+    const int desc_idx = eff_type->use_desc_ints( reduced ) ? ( intensity - 1 ) : 0;
+    const std::string tmp_str = ( reduced ? eff_type->reduced_desc[desc_idx] :
+                                  eff_type->desc[desc_idx] ).translated();
     if( use_part_descs() ) {
         ret += string_format( tmp_str, body_part_name( bp.id() ) );
-    } else {
-        if( !tmp_str.empty() ) {
-            ret += tmp_str;
-        }
+    } else if( !tmp_str.empty() ) {
+        ret += tmp_str;
     }
     if( debug_mode ) {
         ret += string_format(
                    _( "\nDEBUG: ID: <color_white>%s</color> Intensity: <color_white>%d</color>" ),
                    eff_type->id.c_str(), intensity );
     }
-
     return ret;
 }
 

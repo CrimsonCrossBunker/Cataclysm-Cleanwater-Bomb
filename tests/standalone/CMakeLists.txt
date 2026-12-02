@@ -89,6 +89,18 @@ add_executable(combat_pipeline_test
 target_include_directories(combat_pipeline_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME combat_pipeline COMMAND combat_pipeline_test)
 
+add_executable(field_rule_registry_test
+    field_rule_registry_test.cpp
+    "${CCB_ROOT}/src/sim/map/field_rule_registry.cpp")
+target_include_directories(field_rule_registry_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME field_rule_registry COMMAND field_rule_registry_test)
+
+add_executable(periodic_effect_engine_test
+    periodic_effect_engine_test.cpp
+    "${CCB_ROOT}/src/sim/effects/periodic_effect_engine.cpp")
+target_include_directories(periodic_effect_engine_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME periodic_effect_engine COMMAND periodic_effect_engine_test)
+
 add_executable(sim_world_act_test
     sim_world_act_test.cpp
     "${CCB_ROOT}/src/sim/map/tile_ops.cpp"
