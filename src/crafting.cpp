@@ -56,8 +56,7 @@
 #include "handle_liquid.h"
 #include "iexamine.h"
 #include "inventory.h"
-#include "sim/prompts/crafting_prompt_port.h"
-#include "sim/prompts/prompt_port_registry.h"
+#include "sim/world/choice_session.h"
 #include "item.h"
 #include "item_components.h"
 #include "item_contents.h"
@@ -413,21 +412,63 @@ bool Character::has_morale_to_craft() const
     return get_morale_level() >= -50;
 }
 
+namespace
+{
+std::pair<const recipe *, int> select_craft_recipe_choice(
+    const Character &char_self, const recipe_id &goto_recipe, const std::string &filterstring )
+{
+    std::vector<const recipe *> candidates;
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    for( const recipe *rec : char_self.get_learned_recipes() ) {
+        if( rec == nullptr || rec->is_null() || rec->obsolete ) {
+            continue;
+        }
+        if( !goto_recipe.is_null() && rec->ident() != goto_recipe ) {
+            continue;
+        }
+        if( !filterstring.empty() &&
+            rec->result_name().find( filterstring ) == std::string::npos &&
+            rec->ident().str().find( filterstring ) == std::string::npos ) {
+            continue;
+        }
+        candidates.push_back( rec );
+        opts.push_back( { rec->ident().str(), rec->result_name(), char_self.can_make( rec, 1 ) } );
+    }
+    ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::select_one(
+        "crafting::select_recipe", _( "Choose recipe" ), std::move( opts ) );
+    spec.prompt_key = filterstring;
+    const ccb::protocol::ChoiceAnswer *ans =
+        ccb::sim::ChoiceSession::query_active( std::move( spec ) );
+    if( ans == nullptr || ans->cancelled ) {
+        return { nullptr, 0 };
+    }
+    const int batch = std::max( 1, ans->int_value.value_or( 1 ) );
+    if( !ans->selected_id.empty() ) {
+        const recipe &by_id = recipe_id( ans->selected_id ).obj();
+        if( !by_id.is_null() ) {
+            return { &by_id, batch };
+        }
+    }
+    if( ans->selected_index && *ans->selected_index >= 0 &&
+        static_cast<size_t>( *ans->selected_index ) < candidates.size() ) {
+        return { candidates[*ans->selected_index], batch };
+    }
+    return { nullptr, 0 };
+}
+} // namespace
+
 void ccb::domains::character::craft( Character &char_self,  const std::optional<tripoint_bub_ms> &loc, const recipe_id &goto_recipe,
                        const std::string &filterstring )
 {
-    int batch_size = 0;
-    const auto [crafter, rec] = ccb::sim::prompts::select_crafting_recipe_by_id(
-                                    batch_size, goto_recipe.is_null() ? std::string() : goto_recipe.str(),
-                                    (&char_self), filterstring );
+    const auto [rec, batch_size] = select_craft_recipe_choice( char_self, goto_recipe, filterstring );
     if( rec ) {
         std::string reason;
         if( !char_self.capabilities().requires_prompts && !rec->npc_can_craft( reason ) ) {
             add_msg( m_info, reason );
             return;
         }
-        if( crafting_allowed( *crafter, *rec ) ) {
-            crafter->make_craft( rec->ident(), batch_size, loc );
+        if( crafting_allowed( char_self, *rec ) ) {
+            char_self.make_craft( rec->ident(), batch_size, loc );
         }
     }
 }
@@ -435,8 +476,7 @@ void ccb::domains::character::craft( Character &char_self,  const std::optional<
 void ccb::domains::character::recraft( Character &char_self,  const std::optional<tripoint_bub_ms> &loc )
 {
     if( char_self.inventory_state().lastrecipe.str().empty() ) {
-        const std::string msg = _( "Craft something first" );
-        ccb::sim::prompts::notify_crafting_popup( "crafting::recraft", msg );
+        char_self.add_msg_if_player( m_info, _( "Craft something first" ) );
     } else if( ccb::domains::character::making_would_work( char_self,  char_self.inventory_state().lastrecipe, char_self.inventory_state().last_batch ) ) {
         char_self.inventory_state().last_craft->execute( loc );
     }
@@ -445,13 +485,10 @@ void ccb::domains::character::recraft( Character &char_self,  const std::optiona
 void ccb::domains::character::long_craft( Character &char_self,  const std::optional<tripoint_bub_ms> &loc,
                             const recipe_id &goto_recipe )
 {
-    int batch_size = 0;
-    const auto [crafter, rec] = ccb::sim::prompts::select_crafting_recipe_by_id(
-                                    batch_size, goto_recipe.is_null() ? std::string() : goto_recipe.str(),
-                                    (&char_self) );
+    const auto [rec, batch_size] = select_craft_recipe_choice( char_self, goto_recipe, std::string() );
     if( rec ) {
-        if( crafting_allowed( *crafter, *rec ) ) {
-            crafter->make_all_craft( rec->ident(), batch_size, loc );
+        if( crafting_allowed( char_self, *rec ) ) {
+            char_self.make_all_craft( rec->ident(), batch_size, loc );
         }
     }
 }
@@ -468,7 +505,7 @@ bool ccb::domains::character::making_would_work( const Character &char_self,  co
             std::string buffer = _( "You can no longer make that craft!" );
             buffer += "\n";
             buffer += making.simple_requirements().list_missing();
-            ccb::sim::prompts::notify_crafting_popup( "crafting::making_would_work", buffer, true );
+            char_self.add_msg_if_player( m_info, "%s", buffer );
         } else {
             char_self.add_msg_if_npc( _( "<npcname> can no longer make that craft!" ) );
         }
@@ -570,23 +607,30 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
                                                   recipe_time_flag::ignore_proficiencies ) );
         }
 
-        ccb::sim::prompts::PromptMenuConfig menu_cfg;
-        menu_cfg.text = string_format(
-                            _( "Step: %s (%s)\nWhat do you want to do?" ),
-                            step.name.translated(),
-                            to_string_approx( step_dur ) );
-        menu_cfg.fallback_retval = 0;
-        std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts = {
-            { 0, "wait", _( "Wait for it to finish" ), true, 'w' },
-            { 1, "do_something", _( "Do something else" ), true, 'd' },
+        const std::string menu_text = string_format(
+                                          _( "Step: %s (%s)\nWhat do you want to do?" ),
+                                          step.name.translated(),
+                                          to_string_approx( step_dur ) );
+        std::vector<ccb::protocol::ChoiceOption> menu_opts = {
+            { "wait", _( "Wait for it to finish" ), true },
+            { "do_something", _( "Do something else" ), true }
         };
         if( has_timepiece ) {
-            menu_opts.emplace_back( 2, "set_timer", _( "Set a timer" ), true, 't' );
+            menu_opts.push_back( { "set_timer", _( "Set a timer" ), true } );
         }
-        const int menu_ret = ccb::sim::prompts::choose_crafting_menu(
-                                 "crafting::plan_attention", menu_cfg, menu_opts );
-
-        if( menu_ret == ccb::sim::prompts::PROMPT_CANCEL ) {
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "crafting::plan_attention_" + std::to_string( i ), menu_text, std::move( menu_opts ) ) );
+        int menu_ret = -1;
+        if( ans == nullptr ) {
+            if( ccb::sim::active_choice_session() == nullptr ) {
+                menu_ret = 0; // headless fallback: wait
+            } else {
+                return std::nullopt;
+            }
+        } else if( !ans->cancelled && ans->selected_index ) {
+            menu_ret = *ans->selected_index;
+        } else {
             return std::nullopt;
         }
 
@@ -597,34 +641,36 @@ std::optional<std::vector<attention_plan>> show_craft_planning_modal(
             plans[i].choice = step_choice::do_something;
             plans[i].alarm_offset.reset();
         } else if( menu_ret == 2 ) {
-            ccb::sim::prompts::PromptMenuConfig alarm_cfg;
-            alarm_cfg.text = _( "Set an alarm for when?" );
             const bool finish_enabled = is_inflight ? inflight.finish_enabled : true;
             const bool five_before_enabled = is_inflight
                                              ? inflight.five_before_enabled
                                              : step_dur > 5_minutes;
-            const std::vector<ccb::sim::prompts::PromptMenuOption> alarm_opts = {
+            const std::vector<ccb::protocol::ChoiceOption> alarm_opts = {
                 {
-                    1, "finish",
+                    "finish",
                     string_format( _( "When the step finishes (%s)" ), to_string( step_dur ) ),
-                    finish_enabled, '1'
+                    finish_enabled
                 },
                 {
-                    2, "five_before",
+                    "five_before",
                     string_format( _( "5 minutes before (%s in)" ), to_string( step_dur - 5_minutes ) ),
-                    five_before_enabled, '2'
-                },
+                    five_before_enabled
+                }
             };
-            const int alarm_ret = ccb::sim::prompts::choose_crafting_menu(
-                                      "crafting::plan_alarm", alarm_cfg, alarm_opts );
-            if( alarm_ret == ccb::sim::prompts::PROMPT_CANCEL ) {
+            const ccb::protocol::ChoiceAnswer *alarm_ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::select_one(
+                    "crafting::plan_alarm_" + std::to_string( i ),
+                    _( "Set an alarm for when?" ), alarm_opts ) );
+            if( alarm_ans == nullptr || alarm_ans->cancelled ||
+                ( alarm_ans->selected_id != "finish" && alarm_ans->selected_id != "five_before" ) ) {
                 return std::nullopt;
             }
+            const bool five_before = alarm_ans->selected_id == "five_before";
             plans[i].choice = step_choice::set_timer;
             if( is_inflight ) {
-                plans[i].alarm_offset = alarm_ret == 2 ? inflight.five_before_offset
+                plans[i].alarm_offset = five_before ? inflight.five_before_offset
                                         : inflight.finish_offset;
-            } else if( alarm_ret == 2 ) {
+            } else if( five_before ) {
                 plans[i].alarm_offset = step_dur - 5_minutes;
             } else {
                 plans[i].alarm_offset = step_dur;

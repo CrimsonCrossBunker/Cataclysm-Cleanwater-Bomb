@@ -56,7 +56,7 @@
 #include "generic_factory.h"
 #include "handle_liquid.h"
 #include "iexamine.h"
-#include "sim/prompts/crafting_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_contents.h"
@@ -208,42 +208,28 @@ std::optional<craft_placement> query_craft_placement( Character &who, const item
     const auto enabled = [&]( craft_placement choice ) {
         return can_place_selected_craft( who, craft, target, on_ground, choice );
     };
-    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-        {
-            static_cast<int>( craft_placement::wield ),
-            "wield",
-            _( "Wield it and start working." ),
-            enabled( craft_placement::wield ),
-            '1'
-        },
-        {
-            static_cast<int>( craft_placement::work_on_ground ),
-            "work_on_ground",
-            _( "Put it down and start working." ),
-            enabled( craft_placement::work_on_ground ),
-            '2'
-        },
-        {
-            static_cast<int>( craft_placement::stash ),
-            "stash",
-            _( "Store it in your inventory." ),
-            enabled( craft_placement::stash ),
-            '3'
-        },
-        {
-            static_cast<int>( craft_placement::drop ),
-            "drop",
-            _( "Drop it on the ground." ),
-            enabled( craft_placement::drop ),
-            '4'
-        },
+    const std::vector<ccb::protocol::ChoiceOption> options = {
+        { "wield", _( "Wield it and start working." ), enabled( craft_placement::wield ) },
+        { "work_on_ground", _( "Put it down and start working." ), enabled( craft_placement::work_on_ground ) },
+        { "stash", _( "Store it in your inventory." ), enabled( craft_placement::stash ) },
+        { "drop", _( "Drop it on the ground." ), enabled( craft_placement::drop ) }
     };
-    ccb::sim::prompts::PromptMenuConfig menu_cfg;
-    menu_cfg.text = prompt_text;
-    const int chosen_ret = ccb::sim::prompts::choose_crafting_menu(
-                               "crafting::query_craft_placement", menu_cfg, options );
-    return chosen_ret == ccb::sim::prompts::PROMPT_CANCEL ? craft_placement::drop :
-           static_cast<craft_placement>( chosen_ret );
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "crafting::query_craft_placement", prompt_text, options ) );
+    if( ans == nullptr || ans->cancelled ) {
+        return craft_placement::drop;
+    }
+    if( ans->selected_id == "wield" ) {
+        return craft_placement::wield;
+    }
+    if( ans->selected_id == "work_on_ground" ) {
+        return craft_placement::work_on_ground;
+    }
+    if( ans->selected_id == "stash" ) {
+        return craft_placement::stash;
+    }
+    return craft_placement::drop;
 }
 
 namespace ccb::internal::crafting_split
@@ -326,18 +312,25 @@ item_location place_craft_or_disassembly(
             const bool can_stash = ch.can_pickVolume( craft ) &&
                                    ccb::domains::character::can_pickWeight( ch,  craft, false );
 
-            const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-                { WIELD_CRAFT, "wield_craft", wield_label, can_wield_craft, '1' },
-                { DROP_CRAFT, "drop_craft", _( "Put it down and start working." ), true, '2' },
-                { STASH, "stash", _( "Store it in your inventory." ), can_stash, '3' },
-                { DROP, "drop", _( "Drop it on the ground." ), true, '4' },
+            const std::vector<ccb::protocol::ChoiceOption> options = {
+                { "wield_craft", wield_label, can_wield_craft },
+                { "drop_craft", _( "Put it down and start working." ), true },
+                { "stash", _( "Store it in your inventory." ), can_stash },
+                { "drop", _( "Drop it on the ground." ), true }
             };
-            ccb::sim::prompts::PromptMenuConfig menu_cfg;
-            menu_cfg.text = prompt_text;
-            const int chosen_ret = ccb::sim::prompts::choose_crafting_menu(
-                                       "crafting::place_craft_or_disassembly", menu_cfg, options );
-            const option choice = chosen_ret == ccb::sim::prompts::PROMPT_CANCEL
-                                  ? DROP : static_cast<option>( chosen_ret );
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::select_one(
+                    "crafting::place_craft_or_disassembly", prompt_text, options ) );
+            option choice = DROP;
+            if( ans != nullptr && !ans->cancelled ) {
+                if( ans->selected_id == "wield_craft" ) {
+                    choice = WIELD_CRAFT;
+                } else if( ans->selected_id == "drop_craft" ) {
+                    choice = DROP_CRAFT;
+                } else if( ans->selected_id == "stash" ) {
+                    choice = STASH;
+                }
+            }
             switch( choice ) {
                 case WIELD_CRAFT: {
                     craft_wield();

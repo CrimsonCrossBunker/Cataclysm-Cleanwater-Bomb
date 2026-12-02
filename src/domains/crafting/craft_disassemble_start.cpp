@@ -1,5 +1,5 @@
 #include "crafting.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "sim/world/choice_session.h"
 
 #include <item_wakeup.h>
 
@@ -328,9 +328,29 @@ item_location ccb::domains::character::create_in_progress_disassembly( Character
 
 bool ccb::domains::character::disassemble( Character &char_self )
 {
-    item_location target;
-    ccb::sim::prompts::inv_disassemble_into( char_self, target );
-    return ccb::domains::character::disassemble( char_self, target, false );
+    std::vector<item_location> candidates;
+    for( item_location &loc : char_self.all_items_loc() ) {
+        if( loc && ccb::domains::items::is_disassemblable( *loc ) ) {
+            candidates.push_back( loc );
+        }
+    }
+    if( candidates.empty() ) {
+        return false;
+    }
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    opts.reserve( candidates.size() );
+    for( size_t i = 0; i < candidates.size(); ++i ) {
+        opts.push_back( { std::to_string( i ), candidates[i]->display_name(), true } );
+    }
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "crafting::disassemble_item", _( "Disassemble what?" ), std::move( opts ) ) );
+    if( ans == nullptr || ans->cancelled || !ans->selected_index ||
+        *ans->selected_index < 0 ||
+        static_cast<size_t>( *ans->selected_index ) >= candidates.size() ) {
+        return false;
+    }
+    return ccb::domains::character::disassemble( char_self, candidates[*ans->selected_index], false );
 }
 
 bool ccb::domains::character::disassemble( Character &char_self,  item_location target, bool interactive, bool all_charges )

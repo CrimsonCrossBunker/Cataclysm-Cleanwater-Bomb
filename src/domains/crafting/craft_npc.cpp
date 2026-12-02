@@ -52,7 +52,7 @@
 #include "game_inventory.h"
 #include "handle_liquid.h"
 #include "iexamine.h"
-#include "sim/prompts/crafting_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_contents.h"
@@ -259,61 +259,37 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
     if( craft_item_list.empty() ) {
         ccb::domains::character::craft( *this,  loc, goto_recipe );
     } else {
-        ccb::sim::prompts::PromptMenuConfig mode_cfg;
-        mode_cfg.text = "Craft what?";
-        const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-            { 0, "craft_new", _( "Craft new item" ), true },
-            { 1, "work_on_craft", _( "Work on craft" ), true },
+        const std::vector<ccb::protocol::ChoiceOption> options = {
+            { "craft_new", _( "Craft new item" ), true },
+            { "work_on_craft", _( "Work on craft" ), true }
         };
-        const int menu_ret = ccb::sim::prompts::choose_crafting_menu(
-                                 "crafting::do_npc_craft_mode", mode_cfg, options );
+        const ccb::protocol::ChoiceAnswer *mode_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "crafting::do_npc_craft_mode", _( "Craft what?" ), options ) );
+        const int menu_ret = ( mode_ans != nullptr && !mode_ans->cancelled && mode_ans->selected_index )
+                             ? *mode_ans->selected_index : -1;
 
         if( menu_ret == 0 ) {
             ccb::domains::character::craft( *this,  loc, goto_recipe );
         } else if( menu_ret == 1 ) {
-            int selected = 0;
-            auto build_entries = [&]( int prev_selected ) {
-                std::vector<ccb::sim::prompts::PromptMenuOption> item_opts;
-                item_opts.reserve( 2 + craft_item_list.size() );
-                item_opts.emplace_back( 0, "0", "Start crafting", true );
-                item_opts.emplace_back( 1, "1", "Select all", true );
-                int index = 2;
-
-                for( item_location &itm : craft_item_list ) {
-                    // set flag to craft
-                    bool enable = itm->get_var( "crafter", "" ) == identity_.name;
-                    if( prev_selected == 1 ) {
-                        itm->set_var( "crafter", identity_.name );
-                        enable = true;
-                    } else if( prev_selected == index ) {
-                        if( enable ) {
-                            itm->erase_var( "crafter" );
-                            enable = false;
-                        } else {
-                            itm->set_var( "crafter", identity_.name );
-                            enable = true;
-                        }
+            std::vector<ccb::protocol::ChoiceOption> item_opts;
+            item_opts.reserve( craft_item_list.size() );
+            for( size_t idx = 0; idx < craft_item_list.size(); ++idx ) {
+                item_opts.push_back( {
+                    std::to_string( idx ), craft_item_list[idx]->tname(), true
+                } );
+            }
+            const ccb::protocol::ChoiceAnswer *items_ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::select_many(
+                    "crafting::do_npc_craft_items", _( "Craft what?" ), std::move( item_opts ) ) );
+            if( items_ans != nullptr && !items_ans->cancelled ) {
+                for( const int picked : items_ans->selected_indices ) {
+                    if( picked >= 0 && static_cast<size_t>( picked ) < craft_item_list.size() ) {
+                        craft_item_list[picked]->set_var( "crafter", identity_.name );
                     }
-                    const std::string entry = enable ?
-                                              string_format( "[x] %s", itm->tname() ) :
-                                              string_format( "[ ] %s", itm->tname() );
-                    item_opts.emplace_back( index, std::to_string( index ), entry, true );
-                    index++;
                 }
-                return item_opts;
-            };
-
-            do {
-                const auto item_opts = build_entries( selected );
-                ccb::sim::prompts::PromptMenuConfig item_cfg;
-                item_cfg.text = "Craft what?";
-                item_cfg.initial_selected = selected;
-                selected = ccb::sim::prompts::choose_crafting_menu(
-                               "crafting::do_npc_craft_items", item_cfg, item_opts );
-                if( selected == 0 ) {
-                    assign_activity( multi_craft_activity_actor() );
-                }
-            } while( selected >= 1 );
+                assign_activity( multi_craft_activity_actor() );
+            }
         }
     }
 }

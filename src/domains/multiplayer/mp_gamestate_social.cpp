@@ -1,5 +1,5 @@
 #include "domains/multiplayer/mp_internal.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "mp_gamestate.h"
 
 #include <algorithm>
@@ -48,8 +48,6 @@
 #include "game_inventory.h"
 #include "inventory.h"
 #include "item_location.h"
-#include "sim/prompts/dialogue_prompt_port.h"
-#include "sim/prompts/prompt_port_registry.h"
 #include "line.h"
 #include "monster.h"
 #include "overmapbuffer.h"
@@ -363,8 +361,25 @@ void mp_handle_pass_item( character_id target )
         add_msg( m_warning, _( "You need to be adjacent to your partner." ) );
         return;
     }
-    item_location source;
-    ccb::sim::prompts::inv_titled_menu_into( giver, _( "Pass what?" ), _( "You have no items to pass." ), source );
+    std::vector<item_location> candidates = giver.all_items_loc();
+    if( candidates.empty() ) {
+        add_msg( m_info, _( "You have no items to pass." ) );
+        return;
+    }
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    opts.reserve( candidates.size() );
+    for( size_t i = 0; i < candidates.size(); ++i ) {
+        opts.push_back( { std::to_string( i ), candidates[i]->display_name(), true } );
+    }
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "mp::pass_item", _( "Pass what?" ), std::move( opts ) ) );
+    if( ans == nullptr || ans->cancelled || !ans->selected_index ||
+        *ans->selected_index < 0 ||
+        static_cast<size_t>( *ans->selected_index ) >= candidates.size() ) {
+        return;
+    }
+    item_location source = candidates[*ans->selected_index];
     if( !source ) {
         return;
     }

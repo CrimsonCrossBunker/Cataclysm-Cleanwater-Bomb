@@ -52,7 +52,7 @@
 #include "game_inventory.h"
 #include "handle_liquid.h"
 #include "iexamine.h"
-#include "sim/prompts/crafting_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_contents.h"
@@ -167,8 +167,9 @@ bool ccb::domains::character::check_eligible_containers_for_crafting( const Char
             const std::string msg = string_format(
                                         _( "You don't have anything in which to store %s and may have to pour it out as soon as it is prepared!  Proceed?" ),
                                         prod.tname() );
-            if( !ccb::sim::prompts::confirm_crafting_yn(
-                    "crafting::check_eligible_containers", msg ) ) {
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::confirm( "crafting::check_eligible_containers", msg ) );
+            if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
                 return false;
             }
         }

@@ -45,9 +45,7 @@
 #include "item_disposition.h"
 #include "item_repair.h"
 #include "item_source.h"
-#include "sim/prompts/item_prompt_port.h"
-#include "sim/prompts/dialogue_prompt_port.h"
-#include "sim/prompts/prompt_port_registry.h"
+#include "sim/world/choice_session.h"
 #include "martialarts.h"
 #include "martial_style_selection.h"
 #include "melee.h"
@@ -58,7 +56,6 @@
 #include "remote_vehicle_activity.h"
 #include "repair_activity.h"
 #include "units.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
 #include "veh_type.h"
 #include "vehicle_control.h"
 #include "vpart_position.h"
@@ -142,10 +139,11 @@ void client_resume_craft( const item_location &source )
             return;
         }
         if( who.is_armed() ) {
-            const bool proceed = ccb::sim::prompts::confirm_actor_yn_or_decline(
-                                     who, "mp_inventory_activity::resume_craft_wield",
-                                     string_format( _( "Wield the %s and start working?" ), source->tname() ) );
-            if( !proceed ) {
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::confirm(
+                    "mp::resume_craft_wield",
+                    string_format( _( "Wield the %s and start working?" ), source->tname() ) ) );
+            if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
                 return;
             }
         }
@@ -269,11 +267,13 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
         return actor && context && vehicle_ref && who.pos_abs() == selection.origin;
     };
     if( target.has_owner() && !target.is_owned_by( who ) ) {
-        const bool proceed = ccb::sim::prompts::confirm_actor_yn_or_decline(
-                                 who, "mp_inventory_activity::vehicle_work_theft",
-                                 string_format(
-                                     _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
-                                     target.get_owner_name() ) );
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm(
+                "mp::vehicle_work_theft",
+                string_format(
+                    _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
+                    target.get_owner_name() ) ) );
+        const bool proceed = ans != nullptr && ans->confirmed && !ans->cancelled;
         if( !proceed || !current() ) {
             return;
         }
@@ -289,32 +289,36 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
     if( action == VEHICLE_INSTALL ) {
         if( info.variants.size() > 1 ) {
             std::vector<std::string> choices;
-            std::vector<ccb::sim::prompts::PromptMenuOption> options;
+            std::vector<ccb::protocol::ChoiceOption> options;
             choices.reserve( info.variants.size() );
             options.reserve( info.variants.size() );
             for( const auto &[id, variant] : info.variants ) {
-                const int idx = static_cast<int>( choices.size() );
-                options.emplace_back( idx, id, variant.get_label(), true );
+                options.push_back( { id, variant.get_label(), true } );
                 choices.push_back( id );
             }
-            ccb::sim::prompts::PromptMenuConfig cfg;
-            cfg.text = _( "Choose cosmetic variant:" );
-            cfg.allow_cancel = true;
-            const int chosen_ret = ccb::sim::prompts::choose_mp_menu(
-                                       "mp_inventory_activity::vehicle_part_variant", cfg, options );
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::select_one(
+                    "mp::vehicle_part_variant", _( "Choose cosmetic variant:" ), std::move( options ) ) );
             if( !current() ) {
                 return;
             }
-            if( chosen_ret >= 0 && static_cast<size_t>( chosen_ret ) < choices.size() ) {
-                selection.variant = choices[chosen_ret];
+            if( ans != nullptr && !ans->cancelled && ans->selected_index &&
+                *ans->selected_index >= 0 &&
+                static_cast<size_t>( *ans->selected_index ) < choices.size() ) {
+                selection.variant = choices[*ans->selected_index];
             }
         }
         if( info.has_flag( VPFLAG_CONE_LIGHT ) || info.has_flag( VPFLAG_WIDE_CONE_LIGHT ) ||
             info.has_flag( VPFLAG_HALF_CIRCLE_LIGHT ) ) {
-            const tripoint_bub_ms part_pos = here.get_bub( selection.position );
-            selection.direction = ccb::sim::prompts::query_vehicle_part_direction_at_pos_deg(
-                                      here, { part_pos.x(), part_pos.y(), part_pos.z() }, info,
-                                      units::to_degrees( target.face.dir() ) );
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::integer_input(
+                    "mp::vehicle_part_direction_deg",
+                    _( "Choose direction in degrees (0-359):" ) ) );
+            if( ans != nullptr && !ans->cancelled && ans->int_value ) {
+                selection.direction = *ans->int_value;
+            } else {
+                selection.direction = static_cast<int>( units::to_degrees( target.face.dir() ) );
+            }
         }
     }
     if( !current() ) {
@@ -351,8 +355,9 @@ void client_start_smash( const tripoint_bub_ms &position )
     const std::string owner = !pulping && at && at->vehicle().has_owner() &&
                               !at->vehicle().is_owned_by( who ) ? at->vehicle().get_owner_name() : std::string();
     if( !warning.empty() ) {
-        if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
-                who, "mp_inventory_activity::smash_faction_warning", warning ) ) {
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm( "mp::smash_faction_warning", warning ) );
+        if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
             return;
         }
     }
@@ -360,12 +365,13 @@ void client_start_smash( const tripoint_bub_ms &position )
         return;
     }
     if( !owner.empty() ) {
-        const bool proceed = ccb::sim::prompts::confirm_actor_yn_or_decline(
-                                 who, "mp_inventory_activity::smash_vehicle_owner",
-                                 string_format(
-                                     _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
-                                     owner ) );
-        if( !proceed ) {
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm(
+                "mp::smash_vehicle_owner",
+                string_format(
+                    _( "This vehicle belongs to: %s, there may be consequences if you are observed interacting with it, continue?" ),
+                    owner ) ) );
+        if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
             return;
         }
     }

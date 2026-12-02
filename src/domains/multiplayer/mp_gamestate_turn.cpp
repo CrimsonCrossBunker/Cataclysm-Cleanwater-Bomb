@@ -33,7 +33,6 @@
 #include "coordinates.h"
 #include "json.h"
 #include "json_loader.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "messages.h"
 #include "mp_client_conn.h"
 #include "mp_server.h"
@@ -350,7 +349,7 @@ void wait_for_client_action()
         const std::chrono::steady_clock::time_point now = std::chrono::steady_clock::now();
         if( std::chrono::duration_cast<std::chrono::milliseconds>(
                 now - mp_session().presentation.last_redraw ).count() > 100 ) {
-            ccb::sim::prompts::redraw_gameplay_ui();
+            ccb::sim::session::redraw_viewport();
             mp_session().presentation.last_redraw = now;
         }
     }
@@ -359,7 +358,7 @@ void wait_for_client_action()
                                             std::chrono::duration_cast<std::chrono::milliseconds>(
                                                     std::chrono::steady_clock::now() - start ).count() );
     ccb::sim::session::invalidate_main_ui();
-    ccb::sim::prompts::redraw_gameplay_ui();
+    ccb::sim::session::redraw_viewport();
 }
 bool host_is_in_wait_activity()
 {

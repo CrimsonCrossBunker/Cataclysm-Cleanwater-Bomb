@@ -35,7 +35,6 @@
 #include "domains/game/sim_world.h"
 #include "json.h"
 #include "json_loader.h"
-#include "sim/prompts/gameplay_prompt_port.h"
 #include "messages.h"
 #include "mp_client_conn.h"
 #include "mp_server.h"
@@ -445,7 +444,7 @@ void client_process_incoming()
         const std::chrono::steady_clock::time_point r0 = std::chrono::steady_clock::now();
         ccb::sim::session::invalidate_main_ui();
         const std::chrono::steady_clock::time_point r1 = std::chrono::steady_clock::now();
-        ccb::sim::prompts::redraw_gameplay_ui();
+        ccb::sim::session::redraw_viewport();
         const std::chrono::steady_clock::time_point r2 = std::chrono::steady_clock::now();
         ccb::sim::session::refresh_display();
         const std::chrono::steady_clock::time_point r3 = std::chrono::steady_clock::now();

@@ -1,7 +1,6 @@
 #include "domains/multiplayer/mp_internal.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "mp_inventory_activity.h"
-#include "sim/prompts/session_prompt_port.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -53,8 +52,6 @@
 #include "handle_liquid.h"
 #include "item_disposition.h"
 #include "item_source.h"
-#include "sim/prompts/dialogue_prompt_port.h"
-#include "sim/prompts/prompt_port_registry.h"
 #include "magic.h"
 #include "mp_item_source.h"
 #include "mp_unload.h"
@@ -69,7 +66,6 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -194,13 +190,26 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
             } else if( recast && !who.progression().magic->knows_spell( who.progression().magic->last_spell ) ) {
                 add_msg( m_info, _( "Cast a spell first" ) );
             } else {
-                spell *chosen_sp = recast
-                                   ? nullptr
-                                   : ccb::sim::prompts::select_known_spell_ptr(
-                                       *who.progression().magic, who );
-                const spell_id selected = recast
-                                          ? who.progression().magic->last_spell
-                                          : ( chosen_sp ? chosen_sp->id() : spell_id::NULL_ID() );
+                spell_id selected = spell_id::NULL_ID();
+                if( recast ) {
+                    selected = who.progression().magic->last_spell;
+                } else {
+                    const std::vector<spell_id> known = who.progression().magic->spells();
+                    std::vector<ccb::protocol::ChoiceOption> spell_opts;
+                    spell_opts.reserve( known.size() );
+                    for( const spell_id &sid : known ) {
+                        spell &sp = who.progression().magic->get_spell( sid );
+                        spell_opts.push_back( { sid.str(), sp.name(), sp.can_cast( who ) } );
+                    }
+                    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                        ccb::protocol::ChoiceSpec::select_one(
+                            "mp::select_spell", _( "Cast which spell?" ), std::move( spell_opts ) ) );
+                    if( ans != nullptr && !ans->cancelled && ans->selected_index &&
+                        *ans->selected_index >= 0 &&
+                        static_cast<size_t>( *ans->selected_index ) < known.size() ) {
+                        selected = known[*ans->selected_index];
+                    }
+                }
                 if( selected.is_valid() && who.progression().magic->knows_spell( selected ) ) {
                     who.progression().magic->last_spell = selected;
                     client_cast_spell( selected );
@@ -208,11 +217,13 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
             }
         }
         if( zone_editor ) {
-            if( zone_action_menu ) {
-                ccb::sim::prompts::display_zone_actions_ui( zone_editor );
-            } else {
-                ccb::sim::prompts::display_zone_manager_ui( zone_editor );
-            }
+            const std::vector<ccb::protocol::ChoiceOption> opts = {
+                { zone_action_menu ? "zone_actions" : "zone_manager",
+                  zone_action_menu ? _( "Zone actions" ) : _( "Zone manager" ), true }
+            };
+            ( void )ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::select_one(
+                    "mp::zone_editor", _( "Zone editor" ), opts ) );
             return;
         }
         if( resume_blueprint ) {
@@ -224,11 +235,7 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
             // The result has already replaced the carried items. Keep the menu's
             // filter/cursor, but discard locations into the previous replica.
             uistate.consume_uistate.consume_menu_selected_items.clear();
-            uistate.open_menu = []() {
-                item_location consume_loc;
-            ccb::sim::prompts::inv_consume_into( uistate.consume_uistate.consume_menu_comestype, nullptr, consume_loc );
-            avatar_action::eat_or_use( get_avatar(), consume_loc );
-            };
+            uistate.reopen_consume_menu = true;
         }
     }
 }
@@ -243,8 +250,9 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
         const std::string prompt_text = prompt == "long_pulp" ?
                                         _( "Pulping one or more corpses in this pile would take too much time.  Continue?" ) :
                                         _( "Keep smashing until destroyed?" );
-        const bool accepted = ccb::sim::prompts::confirm_mp_yn(
-                                  "mp_inventory_activity::smash_prompt", prompt_text );
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm( "mp::smash_prompt", prompt_text ) );
+        const bool accepted = ans != nullptr && ans->confirmed && !ans->cancelled;
         if( view.active && !view.cancel_requested && view.activity == activity &&
             view.smash_prompt == prompt ) {
             send_inventory_activity( "choose", [&]( JsonOut & out ) {
@@ -253,11 +261,15 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
         }
     } else if( view.tree_direction_prompt && !is_client_waiting_for_ack() &&
                who.get_moves() > 0 ) {
-        const std::optional<ccb::protocol::world_coord> direction =
-            ccb::sim::prompts::choose_direction_delta( _( "Select a direction for the tree to fall in." ) );
-        if( direction ) {
+        ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
+            "mp::tree_direction", _( "Select a direction for the tree to fall in." ) );
+        spec.prompt_key = "relative_dir";
+        const ccb::protocol::ChoiceAnswer *ans =
+            ccb::sim::ChoiceSession::query_active( std::move( spec ) );
+        if( ans != nullptr && !ans->cancelled && ans->target_coord ) {
             send_inventory_activity( "choose", [&]( JsonOut & out ) {
-                out.member( "tree_direction", tripoint_rel_ms( direction->x, direction->y, direction->z ) );
+                out.member( "tree_direction", tripoint_rel_ms(
+                                ans->target_coord->x, ans->target_coord->y, ans->target_coord->z ) );
             } );
         } else {
             view.cancel_requested = true;
@@ -298,8 +310,9 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
                who.get_moves() > 0 ) {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
         const std::string msg = _( "Try to hack this car's security system?" );
-        const bool consent = ccb::sim::prompts::confirm_mp_yn(
-                                 "mp_inventory_activity::remote_security", msg );
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm( "mp::remote_security", msg ) );
+        const bool consent = ans != nullptr && ans->confirmed && !ans->cancelled;
         send_inventory_activity( "choose", [&]( JsonOut & out ) {
             out.member( "remote_security", consent );
         } );
@@ -406,8 +419,9 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
             const std::string msg = stopping ?
                                     _( "Your proficiency has increased.  Stop practicing?" ) :
                                     _( "Keep practicing until proficiency increases?" );
-            const bool answer = ccb::sim::prompts::confirm_mp_yn(
-                                    "mp_inventory_activity::practice_prompt", msg );
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::confirm( "mp::practice_prompt", msg ) );
+            const bool answer = ans != nullptr && ans->confirmed && !ans->cancelled;
             send_inventory_activity( "choose", [&]( JsonOut & out ) {
                 out.member( "decision", view.craft_decision );
                 out.member( stopping ? "stop" : "repeat", answer );
@@ -460,15 +474,17 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
         const std::string prompt_text = string_format(
                                             _( "The %s will no longer fit in your inventory after reloading." ),
                                             view.preview->tname() );
-        const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-            { 1, "wield", _( "Wield it before reloading" ), view.can_wield, 'w' },
-            { 2, "drop", _( "Drop it before reloading" ), true, 'd' }
+        const std::vector<ccb::protocol::ChoiceOption> options = {
+            { "wield", _( "Wield it before reloading" ), view.can_wield },
+            { "drop", _( "Drop it before reloading" ), true }
         };
-        ccb::sim::prompts::PromptMenuConfig cfg;
-        cfg.text = prompt_text;
-        cfg.allow_cancel = true;
-        const int chosen_ret = ccb::sim::prompts::choose_mp_menu(
-                                   "mp_inventory_activity::reload_placement", cfg, options );
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "mp::reload_placement", prompt_text, options ) );
+        const int chosen_ret = ( ans != nullptr && !ans->cancelled && ans->selected_id == "wield" )
+                               ? 1
+                               : ( ans != nullptr && !ans->cancelled && ans->selected_id == "drop"
+                                   ? 2 : -1 );
         if( chosen_ret != 1 && chosen_ret != 2 ) {
             view.cancel_requested = true;
             send_inventory_activity( "cancel" );

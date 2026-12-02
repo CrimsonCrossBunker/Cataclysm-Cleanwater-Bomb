@@ -48,7 +48,7 @@
 #include "effect.h"
 #include "filesystem.h"
 #include "inventory.h"
-#include "sim/prompts/dialogue_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "map_simulation_regions.h"
 #include "monster.h"
 #include "npc_opinion.h"
@@ -141,24 +141,23 @@ static std::optional<std::string> restore_player( const player_credentials &play
     auto saved = store.load( player );
     const auto legacy = saved ? std::vector<cata_path>() : store.legacy_records();
     if( !legacy.empty() ) {
-        const std::string title = _( "Associate an old multiplayer character" );
-        std::vector<ccb::sim::prompts::PromptMenuOption> options;
+        const std::string prompt_text =
+            _( "This profile has no character in this world.  Only choose an old save if it belongs to this player.  Original files will be kept." );
+        std::vector<ccb::protocol::ChoiceOption> options;
         options.reserve( legacy.size() + 1 );
-        options.emplace_back( 0, "new_character", _( "Create a new character" ), true, 'n' );
+        options.push_back( { "new_character", _( "Create a new character" ), true } );
         for( size_t i = 0; i < legacy.size(); ++i ) {
-            options.emplace_back(
-                static_cast<int>( i + 1 ),
+            options.push_back( {
                 "legacy_" + std::to_string( i ),
                 legacy[i].get_relative_path().filename().u8string(),
-                true );
+                true
+            } );
         }
-        ccb::sim::prompts::PromptMenuConfig cfg;
-        cfg.title = title;
-        cfg.text =
-            _( "This profile has no character in this world.  Only choose an old save if it belongs to this player.  Original files will be kept." );
-        cfg.allow_cancel = true;
-        const int chosen_ret = ccb::sim::prompts::choose_mp_menu(
-                                   "mp_gamestate::restore_player", cfg, options );
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "mp::restore_player", prompt_text, std::move( options ) ) );
+        const int chosen_ret = ( ans != nullptr && !ans->cancelled && ans->selected_index )
+                               ? *ans->selected_index : -1;
         if( chosen_ret < 0 ) {
             throw std::runtime_error( "Host cancelled legacy association" );
         }

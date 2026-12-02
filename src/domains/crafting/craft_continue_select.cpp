@@ -52,7 +52,7 @@
 #include "game_inventory.h"
 #include "handle_liquid.h"
 #include "iexamine.h"
-#include "sim/prompts/crafting_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "inventory.h"
 #include "item_components.h"
 #include "item_contents.h"
@@ -158,8 +158,7 @@ struct ccb::domains::character::craft_resume_access {
                     std::string buffer = _( "You don't have the required components to continue crafting!" );
                     buffer += "\n";
                     buffer += continue_reqs.list_missing();
-                    ccb::sim::prompts::notify_crafting_popup(
-                        "crafting::continue_missing_components", buffer, true );
+                    char_self.add_msg_if_player( m_info, "%s", buffer );
                 } else {
                     char_self.add_msg_if_npc( _( "<npcname> don't have the required components to continue crafting!" ) );
                 }
@@ -169,17 +168,21 @@ struct ccb::domains::character::craft_resume_access {
             std::string buffer = _( "Consume the missing components and continue crafting?" );
             buffer += "\n";
             buffer += continue_reqs.list_all();
-            if( !ccb::sim::prompts::confirm_crafting_yn(
-                    "crafting::continue_consume_components", buffer ) ) {
-                return false;
+            {
+                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                    ccb::protocol::ChoiceSpec::confirm( "crafting::continue_consume_components", buffer ) );
+                if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
+                    return false;
+                }
             }
 
             if( !continue_reqs.can_make_with_inventory( (&char_self), char_self.crafting_inventory(), no_rotten_filter,
                     batch_size ) ) {
                 const std::string msg = _( "Some components required to continue are rotten.\n"
                                            "Continue crafting anyway?" );
-                if( !ccb::sim::prompts::confirm_crafting_yn(
-                        "crafting::continue_rotten_components", msg ) ) {
+                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                    ccb::protocol::ChoiceSpec::confirm( "crafting::continue_rotten_components", msg ) );
+                if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
                     return false;
                 }
                 use_rotten_filter = false;
@@ -189,8 +192,9 @@ struct ccb::domains::character::craft_resume_access {
                     batch_size ) ) {
                 const std::string msg = _( "Some components required to continue are favorite.\n"
                                            "Continue crafting anyway?" );
-                if( !ccb::sim::prompts::confirm_crafting_yn(
-                        "crafting::continue_favorite_components", msg ) ) {
+                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                    ccb::protocol::ChoiceSpec::confirm( "crafting::continue_favorite_components", msg ) );
+                if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
                     return false;
                 }
                 use_favorite_filter = false;
@@ -275,8 +279,7 @@ struct ccb::domains::character::craft_resume_access {
                     std::string buffer = _( "You don't have the necessary tools to continue crafting!" );
                     buffer += "\n";
                     buffer += tool_continue_reqs.list_missing();
-                    ccb::sim::prompts::notify_crafting_popup(
-                        "crafting::continue_missing_tools", buffer, true );
+                    char_self.add_msg_if_player( m_info, "%s", buffer );
                 } else {
                     char_self.add_msg_if_npc( _( "<npcname> doesn't have the necessary tools to continue crafting!" ) );
                 }
@@ -355,33 +358,27 @@ const requirement_data *ccb::domains::character::select_requirements( const Char
     }
 
     const std::string title = _( "Use which selection of components?" );
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( alternatives.size() );
     for( size_t i = 0; i < alternatives.size(); ++i ) {
         const requirement_data *req = alternatives[i];
         std::vector < std::string > component_lines =
             req->get_folded_components_list( (&char_self), TERMX - 4, c_light_gray, inv, filter, batch, "",
                                              requirement_display_flags::no_unavailable );
-        options.emplace_back(
-            static_cast<int>( i ),
-            std::to_string( i ),
-            std::string{},
-            true,
-            -1,
-            string_join( component_lines, "\n" ) );
+        options.push_back( {
+            std::to_string( i ), string_join( component_lines, "\n" ), true
+        } );
     }
-    ccb::sim::prompts::PromptMenuConfig menu_cfg;
-    menu_cfg.title = title;
-    menu_cfg.desc_enabled = true;
-    menu_cfg.allow_cancel = true;
-    const int chosen_ret = ccb::sim::prompts::choose_crafting_menu(
-                               "crafting::select_requirements", menu_cfg, options );
-
-    if( chosen_ret < 0 || static_cast < size_t>( chosen_ret ) >= alternatives.size() ) {
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "crafting::select_requirements", title, std::move( options ) ) );
+    if( ans == nullptr || ans->cancelled || !ans->selected_index ||
+        *ans->selected_index < 0 ||
+        static_cast < size_t>( *ans->selected_index ) >= alternatives.size() ) {
         return nullptr;
     }
 
-    return alternatives[chosen_ret];
+    return alternatives[*ans->selected_index];
 }
 
 /* selection of component if a recipe requirement has multiple options (e.g. 'duct tap' or 'welder') */
@@ -623,24 +620,16 @@ comp_selection < item_comp > ccb::domains::character::select_item_component( Cha
         }
 
         const std::string prompt_title = _( "Use which component?" );
-        std::vector<ccb::sim::prompts::PromptMenuOption> options;
+        std::vector<ccb::protocol::ChoiceOption> options;
         options.reserve( entries.size() );
         for( size_t i = 0; i < entries.size(); ++i ) {
-            options.emplace_back(
-                static_cast<int>( i ),
-                entries[i].id,
-                entries[i].label,
-                true,
-                -1 );
-            options.back().accent = entries[i].color.has_value()
-                                    ? ccb::sim::prompts::EntryAccentColor::magenta
-                                    : ccb::sim::prompts::EntryAccentColor::none;
+            options.push_back( { entries[i].id, entries[i].label, true } );
         }
-        ccb::sim::prompts::PromptMenuConfig menu_cfg;
-        menu_cfg.title = prompt_title;
-        menu_cfg.allow_cancel = can_cancel;
-        const int chosen_ret = ccb::sim::prompts::choose_crafting_menu(
-                                   "crafting::select_item_component", menu_cfg, options );
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "crafting::select_item_component", prompt_title, std::move( options ), can_cancel ) );
+        const int chosen_ret = ( ans != nullptr && !ans->cancelled && ans->selected_index )
+                               ? *ans->selected_index : -1;
 
         if( chosen_ret < 0 ||
             static_cast < size_t >( chosen_ret ) >= map_has.size() + player_has.size() + mixed.size() ) {

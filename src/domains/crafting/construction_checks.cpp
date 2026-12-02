@@ -42,7 +42,7 @@
 #include "item_group.h"
 #include "iteminfo_query.h"
 #include "iuse.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "lua_platform_content.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
@@ -327,10 +327,17 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
         bool cancel_construction = false;
 
     auto deconstruct_query = [&]( const std::string & info ) {
-        cancel_construction = !( owned_confirm.has_value() ? *owned_confirm :
-                                 ccb::sim::prompts::confirm_actor_yn_or_decline(
-                                     who, "construction::deconstruct",
-                                     string_format( _( "%s\nConfirm deconstruct?" ), info ) ) );
+        bool ok = false;
+        if( owned_confirm.has_value() ) {
+            ok = *owned_confirm;
+        } else if( who.capabilities().requires_prompts ) {
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::confirm(
+                    "construction::deconstruct",
+                    string_format( _( "%s\nConfirm deconstruct?" ), info ) ) );
+            ok = ans != nullptr && ans->confirmed && !ans->cancelled;
+        }
+        cancel_construction = !ok;
     };
 
         std::string tname;
@@ -373,10 +380,16 @@ void construct::do_turn_exhume( const tripoint_bub_ms &p, Character &who )
                 who.mind().activity.actor ?
                 who.mind().activity.actor->owned_construction_confirmation( "exhume" ) :
                 std::nullopt;
-            const bool proceed = owned_confirm.has_value() ? *owned_confirm :
-                                 ccb::sim::prompts::confirm_actor_yn_or_decline(
-                                     who, "construction::exhume",
-                                     _( "Would you really touch the sacred resting place of the dead?" ) );
+            bool proceed = false;
+            if( owned_confirm.has_value() ) {
+                proceed = *owned_confirm;
+            } else if( who.capabilities().requires_prompts ) {
+                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "construction::exhume",
+                        _( "Would you really touch the sacred resting place of the dead?" ) ) );
+                proceed = ans != nullptr && ans->confirmed && !ans->cancelled;
+            }
             if( proceed ) {
                 add_msg( m_info, _( "Exhuming a grave is really against your beliefs." ) );
                 who.add_morale( morale_gravedigger, -50, -100, 48_hours, 12_hours );

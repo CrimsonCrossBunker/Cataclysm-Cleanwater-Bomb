@@ -27,8 +27,7 @@
 #include "construction_category.h"
 #include "construction_group.h"
 #include "coordinates.h"
-#include "sim/prompts/crafting_prompt_port.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "craft_reservation.h"
 #include "crafting.h"
 #include "creature.h"
@@ -226,9 +225,10 @@ static vpart_id vpart_from_item( const itype_id &item_id )
 
 void construct::done_vehicle( const tripoint_bub_ms &p, Character & )
 {
-    const std::string name = ccb::sim::prompts::prompt_crafting_text(
-                                 "construction::done_vehicle", 60, "",
-                                 _( "Enter new vehicle name:" ) ).value_or( "" );
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::text_input(
+            "construction::done_vehicle", _( "Enter new vehicle name:" ) ) );
+    const std::string name = ( ans != nullptr && !ans->cancelled ) ? ans->text_value : std::string();
     complete_vehicle( p, name );
 }
 
@@ -282,9 +282,16 @@ void construct::complete_wiring( const tripoint_bub_ms &p, Character &who,
     ccb::domains::maps::partial_con_remove( here,  p );
 
     place_appliance( here, p, vpart_from_item( itype_wall_wiring ), who );
-    if( reveal ? *reveal : ccb::sim::prompts::confirm_actor_yn_or_decline(
-            who, "construction::complete_wiring",
-            _( "Also reveal all nearby wirings?" ) ) ) {
+    bool should_reveal = false;
+    if( reveal ) {
+        should_reveal = *reveal;
+    } else if( who.capabilities().requires_prompts ) {
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm(
+                "construction::complete_wiring", _( "Also reveal all nearby wirings?" ) ) );
+        should_reveal = ans != nullptr && ans->confirmed && !ans->cancelled;
+    }
+    if( should_reveal ) {
         // This is a *really* terrible check to ensure we iterate the current OMT and nothing else.
         const tripoint_abs_omt current_omt( coords::project_to<coords::omt>( here.get_abs( p ) ) );
         for( const tripoint_bub_ms &target : here.points_on_zlevel() ) {
@@ -441,9 +448,17 @@ void construct::complete_digormine_stair( const tripoint_bub_ms &p, bool dig,
     player_character.mod_sleepiness( 10 + mine_penalty + no_mut_penalty );
 
     if( here.ter( p_below ) == ter_t_lava ) {
-        if( !( proceed ? *proceed : ccb::sim::prompts::confirm_crafting_yn(
-                   "construction::dig_lava",
-                   _( "The rock feels much warmer than normal.  Proceed?" ) ) ) ) {
+        bool lava_ok = false;
+        if( proceed ) {
+            lava_ok = *proceed;
+        } else {
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::confirm(
+                    "construction::dig_lava",
+                    _( "The rock feels much warmer than normal.  Proceed?" ) ) );
+            lava_ok = ans != nullptr && ans->confirmed && !ans->cancelled;
+        }
+        if( !lava_ok ) {
             here.ter_set( p, ter_t_pit ); // You dug down a bit before detecting the problem
             unroll_digging( dig ? 8 : 12, player_character );
         } else {

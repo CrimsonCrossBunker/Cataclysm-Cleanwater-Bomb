@@ -42,7 +42,7 @@
 #include "item_group.h"
 #include "iteminfo_query.h"
 #include "iuse.h"
-#include "sim/prompts/crafting_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "lua_platform_content.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
@@ -505,15 +505,16 @@ void prompt_partial_construction( Character &you, tripoint_bub_ms const &examp )
         //~ $1 - task name, $2 - percentage complete
         const std::string menu_text = string_format( _( "%1$s    %2$d%% complete" ),
             built.group->name(), pc->counter / 100000 );
-        ccb::sim::prompts::PromptMenuConfig menu_cfg;
-        menu_cfg.text = menu_text;
-        const std::vector<ccb::sim::prompts::PromptMenuOption> prompt_options = {
-            { resume, "resume", string_format( _( "Resume %s" ), built.group->name() ), true },
-            { cancel, "cancel", string_format( _( "Cancel %s" ), built.group->name() ), true },
-            { ignore, "ignore", _( "Ignore" ), true }
+        const std::vector<ccb::protocol::ChoiceOption> prompt_options = {
+            { "resume", string_format( _( "Resume %s" ), built.group->name() ), true },
+            { "cancel", string_format( _( "Cancel %s" ), built.group->name() ), true },
+            { "ignore", _( "Ignore" ), true }
         };
-        const int select_ret = ccb::sim::prompts::choose_crafting_menu(
-                                   "construction::partial_con", menu_cfg, prompt_options );
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "construction::partial_con", menu_text, prompt_options ) );
+        const int select_ret = ( ans != nullptr && !ans->cancelled && ans->selected_index )
+                               ? *ans->selected_index : ignore;
 
         if( cata_mp::is_client_mode() && you.capabilities().requires_prompts &&
             ( select_ret == resume || select_ret == cancel ) ) {

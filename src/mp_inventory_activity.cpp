@@ -18,10 +18,7 @@
 #include "game.h"
 #include "item_location.h"
 #include "json.h"
-#include "sim/prompts/dialogue_prompt_port.h"
-#include "sim/prompts/inventory_prompt_port.h"
-#include "sim/prompts/prompt_port_registry.h"
-#include "sim/prompts/session_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "mp_gamestate.h"
 #include "mp_item_source.h"
 #include "mp_npc_trade.h"
@@ -46,14 +43,16 @@ namespace
 static bool confirm_dialogue_option_risk( const dialogue_view_option &option )
 {
     if( option.confirm_hostile ) {
-        const std::string msg = _( "You may be attacked!  Proceed?" );
-        return ccb::sim::prompts::confirm_mp_yn(
-                   "mp_inventory_activity::dialogue_confirm_hostile", msg );
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm(
+                "mp::dialogue_confirm_hostile", _( "You may be attacked!  Proceed?" ) ) );
+        return ans != nullptr && ans->confirmed && !ans->cancelled;
     }
     if( option.confirm_helpless ) {
-        const std::string msg = _( "You'll be helpless!  Proceed?" );
-        return ccb::sim::prompts::confirm_mp_yn(
-                   "mp_inventory_activity::dialogue_confirm_helpless", msg );
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm(
+                "mp::dialogue_confirm_helpless", _( "You'll be helpless!  Proceed?" ) ) );
+        return ans != nullptr && ans->confirmed && !ans->cancelled;
     }
     return true;
 }
@@ -68,39 +67,31 @@ static void query_client_dialogue_prompt(
         return;
     }
 
-    std::vector<ccb::sim::prompts::MpDialoguePromptOption> ui_options;
+    std::vector<ccb::protocol::ChoiceOption> ui_options;
     ui_options.reserve( prompt.options.size() );
-    for( const dialogue_view_option &opt : prompt.options ) {
-        ui_options.push_back( { opt.text, opt.color, opt.selectable, opt.quit_candidate } );
+    for( std::size_t i = 0; i < prompt.options.size(); ++i ) {
+        ui_options.push_back( {
+            std::to_string( i ), prompt.options[i].text, prompt.options[i].selectable
+        } );
     }
-    const ccb::sim::prompts::MpDialoguePromptResult res =
-        ccb::sim::prompts::prompt_mp_dialogue_choice(
-            prompt.is_computer,
-            prompt.is_not_conversation,
-            prompt.remote_name,
-            prompt.speaker_name,
-            ui_options,
-    []() {
-        return get_avatar().is_dead_state();
-    },
-    [&prompt]( const std::size_t idx ) {
-        return confirm_dialogue_option_risk( prompt.options[idx] );
-    } );
-    if( res.cancelled ) {
+    const std::string title = !prompt.speaker_name.empty() ? prompt.speaker_name : prompt.remote_name;
+    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "mp::dialogue_choice", title, std::move( ui_options ) ) );
+    if( ans == nullptr || ans->cancelled || !ans->selected_index ||
+        *ans->selected_index < 0 ||
+        static_cast<std::size_t>( *ans->selected_index ) >= prompt.options.size() ) {
         inventory_activity_client_state &view =
             g->multiplayer_session().client_inventory_activity;
         view.cancel_requested = true;
         send_inventory_activity( "cancel" );
         return;
     }
-    if( !res.special_action.empty() ) {
-        client_dialogue_special_action( prompt.session_id, prompt.response_revision,
-                                        res.special_action );
+    const std::size_t idx = static_cast<std::size_t>( *ans->selected_index );
+    if( !confirm_dialogue_option_risk( prompt.options[idx] ) ) {
         return;
     }
-
-    client_choose_dialogue_response( prompt.session_id, prompt.response_revision,
-                                     res.selected_index );
+    client_choose_dialogue_response( prompt.session_id, prompt.response_revision, idx );
 }
 } // namespace
 
@@ -189,9 +180,10 @@ void client_update_inventory_activity_view()
             } );
         } else if( const auto &offer = prompt->item_offer ) {
             if( !offer->replacement_question.empty() ) {
-                const bool replace = ccb::sim::prompts::confirm_mp_yn(
-                                         "mp_inventory_activity::npc_item_offer_replace",
-                                         offer->replacement_question );
+                const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                    ccb::protocol::ChoiceSpec::confirm(
+                        "mp::npc_item_offer_replace", offer->replacement_question ) );
+                const bool replace = ans != nullptr && ans->confirmed && !ans->cancelled;
                 send_choice( [&]( JsonOut & out ) {
                     out.member( "npc_item_offer" );
                     out.start_object();
@@ -201,9 +193,23 @@ void client_update_inventory_activity_view()
                 } );
             } else {
                 avatar &who = get_avatar();
+                std::vector<item_location> candidates = who.all_items_loc();
+                std::vector<ccb::protocol::ChoiceOption> opts;
+                opts.reserve( candidates.size() );
+                for( std::size_t i = 0; i < candidates.size(); ++i ) {
+                    opts.push_back( { std::to_string( i ), candidates[i]->display_name(), true } );
+                }
                 item_location item;
-                ccb::sim::prompts::inv_titled_menu_into(
-                    who, _( "Offer what?" ), _( "You have no items to offer." ), item );
+                if( !opts.empty() ) {
+                    const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                        ccb::protocol::ChoiceSpec::select_one(
+                            "mp::npc_item_offer_item", _( "Offer what?" ), std::move( opts ) ) );
+                    if( ans != nullptr && !ans->cancelled && ans->selected_index &&
+                        *ans->selected_index >= 0 &&
+                        static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
+                        item = candidates[*ans->selected_index];
+                    }
+                }
                 const item_source source = item ? capture_item_source( who, item ) : item_source{};
                 send_choice( [&]( JsonOut & out ) {
                     out.member( "npc_item_offer" );
@@ -227,13 +233,17 @@ void client_update_inventory_activity_view()
         std::string text;
         bool answer = false;
         if( view.construction_text ) {
-            text = ccb::sim::prompts::prompt_mp_text(
-                       "mp_inventory_activity::construction_text", 60,
-                       view.construction_prompt ).value_or( std::string() );
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::text_input(
+                    "mp::construction_text", view.construction_prompt ) );
+            if( ans != nullptr && !ans->cancelled ) {
+                text = ans->text_value;
+            }
         } else {
-            answer = ccb::sim::prompts::confirm_mp_yn(
-                         "mp_inventory_activity::construction_confirm",
-                         view.construction_prompt );
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::confirm(
+                    "mp::construction_confirm", view.construction_prompt ) );
+            answer = ans != nullptr && ans->confirmed && !ans->cancelled;
         }
         if( !answer && ( view.construction_decision == "deconstruct" ||
                          view.construction_decision == "exhume" ) &&

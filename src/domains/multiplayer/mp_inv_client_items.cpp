@@ -47,8 +47,7 @@
 #include "item_source.h"
 #include "itype.h"
 #include "iuse.h"
-#include "sim/prompts/item_prompt_port.h"
-#include "sim/prompts/dialogue_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "magic.h"
 #include "martialarts.h"
 #include "martial_style_selection.h"
@@ -94,24 +93,23 @@ static bool client_activate_item_impl( const item_location &source, std::string 
             method = methods.begin()->first;
         } else {
             const std::string title = string_format( _( "What to do with your %s?" ), source->tname() );
-            std::vector<ccb::sim::prompts::PromptMenuOption> options;
+            std::vector<ccb::protocol::ChoiceOption> options;
             options.reserve( methods.size() );
-            int idx = 0;
             for( const auto &entry : methods ) {
                 const auto available = entry.second.can_call( who, *source, source.pos_bub( here ) );
-                options.emplace_back( idx++, entry.first, entry.second.get_name(),
-                                      available.success(), -1, available.str() );
+                options.push_back( {
+                    entry.first, entry.second.get_name(), available.success()
+                } );
             }
-            ccb::sim::prompts::PromptMenuConfig cfg;
-            cfg.text = title;
-            cfg.allow_cancel = true;
-            cfg.desc_enabled = true;
-            const int chosen_ret = ccb::sim::prompts::choose_mp_menu(
-                                       "mp_inventory_activity::activate_item_method", cfg, options );
-            if( chosen_ret < 0 || static_cast<size_t>( chosen_ret ) >= methods.size() ) {
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::select_one(
+                    "mp::activate_item_method", title, std::move( options ) ) );
+            if( ans == nullptr || ans->cancelled || !ans->selected_index ||
+                *ans->selected_index < 0 ||
+                static_cast<size_t>( *ans->selected_index ) >= methods.size() ) {
                 return true;
             }
-            method = std::next( methods.begin(), chosen_ret )->first;
+            method = std::next( methods.begin(), *ans->selected_index )->first;
         }
     }
     if( kind == "item_use" && method == "SIPHON" && source->get_use( method ) ) {
@@ -129,8 +127,9 @@ static bool client_activate_item_impl( const item_location &source, std::string 
     if( wet ) {
         const std::string wet_msg =
             _( "This item is still wet and it will break if you turn it on.  Proceed?" );
-        if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
-                who, "mp_inventory_activity::activate_wet_item", wet_msg ) ) {
+        const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm( "mp::activate_wet_item", wet_msg ) );
+        if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
             return true;
         }
     }
@@ -188,8 +187,9 @@ static bool client_activate_item_impl( const item_location &source, std::string 
     if( action == adjacent_tool_action::tree ) {
         const std::string warning = g->local_faction_action_warning( who );
         if( !warning.empty() ) {
-            if( !ccb::sim::prompts::confirm_actor_yn_or_decline(
-                    who, "mp_inventory_activity::activate_tree_warning", warning ) ) {
+            const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::confirm( "mp::activate_tree_warning", warning ) );
+            if( ans == nullptr || !ans->confirmed || ans->cancelled ) {
                 return true;
             }
             allow_theft = true;
