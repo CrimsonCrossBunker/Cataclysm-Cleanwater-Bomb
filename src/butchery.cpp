@@ -66,6 +66,7 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/items/inventory_transaction.h"
 
 static const activity_id ACT_BLEED( "ACT_BLEED" );
 static const activity_id ACT_BUTCHER( "ACT_BUTCHER" );
@@ -408,6 +409,48 @@ bool start_owned_butchery( Character &who, const std::vector<butchery_selection>
     return true;
 }
 
+static bool check_butchery_empathy_and_morale(
+    Character &you, const mtype &corpse, const butcher_type action,
+    const std::optional<bool> &allow_desecration )
+{
+    if( action == butcher_type::DISSECT ) {
+        if( you.has_proficiency( proficiency_prof_dissect_humans ) ) {
+            if( character_has_butchery_empathy( you, corpse.id ) ) {
+                you.add_msg_if_player( m_good, SNIPPET.random_from_category(
+                                           "msg_human_dissection_with_prof" ).value_or( translation() ).translated() );
+            }
+            return true;
+        }
+        if( !check_anger_empathetic_npcs_with_cannibalism( you, corpse.id, allow_desecration ) ) {
+            you.add_msg_if_player( m_good, _( "It needs a coffin, not a knife." ) );
+            return false;
+        }
+        if( character_has_butchery_empathy( you, corpse.id ) ) {
+            you.add_msg_if_player( m_good, SNIPPET.random_from_category(
+                                       "msg_human_dissection_no_prof" ).value_or( translation() ).translated() );
+            const int penalty = you.has_flag( json_flag_INSENSITIVITY ) ? -20 : -40;
+            you.add_morale( morale_butcher, penalty, 0, 1_days, 2_hours );
+        }
+        return true;
+    }
+    if( action == butcher_type::DISMEMBER ) {
+        return true;
+    }
+    if( !check_anger_empathetic_npcs_with_cannibalism( you, corpse.id, allow_desecration ) ) {
+        you.add_msg_if_player( m_good, you.has_proficiency( proficiency_prof_dissect_humans )
+                               ? _( "You were trained for autopsies, not butchery." )
+                               : _( "It needs a coffin, not a knife." ) );
+        return false;
+    }
+    if( character_has_butchery_empathy( you, corpse.id ) ) {
+        you.add_msg_if_player( m_good, SNIPPET.random_from_category(
+                                   "msg_human_butchery" ).value_or( translation() ).translated() );
+        const int penalty = you.has_flag( json_flag_INSENSITIVITY ) ? -25 : -50;
+        you.add_morale( morale_butcher, penalty, 0, 2_days, 3_hours );
+    }
+    return true;
+}
+
 bool set_up_butchery( Character &you, const butchery_data &bd )
 {
     const int factor = you.max_quality( bd.b_type == butcher_type::DISSECT ? qual_CUT_FINE :
@@ -449,13 +492,10 @@ bool set_up_butchery( Character &you, const butchery_data &bd )
         }
     }
 
-    // Requirements for the various types
     const requirement_id butchery_requirement = bd.req;
-
     if( !butchery_requirement->can_make_with_inventory(
             &you, you.crafting_inventory( you.pos_bub(), pickup_range ), is_crafting_component ) ) {
         std::string popup_output = _( "You can't butcher this; you are missing some tools.\n" );
-
         for( const std::string &str : butchery_requirement->get_folded_components_list(
                  &you, 45, c_light_gray, you.crafting_inventory( you.pos_bub(), pickup_range ),
                  is_crafting_component ) ) {
@@ -465,7 +505,6 @@ bool set_up_butchery( Character &you, const butchery_data &bd )
                  &you, 45, c_light_gray, you.crafting_inventory( you.pos_bub(), pickup_range ) ) ) {
             popup_output += str + '\n';
         }
-
         if( you.capabilities().requires_prompts ) {
             ccb::sim::prompts::notify_crafting_popup( "butchery::missing_tools", popup_output );
         } else {
@@ -480,25 +519,21 @@ bool set_up_butchery( Character &you, const butchery_data &bd )
         you.add_msg_if_player( m_info, _( "This corpse has already been bled." ) );
         return false;
     }
-
     if( action == butcher_type::DISSECT && ( corpse_item.has_flag( flag_QUARTERED ) ||
             corpse_item.has_flag( flag_FIELD_DRESS_FAILED ) ) ) {
         you.add_msg_if_player( m_info,
                                _( "It would be futile to dissect this badly damaged corpse." ) );
         return false;
     }
-
     if( action == butcher_type::FIELD_DRESS && ( corpse_item.has_flag( flag_FIELD_DRESS ) ||
             corpse_item.has_flag( flag_FIELD_DRESS_FAILED ) ) ) {
         you.add_msg_if_player( m_info, _( "This corpse is already field dressed." ) );
         return false;
     }
-
     if( action == butcher_type::SKIN && corpse_item.has_flag( flag_SKINNED ) ) {
         you.add_msg_if_player( m_info, _( "This corpse is already skinned." ) );
         return false;
     }
-
     if( action == butcher_type::QUARTER ) {
         if( corpse.size == creature_size::tiny ) {
             you.add_msg_if_player( m_bad, _( "This corpse is too small to quarter without damaging." ),
@@ -518,58 +553,7 @@ bool set_up_butchery( Character &you, const butchery_data &bd )
         }
     }
 
-    // Dissections are slightly less angering than other butcher types
-    if( action == butcher_type::DISSECT ) {
-        if( you.has_proficiency( proficiency_prof_dissect_humans ) ) {
-            if( character_has_butchery_empathy( you, corpse.id ) ) {
-                // this is a dissection, and we are trained for dissection, so no morale penalty, anger, and lighter flavor text.
-                you.add_msg_if_player( m_good, SNIPPET.random_from_category(
-                                           "msg_human_dissection_with_prof" ).value_or( translation() ).translated() );
-            }
-        } else {
-            if( check_anger_empathetic_npcs_with_cannibalism( you, corpse.id, bd.allow_desecration ) ) {
-                if( character_has_butchery_empathy( you, corpse.id ) ) {
-                    // give us a message indicating we are dissecting without the stomach for it, but not actually butchering. lower morale penalty.
-                    you.add_msg_if_player( m_good, SNIPPET.random_from_category(
-                                               "msg_human_dissection_no_prof" ).value_or( translation() ).translated() );
-                    if( you.has_flag( json_flag_INSENSITIVITY ) ) {
-                        you.add_morale( morale_butcher, -20, 0, 1_days, 2_hours );
-                    } else {
-                        you.add_morale( morale_butcher, -40, 0, 1_days, 2_hours );
-                    }
-                }
-            } else {
-                // standard refusal to butcher
-                you.add_msg_if_player( m_good, _( "It needs a coffin, not a knife." ) );
-                return false;
-            }
-        }
-    } else if( action != butcher_type::DISMEMBER ) {
-        if( check_anger_empathetic_npcs_with_cannibalism( you, corpse.id, bd.allow_desecration ) ) {
-            if( character_has_butchery_empathy( you, corpse.id ) ) {
-                // give the player a random message showing their disgust and cause morale penalty.
-                you.add_msg_if_player( m_good, SNIPPET.random_from_category(
-                                           "msg_human_butchery" ).value_or( translation() ).translated() );
-                if( you.has_flag( json_flag_INSENSITIVITY ) ) {
-                    you.add_morale( morale_butcher, -25, 0, 2_days, 3_hours );
-                } else {
-                    you.add_morale( morale_butcher, -50, 0, 2_days, 3_hours );
-                }
-            }
-        } else {
-            if( you.has_proficiency( proficiency_prof_dissect_humans ) ) {
-                // player has the dissect_humans prof, so they're familiar with dissection. reference this in their refusal to butcher
-                you.add_msg_if_player( m_good, _( "You were trained for autopsies, not butchery." ) );
-                return false;
-            } else {
-                // player doesn't have dissect_humans, so just give a regular refusal to mess with the corpse
-                you.add_msg_if_player( m_good, _( "It needs a coffin, not a knife." ) );
-                return false;
-            }
-        }
-    }
-
-    return true;
+    return check_butchery_empathy_and_morale( you, corpse, action, bd.allow_desecration );
 }
 
 int butcher_time_to_cut( Character &you, const item &corpse_item, const butcher_type action )
@@ -815,6 +799,258 @@ static std::vector<item> create_charge_items( const itype *drop, int count,
     return objs;
 }
 
+static bool apply_harvest_entry_action_modifiers(
+    const butcher_type action, const item &corpse_item, const mtype &mt,
+    const harvest_entry &entry, int &roll )
+{
+    if( action == butcher_type::QUICK ) {
+        if( entry.type == harvest_drop_flesh ) {
+            roll /= 4;
+        } else if( entry.type == harvest_drop_bone ) { // NOLINT(bugprone-branch-clone)
+            roll /= 2;
+        } else if( mt.size >= creature_size::medium && entry.type == harvest_drop_skin ) {
+            roll /= 2;
+        } else if( entry.type == harvest_drop_offal ) {
+            roll /= 5;
+        } else {
+            return false;
+        }
+    }
+    if( action == butcher_type::DISMEMBER ) {
+        roll = 0;
+    }
+    if( action == butcher_type::FIELD_DRESS ) {
+        if( entry.type == harvest_drop_bone ) {
+            roll = rng( 0, roll / 2 );
+        }
+        if( entry.type == harvest_drop_flesh || entry.type == harvest_drop_skin ) {
+            return false;
+        }
+    }
+    if( action == butcher_type::BLEED && entry.type != harvest_drop_blood ) {
+        return false;
+    }
+    if( action == butcher_type::SKIN ) {
+        if( entry.type != harvest_drop_skin ) {
+            return false;
+        }
+        if( corpse_item.has_flag( flag_FIELD_DRESS_FAILED ) ) {
+            roll = rng( 0, roll );
+        }
+    }
+    if( ( action == butcher_type::FULL || action == butcher_type::QUICK ) &&
+        corpse_item.has_flag( flag_FIELD_DRESS ) ) {
+        if( entry.type == harvest_drop_offal ) {
+            return false;
+        }
+        if( entry.type == harvest_drop_bone ) {
+            roll = ( roll / 2 ) + rng( roll / 2, roll );
+        }
+    }
+    if( ( action == butcher_type::FULL || action == butcher_type::QUICK ) &&
+        corpse_item.has_flag( flag_FIELD_DRESS_FAILED ) ) {
+        if( entry.type == harvest_drop_offal ) {
+            return false;
+        }
+        if( entry.type == harvest_drop_bone ) {
+            roll = ( roll / 2 ) + rng( roll / 2, roll );
+        }
+        if( entry.type == harvest_drop_flesh || entry.type == harvest_drop_skin ) {
+            roll = rng( 0, roll );
+        }
+    }
+    if( corpse_item.has_flag( flag_QUARTERED ) ) {
+        roll /= 4;
+    }
+    return true;
+}
+
+static void emit_harvest_drop_products(
+    const butcher_type action, const item &corpse_item, const mtype &mt,
+    const harvest_entry &entry, const itype *drop, int roll,
+    const tripoint_bub_ms &corpse_loc, Character &you,
+    std::vector<butchery_product> &products )
+{
+    const translation msg = action == butcher_type::FIELD_DRESS ?
+                            entry.type->field_dress_msg( roll > 0 ) :
+                            action == butcher_type::QUICK || action == butcher_type::FULL ||
+                            action == butcher_type::DISMEMBER ? entry.type->butcher_msg( roll > 0 ) : translation();
+    if( !msg.empty() ) {
+        you.add_msg_if_player( m_bad, msg.translated() );
+    }
+    if( roll <= 0 ) {
+        you.add_msg_if_player( m_bad, _( "You fail to harvest: %s" ), drop->nname( 1 ) );
+        return;
+    }
+    if( drop->phase == phase_id::LIQUID ) {
+        item obj( drop, calendar::turn, roll );
+        if( ccb::domains::items::has_temperature( obj ) ) {
+            ccb::domains::items::set_item_temperature( obj, corpse_item.temperature );
+            if( ccb::domains::items::goes_bad( obj ) ) {
+                ccb::domains::items::set_rot( obj, ccb::domains::items::get_rot( corpse_item ) );
+            }
+        }
+        for( const flag_id &flg : entry.flags ) {
+            obj.set_flag( flg );
+        }
+        for( const fault_id &flt : entry.faults ) {
+            ccb::domains::items::remove_fault( obj, flt );
+        }
+        if( action != butcher_type::BLEED ) {
+            if( !corpse_item.has_flag( flag_BLED ) ) {
+                products.push_back( { std::move( obj ), corpse_loc } );
+            }
+        } else {
+            products.push_back( { std::move( obj ), corpse_loc, true } );
+        }
+    } else if( drop->count_by_charges() ) {
+        std::vector<item> objs = create_charge_items( drop, roll, entry, &corpse_item, you );
+        for( item &obj : objs ) {
+            products.push_back( { obj, corpse_loc } );
+        }
+    } else {
+        item obj( drop, calendar::turn );
+        ccb::domains::items::set_mtype( obj, &mt );
+        if( ccb::domains::items::has_temperature( obj ) ) {
+            ccb::domains::items::set_item_temperature( obj, corpse_item.temperature );
+            if( ccb::domains::items::goes_bad( obj ) ) {
+                ccb::domains::items::set_rot( obj, ccb::domains::items::get_rot( corpse_item ) );
+            }
+        }
+        for( const flag_id &flg : entry.flags ) {
+            obj.set_flag( flg );
+        }
+        for( const fault_id &flt : entry.faults ) {
+            ccb::domains::items::remove_fault( obj, flt );
+        }
+        if( !you.mind().backlog.empty() && you.mind().backlog.front().id() == ACT_MULTIPLE_BUTCHER ) {
+            activity_helpers::mark_activity_item( obj, you );
+        }
+        for( int i = 0; i != roll; ++i ) {
+            products.push_back( { obj, corpse_loc } );
+        }
+    }
+    if( drop->phase != phase_id::LIQUID || action == butcher_type::BLEED ) {
+        you.add_msg_if_player( m_good, _( "You harvest: %s" ), drop->nname( roll ) );
+    }
+}
+
+static bool train_butchery_proficiencies(
+    const butcher_type action, const mtype &mt, const int practice, const int tool_quality,
+    const time_duration &moves_total, Character &you, const std::function<bool()> &continuing )
+{
+    if( action == butcher_type::DISSECT ) {
+        you.practice( skill_firstaid, std::max( 0, practice ), mt.size + std::min( tool_quality, 3 ) + 2 );
+        if( !continuing() ) {
+            return false;
+        }
+        mt.families.practice_dissect( you );
+        if( !continuing() ) {
+            return false;
+        }
+        if( is_human_autopsy_corpse( mt ) ) {
+            if( you.has_proficiency( proficiency_prof_physiology ) ) {
+                const time_duration dur = mt.in_species( species_ZOMBIE ) ? moves_total * 0.15 : moves_total;
+                you.practice_proficiency( proficiency_prof_dissect_humans, dur );
+            } else {
+                you.practice_proficiency( proficiency_prof_physiology, moves_total * 0.15 );
+            }
+            if( !continuing() ) {
+                return false;
+            }
+        }
+    } else {
+        you.practice( skill_survival, std::max( 0, practice ), std::max( mt.size - creature_size::medium,
+                0 ) + 4 );
+        if( !continuing() ) {
+            return false;
+        }
+    }
+
+    const bool has_meat_or_offal = mt.harvest->has_entry_type( harvest_drop_flesh ) ||
+                                   mt.harvest->has_entry_type( harvest_drop_offal );
+    const bool has_skin = mt.harvest->has_entry_type( harvest_drop_skin );
+    struct prof_step {
+        butcher_type type;
+        bool condition;
+        const proficiency_id *basic;
+        const proficiency_id *adv;
+        double weight;
+    };
+    const std::array<prof_step, 6> steps = {{
+        { butcher_type::FULL, has_meat_or_offal, &proficiency_prof_butchering_basic, &proficiency_prof_butchering_adv, 0.4 },
+        { butcher_type::FULL, has_skin, &proficiency_prof_skinning_basic, &proficiency_prof_skinning_adv, 0.4 },
+        { butcher_type::QUICK, has_meat_or_offal, &proficiency_prof_butchering_basic, &proficiency_prof_butchering_adv, 0.7 },
+        { butcher_type::QUICK, has_skin, &proficiency_prof_skinning_basic, &proficiency_prof_skinning_adv, 0.15 },
+        { butcher_type::FIELD_DRESS, has_meat_or_offal, &proficiency_prof_butchering_basic, &proficiency_prof_butchering_adv, 1.0 },
+        { butcher_type::SKIN, has_skin, &proficiency_prof_skinning_basic, &proficiency_prof_skinning_adv, 1.0 }
+    }};
+    for( const prof_step &s : steps ) {
+        if( action == s.type && s.condition ) {
+            const proficiency_id &target_prof = you.has_proficiency( *s.basic ) ? *s.adv : *s.basic;
+            you.practice_proficiency( target_prof, s.weight == 1.0 ? moves_total : moves_total * s.weight );
+            if( !continuing() ) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+static void collect_butchery_leftovers(
+    const butcher_type action, const item &corpse_item, const mtype &mt,
+    const int monster_weight, int monster_weight_remaining,
+    const tripoint_bub_ms &corpse_loc, Character &you,
+    std::vector<butchery_product> &products )
+{
+    monster_weight_remaining -= monster_weight / 5;
+    if( monster_weight_remaining <= 0 || action == butcher_type::BLEED ) {
+        return;
+    }
+    monster_weight_remaining = ccb::sim::items::apply_butchery_unusable_deduction(
+                                   monster_weight_remaining, monster_weight,
+                                   action == butcher_type::FIELD_DRESS, action == butcher_type::SKIN,
+                                   corpse_item.has_flag( flag_FIELD_DRESS ) ||
+                                   corpse_item.has_flag( flag_FIELD_DRESS_FAILED ),
+                                   corpse_item.has_flag( flag_QUARTERED ),
+                                   corpse_item.has_flag( flag_SKINNED ) );
+    const itype_id &leftover_id = mt.harvest->leftovers;
+    const int item_charges = monster_weight_remaining / to_gram( item::find_type( leftover_id )->weight );
+    if( item_charges <= 0 ) {
+        return;
+    }
+    item ruined_parts( leftover_id, calendar::turn );
+    ccb::domains::items::set_mtype( ruined_parts, &mt );
+    ccb::domains::items::set_item_temperature( ruined_parts, corpse_item.temperature );
+    ccb::domains::items::set_rot( ruined_parts, ccb::domains::items::get_rot( corpse_item ) );
+    if( !you.mind().backlog.empty() && you.mind().backlog.front().id() == ACT_MULTIPLE_BUTCHER ) {
+        activity_helpers::mark_activity_item( ruined_parts, you );
+    }
+    for( int i = 0; i < item_charges; ++i ) {
+        products.push_back( { ruined_parts, corpse_loc } );
+    }
+}
+
+static void collect_butchery_hidden_items(
+    const butcher_type action, item &corpse_item, const int tool_quality,
+    Character &you, std::vector<butchery_product> &products )
+{
+    if( action == butcher_type::FIELD_DRESS || action == butcher_type::SKIN ||
+        action == butcher_type::BLEED || action == butcher_type::DISMEMBER ) {
+        return;
+    }
+    for( item *content : corpse_item.all_items_top( pocket_type::CONTAINER ) ) {
+        if( ( roll_butchery_dissect( round( ccb::domains::character::get_average_skill_level( you, skill_survival ) ),
+                                     you.get_dex(), tool_quality ) + 10 ) * 5 > rng( 0, 100 ) ) {
+            you.add_msg_if_player( m_good, _( "You discover a %1$s in the %2$s!" ), content->tname(),
+                                   ccb::domains::items::get_mtype( corpse_item )->nname() );
+            products.push_back( { *content, you.pos_bub() } );
+        } else if( ccb::domains::items::is_bionic( *content ) ) {
+            products.push_back( { item( itype_burnt_out_bionic, calendar::turn ), you.pos_bub() } );
+        }
+    }
+}
+
 static std::optional<bool> collect_butchery_products( const butchery_data &bt, Character &you,
         std::vector<butchery_product> &products )
 {
@@ -830,15 +1066,12 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
     const butcher_type action = bt.b_type;
     item corpse_item = *bt.corpse.get_item();
     const mtype &mt = *ccb::domains::items::get_mtype( corpse_item );
-    const time_duration moves_total = bt.time_to_butcher;
-
     const int tool_quality = you.max_quality( action == butcher_type::DISSECT ? qual_CUT_FINE :
         qual_BUTCHER, pickup_range );
 
-    //all BUTCHERY types - FATAL FAILURE
     if( action != butcher_type::DISSECT &&
-        roll_butchery_dissect( round( ccb::domains::character::get_average_skill_level( you,  skill_survival ) ), you.get_dex(),
-                               tool_quality ) <= ( -15 ) && one_in( 2 ) ) {
+        roll_butchery_dissect( round( ccb::domains::character::get_average_skill_level( you, skill_survival ) ),
+                               you.get_dex(), tool_quality ) <= ( -15 ) && one_in( 2 ) ) {
         return false;
     }
 
@@ -858,30 +1091,29 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
     if( corpse_item.has_flag( flag_SKINNED ) ) {
         monster_weight = std::round( 0.85 * monster_weight );
     }
-    const int entry_count = ( action == butcher_type::DISSECT &&
-                              !mt.dissect.is_empty() ) ? mt.dissect->entries().size() : mt.harvest->entries().size();
-    int monster_weight_remaining = monster_weight;
-    int practice = 0;
-
     if( mt.harvest.is_null() ) {
         debugmsg( "ERROR: %s has no harvest entry.", mt.id.c_str() );
         return false;
     }
 
-    if( action == butcher_type::DISSECT )    {
+    const int entry_count = ( action == butcher_type::DISSECT &&
+                              !mt.dissect.is_empty() ) ? mt.dissect->entries().size() : mt.harvest->entries().size();
+    int monster_weight_remaining = monster_weight;
+    int practice = 0;
+
+    if( action == butcher_type::DISSECT ) {
         int dissectable_practice = 0;
         int dissectable_num = 0;
-        for( item *item : corpse_item.all_items_top( pocket_type::CORPSE ) ) {
+        for( item *it : corpse_item.all_items_top( pocket_type::CORPSE ) ) {
             dissectable_num++;
             const int skill_level = butchery_dissect_skill_level( you, tool_quality,
-                item->runtime_state().dropped_from_id() );
+                                    it->runtime_state().dropped_from_id() );
             const int butchery = roll_butchery_dissect( skill_level, you.get_dex(), tool_quality );
             dissectable_practice += ( 4 + butchery );
-            int roll = butchery - corpse_item.damage_level();
-            roll = roll < 0 ? 0 : roll;
+            const int roll = std::max( 0, butchery - corpse_item.damage_level() );
             add_msg_debug( debugmode::DF_ACT_BUTCHER, "Roll penalty for corpse damage = %s",
                            0 - corpse_item.damage_level() );
-            butcher_dissect_item( *item, you.pos_bub(), calendar::turn, roll, products );
+            butcher_dissect_item( *it, you.pos_bub(), calendar::turn, roll, products );
         }
         if( dissectable_num > 0 ) {
             practice += dissectable_practice / dissectable_num;
@@ -889,6 +1121,9 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
     }
 
     const tripoint_bub_ms corpse_loc = bt.corpse.pos_bub( here );
+    const double butch_basic = you.get_proficiency_practice( proficiency_prof_butchering_basic );
+    const double skin_basic = you.get_proficiency_practice( proficiency_prof_skinning_basic );
+    const double skin_adv = you.get_proficiency_practice( proficiency_prof_skinning_adv );
 
     for( const harvest_entry &entry : ( action == butcher_type::DISSECT &&
                                         !mt.dissect.is_empty() ) ? *mt.dissect : *mt.harvest ) {
@@ -899,584 +1134,101 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
         const float max_num = entry.base_num.second + butchery * entry.scale_num.second;
 
         int roll = 0;
-        // mass_ratio will override the use of base_num, scale_num, and max
         if( entry.mass_ratio != 0.00f ) {
             roll = static_cast<int>( std::round( entry.mass_ratio * monster_weight ) );
             roll = corpse_damage_effect( roll, entry.type, corpse_item.damage_level() );
         } else {
             roll = std::min<int>( entry.max, std::round( rng_float( min_num, max_num ) ) );
-            // will not give less than min_num defined in the JSON
             roll = std::max<int>( corpse_damage_effect( roll, entry.type, corpse_item.damage_level() ),
                                   entry.base_num.first );
         }
-
-        itype_id drop_id = itype_id::NULL_ID();
-        const itype *drop = nullptr;
-        if( entry.type->is_itype() ) {
-            drop_id = itype_id( entry.drop );
-            drop = item::find_type( drop_id );
-        }
-
-        // Check if monster was gibbed, and handle accordingly
+        const itype *drop = entry.type->is_itype() ? item::find_type( itype_id( entry.drop ) ) : nullptr;
         if( corpse_item.has_flag( flag_GIBBED ) && ( entry.type == harvest_drop_flesh ||
                 entry.type == harvest_drop_bone ) ) {
             roll /= 2;
         }
-
         if( ( corpse_item.has_flag( flag_SKINNED ) || corpse_item.has_flag( flag_QUARTERED ) ) &&
             entry.type == harvest_drop_skin ) {
             continue;
         }
-
-        const double butch_basic = you.get_proficiency_practice( proficiency_prof_butchering_basic );
-        const double skin_basic = you.get_proficiency_practice( proficiency_prof_skinning_basic );
-        const double skin_adv = you.get_proficiency_practice( proficiency_prof_skinning_adv );
-        const double penalty_small = 0.15;
-        const double penalty_big = 2;
-
         if( entry.type == harvest_drop_flesh || entry.type == harvest_drop_offal ) {
-            roll /= 1 + ( penalty_small * ( 1 - butch_basic ) );
+            roll /= 1 + ( 0.15 * ( 1 - butch_basic ) );
         }
-
         if( entry.type == harvest_drop_skin ) {
-            roll /= 1 + ( penalty_big * ( 1 - skin_basic ) );
-            roll /= 1 + ( penalty_small * ( 1 - skin_adv ) );
+            roll /= 1 + ( 2 * ( 1 - skin_basic ) );
+            roll /= 1 + ( 0.15 * ( 1 - skin_adv ) );
         }
-
-        // QUICK BUTCHERY
-        if( action == butcher_type::QUICK ) {
-            if( entry.type == harvest_drop_flesh ) {
-                roll /= 4;
-            } else if( entry.type == harvest_drop_bone ) { // NOLINT(bugprone-branch-clone)
-                roll /= 2;
-            } else if( mt.size >= creature_size::medium &&
-                       entry.type == harvest_drop_skin ) {
-                roll /= 2;
-            } else if( entry.type == harvest_drop_offal ) {
-                roll /= 5;
-            } else {
-                continue;
-            }
+        if( !apply_harvest_entry_action_modifiers( action, corpse_item, mt, entry, roll ) ) {
+            continue;
         }
-        // RIP AND TEAR
-        if( action == butcher_type::DISMEMBER ) {
-            roll = 0;
-        }
-        // field dressing ignores skin, flesh, and blood
-        if( action == butcher_type::FIELD_DRESS ) {
-            if( entry.type == harvest_drop_bone ) {
-                roll = rng( 0, roll / 2 );
-            }
-            if( entry.type == harvest_drop_flesh ) {
-                continue;
-            }
-            if( entry.type == harvest_drop_skin ) {
-                continue;
-            }
-        }
-
-        // you only get the blood from bleeding
-        if( action == butcher_type::BLEED ) {
-            if( entry.type != harvest_drop_blood ) {
-                continue;
-            }
-        }
-
-        // you only get the skin from skinning
-        if( action == butcher_type::SKIN ) {
-            if( entry.type != harvest_drop_skin ) {
-                continue;
-            }
-            if( corpse_item.has_flag( flag_FIELD_DRESS_FAILED ) ) {
-                roll = rng( 0, roll );
-            }
-        }
-
-        // field dressing removed innards and bones from meatless limbs
-        if( ( action == butcher_type::FULL || action == butcher_type::QUICK ) &&
-            corpse_item.has_flag( flag_FIELD_DRESS ) ) {
-            if( entry.type == harvest_drop_offal ) {
-                continue;
-            }
-            if( entry.type == harvest_drop_bone ) {
-                roll = ( roll / 2 ) + rng( roll / 2, roll );
-            }
-        }
-        // unskillfull field dressing may damage the skin, meat, and other parts
-        if( ( action == butcher_type::FULL || action == butcher_type::QUICK ) &&
-            corpse_item.has_flag( flag_FIELD_DRESS_FAILED ) ) {
-            if( entry.type == harvest_drop_offal ) {
-                continue;
-            }
-            if( entry.type == harvest_drop_bone ) {
-                roll = ( roll / 2 ) + rng( roll / 2, roll );
-            }
-            if( entry.type == harvest_drop_flesh || entry.type == harvest_drop_skin ) {
-                roll = rng( 0, roll );
-            }
-        }
-        if( corpse_item.has_flag( flag_QUARTERED ) ) {
-            roll /= 4;
-        }
-
         if( drop != nullptr ) {
-            // divide total dropped weight by drop's weight to get amount
             if( entry.mass_ratio != 0.00f ) {
-                // apply skill before converting to items, but only if mass_ratio is defined
                 roll *= butchery_dissect_yield_mult( skill_level, you.get_dex(), tool_quality );
                 monster_weight_remaining -= roll;
-                // use milligrams to avoid truncation for sub-gram items
-                roll = std::ceil( static_cast<double>( roll ) * 1000.0 /
-                                  to_milligram( drop->weight ) );
+                roll = std::ceil( static_cast<double>( roll ) * 1000.0 / to_milligram( drop->weight ) );
             } else {
                 monster_weight_remaining -= roll * to_gram( drop->weight );
             }
-
-            const translation msg = action == butcher_type::FIELD_DRESS ?
-                                    entry.type->field_dress_msg( roll > 0 ) :
-                                    action == butcher_type::QUICK || action == butcher_type::FULL ||
-                                    action == butcher_type::DISMEMBER ? entry.type->butcher_msg( roll > 0 ) : translation();
-            if( !msg.empty() ) {
-                you.add_msg_if_player( m_bad, msg.translated() );
-            }
-
-            if( roll <= 0 ) {
-                you.add_msg_if_player( m_bad, _( "You fail to harvest: %s" ), drop->nname( 1 ) );
-                continue;
-            }
-            if( drop->phase == phase_id::LIQUID ) {
-                item obj( drop, calendar::turn, roll );
-                if( ccb::domains::items::has_temperature( obj ) ) {
-                    ccb::domains::items::set_item_temperature( obj,  corpse_item.temperature );
-                    if( ccb::domains::items::goes_bad( obj ) ) {
-                        ccb::domains::items::set_rot( obj,  ccb::domains::items::get_rot( corpse_item ) );
-                    }
-                }
-                for( const flag_id &flg : entry.flags ) {
-                    obj.set_flag( flg );
-                }
-                for( const fault_id &flt : entry.faults ) {
-                    ccb::domains::items::remove_fault( obj,  flt );
-                }
-
-                // If we're not bleeding the animal we don't care about the blood being wasted
-                if( action != butcher_type::BLEED ) {
-                    if( !corpse_item.has_flag( flag_BLED ) ) {
-                        products.push_back( { std::move( obj ), corpse_loc } );
-                    }
-                } else {
-                    products.push_back( { std::move( obj ), corpse_loc, true } );
-                }
-            } else if( drop->count_by_charges() ) {
-                std::vector<item> objs = create_charge_items( drop, roll, entry, &corpse_item, you );
-                for( item &obj : objs ) {
-                    products.push_back( { obj, corpse_loc } );
-                }
-            } else {
-                item obj( drop, calendar::turn );
-                ccb::domains::items::set_mtype( obj,  &mt );
-                if( ccb::domains::items::has_temperature( obj ) ) {
-                    ccb::domains::items::set_item_temperature( obj,  corpse_item.temperature );
-                    if( ccb::domains::items::goes_bad( obj ) ) {
-                        ccb::domains::items::set_rot( obj,  ccb::domains::items::get_rot( corpse_item ) );
-                    }
-                }
-                for( const flag_id &flg : entry.flags ) {
-                    obj.set_flag( flg );
-                }
-                for( const fault_id &flt : entry.faults ) {
-                    ccb::domains::items::remove_fault( obj,  flt );
-                }
-                if( !you.mind().backlog.empty() && you.mind().backlog.front().id() == ACT_MULTIPLE_BUTCHER ) {
-                    activity_helpers::mark_activity_item( obj, you );
-                }
-                for( int i = 0; i != roll; ++i ) {
-                    products.push_back( { obj, corpse_loc } );
-                }
-            }
-            if( drop->phase != phase_id::LIQUID || action == butcher_type::BLEED ) {
-                you.add_msg_if_player( m_good, _( "You harvest: %s" ), drop->nname( roll ) );
-            }
+            emit_harvest_drop_products( action, corpse_item, mt, entry, drop, roll, corpse_loc, you, products );
         }
         practice++;
     }
-    // 20% of the original corpse weight is not an item, but liquid gore
-    monster_weight_remaining -= monster_weight / 5;
-    // add the remaining unusable weight as rotting garbage
-    if( monster_weight_remaining > 0 && action != butcher_type::BLEED ) {
-        if( action == butcher_type::FIELD_DRESS ) {
-            // 25% of the corpse weight is what's removed during field dressing
-            monster_weight_remaining -= monster_weight * 3 / 4;
-        } else if( action == butcher_type::SKIN ) {
-            monster_weight_remaining -= monster_weight * 0.85;
-        } else {
-            // a carcass is 75% of the weight of the unmodified creature's weight
-            if( ( corpse_item.has_flag( flag_FIELD_DRESS ) ||
-                  corpse_item.has_flag( flag_FIELD_DRESS_FAILED ) ) &&
-                !corpse_item.has_flag( flag_QUARTERED ) ) {
-                monster_weight_remaining -= monster_weight / 4;
-            } else if( corpse_item.has_flag( flag_QUARTERED ) ) {
-                monster_weight_remaining -= ( monster_weight - ( monster_weight * 3 / 4 / 4 ) );
-            }
-            if( corpse_item.has_flag( flag_SKINNED ) ) {
-                monster_weight_remaining -= monster_weight * 0.15;
-            }
-        }
-        const itype_id &leftover_id = mt.harvest->leftovers;
-        const int item_charges = monster_weight_remaining / to_gram( item::find_type(
-                leftover_id )->weight );
-        if( item_charges > 0 ) {
-            item ruined_parts( leftover_id, calendar::turn );
-            ccb::domains::items::set_mtype( ruined_parts,  &mt );
-            ccb::domains::items::set_item_temperature( ruined_parts,  corpse_item.temperature );
-            ccb::domains::items::set_rot( ruined_parts,  ccb::domains::items::get_rot( corpse_item ) );
-            if( !you.mind().backlog.empty() && you.mind().backlog.front().id() == ACT_MULTIPLE_BUTCHER ) {
-                activity_helpers::mark_activity_item( ruined_parts, you );
-            }
-            for( int i = 0; i < item_charges; ++i ) {
-                products.push_back( { ruined_parts, corpse_loc } );
-            }
-        }
-    }
 
-    if( action == butcher_type::DISSECT ) {
-        you.practice( skill_firstaid, std::max( 0, practice ), mt.size + std::min( tool_quality, 3 ) + 2 );
-        if( !continuing() ) {
-            return std::nullopt;
-        }
-        mt.families.practice_dissect( you );
-        if( !continuing() ) {
-            return std::nullopt;
-        }
-        if( is_human_autopsy_corpse( mt ) ) {
-            // Dissecting a zombie used to trigger feelings of guilt, but that has since
-            // been removed. To prevent any unforeseen issues, 15% of the training—based
-            // on the fact that their physiological structure remains somewhat similar—
-            // has been retained for the time being.
-            if( you.has_proficiency( proficiency_prof_physiology ) ) {
-                if( mt.in_species( species_ZOMBIE ) ) {
-                    you.practice_proficiency( proficiency_prof_dissect_humans, moves_total * 0.15 );
-                    if( !continuing() ) {
-                        return std::nullopt;
-                    }
-                } else {
-                    you.practice_proficiency( proficiency_prof_dissect_humans, moves_total );
-                    if( !continuing() ) {
-                        return std::nullopt;
-                    }
-                }
-            } else {
-                you.practice_proficiency( proficiency_prof_physiology, moves_total * 0.15 );
-                if( !continuing() ) {
-                    return std::nullopt;
-                }
-            }
-        }
-    } else {
-        you.practice( skill_survival, std::max( 0, practice ), std::max( mt.size - creature_size::medium,
-                0 ) + 4 );
-        if( !continuing() ) {
-            return std::nullopt;
-        }
+    collect_butchery_leftovers( action, corpse_item, mt, monster_weight, monster_weight_remaining,
+                                corpse_loc, you, products );
+    if( !train_butchery_proficiencies( action, mt, practice, tool_quality, bt.time_to_butcher, you, continuing ) ) {
+        return std::nullopt;
     }
-
-    // handle our prof training
-    if( action == butcher_type::FULL && ( mt.harvest->has_entry_type( harvest_drop_flesh ) ||
-                                          mt.harvest->has_entry_type( harvest_drop_offal ) ) ) {
-        // 40% of butchering and gutting, 40% of skinning, 20% another activities
-        if( you.has_proficiency( proficiency_prof_butchering_basic ) ) {
-            you.practice_proficiency( proficiency_prof_butchering_adv, moves_total * 0.4 );
-            if( !continuing() ) {
-                return std::nullopt;
-            }
-        } else {
-            you.practice_proficiency( proficiency_prof_butchering_basic, moves_total * 0.4 );
-            if( !continuing() ) {
-                return std::nullopt;
-            }
-        }
-    }
-
-    if( action == butcher_type::FULL && mt.harvest->has_entry_type( harvest_drop_skin ) ) {
-        // 40% of butchering and gutting, 40% of skinning, 20% another activities
-        if( you.has_proficiency( proficiency_prof_skinning_basic ) ) {
-            you.practice_proficiency( proficiency_prof_skinning_adv, moves_total * 0.4 );
-            if( !continuing() ) {
-                return std::nullopt;
-            }
-        } else {
-            you.practice_proficiency( proficiency_prof_skinning_basic, moves_total * 0.4 );
-            if( !continuing() ) {
-                return std::nullopt;
-            }
-        }
-    }
-
-    if( action == butcher_type::QUICK && ( mt.harvest->has_entry_type( harvest_drop_flesh ) ||
-                                           mt.harvest->has_entry_type( harvest_drop_offal ) ) ) {
-        // 70% of butchery, 15% skinning, 15% another activities
-        if( you.has_proficiency( proficiency_prof_butchering_basic ) ) {
-            you.practice_proficiency( proficiency_prof_butchering_adv, moves_total * 0.7 );
-            if( !continuing() ) {
-                return std::nullopt;
-            }
-        } else {
-            you.practice_proficiency( proficiency_prof_butchering_basic, moves_total * 0.7 );
-            if( !continuing() ) {
-                return std::nullopt;
-            }
-        }
-    }
-
-    if( action == butcher_type::QUICK && mt.harvest->has_entry_type( harvest_drop_skin ) ) {
-        // 70% of butchery, 15% skinning, 15% another activities
-        if( you.has_proficiency( proficiency_prof_skinning_basic ) ) {
-            you.practice_proficiency( proficiency_prof_skinning_adv, moves_total * 0.15 );
-            if( !continuing() ) {
-                return std::nullopt;
-            }
-        } else {
-            you.practice_proficiency( proficiency_prof_skinning_basic, moves_total * 0.15 );
-            if( !continuing() ) {
-                return std::nullopt;
-            }
-        }
-    }
-
-    if( action == butcher_type::FIELD_DRESS && ( mt.harvest->has_entry_type( harvest_drop_flesh ) ||
-            mt.harvest->has_entry_type( harvest_drop_offal ) ) ) {
-        if( you.has_proficiency( proficiency_prof_butchering_basic ) ) {
-            you.practice_proficiency( proficiency_prof_butchering_adv, moves_total );
-            if( !continuing() ) {
-                return std::nullopt;
-            }
-        } else {
-            you.practice_proficiency( proficiency_prof_butchering_basic, moves_total );
-            if( !continuing() ) {
-                return std::nullopt;
-            }
-        }
-    }
-
-    if( action == butcher_type::SKIN && mt.harvest->has_entry_type( harvest_drop_skin ) ) {
-        // 70% of butchery, 15% skinning, 15% another activities
-        if( you.has_proficiency( proficiency_prof_skinning_basic ) ) {
-            you.practice_proficiency( proficiency_prof_skinning_adv, moves_total );
-            if( !continuing() ) {
-                return std::nullopt;
-            }
-        } else {
-            you.practice_proficiency( proficiency_prof_skinning_basic, moves_total );
-            if( !continuing() ) {
-                return std::nullopt;
-            }
-        }
-    }
-
-    // Training retains its native position before hidden-item discovery.
-    // Publication and destination callbacks happen after the complete result is known.
-    // reveal hidden items / hidden content
-    if( action != butcher_type::FIELD_DRESS && action != butcher_type::SKIN &&
-        action != butcher_type::BLEED && action != butcher_type:: DISMEMBER ) {
-        for( item *content : corpse_item.all_items_top( pocket_type::CONTAINER ) ) {
-            if( ( roll_butchery_dissect( round( ccb::domains::character::get_average_skill_level( you,  skill_survival ) ), you.get_dex(),
-                                         tool_quality ) + 10 ) * 5 > rng( 0, 100 ) ) {
-                //~ %1$s - item name, %2$s - monster name
-                you.add_msg_if_player( m_good, _( "You discover a %1$s in the %2$s!" ), content->tname(),
-                                       ccb::domains::items::get_mtype( corpse_item )->nname() );
-                products.push_back( { *content, you.pos_bub() } );
-            } else if( ccb::domains::items::is_bionic( *(content) ) ) {
-                products.push_back( { item( itype_burnt_out_bionic, calendar::turn ), you.pos_bub() } );
-            }
-        }
-    }
-
+    collect_butchery_hidden_items( action, corpse_item, tool_quality, you, products );
     you.invalidate_crafting_inventory();
     return true;
 }
 
-std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Character &you )
+static void finish_butchery_splatter_and_report(
+    map &here, Character &you, const mtype *corpse, const tripoint_bub_ms &corpse_pos,
+    const butcher_type action, const bool harvest_ok, const bool field_dress_success,
+    const std::function<bool()> &continuing )
 {
-    map &here = get_map();
-    const character_action_guard lifetime( you );
-    const auto context = here.get_context_reference();
-    const auto generation = you.mind().activity.identity_generation();
-    const auto origin = you.pos_abs();
-    item_location target = bd.corpse;
-    if( !lifetime || !accessible_butchery_corpse( you, target ) ||
-        !butcher_action_applicable( you, *target, bd.b_type ) ) {
-        return {};
-    }
-    const item original( *target );
-    // A corpse may contain items that intentionally never stack. Display
-    // stacking is not a state comparison for the source of a completed action.
-    const std::string original_state = serialize( *target );
-    const item_source source = capture_item_source( you, target );
-    const auto corpse_pos = target.pos_bub( here );
-    const butcher_type action = bd.b_type;
-    const mtype *corpse = ccb::domains::items::get_mtype( original );
-    const auto continuing = [&]() {
-        return lifetime && context && you.mind().activity.identity_generation() == generation &&
-               you.pos_abs() == origin;
-    };
-    std::vector<butchery_product> products;
-    std::optional<bool> result = true;
-    if( action == butcher_type::QUARTER ) {
-        item quarter( original );
-        quarter.set_flag( flag_QUARTERED );
-        quarter.set_flag( flag_SKINNED );
-        activity_helpers::clear_activity_item( quarter );
-        quarter.erase_var( butcher_progress_var( action ) );
-        quarter.erase_var( butcher_progress_time_var() );
-        for( int i = 0; i < 3; ++i ) {
-            products.push_back( { quarter, you.pos_bub() } );
-        }
-    } else {
-        result = collect_butchery_products( bd, you, products );
-    }
-    // Training/proficiency callbacks retain their native calculation order.
-    // If they interrupt preparation, the original corpse is still untouched.
-    if( !result || !continuing() || !target || resolve_item_source( you, here, source ) != target ||
-        serialize( *target ) != original_state ) {
-        return {};
-    }
-    bool field_dress_success = false;
-    if( *result && action == butcher_type::FIELD_DRESS ) {
-        field_dress_success = roll_butchery_dissect( round( ccb::domains::character::get_average_skill_level( you,  skill_survival ) ),
-            you.get_dex(), you.max_quality( qual_BUTCHER, pickup_range ) ) > 0;
-    }
-    target->erase_var( butcher_progress_var( action ) );
-    target->erase_var( butcher_progress_time_var() );
-    bool remove_corpse = !*result;
-    if( *result ) {
-        switch( action ) {
-            case butcher_type::QUARTER:
-                target->set_flag( flag_QUARTERED );
-                target->set_flag( flag_SKINNED );
-                break;
-            case butcher_type::FIELD_DRESS:
-                target->set_flag( field_dress_success ? flag_FIELD_DRESS : flag_FIELD_DRESS_FAILED );
-                break;
-            case butcher_type::SKIN:
-                target->set_flag( flag_SKINNED );
-                break;
-            case butcher_type::BLEED:
-                target->set_flag( flag_BLED );
-                break;
-            default:
-                remove_corpse = true;
-                break;
-        }
-    }
-    struct placed_product {
-        item_location location;
-        bool direct = false;
-    };
-    std::vector<item_location> claimed;
-    const character_id owner = you.getID();
-    const on_out_of_scope retire_claims( [&]() {
-        if( !lifetime ) {
-            for( item_location &location : claimed ) {
-                if( location && activity_helpers::activity_item_owned_by( *location, owner ) ) {
-                    activity_helpers::clear_activity_item( *location );
-                }
-            }
-        }
-    } );
-    std::vector<placed_product> placed;
-    std::vector<item_location> blood;
-    for( butchery_product &product : products ) {
-        item &value = ccb::domains::maps::add_item_unprocessed( here,  product.position, std::move( product.value ),
-            product.collect_liquid );
-        if( value.is_null() ) {
-            continue; // Native blacklist, unloaded tile or destructive terrain.
-        }
-        item_location location( map_cursor( product.position ), &value );
-        if( activity_helpers::activity_item_owned_by( *location, owner ) ) {
-            claimed.push_back( location );
-            you.inventory_state().may_activity_occupancy_after_end_items_loc.push_back( location );
-        }
-        if( product.collect_liquid ) {
-            blood.push_back( location );
-        } else {
-            placed.push_back( { location, product.direct_placement } );
-        }
-    }
-    if( remove_corpse ) {
-        target.remove_item();
-    }
-    if( !continuing() ) {
-        return blood;
-    }
-    // All results are now real items, and the source is consumed or marked.
-    // A drop callback may replace the activity; it cannot replay the harvest.
-    for( placed_product &product : placed ) {
-        if( !continuing() ) {
-            return blood;
-        }
-        item_location &location = product.location;
-        if( !location ) {
-            continue;
-        }
-        if( product.direct ) {
-            if( ccb::domains::items::has_temperature( *(location) ) && !location->is_corpse() ) {
-                ccb::domains::items::process( *(location),  here, nullptr, location.pos_bub( here ) );
-            }
-        } else {
-            item_location destination;
-            ccb::domains::maps::transfer_item_or_charges( here,  location.pos_bub( here ), location, item( *location ), you, 1, true,
-                                           &destination );
-            if( destination && activity_helpers::activity_item_owned_by( *destination, owner ) ) {
-                claimed.push_back( destination );
-                if( lifetime ) {
-                    you.inventory_state().may_activity_occupancy_after_end_items_loc.push_back( destination );
-                }
-            }
-        }
-        if( !continuing() ) {
-            return blood;
-        }
-        if( location && activity_helpers::activity_item_owned_by( *location, you ) ) {
-            you.inventory_state().may_activity_occupancy_after_end_items_loc.push_back( location );
-        }
-    }
     const field_type_id type_blood = corpse->bloodType();
     const field_type_id type_gib = corpse->gibType();
     if( action == butcher_type::DISMEMBER ) {
-        ccb::domains::maps::add_splatter( here,  type_gib, corpse_pos, rng( corpse->size + 2, ( corpse->size + 1 ) * 2 ) );
+        ccb::domains::maps::add_splatter( here, type_gib, corpse_pos,
+                                          rng( corpse->size + 2, ( corpse->size + 1 ) * 2 ) );
         if( !continuing() ) {
-            return blood;
+            return;
         }
     }
-    if( !*result || action == butcher_type::FIELD_DRESS ) {
-        ccb::domains::maps::add_splatter( here,  type_gib, corpse_pos, rng( corpse->size + 2, ( corpse->size + 1 ) * 2 ) );
+    if( !harvest_ok || action == butcher_type::FIELD_DRESS ) {
+        ccb::domains::maps::add_splatter( here, type_gib, corpse_pos,
+                                          rng( corpse->size + 2, ( corpse->size + 1 ) * 2 ) );
         if( !continuing() ) {
-            return blood;
+            return;
         }
-        ccb::domains::maps::add_splatter( here,  type_blood, corpse_pos, rng( corpse->size + 2, ( corpse->size + 1 ) * 2 ) );
+        ccb::domains::maps::add_splatter( here, type_blood, corpse_pos,
+                                          rng( corpse->size + 2, ( corpse->size + 1 ) * 2 ) );
         for( int i = 1; continuing() && i <= corpse->size; ++i ) {
-            ccb::domains::maps::add_splatter_trail( here,  type_gib, corpse_pos,
-                                     random_entry( here.points_in_radius( corpse_pos, corpse->size + 1 ) ) );
+            ccb::domains::maps::add_splatter_trail( here, type_gib, corpse_pos,
+                                                    random_entry( here.points_in_radius( corpse_pos, corpse->size + 1 ) ) );
             if( !continuing() ) {
-                return blood;
+                return;
             }
-            ccb::domains::maps::add_splatter_trail( here,  type_blood, corpse_pos,
-                                     random_entry( here.points_in_radius( corpse_pos, corpse->size + 1 ) ) );
+            ccb::domains::maps::add_splatter_trail( here, type_blood, corpse_pos,
+                                                    random_entry( here.points_in_radius( corpse_pos, corpse->size + 1 ) ) );
         }
     }
     if( !continuing() ) {
-        return blood;
+        return;
     }
-    if( !*result ) {
+    if( !harvest_ok ) {
         you.add_msg_if_player( m_warning, SNIPPET.random_from_category(
                                    "harvest_drop_default_dissect_failed" ).value_or( translation() ).translated() );
-        return blood;
+        return;
     }
     if( action == butcher_type::QUARTER ) {
         you.add_msg_if_player( m_good,
                                _( "You roughly slice the corpse of %s into four parts and set them aside." ),
                                corpse->nname() );
-        return blood;
+        return;
     }
     const char *message = action == butcher_type::QUICK ? "harvest_drop_default_quick_butcher" :
                           action == butcher_type::FULL ? "harvest_drop_default_full_butcher" :
@@ -1498,6 +1250,175 @@ std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Charact
         get_event_bus().send<event_type::character_butchered_corpse>( you.getID(),
                 corpse->id, "ACT_" + io::enum_to_string<butcher_type>( action ) );
     }
+}
+
+struct placed_butchery_product {
+    item_location location;
+    bool direct = false;
+};
+
+static bool transfer_placed_butchery_products(
+    map &here, Character &you, const character_action_guard &lifetime,
+    const character_id &owner, const std::function<bool()> &continuing,
+    std::vector<placed_butchery_product> &placed,
+    std::vector<item_location> &claimed )
+{
+    for( placed_butchery_product &product : placed ) {
+        if( !continuing() ) {
+            return false;
+        }
+        item_location &location = product.location;
+        if( !location ) {
+            continue;
+        }
+        if( product.direct ) {
+            if( ccb::domains::items::has_temperature( *location ) && !location->is_corpse() ) {
+                ccb::domains::items::process( *location, here, nullptr, location.pos_bub( here ) );
+            }
+        } else {
+            item_location destination;
+            ccb::domains::maps::transfer_item_or_charges(
+                here, location.pos_bub( here ), location, item( *location ), you, 1, true, &destination );
+            if( destination && activity_helpers::activity_item_owned_by( *destination, owner ) ) {
+                claimed.push_back( destination );
+                if( lifetime ) {
+                    you.inventory_state().may_activity_occupancy_after_end_items_loc.push_back( destination );
+                }
+            }
+        }
+        if( !continuing() ) {
+            return false;
+        }
+        if( location && activity_helpers::activity_item_owned_by( *location, you ) ) {
+            you.inventory_state().may_activity_occupancy_after_end_items_loc.push_back( location );
+        }
+    }
+    return true;
+}
+
+std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Character &you )
+{
+    map &here = get_map();
+    const character_action_guard lifetime( you );
+    const auto context = here.get_context_reference();
+    const auto generation = you.mind().activity.identity_generation();
+    const auto origin = you.pos_abs();
+    item_location target = bd.corpse;
+    if( !lifetime || !accessible_butchery_corpse( you, target ) ||
+        !butcher_action_applicable( you, *target, bd.b_type ) ) {
+        return {};
+    }
+    const item original( *target );
+    const std::string original_state = serialize( *target );
+    const item_source source = capture_item_source( you, target );
+    const auto corpse_pos = target.pos_bub( here );
+    const butcher_type action = bd.b_type;
+    const mtype *corpse = ccb::domains::items::get_mtype( original );
+    const auto continuing = [&]() {
+        return lifetime && context && you.mind().activity.identity_generation() == generation &&
+               you.pos_abs() == origin;
+    };
+
+    std::vector<butchery_product> products;
+    std::optional<bool> result = true;
+    bool field_dress_success = false;
+    std::vector<item_location> claimed;
+    const character_id owner = you.getID();
+    const on_out_of_scope retire_claims( [&]() {
+        if( !lifetime ) {
+            for( item_location &location : claimed ) {
+                if( location && activity_helpers::activity_item_owned_by( *location, owner ) ) {
+                    activity_helpers::clear_activity_item( *location );
+                }
+            }
+        }
+    } );
+    std::vector<placed_butchery_product> placed;
+    std::vector<item_location> blood;
+
+    ccb::sim::items::InventoryTransaction tx;
+    tx.add_reservation(
+    { "carcass_harvest", target->uid().get_value(), 1 },
+    [&]() {
+        if( action == butcher_type::QUARTER ) {
+            item quarter( original );
+            quarter.set_flag( flag_QUARTERED );
+            quarter.set_flag( flag_SKINNED );
+            activity_helpers::clear_activity_item( quarter );
+            quarter.erase_var( butcher_progress_var( action ) );
+            quarter.erase_var( butcher_progress_time_var() );
+            for( int i = 0; i < 3; ++i ) {
+                products.push_back( { quarter, you.pos_bub() } );
+            }
+        } else {
+            result = collect_butchery_products( bd, you, products );
+        }
+        return result && continuing() && target && resolve_item_source( you, here, source ) == target &&
+               serialize( *target ) == original_state;
+    },
+    nullptr );
+
+    tx.add_commit_step( "commit_carcass_and_products", [&]() {
+        if( *result && action == butcher_type::FIELD_DRESS ) {
+            field_dress_success = roll_butchery_dissect(
+                                      round( ccb::domains::character::get_average_skill_level( you, skill_survival ) ),
+                                      you.get_dex(), you.max_quality( qual_BUTCHER, pickup_range ) ) > 0;
+        }
+        target->erase_var( butcher_progress_var( action ) );
+        target->erase_var( butcher_progress_time_var() );
+        bool remove_corpse = !*result;
+        if( *result ) {
+            switch( action ) {
+                case butcher_type::QUARTER:
+                    target->set_flag( flag_QUARTERED );
+                    target->set_flag( flag_SKINNED );
+                    break;
+                case butcher_type::FIELD_DRESS:
+                    target->set_flag( field_dress_success ? flag_FIELD_DRESS : flag_FIELD_DRESS_FAILED );
+                    break;
+                case butcher_type::SKIN:
+                    target->set_flag( flag_SKINNED );
+                    break;
+                case butcher_type::BLEED:
+                    target->set_flag( flag_BLED );
+                    break;
+                default:
+                    remove_corpse = true;
+                    break;
+            }
+        }
+        for( butchery_product &product : products ) {
+            item &value = ccb::domains::maps::add_item_unprocessed(
+                              here, product.position, std::move( product.value ), product.collect_liquid );
+            if( value.is_null() ) {
+                continue;
+            }
+            item_location location( map_cursor( product.position ), &value );
+            if( activity_helpers::activity_item_owned_by( *location, owner ) ) {
+                claimed.push_back( location );
+                you.inventory_state().may_activity_occupancy_after_end_items_loc.push_back( location );
+            }
+            if( product.collect_liquid ) {
+                blood.push_back( location );
+            } else {
+                placed.push_back( { location, product.direct_placement } );
+            }
+        }
+        if( remove_corpse ) {
+            target.remove_item();
+        }
+        return true;
+    }, nullptr );
+
+    if( !tx.commit().ok ) {
+        return {};
+    }
+    if( !continuing() ||
+        !transfer_placed_butchery_products( here, you, lifetime, owner, continuing, placed, claimed ) ) {
+        return blood;
+    }
+    finish_butchery_splatter_and_report(
+        here, you, corpse, corpse_pos, action, *result, field_dress_success, continuing );
     return blood;
 }
 
@@ -1556,6 +1477,91 @@ bool butcher_action_applicable( Character &you, const item &corpse_item,
     return true;
 }
 
+struct butcher_menu_descriptor {
+    butcher_type type;
+    const char *id;
+    const char *title;
+    char hotkey;
+    const char *desc;
+    bool use_fine_tool;
+};
+
+static const std::array<butcher_menu_descriptor, 8> &butcher_menu_descriptors()
+{
+    static const std::array<butcher_menu_descriptor, 8> table = {{
+        {
+            butcher_type::QUICK, "quick", translate_marker( "Quick butchery" ), 'B',
+            translate_marker( "This technique is used when you are in a hurry, "
+                              "but still want to harvest something from the corpse. "
+                              " Yields are lower as you don't try to be precise, "
+                              "but it's useful if you don't want to set up a workshop.  "
+                              "Prevents zombies from raising." ),
+            false
+        },
+        {
+            butcher_type::FULL, "full", translate_marker( "Full butchery" ), 'b',
+            translate_marker( "This technique is used to properly butcher a corpse, "
+                              "and requires a rope & a tree or a butchering rack, "
+                              "a flat surface (for ex. a table, a leather tarp, etc.) "
+                              "and good tools.  Yields are plentiful and varied, "
+                              "but it is time consuming." ),
+            false
+        },
+        {
+            butcher_type::FIELD_DRESS, "field_dress", translate_marker( "Field dress corpse" ), 'f',
+            translate_marker( "Technique that involves removing internal organs and "
+                              "viscera to protect the corpse from rotting from inside.  "
+                              "Yields internal organs.  Carcass will be lighter and will "
+                              "stay fresh longer.  Can be combined with other methods for "
+                              "better effects." ),
+            false
+        },
+        {
+            butcher_type::SKIN, "skin", translate_marker( "Skin corpse" ), 's',
+            translate_marker( "Skinning a corpse is an involved and careful process that "
+                              "usually takes some time.  You need skill and an appropriately "
+                              "sharp and precise knife to do a good job.  Some corpses are "
+                              "too small to yield a full-sized hide and will instead produce "
+                              "scraps that can be used in other ways." ),
+            false
+        },
+        {
+            butcher_type::BLEED, "bleed", translate_marker( "Bleed corpse" ), 'e',
+            translate_marker( "Bleeding involves severing the carotid arteries and jugular "
+                              "veins, or the blood vessels from which they arise.  "
+                              "You need skill and an appropriately sharp and precise knife "
+                              "to do a good job." ),
+            false
+        },
+        {
+            butcher_type::QUARTER, "quarter", translate_marker( "Quarter corpse" ), 'q',
+            translate_marker( "By quartering a previously field dressed corpse you will "
+                              "acquire four parts with reduced weight and volume.  It "
+                              "may help in transporting large game.  This action destroys "
+                              "skin, hide, pelt, etc., so don't use it if you want to "
+                              "harvest them later." ),
+            false
+        },
+        {
+            butcher_type::DISMEMBER, "dismember", translate_marker( "Dismember corpse" ), 'm',
+            translate_marker( "If you're aiming to just destroy a body outright and don't "
+                              "care about harvesting it, dismembering it will hack it apart "
+                              "in a very short amount of time but yields little to no usable flesh." ),
+            false
+        },
+        {
+            butcher_type::DISSECT, "dissect", translate_marker( "Dissect corpse" ), 'd',
+            translate_marker( "By careful dissection of the corpse, you will examine it for "
+                              "possible bionic implants, or discrete organs and harvest them "
+                              "if possible.  Requires scalpel-grade cutting tools, ruins "
+                              "corpse, and consumes a lot of time.  Your medical knowledge "
+                              "is most useful here." ),
+            true
+        }
+    }};
+    return table;
+}
+
 // Butchery sub-menu and time calculation
 std::optional<butcher_type> butcher_submenu( const std::vector<map_stack::iterator> &corpses,
         int index )
@@ -1575,7 +1581,7 @@ std::optional<butcher_type> butcher_submenu( const std::vector<map_stack::iterat
             const map_stack::iterator &it = corpses[i];
             if( butcher_action_applicable( player_character, *it, bt ) ) {
                 ++eligible_counts[bt_i];
-                const mtype &corpse = *ccb::domains::items::get_mtype( *(it) );
+                const mtype &corpse = *ccb::domains::items::get_mtype( *it );
                 const float factor = corpse.harvest->get_butchery_requirements().get_fastest_requirements(
                                          &player_character, player_character.crafting_inventory(),
                                          corpse.size, bt ).first;
@@ -1585,7 +1591,7 @@ std::optional<butcher_type> butcher_submenu( const std::vector<map_stack::iterat
         }
         cut_times[bt_i] = time_duration::from_moves( time_to_cut );
     }
-    auto cut_time = [&]( butcher_type bt ) {
+    const auto cut_time = [&]( butcher_type bt ) {
         const int bt_i = static_cast<int>( bt );
         const std::string duration = to_string_clipped( cut_times[bt_i] );
         if( index != -1 ) {
@@ -1594,7 +1600,7 @@ std::optional<butcher_type> butcher_submenu( const std::vector<map_stack::iterat
         return string_format( n_gettext( "%d corpse, %s", "%d corpses, %s", eligible_counts[bt_i] ),
                               eligible_counts[bt_i], duration );
     };
-    auto progress_str = [&]( butcher_type bt ) {
+    const auto progress_str = [&]( butcher_type bt ) {
         std::string result;
         if( index != -1 ) {
             const double progress = butcher_get_progress( *corpses[index], bt );
@@ -1603,8 +1609,7 @@ std::optional<butcher_type> butcher_submenu( const std::vector<map_stack::iterat
             }
         } else {
             for( const map_stack::iterator &it : corpses ) {
-                const double progress = butcher_get_progress( *it, bt );
-                if( progress > 0 && butcher_action_applicable( player_character, *it, bt ) ) {
+                if( butcher_get_progress( *it, bt ) > 0 && butcher_action_applicable( player_character, *it, bt ) ) {
                     result = _( "partially complete" );
                 }
             }
@@ -1612,44 +1617,34 @@ std::optional<butcher_type> butcher_submenu( const std::vector<map_stack::iterat
         return result.empty() ? "" : ( " " + colorize( result, c_dark_gray ) );
     };
     const bool enough_light = player_character.fine_detail_vision_mod() <= 4;
-
     const int factor = player_character.max_quality( qual_BUTCHER, pickup_range );
     const std::string msgFactor = factor > INT_MIN
                                   ? string_format( _( "Your best tool has <color_cyan>%d butchering</color>." ), factor )
-                                  :  _( "You have no butchering tool." );
-
+                                  : _( "You have no butchering tool." );
     const int factorD = player_character.max_quality( qual_CUT_FINE, pickup_range );
     const std::string msgFactorD = factorD > INT_MIN
                                    ? string_format( _( "Your best tool has <color_cyan>%d fine cutting</color>." ), factorD )
-                                   :  _( "You have no fine cutting tool." );
+                                   : _( "You have no fine cutting tool." );
 
-    std::string dissect_wp_hint; // dissection weakpoint proficiencies training hint
-
+    std::string dissect_wp_hint;
     if( index != -1 ) {
-        const mtype *dead_mon = ccb::domains::items::get_mtype( *(corpses[index]) );
-        if( dead_mon ) {
-            if( !dead_mon->families.families.empty() ) {
-                dissect_wp_hint += std::string( "\n\n" ) + _( "Dissecting may yield knowledge of:" );
-                for( const weakpoint_family &wf : dead_mon->families.families ) {
-                    std::string prof_status;
-                    if( !player_character.has_prof_prereqs( wf.proficiency ) ) {
-                        prof_status += colorize( string_format( " (%s)", _( "missing proficiencies" ) ), c_red );
-                    } else if( player_character.has_proficiency( wf.proficiency ) ) {
-                        prof_status += colorize( string_format( " (%s)", _( "already known" ) ), c_dark_gray );
-                    }
-                    dissect_wp_hint += string_format( "\n  %s%s", wf.proficiency->name(), prof_status );
+        if( const mtype *dead_mon = ccb::domains::items::get_mtype( *corpses[index] );
+            dead_mon && !dead_mon->families.families.empty() ) {
+            dissect_wp_hint += std::string( "\n\n" ) + _( "Dissecting may yield knowledge of:" );
+            for( const weakpoint_family &wf : dead_mon->families.families ) {
+                std::string prof_status;
+                if( !player_character.has_prof_prereqs( wf.proficiency ) ) {
+                    prof_status += colorize( string_format( " (%s)", _( "missing proficiencies" ) ), c_red );
+                } else if( player_character.has_proficiency( wf.proficiency ) ) {
+                    prof_status += colorize( string_format( " (%s)", _( "already known" ) ), c_dark_gray );
                 }
+                dissect_wp_hint += string_format( "\n  %s%s", wf.proficiency->name(), prof_status );
             }
         }
     }
 
-    auto is_enabled = [&]( butcher_type bt ) {
-        return eligible_counts[static_cast<int>( bt )] > 0 &&
-               ( bt == butcher_type::DISMEMBER || enough_light );
-    };
-
     const std::string cannot_see = colorize( _( "can't see!" ), c_red );
-    auto time_or_disabledreason = [&]( butcher_type bt ) {
+    const auto time_or_disabled = [&]( butcher_type bt ) {
         if( bt == butcher_type::DISMEMBER ) {
             return cut_time( bt );
         } else if( !enough_light ) {
@@ -1664,129 +1659,26 @@ std::optional<butcher_type> butcher_submenu( const std::vector<map_stack::iterat
     menu_cfg.desc_enabled = true;
     menu_cfg.title = _( "Choose type of butchery:" );
 
-    const std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts = {
-        {
-            static_cast<int>( butcher_type::QUICK ), "quick",
-            _( "Quick butchery" ) + progress_str( butcher_type::QUICK ),
-            is_enabled( butcher_type::QUICK ), 'B',
-            wrap60( string_format( "%s  %s",
-                                   _( "This technique is used when you are in a hurry, "
-                                      "but still want to harvest something from the corpse. "
-                                      " Yields are lower as you don't try to be precise, "
-                                      "but it's useful if you don't want to set up a workshop.  "
-                                      "Prevents zombies from raising." ),
-                                   msgFactor ) ),
-            time_or_disabledreason( butcher_type::QUICK )
-        },
-        {
-            static_cast<int>( butcher_type::FULL ), "full",
-            _( "Full butchery" ) + progress_str( butcher_type::FULL ),
-            is_enabled( butcher_type::FULL ), 'b',
-            wrap60( string_format( "%s  %s",
-                                   _( "This technique is used to properly butcher a corpse, "
-                                      "and requires a rope & a tree or a butchering rack, "
-                                      "a flat surface (for ex. a table, a leather tarp, etc.) "
-                                      "and good tools.  Yields are plentiful and varied, "
-                                      "but it is time consuming." ),
-                                   msgFactor ) ),
-            time_or_disabledreason( butcher_type::FULL )
-        },
-        {
-            static_cast<int>( butcher_type::FIELD_DRESS ), "field_dress",
-            _( "Field dress corpse" ) + progress_str( butcher_type::FIELD_DRESS ),
-            is_enabled( butcher_type::FIELD_DRESS ), 'f',
-            wrap60( string_format( "%s  %s",
-                                   _( "Technique that involves removing internal organs and "
-                                      "viscera to protect the corpse from rotting from inside.  "
-                                      "Yields internal organs.  Carcass will be lighter and will "
-                                      "stay fresh longer.  Can be combined with other methods for "
-                                      "better effects." ),
-                                   msgFactor ) ),
-            time_or_disabledreason( butcher_type::FIELD_DRESS )
-        },
-        {
-            static_cast<int>( butcher_type::SKIN ), "skin",
-            _( "Skin corpse" ) + progress_str( butcher_type::SKIN ),
-            is_enabled( butcher_type::SKIN ), 's',
-            wrap60( string_format( "%s  %s",
-                                   _( "Skinning a corpse is an involved and careful process that "
-                                      "usually takes some time.  You need skill and an appropriately "
-                                      "sharp and precise knife to do a good job.  Some corpses are "
-                                      "too small to yield a full-sized hide and will instead produce "
-                                      "scraps that can be used in other ways." ),
-                                   msgFactor ) ),
-            time_or_disabledreason( butcher_type::SKIN )
-        },
-        {
-            static_cast<int>( butcher_type::BLEED ), "bleed",
-            _( "Bleed corpse" ) + progress_str( butcher_type::BLEED ),
-            is_enabled( butcher_type::BLEED ), 'e',
-            wrap60( string_format( "%s  %s",
-                                   _( "Bleeding involves severing the carotid arteries and jugular "
-                                      "veins, or the blood vessels from which they arise.  "
-                                      "You need skill and an appropriately sharp and precise knife "
-                                      "to do a good job." ),
-                                   msgFactor ) ),
-            time_or_disabledreason( butcher_type::BLEED )
-        },
-        {
-            static_cast<int>( butcher_type::QUARTER ), "quarter",
-            _( "Quarter corpse" ) + progress_str( butcher_type::QUARTER ),
-            is_enabled( butcher_type::QUARTER ), 'q',
-            wrap60( string_format( "%s  %s",
-                                   _( "By quartering a previously field dressed corpse you will "
-                                      "acquire four parts with reduced weight and volume.  It "
-                                      "may help in transporting large game.  This action destroys "
-                                      "skin, hide, pelt, etc., so don't use it if you want to "
-                                      "harvest them later." ),
-                                   msgFactor ) ),
-            time_or_disabledreason( butcher_type::QUARTER )
-        },
-        {
-            static_cast<int>( butcher_type::DISMEMBER ), "dismember",
-            _( "Dismember corpse" ) + progress_str( butcher_type::DISMEMBER ),
-            is_enabled( butcher_type::DISMEMBER ), 'm',
-            wrap60( string_format( "%s  %s",
-                                   _( "If you're aiming to just destroy a body outright and don't "
-                                      "care about harvesting it, dismembering it will hack it apart "
-                                      "in a very short amount of time but yields little to no usable flesh." ),
-                                   msgFactor ) ),
-            time_or_disabledreason( butcher_type::DISMEMBER )
-        },
-        {
-            static_cast<int>( butcher_type::DISSECT ), "dissect",
-            _( "Dissect corpse" ) + progress_str( butcher_type::DISSECT ),
-            is_enabled( butcher_type::DISSECT ), 'd',
-            wrap60( string_format( "%s  %s%s",
-                                   _( "By careful dissection of the corpse, you will examine it for "
-                                      "possible bionic implants, or discrete organs and harvest them "
-                                      "if possible.  Requires scalpel-grade cutting tools, ruins "
-                                      "corpse, and consumes a lot of time.  Your medical knowledge "
-                                      "is most useful here." ),
-                                   msgFactorD, dissect_wp_hint ) ),
-            time_or_disabledreason( butcher_type::DISSECT )
-        },
-    };
+    std::vector<ccb::sim::prompts::PromptMenuOption> menu_opts;
+    menu_opts.reserve( butcher_menu_descriptors().size() );
+    for( const butcher_menu_descriptor &d : butcher_menu_descriptors() ) {
+        const bool enabled = eligible_counts[static_cast<int>( d.type )] > 0 &&
+                             ( d.type == butcher_type::DISMEMBER || enough_light );
+        const std::string desc_text = d.use_fine_tool
+                                      ? wrap60( string_format( "%s  %s%s", _( d.desc ), msgFactorD, dissect_wp_hint ) )
+                                      : wrap60( string_format( "%s  %s", _( d.desc ), msgFactor ) );
+        menu_opts.push_back( {
+            static_cast<int>( d.type ), d.id, _( d.title ) + progress_str( d.type ),
+            enabled, d.hotkey, desc_text, time_or_disabled( d.type )
+        } );
+    }
+
     const int smenu_ret = ccb::sim::prompts::choose_crafting_menu(
                               "butchery::choose_type", menu_cfg, menu_opts );
-    switch( smenu_ret ) {
-        case static_cast<int>( butcher_type::QUICK ):
-            return butcher_type::QUICK;
-        case static_cast<int>( butcher_type::FULL ):
-            return butcher_type::FULL;
-        case static_cast<int>( butcher_type::FIELD_DRESS ):
-            return butcher_type::FIELD_DRESS;
-        case static_cast<int>( butcher_type::SKIN ):
-            return butcher_type::SKIN;
-        case static_cast<int>( butcher_type::BLEED ) :
-            return butcher_type::BLEED;
-        case static_cast<int>( butcher_type::QUARTER ):
-            return butcher_type::QUARTER;
-        case static_cast<int>( butcher_type::DISMEMBER ):
-            return butcher_type::DISMEMBER;
-        case static_cast<int>( butcher_type::DISSECT ):
-            return butcher_type::DISSECT;
-        default:
-            return std::nullopt;
+    for( const butcher_menu_descriptor &d : butcher_menu_descriptors() ) {
+        if( smenu_ret == static_cast<int>( d.type ) ) {
+            return d.type;
+        }
     }
+    return std::nullopt;
 }

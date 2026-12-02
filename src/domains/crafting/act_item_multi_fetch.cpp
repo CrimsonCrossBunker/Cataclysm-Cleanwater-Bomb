@@ -94,73 +94,24 @@
 
 static const activity_id ACT_MULTIPLE_CONSTRUCTION( "ACT_MULTIPLE_CONSTRUCTION" );
 
-std::vector<std::tuple<tripoint_bub_ms, itype_id, int>>
-fetch_required_activity_actor::requirements_map( Character &you,
-        const int distance )
+namespace
 {
-    const auto query = query_for( you );
-    std::vector<std::tuple<tripoint_bub_ms, itype_id, int>> requirement_map;
-    if( !fetch_activity_valid( you ) ) {
-        return requirement_map;
-    }
-    // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
-    requirement_id things_to_fetch_id = fetch_requirements;
-    const requirement_data things_to_fetch = *fetch_requirements;
-    const activity_id activity_to_restore = you.mind().backlog.front().id();
-    std::vector<std::vector<item_comp>> req_comps = things_to_fetch.get_components();
-    std::vector<std::vector<tool_comp>> tool_comps = things_to_fetch.get_tools();
-    std::vector<std::vector<quality_requirement>> quality_comps = things_to_fetch.get_qualities();
-    zone_manager &mgr = zone_manager::get_manager();
-    const bool pickup_task = activity_to_restore->fetch_items_to_zone();
-    // where it is, what it is, how much of it, and how much in total is required of that item.
-    std::vector<std::tuple<tripoint_bub_ms, itype_id, int>> final_map;
-    std::vector<tripoint_bub_ms> loot_spots;
-    std::vector<tripoint_bub_ms> already_there_spots;
-    std::vector<tripoint_bub_ms> combined_spots;
-    std::map<itype_id, int> total_map;
-    map &here = get_map();
-    const tripoint_bub_ms &src_loc = here.get_bub( fetch_for_activity_position );
-    for( const tripoint_bub_ms &elem : here.points_in_radius( src_loc,
-            pickup_range - 1 ) ) {
-        already_there_spots.push_back( elem );
-        combined_spots.push_back( elem );
-    }
-    for( const tripoint_bub_ms &elem : mgr.get_point_set_loot(
-             you.pos_abs(), distance, you.capabilities().is_ai_controlled(), ccb::internal::crafting_split::act_item_fac_id( you ), &query ) ) {
-        // if there is a loot zone that's already near the work spot, we don't want it to be added twice.
-        if( std::find( already_there_spots.begin(), already_there_spots.end(),
-                       elem ) != already_there_spots.end() ) {
-            // construction tasks don't need the loot spot *and* the already_there/combined spots both added.
-            // but a farming task will need to go and fetch the tool no matter if its near the work spot.
-            // whereas the construction will automatically use what's nearby anyway.
-            if( pickup_task ) {
-                loot_spots.emplace_back( elem );
-            } else {
-                continue;
-            }
-        } else {
-            loot_spots.emplace_back( elem );
-            combined_spots.emplace_back( elem );
-        }
-    }
-    multi_activity_actor::add_basecamp_storage_to_loot_zone_list( mgr, src_loc, you, loot_spots,
-            combined_spots );
-    // if the requirements aren't available, then stop.
-    if( !multi_activity_actor::are_requirements_nearby( pickup_task ? loot_spots : combined_spots,
-            things_to_fetch_id, you,
-            activity_to_restore, pickup_task, src_loc ) ) {
-        return requirement_map;
-    }
-    // if the requirements are already near the work spot and its a construction/crafting task, then no need to fetch anything more.
-    if( !pickup_task &&
-        multi_activity_actor::are_requirements_nearby( already_there_spots, things_to_fetch_id, you,
-                activity_to_restore,
-                false, src_loc ) ) {
-        return requirement_map;
-    }
-    // a vector of every item in every tile that matches any part of the requirements.
-    // will be filtered for amounts/charges afterwards.
-    for( const tripoint_bub_ms &point_elem : pickup_task ? loot_spots : combined_spots ) {
+
+using fetch_entry = std::tuple<tripoint_bub_ms, itype_id, int>;
+
+void scan_fetch_spot_matches(
+    map &here, Character &you, const bool pickup_task,
+    const std::vector<tripoint_bub_ms> &already_there_spots,
+    const std::vector<tripoint_bub_ms> &spots_to_scan,
+    std::vector<std::vector<item_comp>> &req_comps,
+    std::vector<std::vector<tool_comp>> &tool_comps,
+    std::vector<std::vector<quality_requirement>> &quality_comps,
+    std::vector<fetch_entry> &requirement_map )
+{
+    for( const tripoint_bub_ms &point_elem : spots_to_scan ) {
+        const bool is_already_there = !pickup_task &&
+                                      std::find( already_there_spots.begin(), already_there_spots.end(),
+                                                 point_elem ) != already_there_spots.end();
         std::map<itype_id, int> temp_map;
         for( const item &stack_elem : here.i_at( point_elem ) ) {
             if( craft_reservation::contains_reserved( stack_elem ) ) {
@@ -169,12 +120,7 @@ fetch_required_activity_actor::requirements_map( Character &you,
             for( std::vector<item_comp> &elem : req_comps ) {
                 for( item_comp &comp_elem : elem ) {
                     if( comp_elem.type == stack_elem.typeId() ) {
-                        // if its near the work site, we can remove a count from the requirements.
-                        // if two "lines" of the requirement have the same component appearing again
-                        // that is fine, we will choose which "line" to fulfill later, and the decrement will count towards that then.
-                        if( !pickup_task &&
-                            std::find( already_there_spots.begin(), already_there_spots.end(),
-                                       point_elem ) != already_there_spots.end() ) {
+                        if( is_already_there ) {
                             comp_elem.count -= stack_elem.count();
                         }
                         temp_map[stack_elem.typeId()] += stack_elem.count();
@@ -184,14 +130,10 @@ fetch_required_activity_actor::requirements_map( Character &you,
             for( std::vector<tool_comp> &elem : tool_comps ) {
                 for( tool_comp &comp_elem : elem ) {
                     if( comp_elem.type == stack_elem.typeId() ) {
-                        if( !pickup_task &&
-                            std::find( already_there_spots.begin(), already_there_spots.end(),
-                                       point_elem ) != already_there_spots.end() ) {
+                        if( is_already_there ) {
                             comp_elem.count -= stack_elem.count();
                         }
                         if( comp_elem.by_charges() ) {
-                            // we don't care if there are 10 welders with 5 charges each
-                            // we only want the one welder that has the required charge.
                             if( stack_elem.ammo_remaining( &you ) >= comp_elem.count ) {
                                 temp_map[stack_elem.typeId()] += stack_elem.ammo_remaining( &you );
                             }
@@ -201,15 +143,10 @@ fetch_required_activity_actor::requirements_map( Character &you,
                     }
                 }
             }
-
             for( std::vector<quality_requirement> &elem : quality_comps ) {
                 for( quality_requirement &comp_elem : elem ) {
-                    const quality_id tool_qual = comp_elem.type;
-                    const int qual_level = comp_elem.level;
-                    if( stack_elem.has_quality( tool_qual, qual_level ) ) {
-                        if( !pickup_task &&
-                            std::find( already_there_spots.begin(), already_there_spots.end(),
-                                       point_elem ) != already_there_spots.end() ) {
+                    if( stack_elem.has_quality( comp_elem.type, comp_elem.level ) ) {
+                        if( is_already_there ) {
                             comp_elem.count -= stack_elem.count();
                         }
                         temp_map[stack_elem.typeId()] += stack_elem.count();
@@ -217,78 +154,128 @@ fetch_required_activity_actor::requirements_map( Character &you,
                 }
             }
         }
+        if( is_already_there ) {
+            continue;
+        }
         for( const auto &map_elem : temp_map ) {
-            total_map[map_elem.first] += map_elem.second;
-            // if its a construction/crafting task, we can discount any items already near the work spot.
-            // we don't need to fetch those, they will be used automatically in the construction.
-            // a shovel for tilling, for example, however, needs to be picked up, no matter if its near the spot or not.
-            if( !pickup_task ) {
-                if( std::find( already_there_spots.begin(), already_there_spots.end(),
-                               point_elem ) != already_there_spots.end() ) {
-                    continue;
-                }
-            }
             requirement_map.emplace_back( point_elem, map_elem.first, map_elem.second );
         }
     }
-    // Ok we now have a list of all the items that match the requirements, their points, and a quantity for each one.
-    // we need to consolidate them, and winnow it down to the minimum required counts, instead of all matching.
+}
+
+void winnow_typed_fetch_requirement(
+    const itype_id &target_type, const int quantity_required,
+    const std::vector<fetch_entry> &requirement_map,
+    std::vector<fetch_entry> &final_map, bool &line_found )
+{
+    int item_quantity = 0;
+    auto it = requirement_map.begin();
+    int remainder = 0;
+    while( it != requirement_map.end() ) {
+        const tripoint_bub_ms pos_here = std::get<0>( *it );
+        const itype_id item_here = std::get<1>( *it );
+        const int quantity_here = std::get<2>( *it );
+        if( target_type == item_here ) {
+            item_quantity += quantity_here;
+        }
+        if( item_quantity >= quantity_required ) {
+            final_map.emplace_back( pos_here, item_here, std::min<int>( quantity_here, quantity_required ) );
+            if( quantity_here >= quantity_required ) {
+                line_found = true;
+            } else {
+                remainder = quantity_required - quantity_here;
+            }
+            break;
+        }
+        ++it;
+    }
+    if( line_found ) {
+        while( it != requirement_map.begin() && remainder > 0 ) {
+            const tripoint_bub_ms pos_here2 = std::get<0>( *it );
+            const itype_id item_here2 = std::get<1>( *it );
+            const int quantity_here2 = std::get<2>( *it );
+            if( target_type == item_here2 ) {
+                final_map.emplace_back( pos_here2, item_here2, remainder );
+                if( quantity_here2 >= remainder ) {
+                    line_found = true;
+                } else {
+                    remainder -= quantity_here2;
+                }
+            }
+            --it;
+        }
+    }
+}
+
+} // namespace
+
+std::vector<std::tuple<tripoint_bub_ms, itype_id, int>>
+fetch_required_activity_actor::requirements_map( Character &you,
+        const int distance )
+{
+    const auto query = query_for( you );
+    std::vector<fetch_entry> requirement_map;
+    if( !fetch_activity_valid( you ) ) {
+        return requirement_map;
+    }
+    requirement_id things_to_fetch_id = fetch_requirements;
+    const requirement_data things_to_fetch = *fetch_requirements;
+    const activity_id activity_to_restore = you.mind().backlog.front().id();
+    std::vector<std::vector<item_comp>> req_comps = things_to_fetch.get_components();
+    std::vector<std::vector<tool_comp>> tool_comps = things_to_fetch.get_tools();
+    std::vector<std::vector<quality_requirement>> quality_comps = things_to_fetch.get_qualities();
+    zone_manager &mgr = zone_manager::get_manager();
+    const bool pickup_task = activity_to_restore->fetch_items_to_zone();
+
+    std::vector<fetch_entry> final_map;
+    std::vector<tripoint_bub_ms> loot_spots;
+    std::vector<tripoint_bub_ms> already_there_spots;
+    std::vector<tripoint_bub_ms> combined_spots;
+    map &here = get_map();
+    const tripoint_bub_ms &src_loc = here.get_bub( fetch_for_activity_position );
+    for( const tripoint_bub_ms &elem : here.points_in_radius( src_loc, pickup_range - 1 ) ) {
+        already_there_spots.push_back( elem );
+        combined_spots.push_back( elem );
+    }
+    for( const tripoint_bub_ms &elem : mgr.get_point_set_loot(
+             you.pos_abs(), distance, you.capabilities().is_ai_controlled(),
+             ccb::internal::crafting_split::act_item_fac_id( you ), &query ) ) {
+        if( std::find( already_there_spots.begin(), already_there_spots.end(),
+                       elem ) != already_there_spots.end() ) {
+            if( pickup_task ) {
+                loot_spots.emplace_back( elem );
+            }
+        } else {
+            loot_spots.emplace_back( elem );
+            combined_spots.emplace_back( elem );
+        }
+    }
+    multi_activity_actor::add_basecamp_storage_to_loot_zone_list(
+        mgr, src_loc, you, loot_spots, combined_spots );
+    if( !multi_activity_actor::are_requirements_nearby(
+            pickup_task ? loot_spots : combined_spots, things_to_fetch_id, you,
+            activity_to_restore, pickup_task, src_loc ) ) {
+        return requirement_map;
+    }
+    if( !pickup_task &&
+        multi_activity_actor::are_requirements_nearby(
+            already_there_spots, things_to_fetch_id, you, activity_to_restore, false, src_loc ) ) {
+        return requirement_map;
+    }
+
+    scan_fetch_spot_matches(
+        here, you, pickup_task, already_there_spots,
+        pickup_task ? loot_spots : combined_spots,
+        req_comps, tool_comps, quality_comps, requirement_map );
+
     for( const std::vector<item_comp> &elem : req_comps ) {
         bool line_found = false;
         for( const item_comp &comp_elem : elem ) {
             if( line_found || comp_elem.count <= 0 ) {
                 break;
             }
-            int quantity_required = comp_elem.count;
-            int item_quantity = 0;
-            auto it = requirement_map.begin();
-            int remainder = 0;
-            while( it != requirement_map.end() ) {
-                tripoint_bub_ms pos_here = std::get<0>( *it );
-                itype_id item_here = std::get<1>( *it );
-                int quantity_here = std::get<2>( *it );
-                if( comp_elem.type == item_here ) {
-                    item_quantity += quantity_here;
-                }
-                if( item_quantity >= quantity_required ) {
-                    // it's just this spot that can fulfil the requirement on its own
-                    final_map.emplace_back( pos_here, item_here, std::min<int>( quantity_here,
-                            quantity_required ) );
-                    if( quantity_here >= quantity_required ) {
-                        line_found = true;
-                        break;
-                    } else {
-                        remainder = quantity_required - quantity_here;
-                    }
-                    break;
-                }
-                ++it;
-            }
-            if( line_found ) {
-                while( true ) {
-                    // go back over things
-                    if( it == requirement_map.begin() ) {
-                        break;
-                    }
-                    if( remainder <= 0 ) {
-                        line_found = true;
-                        break;
-                    }
-                    tripoint_bub_ms pos_here2 = std::get<0>( *it );
-                    itype_id item_here2 = std::get<1>( *it );
-                    int quantity_here2 = std::get<2>( *it );
-                    if( comp_elem.type == item_here2 ) {
-                        if( quantity_here2 >= remainder ) {
-                            final_map.emplace_back( pos_here2, item_here2, remainder );
-                            line_found = true;
-                        } else {
-                            final_map.emplace_back( pos_here2, item_here2, remainder );
-                            remainder -= quantity_here2;
-                        }
-                    }
-                    --it;
-                }
-            }
+            winnow_typed_fetch_requirement( comp_elem.type, comp_elem.count,
+                                            requirement_map, final_map, line_found );
         }
     }
     for( const std::vector<tool_comp> &elem : tool_comps ) {
@@ -297,56 +284,8 @@ fetch_required_activity_actor::requirements_map( Character &you,
             if( line_found || comp_elem.count < -1 ) {
                 break;
             }
-            int quantity_required = std::max( 1, comp_elem.count );
-            int item_quantity = 0;
-            auto it = requirement_map.begin();
-            int remainder = 0;
-            while( it != requirement_map.end() ) {
-                tripoint_bub_ms pos_here = std::get<0>( *it );
-                itype_id item_here = std::get<1>( *it );
-                int quantity_here = std::get<2>( *it );
-                if( comp_elem.type == item_here ) {
-                    item_quantity += quantity_here;
-                }
-                if( item_quantity >= quantity_required ) {
-                    // it's just this spot that can fulfil the requirement on its own
-                    final_map.emplace_back( pos_here, item_here, std::min<int>( quantity_here,
-                            quantity_required ) );
-                    if( quantity_here >= quantity_required ) {
-                        line_found = true;
-                        break;
-                    } else {
-                        remainder = quantity_required - quantity_here;
-                    }
-                    break;
-                }
-                ++it;
-            }
-            if( line_found ) {
-                while( true ) {
-                    // go back over things
-                    if( it == requirement_map.begin() ) {
-                        break;
-                    }
-                    if( remainder <= 0 ) {
-                        line_found = true;
-                        break;
-                    }
-                    tripoint_bub_ms pos_here2 = std::get<0>( *it );
-                    itype_id item_here2 = std::get<1>( *it );
-                    int quantity_here2 = std::get<2>( *it );
-                    if( comp_elem.type == item_here2 ) {
-                        if( quantity_here2 >= remainder ) {
-                            final_map.emplace_back( pos_here2, item_here2, remainder );
-                            line_found = true;
-                        } else {
-                            final_map.emplace_back( pos_here2, item_here2, remainder );
-                            remainder -= quantity_here2;
-                        }
-                    }
-                    --it;
-                }
-            }
+            winnow_typed_fetch_requirement( comp_elem.type, std::max( 1, comp_elem.count ),
+                                            requirement_map, final_map, line_found );
         }
     }
     for( const std::vector<quality_requirement> &elem : quality_comps ) {
@@ -355,23 +294,17 @@ fetch_required_activity_actor::requirements_map( Character &you,
             if( line_found || comp_elem.count <= 0 ) {
                 break;
             }
-            const quality_id tool_qual = comp_elem.type;
-            const int qual_level = comp_elem.level;
-            for( auto it = requirement_map.begin(); it != requirement_map.end(); ) {
-                tripoint_bub_ms pos_here = std::get<0>( *it );
-                itype_id item_here = std::get<1>( *it );
-                item test_item = item( item_here, calendar::turn_zero );
-                if( test_item.has_quality( tool_qual, qual_level ) ) {
-                    // it's just this spot that can fulfil the requirement on its own
-                    final_map.emplace_back( pos_here, item_here, 1 );
+            for( const fetch_entry &entry : requirement_map ) {
+                item test_item( std::get<1>( entry ), calendar::turn_zero );
+                if( test_item.has_quality( comp_elem.type, comp_elem.level ) ) {
+                    final_map.emplace_back( std::get<0>( entry ), std::get<1>( entry ), 1 );
                     line_found = true;
                     break;
                 }
-                ++it;
             }
         }
     }
-    for( const std::tuple<tripoint_bub_ms, itype_id, int> &elem : final_map ) {
+    for( const fetch_entry &elem : final_map ) {
         add_msg_debug( debugmode::DF_REQUIREMENTS_MAP, "%s is fetching %s from %s ",
                        you.disp_name(),
                        std::get<1>( elem ).str(), std::get<0>( elem ).to_string_writable() );

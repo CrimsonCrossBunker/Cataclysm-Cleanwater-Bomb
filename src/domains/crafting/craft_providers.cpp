@@ -125,90 +125,36 @@ static const ter_str_id ter_t_brick_oven( "t_brick_oven" );
 namespace ccb::internal::crafting_split
 {
 
-// Deliberately unfiltered: validation searches this layer for providers this craft
-// already holds.
-std::vector < provider_candidate > enumerate_admitted_providers(
-    const step_source_context &src )
+namespace
 {
-    map &m = get_map();
-    std::vector < provider_candidate > out;
-    // The same flood fill the crafting inventory and the charge debit use, so a provider
-    // behind a wall cannot bind and then fail every gate that would draw on it.
-    const std::vector < tripoint_bub_ms > reachable =
-        ccb::domains::maps::reachable_flood_steps( m,  src.origin, src.radius, 1, 100 );
 
-    const auto admit_tree = [&out]( const item & root, bool carried,
-    const std::set < const item * > *independent_contents = nullptr ) {
-        const int64_t root_uid = root.uid().get_value();
-        root.visit_items( [&out, root_uid, carried, independent_contents]( const item * node,
-        const item * parent ) {
-            if( parent != nullptr && independent_contents && independent_contents->count( node ) ) {
-                return VisitResponse::SKIP;
-            }
-            provider_candidate cand;
-            cand.kind = craft_reservation::provider_kind::item;
-            cand.it = node;
-            cand.provider_uid = node->uid().get_value();
-            cand.nested = parent != nullptr;
-            cand.root_uid = root_uid;
-            cand.carried = carried;
-            out.push_back( cand );
-            return VisitResponse::NEXT;
-        } );
-    };
-
-    // Mirrors form_from_map: accessibility is judged per provider tile, and ownership
-    // gates the top-level item only.
-    for( const tripoint_bub_ms &p : reachable ) {
-        if( !ccb::domains::maps::accessible_items( m,  p ) ) {
-            continue;
+void admit_item_provider_tree(
+    std::vector<provider_candidate> &out,
+    const item &root, const bool carried,
+    const std::set<const item *> *independent_contents = nullptr )
+{
+    const int64_t root_uid = root.uid().get_value();
+    root.visit_items( [&out, root_uid, carried, independent_contents]( const item * node,
+    const item * parent ) {
+        if( parent != nullptr && independent_contents && independent_contents->count( node ) ) {
+            return VisitResponse::SKIP;
         }
-        for( const item &stack_item : m.i_at( p ) ) {
-            if( src.present_char != nullptr &&
-                !stack_item.is_owned_by( *src.present_char, true ) ) {
-                continue;
-            }
-            if( stack_item.made_of( phase_id::LIQUID ) ) {
-                continue;
-            }
-            admit_tree( stack_item, false );
-        }
-    }
+        provider_candidate cand;
+        cand.kind = craft_reservation::provider_kind::item;
+        cand.it = node;
+        cand.provider_uid = node->uid().get_value();
+        cand.nested = parent != nullptr;
+        cand.root_uid = root_uid;
+        cand.carried = carried;
+        out.push_back( cand );
+        return VisitResponse::NEXT;
+    } );
+}
 
-    if( src.present_char != nullptr ) {
-        for( const item_location &carried : src.present_char->all_items_loc() ) {
-            if( carried && carried.parent_item() == item_location::nowhere ) {
-                if( src.present_char->is_worn( *carried ) ) {
-                    // A worn backpack can carry multiple independent providers.
-                    // Magazine/mod pockets still belong to the worn item's unit.
-                    std::set < const item * > contents;
-                    for( const item *child : carried->all_items_top( pocket_type::CONTAINER ) ) {
-                        contents.insert( child );
-                    }
-                    admit_tree( *carried, true, &contents );
-                    for( const item *child : contents ) {
-                        admit_tree( *child, true );
-                    }
-                } else {
-                    admit_tree( *carried, true );
-                }
-            }
-        }
-    }
-
-    // Vehicle cargo enters outside the accessibility block, mirroring form_inventory.
-    for( const tripoint_bub_ms &p : reachable ) {
-        if( const std::optional < vpart_reference > vp = m.veh_at( p ).cargo() ) {
-            for( const item &it : vp->items() ) {
-                if( !it.made_of( phase_id::LIQUID ) ) {
-                    admit_tree( it, false );
-                }
-            }
-        }
-    }
-
-    // Terrain has no pseudo item field, so trees and brick ovens reach the pool through
-    // the same hardcoded pair form_from_map uses.
+void enumerate_map_terrain_and_env_providers(
+    map &m, const std::vector<tripoint_bub_ms> &reachable,
+    std::vector<provider_candidate> &out )
+{
     for( const tripoint_bub_ms &p : reachable ) {
         const ter_id &t = m.ter( p );
         const itype_id terrain_pseudo =
@@ -225,8 +171,6 @@ std::vector < provider_candidate > enumerate_admitted_providers(
             out.push_back( cand );
         }
     }
-
-    // Unlike ground items, these face no accessibility or ownership check.
     for( const tripoint_bub_ms &p : reachable ) {
         const furn_id &f = m.furn( p );
         if( f != furn_str_id::NULL_ID() && !f->crafting_pseudo_item.is_empty() &&
@@ -240,8 +184,6 @@ std::vector < provider_candidate > enumerate_admitted_providers(
             out.push_back( cand );
         }
     }
-
-    // Keyed by the part's base item, which survives renumbering and movement.
     for( const tripoint_bub_ms &p : reachable ) {
         const optional_vpart_position vp = m.veh_at( p );
         if( !vp ) {
@@ -256,13 +198,9 @@ std::vector < provider_candidate > enumerate_admitted_providers(
             out.push_back( cand );
         }
     }
-
-    // Generated sources, abstract and shared: a fire is taken from nobody by being bound.
-    // Only fire is deduplicated, matching provide_pseudo_item against the liquid rows'
-    // ordinary stacking.
     bool fire_admitted = false;
     for( const tripoint_bub_ms &p : reachable ) {
-        if( !fire_admitted && ccb::domains::maps::has_nearby_fire( m,  p, 0 ) ) {
+        if( !fire_admitted && ccb::domains::maps::has_nearby_fire( m, p, 0 ) ) {
             provider_candidate cand;
             cand.kind = craft_reservation::provider_kind::environment;
             cand.pseudo_type = itype_fire;
@@ -271,7 +209,7 @@ std::vector < provider_candidate > enumerate_admitted_providers(
             out.push_back( cand );
             fire_admitted = true;
         }
-        const item water = ccb::domains::maps::liquid_from( m,  p );
+        const item water = ccb::domains::maps::liquid_from( m, p );
         if( !water.is_null() ) {
             provider_candidate cand;
             cand.kind = craft_reservation::provider_kind::environment;
@@ -303,17 +241,70 @@ std::vector < provider_candidate > enumerate_admitted_providers(
             }
         }
     }
+}
 
-    // Read from the admitted character, not resolve_crafter, which resolves anywhere in
-    // the bubble and would outlive the range that drops their carried items.
+} // namespace
+
+// Deliberately unfiltered: validation searches this layer for providers this craft
+// already holds.
+std::vector<provider_candidate> enumerate_admitted_providers(
+    const step_source_context &src )
+{
+    map &m = get_map();
+    std::vector<provider_candidate> out;
+    const std::vector<tripoint_bub_ms> reachable =
+        ccb::domains::maps::reachable_flood_steps( m, src.origin, src.radius, 1, 100 );
+
+    for( const tripoint_bub_ms &p : reachable ) {
+        if( !ccb::domains::maps::accessible_items( m, p ) ) {
+            continue;
+        }
+        for( const item &stack_item : m.i_at( p ) ) {
+            if( ( src.present_char != nullptr && !stack_item.is_owned_by( *src.present_char, true ) ) ||
+                stack_item.made_of( phase_id::LIQUID ) ) {
+                continue;
+            }
+            admit_item_provider_tree( out, stack_item, false );
+        }
+    }
+
+    if( src.present_char != nullptr ) {
+        for( const item_location &carried : src.present_char->all_items_loc() ) {
+            if( carried && carried.parent_item() == item_location::nowhere ) {
+                if( src.present_char->is_worn( *carried ) ) {
+                    std::set<const item *> contents;
+                    for( const item *child : carried->all_items_top( pocket_type::CONTAINER ) ) {
+                        contents.insert( child );
+                    }
+                    admit_item_provider_tree( out, *carried, true, &contents );
+                    for( const item *child : contents ) {
+                        admit_item_provider_tree( out, *child, true );
+                    }
+                } else {
+                    admit_item_provider_tree( out, *carried, true );
+                }
+            }
+        }
+    }
+
+    for( const tripoint_bub_ms &p : reachable ) {
+        if( const std::optional<vpart_reference> vp = m.veh_at( p ).cargo() ) {
+            for( const item &it : vp->items() ) {
+                if( !it.made_of( phase_id::LIQUID ) ) {
+                    admit_item_provider_tree( out, it, false );
+                }
+            }
+        }
+    }
+
+    enumerate_map_terrain_and_env_providers( m, reachable, out );
+
     if( src.present_char != nullptr ) {
         provider_candidate cand;
         cand.kind = craft_reservation::provider_kind::intrinsic;
         cand.intrinsic_owner = src.present_char->getID();
         out.push_back( cand );
-        // A presence requirement names an item type, so innate items enter typed while
-        // the capability candidate above covers qualities.
-        for( const item &pseudo : ccb::domains::character::crafting_pseudo_items( *(src.present_char) ) ) {
+        for( const item &pseudo : ccb::domains::character::crafting_pseudo_items( *src.present_char ) ) {
             provider_candidate typed;
             typed.kind = craft_reservation::provider_kind::intrinsic;
             typed.intrinsic_owner = src.present_char->getID();
@@ -322,7 +313,6 @@ std::vector < provider_candidate > enumerate_admitted_providers(
             out.push_back( typed );
         }
     }
-
     return out;
 }
 

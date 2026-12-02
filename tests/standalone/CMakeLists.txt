@@ -101,6 +101,18 @@ add_executable(periodic_effect_engine_test
 target_include_directories(periodic_effect_engine_test PRIVATE "${CCB_ROOT}/src")
 add_test(NAME periodic_effect_engine COMMAND periodic_effect_engine_test)
 
+add_executable(inventory_transaction_test
+    inventory_transaction_test.cpp
+    "${CCB_ROOT}/src/sim/items/inventory_transaction.cpp")
+target_include_directories(inventory_transaction_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME inventory_transaction COMMAND inventory_transaction_test)
+
+add_executable(item_finalize_pipeline_test
+    item_finalize_pipeline_test.cpp
+    "${CCB_ROOT}/src/sim/items/item_finalize_pipeline.cpp")
+target_include_directories(item_finalize_pipeline_test PRIVATE "${CCB_ROOT}/src")
+add_test(NAME item_finalize_pipeline COMMAND item_finalize_pipeline_test)
+
 add_executable(sim_world_act_test
     sim_world_act_test.cpp
     "${CCB_ROOT}/src/sim/map/tile_ops.cpp"

@@ -725,3 +725,16 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - Runtime MCP `smoke_e2e.py`: 18/18 PASS.
   - `scenario_regression.py --verify-determinism`: 8/8 × 2 PASS (0 errors / 0 debugmsg).
   - Focused Catch2 (`[field]~[.],[effect]~[.],[weary]~[.],[suffer]~[.]`): 0 new failures (the 2 reported failures — `monster_is_immune_effect` and `lua_first_enchantment_vision_reads_range_and_target_without_live_handles` — are pre-existing in `ai/refactor/catch2-baseline.json`).
+
+### [R5.3] WP5.3 Crafting/Butchery `InventoryTransaction` & `Item_factory::finalize_*` Pipeline (2026-12-02)
+- **Capability Advanced (§0.0 Capability 1 & 2/3 pure-compute → atomic-commit)**:
+  - Delivered pure L1 `src/sim/items/inventory_transaction.{h,cpp}` (`InventoryTransaction` precheck → reserve → atomic commit/RAII rollback, plus pure `compute_craft_turn_progress` and `apply_butchery_unusable_deduction`) and `src/sim/items/item_finalize_pipeline.{h,cpp}` (`ItemFinalizePipeline` ordered stage runner) with zero world/UI dependencies.
+  - Demonstrated standalone via `tests/standalone/inventory_transaction_test.cpp`, `tests/standalone/item_finalize_pipeline_test.cpp`, and `sim_link_probe` (`ctest` 26/26 PASS in 1.26s), and live via `smoke_e2e.py` (18/18) + `scenario_regression.py --verify-determinism` (8/8 × 2) + 759/759 non-baseline Catch2 `[crafting]~[.],[butchery]~[.],[disassembly]~[.],[item]~[.]` tests (0 new failures vs `catch2-baseline.json`).
+- **Changes**:
+  - Wired `InventoryTransaction` into `craft_activity_actor::do_turn` (`src/activities/p1_craft.cpp`, atomic step-tool/charge/character-resource turn commit & rollback), `reserve_step_resources` (`src/domains/crafting/craft_reservations.cpp`), `destroy_the_carcass` (`src/butchery.cpp`), and `complete_disassemble` (`src/domains/crafting/craft_disassemble_done.cpp`).
+  - Wired `ItemFinalizePipeline` into `Item_factory::finalize_post_armor` (`item_factory_finalize_armor.cpp`, 657L), `Item_factory::finalize_pre` (`item_factory_finalize_pre.cpp`, 540L), `check_itype_basic_and_armor` (`item_factory_check_basic.cpp`, 389L), and `check_itype_slots_and_links` (`item_factory_check_slots.cpp`, 356L).
+  - Decomposed all remaining WP5.3 crafting/butchery/item monoliths (`butchery.cpp`, `game_butcher_examine.cpp`, `act_item_multi_fetch.cpp`, `craft_continue_select.cpp`, `craft_providers.cpp`, `construction_query.cpp`, `savegame_item_craft_link.cpp`, `item_factory_itype_load.cpp`, `item_factory_iuse.cpp` table-driven `builtin_iuse_entries`). Net -488 lines across the 16 refactored game files.
+- **Metrics (New Caliber)**:
+  - Libclang `function_metrics.py` across all 18 WP5.3 files: `>=300L = 0` (**-7 F1**), `>=150L = 0` (**-21 F2**).
+  - `check_arch_boundaries --strict-target`: 0 errors / 0 warnings; `check_ui_blocking`: 0 errors; `check_project_metadata`: PASS.
+  - `R1`: `0` (`410ee2dab45..WORKTREE`); `B0`: `5` (`external_ui_lib = 0`).

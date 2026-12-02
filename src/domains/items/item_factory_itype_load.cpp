@@ -422,181 +422,168 @@ int Item_factory::melee_to_hit_from_profile( const std::string &grip, const std:
     return profile.sum_values();
 }
 
-void itype::load( const JsonObject &jo, std::string_view src )
+namespace
 {
-    units_bound_reader < units::mass > not_negative_mass{ 0_milligram };
-    units_bound_reader < units::money > not_negative_money{ 0_cent };
-    units_bound_reader < units::volume > not_negative_volume{ 0_ml };
-    units_bound_reader < units::length > not_negative_length{ 0_mm };
 
-    restore_on_out_of_scope restore_check_plural( check_plural );
-    if( jo.has_string( "abstract" ) ) {
-        check_plural = check_plural_t::none;
-    }
+void load_itype_physical_and_combat( itype &def, const JsonObject &jo, const bool was_loaded )
+{
+    units_bound_reader<units::mass> not_negative_mass{ 0_milligram };
+    units_bound_reader<units::money> not_negative_money{ 0_cent };
+    units_bound_reader<units::volume> not_negative_volume{ 0_ml };
+    units_bound_reader<units::length> not_negative_length{ 0_mm };
 
-    optional( jo, was_loaded, "category", category_force );
-    optional( jo, was_loaded, "weight", weight, not_negative_mass );
-    optional( jo, was_loaded, "integral_weight", integral_weight, not_negative_mass, -1_gram );
-    optional( jo, was_loaded, "volume", volume );
-    optional( jo, was_loaded, "longest_side", longest_side, -1_mm );
-    optional( jo, was_loaded, "price", price, not_negative_money, 0_cent );
-    optional( jo, was_loaded, "price_postapoc", price_post, not_negative_money, -1_cent );
-    optional( jo, was_loaded, "stackable", stackable_ );
-    // Allow stackable (non-ammo, non-comestible) items to define how many units
-    // occupy one "volume" worth of stack, mirroring ammo/comestible stack_size.
-    // Without this a stackable item is hard-pinned to stack_size=1 (see
-    // item_factory finalize), which inflates volume for bulk powders/fuels that
-    // used to be AMMO with a large count (e.g. chem_black_powder count:1000).
-    optional( jo, was_loaded, "stack_size", stack_size, numeric_bound_reader < int > { 1 } );
-    optional( jo, was_loaded, "integral_volume", integral_volume, not_negative_volume, -1_ml );
-    optional( jo, was_loaded, "light", light_emission, 0 );
-    optional( jo, was_loaded, "integral_longest_side", integral_longest_side, not_negative_length,
+    optional( jo, was_loaded, "category", def.category_force );
+    optional( jo, was_loaded, "weight", def.weight, not_negative_mass );
+    optional( jo, was_loaded, "integral_weight", def.integral_weight, not_negative_mass, -1_gram );
+    optional( jo, was_loaded, "volume", def.volume );
+    optional( jo, was_loaded, "longest_side", def.longest_side, -1_mm );
+    optional( jo, was_loaded, "price", def.price, not_negative_money, 0_cent );
+    optional( jo, was_loaded, "price_postapoc", def.price_post, not_negative_money, -1_cent );
+    optional( jo, was_loaded, "stack_size", def.stack_size, numeric_bound_reader<int> { 1 } );
+    optional( jo, was_loaded, "integral_volume", def.integral_volume, not_negative_volume, -1_ml );
+    optional( jo, was_loaded, "light", def.light_emission, 0 );
+    optional( jo, was_loaded, "integral_longest_side", def.integral_longest_side, not_negative_length,
               -1_mm );
-    optional( jo, was_loaded, "variant_type", variant_kind, itype_variant_kind::generic );
-    optional( jo, was_loaded, "variants", variants, json_read_reader < itype_variant_data > {} );
-    optional( jo, was_loaded, "container", default_container );
-    optional( jo, was_loaded, "container_variant", default_container_variant );
-    optional( jo, was_loaded, "sealed", default_container_sealed, true );
-
-    optional( jo, was_loaded, "min_strength", min_str );
-    optional( jo, was_loaded, "min_dexterity", min_dex );
-    optional( jo, was_loaded, "min_intelligence", min_int );
-    optional( jo, was_loaded, "min_perception", min_per );
-    optional( jo, was_loaded, "emits", emits, auto_flags_reader < emit_id > {} );
-    optional( jo, was_loaded, "explode_in_fire", explode_in_fire );
-    optional( jo, was_loaded, "insulation", insulation_factor, 1.0f );
-    optional( jo, was_loaded, "solar_efficiency", solar_efficiency );
-
-    optional( jo, was_loaded, "fall_damage_reduction", fall_damage_reduction );
-    optional( jo, was_loaded, "ascii_picture", picture_id );
-    optional( jo, was_loaded, "repairs_with", repairs_with, auto_flags_reader < material_id > {} );
-    optional( jo, was_loaded, "ememory_size", ememory_size );
-
-    optional( jo, was_loaded, "color", color, nc_color_reader{}, c_white );
-
-    optional( jo, was_loaded, "repairs_like", repairs_like );
-
-    optional( jo, true, "weapon_category", weapon_category, auto_flags_reader < weapon_category_id > {} );
-
-    optional( jo, was_loaded, "melee_damage", melee );
+    optional( jo, was_loaded, "variant_type", def.variant_kind, itype_variant_kind::generic );
+    optional( jo, was_loaded, "variants", def.variants, json_read_reader<itype_variant_data> {} );
+    optional( jo, was_loaded, "container", def.default_container );
+    optional( jo, was_loaded, "container_variant", def.default_container_variant );
+    optional( jo, was_loaded, "sealed", def.default_container_sealed, true );
+    optional( jo, was_loaded, "min_strength", def.min_str );
+    optional( jo, was_loaded, "min_dexterity", def.min_dex );
+    optional( jo, was_loaded, "min_intelligence", def.min_int );
+    optional( jo, was_loaded, "min_perception", def.min_per );
+    optional( jo, was_loaded, "emits", def.emits, auto_flags_reader<emit_id> {} );
+    optional( jo, was_loaded, "explode_in_fire", def.explode_in_fire );
+    optional( jo, was_loaded, "insulation", def.insulation_factor, 1.0f );
+    optional( jo, was_loaded, "solar_efficiency", def.solar_efficiency );
+    optional( jo, was_loaded, "fall_damage_reduction", def.fall_damage_reduction );
+    optional( jo, was_loaded, "ascii_picture", def.picture_id );
+    optional( jo, was_loaded, "repairs_with", def.repairs_with, auto_flags_reader<material_id> {} );
+    optional( jo, was_loaded, "ememory_size", def.ememory_size );
+    optional( jo, was_loaded, "color", def.color, nc_color_reader{}, c_white );
+    optional( jo, was_loaded, "repairs_like", def.repairs_like );
+    optional( jo, true, "weapon_category", def.weapon_category, auto_flags_reader<weapon_category_id> {} );
+    optional( jo, was_loaded, "melee_damage", def.melee );
     if( jo.has_object( "mounted_charge" ) ) {
-        if( !mounted_charge ) {
-            mounted_charge.emplace();
+        if( !def.mounted_charge ) {
+            def.mounted_charge.emplace();
         }
-        mounted_charge->deserialize( jo.get_object( "mounted_charge" ) );
+        def.mounted_charge->deserialize( jo.get_object( "mounted_charge" ) );
     } else if( jo.has_member( "mounted_charge" ) && jo.has_null( "mounted_charge" ) ) {
         jo.get_member( "mounted_charge" );
-        mounted_charge.reset();
+        def.mounted_charge.reset();
     }
-    optional( jo, was_loaded, "thrown_damage", thrown_damage );
-    optional( jo, was_loaded, "thrown_recovery_chance", thrown_recovery_chance,
+    optional( jo, was_loaded, "thrown_damage", def.thrown_damage );
+    optional( jo, was_loaded, "thrown_recovery_chance", def.thrown_recovery_chance,
               numeric_bound_reader{ 0, 100 }, 100 );
-    ccb::internal::item_core_split::load_throw_correction( jo, throw_correction );
-    optional( jo, was_loaded, "explosion", explosion );
-    using_legacy_to_hit = false; //required for inherited but undefined "to_hit" field
-    optional( jo, was_loaded, "to_hit", m_to_hit, melee_accuracy_reader{ *this }, -2 );
+    ccb::internal::item_core_split::load_throw_correction( jo, def.throw_correction );
+    optional( jo, was_loaded, "explosion", def.explosion );
+    def.using_legacy_to_hit = false;
+    optional( jo, was_loaded, "to_hit", def.m_to_hit, melee_accuracy_reader{ def }, -2 );
     float degrade_mult = 1.0f;
     optional( jo, false, "degradation_multiplier", degrade_mult, 1.0f );
-    set_degradation_multiplier( degrade_mult );
+    def.set_degradation_multiplier( degrade_mult );
+}
 
-    name.make_plural();
-    mandatory( jo, was_loaded, "name", name );
-    optional( jo, was_loaded, "conditional_names", conditional_names );
-    optional( jo, was_loaded, "description", description );
-    //ACTION (use_function)
-    optional( jo, was_loaded, "use_action", use_methods, use_function_reader_map{ ammo_scale, src } );
-    optional( jo, was_loaded, "tick_action", tick_action, use_function_reader_map{ ammo_scale, src } );
-    optional( jo, was_loaded, "countdown_action", countdown_action, use_function_reader_single{ ammo_scale, src } );
-    optional( jo, was_loaded, "drop_action", drop_action, use_function_reader_single{ ammo_scale, src } );
+void load_itype_actions_materials_and_faults( itype &def, const JsonObject &jo,
+        const bool was_loaded, std::string_view src )
+{
+    optional( jo, was_loaded, "conditional_names", def.conditional_names );
+    optional( jo, was_loaded, "description", def.description );
+    optional( jo, was_loaded, "use_action", def.use_methods, use_function_reader_map{ def.ammo_scale, src } );
+    optional( jo, was_loaded, "tick_action", def.tick_action, use_function_reader_map{ def.ammo_scale, src } );
+    optional( jo, was_loaded, "countdown_action", def.countdown_action, use_function_reader_single{ def.ammo_scale, src } );
+    optional( jo, was_loaded, "drop_action", def.drop_action, use_function_reader_single{ def.ammo_scale, src } );
+    optional( jo, was_loaded, "symbol", def.sym );
 
-    optional( jo, was_loaded, "symbol", sym );
-
-    optional( jo, was_loaded, "material", materials,
-              weighted_string_id_reader < material_id, int > {1} );
+    optional( jo, was_loaded, "material", def.materials,
+              weighted_string_id_reader<material_id, int> { 1 } );
     bool first_pair = true;
-    mat_portion_total = 0;
-    for( const std::pair < const string_id < material_type>, int > &pair : materials ) {
+    def.mat_portion_total = 0;
+    for( const std::pair<const string_id<material_type>, int> &pair : def.materials ) {
         if( first_pair ) {
-            default_mat = pair.first;
+            def.default_mat = pair.first;
             first_pair = false;
         }
-        mat_portion_total += pair.second;
+        def.mat_portion_total += pair.second;
     }
 
-    optional( jo, was_loaded, "chat_topics", chat_topics );
-    optional( jo, was_loaded, "phase", phase, phase_id::SOLID );
+    optional( jo, was_loaded, "chat_topics", def.chat_topics );
+    optional( jo, was_loaded, "phase", def.phase, phase_id::SOLID );
     item_display_type default_display_type = item_display_type::DEFAULT;
-    if( get_option < bool > ( "SMART_DEFAULT_DISPLAY_TYPE" ) ) {
-        if( phase == phase_id::LIQUID && volume > 0_ml ) {
+    if( get_option<bool>( "SMART_DEFAULT_DISPLAY_TYPE" ) ) {
+        if( def.phase == phase_id::LIQUID && def.volume > 0_ml ) {
             default_display_type = item_display_type::BY_VOLUME;
         }
     }
-    optional( jo, was_loaded, "display_type", display_type, default_display_type );
-
-    optional( jo, was_loaded, "nanofab_template_group", nanofab_template_group );
-
-    optional( jo, was_loaded, "trait_group", trait_group );
-
-    optional( jo, was_loaded, "template_requirements", template_requirements );
-
-    optional( jo, was_loaded, "min_skills", min_skills, weighted_string_id_reader < skill_id, int > {1} );
-
-    optional( jo, was_loaded, "memory_card", memory_card_data );
-
-    optional( jo, was_loaded, "variables", item_variables );
-    optional( jo, was_loaded, "flags", item_tags, auto_flags_reader < flag_id > {} );
-    optional( jo, was_loaded, "source_monster", source_monster, mtype_id::NULL_ID() );
+    optional( jo, was_loaded, "display_type", def.display_type, default_display_type );
+    optional( jo, was_loaded, "nanofab_template_group", def.nanofab_template_group );
+    optional( jo, was_loaded, "trait_group", def.trait_group );
+    optional( jo, was_loaded, "template_requirements", def.template_requirements );
+    optional( jo, was_loaded, "min_skills", def.min_skills, weighted_string_id_reader<skill_id, int> { 1 } );
+    optional( jo, was_loaded, "memory_card", def.memory_card_data );
+    optional( jo, was_loaded, "variables", def.item_variables );
+    optional( jo, was_loaded, "source_monster", def.source_monster, mtype_id::NULL_ID() );
 
     if( jo.has_array( "faults" ) ) {
         for( JsonObject jo_f : jo.get_array( "faults" ) ) {
             if( jo_f.has_string( "fault" ) ) {
                 const int fault_weight = jo_f.has_float( "weight" ) ? jo_f.get_float( "weight" ) : 100;
-                faults.add( fault_id( jo_f.get_string( "fault" ) ), fault_weight );
+                def.faults.add( fault_id( jo_f.get_string( "fault" ) ), fault_weight );
             } else if( jo_f.has_string( "fault_group" ) ) {
-                fault_groups.emplace_back(
+                def.fault_groups.emplace_back(
                     jo_f.get_int( "weight_override", -1 ),
                     jo_f.get_int( "weight_add", 0 ),
-                    static_cast < float >( jo_f.get_float( "weight_mult", 1.0f ) ),
+                    static_cast<float>( jo_f.get_float( "weight_mult", 1.0f ) ),
                     jo_f.get_string( "fault_group" ) );
             } else {
                 jo_f.throw_error( R"("faults" should specify either a "fault" or a "fault_group")" );
             }
         }
     }
+    optional( jo, was_loaded, "qualities", def.qualities, item_quality_reader {} );
+    optional( jo, was_loaded, "charged_qualities", def.charged_qualities, item_quality_reader {} );
+    optional( jo, was_loaded, "properties", def.properties );
+    optional( jo, was_loaded, "fertilizer_quality", def.fertilizer_quality );
+    optional( jo, was_loaded, "max_worn", def.max_worn, MAX_WORN_PER_TYPE );
+    optional( jo, was_loaded, "techniques", def.techniques, auto_flags_reader<matec_id> {} );
+    optional( jo, was_loaded, "countdown_interval", def.countdown_interval );
+    optional( jo, was_loaded, "transform_into", def.transform_into );
+}
 
-    optional( jo, was_loaded, "qualities", qualities, item_quality_reader {} );
-    optional( jo, was_loaded, "charged_qualities", charged_qualities, item_quality_reader {} );
+} // namespace
 
-    optional( jo, was_loaded, "properties", properties );
-    optional( jo, was_loaded, "fertilizer_quality", fertilizer_quality );
+void itype::load( const JsonObject &jo, std::string_view src )
+{
+    restore_on_out_of_scope restore_check_plural( check_plural );
+    if( jo.has_string( "abstract" ) ) {
+        check_plural = check_plural_t::none;
+    }
 
-    optional( jo, was_loaded, "max_worn", max_worn, MAX_WORN_PER_TYPE );
-
-    optional( jo, was_loaded, "techniques", techniques, auto_flags_reader < matec_id > {} );
-
-    optional( jo, was_loaded, "countdown_interval", countdown_interval );
-
-    optional( jo, was_loaded, "transform_into", transform_into );
+    optional( jo, was_loaded, "stackable", stackable_ );
+    load_itype_physical_and_combat( *this, jo, was_loaded );
+    name.make_plural();
+    mandatory( jo, was_loaded, "name", name );
+    optional( jo, was_loaded, "flags", item_tags, auto_flags_reader<flag_id> {} );
+    load_itype_actions_materials_and_faults( *this, jo, was_loaded, src );
 
     if( jo.has_member( "revert_to" ) ) {
         item_transformation default_transformation;
         transform_into = default_transformation;
         mandatory( jo, was_loaded, "revert_to", transform_into.value().target );
     }
-
     if( jo.has_member( "revert_to" ) && jo.has_member( "transform_into" ) ) {
         jo.throw_error_at( "transform_into",
                            "Item specified both transform_into and revert_to: they're mutually exclusive" );
     }
 
-    //First, check for copy-from
     if( jo.has_member( "copy-from" ) ) {
         itype_id copy_from_looks_like = itype_id( jo.get_string( "copy-from" ) );
         if( item_controller->has_template( copy_from_looks_like ) ) {
             looks_like = copy_from_looks_like;
         }
     }
-    //then check for an overriding looks_like field
     jo.read( "looks_like", looks_like );
 
     if( jo.has_string( "abstract" ) ) {
@@ -624,11 +611,8 @@ void itype::load( const JsonObject &jo, std::string_view src )
         ccb::internal::item_core_split::pending_material_weight_adjustments().erase( id );
     }
 
-    // snippet_category should be loaded after def.id is determined
     optional( jo, was_loaded, "snippet_category", snippet_category, snippet_reader{ *this, src } );
-
     optional( jo, was_loaded, "pocket_data", pockets );
-
     if( jo.has_member( "firing_requirements" ) ) {
         firing_requirements.deserialize_firing_requirements( jo, "firing_requirements" );
     }
@@ -638,10 +622,8 @@ void itype::load( const JsonObject &jo, std::string_view src )
     optional( jo, was_loaded, "legacy_charges_per_use_factor", legacy_charges_per_use_factor, 1 );
 
     load_slots( jo, was_loaded, src );
-
     optional( jo, was_loaded, "expand_snippets", expand_snippets );
 
-    // potentially replace materials and update their values
     JsonObject replace_val = jo.get_object( "replace_materials" );
     replace_val.allow_omitted_members();
     for( JsonMember material : replace_val ) {

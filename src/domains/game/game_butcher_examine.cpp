@@ -252,100 +252,289 @@ static void add_disassemblables( std::vector<butcher_menu_entry> &entries,
     }
 }
 
+namespace
+{
+
+enum class butcher_menu_kind {
+    corpse,
+    disassemble,
+    salvage,
+    other
+};
+
+struct butcher_tile_candidates {
+    std::vector<map_stack::iterator> corpses;
+    std::vector<map_stack::iterator> disassembles;
+    std::vector<map_stack::iterator> salvageables;
+    item_location salvage_source;
+    const salvage_actor *salvage_iuse = nullptr;
+    const item *first_item_without_tools = nullptr;
+};
+
+struct butcher_menu_choice {
+    butcher_menu_kind kind = butcher_menu_kind::corpse;
+    int index = 0;
+};
+
+butcher_tile_candidates collect_butcher_candidates(
+    avatar &u, map &here, const tripoint_bub_ms &pos,
+    const int factor, const int factorD )
+{
+    static const std::string salvage_string = "salvage";
+    butcher_tile_candidates out;
+    map_stack items = here.i_at( pos );
+    const temp_crafting_inventory &crafting_inv = u.crafting_inventory();
+
+    const auto salvage_filter = []( const item & it ) {
+        return ccb::domains::items::get_usable_item( it, salvage_string ) != nullptr;
+    };
+    std::vector<item *> salvage_tools = u.items_with( salvage_filter );
+    if( !salvage_tools.empty() ) {
+        item *usable = ccb::domains::items::get_usable_item( *salvage_tools.front(), salvage_string );
+        out.salvage_source = locate_cutting_tool( u, *usable );
+        out.salvage_iuse = dynamic_cast<const salvage_actor *>(
+                               usable->get_use( salvage_string )->get_actor_ptr() );
+    }
+
+    out.corpses.reserve( items.size() );
+    out.salvageables.reserve( items.size() );
+    out.disassembles.reserve( items.size() );
+
+    for( map_stack::iterator it = items.begin(); it != items.end(); ++it ) {
+        if( it->is_corpse() ) {
+            out.corpses.push_back( it );
+        } else {
+            if( out.salvage_source && out.salvage_iuse && out.salvage_iuse->valid_to_cut_up( nullptr, *it ) ) {
+                out.salvageables.push_back( it );
+            }
+            if( ccb::domains::character::can_disassemble( u, *it, crafting_inv ).success() ) {
+                out.disassembles.push_back( it );
+            } else if( !out.first_item_without_tools ) {
+                out.first_item_without_tools = &*it;
+            }
+        }
+    }
+    if( factor == INT_MIN && factorD == INT_MIN ) {
+        out.corpses.clear();
+    }
+    return out;
+}
+
+std::optional<butcher_menu_choice> prompt_butcher_menu_choice(
+    avatar &u,
+    const butcher_tile_candidates &cand,
+    const std::vector<std::pair<map_stack::iterator, int>> &disassembly_stacks,
+    const std::vector<std::pair<map_stack::iterator, int>> &salvage_stacks )
+{
+    const int MAX_ITEM = max_item_in_square;
+    const int MULTISALVAGE = MAX_ITEM + 1;
+    const int MULTIBUTCHER = MAX_ITEM + 2;
+    const int MULTIDISASSEMBLE_ONE = MAX_ITEM + 3;
+    const int MULTIDISASSEMBLE_ALL = MAX_ITEM + 4;
+    const int NUM_BUTCHER_ACTIONS = MAX_ITEM + 5;
+
+    std::vector<butcher_menu_entry> entries;
+    size_t i = 0;
+    add_corpses( entries, cand.corpses, i );
+    add_disassemblables( entries, disassembly_stacks, i );
+    if( cand.salvage_iuse && !cand.salvageables.empty() ) {
+        add_salvagables( entries, salvage_stacks, i, *cand.salvage_iuse );
+    }
+    if( cand.corpses.size() > 1 ) {
+        entries.push_back( { MULTIBUTCHER, 'b', false, _( "Butcher everything" ), std::string() } );
+    }
+    if( disassembly_stacks.size() > 1 ||
+        ( disassembly_stacks.size() == 1 && disassembly_stacks.front().second > 1 ) ) {
+        int time_to_disassemble_once = 0;
+        int time_to_disassemble_recursive = 0;
+        for( const auto &stack : disassembly_stacks ) {
+            const recipe uncraft_recipe = stack.first->typeId() == itype_disassembly
+                                          ? ccb::domains::items::get_making( *stack.first )
+                                          : recipe_dictionary::get_uncraft( stack.first->typeId() );
+            const int time = uncraft_recipe.time_to_craft_moves(
+                                 u, {}, recipe_time_flag::ignore_proficiencies );
+            time_to_disassemble_once += time * stack.second;
+            if( stack.first->typeId() == itype_disassembly ) {
+                item test( uncraft_recipe.result(), calendar::turn, 1 );
+                time_to_disassemble_recursive += ccb::domains::items::get_recursive_disassemble_moves(
+                                                     test, u ) * stack.second;
+            } else {
+                time_to_disassemble_recursive += ccb::domains::items::get_recursive_disassemble_moves(
+                                                     *stack.first, u ) * stack.second;
+            }
+        }
+        entries.push_back( {
+            MULTIDISASSEMBLE_ONE, 'D', false, _( "Disassemble everything once" ),
+            to_string_clipped( time_duration::from_moves( time_to_disassemble_once ) )
+        } );
+        entries.push_back( {
+            MULTIDISASSEMBLE_ALL, 'd', false, _( "Disassemble everything recursively" ),
+            to_string_clipped( time_duration::from_moves( time_to_disassemble_recursive ) )
+        } );
+    }
+    if( cand.salvage_iuse && cand.salvageables.size() > 1 ) {
+        int time_to_salvage = 0;
+        for( const auto &stack : salvage_stacks ) {
+            time_to_salvage += cand.salvage_iuse->time_to_cut_up( *stack.first ) * stack.second;
+        }
+        entries.push_back( {
+            MULTISALVAGE, 'z', false, _( "Cut up everything" ),
+            to_string_clipped( time_duration::from_moves( time_to_salvage ) )
+        } );
+    }
+
+    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    options.reserve( entries.size() );
+    for( const butcher_menu_entry &entry : entries ) {
+        options.emplace_back(
+            entry.retval, std::to_string( entry.retval ), entry.label,
+            true, entry.char_hotkey, std::string{}, entry.col );
+        options.back().action_hotkey =
+            entry.char_hotkey < 0 && entry.use_butcher_hotkey
+            ? static_cast<int>( ACTION_BUTCHER ) : -1;
+        options.back().use_empty_input_event =
+            entry.char_hotkey < 0 && !entry.use_butcher_hotkey;
+    }
+    ccb::sim::prompts::PromptMenuConfig cfg;
+    cfg.text = _( "Choose corpse to butcher / item to disassemble" );
+    const int chosen_ret = ccb::sim::prompts::choose_crafting_menu( "game::butcher", cfg, options );
+    if( chosen_ret < 0 || chosen_ret >= NUM_BUTCHER_ACTIONS ) {
+        return std::nullopt;
+    }
+
+    const size_t ret = static_cast<size_t>( chosen_ret );
+    if( ret >= static_cast<size_t>( MULTISALVAGE ) && ret < static_cast<size_t>( NUM_BUTCHER_ACTIONS ) ) {
+        return butcher_menu_choice{ butcher_menu_kind::other, static_cast<int>( ret ) };
+    }
+    if( ret < cand.corpses.size() ) {
+        return butcher_menu_choice{ butcher_menu_kind::corpse, static_cast<int>( ret ) };
+    }
+    if( ret < cand.corpses.size() + disassembly_stacks.size() ) {
+        return butcher_menu_choice{ butcher_menu_kind::disassemble, static_cast<int>( ret - cand.corpses.size() ) };
+    }
+    if( ret < cand.corpses.size() + disassembly_stacks.size() + salvage_stacks.size() ) {
+        return butcher_menu_choice{
+            butcher_menu_kind::salvage,
+            static_cast<int>( ret - cand.corpses.size() - disassembly_stacks.size() )
+        };
+    }
+    debugmsg( "Invalid butchery index: %d", ret );
+    return std::nullopt;
+}
+
+void execute_butcher_choice(
+    avatar &u, const tripoint_bub_ms &pos,
+    butcher_tile_candidates &cand,
+    const std::vector<std::pair<map_stack::iterator, int>> &disassembly_stacks,
+    const std::vector<std::pair<map_stack::iterator, int>> &salvage_stacks,
+    const butcher_menu_choice &choice )
+{
+    const int MAX_ITEM = max_item_in_square;
+    const int MULTISALVAGE = MAX_ITEM + 1;
+    const int MULTIBUTCHER = MAX_ITEM + 2;
+    const int MULTIDISASSEMBLE_ONE = MAX_ITEM + 3;
+    const int MULTIDISASSEMBLE_ALL = MAX_ITEM + 4;
+
+    const auto butcher_selected = [&]( const std::vector<item_location> &targets, butcher_type action ) {
+        std::vector<butchery_selection> selected;
+        if( query_butchery_selection( u, targets, action, selected ) &&
+            !cata_mp::client_start_butchery( selected ) ) {
+            start_owned_butchery( u, selected );
+        }
+    };
+    const auto salvage_selected = [&]( const std::vector<item_location> &targets, bool bulk ) {
+        if( !cand.salvage_iuse || !cand.salvage_source ) {
+            return;
+        }
+        item_activation_choices choices;
+        if( !cand.salvage_iuse->confirm_salvage_choices( u, *cand.salvage_source, targets, bulk, choices ) ||
+            !cand.salvage_source ) {
+            return;
+        }
+        std::string method = "salvage";
+        if( !cata_mp::client_activate_item( cand.salvage_source, method, std::nullopt, &choices ) ) {
+            u.invoke_item( cand.salvage_source.get_item(), method, u.pos_bub(), u.get_moves(), &choices );
+        }
+    };
+
+    switch( choice.kind ) {
+        case butcher_menu_kind::other:
+            if( choice.index == MULTISALVAGE ) {
+                std::vector<item_location> targets;
+                targets.reserve( cand.salvageables.size() );
+                for( const map_stack::iterator &target : cand.salvageables ) {
+                    targets.emplace_back( map_cursor( pos ), &*target );
+                }
+                salvage_selected( targets, true );
+            } else if( choice.index == MULTIBUTCHER ) {
+                if( const std::optional<butcher_type> bt = butcher_submenu( cand.corpses ); bt.has_value() ) {
+                    std::vector<item_location> targets;
+                    targets.reserve( cand.corpses.size() );
+                    for( const map_stack::iterator &it : cand.corpses ) {
+                        targets.emplace_back( map_cursor( pos ), &*it );
+                    }
+                    butcher_selected( targets, *bt );
+                }
+            } else if( choice.index == MULTIDISASSEMBLE_ONE ) {
+                ccb::domains::character::disassemble_all( u, true );
+            } else if( choice.index == MULTIDISASSEMBLE_ALL ) {
+                ccb::domains::character::disassemble_all( u, false );
+            } else {
+                debugmsg( "Invalid butchery type: %d", choice.index );
+            }
+            break;
+        case butcher_menu_kind::corpse:
+            if( const std::optional<butcher_type> bt = butcher_submenu( cand.corpses, choice.index );
+                bt.has_value() ) {
+                butcher_selected( { item_location( map_cursor( pos ), &*cand.corpses[choice.index] ) }, *bt );
+            }
+            break;
+        case butcher_menu_kind::disassemble: {
+            item *const target = &*disassembly_stacks[choice.index].first;
+            ccb::domains::character::disassemble( u, item_location( map_cursor( pos ), target ), true );
+            break;
+        }
+        case butcher_menu_kind::salvage: {
+            item *const target = &*salvage_stacks[choice.index].first;
+            salvage_selected( { item_location( map_cursor( pos ), target ) }, false );
+            break;
+        }
+    }
+}
+
+} // namespace
+
 void game::butcher( const std::optional<tripoint_bub_ms> &p )
 {
     map &here = get_map();
-
-    static const std::string salvage_string = "salvage";
-    if( sim_world().u.body_state().controlling_vehicle ) {
+    avatar &u = sim_world().u;
+    if( u.body_state().controlling_vehicle ) {
         add_msg( m_info, _( "You can't butcher while driving!" ) );
         return;
     }
 
-    const tripoint_bub_ms pos = p.value_or( sim_world().u.pos_bub() );
-
-    const int factor = sim_world().u.max_quality( qual_BUTCHER, pickup_range );
-    const int factorD = sim_world().u.max_quality( qual_CUT_FINE, pickup_range );
+    const tripoint_bub_ms pos = p.value_or( u.pos_bub() );
+    const int factor = u.max_quality( qual_BUTCHER, pickup_range );
+    const int factorD = u.max_quality( qual_CUT_FINE, pickup_range );
     const std::string no_knife_msg = _( "You don't have a butchering tool." );
     const std::string no_corpse_msg = _( "There are no corpses here to butcher." );
 
-    //You can't butcher on sealed terrain- you have to smash/shovel/etc it open first
     if( here.has_flag( ter_furn_flag::TFLAG_SEALED, pos ) ) {
-        if( ccb::domains::maps::sees_some_items( here,  pos, sim_world().u ) ) {
+        if( ccb::domains::maps::sees_some_items( here, pos, u ) ) {
             add_msg( m_info, _( "You can't access the items here." ) );
-        } else if( factor > INT_MIN || factorD > INT_MIN ) {
-            add_msg( m_info, no_corpse_msg );
         } else {
-            add_msg( m_info, no_knife_msg );
+            add_msg( m_info, ( factor > INT_MIN || factorD > INT_MIN ) ? no_corpse_msg : no_knife_msg );
         }
         return;
     }
 
-    const item *first_item_without_tools = nullptr;
-    // Indices of relevant items
-    std::vector<map_stack::iterator> corpses;
-    std::vector<map_stack::iterator> disassembles;
-    std::vector<map_stack::iterator> salvageables;
-    map_stack items = here.i_at( pos );
-    const temp_crafting_inventory &crafting_inv = sim_world().u.crafting_inventory();
-
-    // TODO: Properly handle different material whitelists
-    // TODO: Improve quality of this section
-    auto salvage_filter = []( const item & it ) {
-        const item *usable = ccb::domains::items::get_usable_item( it,  salvage_string );
-        return usable != nullptr;
-    };
-
-    std::vector< item * > salvage_tools = sim_world().u.items_with( salvage_filter );
-    item_location salvage_source;
-    const salvage_actor *salvage_iuse = nullptr;
-    if( !salvage_tools.empty() ) {
-        item *usable = ccb::domains::items::get_usable_item( *(salvage_tools.front()),  salvage_string );
-        salvage_source = locate_cutting_tool( sim_world().u, *usable );
-        salvage_iuse = dynamic_cast<const salvage_actor *>(
-                           usable->get_use( salvage_string )->get_actor_ptr() );
-    }
-
-    // Reserve capacity for each to hold entire item set if necessary to prevent
-    // reallocations later on
-    corpses.reserve( items.size() );
-    salvageables.reserve( items.size() );
-    disassembles.reserve( items.size() );
-
-    // Split into corpses, disassemble-able, and salvageable items
-    // It's not much additional work to just generate a corpse list and
-    // clear it later, but does make the splitting process nicer.
-    for( map_stack::iterator it = items.begin(); it != items.end(); ++it ) {
-        if( it->is_corpse() ) {
-            corpses.push_back( it );
-        } else {
-            if( salvage_source && salvage_iuse && salvage_iuse->valid_to_cut_up( nullptr, *it ) ) {
-                salvageables.push_back( it );
-            }
-            if( ccb::domains::character::can_disassemble( sim_world().u,  *it, crafting_inv ).success() ) {
-                disassembles.push_back( it );
-            } else if( !first_item_without_tools ) {
-                first_item_without_tools = &*it;
-            }
-        }
-    }
-
-    // Clear corpses if butcher and dissect factors are INT_MIN
-    if( factor == INT_MIN && factorD == INT_MIN ) {
-        corpses.clear();
-    }
-
-    if( corpses.empty() && disassembles.empty() && salvageables.empty() ) {
-        if( factor > INT_MIN || factorD > INT_MIN ) {
-            add_msg( m_info, no_corpse_msg );
-        } else {
-            add_msg( m_info, no_knife_msg );
-        }
-
-        if( first_item_without_tools ) {
+    butcher_tile_candidates cand = collect_butcher_candidates( u, here, pos, factor, factorD );
+    if( cand.corpses.empty() && cand.disassembles.empty() && cand.salvageables.empty() ) {
+        add_msg( m_info, ( factor > INT_MIN || factorD > INT_MIN ) ? no_corpse_msg : no_knife_msg );
+        if( cand.first_item_without_tools ) {
             add_msg( m_info, _( "You don't have the necessary tools to disassemble any items here." ) );
-            // Just for the "You need x to disassemble y" messages
-            const auto ret = ccb::domains::character::can_disassemble( sim_world().u,  *first_item_without_tools, crafting_inv );
+            const auto ret = ccb::domains::character::can_disassemble(
+                                 u, *cand.first_item_without_tools, u.crafting_inventory() );
             if( !ret.success() ) {
                 add_msg( m_info, "%s", ret.c_str() );
             }
@@ -353,8 +542,7 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         return;
     }
 
-    Creature *hostile_critter = is_hostile_very_close( true );
-    if( hostile_critter != nullptr ) {
+    if( Creature *hostile_critter = is_hostile_very_close( true ); hostile_critter != nullptr ) {
         if( !ccb::sim::prompts::confirm_crafting_yn( "game::butcher_hostile",
                 string_format( _( "You see %s nearby!  Start butchering anyway?" ),
                                hostile_critter->disp_name() ) ) ) {
@@ -362,139 +550,18 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         }
     }
 
-    // Magic indices for special butcher options
-    const int MAX_ITEM = max_item_in_square;
-    const int MULTISALVAGE = MAX_ITEM + 1;
-    const int MULTIBUTCHER = MAX_ITEM + 2;
-    const int MULTIDISASSEMBLE_ONE = MAX_ITEM + 3;
-    const int MULTIDISASSEMBLE_ALL = MAX_ITEM + 4;
-    const int NUM_BUTCHER_ACTIONS = MAX_ITEM + 5;
-    // What are we butchering (i.e.. which vector to pick indices from)
-    enum {
-        BUTCHER_CORPSE,
-        BUTCHER_DISASSEMBLE,
-        BUTCHER_SALVAGE,
-        BUTCHER_OTHER // For multisalvage etc.
-    } butcher_select = BUTCHER_CORPSE;
-    // Index to std::vector of iterators...
-    int indexer_index = 0;
-
-    // Generate the indexed stacks so we can display them nicely
-    const auto disassembly_stacks = generate_butcher_stack_display( disassembles );
-    const auto salvage_stacks = generate_butcher_stack_display( salvageables );
-    // Always ask before cutting up/disassembly, but not before butchery
-    size_t ret = 0;
-    if( !corpses.empty() || !disassembles.empty() || !salvageables.empty() ) {
-        const std::string title = _( "Choose corpse to butcher / item to disassemble" );
-        std::vector<butcher_menu_entry> entries;
-
-        size_t i = 0;
-        // Add corpses, disassembleables, and salvagables to the UI
-        add_corpses( entries, corpses, i );
-        add_disassemblables( entries, disassembly_stacks, i );
-        if( salvage_iuse && !salvageables.empty() ) {
-            add_salvagables( entries, salvage_stacks, i, *salvage_iuse );
-        }
-
-        if( corpses.size() > 1 ) {
-            entries.push_back( { MULTIBUTCHER, 'b', false, _( "Butcher everything" ), std::string() } );
-        }
-
-        if( disassembly_stacks.size() > 1 || ( disassembly_stacks.size() == 1 &&
-                                               disassembly_stacks.front().second > 1 ) ) {
-            int time_to_disassemble_once = 0;
-            int time_to_disassemble_recursive = 0;
-            for( const auto &stack : disassembly_stacks ) {
-                recipe uncraft_recipe;
-                if( stack.first->typeId() == itype_disassembly ) {
-                    uncraft_recipe = ccb::domains::items::get_making( *(stack.first) );
-                } else {
-                    uncraft_recipe = recipe_dictionary::get_uncraft( stack.first->typeId() );
-                }
-
-                const int time = uncraft_recipe.time_to_craft_moves(
-                                     sim_world().u, {}, recipe_time_flag::ignore_proficiencies );
-                time_to_disassemble_once += time * stack.second;
-                if( stack.first->typeId() == itype_disassembly ) {
-                    item test( uncraft_recipe.result(), calendar::turn, 1 );
-                    time_to_disassemble_recursive += ccb::domains::items::get_recursive_disassemble_moves( test, 
-                                                         sim_world().u ) * stack.second;
-                } else {
-                    time_to_disassemble_recursive += ccb::domains::items::get_recursive_disassemble_moves( *(stack.first), 
-                                                         sim_world().u ) * stack.second;
-                }
-
-            }
-
-            entries.push_back( {
-                MULTIDISASSEMBLE_ONE, 'D', false, _( "Disassemble everything once" ),
-                to_string_clipped( time_duration::from_moves( time_to_disassemble_once ) )
-            } );
-            entries.push_back( {
-                MULTIDISASSEMBLE_ALL, 'd', false, _( "Disassemble everything recursively" ),
-                to_string_clipped( time_duration::from_moves( time_to_disassemble_recursive ) )
-            } );
-        }
-        if( salvage_iuse && salvageables.size() > 1 ) {
-            int time_to_salvage = 0;
-            for( const auto &stack : salvage_stacks ) {
-                time_to_salvage += salvage_iuse->time_to_cut_up( *stack.first ) * stack.second;
-            }
-
-            entries.push_back( {
-                MULTISALVAGE, 'z', false, _( "Cut up everything" ),
-                to_string_clipped( time_duration::from_moves( time_to_salvage ) )
-            } );
-        }
-
-        std::vector<ccb::sim::prompts::PromptMenuOption> options;
-        options.reserve( entries.size() );
-        for( const butcher_menu_entry &entry : entries ) {
-            options.emplace_back(
-                entry.retval,
-                std::to_string( entry.retval ),
-                entry.label,
-                true,
-                entry.char_hotkey,
-                std::string{},
-                entry.col );
-            options.back().action_hotkey =
-                entry.char_hotkey < 0 && entry.use_butcher_hotkey
-                ? static_cast<int>( ACTION_BUTCHER ) : -1;
-            options.back().use_empty_input_event =
-                entry.char_hotkey < 0 && !entry.use_butcher_hotkey;
-        }
-        ccb::sim::prompts::PromptMenuConfig cfg;
-        cfg.text = title;
-        const int chosen_ret = ccb::sim::prompts::choose_crafting_menu(
-                                   "game::butcher", cfg, options );
-
-        if( chosen_ret < 0 || chosen_ret >= NUM_BUTCHER_ACTIONS ) {
-            return;
-        }
-
-        ret = static_cast<size_t>( chosen_ret );
-        if( ret >= static_cast<size_t>( MULTISALVAGE ) &&
-            ret < static_cast<size_t>( NUM_BUTCHER_ACTIONS ) ) {
-            butcher_select = BUTCHER_OTHER;
-            indexer_index = ret;
-        } else if( ret < corpses.size() ) {
-            butcher_select = BUTCHER_CORPSE;
-            indexer_index = ret;
-        } else if( ret < corpses.size() + disassembly_stacks.size() ) {
-            butcher_select = BUTCHER_DISASSEMBLE;
-            indexer_index = ret - corpses.size();
-        } else if( ret < corpses.size() + disassembly_stacks.size() + salvage_stacks.size() ) {
-            butcher_select = BUTCHER_SALVAGE;
-            indexer_index = ret - corpses.size() - disassembly_stacks.size();
-        } else {
-            debugmsg( "Invalid butchery index: %d", ret );
-            return;
-        }
+    const auto disassembly_stacks = generate_butcher_stack_display( cand.disassembles );
+    const auto salvage_stacks = generate_butcher_stack_display( cand.salvageables );
+    const std::optional<butcher_menu_choice> choice =
+        prompt_butcher_menu_choice( u, cand, disassembly_stacks, salvage_stacks );
+    if( !choice ) {
+        return;
     }
 
-    if( !sim_world().u.has_morale_to_craft() ) {
-        if( butcher_select == BUTCHER_CORPSE || indexer_index == MULTIBUTCHER ) {
+    const int MULTIBUTCHER = max_item_in_square + 2;
+    if( !u.has_morale_to_craft() ) {
+        if( choice->kind == butcher_menu_kind::corpse ||
+            ( choice->kind == butcher_menu_kind::other && choice->index == MULTIBUTCHER ) ) {
             add_msg( m_info,
                      _( "You are not in the mood and the prospect of guts and blood on your hands convinces you to turn away." ) );
         } else {
@@ -503,81 +570,12 @@ void game::butcher( const std::optional<tripoint_bub_ms> &p )
         }
         return;
     }
-    const std::vector<Character *> helpers = ccb::domains::character::get_crafting_helpers( sim_world().u );
+
+    const std::vector<Character *> helpers = ccb::domains::character::get_crafting_helpers( u );
     for( std::size_t i = 0; i < helpers.size() && i < 3; i++ ) {
         add_msg( m_info, _( "%s helps with this task…" ), helpers[i]->get_name() );
     }
-    const auto butcher_selected = [&]( const std::vector<item_location> &targets,
-    butcher_type action ) {
-        std::vector<butchery_selection> selected;
-        if( query_butchery_selection( sim_world().u, targets, action, selected ) &&
-            !cata_mp::client_start_butchery( selected ) ) {
-            start_owned_butchery( sim_world().u, selected );
-        }
-    };
-    const auto salvage_selected = [&]( const std::vector<item_location> &targets, bool bulk ) {
-        if( !salvage_iuse || !salvage_source ) {
-            return;
-        }
-        item_activation_choices choices;
-        if( !salvage_iuse->confirm_salvage_choices( sim_world().u, *salvage_source, targets, bulk, choices ) ||
-            !salvage_source ) {
-            return;
-        }
-        std::string method = "salvage";
-        if( !cata_mp::client_activate_item( salvage_source, method, std::nullopt, &choices ) ) {
-            sim_world().u.invoke_item( salvage_source.get_item(), method, sim_world().u.pos_bub(), sim_world().u.get_moves(), &choices );
-        }
-    };
-    switch( butcher_select ) {
-        case BUTCHER_OTHER:
-            if( indexer_index == MULTISALVAGE ) {
-                std::vector<item_location> targets;
-                targets.reserve( salvageables.size() );
-                for( const map_stack::iterator &target : salvageables ) {
-                    targets.emplace_back( map_cursor( pos ), &*target );
-                }
-                salvage_selected( targets, true );
-            } else if( indexer_index == MULTIBUTCHER ) {
-                const std::optional<butcher_type> bt = butcher_submenu( corpses );
-                if( bt.has_value() ) {
-                    std::vector<item_location> targets;
-                    targets.reserve( corpses.size() );
-                    for( const map_stack::iterator &it : corpses ) {
-                        targets.emplace_back( map_cursor( pos ), &*it );
-                    }
-                    butcher_selected( targets, *bt );
-                }
-            } else if( indexer_index == MULTIDISASSEMBLE_ONE ) {
-                ccb::domains::character::disassemble_all( sim_world().u,  true );
-            } else if( indexer_index == MULTIDISASSEMBLE_ALL ) {
-                ccb::domains::character::disassemble_all( sim_world().u,  false );
-            } else {
-                debugmsg( "Invalid butchery type: %d", indexer_index );
-                return;
-            }
-            break;
-        case BUTCHER_CORPSE: {
-            const std::optional<butcher_type> bt = butcher_submenu( corpses, indexer_index );
-            if( bt.has_value() ) {
-                item_location corpse_loc( map_cursor( pos ), &*corpses[indexer_index] );
-                butcher_selected( { corpse_loc }, *bt );
-            }
-        }
-        break;
-        case BUTCHER_DISASSEMBLE: {
-            // Pick index of first item in the disassembly stack
-            item *const target = &*disassembly_stacks[indexer_index].first;
-            ccb::domains::character::disassemble( sim_world().u,  item_location( map_cursor( pos ), target ), true );
-        }
-        break;
-        case BUTCHER_SALVAGE: {
-            // Pick the first original item in the selected display stack.
-            item *const target = &*salvage_stacks[indexer_index].first;
-            salvage_selected( { item_location( map_cursor( pos ), target ) }, false );
-        }
-        break;
-    }
+    execute_butcher_choice( u, pos, cand, disassembly_stacks, salvage_stacks, *choice );
 }
 pulp_data game::calculate_character_ability_to_pulp( const Character &you )
 {

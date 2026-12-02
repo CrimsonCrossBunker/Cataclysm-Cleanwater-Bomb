@@ -79,16 +79,53 @@
 #include "vitamin.h"
 #include "weighted_list.h"
 #include "item_core_internal.h"
+#include "sim/items/item_finalize_pipeline.h"
 
 static const ammotype ammo_NULL( "NULL" );
 
 namespace ccb::internal::item_core_split
 {
 
-void check_itype_slots_and_links(
-    const Item_factory &factory, const itype *type, std::string &msg,
-    const std::function<bool( std::string &, const ammotype & )> &check_ammo )
+namespace
 {
+
+struct slot_check_ctx {
+    const Item_factory &factory;
+    const itype *type;
+    std::string &msg;
+    const std::function<bool( std::string &, const ammotype & )> &check_ammo;
+};
+
+void check_fermentable_results(
+    const Item_factory &factory,
+    const std::map<std::pair<itype_id, std::string>, int> &results,
+    std::string &msg )
+{
+    if( results.empty() ) {
+        msg += "empty product list\n";
+    }
+    for( const auto &b : results ) {
+        if( !factory.has_template( b.first.first ) ) {
+            msg += string_format( "invalid result id %s\n", b.first.first.c_str() );
+        }
+        const std::vector<itype_variant_data> &variants = b.first.first->variants;
+        const auto has_variant = [&b]( const itype_variant_data & variant ) {
+            return b.first.second == variant.id;
+        };
+        if( !b.first.second.empty() &&
+            std::find_if( variants.begin(), variants.end(), has_variant ) == variants.end() ) {
+            msg += string_format( "Invalid variant %s for result %s\n", b.first.second, b.first.first.c_str() );
+        }
+    }
+}
+
+void slot_stage_organic_and_comestible( void *raw )
+{
+    slot_check_ctx &ctx = *static_cast<slot_check_ctx *>( raw );
+    const Item_factory &factory = ctx.factory;
+    const itype *type = ctx.type;
+    std::string &msg = ctx.msg;
+
     if( type->comestible ) {
         if( !type->comestible->tool.is_null() ) {
             const itype *req_tool = factory.find_template( type->comestible->tool );
@@ -96,33 +133,27 @@ void check_itype_slots_and_links(
                 msg += string_format( "invalid tool property %s\n", type->comestible->tool.c_str() );
             }
         }
-
-        // TODO: Remove invalid, just make those items not comestibles
         static const std::set<std::string> allowed_ctypes = { "FOOD", "DRINK", "MED", "INVALID" };
         if( allowed_ctypes.count( type->comestible->comesttype ) == 0 ) {
             msg += string_format( "Invalid comestible type %s\n", type->comestible->comesttype );
         }
         if( !type->comestible->cooks_like.is_empty() &&
             !factory.has_template( type->comestible->cooks_like ) ) {
-            msg += string_format( "invalid cooks_like %s\n",
-                                  type->comestible->cooks_like.c_str() );
+            msg += string_format( "invalid cooks_like %s\n", type->comestible->cooks_like.c_str() );
         }
         if( !type->comestible->eats_like.is_empty() &&
             !factory.has_template( type->comestible->eats_like ) ) {
-            msg += string_format( "invalid eats_like %s\n",
-                                  type->comestible->eats_like.c_str() );
+            msg += string_format( "invalid eats_like %s\n", type->comestible->eats_like.c_str() );
         }
         if( !type->comestible->smoking_result.is_null() &&
             !type->comestible->smoking_result.is_empty() &&
             !factory.has_template( type->comestible->smoking_result ) ) {
-            msg += string_format( "invalid smoking_result %s\n",
-                                  type->comestible->smoking_result.c_str() );
+            msg += string_format( "invalid smoking_result %s\n", type->comestible->smoking_result.c_str() );
         }
         if( !type->comestible->cook_result.is_null() &&
             !type->comestible->cook_result.is_empty() &&
             !factory.has_template( type->comestible->cook_result ) ) {
-            msg += string_format( "invalid cook_result %s\n",
-                                  type->comestible->cook_result.c_str() );
+            msg += string_format( "invalid cook_result %s\n", type->comestible->cook_result.c_str() );
         }
         if( type->comestible->rot_spawn.rot_spawn_monster != mtype_id::NULL_ID() &&
             !type->comestible->rot_spawn.rot_spawn_monster.is_valid() ) {
@@ -139,48 +170,13 @@ void check_itype_slots_and_links(
         if( type->brewable->time < 1_turns ) {
             msg += "brewable time is less than 1 turn\n";
         }
-
-        if( type->brewable->results.empty() ) {
-            msg += "empty product list\n";
-        }
-
-        for( const std::pair<const std::pair<itype_id, std::string>, int> &b : type->brewable->results ) {
-            if( !factory.has_template( b.first.first ) ) {
-                msg += string_format( "invalid result id %s\n", b.first.first.c_str() );
-            }
-            const std::vector<itype_variant_data> &variants = b.first.first->variants;
-            const auto has_variant = [&b]( const itype_variant_data & variant ) {
-                return b.first.second == variant.id;
-            };
-            if( !b.first.second.empty() &&
-                std::find_if( variants.begin(), variants.end(), has_variant ) == variants.end() ) {
-                msg += string_format( "Invalid variant %s for result %s\n", b.first.second, b.first.first.c_str() );
-            }
-        }
+        check_fermentable_results( factory, type->brewable->results, msg );
     }
     if( type->compostable ) {
         if( type->compostable->time < 1_turns ) {
             msg += "fermenting time is less than 1 turn\n";
         }
-
-        if( type->compostable->results.empty() ) {
-            msg += "empty product list\n";
-        }
-
-        for( const std::pair<const std::pair<itype_id, std::string>, int> &b :
-             type->compostable->results ) {
-            if( !factory.has_template( b.first.first ) ) {
-                msg += string_format( "invalid result id %s\n", b.first.first.c_str() );
-            }
-            const std::vector<itype_variant_data> &variants = b.first.first->variants;
-            const auto has_variant = [&b]( const itype_variant_data & variant ) {
-                return b.first.second == variant.id;
-            };
-            if( !b.first.second.empty() &&
-                std::find_if( variants.begin(), variants.end(), has_variant ) == variants.end() ) {
-                msg += string_format( "Invalid variant %s for result %s\n", b.first.second, b.first.first.c_str() );
-            }
-        }
+        check_fermentable_results( factory, type->compostable->results, msg );
     }
     if( type->seed ) {
         for( const auto &pair : type->seed->get_growth_stages() ) {
@@ -197,10 +193,18 @@ void check_itype_slots_and_links(
             }
         }
         if( type->seed->water_consumption < 0 ) {
-            msg += string_format( "seed %s has negative water_consumption\n",
-                                  type->id.c_str() );
+            msg += string_format( "seed %s has negative water_consumption\n", type->id.c_str() );
         }
     }
+}
+
+void slot_stage_book_ammo_and_battery( void *raw )
+{
+    slot_check_ctx &ctx = *static_cast<slot_check_ctx *>( raw );
+    const Item_factory &factory = ctx.factory;
+    const itype *type = ctx.type;
+    std::string &msg = ctx.msg;
+
     if( type->book ) {
         if( type->book->skill && !type->book->skill.is_valid() ) {
             msg += "uses invalid book skill.\n";
@@ -235,7 +239,7 @@ void check_itype_slots_and_links(
         if( !type->ammo->type && type->ammo->type != ammo_NULL ) {
             msg += "must define at least one ammo type\n";
         }
-        check_ammo( msg, type->ammo->type );
+        ctx.check_ammo( msg, type->ammo->type );
         if( type->ammo->casing && ( !factory.has_template( *type->ammo->casing ) ||
                                     type->ammo->casing->is_null() ) ) {
             msg += string_format( "invalid casing property %s\n", type->ammo->casing->c_str() );
@@ -250,25 +254,29 @@ void check_itype_slots_and_links(
             msg += string_format( "invalid shot definition, shot damage with no shot count." );
         }
     }
-    if( type->battery ) {
-        if( type->battery->max_capacity < 0_mJ ) {
-            msg += "battery cannot have negative maximum charge\n";
-        }
+    if( type->battery && type->battery->max_capacity < 0_mJ ) {
+        msg += "battery cannot have negative maximum charge\n";
     }
+}
+
+void slot_stage_gun_and_mods( void *raw )
+{
+    slot_check_ctx &ctx = *static_cast<slot_check_ctx *>( raw );
+    const Item_factory &factory = ctx.factory;
+    const itype *type = ctx.type;
+    std::string &msg = ctx.msg;
+
     if( type->gun ) {
         for( const ammotype &at : type->gun->ammo ) {
-            check_ammo( msg, at );
+            ctx.check_ammo( msg, at );
         }
         if( type->gun->ammo.empty() ) {
-            // if gun doesn't use ammo forbid both integral or detachable magazines
             if( static_cast<bool>( type->gun->clip ) || !type->magazines.empty() ) {
                 msg += "cannot specify clip_size or magazine without ammo type\n";
             }
-
             if( type->has_flag( flag_RELOAD_AND_SHOOT ) ) {
                 msg += "RELOAD_AND_SHOOT requires an ammo type to be specified\n";
             }
-
         } else {
             if( type->has_flag( flag_RELOAD_AND_SHOOT ) && !type->magazines.empty() ) {
                 msg += "RELOAD_AND_SHOOT cannot be used with magazines\n";
@@ -282,7 +290,6 @@ void check_itype_slots_and_links(
         if( type->gun->barrel_volume < 0_ml ) {
             msg += "gun barrel volume cannot be negative\n";
         }
-
         if( !type->gun->skill_used ) {
             msg += "uses no skill\n";
         } else if( !type->gun->skill_used.is_valid() ) {
@@ -315,15 +322,13 @@ void check_itype_slots_and_links(
     }
     if( type->mod ) {
         for( const ammotype &at : type->mod->ammo_modifier ) {
-            check_ammo( msg, at );
+            ctx.check_ammo( msg, at );
         }
-
         for( const auto &e : type->mod->acceptable_ammo ) {
-            check_ammo( msg, e );
+            ctx.check_ammo( msg, e );
         }
-
         for( const auto &e : type->mod->magazine_adaptor ) {
-            check_ammo( msg, e.first );
+            ctx.check_ammo( msg, e.first );
             if( e.second.empty() ) {
                 msg += string_format( "no magazines specified for ammo type %s\n", e.first.str() );
             }
@@ -335,9 +340,18 @@ void check_itype_slots_and_links(
             }
         }
     }
+}
+
+void slot_stage_magazines_tools_and_uses( void *raw )
+{
+    slot_check_ctx &ctx = *static_cast<slot_check_ctx *>( raw );
+    const Item_factory &factory = ctx.factory;
+    const itype *type = ctx.type;
+    std::string &msg = ctx.msg;
+
     if( type->magazine ) {
         for( const ammotype &at : type->magazine->type ) {
-            check_ammo( msg, at );
+            ctx.check_ammo( msg, at );
         }
         if( type->magazine->type.empty() ) {
             msg += "magazine did not specify ammo type\n";
@@ -352,8 +366,6 @@ void check_itype_slots_and_links(
         const itype *da = factory.find_template( default_ammo );
         if( da->ammo && type->magazine->type.count( da->ammo->type ) ) {
             if( !factory.migrations.count( type->id ) && !item_is_blacklisted( type->id ) ) {
-                // Verify that the default amnmo can actually be put in this
-                // item
                 item( type ).ammo_set( default_ammo, 1 );
             }
         } else {
@@ -367,9 +379,7 @@ void check_itype_slots_and_links(
             msg += string_format( "invalid linkage property %s\n", type->magazine->linkage->c_str() );
         }
     }
-
-    for( const std::pair<const string_id<ammunition_type>, std::set<itype_id >> &ammo_variety :
-         type->magazines ) {
+    for( const auto &ammo_variety : type->magazines ) {
         if( ammo_variety.second.empty() ) {
             msg += string_format( "no magazine specified for %s\n", ammo_variety.first.str() );
         }
@@ -391,16 +401,13 @@ void check_itype_slots_and_links(
                            "speedloader %s capacity (%d) does not match gun capacity (%d).\n",
                            magazine.str(), mag_ptr->magazine->capacity, type->gun->clip );
             } else {
-                // Verify that every magazine type can actually be put in
-                // this item
                 item( type ).put_in( item( magazine ), pocket_type::MAGAZINE_WELL );
             }
         }
     }
-
     if( type->tool ) {
         for( const ammotype &at : type->tool->ammo_id ) {
-            check_ammo( msg, at );
+            ctx.check_ammo( msg, at );
         }
         if( !type->tool->revert_msg.empty() && !type->transform_into ) {
             msg += "cannot specify revert_msg without revert_to\n";
@@ -409,27 +416,21 @@ void check_itype_slots_and_links(
             msg += string_format( "invalid tool subtype %s\n", type->tool->subtype.str() );
         }
     }
-    if( type->bionic ) {
-        if( !type->bionic->id.is_valid() ) {
-            msg += string_format( "there is no bionic with id %s\n", type->bionic->id.c_str() );
-        }
+    if( type->bionic && !type->bionic->id.is_valid() ) {
+        msg += string_format( "there is no bionic with id %s\n", type->bionic->id.c_str() );
     }
-
     for( const auto &elem : type->use_methods ) {
         const iuse_actor *actor = elem.second.get_actor_ptr();
-
         cata_assert( actor );
         if( !actor->is_valid() ) {
             msg += string_format( "item action \"%s\" was not described.\n", actor->type.c_str() );
         }
     }
-
     const bool could_hold_ammo = type->gun || type->magazine ||
     std::any_of( type->pockets.begin(), type->pockets.end(), []( const pocket_data & p ) {
         return p.type == pocket_type::MAGAZINE;
     } );
     if( could_hold_ammo && !factory.migrations.count( type->id ) && !item_is_blacklisted( type->id ) ) {
-        // If type has a default ammo then check it can fit within
         item tmp_item( type );
         if( tmp_item.is_gun() || tmp_item.is_magazine() ) {
             if( itype_id ammo_id = tmp_item.ammo_default() ) {
@@ -437,12 +438,39 @@ void check_itype_slots_and_links(
             }
         }
     }
-
     if( type->transform_into && ( !factory.has_template( type->transform_into.value().target ) ||
                                   type->transform_into.value().target.is_null() ) ) {
         msg += string_format( "invalid revert_to property %s\n does not exist",
                               type->transform_into.value().target.c_str() );
     }
+}
+
+const ccb::sim::items::ItemFinalizePipeline &slot_check_pipeline()
+{
+    static const ccb::sim::items::ItemFinalizePipeline pipeline = []() {
+        ccb::sim::items::ItemFinalizePipeline p;
+        constexpr std::array<std::pair<const char *, void( * )( void * )>, 4> stages = {{
+            { "organic_and_comestible", &slot_stage_organic_and_comestible },
+            { "book_ammo_and_battery", &slot_stage_book_ammo_and_battery },
+            { "gun_and_mods", &slot_stage_gun_and_mods },
+            { "magazines_tools_and_uses", &slot_stage_magazines_tools_and_uses }
+        }};
+        for( const auto &[name, fn] : stages ) {
+            p.add_stage( name, fn );
+        }
+        return p;
+    }();
+    return pipeline;
+}
+
+} // namespace
+
+void check_itype_slots_and_links(
+    const Item_factory &factory, const itype *type, std::string &msg,
+    const std::function<bool( std::string &, const ammotype & )> &check_ammo )
+{
+    slot_check_ctx ctx{ factory, type, msg, check_ammo };
+    slot_check_pipeline().run_all( &ctx );
 }
 
 } // namespace ccb::internal::item_core_split

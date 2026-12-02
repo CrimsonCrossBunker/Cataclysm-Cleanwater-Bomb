@@ -360,6 +360,91 @@ build_reqs get_build_reqs_for_furn_ter_ids(
 namespace ccb::internal::crafting_split
 {
 
+namespace
+{
+
+std::vector<std::string> format_construction_stage_buffer(
+    const construction &current_con, const int stage_counter, const bool multi_stage,
+    avatar &player_character, const temp_crafting_inventory &total_inv,
+    const int available_window_width, const nc_color &color_stage )
+{
+    std::vector<std::string> current_buffer;
+    const auto add_folded = [&]( const std::vector<std::string> &folded ) {
+        current_buffer.insert( current_buffer.end(), folded.begin(), folded.end() );
+    };
+    const auto add_line = [&]( const std::string & line ) {
+        add_folded( foldstring( line, available_window_width ) );
+    };
+
+    if( !current_con.post_terrain.empty() ) {
+        if( multi_stage ) {
+            const std::string result_string = current_con.post_is_furniture
+                                              ? furn_str_id( current_con.post_terrain ).obj().name()
+                                              : ter_str_id( current_con.post_terrain ).obj().name();
+            add_line( string_format( _( "Stage/Variant #%d: " ), stage_counter ) +
+                      colorize( result_string, color_title ) );
+        }
+        std::string current_line = _( "Result: " );
+        if( current_con.post_is_furniture ) {
+            current_line += colorize( furn_str_id( current_con.post_terrain ).obj().description, color_data );
+            furn_id fid( current_con.post_terrain );
+            if( !fid->crafting_pseudo_item.is_empty() ) {
+                current_line += furniture_qualities_string( fid );
+            }
+        } else {
+            current_line += colorize( ter_str_id( current_con.post_terrain ).obj().description, color_data );
+        }
+        add_line( current_line );
+    }
+
+    if( current_con.required_skills.empty() ) {
+        add_line( _( "N/A" ) );
+    } else {
+        std::string current_line = _( "Required skills: " ) + enumerate_as_string(
+                                       current_con.required_skills.begin(), current_con.required_skills.end(),
+        [&player_character]( const std::pair<skill_id, int> &skill ) {
+            const int s_lvl = player_character.get_skill_level( skill.first );
+            const nc_color col = s_lvl < skill.second ? c_red
+                                 : s_lvl < skill.second * 1.25 ? c_light_blue : c_green;
+            return colorize( string_format( "%s (%d)", skill.first.obj().name(), skill.second ), col );
+        }, enumeration_conjunction::none );
+        add_line( current_line );
+    }
+
+    if( !current_con.pre_terrain.empty() ) {
+        std::vector<std::string> require_names( current_con.pre_terrain.size() );
+        if( current_con.pre_is_furniture ) {
+            std::transform( current_con.pre_terrain.cbegin(), current_con.pre_terrain.cend(),
+            require_names.begin(), []( const std::string & pre_terrain ) {
+                return furn_str_id( pre_terrain )->name();
+            } );
+        } else {
+            std::transform( current_con.pre_terrain.cbegin(), current_con.pre_terrain.cend(),
+            require_names.begin(), []( const std::string & pre_terrain ) {
+                return ter_str_id( pre_terrain )->name();
+            } );
+        }
+        const nc_color pre_color = has_pre_terrain( current_con ) ? c_green : c_red;
+        add_line( _( "Requires: " ) + colorize( enumerate_as_string( require_names,
+                  enumeration_conjunction::or_ ), pre_color ) );
+    }
+    if( !current_con.pre_flags.empty() ) {
+        add_line( string_format( _( "Required conditions: %s" ), has_pre_flags_colorize( current_con ) ) );
+    }
+    if( !current_con.pre_note.empty() ) {
+        add_line( _( "Annotation: " ) + colorize( current_con.pre_note, color_data ) );
+    }
+
+    add_folded( current_con.get_folded_time_string( available_window_width ) );
+    add_folded( current_con.requirements->get_folded_tools_list(
+                    &player_character, available_window_width, color_stage, total_inv ) );
+    add_folded( current_con.requirements->get_folded_components_list(
+                    &player_character, available_window_width, color_stage, total_inv, is_crafting_component ) );
+    return current_buffer;
+}
+
+} // namespace
+
 void build_construction_info_buffer(
     const int w_height, const std::vector<std::string> &notes,
     const std::vector<construction_group_str_id> &constructs,
@@ -369,197 +454,56 @@ void build_construction_info_buffer(
     int &current_construct_breakpoint, std::vector<int> &construct_buffer_breakpoints,
     std::vector<std::string> &full_construct_buffer, int &total_project_breakpoints )
 {
-    std::vector<std::vector<std::string>> construct_buffers;
-    //leave room for top and bottom UI text
     available_buffer_height = w_height - 3 - 3 - static_cast<int>( notes.size() );
-
-    if( !constructs.empty() ) {
-        if( select >= static_cast<int>( constructs.size() ) ) {
-            select = 0;
-        }
-        const construction_group_str_id &current_group = constructs[select];
-
-        //construct the project list buffer
-
-        // Print stages and their requirement.
-        std::vector<const construction *> options = constructions_by_group( current_group );
-
-        construct_buffers.clear();
-        current_construct_breakpoint = 0;
-        construct_buffer_breakpoints.clear();
-        full_construct_buffer.clear();
-        int stage_counter = 0;
-        for( std::vector<const construction *>::iterator it = options.begin();
-             it != options.end(); ++it ) {
-            stage_counter++;
-            const construction *current_con = *it;
-            if( filter_mode == 1 ) {
-                // show stages where skills & materials are satisfied but location is not
-                if( !( ::player_can_build( player_character, total_inv, *current_con, true ) &&
-                       !can_construct( *current_con ) ) ) {
-                    continue;
-                }
-            } else if( filter_mode == 2 ) {
-                // show stages that are buildable here (skills & materials + location)
-                if( !( ::player_can_build( player_character, total_inv, *current_con, true ) &&
-                       can_construct( *current_con ) ) ) {
-                    continue;
-                }
-            }
-            // Update the cached availability of components and tools in the requirement object
-            current_con->requirements->can_make_with_inventory( &get_player_character(), total_inv,
-                    is_crafting_component, 1, craft_flags::none, false );
-
-            std::vector<std::string> current_buffer;
-
-            const auto add_folded = [&]( const std::vector<std::string> &folded ) {
-                current_buffer.insert( current_buffer.end(), folded.begin(), folded.end() );
-            };
-            const auto add_line = [&]( const std::string & line ) {
-                add_folded( foldstring( line, available_window_width ) );
-            };
-
-            // display final product name only if more than one step.
-            // Assume single stage constructions should be clear
-            // in their title what their result is.
-            if( !current_con->post_terrain.empty() && options.size() > 1 ) {
-                //also print out stage number when multiple stages are available
-                std::string current_line = string_format( _( "Stage/Variant #%d: " ), stage_counter );
-
-                // print name of the result of each stage
-                std::string result_string;
-                if( current_con->post_is_furniture ) {
-                    result_string = furn_str_id( current_con->post_terrain ).obj().name();
-                } else {
-                    result_string = ter_str_id( current_con->post_terrain ).obj().name();
-                }
-                current_line += colorize( result_string, color_title );
-                add_line( current_line );
-
-                // display description of the result for multi-stages
-                current_line = _( "Result: " );
-                if( current_con->post_is_furniture ) {
-                    current_line += colorize(
-                                        furn_str_id( current_con->post_terrain ).obj().description,
-                                        color_data
-                                    );
-                    furn_id fid( current_con->post_terrain );
-                    if( !fid->crafting_pseudo_item.is_empty() ) {
-                        current_line += furniture_qualities_string( fid );
-                    }
-                } else {
-                    current_line += colorize(
-                                        ter_str_id( current_con->post_terrain ).obj().description,
-                                        color_data
-                                    );
-                }
-                add_line( current_line );
-
-                // display description of the result for single stages
-            } else if( !current_con->post_terrain.empty() ) {
-                std::string current_line = _( "Result: " );
-                if( current_con->post_is_furniture ) {
-                    current_line += colorize(
-                                        furn_str_id( current_con->post_terrain ).obj().description,
-                                        color_data
-                                    );
-                    furn_id fid( current_con->post_terrain );
-                    if( !fid->crafting_pseudo_item.is_empty() ) {
-                        current_line += furniture_qualities_string( fid );
-                    }
-                } else {
-                    current_line += colorize(
-                                        ter_str_id( current_con->post_terrain ).obj().description,
-                                        color_data
-                                    );
-                }
-                add_line( current_line );
-            }
-
-            // display required skill and difficulty
-            if( current_con->required_skills.empty() ) {
-                add_line( _( "N/A" ) );
-            } else {
-                std::string current_line = _( "Required skills: " ) + enumerate_as_string(
-                                               current_con->required_skills.begin(), current_con->required_skills.end(),
-                [&player_character]( const std::pair<skill_id, int> &skill ) {
-                    nc_color col;
-                    int s_lvl = player_character.get_skill_level( skill.first );
-                    if( s_lvl < skill.second ) {
-                        col = c_red;
-                    } else if( s_lvl < skill.second * 1.25 ) {
-                        col = c_light_blue;
-                    } else {
-                        col = c_green;
-                    }
-
-                    return colorize( string_format( "%s (%d)", skill.first.obj().name(), skill.second ), col );
-                }, enumeration_conjunction::none );
-                add_line( current_line );
-            }
-
-            // TODO: Textify pre_flags to provide a bit more information.
-            // Example: First step of dig pit could say something about
-            // requiring diggable ground.
-            if( !current_con->pre_terrain.empty() ) {
-                // C++20 will allow this to be generated on demand with a std::ranges::views::transform
-                std::vector<std::string> require_names( current_con->pre_terrain.size() );
-                if( current_con->pre_is_furniture ) {
-                    std::transform( current_con->pre_terrain.cbegin(), current_con->pre_terrain.cend(),
-                    require_names.begin(), []( std::string pre_terrain ) {
-                        return furn_str_id( pre_terrain )->name();
-                    } );
-                } else {
-                    std::transform( current_con->pre_terrain.cbegin(), current_con->pre_terrain.cend(),
-                    require_names.begin(), []( std::string pre_terrain ) {
-                        return ter_str_id( pre_terrain )->name();
-                    } );
-                }
-                //TODO: per-requirement colorizing like has_pre_flags_colorize
-                nc_color pre_color = has_pre_terrain( *current_con ) ? c_green : c_red;
-                add_line( _( "Requires: " ) + colorize( enumerate_as_string( require_names,
-                        enumeration_conjunction::or_ ), pre_color ) );
-            }
-            if( !current_con->pre_flags.empty() ) {
-                add_line( string_format( _( "Required conditions: %s" ), has_pre_flags_colorize( *current_con ) ) );
-            }
-            if( !current_con->pre_note.empty() ) {
-                add_line( _( "Annotation: " ) + colorize( current_con->pre_note, color_data ) );
-            }
-            // get pre-folded versions of the rest of the construction project to be displayed later
-
-            // get time needed
-            add_folded( current_con->get_folded_time_string( available_window_width ) );
-
-            add_folded( current_con->requirements->get_folded_tools_list( &player_character,
-                    available_window_width, color_stage, total_inv ) );
-
-            add_folded( current_con->requirements->get_folded_components_list( &player_character,
-                    available_window_width, color_stage, total_inv, is_crafting_component ) );
-
-            construct_buffers.push_back( current_buffer );
-        }
-
-        //determine where the printing starts for each project, so it can be scrolled to those points
-        size_t current_buffer_location = 0;
-        for( size_t i = 0; i < construct_buffers.size(); i++ ) {
-            construct_buffer_breakpoints.push_back( static_cast<int>( current_buffer_location ) );
-            full_construct_buffer.insert( full_construct_buffer.end(), construct_buffers[i].begin(),
-                                          construct_buffers[i].end() );
-
-            //handle text too large for one screen
-            if( construct_buffers[i].size() > static_cast<size_t>( available_buffer_height ) ) {
-                construct_buffer_breakpoints.push_back( static_cast<int>( current_buffer_location +
-                        static_cast<size_t>( available_buffer_height ) ) );
-            }
-            current_buffer_location += construct_buffers[i].size();
-            if( i < construct_buffers.size() - 1 ) {
-                full_construct_buffer.emplace_back( );
-                current_buffer_location++;
-            }
-        }
-        total_project_breakpoints = static_cast<int>( construct_buffer_breakpoints.size() );
+    if( constructs.empty() ) {
+        return;
     }
+    if( select >= static_cast<int>( constructs.size() ) ) {
+        select = 0;
+    }
+    const std::vector<const construction *> options = constructions_by_group( constructs[select] );
+    std::vector<std::vector<std::string>> construct_buffers;
+    current_construct_breakpoint = 0;
+    construct_buffer_breakpoints.clear();
+    full_construct_buffer.clear();
+
+    int stage_counter = 0;
+    for( const construction *current_con : options ) {
+        stage_counter++;
+        if( filter_mode == 1 ) {
+            if( !( ::player_can_build( player_character, total_inv, *current_con, true ) &&
+                   !can_construct( *current_con ) ) ) {
+                continue;
+            }
+        } else if( filter_mode == 2 ) {
+            if( !( ::player_can_build( player_character, total_inv, *current_con, true ) &&
+                   can_construct( *current_con ) ) ) {
+                continue;
+            }
+        }
+        current_con->requirements->can_make_with_inventory(
+            &player_character, total_inv, is_crafting_component, 1, craft_flags::none, false );
+        construct_buffers.push_back( format_construction_stage_buffer(
+                                         *current_con, stage_counter, options.size() > 1,
+                                         player_character, total_inv, available_window_width, color_stage ) );
+    }
+
+    size_t current_buffer_location = 0;
+    for( size_t i = 0; i < construct_buffers.size(); i++ ) {
+        construct_buffer_breakpoints.push_back( static_cast<int>( current_buffer_location ) );
+        full_construct_buffer.insert( full_construct_buffer.end(), construct_buffers[i].begin(),
+                                      construct_buffers[i].end() );
+        if( construct_buffers[i].size() > static_cast<size_t>( available_buffer_height ) ) {
+            construct_buffer_breakpoints.push_back( static_cast<int>( current_buffer_location +
+                                                    static_cast<size_t>( available_buffer_height ) ) );
+        }
+        current_buffer_location += construct_buffers[i].size();
+        if( i < construct_buffers.size() - 1 ) {
+            full_construct_buffer.emplace_back();
+            current_buffer_location++;
+        }
+    }
+    total_project_breakpoints = static_cast<int>( construct_buffer_breakpoints.size() );
 }
 
 void finish_place_construction(

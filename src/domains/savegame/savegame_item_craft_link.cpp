@@ -348,6 +348,98 @@ static bool step_tool_allocs_fit_recipe(
     return true;
 }
 
+namespace
+{
+
+bool stepless_tool_allocs_fit_recipe(
+    const recipe &making, const int batch_size,
+    const std::vector<std::vector<step_tool_alloc>> &step_tool_allocs )
+{
+    if( step_tool_allocs.size() > 1 ) {
+        return false;
+    }
+    const int batch_mult = std::max( batch_size, 1 );
+    const std::vector<std::vector<tool_comp>> &tool_groups = making.simple_requirements().get_tools();
+    const std::vector<step_tool_alloc> empty_row;
+    const std::vector<step_tool_alloc> &step0 = step_tool_allocs.empty() ? empty_row : step_tool_allocs[0];
+    for( const step_tool_alloc &a : step0 ) {
+        if( a.consumed_buckets < 0 || a.consumed_buckets > 20 ||
+            a.step_count_units != std::max( 0, a.sel.comp.count ) * batch_mult ||
+            !alloc_source_valid( a ) ) {
+            return false;
+        }
+    }
+    if( step0.size() != tool_groups.size() ) {
+        return false;
+    }
+    std::vector<bool> alloc_used( step0.size(), false );
+    for( const std::vector<tool_comp> &grp : tool_groups ) {
+        bool matched = false;
+        for( size_t k = 0; k < step0.size(); ++k ) {
+            if( !alloc_used[k] && tool_in_group( grp, step0[k] ) ) {
+                alloc_used[k] = true;
+                matched = true;
+                break;
+            }
+        }
+        if( !matched ) {
+            return false;
+        }
+    }
+    return true;
+}
+
+void reconcile_deserialized_craft_staleness(
+    ccb::domains::items::ItemCraftData &data,
+    const bool allocs_cleared, const bool bindings_stale )
+{
+    bool stale = false;
+    if( data.making && !data.disassembly ) {
+        if( allocs_cleared ) {
+            stale = true;
+        }
+        if( !data.step_plans.empty() && data.making->has_steps() &&
+            data.step_plans.size() != data.making->steps().size() ) {
+            stale = true;
+        }
+        if( !stale && data.passive_started_at != calendar::before_time_starts ) {
+            const bool no_steps = !data.making->has_steps();
+            const bool current_step_attended =
+                data.making->has_steps() &&
+                data.current_step >= 0 &&
+                data.current_step < static_cast<int>( data.making->steps().size() ) &&
+                data.making->steps()[data.current_step].attention != step_attention::unattended;
+            if( no_steps || current_step_attended ) {
+                stale = true;
+            }
+        }
+    }
+    if( stale ) {
+        data.step_plans.clear();
+        data.passive_started_at = calendar::before_time_starts;
+        data.ready_at = calendar::before_time_starts;
+        data.alarm_at = calendar::before_time_starts;
+        data.fail_at = calendar::before_time_starts;
+        data.pause_started_at = calendar::before_time_starts;
+        data.saved_ready_at = calendar::before_time_starts;
+        data.saved_alarm_at = calendar::before_time_starts;
+        data.saved_fail_at = calendar::before_time_starts;
+        data.env_check_at = calendar::before_time_starts;
+        data.passive_start_counter = 0;
+        data.passive_end_counter = 0;
+    }
+    if( stale || bindings_stale ) {
+        data.reservations.clear();
+        data.reserved_tile.reset();
+        data.reservation_expires_at = calendar::before_time_starts;
+        data.reservation_search_attempts = 0;
+        data.reservation_pool_fingerprint = 0;
+        data.reservation_pause_reason = 0;
+    }
+}
+
+} // namespace
+
 void ccb::domains::items::ItemCraftData::deserialize( const JsonObject &obj )
 {
     obj.allow_omitted_members();
@@ -373,9 +465,6 @@ void ccb::domains::items::ItemCraftData::deserialize( const JsonObject &obj )
     if( obj.has_member( "step_tool_allocs" ) ) {
         obj.read( "step_tool_allocs", step_tool_allocs );
     } else if( making && !making->has_steps() ) {
-        // A stepless save carries a single flat whole-recipe selection list;
-        // migrate it into the one implicit step.  Step recipes instead rebuild
-        // per-step on resume (handled by the shape check below).
         std::vector<comp_selection<tool_comp>> legacy;
         obj.read( "cached_tool_selections", legacy );
         step_tool_allocs.clear();
@@ -394,13 +483,8 @@ void ccb::domains::items::ItemCraftData::deserialize( const JsonObject &obj )
     current_step = obj.get_int( "current_step", 0 );
     step_progress = obj.get_float( "step_progress", 0.0 );
     bool allocs_cleared = false;
-    bool bindings_stale = false;
-    // Validate step index against the recipe's actual step count.
     if( making && making->has_steps() ) {
-        int max_step = static_cast<int>( making->steps().size() ) - 1;
-        current_step = std::clamp( current_step, 0, max_step );
-        // A legacy or recipe-edited save whose allocations no longer fit the
-        // recipe is dropped and rebuilt per-step on resume.
+        current_step = std::clamp( current_step, 0, static_cast<int>( making->steps().size() ) - 1 );
         if( !step_tool_allocs_fit_recipe( *making, batch_size, step_tool_allocs ) ) {
             step_tool_allocs.clear();
             tools_to_continue = false;
@@ -409,52 +493,7 @@ void ccb::domains::items::ItemCraftData::deserialize( const JsonObject &obj )
     } else if( making ) {
         current_step = 0;
         step_progress = 0.0;
-        // A stepless craft carries a single implicit-step allocation; drop it on
-        // a corrupt counter, units that disagree with the selected count, or a
-        // tool shape that no longer covers the recipe's tool groups, so a resume
-        // rebuilds it rather than metering off stale data and skipping a group.
-        bool stepless_ok = step_tool_allocs.size() <= 1;
-        if( stepless_ok ) {
-            const int batch_mult = std::max( batch_size, 1 );
-            const std::vector<std::vector<tool_comp>> &tool_groups =
-                making->simple_requirements().get_tools();
-            // An empty list means no implicit-step row; treat it as a zero-length
-            // row so the bijection below rejects it when the recipe has tools.
-            const std::vector<step_tool_alloc> empty_row;
-            const std::vector<step_tool_alloc> &step0 =
-                step_tool_allocs.empty() ? empty_row : step_tool_allocs[0];
-            for( const step_tool_alloc &a : step0 ) {
-                if( a.consumed_buckets < 0 || a.consumed_buckets > 20 ||
-                    a.step_count_units != std::max( 0, a.sel.comp.count ) * batch_mult ||
-                    !alloc_source_valid( a ) ) {
-                    stepless_ok = false;
-                    break;
-                }
-            }
-            // Require one allocation per tool group, each matching a distinct
-            // group, so a stale shape cannot leave a group unmetered.
-            if( stepless_ok && step0.size() != tool_groups.size() ) {
-                stepless_ok = false;
-            }
-            if( stepless_ok ) {
-                std::vector<bool> alloc_used( step0.size(), false );
-                for( const std::vector<tool_comp> &grp : tool_groups ) {
-                    bool matched = false;
-                    for( size_t k = 0; k < step0.size(); ++k ) {
-                        if( !alloc_used[k] && tool_in_group( grp, step0[k] ) ) {
-                            alloc_used[k] = true;
-                            matched = true;
-                            break;
-                        }
-                    }
-                    if( !matched ) {
-                        stepless_ok = false;
-                        break;
-                    }
-                }
-            }
-        }
-        if( !stepless_ok ) {
+        if( !stepless_tool_allocs_fit_recipe( *making, batch_size, step_tool_allocs ) ) {
             step_tool_allocs.clear();
             tools_to_continue = false;
             allocs_cleared = true;
@@ -463,6 +502,7 @@ void ccb::domains::items::ItemCraftData::deserialize( const JsonObject &obj )
         current_step = 0;
         step_progress = 0.0;
     }
+
     step_plans.clear();
     if( obj.has_array( "step_plans" ) ) {
         for( JsonObject row : obj.get_array( "step_plans" ) ) {
@@ -477,32 +517,21 @@ void ccb::domains::items::ItemCraftData::deserialize( const JsonObject &obj )
             step_plans.push_back( p );
         }
     }
-    if( obj.has_member( "passive_started_at" ) ) {
-        obj.read( "passive_started_at", passive_started_at );
-    }
-    if( obj.has_member( "ready_at" ) ) {
-        obj.read( "ready_at", ready_at );
-    }
-    if( obj.has_member( "alarm_at" ) ) {
-        obj.read( "alarm_at", alarm_at );
-    }
-    if( obj.has_member( "fail_at" ) ) {
-        obj.read( "fail_at", fail_at );
-    }
-    if( obj.has_member( "pause_started_at" ) ) {
-        obj.read( "pause_started_at", pause_started_at );
-    }
-    if( obj.has_member( "saved_ready_at" ) ) {
-        obj.read( "saved_ready_at", saved_ready_at );
-    }
-    if( obj.has_member( "saved_alarm_at" ) ) {
-        obj.read( "saved_alarm_at", saved_alarm_at );
-    }
-    if( obj.has_member( "saved_fail_at" ) ) {
-        obj.read( "saved_fail_at", saved_fail_at );
-    }
-    if( obj.has_member( "env_check_at" ) ) {
-        obj.read( "env_check_at", env_check_at );
+    const std::array<std::pair<const char *, time_point *>, 9> time_fields = {{
+        { "passive_started_at", &passive_started_at },
+        { "ready_at", &ready_at },
+        { "alarm_at", &alarm_at },
+        { "fail_at", &fail_at },
+        { "pause_started_at", &pause_started_at },
+        { "saved_ready_at", &saved_ready_at },
+        { "saved_alarm_at", &saved_alarm_at },
+        { "saved_fail_at", &saved_fail_at },
+        { "env_check_at", &env_check_at }
+    }};
+    for( const auto &[key, field] : time_fields ) {
+        if( obj.has_member( key ) ) {
+            obj.read( key, *field );
+        }
     }
     if( obj.has_member( "crafter_id" ) ) {
         obj.read( "crafter_id", crafter_id );
@@ -525,58 +554,9 @@ void ccb::domains::items::ItemCraftData::deserialize( const JsonObject &obj )
     reservation_pool_fingerprint = 0;
     obj.read( "reservation_pool_fingerprint", reservation_pool_fingerprint );
     reservation_pause_reason = obj.get_int( "reservation_pause_reason", 0 );
-    if( making && making->has_steps() &&
-        !bindings_fit_recipe( *making, current_step, reservations ) ) {
-        bindings_stale = true;
-    }
-    // Recipe-edit migration: drop stale passive runtime on shape mismatch.
-    bool stale = false;
-    if( making && !disassembly ) {
-        // Scrubbed allocs leave nothing to meter; drop the passive runtime too so
-        // an in-flight unattended step freezes for rebuild instead of finishing
-        // unmetered on load.
-        if( allocs_cleared ) {
-            stale = true;
-        }
-        if( !step_plans.empty() && making->has_steps() &&
-            step_plans.size() != making->steps().size() ) {
-            stale = true;
-        }
-        if( !stale && passive_started_at != calendar::before_time_starts ) {
-            const bool no_steps = !making->has_steps();
-            const bool current_step_attended = making->has_steps()
-                                               && current_step >= 0
-                                               && current_step < static_cast<int>( making->steps().size() )
-                                               && making->steps()[current_step].attention != step_attention::unattended;
-            if( no_steps || current_step_attended ) {
-                stale = true;
-            }
-        }
-    }
-    if( stale ) {
-        step_plans.clear();
-        passive_started_at = calendar::before_time_starts;
-        ready_at = calendar::before_time_starts;
-        alarm_at = calendar::before_time_starts;
-        fail_at = calendar::before_time_starts;
-        pause_started_at = calendar::before_time_starts;
-        saved_ready_at = calendar::before_time_starts;
-        saved_alarm_at = calendar::before_time_starts;
-        saved_fail_at = calendar::before_time_starts;
-        env_check_at = calendar::before_time_starts;
-        passive_start_counter = 0;
-        passive_end_counter = 0;
-    }
-    if( stale || bindings_stale ) {
-        // reservation_owner is kept so reconciliation can still find and clean this
-        // craft's index record; clearing the expiry makes that record inert.
-        reservations.clear();
-        reserved_tile.reset();
-        reservation_expires_at = calendar::before_time_starts;
-        reservation_search_attempts = 0;
-        reservation_pool_fingerprint = 0;
-        reservation_pause_reason = 0;
-    }
+    const bool bindings_stale = making && making->has_steps() &&
+                                !bindings_fit_recipe( *making, current_step, reservations );
+    reconcile_deserialized_craft_staleness( *this, allocs_cleared, bindings_stale );
 }
 
 void ccb::domains::items::ItemLinkData::serialize( JsonOut &jsout ) const

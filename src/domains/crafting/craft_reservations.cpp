@@ -111,6 +111,7 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "sim/items/inventory_transaction.h"
 
 namespace ccb::internal::crafting_split
 {
@@ -257,40 +258,10 @@ static bool abstract_capacity_holds( const item &craft, const step_source_contex
     return liquid_classes_hold( craft, admitted );
 }
 
-// Validate every established binding, then bind any group not yet covered.  Idempotent.
-acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
-                                        time_point now )
+static bool validate_established_bindings(
+    const item &craft, const step_source_context &src,
+    const std::vector<provider_candidate> &admitted )
 {
-    if( !craft.is_craft() ) {
-        return acquire_outcome::ok;
-    }
-    const recipe &rec = ccb::domains::items::get_making( craft );
-    const int idx = ccb::domains::items::get_current_step( craft );
-    if( !rec.has_steps() || idx < 0 || idx >= static_cast < int >( rec.steps().size() ) ) {
-        return acquire_outcome::ok;
-    }
-    const std::vector < craft_reservation::binding > requests =
-        step_binding_requests( craft, rec, idx );
-    if( requests.empty() ) {
-        // No providers to bind, but a grounded step still claims the tile it sits on.
-        // Only the initial lease is written here.  A lapsed one is left lapsed and
-        // refreshed by a tick that reaches its end, or a step paused for charges would
-        // mint itself another hour on every check and never expire.
-        const bool no_lease = ccb::domains::items::get_reservation_expiry( craft ) == calendar::before_time_starts;
-        ccb::domains::items::set_reserved_tile( craft,  craft_site_tile( loc ) );
-        if( ccb::domains::items::get_reserved_tile( craft ) ) {
-            ccb::domains::items::reservation_owner_token( craft );
-            if( no_lease ) {
-                ccb::domains::items::set_reservation_expiry( craft,  now + 1_hours );
-            }
-            get_craft_reservations().rebuild_for_craft( loc );
-        }
-        return acquire_outcome::ok;
-    }
-
-    const step_source_context src = resolve_step_source( craft, loc );
-    const std::vector < provider_candidate > admitted = enumerate_admitted_providers( src );
-
     for( const craft_reservation::binding &b : ccb::domains::items::get_reservations( craft ) ) {
         if( !b.established() ) {
             continue;
@@ -303,18 +274,17 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
                            c.provider_uid == b.provider_uid;
                 } );
                 if( found == admitted.end() ) {
-                    return acquire_outcome::provider_lost;
+                    return false;
                 }
                 const bool still_qualifies =
                     !found->it->has_flag( flag_ITEM_BROKEN ) &&
                     ( b.req == craft_reservation::requirement_kind::quality
-                      ? provider_quality_level( *found->it, b.qual,
-                                                src.present_char, true ) >= b.level
+                      ? provider_quality_level( *found->it, b.qual, src.present_char, true ) >= b.level
                       : found->it->typeId() == b.tool_type );
                 if( !still_qualifies ||
-                    get_craft_reservations().item_claimed_by_other( b.provider_uid,
-                            ccb::domains::items::peek_reservation_owner_token( craft ) ) ) {
-                    return acquire_outcome::provider_lost;
+                    get_craft_reservations().item_claimed_by_other(
+                        b.provider_uid, ccb::domains::items::peek_reservation_owner_token( craft ) ) ) {
+                    return false;
                 }
                 break;
             }
@@ -322,19 +292,17 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
             case craft_reservation::provider_kind::terrain: {
                 const auto found = std::find_if( admitted.begin(), admitted.end(),
                 [&b]( const provider_candidate & c ) {
-                    // Type as well as tile: a furniture definition can keep its id and
-                    // change the pseudo tool it supplies.
                     return c.kind == b.kind && c.tile == b.tile && c.furn == b.furn &&
                            c.ter == b.ter && c.pseudo_type == b.pseudo_type;
                 } );
                 if( found == admitted.end() || !b.tile ||
-                    get_craft_reservations().provider_tile_claimed_by_other( *b.tile,
-                            ccb::domains::items::peek_reservation_owner_token( craft ) ) ) {
-                    return acquire_outcome::provider_lost;
+                    get_craft_reservations().provider_tile_claimed_by_other(
+                        *b.tile, ccb::domains::items::peek_reservation_owner_token( craft ) ) ) {
+                    return false;
                 }
                 if( b.req == craft_reservation::requirement_kind::quality &&
                     provider_pseudo_quality( *found, b.qual, src.present_char ) < b.level ) {
-                    return acquire_outcome::provider_lost;
+                    return false;
                 }
                 break;
             }
@@ -346,40 +314,38 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
                            c.pseudo_type == b.pseudo_type;
                 } );
                 if( found == admitted.end() ||
-                    get_craft_reservations().part_claimed_by_other( b.provider_uid,
-                            ccb::domains::items::peek_reservation_owner_token( craft ) ) ) {
-                    return acquire_outcome::provider_lost;
+                    get_craft_reservations().part_claimed_by_other(
+                        b.provider_uid, ccb::domains::items::peek_reservation_owner_token( craft ) ) ) {
+                    return false;
                 }
                 if( b.req == craft_reservation::requirement_kind::quality &&
                     provider_pseudo_quality( *found, b.qual, src.present_char ) < b.level ) {
-                    return acquire_outcome::provider_lost;
+                    return false;
                 }
                 break;
             }
             case craft_reservation::provider_kind::environment: {
-                // Any source supplying the type will do; the count belongs to the
-                // capacity aggregate.
                 const auto found = std::find_if( admitted.begin(), admitted.end(),
                 [&b]( const provider_candidate & c ) {
                     return c.kind == craft_reservation::provider_kind::environment &&
                            c.pseudo_type == b.pseudo_type;
                 } );
                 if( found == admitted.end() ) {
-                    return acquire_outcome::provider_lost;
+                    return false;
                 }
                 break;
             }
             case craft_reservation::provider_kind::intrinsic: {
                 if( src.present_char == nullptr ||
                     src.present_char->getID() != b.intrinsic_owner ) {
-                    return acquire_outcome::provider_lost;
+                    return false;
                 }
                 const bool still_supplies =
                     b.req == craft_reservation::requirement_kind::quality
-                    ? ccb::domains::character::has_intrinsic_quality( *(src.present_char),  b.qual, b.level, 1 )
+                    ? ccb::domains::character::has_intrinsic_quality( *src.present_char, b.qual, b.level, 1 )
                     : intrinsic_exposure( *src.present_char, b.pseudo_type ) >= 1;
                 if( !still_supplies ) {
-                    return acquire_outcome::provider_lost;
+                    return false;
                 }
                 break;
             }
@@ -387,20 +353,18 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
                 break;
         }
     }
+    return true;
+}
 
-    if( !abstract_capacity_holds( craft, src, admitted ) ) {
-        return acquire_outcome::provider_lost;
-    }
-
-    // Distinct within a group, reusable across groups.
-    std::map < int, int > covered;
+static bool compute_binding_coverage(
+    const item &craft,
+    const std::vector<craft_reservation::binding> &requests,
+    std::map<int, int> &covered,
+    std::map<int, int> &needed )
+{
     for( const craft_reservation::binding &b : ccb::domains::items::get_reservations( craft ) ) {
         ++covered[b.group_index];
     }
-    // A group is an OR whose alternatives may demand different counts: the target is the
-    // bound alternative's where one exists and the cheapest otherwise, and take_one
-    // raises it once the search commits to one.
-    std::map < int, int > needed;
     for( const craft_reservation::binding &r : requests ) {
         const int target = std::max( 1, r.group_count );
         const auto seen = needed.find( r.group_index );
@@ -409,30 +373,71 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
     for( const craft_reservation::binding &b : ccb::domains::items::get_reservations( craft ) ) {
         needed[b.group_index] = std::max( 1, b.group_count );
     }
-
-    bool all_covered = true;
     for( const auto &[group, count] : needed ) {
         const auto have = covered.find( group );
         if( have == covered.end() || have->second < count ) {
-            all_covered = false;
-            break;
+            return false;
         }
     }
-    if( all_covered ) {
-        // A craft may hold a site lock without holding any binding.
-        ccb::domains::items::set_reserved_tile( craft,  craft_site_tile( loc ) );
+    return true;
+}
+
+// Validate every established binding, then bind any group not yet covered.  Idempotent.
+acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
+                                        time_point now )
+{
+    if( !craft.is_craft() ) {
+        return acquire_outcome::ok;
+    }
+    const recipe &rec = ccb::domains::items::get_making( craft );
+    const int idx = ccb::domains::items::get_current_step( craft );
+    if( !rec.has_steps() || idx < 0 || idx >= static_cast<int>( rec.steps().size() ) ) {
+        return acquire_outcome::ok;
+    }
+    const std::vector<craft_reservation::binding> requests =
+        step_binding_requests( craft, rec, idx );
+    if( requests.empty() ) {
+        const bool no_lease = ccb::domains::items::get_reservation_expiry( craft ) == calendar::before_time_starts;
+        ccb::domains::items::set_reserved_tile( craft, craft_site_tile( loc ) );
+        if( ccb::domains::items::get_reserved_tile( craft ) ) {
+            ccb::domains::items::reservation_owner_token( craft );
+            if( no_lease ) {
+                ccb::domains::items::set_reservation_expiry( craft, now + 1_hours );
+            }
+            get_craft_reservations().rebuild_for_craft( loc );
+        }
+        return acquire_outcome::ok;
+    }
+
+    const step_source_context src = resolve_step_source( craft, loc );
+    const std::vector<provider_candidate> admitted = enumerate_admitted_providers( src );
+
+    ccb::sim::items::InventoryTransaction tx;
+    tx.add_precheck( "established_bindings", [&]() {
+        return validate_established_bindings( craft, src, admitted );
+    } );
+    tx.add_precheck( "abstract_capacity", [&]() {
+        return abstract_capacity_holds( craft, src, admitted );
+    } );
+    if( !tx.precheck().ok ) {
+        return acquire_outcome::provider_lost;
+    }
+
+    std::map<int, int> covered;
+    std::map<int, int> needed;
+    if( compute_binding_coverage( craft, requests, covered, needed ) ) {
+        ccb::domains::items::set_reserved_tile( craft, craft_site_tile( loc ) );
         if( ccb::domains::items::peek_reservation_owner_token( craft ) != 0 ) {
             get_craft_reservations().rebuild_for_craft( loc );
         }
         return acquire_outcome::ok;
     }
 
-    const std::vector < provider_candidate > available =
+    const std::vector<provider_candidate> available =
         filter_available_for_binding( admitted, craft );
-    const std::vector < provider_candidate > bindable =
+    const std::vector<provider_candidate> bindable =
         collapse_merge_classes( available, ccb::domains::items::get_reservations( craft ), requests, src.present_char );
-
-    const std::vector < candidate_class > classes =
+    const std::vector<candidate_class> classes =
         build_candidate_classes( bindable, available, requests, ccb::domains::items::get_reservations( craft ),
                                  src.present_char );
 
@@ -443,8 +448,7 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
     ctx.bindable = &bindable;
     ctx.classes = &classes;
     ctx.requests = &requests;
-    ctx.pool_feasible = [&craft, &src, &available]( const std::vector < craft_reservation::binding >
-    &selected ) {
+    ctx.pool_feasible = [&craft, &src, &available]( const std::vector<craft_reservation::binding> &selected ) {
         return charged_pool_feasible_without( craft, src, available, selected );
     };
     for( const auto &[group, count] : needed ) {
@@ -453,9 +457,8 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
             ctx.groups.emplace_back( group, count - have );
         }
     }
-    // Most constrained first, so a group with one option decides before a wide one.
     std::stable_sort( ctx.groups.begin(), ctx.groups.end(),
-    [&]( const std::pair < int, int > &a, const std::pair < int, int > &b ) {
+    [&]( const std::pair<int, int> &a, const std::pair<int, int> &b ) {
         const auto width = [&]( int group ) {
             size_t n = 0;
             for( size_t r = 0; r < requests.size(); ++r ) {
@@ -470,8 +473,6 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
 
     search_state state;
     state.usage.assign( classes.size(), 0 );
-    // Seeded from what the craft holds, so a surviving binding reads as a member already
-    // taken rather than as one more the search has to open and pay for.
     for( size_t c = 0; c < classes.size(); ++c ) {
         state.usage[c] = classes[c].held;
     }
@@ -482,37 +483,37 @@ acquire_outcome reserve_step_resources( item &craft, const item_location &loc,
     const uint64_t fingerprint = pool_fingerprint( classes, available, src.present_char );
     if( ccb::domains::items::get_reservation_search_attempts( craft ) >= craft_reservation::search_escalation_cap ) {
         if( ccb::domains::items::get_reservation_pool_fingerprint( craft ) == fingerprint ) {
-            // Capped against a world that has not moved: repeating the same traversal
-            // every minute would be a permanent stall rather than a permanent pause.
             return acquire_outcome::deferred;
         }
-        // The world moved, so the escalation starts over rather than pinning every
-        // later search at the largest budget.
-        ccb::domains::items::set_reservation_search_attempts( craft,  0 );
+        ccb::domains::items::set_reservation_search_attempts( craft, 0 );
     }
 
     ctx.expansions_left = craft_reservation::search_budget_for_attempt(
                               ccb::domains::items::get_reservation_search_attempts( craft ) );
     const selection_result found = assign_from( ctx, 0, ctx.groups[0].second, state );
     if( found == selection_result::undetermined ) {
-        ccb::domains::items::set_reservation_search_attempts( craft, 
-            std::min < uint8_t > ( craft_reservation::search_escalation_cap,
-                                   ccb::domains::items::get_reservation_search_attempts( craft ) + 1 ) );
-        ccb::domains::items::set_reservation_pool_fingerprint( craft,  fingerprint );
+        ccb::domains::items::set_reservation_search_attempts(
+            craft,
+            std::min<uint8_t>( craft_reservation::search_escalation_cap,
+                               ccb::domains::items::get_reservation_search_attempts( craft ) + 1 ) );
+        ccb::domains::items::set_reservation_pool_fingerprint( craft, fingerprint );
         return acquire_outcome::undetermined;
     }
-    ccb::domains::items::set_reservation_search_attempts( craft,  0 );
-    ccb::domains::items::set_reservation_pool_fingerprint( craft,  0 );
+    ccb::domains::items::set_reservation_search_attempts( craft, 0 );
+    ccb::domains::items::set_reservation_pool_fingerprint( craft, 0 );
     if( found != selection_result::feasible ) {
         return acquire_outcome::infeasible;
     }
-    std::vector < craft_reservation::binding > selected = std::move( state.selected );
 
-    ccb::domains::items::set_reservations( craft,  std::move( selected ) );
-    ccb::domains::items::set_reserved_tile( craft,  craft_site_tile( loc ) );
-    ccb::domains::items::set_reservation_expiry( craft,  now + 1_hours );
-    ccb::domains::items::reservation_owner_token( craft );
-    get_craft_reservations().rebuild_for_craft( loc );
+    tx.add_commit_step( "commit_step_reservations", [&]() {
+        ccb::domains::items::set_reservations( craft, std::move( state.selected ) );
+        ccb::domains::items::set_reserved_tile( craft, craft_site_tile( loc ) );
+        ccb::domains::items::set_reservation_expiry( craft, now + 1_hours );
+        ccb::domains::items::reservation_owner_token( craft );
+        get_craft_reservations().rebuild_for_craft( loc );
+        return true;
+    }, nullptr );
+    tx.commit();
     return acquire_outcome::ok;
 }
 
