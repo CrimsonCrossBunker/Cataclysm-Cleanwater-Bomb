@@ -216,16 +216,8 @@ void monster::die( map *here, Creature *nkiller )
     g->set_critter_died();
     dead = true;
     set_killer( nkiller );
-    if( Creature *killer = get_killer() ) {
-        Creature *credit = killer->capabilities().is_character_archetype()
-                           ? killer : killer->get_summoner();
-        Character *ch = credit ? credit->as_character() : nullptr;
-        if( !is_hallucination() && ch != nullptr ) {
-            const int kill_xp = compute_kill_xp( type->id );
-            cata::event e = cata::event::make<event_type::character_kills_monster>( ch->getID(), type->id,
-                kill_xp );
-            get_event_bus().send_with_talker( ch, this, e );
-        }
+    if( Creature *killer = get_killer(); killer != nullptr && !is_hallucination() ) {
+        killer->credit_monster_kill_event( *this, compute_kill_xp( type->id ) );
     }
     creature_tracker &creatures = get_creature_tracker();
     if( has_effect_with_flag( json_flag_GRAB_FILTER ) ) {
@@ -308,11 +300,8 @@ void monster::die( map *here, Creature *nkiller )
         type->mdeath_effect.lua_platform_handler, *this, killer, pos_abs() );
 
     // scale overkill damage by enchantments
-    if( nkiller && nkiller->capabilities().is_character_archetype() ) {
-        int current_hp = get_hp();
-        current_hp = nkiller->as_character()->enchantment_cache->modify_value(
-                         enchant_vals::mod::OVERKILL_DAMAGE, current_hp );
-        set_hp( current_hp );
+    if( nkiller ) {
+        set_hp( nkiller->modify_overkill_damage( get_hp() ) );
     }
 
     item_location corpse;
@@ -415,7 +404,7 @@ void monster::die( map *here, Creature *nkiller )
                 // Anger trumps fear trumps ennui
                 if( critter.type->has_anger_trigger( mon_trigger::FRIEND_DIED ) ) {
                     critter.anger += 15;
-                    if( nkiller != nullptr && !nkiller->capabilities().is_monster_archetype() && !nkiller->is_fake() ) {
+                    if( nkiller != nullptr && nkiller->triggers_monster_character_aggro() ) {
                         // A character killed our friend
                         add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by killing a friendly %s",
                                        critter.name(), name() );
@@ -542,4 +531,28 @@ void monster::spawn_dissectables_on_death( item *corpse ) const
             }
         }
     }
+}
+
+void Creature::credit_monster_kill_event( monster &victim, const int kill_xp )
+{
+    if( Creature *credit = get_summoner(); credit != nullptr && credit != this ) {
+        credit->credit_monster_kill_event( victim, kill_xp );
+    }
+}
+
+void Character::credit_monster_kill_event( monster &victim, const int kill_xp )
+{
+    cata::event e = cata::event::make<event_type::character_kills_monster>(
+                        getID(), victim.type->id, kill_xp );
+    get_event_bus().send_with_talker( this, &victim, e );
+}
+
+int Character::modify_overkill_damage( const int current_hp ) const
+{
+    return enchantment_cache->modify_value( enchant_vals::mod::OVERKILL_DAMAGE, current_hp );
+}
+
+bool Character::triggers_monster_character_aggro() const
+{
+    return !is_fake();
 }

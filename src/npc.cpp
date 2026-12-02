@@ -1,4 +1,5 @@
 #include "domains/npc/npc_internal.h"
+#include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "mp_actor_binding.h"
 
@@ -214,4 +215,28 @@ std::unique_ptr<talker> get_talker_for( npc &guy )
 std::unique_ptr<talker> get_talker_for( npc *guy )
 {
     return std::make_unique<talker_npc>( guy );
+}
+
+bool npc::is_alive_in_range() const
+{
+    return !is_dead();
+}
+
+int npc::attack_air_move_cost()
+{
+    // Simplified moves calculation from Character::melee_attack_abstract
+    item_location cur_weapon = used_weapon();
+    item cur_weap = cur_weapon ? *cur_weapon : null_item_reference();
+    return attack_speed( cur_weap ) * ( 1 /
+           ccb::domains::character::exertion_adjusted_move_multiplier( *this, EXTRA_EXERCISE ) );
+}
+
+bool npc::is_turret_hostile_target( const Character & ) const
+{
+    return get_attitude() == NPCATT_KILL;
+}
+
+void npc::on_missed_technique_attack( Character &attacker )
+{
+    on_attacked( attacker );
 }

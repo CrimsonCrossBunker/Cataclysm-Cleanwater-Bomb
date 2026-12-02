@@ -1022,8 +1022,7 @@ bool melee_actor::call( monster &z ) const
                 for( const tripoint_bub_ms loc : surrounding ) {
                     monster *mon = creatures.creature_at<monster>( loc );
                     if( mon && mon->has_effect_with_flag( json_flag_GRAB_FILTER ) && mon->attack_target() == target ) {
-                        if( target->capabilities().is_monster_archetype() || ( !target->capabilities().is_monster_archetype() &&
-                                                      mon->is_grabbing( eff.get_bp().id() ) ) ) {
+                        if( target->grab_effect_matches_grabber( *mon, eff ) ) {
                             grabber = mon;
                             break;
                         }
@@ -1050,7 +1049,7 @@ bool melee_actor::call( monster &z ) const
         }
 
         // No second grabs on monsters (exclusive grabs got rolled before this)
-        if( target->capabilities().is_monster_archetype() && target->has_effect_with_flag( json_flag_GRAB ) ) {
+        if( target->rejects_additional_grab() && target->has_effect_with_flag( json_flag_GRAB ) ) {
             add_msg_debug( debugmode::DF_MATTACK, "Target monster already grabbed, attack failed silently" );
             return false;
         }
@@ -1178,29 +1177,7 @@ bool melee_actor::call( monster &z ) const
             // Items strapped to you may fall off as you hit the ground
             // when you break out of a grab you have a chance to lose some things from your pockets
             // that are hanging off your character
-            if( target->capabilities().requires_prompts ) {
-                std::vector<item_pocket *> pd = target->as_character()->inventory_state().worn.grab_drop_pockets();
-                // if we have items that can be pulled off
-                if( !pd.empty() ) {
-                    // choose an item to be ripped off
-                    int index = rng( 0, pd.size() - 1 );
-                    // the chance the monster knocks an item off
-                    int chance = rng( 0, z.type->melee_sides * z.type->melee_dice );
-                    // the chance the pocket resists
-                    int sturdiness = rng( 0, pd[index]->get_pocket_data()->ripoff );
-                    // the item is ripped off your character
-                    if( sturdiness < chance ) {
-                        float path_distance = rng_float( 0, 1.0 );
-                        tripoint_rel_ms vector = target->pos_bub() - z.pos_bub();
-                        vector = { vector.x() *path_distance, vector.y() *path_distance, vector.z() *path_distance };
-                        pd[index]->spill_contents( z.pos_bub() + vector );
-                        add_msg( m_bad, _( "As you hit the ground something comes loose and is knocked away from you!" ) );
-                        ccb::sim::prompts::notify_gameplay_popup(
-                            "mattack_actors::knock_loose",
-                            _( "As you hit the ground something comes loose and is knocked away from you!" ) );
-                    }
-                }
-            }
+            target->on_grab_throw_pocket_spill( z );
         }
     }
 
@@ -1223,7 +1200,7 @@ void melee_actor::on_damage( monster &z, Creature &target, dealt_damage_instance
     if( target.capabilities().requires_prompts ) {
         sfx::play_variant_sound( "mon_bite", "bite_hit", sfx::get_heard_volume( z.pos_bub() ),
                                  sfx::get_heard_angle( z.pos_bub() ) );
-        sfx::do_player_death_hurt( dynamic_cast<Character &>( target ), false );
+        target.play_hurt_sfx( false );
     }
     game_message_type msg_type = target.attitude_to( get_player_character() ) ==
                                  Creature::Attitude::FRIENDLY ?
@@ -1675,4 +1652,40 @@ bool polymorph_special::call( monster &z ) const
 std::unique_ptr<mattack_actor> polymorph_special::clone() const
 {
     return std::make_unique<polymorph_special>( *this );
+}
+
+bool Creature::grab_effect_matches_grabber( const monster &mon, const effect &eff ) const
+{
+    return mon.has_effect( effect_grabbing ) &&
+           mon.grabbed_limbs.find( eff.get_bp().id() ) != mon.grabbed_limbs.end();
+}
+
+bool monster::grab_effect_matches_grabber( const monster &, const effect & ) const
+{
+    return true;
+}
+
+bool monster::rejects_additional_grab() const
+{
+    return true;
+}
+
+void avatar::on_grab_throw_pocket_spill( const monster &z )
+{
+    std::vector<item_pocket *> pd = inventory_state().worn.grab_drop_pockets();
+    if( !pd.empty() ) {
+        int index = rng( 0, pd.size() - 1 );
+        int chance = rng( 0, z.type->melee_sides * z.type->melee_dice );
+        int sturdiness = rng( 0, pd[index]->get_pocket_data()->ripoff );
+        if( sturdiness < chance ) {
+            float path_distance = rng_float( 0, 1.0 );
+            tripoint_rel_ms vector = pos_bub() - z.pos_bub();
+            vector = { vector.x() * path_distance, vector.y() * path_distance, vector.z() * path_distance };
+            pd[index]->spill_contents( z.pos_bub() + vector );
+            add_msg( m_bad, _( "As you hit the ground something comes loose and is knocked away from you!" ) );
+            ccb::sim::prompts::notify_gameplay_popup(
+                "mattack_actors::knock_loose",
+                _( "As you hit the ground something comes loose and is knocked away from you!" ) );
+        }
+    }
 }

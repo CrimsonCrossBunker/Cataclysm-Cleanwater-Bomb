@@ -103,21 +103,20 @@ bool Creature::has_mind() const
 
 bool Creature::is_ranged_attacker() const
 {
-    if( has_flag( mon_flag_RANGED_ATTACKER ) ) {
+    return has_flag( mon_flag_RANGED_ATTACKER );
+}
+
+bool monster::is_ranged_attacker() const
+{
+    if( Creature::is_ranged_attacker() ) {
         return true;
     }
-
-    const monster *mon = as_monster();
-    if( mon ) {
-        for( const std::pair<const std::string, mtype_special_attack> &attack :
-             mon->type->special_attacks ) {
-            if( attack.second->id == "gun" ) {
-                return true;
-            }
+    for( const std::pair<const std::string, mtype_special_attack> &attack :
+         type->special_attacks ) {
+        if( attack.second->id == "gun" ) {
+            return true;
         }
     }
-    //TODO Potentially add check for this as npc wielding ranged weapon
-
     return false;
 }
 
@@ -156,8 +155,6 @@ bool Creature::is_immune_fields( const std::vector<field_type_id> &fields ) cons
 
 bool Creature::sees( const map &here, const Creature &critter ) const
 {
-    const Character *ch = critter.as_character();
-
     const tripoint_bub_ms pos = ccb::domains::maps::observer_position( here,  *this );
     const tripoint_bub_ms critter_pos = critter.pos_bub( here );
 
@@ -180,13 +177,15 @@ bool Creature::sees( const map &here, const Creature &critter ) const
         return true;
     }
 
-    const monster *self_mon = as_monster();
-    if( this->has_flag( mon_flag_ALL_SEEING ) && self_mon != nullptr ) {
-        return target_range <= std::max( self_mon->type->vision_day, self_mon->type->vision_night );
+    if( this->has_flag( mon_flag_ALL_SEEING ) ) {
+        const int all_seeing_range = all_seeing_vision_range();
+        if( all_seeing_range >= 0 ) {
+            return target_range <= all_seeing_range;
+        }
     }
 
     if( this->has_flag( mon_flag_MIND_SEEING ) ) {
-        bool char_has_mindshield = ch && ch->has_flag( json_flag_TEEPSHIELD );
+        bool char_has_mindshield = critter.has_flag( json_flag_TEEPSHIELD );
         bool has_eff_flag_seer_protection = critter.has_effect( effect_eff_monster_immune_to_telepathy ) ||
                                             critter.has_flag( mon_flag_TEEP_IMMUNE );
         bool seen_by_mindseers = critter.has_mind() && !char_has_mindshield &&
@@ -228,10 +227,14 @@ bool Creature::sees( const map &here, const Creature &critter ) const
     }
 
     // Creatures with infrared vision check here after invisibility
-    if( this->has_flag( mon_flag_INFRARED_VISION ) && critter.is_warm() && self_mon != nullptr ) {
-        return target_range <= std::max( self_mon->type->vision_day, self_mon->type->vision_night ) &&
-               here.sees( pos, critter_pos, target_range );
+    if( this->has_flag( mon_flag_INFRARED_VISION ) && critter.is_warm() ) {
+        const int ir_range = all_seeing_vision_range();
+        if( ir_range >= 0 ) {
+            return target_range <= ir_range && here.sees( pos, critter_pos, target_range );
+        }
     }
+
+    const Character *ch = critter.as_character();
 
     // This check is ridiculously expensive so defer it to after everything else.
     auto visible = []( const Character * ch ) {
@@ -414,16 +417,7 @@ Creature *Creature::auto_find_hostile_target( int range, int &boo_hoo, int area 
     }
 
     std::vector<Creature *> targets = g->get_creatures_if( [&]( const Creature & critter ) {
-        if( const monster *mon = critter.as_monster() ) {
-            // friendly to the player, not a target for us
-            return mon->attitude( &player_character ) == MATT_ATTACK;
-        }
-        if( const npc *npc_critter = critter.as_npc() ) {
-            // friendly to the player, not a target for us
-            return npc_critter->get_attitude() == NPCATT_KILL;
-        }
-        // TODO: what about g->u?
-        return false;
+        return critter.is_turret_hostile_target( player_character );
     } );
     for( Creature * &m : targets ) {
         if( !sees( here, *m ) ) {
@@ -615,9 +609,26 @@ Creature *Creature::get_summoner() const
 
 void Creature::set_summoner( Creature *const summoner )
 {
-    if( const Character *summoner_ch = summoner->as_character() ) {
-        this->summoner = summoner_ch->getID();
+    if( summoner != nullptr ) {
+        if( const std::optional<character_id> cid = summoner->summoner_character_id() ) {
+            this->summoner = *cid;
+        }
     }
+}
+
+int monster::all_seeing_vision_range() const
+{
+    return std::max( type->vision_day, type->vision_night );
+}
+
+bool monster::is_turret_hostile_target( const Character &owner ) const
+{
+    return attitude( &owner ) == MATT_ATTACK;
+}
+
+std::optional<character_id> Character::summoner_character_id() const
+{
+    return getID();
 }
 
 void Creature::set_summoner( character_id summoner )

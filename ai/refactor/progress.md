@@ -619,3 +619,17 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - `U1`: `0`, `U2`: `0`, `U3`: `0`, `U4`: `1136`, `U5`: `0`, `V1`: `172`, `B0`: `5`
   - `T2`: `508 -> 502` (`-6`)
   - `G1`: `4547`, `G2`: `955`, `G3`: `449`, `G4`: `4875`, `T1`: `678`, `F1`: `135`, `F2`: `459`, `S1`: `1180`, `S2`: `78`, `S3`: `20`, `H1_total`: `1195`, `R1`: `0`, `Overall: PASSED`.
+
+## [R4.H-D] WP4.H Step D — Real virtual polymorphism for Creature/Character/monster/npc/avatar (T2 502 -> 427 <= 449, WP4.H complete)
+
+### Capability 4 (Equal actors & real polymorphism) progress & demonstration
+- Replaced 75 type-checking / archetype-predicate / downcast branches across effects, melee/ranged combat, vision, monster combat/death, live creature ranges, grab attacks, and all 17 trap functions with genuine virtual dispatch on `Creature` overridden by `Character`, `monster`, `npc`, and `avatar` (zero new `#include`s added to any core header; `character.h` 733L <= 800L, `monster.h` 768L <= 800L, `avatar.h` 412L <= 800L).
+- Also discovered and purged 732 stale `PCH=1` `.o/.d` pairs in `build/obj-dev/` whose `.d` files only tracked `pch/main-pch.hpp`, ensuring full header dependency tracking for dev builds.
+- Demonstrated end-to-end on clean `./cataclysm` with `tools/dev_mcp/smoke_e2e.py` (18/18, 0 errors), `tools/dev_mcp/scenario_regression.py --verify-determinism` (8/8 x 2, `CROSS-RUN DETERMINISM CHECK PASSED`), 11/11 `TILES=1 SOUND=1` spot-builds, `ctest` (21/21), and `tools/test_android_activity_interrupt.py` (1/1).
+
+### New-caliber metrics (`check_refactor_completion.py --wp --update-ratchet`, 33/33 PASS)
+- `T2`: `502 -> 427` (`-75`; Phase 4 threshold `<= 449` cleared by 22)
+- `T1`: `678 -> 668` (`-10`, below WP4.H baseline `673`), `T1_legacy = 0`
+- `G4`: `4875 -> 4873` (`-2`), `F1`: `135 -> 134` (`-1`), `F2`: `459 -> 458` (`-1`)
+- `U1 = 0`, `U2 = 0`, `U3 = 0`, `U5 = 0`, `U4 = 1136`, `V1 = 172`, `B0 = 5`, `H1_total = 1195`, `S3 = 20`
+- `R1 = 0` (cumulative `aa2034e0086..WORKTREE`), `check_project_metadata`, `check_arch_boundaries --strict-target`, `check_ui_blocking` all PASS.

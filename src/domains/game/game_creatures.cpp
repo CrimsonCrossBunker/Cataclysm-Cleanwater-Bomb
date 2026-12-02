@@ -506,14 +506,12 @@ bool game::non_dead_range<Creature>::iterator::valid()
     if( !current ) {
         return false;
     }
-    const Creature *const critter = current.get();
-    if( critter->capabilities().is_monster_archetype() ) {
-        return !static_cast<const monster *>( critter )->is_dead();
-    }
-    if( const npc *npc_critter = critter->as_npc() ) {
-        return !npc_critter->is_dead();
-    }
-    return true; // must be the avatar
+    return current->is_alive_in_range();
+}
+
+bool monster::is_alive_in_range() const
+{
+    return !is_dead();
 }
 
 game::monster_range::monster_range( game &game_ref )

@@ -1198,6 +1198,10 @@ class npc : public Character
         void reboot();
         void die( map *here, Creature *killer ) override;
         bool is_dead() const;
+        bool is_alive_in_range() const override;
+        int attack_air_move_cost() override;
+        bool is_turret_hostile_target( const Character &owner ) const override;
+        void on_missed_technique_attack( Character &attacker ) override;
         void prevent_death() override;
         // How well we smash terrain (not corpses!)
         std::map < damage_type_id, int > smash_ability() const override;

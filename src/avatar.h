@@ -358,6 +358,9 @@ class avatar : public Character
         void invalidate_mood_face_cache() const override {
             character_mood_face( true );
         }
+        bool marks_monster_hit_by_player( const Character &observer ) const override;
+        void on_monster_melee_outcome( const monster &attacker, const Character &observer, bool u_see_me, bool u_see_spot, bool u_see_target, bool missed, bool monster_missed, bool dealt_any, int total_dealt, const bodypart_id &bp_hit ) override;
+        void on_grab_throw_pocket_spill( const monster &z ) override;
 
     private:
         uint64_t aim_cache_generation = 0;

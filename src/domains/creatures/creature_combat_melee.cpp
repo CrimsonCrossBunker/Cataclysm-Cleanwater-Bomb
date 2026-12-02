@@ -116,17 +116,16 @@ bool Creature::is_adjacent( const Creature *target, const bool allow_z_levels ) 
            ( !ccb::domains::maps::has_floor( here,  above ) || here.ter( above )->has_flag( ter_furn_flag::TFLAG_GOES_DOWN ) );
 }
 
-float Creature::get_crit_factor( const bodypart_id &bp ) const
+float Creature::get_crit_factor( const bodypart_id & ) const
 {
-    float crit_mod = 1.f;
-    const Character *c = as_character();
-    if( c != nullptr ) {
-        const int total_cover = clamp<int>( c->inventory_state().worn.get_coverage( bp, item::cover_type::COVER_VITALS ), 0,
-                                            100 );
-        crit_mod = 1.f - total_cover / 100.f;
-    }
-    // TODO: as_monster()
-    return crit_mod;
+    return 1.f;
+}
+
+float Character::get_crit_factor( const bodypart_id &bp ) const
+{
+    const int total_cover = clamp<int>( inventory_state().worn.get_coverage( bp,
+                                        item::cover_type::COVER_VITALS ), 0, 100 );
+    return 1.f - total_cover / 100.f;
 }
 
 int Creature::deal_melee_attack( Creature *source, int hitroll )
@@ -191,9 +190,7 @@ void Creature::deal_melee_hit( Creature *source, int hit_spread, bool critical_h
     dam.onhit_effects( source, this ); // on-hit effects for inflicted damage types
     dealt_dam = deal_damage( source, bp_hit, d, attack_copy );
     dealt_dam.bp_hit = bp_hit;
-    if( Character *character = as_character() ) {
-        ccb::domains::character::check_mounted_balance( *(character),  dealt_dam.total_damage() );
-    }
+    on_melee_hit_balance_check( dealt_dam.total_damage() );
 }
 
 dealt_damage_instance Creature::deal_damage( Creature *source, bodypart_id bp,
@@ -300,24 +297,13 @@ void Creature::deal_damage_handle_type( const effect_source &source, const damag
         }
     } else if( du.type == damage_electric ) {
         // Electrical damage adds a major speed/dex debuff
-        double multiplier = 1.0;
-        if( monster *mon = as_monster() ) {
-            multiplier = mon->type->status_chance_multiplier;
-        }
+        const double multiplier = electric_status_chance_multiplier();
         const int chance = std::log10( ( adjusted_damage + 2 ) * 0.5 ) * 100 * multiplier;
         if( x_in_y( chance, 100 ) ) {
             const int duration = std::max( adjusted_damage / 10.0 * multiplier, 2.0 );
             add_effect( source, effect_zapped, 1_turns * duration );
         }
-
-        if( Character *ch = as_character() ) {
-            const double pain_mult = ch->calculate_by_enchantment( 1.0, enchant_vals::mod::EXTRA_ELEC_PAIN );
-            div /= pain_mult;
-            if( pain_mult > 1.0 ) {
-                ch->add_msg_player_or_npc( m_bad, _( "You're painfully electrocuted!" ),
-                                           _( "<npcname> is shocked!" ) );
-            }
-        }
+        div /= apply_electric_pain_multiplier();
     } else if( du.type == damage_acid ) {
         // Acid damage and acid burns are more painful
         div = 3.0f;
@@ -362,9 +348,7 @@ void Creature::longpull( const std::string &name, const tripoint_bub_ms &p )
     }
 
     // Pull creature
-    const Character *ch = as_character();
-    const monster *mon = as_monster();
-    const int str = ch != nullptr ? ch->get_str() : mon != nullptr ? mon->get_grab_strength() : 10;
+    const int str = get_longpull_strength();
     const int odds = units::to_kilogram( c->get_weight() ) / ( str * 3 );
     if( one_in( clamp<int>( odds * odds, 1, 1000 ) ) ) {
         add_msg_if_player( m_good, _( "You pull %1$s towards you with your %2$s!" ), c->disp_name(),
@@ -411,17 +395,7 @@ bool Creature::stumble_invis( const Creature &player, const bool stumblemsg )
 bool Creature::attack_air( const tripoint_bub_ms &p )
 {
     // Calculate move cost differently for monsters and npcs
-    int move_cost = 100;
-    if( const monster *mon = as_monster() ) {
-        move_cost = mon->type->attack_cost;
-    } else if( Character *ch = as_character(); ch != nullptr && !ch->capabilities().requires_prompts ) {
-        // Simplified moves calculation from Character::melee_attack_abstract
-        item_location cur_weapon = ch->used_weapon();
-        item cur_weap = cur_weapon ? *cur_weapon : null_item_reference();
-        move_cost = ch->attack_speed( cur_weap ) * ( 1 /
-            ccb::domains::character::exertion_adjusted_move_multiplier( *ch, EXTRA_EXERCISE ) );
-    }
-    mod_moves( -move_cost );
+    mod_moves( -attack_air_move_cost() );
 
     // Attack animation
     if( get_option<bool>( "ANIMATIONS" ) ) {
@@ -470,18 +444,22 @@ bool Creature::dodge_check( monster *z, float training_level )
 bool Creature::dodge_check( monster *z, bodypart_id bp, const damage_instance &dam_inst,
                             float training_level )
 {
+    return evaluate_damage_dodge( z, bp, dam_inst, training_level );
+}
 
-    if( capabilities().is_monster_archetype() ) {
-        return dodge_check( z );
-    }
+bool Creature::evaluate_damage_dodge( monster *z, bodypart_id, const damage_instance &, float )
+{
+    return dodge_check( z );
+}
 
-    Character *guy_target = as_character();
-
+bool Character::evaluate_damage_dodge( monster *z, bodypart_id bp, const damage_instance &dam_inst,
+                                       float training_level )
+{
     float potential_damage = 0.0f;
     for( const damage_unit &dmg : dam_inst.damage_units ) {
-        potential_damage += dmg.amount - guy_target->inventory_state().worn.damage_resist( dmg.type, bp );
+        potential_damage += dmg.amount - inventory_state().worn.damage_resist( dmg.type, bp );
     }
-    int part_hp = guy_target->get_part_hp_cur( bp );
+    int part_hp = get_part_hp_cur( bp );
     float dmg_ratio = 0.0f; // if the part is already destroyed it can't take more damage
     if( part_hp > 0 ) {
         dmg_ratio = potential_damage / part_hp;
@@ -495,6 +473,41 @@ bool Creature::dodge_check( monster *z, bodypart_id bp, const damage_instance &d
     }
 
     return false;
+}
+
+void Character::on_melee_hit_balance_check( const int total_damage )
+{
+    ccb::domains::character::check_mounted_balance( *this, total_damage );
+}
+
+double monster::electric_status_chance_multiplier() const
+{
+    return type->status_chance_multiplier;
+}
+
+double Character::apply_electric_pain_multiplier()
+{
+    const double pain_mult = calculate_by_enchantment( 1.0, enchant_vals::mod::EXTRA_ELEC_PAIN );
+    if( pain_mult > 1.0 ) {
+        add_msg_player_or_npc( m_bad, _( "You're painfully electrocuted!" ),
+                               _( "<npcname> is shocked!" ) );
+    }
+    return pain_mult;
+}
+
+int Character::get_longpull_strength() const
+{
+    return get_str();
+}
+
+int monster::get_longpull_strength() const
+{
+    return get_grab_strength();
+}
+
+int monster::attack_air_move_cost()
+{
+    return type->attack_cost;
 }
 
 void Creature::add_damage_over_time( const damage_over_time_data &DoT )

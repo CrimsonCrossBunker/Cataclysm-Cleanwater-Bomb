@@ -53,10 +53,7 @@ void Creature::add_effect( const effect_source &source, const efftype_id &eff_id
     }
     if( eff_id == effect_knockdown && ( has_effect( effect_ridden ) ||
                                         has_effect( effect_riding ) ) ) {
-        monster *mons = dynamic_cast<monster *>( this );
-        if( mons && mons->mounted_player ) {
-            ccb::domains::character::forced_dismount( *(mons->mounted_player) );
-        }
+        on_knockdown_dismount();
     }
 
     if( !eff_id.is_valid() ) {
@@ -89,7 +86,6 @@ void Creature::add_effect( const effect_source &source, const efftype_id &eff_id
         }
     }
 
-    Character *const ch = as_character();
     bool found = false;
     // Check if we already have it
     auto matching_map = effects->find( eff_id );
@@ -116,12 +112,7 @@ void Creature::add_effect( const effect_source &source, const efftype_id &eff_id
             e.clamp_intensity();
             if( e.get_intensity() != prev_int ) {
                 on_effect_int_change( eff_id, e.get_intensity(), bp );
-
-                if( ch ) {
-                    get_event_bus().send<event_type::character_effect_intensity_changed>(
-                        ch->getID(), bp.id(), eff_id, e.get_intensity()
-                    );
-                }
+                on_effect_added_events( eff_id, bp, e.get_intensity(), false );
             }
         }
     }
@@ -134,12 +125,7 @@ void Creature::add_effect( const effect_source &source, const efftype_id &eff_id
         effect e( effect_source( source ), &type, duration, bp.id(), permanent, intensity, calendar::turn );
 
         ( *effects )[eff_id][bp] = e;
-        if( ch ) {
-            get_event_bus().send<event_type::character_gains_effect>( ch->getID(), bp.id(), eff_id, intensity );
-            if( capabilities().requires_prompts ) {
-                eff_id->add_apply_msg( e.get_intensity() );
-            }
-        }
+        on_effect_added_events( eff_id, bp, intensity, true );
         on_effect_int_change( eff_id, e.get_intensity(), bp );
         // Perform any effect addition effects.
         // only when not deferred
@@ -227,28 +213,13 @@ bool Creature::remove_effect( const efftype_id &eff_id, const bodypart_id &bp )
     }
     const effect_type &type = eff_id.obj();
 
-    const Character *const ch = as_character();
-    if( ch != nullptr ) {
-        if( capabilities().requires_prompts ) {
-            if( !type.get_remove_message().empty() ) {
-                add_msg( type.lose_game_message_type( get_effect( eff_id, bp.id() ).get_intensity() ),
-                         type.get_remove_message() );
-            }
-        }
-        get_event_bus().send<event_type::character_loses_effect>( ch->getID(), bp.id(), eff_id );
-    }
+    on_effect_removed_events( eff_id, bp, type );
 
-    const bool dispatch_character_hook =
+    const bool dispatch_lua_hook =
         type.has_flag( flag_EFFECT_LUA_ON_REMOVED ) &&
-        capabilities().is_character_archetype() &&
-        cata::lua_platform::has_native_hook(
-            "on_character_effect_removed" );
-    const bool dispatch_monster_hook =
-        type.has_flag( flag_EFFECT_LUA_ON_REMOVED ) &&
-        capabilities().is_monster_archetype() &&
-        cata::lua_platform::has_native_hook( "on_mon_effect_removed" );
+        has_effect_removed_lua_hook();
     std::vector<std::string> removed_body_parts;
-    if( dispatch_character_hook || dispatch_monster_hook ) {
+    if( dispatch_lua_hook ) {
         if( bp == bodypart_str_id::NULL_ID() ) {
             removed_body_parts.reserve(
                 ( *effects )[eff_id].size() );
@@ -279,35 +250,8 @@ bool Creature::remove_effect( const efftype_id &eff_id, const bodypart_id &bp )
         }
     }
 
-    const char *hook_name = dispatch_character_hook ?
-                            "on_character_effect_removed" :
-                            "on_mon_effect_removed";
     for( const std::string &body_part : removed_body_parts ) {
-        cata::lua_platform::native_callback_arguments payload = {
-            {
-                "effect", cata::lua_platform::native_callback_id {
-                    "effect", eff_id.str()
-                }
-            },
-            {
-                "body_part", cata::lua_platform::native_callback_id {
-                    "body_part", body_part
-                }
-            }
-        };
-        if( dispatch_character_hook ) {
-            payload.push_back( {
-                "character",
-                ch
-            } );
-        } else {
-            payload.push_back( {
-                "monster",
-                static_cast<const Creature *>( this )
-            } );
-        }
-        cata::lua_platform::dispatch_native_hook(
-            hook_name, payload );
+        dispatch_effect_removed_lua_hook( eff_id, body_part );
         if( creature_reference.get() == nullptr ) {
             return true;
         }
@@ -479,15 +423,10 @@ void Creature::process_effects()
             }
 
             const bool reduced = resists_effect( e );
-            if( e.kill_roll( reduced, capabilities().is_monster_archetype() ) ) {
+            if( effect_kill_roll( e, reduced ) ) {
                 add_msg_if_player( m_bad, e.get_death_message() );
                 if( const auto event = e.death_event(); capabilities().requires_prompts && event ) {
-                    std::map<std::string, cata_variant> event_data;
-                    std::pair<std::string, cata_variant> data_obj( "character",
-                            cata_variant::make<cata_variant_type::character_id>( as_character()->getID() ) );
-                    event_data.insert( data_obj );
-                    cata::event sent( *event, calendar::turn, std::move( event_data ) );
-                    get_event_bus().send( sent );
+                    send_effect_death_event( *event );
                 }
                 die( &here, e.get_source().resolve_creature() );
             }
@@ -553,4 +492,87 @@ void Creature::migrate_effects()
 
     effects->merge( new_effects );
 
+}
+
+void monster::on_knockdown_dismount()
+{
+    if( mounted_player ) {
+        ccb::domains::character::forced_dismount( *mounted_player );
+    }
+}
+
+void Character::on_effect_added_events( const efftype_id &eff_id, const bodypart_id &bp,
+                                        const int intensity, const bool is_new ) const
+{
+    if( is_new ) {
+        get_event_bus().send<event_type::character_gains_effect>( getID(), bp.id(), eff_id, intensity );
+        if( capabilities().requires_prompts ) {
+            eff_id->add_apply_msg( get_effect( eff_id, bp.id() ).get_intensity() );
+        }
+    } else {
+        get_event_bus().send<event_type::character_effect_intensity_changed>(
+            getID(), bp.id(), eff_id, intensity );
+    }
+}
+
+void Character::on_effect_removed_events( const efftype_id &eff_id, const bodypart_id &bp,
+        const effect_type &type ) const
+{
+    if( capabilities().requires_prompts ) {
+        if( !type.get_remove_message().empty() ) {
+            add_msg( type.lose_game_message_type( get_effect( eff_id, bp.id() ).get_intensity() ),
+                     type.get_remove_message() );
+        }
+    }
+    get_event_bus().send<event_type::character_loses_effect>( getID(), bp.id(), eff_id );
+}
+
+bool Character::has_effect_removed_lua_hook() const
+{
+    return cata::lua_platform::has_native_hook( "on_character_effect_removed" );
+}
+
+void Character::dispatch_effect_removed_lua_hook( const efftype_id &eff_id,
+        const std::string &body_part ) const
+{
+    cata::lua_platform::native_callback_arguments payload = {
+        { "effect", cata::lua_platform::native_callback_id { "effect", eff_id.str() } },
+        { "body_part", cata::lua_platform::native_callback_id { "body_part", body_part } },
+        { "character", this }
+    };
+    cata::lua_platform::dispatch_native_hook( "on_character_effect_removed", payload );
+}
+
+bool monster::has_effect_removed_lua_hook() const
+{
+    return cata::lua_platform::has_native_hook( "on_mon_effect_removed" );
+}
+
+void monster::dispatch_effect_removed_lua_hook( const efftype_id &eff_id,
+        const std::string &body_part ) const
+{
+    cata::lua_platform::native_callback_arguments payload = {
+        { "effect", cata::lua_platform::native_callback_id { "effect", eff_id.str() } },
+        { "body_part", cata::lua_platform::native_callback_id { "body_part", body_part } },
+        { "monster", static_cast<const Creature *>( this ) }
+    };
+    cata::lua_platform::dispatch_native_hook( "on_mon_effect_removed", payload );
+}
+
+bool Creature::effect_kill_roll( const effect &e, const bool reduced ) const
+{
+    return e.kill_roll( reduced, false );
+}
+
+bool monster::effect_kill_roll( const effect &e, const bool reduced ) const
+{
+    return e.kill_roll( reduced, true );
+}
+
+void Character::send_effect_death_event( const event_type event ) const
+{
+    std::map<std::string, cata_variant> event_data;
+    event_data.emplace( "character", cata_variant::make<cata_variant_type::character_id>( getID() ) );
+    cata::event sent( event, calendar::turn, std::move( event_data ) );
+    get_event_bus().send( sent );
 }

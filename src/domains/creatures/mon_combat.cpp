@@ -161,8 +161,7 @@ bool monster::melee_attack( Creature &target, float accuracy )
     }
 
     Character &player_character = get_player_character();
-    if( target.capabilities().requires_prompts ||
-        ( target.capabilities().is_character_archetype() && !target.capabilities().requires_prompts && player_character.attitude_to( target ) == Attitude::FRIENDLY ) ) {
+    if( target.marks_monster_hit_by_player( player_character ) ) {
         // Make us a valid target for a few turns
         add_effect( effect_hit_by_player, 3_turns );
     }
@@ -189,115 +188,18 @@ bool monster::melee_attack( Creature &target, float accuracy )
     }
 
     const int total_dealt = dealt_dam.total_damage();
-    if( hitspread < 0 ) {
-        bool monster_missed = monster_hit_roll < 0.0;
-        // Miss
-        if( has_flag( mon_flag_CLUMSY_ATTACKS ) && one_in( 4 ) ) {
-            add_effect( effect_downed, 2_turns, true );
-            if( target.capabilities().requires_prompts && u_see_my_spot && !target.in_sleep_state() ) {
-                add_msg( _( "%s stumbles and falls as it attacks you." ),
-                         u_see_me ? disp_name() : _( "something" ) );
-            }
-        }
-        if( u_see_my_spot && !target.in_sleep_state() ) {
-            if( target.capabilities().requires_prompts ) {
-                if( monster_missed ) {
-                    add_msg( _( "%s misses you." ), u_see_me ? disp_name( false, true ) : _( "Something" ) );
-                } else {
-                    add_msg( _( "You dodge %s." ), u_see_me ? disp_name() : _( "something" ) );
-                }
-            } else if( target.capabilities().is_character_archetype() ) {
-                if( monster_missed ) {
-                    add_msg( _( "%1$s misses %2$s!" ),
-                             u_see_me ? disp_name( false, true ) : _( "Something" ), target.disp_name() );
-                } else {
-                    add_msg( _( "%1$s dodges %2$s attack." ),
-                             target.disp_name(), u_see_me ? name() : _( "something" ) );
-                }
-            }
-        } else if( target.capabilities().requires_prompts ) {
-            add_msg( _( "You dodge an attack from an unseen source." ) );
-        }
-    } else if( is_hallucination() || total_dealt > 0 ) {
-        // Hallucinations always produce messages but never actually deal damage
-        if( u_see_my_spot ) {
-            if( target.capabilities().requires_prompts ) {
-                sfx::play_variant_sound( "melee_attack", "monster_melee_hit",
-                                         sfx::get_heard_volume( target.pos_bub() ) );
-                // don't make a pain yelp if our limb is a bionic
-                if( !dealt_dam.bp_hit->has_flag( json_flag_BIONIC_LIMB ) ) {
-                    sfx::do_player_death_hurt( dynamic_cast<Character &>( target ), false );
-                }
-                //~ 1$s is attacker name, 2$s is bodypart name in accusative.
-                add_msg( m_bad, _( "%1$s hits your %2$s." ), u_see_me ? disp_name( false, true ) : _( "Something" ),
-                         body_part_name_accusative( dealt_dam.bp_hit ) );
-            } else if( target.capabilities().is_character_archetype() ) {
-                if( has_effect( effect_ridden ) && has_flag( mon_flag_RIDEABLE_MECH ) &&
-                    pos_bub() == player_character.pos_bub() ) {
-                    //~ %1$s: name of your mount, %2$s: target NPC name, %3$d: damage value
-                    add_msg( m_good, _( "Your %1$s hits %2$s for %3$d damage!" ), name(), target.disp_name(),
-                             total_dealt );
-                } else {
-                    //~ %1$s: attacker name, %2$s: target NPC name, %3$s: bodypart name in accusative
-                    add_msg( _( "%1$s hits %2$s %3$s." ), u_see_me ? disp_name( false, true ) : _( "Something" ),
-                             target.disp_name( true ),
-                             body_part_name_accusative( dealt_dam.bp_hit ) );
-                }
-            } else {
-                if( has_effect( effect_ridden ) && has_flag( mon_flag_RIDEABLE_MECH ) &&
-                    pos_bub() == player_character.pos_bub() ) {
-                    //~ %1$s: name of your mount, %2$s: target creature name, %3$d: damage value
-                    add_msg( m_good, _( "Your %1$s hits %2$s for %3$d damage!" ), get_name(), target.disp_name(),
-                             total_dealt );
-                }
-                if( get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ) {
-                    if( !u_see_me && u_see_target ) {
-                        add_msg( _( "Something hits the %1$s!" ), target.disp_name() );
-                    } else if( !u_see_target ) {
-                        add_msg( _( "The %1$s hits something!" ), name() );
-                    } else {
-                        //~ %1$s: attacker name, %2$s: target creature name
-                        add_msg( _( "The %1$s hits %2$s!" ), name(), target.disp_name() );
-                    }
-                }
-            }
-        } else if( target.capabilities().requires_prompts ) {
-            //~ %s is bodypart name in accusative.
-            add_msg( m_bad, _( "Something hits your %s." ),
-                     body_part_name_accusative( dealt_dam.bp_hit ) );
-        }
-    } else {
-        // No damage dealt
-        if( u_see_my_spot ) {
-            if( target.capabilities().requires_prompts ) {
-                //~ 1$s is attacker name, 2$s is bodypart name in accusative, 3$s is armor name
-                add_msg( _( "%1$s hits your %2$s, but your %3$s protects you." ), u_see_me ? disp_name( false,
-                        true ) : _( "Something" ),
-                         body_part_name_accusative( dealt_dam.bp_hit ), target.skin_name() );
-            } else if( target.capabilities().is_character_archetype() ) {
-                //~ $1s is monster name, %2$s is that monster target name,
-                //~ $3s is target bodypart name in accusative, $4s is the monster target name,
-                //~ 5$s is target armor name.
-                add_msg( _( "%1$s hits %2$s %3$s but is stopped by %4$s %5$s." ), u_see_me ? disp_name( false,
-                        true ) : _( "Something" ),
-                         target.disp_name( true ),
-                         body_part_name_accusative( dealt_dam.bp_hit ),
-                         target.disp_name( true ),
-                         target.skin_name() );
-            } else if( get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ) {
-                //~ $1s is monster name, %2$s is that monster target name,
-                //~ $3s is target armor name.
-                add_msg( _( "%1$s hits %2$s but is stopped by its %3$s." ),
-                         u_see_me ? disp_name( false, true ) : _( "Something" ),
-                         target.disp_name(),
-                         target.skin_name() );
-            }
-        } else if( target.capabilities().requires_prompts ) {
-            //~ 1$s is bodypart name in accusative, 2$s is armor name.
-            add_msg( _( "Something hits your %1$s, but your %2$s protects you." ),
-                     body_part_name_accusative( dealt_dam.bp_hit ), target.skin_name() );
+    const bool missed = hitspread < 0;
+    const bool monster_missed = monster_hit_roll < 0.0;
+    if( missed && has_flag( mon_flag_CLUMSY_ATTACKS ) && one_in( 4 ) ) {
+        add_effect( effect_downed, 2_turns, true );
+        if( target.capabilities().requires_prompts && u_see_my_spot && !target.in_sleep_state() ) {
+            add_msg( _( "%s stumbles and falls as it attacks you." ),
+                     u_see_me ? disp_name() : _( "something" ) );
         }
     }
+    target.on_monster_melee_outcome( *this, player_character, u_see_me, u_see_my_spot, u_see_target,
+                                     missed, monster_missed, is_hallucination() || total_dealt > 0,
+                                     total_dealt, dealt_dam.bp_hit );
 
     target.check_dead_state( &here );
 
@@ -390,12 +292,11 @@ void monster::deal_damage_handle_type( const effect_source &source, const damage
     if( du.type == damage_bullet || du.type->edged ) {
         time_duration bleed_dur = 1_minutes * rng( 0, adjusted_damage );
         if( du.type == damage_cut ) {
-            const Creature *src_creature = source.resolve_creature();
-            if( const Character *chr_src = src_creature != nullptr ? src_creature->as_character() : nullptr ) {
-                // Skill with cutting weapons deepens cut wounds, capped at +25%.
-                const double bonus = 0.025 * chr_src->get_skill_level( damage_cut->skill );
-                const int bonus_pct = static_cast<int>( std::min( bonus, 0.25 ) * 100 );
-                bleed_dur = bleed_dur * ( 100 + bonus_pct ) / 100;
+            if( const Creature *src_creature = source.resolve_creature() ) {
+                const int bonus_pct = src_creature->cut_bleed_bonus_percent();
+                if( bonus_pct > 0 ) {
+                    bleed_dur = bleed_dur * ( 100 + bonus_pct ) / 100;
+                }
             }
         }
         make_bleed( source, bleed_dur );
@@ -446,7 +347,7 @@ void monster::apply_damage( Creature *source, bodypart_id /*bp*/, int dam,
     } else if( dam > 0 ) {
         process_trigger( mon_trigger::HURT, 1 + static_cast<int>( dam / 3 ) );
         // Get angry at characters if hurt by one
-        if( source != nullptr && !aggro_character && !source->capabilities().is_monster_archetype() && !source->is_fake() ) {
+        if( source != nullptr && !aggro_character && source->triggers_monster_character_aggro() ) {
             aggro_character = true;
         }
     }
@@ -618,7 +519,7 @@ void monster::on_hit( map *here, Creature *source, bodypart_id,
                 // Anger trumps fear trumps ennui
                 if( critter.type->has_anger_trigger( mon_trigger::FRIEND_ATTACKED ) ) {
                     critter.anger += 15;
-                    if( source != nullptr && !source->capabilities().is_monster_archetype() && !source->is_fake() ) {
+                    if( source != nullptr && source->triggers_monster_character_aggro() ) {
                         // A character attacked our friend
                         add_msg_debug( debugmode::DF_MONSTER, "%s's character aggro triggered by attacking a friendly %s",
                                        critter.name(), name() );
@@ -633,13 +534,148 @@ void monster::on_hit( map *here, Creature *source, bodypart_id,
         }
     }
     if( source != nullptr ) {
-        if( Character *attacker = source->as_character() ) {
-            type->families.practice_hit( *attacker );
-        }
+        source->practice_hit_proficiencies( type->families );
     }
 
     enchantment_cache->cast_hit_me( *this, source );
 
     check_dead_state( here );
     // TODO: Faction relations
+}
+
+bool Character::marks_monster_hit_by_player( const Character &observer ) const
+{
+    return observer.attitude_to( *this ) == Attitude::FRIENDLY;
+}
+
+bool avatar::marks_monster_hit_by_player( const Character & ) const
+{
+    return true;
+}
+
+void Creature::on_monster_melee_outcome( const monster &, const Character &, bool, bool, bool,
+        bool, bool, bool, int, const bodypart_id & )
+{
+}
+
+void avatar::on_monster_melee_outcome( const monster &attacker, const Character &,
+                                       const bool u_see_me, const bool u_see_spot, bool,
+                                       const bool missed, const bool monster_missed,
+                                       const bool dealt_any, int, const bodypart_id &bp_hit )
+{
+    if( missed ) {
+        if( u_see_spot && !in_sleep_state() ) {
+            if( monster_missed ) {
+                add_msg( _( "%s misses you." ), u_see_me ? attacker.disp_name( false, true ) : _( "Something" ) );
+            } else {
+                add_msg( _( "You dodge %s." ), u_see_me ? attacker.disp_name() : _( "something" ) );
+            }
+        } else {
+            add_msg( _( "You dodge an attack from an unseen source." ) );
+        }
+    } else if( dealt_any ) {
+        if( u_see_spot ) {
+            sfx::play_variant_sound( "melee_attack", "monster_melee_hit",
+                                     sfx::get_heard_volume( pos_bub() ) );
+            if( !bp_hit->has_flag( json_flag_BIONIC_LIMB ) ) {
+                play_hurt_sfx( false );
+            }
+            add_msg( m_bad, _( "%1$s hits your %2$s." ),
+                     u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
+                     body_part_name_accusative( bp_hit ) );
+        } else {
+            add_msg( m_bad, _( "Something hits your %s." ), body_part_name_accusative( bp_hit ) );
+        }
+    } else if( u_see_spot ) {
+        add_msg( _( "%1$s hits your %2$s, but your %3$s protects you." ),
+                 u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
+                 body_part_name_accusative( bp_hit ), skin_name() );
+    } else {
+        add_msg( _( "Something hits your %1$s, but your %2$s protects you." ),
+                 body_part_name_accusative( bp_hit ), skin_name() );
+    }
+}
+
+void Character::on_monster_melee_outcome( const monster &attacker, const Character &observer,
+        const bool u_see_me, const bool u_see_spot, bool, const bool missed,
+        const bool monster_missed, const bool dealt_any, const int total_dealt,
+        const bodypart_id &bp_hit )
+{
+    if( !u_see_spot ) {
+        return;
+    }
+    if( missed ) {
+        if( !in_sleep_state() ) {
+            if( monster_missed ) {
+                add_msg( _( "%1$s misses %2$s!" ),
+                         u_see_me ? attacker.disp_name( false, true ) : _( "Something" ), disp_name() );
+            } else {
+                add_msg( _( "%1$s dodges %2$s attack." ),
+                         disp_name(), u_see_me ? attacker.name() : _( "something" ) );
+            }
+        }
+    } else if( dealt_any ) {
+        if( attacker.has_effect( effect_ridden ) && attacker.has_flag( mon_flag_RIDEABLE_MECH ) &&
+            attacker.pos_bub() == observer.pos_bub() ) {
+            add_msg( m_good, _( "Your %1$s hits %2$s for %3$d damage!" ), attacker.name(), disp_name(),
+                     total_dealt );
+        } else {
+            add_msg( _( "%1$s hits %2$s %3$s." ),
+                     u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
+                     disp_name( true ), body_part_name_accusative( bp_hit ) );
+        }
+    } else {
+        add_msg( _( "%1$s hits %2$s %3$s but is stopped by %4$s %5$s." ),
+                 u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
+                 disp_name( true ), body_part_name_accusative( bp_hit ), disp_name( true ),
+                 skin_name() );
+    }
+}
+
+void monster::on_monster_melee_outcome( const monster &attacker, const Character &observer,
+                                        const bool u_see_me, const bool u_see_spot,
+                                        const bool u_see_target, const bool missed, bool,
+                                        const bool dealt_any, const int total_dealt,
+                                        const bodypart_id & )
+{
+    if( missed || !u_see_spot ) {
+        return;
+    }
+    if( dealt_any ) {
+        if( attacker.has_effect( effect_ridden ) && attacker.has_flag( mon_flag_RIDEABLE_MECH ) &&
+            attacker.pos_bub() == observer.pos_bub() ) {
+            add_msg( m_good, _( "Your %1$s hits %2$s for %3$d damage!" ), attacker.get_name(),
+                     disp_name(), total_dealt );
+        }
+        if( get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ) {
+            if( !u_see_me && u_see_target ) {
+                add_msg( _( "Something hits the %1$s!" ), disp_name() );
+            } else if( !u_see_target ) {
+                add_msg( _( "The %1$s hits something!" ), attacker.name() );
+            } else {
+                add_msg( _( "The %1$s hits %2$s!" ), attacker.name(), disp_name() );
+            }
+        }
+    } else if( get_option<bool>( "LOG_MONSTER_ATTACK_MONSTER" ) ) {
+        add_msg( _( "%1$s hits %2$s but is stopped by its %3$s." ),
+                 u_see_me ? attacker.disp_name( false, true ) : _( "Something" ),
+                 disp_name(), skin_name() );
+    }
+}
+
+int Character::cut_bleed_bonus_percent() const
+{
+    // Skill with cutting weapons deepens cut wounds, capped at +25%.
+    const double bonus = 0.025 * get_skill_level( damage_cut->skill );
+    return static_cast<int>( std::min( bonus, 0.25 ) * 100 );
+}
+
+void Character::practice_hit_proficiencies( const weakpoint_families &families )
+{
+    families.practice_hit( *this );
+}
+
+void Character::play_hurt_sfx( const bool death )
+{
+    sfx::do_player_death_hurt( *this, death );
 }

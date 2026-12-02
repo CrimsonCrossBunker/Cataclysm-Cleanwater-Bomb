@@ -184,17 +184,8 @@ bool trapfunc::thin_ice( const tripoint_bub_ms &p, Creature *c, item * )
         return false;
     }
     // Apply appropriate effects depending on what the restored terrain is.
-    Character *you = dynamic_cast<Character *>( c );
-    if( you != nullptr ) {
-        const ter_t &cur = here.ter( p ).obj();
-        if( cur.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) ) {
-            ccb::domains::character::set_underwater( *(you),  true );
-            g->water_affect_items( *you );
-            you->add_msg_if_player( m_bad, _( "You are underwater and struggling to stay afloat!" ) );
-        } else if( cur.has_flag( ter_furn_flag::TFLAG_SHALLOW_WATER ) ) {
-            g->water_affect_items( *you );
-            you->add_msg_if_player( m_bad, _( "You're wet and cold from the water." ) );
-        }
+    if( c != nullptr ) {
+        c->on_thin_ice_collapse( here.ter( p ).obj() );
     }
 
     return true;
@@ -258,13 +249,7 @@ bool trapfunc::glass( const tripoint_bub_ms &p, Creature *c, item * )
 
 bool trapfunc::cot( const tripoint_bub_ms &, Creature *c, item * )
 {
-    if( c != nullptr && c->capabilities().is_monster_archetype() ) {
-        // Haha, only monsters stumble over a cot, humans are smart.
-        add_msg( m_good, _( "The %s stumbles over the cot!" ), c->get_name() );
-        c->mod_moves( -c->get_speed() );
-        return true;
-    }
-    return false;
+    return c != nullptr && c->on_cot_stumble();
 }
 
 static void try_apply_tetanus( Creature *c, int total_cut_dmg, int resist_chance = 256,
@@ -309,41 +294,18 @@ bool trapfunc::beartrap( const tripoint_bub_ms &p, Creature *c, item * )
 
 static void mount_step_on_trap_make_slow_give_msg( Creature *z, const tripoint_bub_ms &p )
 {
-    if( !z || !z->capabilities().is_monster_archetype() ) { // should never happen
+    if( !z ) { // should never happen
         debugmsg( "non-monster creature passed to mount_step_on_trap_make_slow_give_msg" );
         return;
     }
-    map &here = get_map();
-    Character *rider = nullptr;
-    for( npc &guy : g->all_npcs() ) {
-        if( guy.pos_bub() == p && guy.pos_bub() == z->pos_bub() ) {
-            rider = &guy;
-            break;
-        }
-    }
-    if( !rider ) {
-        rider = &get_player_character();
-    }
-    if( rider->capabilities().requires_prompts ) {
-        //~Player with an animal mount. e.g. "Your horse stepped on a spiked board!"
-        add_msg( m_warning, _( "Your %s stepped on a %s!" ), z->get_name(), here.tr_at( p ).name() );
-    } else {
-        //~NPC with an animal mount. e.g. "Jane's horse stepped on a spiked board!"
-        add_msg_if_player_sees( p, _( "%s %s stepped on a %s!" ), rider->disp_name( true ),
-                                z->get_name(), here.tr_at( p ).name() );
-    }
-    rider->mod_moves( -z->get_speed() * 0.8 );
+    z->on_mounted_trap_step( p );
 }
 
 static void try_apply_tetanus( Creature *c, int total_cut_dmg, int resist_chance,
                                int normal_chance )
 {
-    Character *you = c ? c->as_character() : nullptr;
-    if( you != nullptr && !you->has_flag( json_flag_INFECTION_IMMUNE ) && total_cut_dmg > 0 ) {
-        const int chance_in = you->has_trait( trait_INFRESIST ) ? resist_chance : normal_chance;
-        if( one_in( chance_in ) ) {
-            you->add_effect( effect_tetanus, 1_turns, true );
-        }
+    if( c != nullptr ) {
+        c->try_apply_tetanus_cut( total_cut_dmg, resist_chance, normal_chance );
     }
 }
 
@@ -477,54 +439,8 @@ bool trapfunc::tripwire( const tripoint_bub_ms &p, Creature *c, item * )
     }
     c->add_msg_player_or_npc( m_bad, _( "You trip over a tripwire!" ),
                               _( "<npcname> trips over a tripwire!" ) );
-    monster *z = dynamic_cast<monster *>( c );
-    Character *you = dynamic_cast<Character *>( c );
-
-    Character &player_character = get_player_character();
     map &here = get_map();
-    if( z != nullptr ) {
-        if( z->has_effect( effect_ridden ) ) {
-            add_msg( m_bad, _( "Your %s trips over a tripwire!" ), z->get_name() );
-            std::vector<tripoint_bub_ms> valid;
-            for( const tripoint_bub_ms &jk : here.points_in_radius( p, 1 ) ) {
-                if( g->is_empty( jk ) ) {
-                    valid.push_back( jk );
-                }
-            }
-            if( !valid.empty() ) {
-                player_character.setpos( here, random_entry( valid ) );
-                z->setpos( player_character.pos_abs() );
-            }
-            player_character.mod_moves( -z->get_speed() * 1.5 );
-            g->update_map( player_character );
-        } else {
-            z->stumble_involuntary();
-        }
-        if( rng( 0, 10 ) > z->get_dodge() ) {
-            z->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_pure, rng( 1,
-                    4 ) ) );
-        }
-    } else if( you != nullptr ) {
-        std::vector<tripoint_bub_ms> valid;
-        for( const tripoint_bub_ms &jk : here.points_in_radius( p, 1 ) ) {
-            if( g->is_empty( jk ) ) {
-                valid.push_back( jk );
-            }
-        }
-        if( !valid.empty() ) {
-            you->setpos( here, random_entry( valid ) );
-        }
-        you->mod_moves( -you->get_speed() * 1.5 );
-        if( c->capabilities().requires_prompts ) {
-            g->update_map( player_character );
-        }
-        if( !you->is_mounted() ) {
-            ///\EFFECT_DEX decreases chance of taking damage from a tripwire trap
-            if( rng( 5, 20 ) > you->get_dex() ) {
-                you->hurtall( rng( 1, 4 ), nullptr );
-            }
-        }
-    }
+    c->on_tripwire_trap( here, p );
     c->check_dead_state( &here );
     return true;
 }
@@ -539,81 +455,7 @@ bool trapfunc::crossbow( const tripoint_bub_ms &p, Creature *c, item * )
         }
         c->add_msg_player_or_npc( m_neutral, _( "You trigger a crossbow trap!" ),
                                   _( "<npcname> triggers a crossbow trap!" ) );
-        if( !c->capabilities().is_monster_archetype() ) {
-            ///\EFFECT_DODGE reduces chance of being hit by crossbow trap
-            if( !one_in( 4 ) && rng( 8, 20 ) > c->get_dodge() ) {
-                bodypart_id hit = bodypart_str_id::NULL_ID();
-                switch( rng( 1, 10 ) ) {
-                    case  1:
-                        if( one_in( 2 ) ) {
-                            hit = bodypart_id( "foot_l" );
-                        } else {
-                            hit = bodypart_id( "foot_r" );
-                        }
-                        break;
-                    case  2:
-                    case  3:
-                    case  4:
-                        if( one_in( 2 ) ) {
-                            hit = bodypart_id( "leg_l" );
-                        } else {
-                            hit = bodypart_id( "leg_r" );
-                        }
-                        break;
-                    case  5:
-                    case  6:
-                    case  7:
-                    case  8:
-                    case  9:
-                        hit = bodypart_id( "torso" );
-                        break;
-                    case 10:
-                        hit = bodypart_id( "head" );
-                        break;
-                }
-                //~ %s is bodypart
-                c->add_msg_if_player( m_bad, _( "Your %s is hit!" ), body_part_name( hit ) );
-                c->deal_damage( nullptr, hit, damage_instance( damage_cut, rng( 20, 30 ) ) );
-                add_bolt = !one_in( 10 );
-            } else {
-                c->add_msg_player_or_npc( m_neutral, _( "You dodge the shot!" ),
-                                          _( "<npcname> dodges the shot!" ) );
-            }
-        } else {
-            bool seen = get_player_view().sees( here, *c );
-            int chance = 0;
-            // adapted from shotgun code - chance of getting hit depends on size
-            switch( c->get_size() ) {
-                case creature_size::tiny:
-                    chance = 50;
-                    break;
-                case creature_size::small:
-                    chance = 8;
-                    break;
-                case creature_size::medium:
-                    chance = 6;
-                    break;
-                case creature_size::large:
-                    chance = 4;
-                    break;
-                case creature_size::huge:
-                    chance = 1;
-                    break;
-                case creature_size::num_sizes:
-                    debugmsg( "ERROR: Invalid Creature size class." );
-                    break;
-            }
-            if( one_in( chance ) ) {
-                if( seen ) {
-                    add_msg( m_bad, _( "A bolt shoots out and hits the %s!" ), c->get_name() );
-                }
-                c->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, rng( 20,
-                        30 ) ) );
-                add_bolt = !one_in( 10 );
-            } else if( seen ) {
-                add_msg( m_neutral, _( "A bolt shoots out, but misses the %s." ), c->get_name() );
-            }
-        }
+        c->on_crossbow_trap_hit( here, add_bolt );
         c->check_dead_state( &here );
     }
     here.remove_trap( p );
@@ -637,86 +479,7 @@ bool trapfunc::shotgun( const tripoint_bub_ms &p, Creature *c, item * )
         }
         c->add_msg_player_or_npc( m_neutral, _( "You trigger a shotgun trap!" ),
                                   _( "<npcname> triggers a shotgun trap!" ) );
-        Character *you = c->as_character();
-        if( you != nullptr ) {
-            ///\EFFECT_STR_MAX increases chance of two shots from shotgun trap
-            shots = ( one_in( 8 ) || one_in( 20 - you->get_str_base() ) ? 2 : 1 );
-            if( here.tr_at( p ) != tr_shotgun_2 ) {
-                shots = 1;
-            }
-            ///\EFFECT_DODGE reduces chance of being hit by shotgun trap
-            if( rng( 5, 50 ) > you->get_dodge() ) {
-                bodypart_id hit = bodypart_str_id::NULL_ID();
-                switch( rng( 1, 10 ) ) {
-                    case  1:
-                        if( one_in( 2 ) ) {
-                            hit = bodypart_id( "foot_l" );
-                        } else {
-                            hit = bodypart_id( "foot_r" );
-                        }
-                        break;
-                    case  2:
-                    case  3:
-                    case  4:
-                        if( one_in( 2 ) ) {
-                            hit = bodypart_id( "leg_l" );
-                        } else {
-                            hit = bodypart_id( "leg_r" );
-                        }
-                        break;
-                    case  5:
-                    case  6:
-                    case  7:
-                    case  8:
-                    case  9:
-                        hit = bodypart_id( "torso" );
-                        break;
-                    case 10:
-                        hit = bodypart_id( "head" );
-                        break;
-                }
-                //~ %s is bodypart
-                you->add_msg_if_player( m_bad, _( "Your %s is hit!" ), body_part_name( hit ) );
-                c->deal_damage( nullptr, hit, damage_instance( damage_bullet, rng( 40 * shots,
-                        60 * shots ) ) );
-            } else {
-                you->add_msg_player_or_npc( m_neutral, _( "You dodge the shot!" ),
-                                            _( "<npcname> dodges the shot!" ) );
-            }
-        } else {
-            bool seen = get_player_view().sees( here, *c );
-            int chance = 0;
-            switch( c->get_size() ) {
-                case creature_size::tiny:
-                    chance = 100;
-                    break;
-                case creature_size::small:
-                    chance = 16;
-                    break;
-                case creature_size::medium:
-                    chance = 12;
-                    break;
-                case creature_size::large:
-                    chance = 8;
-                    break;
-                case creature_size::huge:
-                    chance = 2;
-                    break;
-                case creature_size::num_sizes:
-                    debugmsg( "ERROR: Invalid Creature size class." );
-                    break;
-            }
-            shots = ( one_in( 8 ) || one_in( chance ) ? 2 : 1 );
-            if( here.tr_at( p ) != tr_shotgun_2 ) {
-                shots = 1;
-            }
-            if( seen ) {
-                add_msg( m_bad, _( "A shotgun fires and hits the %s!" ), c->get_name() );
-            }
-            c->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bullet,
-                    rng( 40 * shots,
-                         60 * shots ) ) );
-        }
+        c->on_shotgun_trap_hit( here, p, shots );
         c->check_dead_state( &here );
     }
 
@@ -790,25 +553,7 @@ bool trapfunc::snare_heavy( const tripoint_bub_ms &p, Creature *c, item * )
 
     // Actual effects
     c->add_effect( effect_heavysnare, 1_turns, hit, true );
-    if( !c->capabilities().is_monster_archetype() ) {
-        damage_instance d;
-        d.add_damage( damage_bash, 10 );
-        c->deal_damage( nullptr, hit, d );
-    } else {
-        int damage;
-        switch( c->get_size() ) {
-            case creature_size::tiny:
-            case creature_size::small:
-                damage = 20;
-                break;
-            case creature_size::medium:
-                damage = 10;
-                break;
-            default:
-                damage = 0;
-        }
-        c->deal_damage( nullptr, hit, damage_instance( damage_bash, damage ) );
-    }
+    c->deal_damage( nullptr, hit, damage_instance( damage_bash, c->heavy_snare_bash_damage() ) );
     c->check_dead_state( &here );
     return true;
 }
@@ -916,41 +661,8 @@ bool trapfunc::goo( const tripoint_bub_ms &p, Creature *c, item * )
     }
     c->add_msg_player_or_npc( m_bad, _( "You step in a puddle of thick goo." ),
                               _( "<npcname> steps in a puddle of thick goo." ) );
-    if( monster *z = c->as_monster() ) {
-        if( z->has_effect( effect_ridden ) ) {
-            ccb::domains::character::forced_dismount( get_player_character() );
-        }
-        //All monsters except for blobs get a speed decrease
-        if( z->type->id != mon_blob ) {
-            z->set_speed_base( z->get_speed_base() - 15 );
-            //All monsters that aren't blobs or robots transform into a blob
-            if( !z->type->in_species( species_ROBOT ) ) {
-                z->poly( mon_blob );
-                z->set_hp( z->get_speed() );
-            }
-        } else {
-            z->set_speed_base( z->get_speed_base() + 15 );
-            z->set_hp( z->get_speed() );
-        }
-        return true;
-    } else {
-        for( const bodypart_id &bp : c->get_ground_contact_bodyparts() ) {
-            c->add_env_effect( effect_slimed, bp, 6, 2_minutes );
-        }
-        if( one_in( 3 ) ) {
-            for( const bodypart_id &bp : c->get_ground_contact_bodyparts() ) {
-                c->deal_damage( nullptr, bp, damage_instance( damage_cut, 5 ) );
-            }
-            std::vector<bodypart_id> bps = c->get_ground_contact_bodyparts();
-            c->add_msg_player_or_npc( m_bad,
-                                      string_format( _( "The acidic goo eats away at your %s!" ),
-                                              c->string_for_ground_contact_bodyparts( bps ) ),
-                                      string_format( _( "The acidic goo eats away at <npcname>'s %s!" ),
-                                              c->string_for_ground_contact_bodyparts( bps ) ) );
-            c->check_dead_state( &here );
-        }
-        return true;
-    }
+    c->on_goo_trap_effect( here );
+    return true;
 }
 
 bool trapfunc::dissector( const tripoint_bub_ms &p, Creature *c, item * )
@@ -960,37 +672,9 @@ bool trapfunc::dissector( const tripoint_bub_ms &p, Creature *c, item * )
     if( c == nullptr ) {
         return false;
     }
-    monster *z = dynamic_cast<monster *>( c );
     bool player_sees = get_player_view().sees( here, p );
-    if( z != nullptr ) {
-        if( z->type->in_species( species_ROBOT ) ) {
-            //The monster is a robot. So the dissector should not try to dissect the monsters flesh.
-            //Dissector error sound.
-            sounds::sound( p, 4, sounds::sound_t::electronic_speech,
-                           _( "BEEPBOOP!  Please remove non-organic object." ), false, "speech", "robot" );
-            c->add_msg_player_or_npc( m_bad, _( "The dissector lights up, and shuts down." ),
-                                      _( "The dissector lights up, and shuts down." ) );
-            return false;
-        }
-        // distribute damage amongst player and horse
-        if( z->has_effect( effect_ridden ) && z->mounted_player ) {
-            Character *ch = z->mounted_player;
-            ch->deal_damage( nullptr, bodypart_id( "head" ), damage_instance( damage_cut, 15 ) );
-            ch->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, 20 ) );
-            ch->deal_damage( nullptr, bodypart_id( "arm_r" ), damage_instance( damage_cut, 12 ) );
-            ch->deal_damage( nullptr, bodypart_id( "arm_l" ), damage_instance( damage_cut, 12 ) );
-            ch->deal_damage( nullptr, bodypart_id( "hand_r" ), damage_instance( damage_cut, 10 ) );
-            ch->deal_damage( nullptr, bodypart_id( "hand_l" ), damage_instance( damage_cut, 10 ) );
-            ch->deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_cut, 12 ) );
-            ch->deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_cut, 12 ) );
-            ch->deal_damage( nullptr, bodypart_id( "foot_l" ), damage_instance( damage_cut, 10 ) );
-            ch->deal_damage( nullptr, bodypart_id( "foot_r" ), damage_instance( damage_cut, 10 ) );
-            if( player_sees ) {
-                ch->add_msg_player_or_npc( m_bad, _( "Electrical beams emit from the floor and slice your flesh!" ),
-                                           _( "Electrical beams emit from the floor and slice <npcname>s flesh!" ) );
-            }
-            ch->check_dead_state( &here );
-        }
+    if( !c->on_dissector_trap_precheck( here, p, player_sees ) ) {
+        return false;
     }
 
     //~ the sound of a dissector dissecting
@@ -1027,38 +711,7 @@ bool trapfunc::pit( const tripoint_bub_ms &p, Creature *c, item * )
     const float eff = pit_effectiveness( p );
     c->add_msg_player_or_npc( m_bad, _( "You fall in a pit!" ), _( "<npcname> falls in a pit!" ) );
     c->add_effect( effect_in_pit, 1_turns, true );
-    Character *you = c->as_character();
-    if( you != nullptr ) {
-        if( ccb::domains::character::can_fly( *(you) ) ) {
-            you->add_msg_player_or_npc( _( "You spread your wings to slow your fall." ),
-                                        _( "<npcname> spreads their wings to slow their fall." ) );
-        } else if( ccb::domains::character::has_active_bionic( *(you),  bio_shock_absorber ) ) {
-            you->add_msg_if_player( m_info,
-                                    _( "You hit the ground hard, but your grav chute handles the impact admirably!" ) );
-        } else {
-            int dodge = you->get_dodge();
-            ///\EFFECT_DODGE reduces damage taken falling into a pit
-            int damage = eff * rng( 10, 20 ) - rng( dodge, dodge * 5 );
-            if( damage > 0 ) {
-                you->add_msg_if_player( m_bad, _( "You hurt yourself!" ) );
-                // like the message says \-:
-                you->hurtall( rng( static_cast<int>( damage / 2 ), damage ), you );
-                you->deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash, damage ) );
-                you->deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_bash, damage ) );
-            } else {
-                you->add_msg_if_player( _( "You land nimbly." ) );
-            }
-        }
-    } else {
-        if( c->has_effect( effect_ridden ) ) {
-            add_msg( m_bad, _( "Your %s falls into a pit!" ), c->get_name() );
-            ccb::domains::character::forced_dismount( get_player_character() );
-        }
-        c->deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash, eff * rng( 10,
-                20 ) ) );
-        c->deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_bash, eff * rng( 10,
-                20 ) ) );
-    }
+    c->on_pit_fall_trap( p, eff );
     c->check_dead_state( &here );
     return true;
 }
@@ -1077,63 +730,7 @@ bool trapfunc::pit_spikes( const tripoint_bub_ms &p, Creature *c, item * )
     c->add_msg_player_or_npc( m_bad, _( "You fall in a spiked pit!" ),
                               _( "<npcname> falls in a spiked pit!" ) );
     c->add_effect( effect_in_pit, 1_turns, true );
-    Character *you = c->as_character();
-    Character &player_character = get_player_character();
-    if( you != nullptr ) {
-        int dodge = you->get_dodge();
-        int damage = pit_effectiveness( p ) * rng( 20, 50 );
-        if( ccb::domains::character::can_fly( *(you) ) ) {
-            you->add_msg_player_or_npc( _( "You spread your wings to slow your fall." ),
-                                        _( "<npcname> spreads their wings to slow their fall." ) );
-        } else if( ccb::domains::character::has_active_bionic( *(you),  bio_shock_absorber ) ) {
-            you->add_msg_if_player( m_info,
-                                    _( "You hit the ground hard, but your grav chute handles the impact admirably!" ) );
-            ///\EFFECT_DODGE reduces chance of landing on spikes in spiked pit
-        } else if( 0 == damage || rng( 5, 30 ) < dodge ) {
-            you->add_msg_if_player( _( "You avoid the spikes within." ) );
-        } else {
-            bodypart_id hit = bodypart_str_id::NULL_ID();
-            switch( rng( 1, 10 ) ) {
-                case  1:
-                    hit = bodypart_id( "leg_l" );
-                    break;
-                case  2:
-                    hit = bodypart_id( "leg_r" );
-                    break;
-                case  3:
-                    hit = bodypart_id( "arm_l" );
-                    break;
-                case  4:
-                    hit = bodypart_id( "arm_r" );
-                    break;
-                case  5:
-                case  6:
-                case  7:
-                case  8:
-                case  9:
-                case 10:
-                    hit = bodypart_id( "torso" );
-                    break;
-            }
-            you->add_msg_if_player( m_bad, _( "The spikes impale your %s!" ),
-                                    body_part_name_accusative( hit ) );
-            dealt_damage_instance dealt_dmg = you->deal_damage( nullptr, hit, damage_instance( damage_cut,
-                damage ) );
-            if( !you->has_flag( json_flag_INFECTION_IMMUNE ) &&
-                dealt_dmg.type_damage( damage_cut ) > 0 ) {
-                const int chance_in = you->has_trait( trait_INFRESIST ) ? 256 : 35;
-                if( one_in( chance_in ) ) {
-                    you->add_effect( effect_tetanus, 1_turns, true );
-                }
-            }
-        }
-    } else {
-        if( c->has_effect( effect_ridden ) ) {
-            add_msg( m_bad, _( "Your %s falls into a pit!" ), c->get_name() );
-            ccb::domains::character::forced_dismount( player_character );
-        }
-        c->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, rng( 20, 50 ) ) );
-    }
+    c->on_spiked_pit_fall_trap( p, pit_effectiveness( p ) );
     c->check_dead_state( &here );
     if( one_in( 4 ) ) {
         add_msg_if_player_sees( p, _( "The spears break!" ) );
@@ -1163,68 +760,7 @@ bool trapfunc::pit_glass( const tripoint_bub_ms &p, Creature *c, item * )
     c->add_msg_player_or_npc( m_bad, _( "You fall in a pit filled with glass shards!" ),
                               _( "<npcname> falls in pit filled with glass shards!" ) );
     c->add_effect( effect_in_pit, 1_turns, true );
-    Character *you = c->as_character();
-    Character &player_character = get_player_character();
-    if( you != nullptr ) {
-        int dodge = you->get_dodge();
-        int damage = pit_effectiveness( p ) * rng( 15, 35 );
-        if( ccb::domains::character::can_fly( *(you) ) ) {
-            you->add_msg_player_or_npc( _( "You spread your wings to slow your fall." ),
-                                        _( "<npcname> spreads their wings to slow their fall." ) );
-        } else if( ccb::domains::character::has_active_bionic( *(you),  bio_shock_absorber ) ) {
-            you->add_msg_if_player( m_info,
-                                    _( "You hit the ground hard, but your grav chute handles the impact admirably!" ) );
-            ///\EFFECT_DODGE reduces chance of landing on glass in glass pit
-        } else if( 0 == damage || rng( 5, 30 ) < dodge ) {
-            you->add_msg_if_player( _( "You avoid the glass shards within." ) );
-        } else {
-            bodypart_id hit = bodypart_str_id::NULL_ID();
-            switch( rng( 1, 10 ) ) {
-                case  1:
-                    hit = bodypart_id( "leg_l" );
-                    break;
-                case  2:
-                    hit = bodypart_id( "leg_r" );
-                    break;
-                case  3:
-                    hit = bodypart_id( "arm_l" );
-                    break;
-                case  4:
-                    hit = bodypart_id( "arm_r" );
-                    break;
-                case  5:
-                    hit = bodypart_id( "foot_l" );
-                    break;
-                case  6:
-                    hit = bodypart_id( "foot_r" );
-                    break;
-                case  7:
-                case  8:
-                case  9:
-                case 10:
-                    hit = bodypart_id( "torso" );
-                    break;
-            }
-            you->add_msg_if_player( m_bad, _( "The glass shards slash your %s!" ),
-                                    body_part_name_accusative( hit ) );
-            dealt_damage_instance dealt_dmg = you->deal_damage( nullptr, hit, damage_instance( damage_cut,
-                damage ) );
-            if( !you->has_flag( json_flag_INFECTION_IMMUNE ) &&
-                dealt_dmg.type_damage( damage_cut ) > 0 ) {
-                const int chance_in = you->has_trait( trait_INFRESIST ) ? 256 : 35;
-                if( one_in( chance_in ) ) {
-                    you->add_effect( effect_tetanus, 1_turns, true );
-                }
-            }
-        }
-    } else {
-        if( c->has_effect( effect_ridden ) ) {
-            add_msg( m_bad, _( "Your %s falls into a pit!" ), c->get_name() );
-            ccb::domains::character::forced_dismount( player_character );
-        }
-        c->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, rng( 20,
-                50 ) ) );
-    }
+    c->on_glass_pit_fall_trap( p, pit_effectiveness( p ) );
     c->check_dead_state( &here );
     if( one_in( 5 ) ) {
         add_msg_if_player_sees( p, _( "The shards shatter!" ) );
@@ -1249,36 +785,7 @@ bool trapfunc::lava( const tripoint_bub_ms &p, Creature *c, item * )
     }
     c->add_msg_player_or_npc( m_bad, _( "The %s burns you horribly!" ), _( "The %s burns <npcname>!" ),
                               here.tername( p ) );
-    if( monster *z = c->as_monster() ) {
-        if( z->has_effect( effect_ridden ) ) {
-            add_msg( m_bad, _( "Your %s is burned by the lava!" ), z->get_name() );
-        }
-        // TODO: MATERIALS use fire resistance
-        int dam = 30;
-        if( z->made_of_any( Creature::cmat_flesh ) ) {
-            dam = 50;
-        }
-        if( z->made_of( material_veggy ) ) {
-            dam = 80;
-        }
-        if( z->made_of( phase_id::LIQUID ) || z->made_of_any( Creature::cmat_flammable ) ) {
-            dam = 200;
-        }
-        if( z->made_of( material_stone ) ) {
-            dam = 15;
-        }
-        if( z->made_of( material_kevlar ) || z->made_of( material_steel ) ) {
-            dam = 5;
-        }
-        z->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_heat, dam ) );
-    } else {
-        for( const bodypart_id &bp : c->get_ground_contact_bodyparts( true ) ) {
-            c->deal_damage( nullptr, bp, damage_instance( damage_heat, 20 ) );
-        }
-        for( const bodypart_id &bp : c->get_ground_contact_bodyparts() ) {
-            c->deal_damage( nullptr, bp, damage_instance( damage_heat, 20 ) );
-        }
-    }
+    c->on_lava_trap_burn();
     c->check_dead_state( &here );
     return true;
 }
@@ -1345,35 +852,14 @@ bool trapfunc::sinkhole( const tripoint_bub_ms &p, Creature *c, item *i )
         return false;
     }
     map &here = get_map();
-    if( c->capabilities().is_monster_archetype() ) {
-        if( c->has_effect( effect_ridden ) ) {
-            add_msg( m_bad, _( "Your %s falls into a sinkhole!" ), c->get_name() );
-            ccb::domains::character::forced_dismount( get_player_character() );
-        }
-    } else if( Character *you = c->as_character() ) {
-        bool success = false;
-        if( query_for_item( you, itype_grapnel,
-                            _( "You step into a sinkhole!  Throw your grappling hook out to try to catch something?" ) ) ) {
-            success = sinkhole_safety_roll( *you, itype_grapnel, 6 );
-        } else if( query_for_item( you, itype_bullwhip,
-                                   _( "You step into a sinkhole!  Throw your whip out to try and snag something?" ) ) ) {
-            success = sinkhole_safety_roll( *you, itype_bullwhip, 8 );
-        } else if( query_for_item( you, itype_rope_30,
-                                   _( "You step into a sinkhole!  Throw your rope out to try to catch something?" ) ) ) {
-            success = sinkhole_safety_roll( *you, itype_rope_30, 12 );
-        }
-
-        you->add_msg_player_or_npc( m_warning, _( "The sinkhole collapses!" ),
-                                    _( "A sinkhole under <npcname> collapses!" ) );
-        if( success ) {
-            here.remove_trap( p );
-            here.ter_set( p, ter_t_pit );
-            return true;
-        }
-        you->add_msg_player_or_npc( m_bad, _( "You fall into the sinkhole!" ),
-                                    _( "<npcname> falls into a sinkhole!" ) );
-    } else {
+    const Creature::sinkhole_outcome outcome = c->on_sinkhole_trap_escape( here, p );
+    if( outcome == Creature::sinkhole_outcome::ignored ) {
         return false;
+    }
+    if( outcome == Creature::sinkhole_outcome::escaped ) {
+        here.remove_trap( p );
+        here.ter_set( p, ter_t_pit );
+        return true;
     }
     here.remove_trap( p );
     here.ter_set( p, ter_t_pit );
@@ -1485,34 +971,7 @@ bool trapfunc::glow( const tripoint_bub_ms &p, Creature *c, item * )
     if( c == nullptr ) {
         return false;
     }
-    if( Character *you = c->as_character() ) {
-        if( one_in( 3 ) ) {
-            you->add_msg_if_player( m_bad, _( "You're bathed in radiation!" ) );
-            ccb::domains::character::irradiate( *(you),  rng( 10, 30 ) );
-        } else if( one_in( 4 ) ) {
-            you->add_msg_if_player( m_bad, _( "A blinding flash strikes you!" ) );
-            explosion_handler::flashbang( p );
-        } else {
-            c->add_msg_if_player( _( "Small flashes surround you." ) );
-        }
-    } else {
-        if( one_in( 3 ) ) {
-            c->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_acid, rng( 5,
-                    10 ) ) );
-            c->set_speed_base( c->get_speed_base() * 0.9 );
-        }
-        if( c->has_effect( effect_ridden ) ) {
-            if( one_in( 3 ) ) {
-                add_msg( m_bad, _( "You're bathed in radiation!" ) );
-                ccb::domains::character::irradiate( get_player_character(),  rng( 10, 30 ) );
-            } else if( one_in( 4 ) ) {
-                add_msg( m_bad, _( "A blinding flash strikes you!" ) );
-                explosion_handler::flashbang( p );
-            } else {
-                add_msg( _( "Small flashes surround you." ) );
-            }
-        }
-    }
+    c->on_glow_trap_effect( p );
     c->check_dead_state( &here );
     return true;
 }
@@ -1569,28 +1028,10 @@ bool trapfunc::shadow( const tripoint_bub_ms &p, Creature *c, item * )
 
 bool trapfunc::map_regen( const tripoint_bub_ms &p, Creature *c, item * )
 {
-    if( c && !c->capabilities().is_monster_archetype() ) {
-        map &here = get_map();
-        c->add_msg_if_player( m_warning, _( "Your surroundings shift!" ) );
-        tripoint_abs_omt omt_pos = c->pos_abs_omt();
-        const update_mapgen_id &regen_mapgen = here.tr_at( p ).map_regen_target();
-        here.remove_trap( p );
-        const ret_val<void> has_colliding_vehicle = run_mapgen_update_func( regen_mapgen, omt_pos, {},
-            nullptr,
-            false );
-        if( !has_colliding_vehicle.success() ) {
-            ccb::sim::prompts::notify_gameplay_popup(
-                "trapfunc::map_regen_collision",
-                string_format( _( "Failed to generate the new map, probably due to collision with %s vehicle/appliance." ),
-                               has_colliding_vehicle.str() ) );
-            return false;
-        }
-        set_queued_points();
-        here.set_seen_cache_dirty( p );
-        here.set_transparency_cache_dirty( p.z() );
-        return true;
+    if( c == nullptr ) {
+        return false;
     }
-    return false;
+    return c->on_map_regen_trap( get_map(), p );
 }
 
 bool trapfunc::drain( const tripoint_bub_ms &, Creature *c, item * )
@@ -1599,11 +1040,7 @@ bool trapfunc::drain( const tripoint_bub_ms &, Creature *c, item * )
 
     if( c != nullptr ) {
         c->add_msg_if_player( m_bad, _( "You feel your life force sapping away." ) );
-        if( Character *you = c->as_character() ) {
-            you->hurtall( 1, nullptr );
-        } else {
-            c->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_pure, 1 ) );
-        }
+        c->apply_life_drain_trap();
         c->check_dead_state( &here );
         return true;
     }
@@ -1744,4 +1181,619 @@ const trap_function &trap_function_from_string( const std::string &function_name
     debugmsg( "Could not find a trapfunc function matching '%s'!", function_name );
     static const trap_function null_fun = trapfunc::none;
     return null_fun;
+}
+
+void Character::on_thin_ice_collapse( const ter_t &cur )
+{
+    if( cur.has_flag( ter_furn_flag::TFLAG_DEEP_WATER ) ) {
+        ccb::domains::character::set_underwater( *this, true );
+        g->water_affect_items( *this );
+        add_msg_if_player( m_bad, _( "You are underwater and struggling to stay afloat!" ) );
+    } else if( cur.has_flag( ter_furn_flag::TFLAG_SHALLOW_WATER ) ) {
+        g->water_affect_items( *this );
+        add_msg_if_player( m_bad, _( "You're wet and cold from the water." ) );
+    }
+}
+
+bool monster::on_cot_stumble()
+{
+    // Haha, only monsters stumble over a cot, humans are smart.
+    add_msg( m_good, _( "The %s stumbles over the cot!" ), get_name() );
+    mod_moves( -get_speed() );
+    return true;
+}
+
+void Creature::on_mounted_trap_step( const tripoint_bub_ms & )
+{
+    debugmsg( "non-monster creature passed to mount_step_on_trap_make_slow_give_msg" );
+}
+
+void monster::on_mounted_trap_step( const tripoint_bub_ms &p )
+{
+    map &here = get_map();
+    Character *rider = nullptr;
+    for( npc &guy : g->all_npcs() ) {
+        if( guy.pos_bub() == p && guy.pos_bub() == pos_bub() ) {
+            rider = &guy;
+            break;
+        }
+    }
+    if( !rider ) {
+        rider = &get_player_character();
+    }
+    if( rider->capabilities().requires_prompts ) {
+        //~Player with an animal mount. e.g. "Your horse stepped on a spiked board!"
+        add_msg( m_warning, _( "Your %s stepped on a %s!" ), get_name(), here.tr_at( p ).name() );
+    } else {
+        //~NPC with an animal mount. e.g. "Jane's horse stepped on a spiked board!"
+        add_msg_if_player_sees( p, _( "%s %s stepped on a %s!" ), rider->disp_name( true ),
+                                get_name(), here.tr_at( p ).name() );
+    }
+    rider->mod_moves( -get_speed() * 0.8 );
+}
+
+void Character::try_apply_tetanus_cut( const int total_cut_dmg, const int resist_chance,
+                                       const int normal_chance )
+{
+    if( !has_flag( json_flag_INFECTION_IMMUNE ) && total_cut_dmg > 0 ) {
+        const int chance_in = has_trait( trait_INFRESIST ) ? resist_chance : normal_chance;
+        if( one_in( chance_in ) ) {
+            add_effect( effect_tetanus, 1_turns, true );
+        }
+    }
+}
+
+void monster::on_tripwire_trap( map &here, const tripoint_bub_ms &p )
+{
+    if( has_effect( effect_ridden ) ) {
+        Character &player_character = get_player_character();
+        add_msg( m_bad, _( "Your %s trips over a tripwire!" ), get_name() );
+        std::vector<tripoint_bub_ms> valid;
+        for( const tripoint_bub_ms &jk : here.points_in_radius( p, 1 ) ) {
+            if( g->is_empty( jk ) ) {
+                valid.push_back( jk );
+            }
+        }
+        if( !valid.empty() ) {
+            player_character.setpos( here, random_entry( valid ) );
+            setpos( player_character.pos_abs() );
+        }
+        player_character.mod_moves( -get_speed() * 1.5 );
+        g->update_map( player_character );
+    } else {
+        stumble_involuntary();
+    }
+    if( rng( 0, 10 ) > get_dodge() ) {
+        deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_pure, rng( 1, 4 ) ) );
+    }
+}
+
+void Character::on_tripwire_trap( map &here, const tripoint_bub_ms &p )
+{
+    std::vector<tripoint_bub_ms> valid;
+    for( const tripoint_bub_ms &jk : here.points_in_radius( p, 1 ) ) {
+        if( g->is_empty( jk ) ) {
+            valid.push_back( jk );
+        }
+    }
+    if( !valid.empty() ) {
+        setpos( here, random_entry( valid ) );
+    }
+    mod_moves( -get_speed() * 1.5 );
+    if( capabilities().requires_prompts ) {
+        g->update_map( *this );
+    }
+    if( !is_mounted() ) {
+        ///\EFFECT_DEX decreases chance of taking damage from a tripwire trap
+        if( rng( 5, 20 ) > get_dex() ) {
+            hurtall( rng( 1, 4 ), nullptr );
+        }
+    }
+}
+
+void Character::on_crossbow_trap_hit( map &, bool &add_bolt )
+{
+    ///\EFFECT_DODGE reduces chance of being hit by crossbow trap
+    if( !one_in( 4 ) && rng( 8, 20 ) > get_dodge() ) {
+        bodypart_id hit = bodypart_str_id::NULL_ID();
+        switch( rng( 1, 10 ) ) {
+            case  1:
+                hit = one_in( 2 ) ? bodypart_id( "foot_l" ) : bodypart_id( "foot_r" );
+                break;
+            case  2:
+            case  3:
+            case  4:
+                hit = one_in( 2 ) ? bodypart_id( "leg_l" ) : bodypart_id( "leg_r" );
+                break;
+            case  5:
+            case  6:
+            case  7:
+            case  8:
+            case  9:
+                hit = bodypart_id( "torso" );
+                break;
+            case 10:
+                hit = bodypart_id( "head" );
+                break;
+        }
+        //~ %s is bodypart
+        add_msg_if_player( m_bad, _( "Your %s is hit!" ), body_part_name( hit ) );
+        deal_damage( nullptr, hit, damage_instance( damage_cut, rng( 20, 30 ) ) );
+        add_bolt = !one_in( 10 );
+    } else {
+        add_msg_player_or_npc( m_neutral, _( "You dodge the shot!" ),
+                               _( "<npcname> dodges the shot!" ) );
+    }
+}
+
+void Creature::on_crossbow_trap_hit( map &here, bool &add_bolt )
+{
+    bool seen = get_player_view().sees( here, *this );
+    int chance = 0;
+    // adapted from shotgun code - chance of getting hit depends on size
+    switch( get_size() ) {
+        case creature_size::tiny:
+            chance = 50;
+            break;
+        case creature_size::small:
+            chance = 8;
+            break;
+        case creature_size::medium:
+            chance = 6;
+            break;
+        case creature_size::large:
+            chance = 4;
+            break;
+        case creature_size::huge:
+            chance = 1;
+            break;
+        case creature_size::num_sizes:
+            debugmsg( "ERROR: Invalid Creature size class." );
+            break;
+    }
+    if( one_in( chance ) ) {
+        if( seen ) {
+            add_msg( m_bad, _( "A bolt shoots out and hits the %s!" ), get_name() );
+        }
+        deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, rng( 20, 30 ) ) );
+        add_bolt = !one_in( 10 );
+    } else if( seen ) {
+        add_msg( m_neutral, _( "A bolt shoots out, but misses the %s." ), get_name() );
+    }
+}
+
+void Character::on_shotgun_trap_hit( map &here, const tripoint_bub_ms &p, int &shots )
+{
+    ///\EFFECT_STR_MAX increases chance of two shots from shotgun trap
+    shots = ( one_in( 8 ) || one_in( 20 - get_str_base() ) ? 2 : 1 );
+    if( here.tr_at( p ) != tr_shotgun_2 ) {
+        shots = 1;
+    }
+    ///\EFFECT_DODGE reduces chance of being hit by shotgun trap
+    if( rng( 5, 50 ) > get_dodge() ) {
+        bodypart_id hit = bodypart_str_id::NULL_ID();
+        switch( rng( 1, 10 ) ) {
+            case  1:
+                hit = one_in( 2 ) ? bodypart_id( "foot_l" ) : bodypart_id( "foot_r" );
+                break;
+            case  2:
+            case  3:
+            case  4:
+                hit = one_in( 2 ) ? bodypart_id( "leg_l" ) : bodypart_id( "leg_r" );
+                break;
+            case  5:
+            case  6:
+            case  7:
+            case  8:
+            case  9:
+                hit = bodypart_id( "torso" );
+                break;
+            case 10:
+                hit = bodypart_id( "head" );
+                break;
+        }
+        //~ %s is bodypart
+        add_msg_if_player( m_bad, _( "Your %s is hit!" ), body_part_name( hit ) );
+        deal_damage( nullptr, hit, damage_instance( damage_bullet, rng( 40 * shots, 60 * shots ) ) );
+    } else {
+        add_msg_player_or_npc( m_neutral, _( "You dodge the shot!" ),
+                               _( "<npcname> dodges the shot!" ) );
+    }
+}
+
+void Creature::on_shotgun_trap_hit( map &here, const tripoint_bub_ms &p, int &shots )
+{
+    bool seen = get_player_view().sees( here, *this );
+    int chance = 0;
+    switch( get_size() ) {
+        case creature_size::tiny:
+            chance = 100;
+            break;
+        case creature_size::small:
+            chance = 16;
+            break;
+        case creature_size::medium:
+            chance = 12;
+            break;
+        case creature_size::large:
+            chance = 8;
+            break;
+        case creature_size::huge:
+            chance = 2;
+            break;
+        case creature_size::num_sizes:
+            debugmsg( "ERROR: Invalid Creature size class." );
+            break;
+    }
+    shots = ( one_in( 8 ) || one_in( chance ) ? 2 : 1 );
+    if( here.tr_at( p ) != tr_shotgun_2 ) {
+        shots = 1;
+    }
+    if( seen ) {
+        add_msg( m_bad, _( "A shotgun fires and hits the %s!" ), get_name() );
+    }
+    deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_bullet,
+                 rng( 40 * shots, 60 * shots ) ) );
+}
+
+int monster::heavy_snare_bash_damage() const
+{
+    switch( get_size() ) {
+        case creature_size::tiny:
+        case creature_size::small:
+            return 20;
+        case creature_size::medium:
+            return 10;
+        default:
+            return 0;
+    }
+}
+
+void Creature::on_goo_trap_effect( map &here )
+{
+    for( const bodypart_id &bp : get_ground_contact_bodyparts() ) {
+        add_env_effect( effect_slimed, bp, 6, 2_minutes );
+    }
+    if( one_in( 3 ) ) {
+        for( const bodypart_id &bp : get_ground_contact_bodyparts() ) {
+            deal_damage( nullptr, bp, damage_instance( damage_cut, 5 ) );
+        }
+        std::vector<bodypart_id> bps = get_ground_contact_bodyparts();
+        add_msg_player_or_npc( m_bad,
+                               string_format( _( "The acidic goo eats away at your %s!" ),
+                                       string_for_ground_contact_bodyparts( bps ) ),
+                               string_format( _( "The acidic goo eats away at <npcname>'s %s!" ),
+                                       string_for_ground_contact_bodyparts( bps ) ) );
+        check_dead_state( &here );
+    }
+}
+
+void monster::on_goo_trap_effect( map & )
+{
+    if( has_effect( effect_ridden ) ) {
+        ccb::domains::character::forced_dismount( get_player_character() );
+    }
+    //All monsters except for blobs get a speed decrease
+    if( type->id != mon_blob ) {
+        set_speed_base( get_speed_base() - 15 );
+        //All monsters that aren't blobs or robots transform into a blob
+        if( !type->in_species( species_ROBOT ) ) {
+            poly( mon_blob );
+            set_hp( get_speed() );
+        }
+    } else {
+        set_speed_base( get_speed_base() + 15 );
+        set_hp( get_speed() );
+    }
+}
+
+bool monster::on_dissector_trap_precheck( map &here, const tripoint_bub_ms &p,
+        const bool player_sees )
+{
+    if( type->in_species( species_ROBOT ) ) {
+        //The monster is a robot. So the dissector should not try to dissect the monsters flesh.
+        //Dissector error sound.
+        sounds::sound( p, 4, sounds::sound_t::electronic_speech,
+                       _( "BEEPBOOP!  Please remove non-organic object." ), false, "speech", "robot" );
+        add_msg_player_or_npc( m_bad, _( "The dissector lights up, and shuts down." ),
+                               _( "The dissector lights up, and shuts down." ) );
+        return false;
+    }
+    // distribute damage amongst player and horse
+    if( has_effect( effect_ridden ) && mounted_player ) {
+        Character *ch = mounted_player;
+        ch->deal_damage( nullptr, bodypart_id( "head" ), damage_instance( damage_cut, 15 ) );
+        ch->deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, 20 ) );
+        ch->deal_damage( nullptr, bodypart_id( "arm_r" ), damage_instance( damage_cut, 12 ) );
+        ch->deal_damage( nullptr, bodypart_id( "arm_l" ), damage_instance( damage_cut, 12 ) );
+        ch->deal_damage( nullptr, bodypart_id( "hand_r" ), damage_instance( damage_cut, 10 ) );
+        ch->deal_damage( nullptr, bodypart_id( "hand_l" ), damage_instance( damage_cut, 10 ) );
+        ch->deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_cut, 12 ) );
+        ch->deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_cut, 12 ) );
+        ch->deal_damage( nullptr, bodypart_id( "foot_l" ), damage_instance( damage_cut, 10 ) );
+        ch->deal_damage( nullptr, bodypart_id( "foot_r" ), damage_instance( damage_cut, 10 ) );
+        if( player_sees ) {
+            ch->add_msg_player_or_npc( m_bad, _( "Electrical beams emit from the floor and slice your flesh!" ),
+                                       _( "Electrical beams emit from the floor and slice <npcname>s flesh!" ) );
+        }
+        ch->check_dead_state( &here );
+    }
+    return true;
+}
+
+void Character::on_pit_fall_trap( const tripoint_bub_ms &, const float eff )
+{
+    if( ccb::domains::character::can_fly( *this ) ) {
+        add_msg_player_or_npc( _( "You spread your wings to slow your fall." ),
+                               _( "<npcname> spreads their wings to slow their fall." ) );
+    } else if( ccb::domains::character::has_active_bionic( *this, bio_shock_absorber ) ) {
+        add_msg_if_player( m_info,
+                           _( "You hit the ground hard, but your grav chute handles the impact admirably!" ) );
+    } else {
+        int dodge = get_dodge();
+        ///\EFFECT_DODGE reduces damage taken falling into a pit
+        int damage = eff * rng( 10, 20 ) - rng( dodge, dodge * 5 );
+        if( damage > 0 ) {
+            add_msg_if_player( m_bad, _( "You hurt yourself!" ) );
+            // like the message says \-:
+            hurtall( rng( static_cast<int>( damage / 2 ), damage ), this );
+            deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash, damage ) );
+            deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_bash, damage ) );
+        } else {
+            add_msg_if_player( _( "You land nimbly." ) );
+        }
+    }
+}
+
+void Creature::on_pit_fall_trap( const tripoint_bub_ms &, const float eff )
+{
+    if( has_effect( effect_ridden ) ) {
+        add_msg( m_bad, _( "Your %s falls into a pit!" ), get_name() );
+        ccb::domains::character::forced_dismount( get_player_character() );
+    }
+    deal_damage( nullptr, bodypart_id( "leg_l" ), damage_instance( damage_bash, eff * rng( 10, 20 ) ) );
+    deal_damage( nullptr, bodypart_id( "leg_r" ), damage_instance( damage_bash, eff * rng( 10, 20 ) ) );
+}
+
+void Character::on_spiked_pit_fall_trap( const tripoint_bub_ms &, const float eff )
+{
+    int dodge = get_dodge();
+    int damage = eff * rng( 20, 50 );
+    if( ccb::domains::character::can_fly( *this ) ) {
+        add_msg_player_or_npc( _( "You spread your wings to slow your fall." ),
+                               _( "<npcname> spreads their wings to slow their fall." ) );
+    } else if( ccb::domains::character::has_active_bionic( *this, bio_shock_absorber ) ) {
+        add_msg_if_player( m_info,
+                           _( "You hit the ground hard, but your grav chute handles the impact admirably!" ) );
+        ///\EFFECT_DODGE reduces chance of landing on spikes in spiked pit
+    } else if( 0 == damage || rng( 5, 30 ) < dodge ) {
+        add_msg_if_player( _( "You avoid the spikes within." ) );
+    } else {
+        bodypart_id hit = bodypart_str_id::NULL_ID();
+        switch( rng( 1, 10 ) ) {
+            case  1:
+                hit = bodypart_id( "leg_l" );
+                break;
+            case  2:
+                hit = bodypart_id( "leg_r" );
+                break;
+            case  3:
+                hit = bodypart_id( "arm_l" );
+                break;
+            case  4:
+                hit = bodypart_id( "arm_r" );
+                break;
+            case  5:
+            case  6:
+            case  7:
+            case  8:
+            case  9:
+            case 10:
+                hit = bodypart_id( "torso" );
+                break;
+        }
+        add_msg_if_player( m_bad, _( "The spikes impale your %s!" ),
+                           body_part_name_accusative( hit ) );
+        dealt_damage_instance dealt_dmg = deal_damage( nullptr, hit, damage_instance( damage_cut,
+                                          damage ) );
+        try_apply_tetanus_cut( dealt_dmg.type_damage( damage_cut ), 256, 35 );
+    }
+}
+
+void Creature::on_spiked_pit_fall_trap( const tripoint_bub_ms &, float )
+{
+    if( has_effect( effect_ridden ) ) {
+        add_msg( m_bad, _( "Your %s falls into a pit!" ), get_name() );
+        ccb::domains::character::forced_dismount( get_player_character() );
+    }
+    deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, rng( 20, 50 ) ) );
+}
+
+void Character::on_glass_pit_fall_trap( const tripoint_bub_ms &, const float eff )
+{
+    int dodge = get_dodge();
+    int damage = eff * rng( 15, 35 );
+    if( ccb::domains::character::can_fly( *this ) ) {
+        add_msg_player_or_npc( _( "You spread your wings to slow your fall." ),
+                               _( "<npcname> spreads their wings to slow their fall." ) );
+    } else if( ccb::domains::character::has_active_bionic( *this, bio_shock_absorber ) ) {
+        add_msg_if_player( m_info,
+                           _( "You hit the ground hard, but your grav chute handles the impact admirably!" ) );
+        ///\EFFECT_DODGE reduces chance of landing on glass in glass pit
+    } else if( 0 == damage || rng( 5, 30 ) < dodge ) {
+        add_msg_if_player( _( "You avoid the glass shards within." ) );
+    } else {
+        bodypart_id hit = bodypart_str_id::NULL_ID();
+        switch( rng( 1, 10 ) ) {
+            case  1:
+                hit = bodypart_id( "leg_l" );
+                break;
+            case  2:
+                hit = bodypart_id( "leg_r" );
+                break;
+            case  3:
+                hit = bodypart_id( "arm_l" );
+                break;
+            case  4:
+                hit = bodypart_id( "arm_r" );
+                break;
+            case  5:
+                hit = bodypart_id( "foot_l" );
+                break;
+            case  6:
+                hit = bodypart_id( "foot_r" );
+                break;
+            case  7:
+            case  8:
+            case  9:
+            case 10:
+                hit = bodypart_id( "torso" );
+                break;
+        }
+        add_msg_if_player( m_bad, _( "The glass shards slash your %s!" ),
+                           body_part_name_accusative( hit ) );
+        dealt_damage_instance dealt_dmg = deal_damage( nullptr, hit, damage_instance( damage_cut,
+                                          damage ) );
+        try_apply_tetanus_cut( dealt_dmg.type_damage( damage_cut ), 256, 35 );
+    }
+}
+
+void Creature::on_glass_pit_fall_trap( const tripoint_bub_ms &, float )
+{
+    if( has_effect( effect_ridden ) ) {
+        add_msg( m_bad, _( "Your %s falls into a pit!" ), get_name() );
+        ccb::domains::character::forced_dismount( get_player_character() );
+    }
+    deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_cut, rng( 20, 50 ) ) );
+}
+
+void Creature::on_lava_trap_burn()
+{
+    for( const bodypart_id &bp : get_ground_contact_bodyparts( true ) ) {
+        deal_damage( nullptr, bp, damage_instance( damage_heat, 20 ) );
+    }
+    for( const bodypart_id &bp : get_ground_contact_bodyparts() ) {
+        deal_damage( nullptr, bp, damage_instance( damage_heat, 20 ) );
+    }
+}
+
+void monster::on_lava_trap_burn()
+{
+    if( has_effect( effect_ridden ) ) {
+        add_msg( m_bad, _( "Your %s is burned by the lava!" ), get_name() );
+    }
+    // TODO: MATERIALS use fire resistance
+    int dam = 30;
+    if( made_of_any( Creature::cmat_flesh ) ) {
+        dam = 50;
+    }
+    if( made_of( material_veggy ) ) {
+        dam = 80;
+    }
+    if( made_of( phase_id::LIQUID ) || made_of_any( Creature::cmat_flammable ) ) {
+        dam = 200;
+    }
+    if( made_of( material_stone ) ) {
+        dam = 15;
+    }
+    if( made_of( material_kevlar ) || made_of( material_steel ) ) {
+        dam = 5;
+    }
+    deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_heat, dam ) );
+}
+
+Creature::sinkhole_outcome monster::on_sinkhole_trap_escape( map &, const tripoint_bub_ms & )
+{
+    if( has_effect( effect_ridden ) ) {
+        add_msg( m_bad, _( "Your %s falls into a sinkhole!" ), get_name() );
+        ccb::domains::character::forced_dismount( get_player_character() );
+    }
+    return sinkhole_outcome::fell;
+}
+
+Creature::sinkhole_outcome Character::on_sinkhole_trap_escape( map &, const tripoint_bub_ms & )
+{
+    bool success = false;
+    if( query_for_item( this, itype_grapnel,
+                        _( "You step into a sinkhole!  Throw your grappling hook out to try to catch something?" ) ) ) {
+        success = sinkhole_safety_roll( *this, itype_grapnel, 6 );
+    } else if( query_for_item( this, itype_bullwhip,
+                               _( "You step into a sinkhole!  Throw your whip out to try and snag something?" ) ) ) {
+        success = sinkhole_safety_roll( *this, itype_bullwhip, 8 );
+    } else if( query_for_item( this, itype_rope_30,
+                               _( "You step into a sinkhole!  Throw your rope out to try to catch something?" ) ) ) {
+        success = sinkhole_safety_roll( *this, itype_rope_30, 12 );
+    }
+
+    add_msg_player_or_npc( m_warning, _( "The sinkhole collapses!" ),
+                           _( "A sinkhole under <npcname> collapses!" ) );
+    if( success ) {
+        return sinkhole_outcome::escaped;
+    }
+    add_msg_player_or_npc( m_bad, _( "You fall into the sinkhole!" ),
+                           _( "<npcname> falls into a sinkhole!" ) );
+    return sinkhole_outcome::fell;
+}
+
+void Character::on_glow_trap_effect( const tripoint_bub_ms &p )
+{
+    if( one_in( 3 ) ) {
+        add_msg_if_player( m_bad, _( "You're bathed in radiation!" ) );
+        ccb::domains::character::irradiate( *this, rng( 10, 30 ) );
+    } else if( one_in( 4 ) ) {
+        add_msg_if_player( m_bad, _( "A blinding flash strikes you!" ) );
+        explosion_handler::flashbang( p );
+    } else {
+        add_msg_if_player( _( "Small flashes surround you." ) );
+    }
+}
+
+void Creature::on_glow_trap_effect( const tripoint_bub_ms &p )
+{
+    if( one_in( 3 ) ) {
+        deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_acid, rng( 5, 10 ) ) );
+        set_speed_base( get_speed_base() * 0.9 );
+    }
+    if( has_effect( effect_ridden ) ) {
+        if( one_in( 3 ) ) {
+            add_msg( m_bad, _( "You're bathed in radiation!" ) );
+            ccb::domains::character::irradiate( get_player_character(), rng( 10, 30 ) );
+        } else if( one_in( 4 ) ) {
+            add_msg( m_bad, _( "A blinding flash strikes you!" ) );
+            explosion_handler::flashbang( p );
+        } else {
+            add_msg( _( "Small flashes surround you." ) );
+        }
+    }
+}
+
+bool Character::on_map_regen_trap( map &here, const tripoint_bub_ms &p )
+{
+    add_msg_if_player( m_warning, _( "Your surroundings shift!" ) );
+    tripoint_abs_omt omt_pos = pos_abs_omt();
+    const update_mapgen_id &regen_mapgen = here.tr_at( p ).map_regen_target();
+    here.remove_trap( p );
+    const ret_val<void> has_colliding_vehicle = run_mapgen_update_func( regen_mapgen, omt_pos, {},
+            nullptr, false );
+    if( !has_colliding_vehicle.success() ) {
+        ccb::sim::prompts::notify_gameplay_popup(
+            "trapfunc::map_regen_collision",
+            string_format( _( "Failed to generate the new map, probably due to collision with %s vehicle/appliance." ),
+                           has_colliding_vehicle.str() ) );
+        return false;
+    }
+    set_queued_points();
+    here.set_seen_cache_dirty( p );
+    here.set_transparency_cache_dirty( p.z() );
+    return true;
+}
+
+void Creature::apply_life_drain_trap()
+{
+    deal_damage( nullptr, bodypart_id( "torso" ), damage_instance( damage_pure, 1 ) );
+}
+
+void Character::apply_life_drain_trap()
+{
+    hurtall( 1, nullptr );
 }

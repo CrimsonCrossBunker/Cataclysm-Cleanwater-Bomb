@@ -101,23 +101,7 @@ void projectile::apply_effects_damage( Creature &target, Creature *source,
     if( proj_effects.count( ammo_effect_TANGLE ) ) {
         // if its a tameable animal, its a good way to catch them if they are running away, like them ranchers do!
         // we assume immediate success, then certain monster types immediately break free in monster.cpp move_effects()
-        if( monster *target_mon = target.as_monster() ) {
-            const item &drop_item = get_drop();
-            if( !drop_item.is_null() ) {
-                target.add_effect( effect_source( source ), effect_tied, 1_turns, true );
-                target_mon->tied_item = cata::make_value<item>( drop_item );
-            } else {
-                add_msg_debug( debugmode::DF_CREATURE,
-                               "projectile with TANGLE effect, but no drop item specified" );
-            }
-        } else if( target.capabilities().is_character_archetype() &&
-                   !target.is_immune_effect( effect_downed ) ) {
-            // no tied up effect for people yet, just down them and stun them, its close enough to the desired effect.
-            // we can assume a person knows how to untangle their legs eventually and not panic like an animal.
-            target.add_effect( effect_source( source ), effect_downed, 1_turns );
-            // stunned to simulate staggering around and stumbling trying to get the entangled thing off of them.
-            target.add_effect( effect_source( source ), effect_stunned, rng( 3_turns, 8_turns ) );
-        }
+        target.on_tangle_projectile_hit( source, get_drop() );
     }
 
     int amount = dam > 2 ? dam / 2 : one_in( 2 );
@@ -238,26 +222,7 @@ projectile_attack_results Creature::select_body_part_projectile_attack(
     double hit_roll = rng_float( goodhit, 1.0 );
     // 40% true when goodhit = 0, 20% true when goodhit = 0.2
     bool crit_roll = hit_roll * 0.5 < accuracy_critical;
-    const monster *mon = as_monster();
-    if( mon ) {
-        fatal_hit = ret.max_damage * crit_multiplier > get_hp_max();
-        ret.wp = mon->type->weakpoints.select_weakpoint( attack );
-        crit_roll &= ret.wp->is_good && !ret.wp->id.empty();
-        ret.is_headshot = !has_flag( mon_flag_NOHEAD ) && ret.wp->is_head;
-    } else {
-        double hit_value = missed_by + rng_float( -0.5, 0.5 );
-        if( magic ) {
-            // We want spells to hit all bodyparts randomly, not only torso
-            // It still gonna be torso mainly
-            hit_value = rng_float( -0.5, 1.5 );
-        }
-        // Range is -0.5 to 1.5 -> missed_by will be [1, 0], so the rng addition to it
-        // will push it to at most 1.5 and at least -0.5
-        ret.bp_hit = get_anatomy()->select_body_part_projectile_attack( -0.5, 1.5, hit_value );
-        crit_mod = get_crit_factor( ret.bp_hit );
-        fatal_hit = ret.max_damage * crit_multiplier > get_hp_max( ret.bp_hit );
-        ret.is_headshot = ret.bp_hit.id() == body_part_head;
-    }
+    select_projectile_hit_target( attack, magic, missed_by, crit_multiplier, ret, crit_roll, crit_mod, fatal_hit );
 
     if( magic ) {
         // do nothing special, no damage mults, nothing
@@ -313,9 +278,7 @@ void Creature::messaging_projectile_attack( const Creature *source,
             if( hit_selection.wp_hit.empty() ) {
                 //~ 1$ - monster name, 2$ - character's bodypart or monster's skin/armor
                 add_msg( m_bad, _( "The shot reflects off %1$s %2$s!" ), disp_name( true ),
-                         capabilities().is_monster_archetype() ?
-                         skin_name() :
-                         body_part_name_accusative( hit_selection.bp_hit ) );
+                         reflected_hit_surface_name( hit_selection.bp_hit ) );
             } else {
                 //~ %1$s: creature name, %2$s: weakpoint hit
                 add_msg( m_bad, _( "The shot hits %1$s in %2$s but deals no damage." ),
@@ -422,7 +385,6 @@ void Creature::deal_projectile_attack( map *here, Creature *source, dealt_projec
     const auto &proj_effects = proj.proj_effects;
 
     viewer &player_view = get_player_view();
-    Character *guy = as_character();
     if( !magic ) {
         double range_dodge_chance = enchantment_cache->modify_value( enchant_vals::mod::RANGE_DODGE,
             1.0f ) - 1.0f;
@@ -433,8 +395,7 @@ void Creature::deal_projectile_attack( map *here, Creature *source, dealt_projec
         }
     }
 
-    const bool can_dodge = !magic && attack.proj.speed < 20 &&
-                           ( !guy || ccb::domains::character::can_try_dodge( *(guy) ).success() );
+    const bool can_dodge = !magic && attack.proj.speed < 20 && can_dodge_slow_projectile();
     double goodhit = can_dodge ?
                      accuracy_projectile_attack( attack.proj.speed, missed_by ) :
                      missed_by;
@@ -481,7 +442,7 @@ void Creature::deal_projectile_attack( map *here, Creature *source, dealt_projec
 
     bool soaked_through = false;
     if( attack.proj.proj_effects.count( ammo_effect_LIQUID ) > 0 ) {
-        if( guy != nullptr ) {
+        if( Character *guy = as_character() ) {
             // clothing_wetness_mult returns the effective permeability of the armor on bp_hit
             // as a float between 0 and 1
             // 0 permeability means no liquid touches the skin and the damage is negated
@@ -535,4 +496,69 @@ void Creature::deal_projectile_attack( map *here, Creature *source, dealt_projec
     if( total_dam > 0 ) {
         attack.targets_hit[this].second += total_dam;
     }
+}
+
+void monster::on_tangle_projectile_hit( Creature *source, const item &drop_item )
+{
+    if( !drop_item.is_null() ) {
+        add_effect( effect_source( source ), effect_tied, 1_turns, true );
+        tied_item = cata::make_value<item>( drop_item );
+    } else {
+        add_msg_debug( debugmode::DF_CREATURE,
+                       "projectile with TANGLE effect, but no drop item specified" );
+    }
+}
+
+void Character::on_tangle_projectile_hit( Creature *source, const item & )
+{
+    if( !is_immune_effect( effect_downed ) ) {
+        // no tied up effect for people yet, just down them and stun them, its close enough to the desired effect.
+        // we can assume a person knows how to untangle their legs eventually and not panic like an animal.
+        add_effect( effect_source( source ), effect_downed, 1_turns );
+        // stunned to simulate staggering around and stumbling trying to get the entangled thing off of them.
+        add_effect( effect_source( source ), effect_stunned, rng( 3_turns, 8_turns ) );
+    }
+}
+
+void Creature::select_projectile_hit_target( const weakpoint_attack &, const bool magic,
+        const double missed_by, const float crit_multiplier, projectile_attack_results &ret,
+        bool &, float &crit_mod, bool &fatal_hit ) const
+{
+    double hit_value = missed_by + rng_float( -0.5, 0.5 );
+    if( magic ) {
+        // We want spells to hit all bodyparts randomly, not only torso
+        // It still gonna be torso mainly
+        hit_value = rng_float( -0.5, 1.5 );
+    }
+    // Range is -0.5 to 1.5 -> missed_by will be [1, 0], so the rng addition to it
+    // will push it to at most 1.5 and at least -0.5
+    ret.bp_hit = get_anatomy()->select_body_part_projectile_attack( -0.5, 1.5, hit_value );
+    crit_mod = get_crit_factor( ret.bp_hit );
+    fatal_hit = ret.max_damage * crit_multiplier > get_hp_max( ret.bp_hit );
+    ret.is_headshot = ret.bp_hit.id() == body_part_head;
+}
+
+void monster::select_projectile_hit_target( const weakpoint_attack &attack, bool, double,
+        const float crit_multiplier, projectile_attack_results &ret, bool &crit_roll,
+        float &, bool &fatal_hit ) const
+{
+    fatal_hit = ret.max_damage * crit_multiplier > get_hp_max();
+    ret.wp = type->weakpoints.select_weakpoint( attack );
+    crit_roll &= ret.wp->is_good && !ret.wp->id.empty();
+    ret.is_headshot = !has_flag( mon_flag_NOHEAD ) && ret.wp->is_head;
+}
+
+std::string Creature::reflected_hit_surface_name( const bodypart_id &bp ) const
+{
+    return body_part_name_accusative( bp );
+}
+
+std::string monster::reflected_hit_surface_name( const bodypart_id & ) const
+{
+    return skin_name();
+}
+
+bool Character::can_dodge_slow_projectile() const
+{
+    return ccb::domains::character::can_try_dodge( *this ).success();
 }

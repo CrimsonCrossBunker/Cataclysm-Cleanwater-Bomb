@@ -367,17 +367,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self,  Crea
 
     const bool hits = hit_spread >= 0;
 
-    int skill_training_cap = MAX_SKILL;
-    if( monster *m = t.as_monster() ) {
-        skill_training_cap = m->type->melee_training_cap;
-        cata::event e = cata::event::make<event_type::character_melee_attacks_monster>( char_self.getID(),
-            cur_weap.typeId(), hits, m->type->id );
-        get_event_bus().send_with_talker( (&char_self), m, e );
-    } else if( Character *c = t.as_character() ) {
-        cata::event e = cata::event::make<event_type::character_melee_attacks_character>( char_self.getID(),
-            cur_weap.typeId(), hits, c->getID(), c->get_name() );
-        get_event_bus().send_with_talker( (&char_self), c, e );
-    }
+    const int skill_training_cap = t.emit_character_melee_attack_event( char_self, cur_weap.typeId(), hits );
     // Practice melee and relevant weapon skill (if any) except when using CQB bionic, if the creature is a hallucination, if the creature cannot move,
     // if the creature cannot take damage, or if the monster has already trained someone an excessive number of times.
     const bool can_train_melee = !ccb::domains::character::has_active_bionic( char_self,  bio_cqb ) &&
@@ -437,9 +427,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self,  Crea
         // trigger martial arts on-miss effects
         char_self.progression().martial_arts_data->ma_onmiss_effects( char_self );
         if( validated_technique ) {
-            if( npc *const person = t.as_npc() ) {
-                person->on_attacked( char_self );
-            }
+            t.on_missed_technique_attack( char_self );
         }
     } else {
         melee::melee_stats.hit_count += 1;
@@ -563,11 +551,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self,  Crea
 
             if( has_edged_damage || ( !cur_weapon && has_edged_damage ) ) {
                 if( char_self.has_trait( trait_POISONOUS ) ) {
-                    if( t.capabilities().is_monster_archetype() ) {
-                        t.add_effect( effect_venom_player1, 1_minutes );
-                    } else {
-                        t.add_effect( effect_venom_dmg, 10_minutes );
-                    }
+                    t.apply_character_venom( false );
                     if( t.is_immune_effect( effect_venom_player1 ) ) {
                         char_self.add_msg_if_player( m_bad, _( "The %s is not affected by your venom" ), t.disp_name() );
                     } else {
@@ -577,12 +561,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self,  Crea
                         }
                     }
                 } else if( char_self.has_trait( trait_POISONOUS2 ) ) {
-                    if( t.capabilities().is_monster_archetype() ) {
-                        t.add_effect( effect_venom_player2, 1_minutes );
-                    } else {
-                        t.add_effect( effect_venom_dmg, 15_minutes );
-                        t.add_effect( effect_venom_weaken, 5_minutes );
-                    }
+                    t.apply_character_venom( true );
                     if( t.is_immune_effect( effect_venom_player2 ) ) {
                         char_self.add_msg_if_player( m_bad, _( "The %s is not affected by your venom" ), t.disp_name() );
                     } else {
@@ -599,11 +578,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self,  Crea
                 int volume = char_self.enchantment_cache->modify_value( enchant_vals::mod::ATTACK_NOISE, 8 );
                 sounds::sound( char_self.pos_bub(), volume, sounds::sound_t::combat, _( "whack!" ) );
             }
-            std::string material = "flesh";
-            if( t.capabilities().is_monster_archetype() && t.made_of( material_steel ) ) {
-                material = "steel";
-            }
-            sfx::generate_melee_sound( cur_weap, char_self.pos_bub(), t.pos_bub(), true, t.capabilities().is_monster_archetype(), material );
+            t.emit_melee_hit_sfx( cur_weap, char_self.pos_bub() );
             int dam = dealt_dam.total_damage();
             melee::melee_stats.damage_amount += dam;
 
@@ -669,10 +644,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self,  Crea
     // some things (shattering weapons) can harm the attacking creature.
     char_self.check_dead_state( &here );
     ccb::domains::character::did_hit( char_self,  t );
-    if( Character *target_ch = t.as_character() ) {
-        dealt_projectile_attack dp = dealt_projectile_attack();
-        target_ch->on_hit( &here, (&char_self), bodypart_str_id::NULL_ID().id(), 0.0f, &dp );
-    }
+    t.on_after_character_melee( here, char_self );
     cata::lua_platform::dispatch_native_hook(
     "on_creature_melee_attacked", {
         { "attacker", static_cast<const Character *>( (&char_self) ) },
@@ -714,5 +686,60 @@ int ccb::domains::character::get_total_melee_stamina_cost( const Character &char
     }
 
     return std::min<int>( -50, proficiency_multiplier * ( mod_sta + melee - stance_malus ) );
+}
+
+int Creature::emit_character_melee_attack_event( Character &, const itype_id &, bool )
+{
+    return MAX_SKILL;
+}
+
+int monster::emit_character_melee_attack_event( Character &attacker, const itype_id &weapon,
+        const bool hits )
+{
+    cata::event e = cata::event::make<event_type::character_melee_attacks_monster>(
+                        attacker.getID(), weapon, hits, type->id );
+    get_event_bus().send_with_talker( &attacker, this, e );
+    return type->melee_training_cap;
+}
+
+int Character::emit_character_melee_attack_event( Character &attacker, const itype_id &weapon,
+        const bool hits )
+{
+    cata::event e = cata::event::make<event_type::character_melee_attacks_character>(
+                        attacker.getID(), weapon, hits, getID(), get_name() );
+    get_event_bus().send_with_talker( &attacker, this, e );
+    return MAX_SKILL;
+}
+
+void Creature::apply_character_venom( const bool strong )
+{
+    if( strong ) {
+        add_effect( effect_venom_dmg, 15_minutes );
+        add_effect( effect_venom_weaken, 5_minutes );
+    } else {
+        add_effect( effect_venom_dmg, 10_minutes );
+    }
+}
+
+void monster::apply_character_venom( const bool strong )
+{
+    add_effect( strong ? effect_venom_player2 : effect_venom_player1, 1_minutes );
+}
+
+void Creature::emit_melee_hit_sfx( const item &weapon, const tripoint_bub_ms &attacker_pos ) const
+{
+    sfx::generate_melee_sound( weapon, attacker_pos, pos_bub(), true, false, "flesh" );
+}
+
+void monster::emit_melee_hit_sfx( const item &weapon, const tripoint_bub_ms &attacker_pos ) const
+{
+    sfx::generate_melee_sound( weapon, attacker_pos, pos_bub(), true, true,
+                               made_of( material_steel ) ? "steel" : "flesh" );
+}
+
+void Character::on_after_character_melee( map &here, Character &attacker )
+{
+    dealt_projectile_attack dp = dealt_projectile_attack();
+    on_hit( &here, &attacker, bodypart_str_id::NULL_ID().id(), 0.0f, &dp );
 }
 

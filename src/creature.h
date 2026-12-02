@@ -44,6 +44,7 @@ class JsonOut;
 class body_part_set;
 class const_talker;
 class effect;
+class effect_type;
 class effects_map;
 class enchant_cache;
 class field;
@@ -54,6 +55,8 @@ class monster;
 class nc_color;
 class npc;
 class talker;
+
+enum class event_type : int;
 
 namespace enchant_vals
 {
@@ -66,6 +69,7 @@ struct field_immunity_data;
 struct pathfinding_settings;
 struct projectile;
 struct projectile_attack_results;
+struct ter_t;
 struct trap;
 template <typename T> struct enum_traits;
 
@@ -451,7 +455,7 @@ class Creature : public viewer
 
         // Converts the "cover_vitals" protection on the specified body part into
         // a modifier (between 0 and 1) that would be applied to incoming critical damage
-        float get_crit_factor( const bodypart_id &bp ) const;
+        virtual float get_crit_factor( const bodypart_id &bp ) const;
 
         int size_melee_penalty() const;
         // begins a melee attack against the creature
@@ -1308,6 +1312,68 @@ class Creature : public viewer
 
         void add_damage_over_time( const damage_over_time_data &DoT );
         void process_damage_over_time();
+
+        // Polymorphic domain hooks (replaces archetype/downcast branching across combat, effects, vision, traps)
+        virtual void on_knockdown_dismount() {}
+        virtual void on_effect_added_events( const efftype_id &, const bodypart_id &, int, bool ) const {}
+        virtual void on_effect_removed_events( const efftype_id &, const bodypart_id &, const effect_type & ) const {}
+        virtual bool has_effect_removed_lua_hook() const { return false; }
+        virtual void dispatch_effect_removed_lua_hook( const efftype_id &, const std::string & ) const {}
+        virtual bool effect_kill_roll( const effect &e, bool reduced ) const;
+        virtual void send_effect_death_event( event_type ) const {}
+        virtual void on_melee_hit_balance_check( int ) {}
+        virtual double electric_status_chance_multiplier() const { return 1.0; }
+        virtual double apply_electric_pain_multiplier() { return 1.0; }
+        virtual int get_longpull_strength() const { return 10; }
+        virtual int attack_air_move_cost() { return 100; }
+        virtual bool evaluate_damage_dodge( monster *z, bodypart_id bp, const damage_instance &dam_inst, float training_level );
+        virtual void on_tangle_projectile_hit( Creature *, const item & ) {}
+        virtual void select_projectile_hit_target( const weakpoint_attack &attack, bool magic, double missed_by,
+                float crit_multiplier, projectile_attack_results &ret, bool &crit_roll, float &crit_mod, bool &fatal_hit ) const;
+        virtual std::string reflected_hit_surface_name( const bodypart_id &bp ) const;
+        virtual bool can_dodge_slow_projectile() const { return true; }
+        virtual int all_seeing_vision_range() const { return -1; }
+        virtual bool is_turret_hostile_target( const Character & ) const { return false; }
+        virtual std::optional<character_id> summoner_character_id() const { return std::nullopt; }
+        virtual int emit_character_melee_attack_event( Character &attacker, const itype_id &weapon, bool hits );
+        virtual void on_missed_technique_attack( Character & ) {}
+        virtual void apply_character_venom( bool strong );
+        virtual void emit_melee_hit_sfx( const item &weapon, const tripoint_bub_ms &attacker_pos ) const;
+        virtual void on_after_character_melee( map &, Character & ) {}
+        virtual void credit_monster_kill_event( monster &victim, int kill_xp );
+        virtual int modify_overkill_damage( int current_hp ) const { return current_hp; }
+        virtual bool triggers_monster_character_aggro() const { return false; }
+        virtual bool marks_monster_hit_by_player( const Character & ) const { return false; }
+        virtual void on_monster_melee_outcome( const monster &attacker, const Character &observer,
+                bool u_see_me, bool u_see_spot, bool u_see_target, bool missed, bool monster_missed,
+                bool dealt_any, int total_dealt, const bodypart_id &bp_hit );
+        virtual int cut_bleed_bonus_percent() const { return 0; }
+        virtual void practice_hit_proficiencies( const weakpoint_families & ) {}
+        virtual bool is_alive_in_range() const { return true; }
+        virtual void play_hurt_sfx( bool ) {}
+        virtual void on_grab_throw_pocket_spill( const monster & ) {}
+        virtual bool grab_effect_matches_grabber( const monster &mon, const effect &eff ) const;
+        virtual bool rejects_additional_grab() const { return false; }
+        // Trap response hooks
+        virtual void on_thin_ice_collapse( const ter_t & ) {}
+        virtual bool on_cot_stumble() { return false; }
+        virtual void on_mounted_trap_step( const tripoint_bub_ms &p );
+        virtual void try_apply_tetanus_cut( int, int, int ) {}
+        virtual void on_tripwire_trap( map &here, const tripoint_bub_ms &p ) { ( void )here; ( void )p; }
+        virtual void on_crossbow_trap_hit( map &here, bool &add_bolt );
+        virtual void on_shotgun_trap_hit( map &here, const tripoint_bub_ms &p, int &shots );
+        virtual int heavy_snare_bash_damage() const { return 10; }
+        virtual void on_goo_trap_effect( map &here );
+        virtual bool on_dissector_trap_precheck( map &, const tripoint_bub_ms &, bool ) { return true; }
+        virtual void on_pit_fall_trap( const tripoint_bub_ms &p, float eff );
+        virtual void on_spiked_pit_fall_trap( const tripoint_bub_ms &p, float eff );
+        virtual void on_glass_pit_fall_trap( const tripoint_bub_ms &p, float eff );
+        virtual void on_lava_trap_burn();
+        enum class sinkhole_outcome { fell, escaped, ignored };
+        virtual sinkhole_outcome on_sinkhole_trap_escape( map &, const tripoint_bub_ms & ) { return sinkhole_outcome::ignored; }
+        virtual void on_glow_trap_effect( const tripoint_bub_ms &p );
+        virtual bool on_map_regen_trap( map &, const tripoint_bub_ms & ) { return false; }
+        virtual void apply_life_drain_trap();
 
         static void load_hit_range( const JsonObject & );
         // Empirically determined by "synthetic_range_test" in tests/ranged_balance_test.cpp.
