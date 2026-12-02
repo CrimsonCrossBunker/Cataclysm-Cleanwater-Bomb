@@ -4,7 +4,7 @@
   "inventory_kind": "eoc_conditions",
   "source": {
     "project": "Cataclysm-Cleanwater-Bomb",
-    "source_fingerprint": "sha256:fb30cd4eb7f74c9db940cfbfcc38032d18aed73a951dad5e47a6ab38f1e66434",
+    "source_fingerprint": "sha256:ae5e3cf583e43fff8d6a7c4e0b4c1ad64d625d8b0857d8b5dabd90ef77305c4b",
     "contract_roots": [
       "data/core",
       "data/json",

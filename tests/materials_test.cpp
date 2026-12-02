@@ -66,12 +66,12 @@ TEST_CASE( "Resistance_vs_material_portions", "[material]" )
     REQUIRE( ccb::domains::items::get_base_material( mostly_steel ).id == material_steel );
     REQUIRE( ccb::domains::items::get_base_material( mostly_plastic ).id == material_plastic );
 
-    CHECK( mostly_steel.resist( damage_cut ) > mostly_plastic.resist( damage_cut ) );
-    CHECK( mostly_steel.resist( damage_acid ) == mostly_plastic.resist( damage_acid ) );
-    CHECK( mostly_steel.resist( damage_bash ) > mostly_plastic.resist( damage_bash ) );
-    CHECK( mostly_steel.resist( damage_heat ) == mostly_plastic.resist( damage_heat ) );
-    CHECK( mostly_steel.resist( damage_stab ) > mostly_plastic.resist( damage_stab ) );
-    CHECK( mostly_steel.resist( damage_bullet ) > mostly_plastic.resist( damage_bullet ) );
+    CHECK( ccb::domains::items::resist( mostly_steel,  damage_cut ) > ccb::domains::items::resist( mostly_plastic,  damage_cut ) );
+    CHECK( ccb::domains::items::resist( mostly_steel,  damage_acid ) == ccb::domains::items::resist( mostly_plastic,  damage_acid ) );
+    CHECK( ccb::domains::items::resist( mostly_steel,  damage_bash ) > ccb::domains::items::resist( mostly_plastic,  damage_bash ) );
+    CHECK( ccb::domains::items::resist( mostly_steel,  damage_heat ) == ccb::domains::items::resist( mostly_plastic,  damage_heat ) );
+    CHECK( ccb::domains::items::resist( mostly_steel,  damage_stab ) > ccb::domains::items::resist( mostly_plastic,  damage_stab ) );
+    CHECK( ccb::domains::items::resist( mostly_steel,  damage_bullet ) > ccb::domains::items::resist( mostly_plastic,  damage_bullet ) );
     CHECK( ccb::domains::items::chip_resistance( mostly_steel ) > ccb::domains::items::chip_resistance( mostly_plastic ) );
 }
 

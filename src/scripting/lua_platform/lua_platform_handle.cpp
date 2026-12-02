@@ -517,8 +517,8 @@ avatar *resolve_exact_avatar(
         return nullptr;
     }
     Character *character = resolved.value->as_character();
-    avatar &primary = get_avatar();
-    avatar *value = character == &primary ? &primary : nullptr;
+    avatar *value = ( character != nullptr && character->capabilities().requires_prompts ) ?
+                    static_cast<avatar *>( character ) : nullptr;
     if( value == nullptr ) {
         error = game_handle_error{
             "wrong_subtype",

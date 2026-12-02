@@ -3,6 +3,7 @@
 #include <string_view>
 
 #include "flexbuffer_json.h"
+#include "domains/character/char_progression_social_ops.h"
 #include <cstddef>
 #include <functional>
 #include <limits>
@@ -85,8 +86,8 @@ TEST_CASE( "lua_platform_variable_assignment_matches_literal_legacy_effects",
     npc partner;
     player.normalize();
     partner.normalize();
-    player.setID( character_id( 9051 ), true );
-    partner.setID( character_id( 9052 ), true );
+    ccb::domains::character::setID( player,  character_id( 9051 ), true );
+    ccb::domains::character::setID( partner,  character_id( 9052 ), true );
     platform::register_npc_handle_identity( partner );
     struct identity_cleanup {
         npc &value;

@@ -27,8 +27,11 @@
 #include "itype.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "map.h"
+#include "map_iterator.h"
 #include "map_selector.h"
+#include "mapdata.h"
 #include "player_activity.h"
+#include "pocket_type.h"
 #include "ret_val.h"
 #include "string_formatter.h"
 #include "translations.h"
@@ -42,6 +45,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "domains/items/item_pockets_ops.h"
+#include "domains/map/map_pathfinding_ops.h"
 
 static const itype_id itype_large_repairkit( "large_repairkit" );
 static const itype_id itype_small_repairkit( "small_repairkit" );
@@ -162,6 +167,202 @@ std::vector<item_location> ccb::domains::character::find_ammo( const Character &
 
     return res;
 }
+
+namespace
+{
+
+struct sim_reload_target {
+    enum class kind_t { well, loaded_mag, integral_magazine };
+    item_location target;
+    item_location owner;
+    int pocket_index = -1;
+    kind_t kind = kind_t::loaded_mag;
+};
+
+void append_sim_reload_targets( std::vector<sim_reload_target> &opts, const item_location &owner )
+{
+    static const auto pocket_filter = []( const item_pocket & ) {
+        return true;
+    };
+    const bool multimag = ccb::domains::items::uses_firing_requirements( *owner );
+    const size_t before = opts.size();
+    int idx = 0;
+    for( const item_pocket *p : ccb::domains::items::get_pockets( *owner, pocket_filter ) ) {
+        if( p->is_type( pocket_type::MAGAZINE_WELL ) ) {
+            opts.push_back( { owner, owner, idx, sim_reload_target::kind_t::well } );
+            if( const item *mag = p->magazine_current() ) {
+                opts.push_back( { item_location( owner, const_cast<item *>( mag ) ), owner, -1,
+                                  sim_reload_target::kind_t::loaded_mag } );
+            }
+        } else if( multimag && p->is_type( pocket_type::MAGAZINE ) &&
+                   p->get_pocket_data() != nullptr &&
+                   !p->get_pocket_data()->ammo_restriction.empty() ) {
+            opts.push_back( { owner, owner, idx, sim_reload_target::kind_t::integral_magazine } );
+        }
+        ++idx;
+    }
+    if( opts.size() == before ) {
+        opts.push_back( { owner, owner, -1, sim_reload_target::kind_t::loaded_mag } );
+    }
+}
+
+bool sim_reload_target_accepts( const sim_reload_target &rt, const item_location &ammo )
+{
+    if( rt.kind == sim_reload_target::kind_t::well ||
+        rt.kind == sim_reload_target::kind_t::integral_magazine ) {
+        if( !rt.owner.can_reload_with( ammo, true ) ) {
+            return false;
+        }
+        int idx = 0;
+        for( const item_pocket *p : ccb::domains::items::get_pockets( *rt.owner,
+        []( const item_pocket & ) {
+            return true;
+        } ) ) {
+            if( idx == rt.pocket_index ) {
+                if( rt.kind == sim_reload_target::kind_t::well ) {
+                    return p->is_type( pocket_type::MAGAZINE_WELL ) &&
+                           p->can_reload_with( *ammo, true );
+                }
+                return p->is_type( pocket_type::MAGAZINE ) &&
+                       p->can_reload_with( *ammo, true );
+            }
+            ++idx;
+        }
+        return false;
+    }
+    return rt.target.can_reload_with( ammo, true );
+}
+
+bool sim_is_reload_candidate( const map &here, const item_location &target,
+                              const std::vector<sim_reload_target> &targets,
+                              const item_location &loc, const bool empty )
+{
+    if( !loc || loc.get_item() == target.get_item() || loc.parent_item() == target ) {
+        return false;
+    }
+    if( loc->made_of( phase_id::LIQUID ) && loc.where() == item_location::type::map &&
+        !here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_LIQUIDCONT, loc.pos_bub( here ) ) ) {
+        return false;
+    }
+    if( ccb::domains::items::is_frozen_liquid( *loc ) ) {
+        return false;
+    }
+    if( !empty && loc->is_magazine() && !loc->ammo_remaining() ) {
+        return false;
+    }
+    for( const sim_reload_target &rt : targets ) {
+        if( loc->has_flag( flag_SPEEDLOADER ) &&
+            ccb::domains::items::allows_speedloader( *rt.target, loc->typeId() ) &&
+            loc->ammo_remaining() > 1 && rt.target->ammo_remaining() < 1 &&
+            rt.target.can_reload_with( loc, true ) ) {
+            return true;
+        }
+        if( sim_reload_target_accepts( rt, loc ) ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void collect_sim_reload_candidates( const map &here, const item_location &target,
+                                    const std::vector<sim_reload_target> &targets,
+                                    item_location loc, const bool empty,
+                                    std::vector<item_location> &out )
+{
+    if( !loc ) {
+        return;
+    }
+    if( sim_is_reload_candidate( here, target, targets, loc, empty ) ) {
+        out.push_back( loc );
+    }
+    if( !loc->has_flag( flag_NO_UNLOAD ) ) {
+        for( item *child : loc->all_items_top( pocket_type::CONTAINER ) ) {
+            collect_sim_reload_candidates( here, target, targets, item_location( loc, child ),
+                                           empty, out );
+        }
+    }
+}
+
+} // namespace
+
+namespace ccb::domains::character
+{
+
+std::optional<item::reload_option> select_unambiguous_ammo( Character &you,
+        const item_location &loc, bool empty );
+
+std::optional<item::reload_option> select_unambiguous_ammo( Character &you,
+        const item_location &loc, const bool empty )
+{
+    if( !loc ) {
+        return std::nullopt;
+    }
+    std::vector<sim_reload_target> targets;
+    append_sim_reload_targets( targets, loc );
+    for( const item *mod : ccb::domains::items::gunmods( *loc ) ) {
+        append_sim_reload_targets( targets, item_location( loc, const_cast<item *>( mod ) ) );
+    }
+
+    map &here = get_map();
+    std::vector<item_location> candidates;
+    if( item_location weapon = you.get_wielded_item() ) {
+        collect_sim_reload_candidates( here, loc, targets, weapon, empty, candidates );
+    }
+    for( item_location &worn_item : ccb::domains::character::top_items_loc( you ) ) {
+        collect_sim_reload_candidates( here, loc, targets, worn_item, empty, candidates );
+    }
+    for( const tripoint_bub_ms &pos : closest_points_first( you.pos_bub(), 1 ) ) {
+        if( you.pos_bub() != pos &&
+            !here.clear_path( you.pos_bub(), pos, rl_dist( you.pos_bub(), pos ), 1, 100 ) ) {
+            continue;
+        }
+        if( ccb::domains::maps::accessible_items( here, pos ) ) {
+            for( item &it : here.i_at( pos ) ) {
+                collect_sim_reload_candidates( here, loc, targets,
+                                               item_location( map_cursor( pos ), &it ), empty,
+                                               candidates );
+            }
+        }
+    }
+    for( vehicle_cursor &cursor : vehicle_selector( here, you.pos_bub( here ), 1 ) ) {
+        cursor.visit_items( [&]( item * node, item * parent ) {
+            if( parent == nullptr ) {
+                collect_sim_reload_candidates( here, loc, targets, item_location( cursor, node ),
+                                               empty, candidates );
+            }
+            return VisitResponse::SKIP;
+        } );
+    }
+    if( candidates.empty() ) {
+        return std::nullopt;
+    }
+    const item_location &selected = candidates.front();
+    for( size_t i = 1; i < candidates.size(); ++i ) {
+        if( candidates[i].where() != selected.where() ||
+            candidates[i].parent_item() != selected.parent_item() ||
+            !candidates[i]->stacks_with( *selected ) ) {
+            return std::nullopt;
+        }
+    }
+    std::vector<const sim_reload_target *> matches;
+    for( const sim_reload_target &rt : targets ) {
+        if( sim_reload_target_accepts( rt, selected ) ) {
+            matches.push_back( &rt );
+        }
+    }
+    if( matches.size() != 1 ) {
+        return std::nullopt;
+    }
+    item::reload_option opt( &you, matches.front()->target, selected, matches.front()->pocket_index );
+    int count = selected->count_by_charges() ? selected->charges : 1;
+    if( selected->has_flag( flag_SPEEDLOADER ) || selected->has_flag( flag_SPEEDLOADER_CLIP ) ) {
+        count = selected->ammo_remaining();
+    }
+    opt.qty( count );
+    return opt;
+}
+
+} // namespace ccb::domains::character
 
 std::pair<int, int> ccb::domains::character::gunmod_installation_odds( const Character &char_self,  const item_location &gun,
         const item &mod )

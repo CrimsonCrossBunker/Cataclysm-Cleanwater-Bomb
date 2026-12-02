@@ -58,6 +58,11 @@
 #include "weather.h"
 #include "weather_type.h"
 #include "worldfactory.h"
+#include "input_replay.h"
+#include "legacy_frontends/input/input.h"
+#include "legacy_frontends/menus/legacy_prompt_helpers.h"
+#include "sim/prompts/movement_prompt_port.h"
+#include "sim/prompts/prompt_port_registry.h"
 #include "domains/character/char_progression_social_ops.h"
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
     #include "lua_platform_loader.h"
@@ -143,6 +148,7 @@ static void init_global_game_state( const std::vector<mod_id> &mods,
         }
     }
     init_colors();
+    inp_mngr.init();
 
     g = std::make_unique<game>( );
     g->sim_world().new_game = true;
@@ -222,6 +228,60 @@ static option_overrides_t extract_option_overrides( const std::string_view optio
 
 namespace
 {
+
+class test_replay_movement_prompt_port final : public ccb::sim::prompts::IMovementPromptPort
+{
+    public:
+        bool confirm_movement_yn( const char *, const std::string & ) override {
+            return false;
+        }
+        bool confirm_water_affect_items( const ccb::sim::prompts::WaterAffectPromptData & ) override {
+            return false;
+        }
+        bool confirm_non_hostile_melee( const ccb::sim::prompts::NonHostileMeleePrompt &,
+                                        const std::function<bool()> & ) override {
+            return false;
+        }
+        std::optional<bool> query_reprogram_manhack_menu( const std::string &,
+                const std::string & ) override {
+            return std::nullopt;
+        }
+        std::optional<ccb::protocol::world_coord> select_movement_point(
+            const ccb::protocol::world_coord &,
+            const std::vector<ccb::protocol::world_coord> &, bool ) override {
+            return std::nullopt;
+        }
+        bool query_vertical_move_options(
+            const std::string &,
+            const std::vector<ccb::sim::prompts::VerticalPromptOptionView> &,
+            const std::function<bool()> &,
+            const std::function<bool( const std::string & )> &,
+            const std::function<bool()> &,
+            ccb::sim::prompts::VerticalPromptDecision & ) override {
+            return false;
+        }
+        std::optional<ccb::protocol::world_coord> prompt_push_direction(
+            const std::string &msg ) override {
+            if( !input_replay::is_replaying() ) {
+                return std::nullopt;
+            }
+            const std::optional<tripoint_rel_ms> dir =
+                ccb::legacy_frontends::menus::prompt_push_direction( msg );
+            if( !dir ) {
+                return std::nullopt;
+            }
+            return ccb::protocol::world_coord{ dir->x(), dir->y(), dir->z() };
+        }
+        bool run_autopeek_prompt( const std::function<bool()> & ) override {
+            return false;
+        }
+        std::optional<ccb::protocol::world_coord> choose_adjacent_point(
+            const std::string &, bool ) override {
+            return std::nullopt;
+        }
+};
+
+test_replay_movement_prompt_port replay_movement_prompt_port;
 
 struct CataListener : Catch::TestEventListenerBase {
     using TestEventListenerBase::TestEventListenerBase;
@@ -377,7 +437,9 @@ int main( int argc, const char *argv[] )
                                : json_error_output_colors_t::no_colors;
 
     reset_floating_point_mode();
+    ccb::sim::prompts::register_movement_prompt_port( &replay_movement_prompt_port );
     on_out_of_scope test_shutdown_guard{ [] {
+            ccb::sim::prompts::register_movement_prompt_port( nullptr );
             // Disable reporting unvisited members if stack unwinding leaves main early.
             Json::globally_report_unvisited_members( false );
             // Destroy the game before function-local Lua registries are torn down.

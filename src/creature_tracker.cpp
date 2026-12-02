@@ -391,11 +391,14 @@ bool creature_tracker::is_present( const Creature *creature ) const
     if( creature->capabilities().requires_prompts ) {
         return true;
     }
-    if( const auto iter = monsters_by_location.find( creature->pos_abs() );
-        iter != monsters_by_location.end() ) {
-        if( static_cast<const Creature *>( iter->second.get() ) == creature ) {
-            return !iter->second->is_dead();
+    if( creature->is_monster() ) {
+        if( const auto iter = monsters_by_location.find( creature->pos_abs() );
+            iter != monsters_by_location.end() ) {
+            if( static_cast<const Creature *>( iter->second.get() ) == creature ) {
+                return !iter->second->is_dead();
+            }
         }
+        return false;
     }
     for( const shared_ptr_fast<npc> &cur_npc : active_npc ) {
         if( static_cast<const Creature *>( cur_npc.get() ) == creature ) {
@@ -518,19 +521,28 @@ T *creature_tracker::creature_at( const tripoint_abs_ms &p, bool allow_hallucina
         if( !mon_ptr->has_effect( effect_ridden ) || ( std::is_same_v<T, monster> ||
                 std::is_same_v<T, Creature> || std::is_same_v<T, const monster> ||
                 std::is_same_v<T, const Creature> ) ) {
-            return dynamic_cast<T *>( mon_ptr.get() );
+            if constexpr( std::is_convertible_v<monster *, T *> ) {
+                return mon_ptr.get();
+            }
+            return nullptr;
         }
     }
     constexpr bool is_npc = std::is_same_v<T, npc> || std::is_same_v<T, const npc>;
     if( !is_npc ) {
         avatar &you = get_avatar();
         if( p == you.pos_abs() ) {
-            return dynamic_cast<T *>( &you );
+            if constexpr( std::is_convertible_v<avatar *, T *> ) {
+                return &you;
+            }
+            return nullptr;
         }
     }
     for( auto &cur_npc : active_npc ) {
         if( cur_npc->pos_abs() == p && !cur_npc->is_dead() ) {
-            return dynamic_cast<T *>( cur_npc.get() );
+            if constexpr( std::is_convertible_v<npc *, T *> ) {
+                return cur_npc.get();
+            }
+            return nullptr;
         }
     }
     return nullptr;

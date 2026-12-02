@@ -36,13 +36,13 @@ TEST_CASE( "lua_platform_item_flag_service_matches_native_talker_slot_effects",
     alpha_holder.normalize();
     beta_holder.normalize();
 
-    item &native_alpha_item = alpha_holder.inv->add_item(
+    item &native_alpha_item = alpha_holder.inventory_state().inv->add_item(
                                   item( itype_rock ), false, false, false );
-    item &platform_alpha_item = alpha_holder.inv->add_item(
+    item &platform_alpha_item = alpha_holder.inventory_state().inv->add_item(
                                     item( itype_rock ), false, false, false );
-    item &native_beta_item = beta_holder.inv->add_item(
+    item &native_beta_item = beta_holder.inventory_state().inv->add_item(
                                  item( itype_rock ), false, false, false );
-    item &platform_beta_item = beta_holder.inv->add_item(
+    item &platform_beta_item = beta_holder.inventory_state().inv->add_item(
                                    item( itype_rock ), false, false, false );
     item_location alpha_location( alpha_holder, &native_alpha_item );
     item_location beta_location( beta_holder, &native_beta_item );

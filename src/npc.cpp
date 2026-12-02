@@ -191,7 +191,7 @@ const dialogue_chatbin_snippets &npc::chat_snippets() const
 
 ccb::sim::ActorCapabilities npc::capabilities() const
 {
-    const bool remote_player = ccb::domains::character::is_player_controlled( *this ) ||
+    const bool remote_player = has_native_player_control() ||
                                cata_mp::is_player_proxy( *this );
     return remote_player ?
            ccb::sim::ActorCapabilities::for_remote_player() :

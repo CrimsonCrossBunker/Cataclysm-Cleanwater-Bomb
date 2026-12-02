@@ -236,7 +236,7 @@ TEST_CASE( "lua_platform_computer_character_handles_preserve_native_subtype_and_
         if( actor.capabilities().requires_prompts ) {
             CHECK( handle.subtype_name() == "avatar" );
             CHECK( platform::resolve_exact_avatar(
-                       handle, runtime, world_generation, error ) == &get_avatar() );
+                       handle, runtime, world_generation, error ) == &fixture.player );
             CHECK_FALSE( error );
             CHECK( platform::resolve_exact_npc(
                        handle, runtime, world_generation, error ) == nullptr );

@@ -1,6 +1,7 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "flexbuffer_json.h"
+#include "domains/character/char_progression_social_ops.h"
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -36,12 +37,12 @@ namespace
 struct effect_intensity_fixture {
     explicit effect_intensity_fixture( const int first_id ) {
         native_speaker.normalize();
-        native_speaker.setID( character_id( first_id + 1 ), true );
+        ccb::domains::character::setID( native_speaker,  character_id( first_id + 1 ), true );
         native_interlocutor.normalize();
-        native_interlocutor.setID( character_id( first_id + 2 ), true );
+        ccb::domains::character::setID( native_interlocutor,  character_id( first_id + 2 ), true );
 
         platform_interlocutor.normalize();
-        platform_interlocutor.setID( character_id( first_id + 3 ), true );
+        ccb::domains::character::setID( platform_interlocutor,  character_id( first_id + 3 ), true );
         cata::lua_platform::register_npc_handle_identity( platform_interlocutor );
 
         lua.open_libraries( sol::lib::base );

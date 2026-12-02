@@ -647,11 +647,24 @@ bool avatar::wield( item_location loc, bool remove_old )
     return Character::wield( loc, remove_old );
 }
 
+namespace ccb::domains::character
+{
+std::optional<item::reload_option> select_unambiguous_ammo( Character &you,
+        const item_location &loc, bool empty );
+} // namespace ccb::domains::character
+
 item::reload_option avatar::select_ammo( const item_location &base, bool prompt,
         bool empty )
 {
     if( !base ) {
         return item::reload_option();
+    }
+
+    if( !prompt ) {
+        if( std::optional<item::reload_option> unambiguous =
+                ccb::domains::character::select_unambiguous_ammo( *this, base, empty ) ) {
+            return *unambiguous;
+        }
     }
 
     item::reload_option selected;

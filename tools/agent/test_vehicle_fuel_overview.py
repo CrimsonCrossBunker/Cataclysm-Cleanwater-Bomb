@@ -61,6 +61,9 @@ struct base_item {
         return ammo;
     }
 };
+namespace ccb::domains::items {
+inline const item &first_ammo(const base_item &b) { return b.first_ammo(); }
+} // namespace ccb::domains::items
 struct vehicle_part {
     base_item base;
     int charges = 0;

@@ -161,6 +161,7 @@ decltype( &Type::buy_quoted_item )>> : std::true_type {
 
 TEST_CASE( "lua_platform_exposes_one_runtime_contract", "[lua][platform]" )
 {
+    cata::lua_platform::shutdown();
     CHECK( cata::lua_platform::platform_version == 1 );
     CHECK( cata::lua_platform::loaded_mod_ids().empty() );
 }

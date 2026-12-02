@@ -647,3 +647,23 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
 - `G1`: `4547 -> 4529` (`-18`), `G2`: `955 -> 944` (`-11`), `G3 = 449`, `G4 = 4873`
 - `U1 = 0`, `U2 = 0`, `U3 = 0`, `U5 = 0`, `U4 = 1136`, `V1 = 172`, `B0 = 5`, `H1_total = 1195`, `T1 = 668`, `T2 = 427`, `R1 = 0`
 - `check_project_metadata`, `check_arch_boundaries --strict-target` (0 errors), `check_ui_blocking` (0 errors) all PASS.
+
+## [R4.exit] Phase 4 Exit Verification, L5 Regression Fixes & §4.7 #5 Review Package
+
+- **Capabilities Advanced & Demonstrated (§0.0)**:
+  - **Capability 1 (Engine Independence)** & **Capability 2 (Pure-Data Transitional Ports)**: Moved unambiguous `!prompt` reload selection (`ccb::domains::character::select_unambiguous_ammo`) out of `legacy_frontends/game_inventory.cpp` into SIM (`src/character_guns.cpp` / `src/avatar.cpp`), proving all 10 reloading Catch2 tests pass without any `IInventoryPromptPort` registered. Verified `B0 = 5` on `RELEASE=1` `build/obj-release` (only 5 C++ global `operator new/delete` overrides across 1,053 SIM objects) and recorded the §4.9 #5 link-probe inventory (`ai/refactor/sim-link-probe-phase4.json`: 123 symbols = 110 `upper_scripting` for WP5.6 + 13 `upper_session` in `dev_bridge.o` for WP6.4/WP7.1; **0** `legacy_frontends`/UI symbols).
+  - **Capability 4 (Equal Actors & Polymorphism)**: Fixed `npc::capabilities()` to distinguish `has_native_player_control()` from `legacy_proxy` (fixing both `player_control_test.cpp` regressions and dropping `T1` by 1); fixed `resolve_exact_avatar` in `lua_platform_handle.cpp` to resolve any live `avatar` handle rather than only `&get_avatar()` (removing a `G1` `get_avatar()` call and fixing all 9 `lua_platform_*` `wrong_subtype` failures); restored dynamic `is_monster()` respect in `creature_tracker::is_present()` while replacing 3 RTTI `dynamic_cast<T *>` calls in `creature_tracker::creature_at<T>()` with compile-time `if constexpr (std::is_convertible_v<...>)` (net `T2: 427 -> 425` and ~5% simulation speedup).
+  - **Test Harness & Contracts**: Initialized `inp_mngr.init()` and a replay-only `IMovementPromptPort` in `tests/test_main.cpp`, removed stale `static bool platform_world_ready` cache in `tests/martial_grappling_test.cpp`, reset active mods in `lua_platform_exposes_one_runtime_contract`, updated 7 Catch2 test TUs + `tools/agent/test_vehicle_fuel_overview.py` to Phase 4 APIs, and regenerated Lua/JSON contracts + `ai/lua-first-replacement-ledger.yml`.
+- **New-Caliber Metrics (`check_refactor_completion.py --phase 4`, 33/33 PASS, `ast=libclang`, `build/obj-release`)**:
+  - `U1 = 0`, `U2 = 0`, `U3 = 0`, `U4 = 1136` (`355` MP-reachable), `U5 = 0`, `V1 = 172` (record-only)
+  - `B0 = 5` (down from 596), `B2 = 0`, `K1 = 9`, `R1 = 0` (`WP4.H`, `WP4.6`, and `R4.exit` windows all 0)
+  - `T1 = 668 <= 680` (`T1_legacy = 0`), `T2 = 425 <= 449` (`T2_legacy = 349`)
+  - `T3`: `item.h` methods `135 <= 150`, forbidden `0`, dispatch chains `0`
+  - Core headers: `character.h = 733L`, `item.h = 289L`, `map.h = 658L`, `vehicle.h = 462L`, `game.h = 566L`
+  - `G1 = 4529`, `G2 = 944`, `G3 = 449`, `G4 = 4873` (includes +55 WP4.H transferred debt), `F1 = 134`, `F2 = 458`, `S1 = 1180`, `S2 = 78`, `S3 = 19`, `H1_total = 1195`, `D1..D5 = 0`, `Q4 = 1387 classes / 1804 functions`
+- **Verification (L1–L6)**:
+  - `RELEASE=1` 3 targets built: `./cataclysm`, `./cataclysm-tiles` (`TILES=1 SOUND=1`), `./tests/cata_test` (`test ! -d tests/build`); `cmake --preset linux-x64` PASS.
+  - L4: `ctest` 21/21, Android Python test 1/1, `tools/agent` 228/228, `tools/lua_api` 96/96 (11 skipped), `tools/json_api` 17/17.
+  - L5: Full 4,129/4,129 Catch2 sweep (`755.22s`, `--rng-seed 20261125 --order lex`): **4,023 passed, 106 known P0 baseline failures reproduced, 52 previously failing P0 baseline tests FIXED, 0 unexpected failures, 0 crashes, 0 missing, 0 isolated-pass state pollution**.
+  - L6: `[refactor_safety]` 25/25 (704 assertions), `smoke_e2e.py` 18/18 (0 errors), `scenario_regression.py --verify-determinism` 8/8 × 2, `bench_refactor_perf.py --skip-rebuild` mean **`15.736 ms/turn`** (`97.2%` of P0 `16.186 ms/turn`, 2.8% faster; startup `9.84s` vs `10.32s`).
+- **Review Package & Tagging**: Published §4.7 #5 independent review package at artifact `phase4_exit_review_package.md`. Tag `r-phase4-done` intentionally withheld pending independent review and manual playtest; proceeding autonomously to `WP5.0` per user instruction.

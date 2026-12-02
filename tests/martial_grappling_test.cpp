@@ -63,11 +63,7 @@ static constexpr tripoint_bub_ms dude_pos( HALF_MAPSIZE_X, HALF_MAPSIZE_Y, 0 );
 static avatar &prepare_grappler( const std::string &style = "style_judo" )
 {
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
-    static bool platform_world_ready = false;
-    if( !platform_world_ready ) {
-        cata::lua_platform::on_world_ready( true );
-        platform_world_ready = true;
-    }
+    cata::lua_platform::on_world_ready( true );
 #endif
     clear_avatar();
     clear_map();

@@ -1,6 +1,7 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "flexbuffer_json.h"
+#include "domains/character/char_progression_social_ops.h"
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -468,8 +469,8 @@ TEST_CASE( "lua_platform_dynamic_assignment_migration_matches_native_math",
     npc beta;
     alpha.normalize();
     beta.normalize();
-    alpha.setID( character_id( 7811 ), true );
-    beta.setID( character_id( 7812 ), true );
+    ccb::domains::character::setID( alpha,  character_id( 7811 ), true );
+    ccb::domains::character::setID( beta,  character_id( 7812 ), true );
     platform::register_npc_handle_identity( beta );
     const on_out_of_scope retire_beta( [&]() {
         platform::retire_npc_handle_identity( beta );

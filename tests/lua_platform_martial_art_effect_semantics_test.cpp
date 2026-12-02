@@ -1,6 +1,7 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "flexbuffer_json.h"
+#include "domains/character/char_progression_social_ops.h"
 #include <pimpl.h>
 #include <talker.h>
 #include <type_id.h>
@@ -40,8 +41,8 @@ TEST_CASE( "lua_platform_martial_art_effect_service_matches_native_effect_ids",
     avatar platform_avatar;
     native_avatar.normalize();
     platform_avatar.normalize();
-    native_avatar.setID( character_id( 7201 ), true );
-    platform_avatar.setID( character_id( 7202 ), true );
+    ccb::domains::character::setID( native_avatar,  character_id( 7201 ), true );
+    ccb::domains::character::setID( platform_avatar,  character_id( 7202 ), true );
     dialogue native_dialogue( get_talker_for( native_avatar ), nullptr );
 
     sol::state lua;
@@ -114,16 +115,16 @@ TEST_CASE( "lua_platform_martial_art_effect_service_matches_native_effect_ids",
         CHECK( platform_avatar.has_martialart( style ) );
 
         if( id == "style_karate" ) {
-            native_avatar.martial_arts_data->set_style( style );
-            platform_avatar.martial_arts_data->set_style( style );
+            native_avatar.progression().martial_arts_data->set_style( style );
+            platform_avatar.progression().martial_arts_data->set_style( style );
         }
         apply_native_effect( "u_forget_martial_art", id );
         CHECK( apply_platform_effect( "forget", id ) );
         CHECK_FALSE( native_avatar.has_martialart( style ) );
         CHECK_FALSE( platform_avatar.has_martialart( style ) );
         if( id == "style_karate" ) {
-            CHECK( native_avatar.martial_arts_data->selected_style() == style_none );
-            CHECK( platform_avatar.martial_arts_data->selected_style() == style_none );
+            CHECK( native_avatar.progression().martial_arts_data->selected_style() == style_none );
+            CHECK( platform_avatar.progression().martial_arts_data->selected_style() == style_none );
         }
     }
 }

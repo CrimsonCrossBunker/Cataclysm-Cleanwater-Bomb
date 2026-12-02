@@ -58123,7 +58123,7 @@
         "lua_name": "ComputerAccessContext",
         "registration": {
           "installer": "platform_v1.install_runtime_api",
-          "line": 611,
+          "line": 612,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_runtime_services.cpp"
         },
@@ -58697,7 +58697,7 @@
         "lua_name": "ItemUseContext",
         "registration": {
           "installer": "platform_v1.install_runtime_api",
-          "line": 596,
+          "line": 597,
           "namespace": "ccb",
           "path": "src/scripting/lua_platform/lua_platform_runtime_services.cpp"
         },
@@ -60083,7 +60083,7 @@
         "lua_name": "TradeQuoteToken",
         "registration": {
           "installer": "shared.install_trade_api",
-          "line": 194,
+          "line": 195,
           "namespace": "global",
           "path": "src/scripting/lua_platform/lua_platform_trade.cpp"
         },
