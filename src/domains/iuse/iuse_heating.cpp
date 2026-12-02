@@ -1,5 +1,5 @@
 #include "radio_car_control.h"
-#include "sim/prompts/session_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "talker.h"
 #include "dialogue.h"
 #include "iuse.h"
@@ -49,7 +49,6 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -151,7 +150,6 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const bionic_id bio_tools( "bio_tools" );
 static const itype_id itype_afs_atompot( "afs_atompot" );
@@ -170,8 +168,9 @@ std::optional<int> iuse::heat_food( Character *p, item *it, const tripoint_bub_m
     } else if( ccb::domains::character::has_active_bionic( *(p),  bio_tools ) && p->get_power_level() > 10_kJ ) {
         const std::string prompt_msg =
             _( "There is no fire around; use your integrated toolset instead?" );
-        if( ccb::sim::prompts::confirm_item_yn(
-                "iuse::heat_food_bionic", prompt_msg ) ) {
+        const ccb::protocol::ChoiceAnswer *const bio_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm( "iuse::heat_food_bionic", prompt_msg ) );
+        if( bio_ans && !bio_ans->cancelled && bio_ans->confirmed ) {
             if( heat_solid_items( p, it, p->pos_bub() ) ) {
                 ccb::domains::character::mod_power_level( *(p),  -10_kJ );
                 return 0;
@@ -252,12 +251,26 @@ heater find_vehicle_heater( const tripoint_bub_ms &position, const item &tool )
 static std::optional<std::pair<tripoint_bub_ms, itype_id>> appliance_heater_selector( Character *p )
 {
     map &here = get_map();
-    const std::optional<ccb::protocol::world_coord> pt_wc =
-        ccb::sim::prompts::choose_adjacent_highlight_action( here,
-            _( "Select an appliance." ),
-            _( "There is no appliance nearby." ), ACTION_EXAMINE, false );
-    const std::optional<tripoint_bub_ms> pt = pt_wc
-        ? std::optional<tripoint_bub_ms>( tripoint_bub_ms( pt_wc->x, pt_wc->y, pt_wc->z ) )
+    std::vector<ccb::protocol::ChoiceOption> app_hints;
+    for( const tripoint_bub_ms &cand : here.points_in_radius( p->pos_bub( here ), 1 ) ) {
+        if( here.veh_at( cand ) ) {
+            const tripoint_abs_ms abs_c = here.get_abs( cand );
+            const std::string cid = string_format( "%d,%d,%d", abs_c.x(), abs_c.y(), abs_c.z() );
+            app_hints.push_back( { cid, cid, true } );
+        }
+    }
+    if( app_hints.empty() ) {
+        p->add_msg_if_player( m_info, _( "There is no appliance nearby." ) );
+        return std::nullopt;
+    }
+    const ccb::protocol::ChoiceAnswer *const app_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::target_coord(
+            "iuse::select_appliance_heater", _( "Select an appliance." ),
+            std::move( app_hints ) ) );
+    const std::optional<tripoint_bub_ms> pt =
+        ( app_ans && !app_ans->cancelled && app_ans->target_coord )
+        ? std::make_optional( here.get_bub( tripoint_abs_ms(
+            app_ans->target_coord->x, app_ans->target_coord->y, app_ans->target_coord->z ) ) )
         : std::nullopt;
     if( !pt ) {
         p->add_msg_if_player( m_info, _( "You haven't selected any appliance." ) );
@@ -289,18 +302,19 @@ static std::optional<std::pair<tripoint_bub_ms, itype_id>> appliance_heater_sele
                     p->add_msg_if_player( m_info, _( "The appliance doesn't have enough power." ) );
                     return std::nullopt;
                 }
-                ccb::sim::prompts::PromptMenuConfig cfg;
-                cfg.title = _( "Select a built-in heater." );
-                cfg.initial_selected = static_cast<int>( std::distance( available.begin(), first_available ) );
-                std::vector<ccb::sim::prompts::PromptMenuOption> options;
+                std::vector<ccb::protocol::ChoiceOption> options;
                 options.reserve( pseudo_tools.size() );
-                for( const auto &[n, i] : pseudo_tools ) {
-                    options.push_back( { n, std::to_string( n ), i->nname( 1 ), available[n], -1, {}, {} } );
+                for( const auto &[idx, id] : pseudo_tools ) {
+                    options.push_back( { std::to_string( idx ), id->nname( 1 ), available[idx] } );
                 }
-                int ret = ccb::sim::prompts::choose_item_menu(
-                              "iuse::mounted_heating", cfg, options );
+                const ccb::protocol::ChoiceAnswer *const h_ans = ccb::sim::ChoiceSession::query_active(
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "iuse::mounted_heating", _( "Select a built-in heater." ),
+                        std::move( options ) ) );
+                int ret = ( h_ans && !h_ans->cancelled && h_ans->selected_index )
+                          ? *h_ans->selected_index : -1;
                 if( ret >= 0 && ( static_cast<size_t>( ret ) >= pseudo_tools.size() || !available[ret] ) ) {
-                    ret = ccb::sim::prompts::PROMPT_CANCEL;
+                    ret = -1;
                 }
                 if( ret < 0 || static_cast<size_t>( ret ) >= pseudo_tools.size() ) {
                     p->add_msg_if_player( m_info, _( "You haven't selected any heater." ) );
@@ -385,11 +399,40 @@ heater find_heater( Character *p, item *it, bool force_use_it )
             }
             return false;
         };
-        ccb::sim::prompts::inv_map_splice_item_into(
-            filter, _( "Select a tool to heat (or cancel to select an appliance):" ),
-            1,
-            _( "You don't have a proper heating tool.  Try selecting an appliance with a heater." ),
-            loc );
+        loc = item_location();
+        {
+            std::vector<item_location> candidates;
+            std::vector<ccb::protocol::ChoiceOption> tool_opts;
+            for( const item_location &cand : p->all_items_loc() ) {
+                if( cand && filter( *cand ) ) {
+                    tool_opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+                    candidates.push_back( cand );
+                }
+            }
+            for( const tripoint_bub_ms &pos : here.points_in_radius( p->pos_bub( here ), 1 ) ) {
+                for( item &map_it : here.i_at( pos ) ) {
+                    if( filter( map_it ) ) {
+                        tool_opts.push_back( { std::to_string( candidates.size() ), map_it.tname(), true } );
+                        candidates.emplace_back( map_cursor( here.get_abs( pos ) ), &map_it );
+                    }
+                }
+            }
+            if( candidates.empty() ) {
+                p->add_msg_if_player(
+                    m_info,
+                    _( "You don't have a proper heating tool.  Try selecting an appliance with a heater." ) );
+            } else {
+                const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                    ccb::protocol::ChoiceSpec::select_one(
+                        "iuse::heat_select_tool",
+                        _( "Select a tool to heat (or cancel to select an appliance):" ),
+                        std::move( tool_opts ) ) );
+                if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+                    static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
+                    loc = candidates[*ans->selected_index];
+                }
+            }
+        }
         if( !loc ) {
             std::optional<std::pair<tripoint_bub_ms, itype_id>> app = appliance_heater_selector( p );
             if( !app ) {
@@ -437,83 +480,81 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
     drop_locations to_heat;
     units::volume available_volume = 0_ml;
     if( multiple == false ) {
-        item_location loc;
-        ccb::sim::prompts::inv_map_splice_loc_into( [&here]( const item_location & itm ) {
-            return ccb::domains::items::has_temperature( *(itm) ) && !itm->has_own_flag( flag_HOT ) &&
+        const auto single_filter = [&here]( const item_location & itm ) {
+            return ccb::domains::items::has_temperature( *( itm ) ) && !itm->has_own_flag( flag_HOT ) &&
                    ( !itm->made_of_from_type( phase_id::LIQUID ) ||
                      itm.where() == item_location::type::container ||
                      here.has_flag_furn( ter_furn_flag::TFLAG_LIQUIDCONT, itm.pos_bub( here ) ) );
-        }, _( "Heat up what?" ), 1, _( "You don't have any appropriate food to heat up." ), loc );
-        if( !loc ) {
+        };
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> food_opts;
+        for( const item_location &cand : p->all_items_loc() ) {
+            if( cand && single_filter( cand ) ) {
+                food_opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+                candidates.push_back( cand );
+            }
+        }
+        for( const tripoint_bub_ms &pos : here.points_in_radius( p->pos_bub( here ), 1 ) ) {
+            for( item &map_it : here.i_at( pos ) ) {
+                item_location cand( map_cursor( here.get_abs( pos ) ), &map_it );
+                if( single_filter( cand ) ) {
+                    food_opts.push_back( { std::to_string( candidates.size() ), map_it.tname(), true } );
+                    candidates.push_back( std::move( cand ) );
+                }
+            }
+        }
+        if( candidates.empty() ) {
+            p->add_msg_if_player( m_info, _( "You don't have any appropriate food to heat up." ) );
             return {};
         }
-        to_heat = {{loc, 1}};
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "iuse::heat_single", _( "Heat up what?" ), std::move( food_opts ) ) );
+        if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+            static_cast<std::size_t>( *ans->selected_index ) >= candidates.size() ) {
+            return {};
+        }
+        to_heat = { { candidates[*ans->selected_index], 1 } };
     } else if( multiple == true ) {
         available_volume = ccb::domains::items::max_containable_volume( *(it) );
+        ( void )available_volume;
+        ( void )heater_data;
         const auto filter = [liquid_items, solid_items]( const item_location & location ) {
             return ccb::domains::items::has_temperature( *(location) ) && !location->has_own_flag( flag_HOT ) &&
                    ( ( liquid_items && location->made_of_from_type( phase_id::LIQUID ) && location.has_parent() ) ||
                      ( solid_items && !location->made_of_from_type( phase_id::LIQUID ) ) );
         };
-        auto make_raw_stats = [available_volume,
-                               heater_data]( const std::vector<ccb::sim::prompts::SelectedItemLocationRef> &locs
-        ) -> std::vector<std::pair<std::string, std::string>> {
-            units::volume used_volume = 0_ml;
-            units::mass frozen_weight = 0_gram;
-            units::mass not_frozen_weight = 0_gram;
-            for( const ccb::sim::prompts::SelectedItemLocationRef &entry : locs )
-            {
-                if( entry.loc == nullptr ) {
-                    continue;
-                }
-                const item_location &loc = *entry.loc;
-                used_volume +=  loc->volume( false, true, entry.count );
-                units::mass item_weight = 0_gram;
-                if( loc->count_by_charges() ) {
-                    const int charges_in_item = loc->charges;
-                    if( charges_in_item > 0 ) {
-                        item_weight = loc->weight( false, false ) / charges_in_item * entry.count;
-                    }
-                } else {
-                    item_weight = loc->weight( false, false ) * entry.count;
-                }
-                if( loc->has_own_flag( flag_FROZEN ) && !loc->has_own_flag( flag_EATEN_COLD ) ) {
-                    frozen_weight += item_weight;
-                } else {
-                    not_frozen_weight += item_weight;
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> heat_opts;
+        for( const item_location &cand : p->all_items_loc() ) {
+            if( cand && filter( cand ) ) {
+                heat_opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+                candidates.push_back( cand );
+            }
+        }
+        for( const tripoint_bub_ms &pos : here.points_in_radius( p->pos_bub( here ), pickup_range ) ) {
+            for( item &map_it : here.i_at( pos ) ) {
+                item_location cand( map_cursor( here.get_abs( pos ) ), &map_it );
+                if( filter( cand ) ) {
+                    heat_opts.push_back( { std::to_string( candidates.size() ), map_it.tname(), true } );
+                    candidates.push_back( std::move( cand ) );
                 }
             }
-            heating_requirements required = heating_requirements_for_weight( frozen_weight, not_frozen_weight,
-                used_volume );
-            const std::string time = colorize( to_string( time_duration::from_moves( required.time ), true ),
-                                               c_light_gray );
-            auto to_string = []( int val ) -> std::string {
-                if( val == INT_MAX )
-                {
-                    return pgettext( "short for infinity", "inf" );
+        }
+        if( candidates.empty() ) {
+            p->add_msg_if_player( m_info, _( "You have nothing to heat." ) );
+            return {};
+        }
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_many(
+                "iuse::heat_multi", _( "Items to heat:" ), std::move( heat_opts ) ) );
+        if( ans && !ans->cancelled ) {
+            for( const int idx : ans->selected_indices ) {
+                if( idx >= 0 && static_cast<std::size_t>( idx ) < candidates.size() ) {
+                    to_heat.emplace_back( candidates[idx], candidates[idx]->count() );
                 }
-                return string_format( "%3d", val );
-            };
-            const auto format_ratio = [&to_string]( const int cur_val, const int max_val ) -> std::string {
-                return colorize( to_string( cur_val ), cur_val > max_val ? c_red : c_light_gray ) +
-                       "/" + colorize( to_string( max_val ), c_light_gray );
-            };
-            const std::string volume = format_ratio( used_volume.value(), available_volume.value() );
-            const std::string ammo = format_ratio(
-                                         required.ammo * heater_data.heating_effect, heater_data.available_heater );
-            return {
-                { _( "Container" ), volume },
-                { _( "Fuel" ), ammo },
-                { _( "Estimated time" ), time }
-            };
-        };
-        ccb::sim::prompts::prompt_item_multiselect_nearby_into(
-            *p, filter, make_raw_stats, _( "ITEMS TO HEAT" ), _( "Heat menu" ),
-            _( "To heat x items, type a number before selecting." ),
-            "iuse::heat_nothing", _( "You have nothing to heat." ), pickup_range,
-        [&to_heat]( const item_location & loc, const int qty ) {
-            to_heat.emplace_back( loc, qty );
-        } );
+            }
+        }
         if( to_heat.empty() ) {
             return {};
         }

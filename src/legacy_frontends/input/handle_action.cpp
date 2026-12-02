@@ -480,6 +480,12 @@ bool game::handle_action()
         std::optional<std::function<void()>> open_menu_tmp = std::nullopt;
         std::swap( uistate.open_menu, open_menu_tmp );
         open_menu_tmp.value()();
+        if( uistate.reopen_consume_menu ) {
+            uistate.reopen_consume_menu = false;
+            item_location consume_loc = game_menus::inv::consume(
+                                            uistate.consume_uistate.consume_menu_comestype );
+            avatar_action::eat_or_use( player_character, consume_loc );
+        }
         return false;
     } else if( uistate.reopen_consume_menu ) {
         uistate.reopen_consume_menu = false;

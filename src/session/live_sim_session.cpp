@@ -104,18 +104,19 @@ core::status live_sim_session::restore_primary( const std::uint64_t seq,
 }
 
 dispatch_result live_sim_session::submit_play( const protocol::play_command_envelope &cmd,
-        sim::WorldRuntime &runtime, sim::CommandDispatcher &dispatcher )
+        sim::WorldRuntime &runtime, sim::CommandDispatcher &dispatcher,
+        choice_resolver_fn choice_resolver )
 {
     sync();
     dispatch_result captured;
-    core_.submit_play( cmd, [&captured, &runtime, &dispatcher](
+    core_.submit_play( cmd, [&captured, &runtime, &dispatcher, &choice_resolver](
                            const protocol::play_command_envelope & env,
                            sim::prompt_queue & prompts,
                            std::vector<protocol::world_event> &out_events,
                            std::optional<protocol::crafting_view_model> &out_crafting,
                            std::optional<protocol::dialogue_view_model> &out_dialogue,
     std::string & out_error ) -> bool {
-        captured = dispatch_live_play( env, prompts, runtime, dispatcher );
+        captured = dispatch_live_play( env, prompts, runtime, dispatcher, choice_resolver );
         out_events = captured.events;
         out_crafting = captured.crafting_view;
         out_dialogue = captured.dialogue_view;
@@ -130,7 +131,8 @@ dispatch_result live_sim_session::submit_play( const protocol::play_command_enve
     return captured;
 }
 
-dispatch_result live_sim_session::submit_play( const protocol::play_command_envelope &cmd )
+dispatch_result live_sim_session::submit_play( const protocol::play_command_envelope &cmd,
+        choice_resolver_fn choice_resolver )
 {
     if( g == nullptr ) {
         dispatch_result out;
@@ -139,7 +141,7 @@ dispatch_result live_sim_session::submit_play( const protocol::play_command_enve
         return out;
     }
     sim::WorldRuntime &rt = g->runtime();
-    return submit_play( cmd, rt, rt.commands() );
+    return submit_play( cmd, rt, rt.commands(), std::move( choice_resolver ) );
 }
 
 dispatch_result live_sim_session::start_dialogue( const protocol::actor_handle actor,

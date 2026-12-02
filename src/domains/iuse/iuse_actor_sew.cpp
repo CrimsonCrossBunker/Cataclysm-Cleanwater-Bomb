@@ -1,5 +1,5 @@
 #include "iuse_actor.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "sim/world/choice_session.h"
 
 #include <cstdint>
 
@@ -39,7 +39,6 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -170,9 +169,27 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
         return itm.is_armor() && !ccb::domains::items::is_firearm( itm ) && !ccb::domains::items::is_power_armor( itm ) && !itm.is_gunmod() &&
                ccb::domains::items::made_of_any( itm,  materials ) && !itm.has_flag( flag_INTEGRATED );
     };
-    // note: if !p.is_npc() then p is avatar.
     item_location loc;
-    ccb::sim::prompts::inv_titled_filter_item_into( filter, *p, _( "Enhance which clothing?" ), -1, {}, loc );
+    {
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> item_opts;
+        for( const item_location &cand : p->all_items_loc() ) {
+            if( cand && filter( *cand ) ) {
+                item_opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+                candidates.push_back( cand );
+            }
+        }
+        if( !candidates.empty() ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse_actor::sew_advanced_target", _( "Enhance which clothing?" ),
+                    std::move( item_opts ) ) );
+            if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+                static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
+                loc = candidates[*ans->selected_index];
+            }
+        }
+    }
     if( !loc ) {
         p->add_msg_if_player( m_info, _( "You don't have that item!" ) );
         return std::nullopt;
@@ -300,19 +317,17 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
         mod_entries.push_back( { index++, enab, std::move( prompt ), std::move( desc ) } );
     }
 
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.title = _( "How do you want to modify it?" );
-    cfg.text = cfg.title;
-    cfg.desc_enabled = true;
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( mod_entries.size() );
     for( const sew_mod_entry &entry : mod_entries ) {
-        options.push_back( {
-            entry.index, std::to_string( entry.index ), entry.prompt, entry.enab, -1, entry.desc, {}
-        } );
+        options.push_back( { std::to_string( entry.index ), entry.prompt, entry.enab } );
     }
-    const int choice = ccb::sim::prompts::choose_item_menu(
-                           "iuse_actor::sew_advanced", cfg, options );
+    const ccb::protocol::ChoiceAnswer *const mod_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "iuse_actor::sew_advanced", _( "How do you want to modify it?" ),
+            std::move( options ) ) );
+    const int choice = ( mod_ans && !mod_ans->cancelled && mod_ans->selected_index )
+                       ? *mod_ans->selected_index : -1;
 
     if( choice < 0 || choice >= static_cast<int>( clothing_mods.size() ) ||
         !mod_entries[choice].enab ) {
@@ -325,8 +340,9 @@ std::optional<int> sew_advanced_actor::use( Character *p, item &it, map *here,
     // If the picked mod already exists, player wants to destroy it
     if( mod.has_own_flag( the_mod ) ) {
         const std::string prompt_msg = _( "Are you sure?  You will not gain any materials back." );
-        if( ccb::sim::prompts::confirm_item_yn(
-                "iuse_actor::sew_advanced_destroy", prompt_msg ) ) {
+        const ccb::protocol::ChoiceAnswer *const destroy_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm( "iuse_actor::sew_advanced_destroy", prompt_msg ) );
+        if( destroy_ans && !destroy_ans->cancelled && destroy_ans->confirmed ) {
             mod.unset_flag( the_mod );
         }
         ccb::domains::items::update_clothing_mod_val( mod );

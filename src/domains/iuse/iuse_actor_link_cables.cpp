@@ -1,5 +1,5 @@
 #include "iuse_actor.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "sim/world/choice_session.h"
 
 #include <cstdint>
 
@@ -39,7 +39,6 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -121,7 +120,6 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const itype_id itype_power_cord( "power_cord" );
 
@@ -137,16 +135,23 @@ std::optional<int> link_up_actor::link_to_veh_app( Character *p, item &it,
         const optional_vpart_position ovp = here.veh_at( point );
         return ovp && ovp->vehicle().avail_linkable_part( ovp->mount_pos3(), to_ports ) != -1;
     };
-    const std::optional<ccb::protocol::world_coord> pnt_ =
-        ccb::sim::prompts::choose_adjacent_highlight_pred(
-            here, _( "Attach the cable where?" ), "",
-            [&can_link]( const ccb::protocol::world_coord c ) { return can_link( tripoint_bub_ms( c.x, c.y, c.z ) ); },
-            false, false );
-    if( !pnt_ ) {
+    std::vector<ccb::protocol::ChoiceOption> hints;
+    for( const tripoint_bub_ms &cand : here.points_in_radius( p->pos_bub( here ), 1 ) ) {
+        if( can_link( cand ) ) {
+            const tripoint_abs_ms abs_c = here.get_abs( cand );
+            const std::string cid = string_format( "%d,%d,%d", abs_c.x(), abs_c.y(), abs_c.z() );
+            hints.push_back( { cid, cid, true } );
+        }
+    }
+    const ccb::protocol::ChoiceAnswer *const link_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::target_coord(
+            "iuse_actor::link_to_veh", _( "Attach the cable where?" ), std::move( hints ) ) );
+    if( !link_ans || link_ans->cancelled || !link_ans->target_coord ) {
         p->add_msg_if_player( _( "Never mind." ) );
         return std::nullopt;
     }
-    const tripoint_bub_ms selection( pnt_->x, pnt_->y, pnt_->z );
+    const tripoint_bub_ms selection = here.get_bub( tripoint_abs_ms(
+        link_ans->target_coord->x, link_ans->target_coord->y, link_ans->target_coord->z ) );
     const optional_vpart_position sel_vp = here.veh_at( selection );
     if( !sel_vp ) {
         p->add_msg_if_player( _( "There's no vehicle there." ) );
@@ -250,17 +255,26 @@ std::optional<int> link_up_actor::link_tow_cable( Character *p, item &it,
         return ovp && ccb::domains::vehicles::topology::is_external_part( ovp->vehicle(),  &here,  point );
     };
 
-    const std::optional<ccb::protocol::world_coord> pnt_ =
-        ccb::sim::prompts::choose_adjacent_highlight_pred(
-            here, to_towing ? _( "Attach cable to the vehicle that will do the towing." ) :
-            _( "Attach cable to the vehicle that will be towed." ), "",
-            [&can_link]( const ccb::protocol::world_coord c ) { return can_link( tripoint_bub_ms( c.x, c.y, c.z ) ); },
-            false, false );
-    if( !pnt_ ) {
+    std::vector<ccb::protocol::ChoiceOption> hints;
+    for( const tripoint_bub_ms &cand : here.points_in_radius( p->pos_bub( here ), 1 ) ) {
+        if( can_link( cand ) ) {
+            const tripoint_abs_ms abs_c = here.get_abs( cand );
+            const std::string cid = string_format( "%d,%d,%d", abs_c.x(), abs_c.y(), abs_c.z() );
+            hints.push_back( { cid, cid, true } );
+        }
+    }
+    const ccb::protocol::ChoiceAnswer *const tow_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::target_coord(
+            "iuse_actor::link_tow_cable",
+            to_towing ? _( "Attach cable to the vehicle that will do the towing." )
+                      : _( "Attach cable to the vehicle that will be towed." ),
+            std::move( hints ) ) );
+    if( !tow_ans || tow_ans->cancelled || !tow_ans->target_coord ) {
         p->add_msg_if_player( _( "Never mind." ) );
         return std::nullopt;
     }
-    const tripoint_bub_ms selection( pnt_->x, pnt_->y, pnt_->z );
+    const tripoint_bub_ms selection = here.get_bub( tripoint_abs_ms(
+        tow_ans->target_coord->x, tow_ans->target_coord->y, tow_ans->target_coord->z ) );
     const optional_vpart_position sel_vp = here.veh_at( selection );
     if( !sel_vp ) {
         p->add_msg_if_player( _( "There's no vehicle there." ) );
@@ -328,12 +342,28 @@ item_location link_up_actor::query_cable_extension( Character &who,
         return {};
     }
     const bool spool = cable->has_flag( flag_CABLE_SPOOL );
-    item_location selected;
-    ccb::sim::prompts::inv_titled_filter_item_into( [&]( const item & candidate ) {
-        return cable && compatible_extension( *cable, candidate );
-    }, who, spool ? _( "Extend which cable?" ) : _( "Extend with which cable?" ), -1,
-    _( "You don't have a compatible cable." ), selected );
-    return selected;
+    std::vector<item_location> candidates;
+    std::vector<ccb::protocol::ChoiceOption> ext_opts;
+    for( const item_location &cand : who.all_items_loc() ) {
+        if( cand && cable && compatible_extension( *cable, *cand ) ) {
+            ext_opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+            candidates.push_back( cand );
+        }
+    }
+    if( candidates.empty() ) {
+        who.add_msg_if_player( m_info, _( "You don't have a compatible cable." ) );
+        return {};
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "iuse_actor::cable_extension",
+            spool ? _( "Extend which cable?" ) : _( "Extend with which cable?" ),
+            std::move( ext_opts ) ) );
+    if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+        static_cast<std::size_t>( *ans->selected_index ) >= candidates.size() ) {
+        return {};
+    }
+    return candidates[*ans->selected_index];
 }
 
 namespace
@@ -403,8 +433,9 @@ bool link_up_actor::confirm_cable_extension( Character &who, item_location cable
                                            _( "The %1$s can't contain the %2$s with the %3$s attached.  Continue?" ),
                                            work->receiver.parent_item()->type_name(), work->receiver->type_name(),
                                            work->extension->type_name() );
-        allow_spill = ccb::sim::prompts::confirm_actor_item_yn(
-                          who, "iuse_actor::cable_extension_spill", prompt_msg );
+        const ccb::protocol::ChoiceAnswer *const spill_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm( "iuse_actor::cable_extension_spill", prompt_msg ) );
+        allow_spill = spill_ans && !spill_ans->cancelled && spill_ans->confirmed;
     } else {
         allow_spill = false;
     }

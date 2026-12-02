@@ -124,7 +124,6 @@
 #include "mp_equipment.h"
 #include "mp_gamestate.h"
 #include "mp_melee.h"
-#include "npc.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"

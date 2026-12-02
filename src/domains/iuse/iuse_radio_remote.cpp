@@ -1,5 +1,5 @@
 #include "radio_car_control.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "talker.h"
 #include "dialogue.h"
 #include "iuse.h"
@@ -50,7 +50,6 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -159,11 +158,14 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
     } );
     const std::string title = _( "Using RC car:" );
     const std::string second_opt = bomb_it == nullptr ? _( "Put a bomb to car" ) : bomb_it->tname();
-    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-        { 0, "turn_on", _( "Turn on" ), true, -1 },
-        { 1, bomb_it == nullptr ? "put_bomb" : "bomb_item", second_opt, true, -1 },
+    std::vector<ccb::protocol::ChoiceOption> options = {
+        { "turn_on", _( "Turn on" ), true },
+        { bomb_it == nullptr ? "put_bomb" : "bomb_item", second_opt, true },
     };
-    choice = ccb::sim::prompts::choose_item_menu( "iuse::radiocar", title, options, true );
+    const ccb::protocol::ChoiceAnswer *const rc_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one( "iuse::radiocar", title, std::move( options ) ) );
+    choice = ( rc_ans && !rc_ans->cancelled && rc_ans->selected_index )
+             ? *rc_ans->selected_index : -1;
     if( choice < 0 ) {
         return std::nullopt;
     }
@@ -194,9 +196,24 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
 
             item_location loc;
             if( p->capabilities().requires_prompts ) {
-                ccb::sim::prompts::inv_titled_filter_item_into( []( const item & it ) {
-                    return it.has_flag( flag_RADIOCARITEM );
-                }, *p, _( "Arm what?" ), -1, {}, loc );
+                std::vector<item_location> candidates;
+                std::vector<ccb::protocol::ChoiceOption> bomb_opts;
+                for( const item_location &cand : p->all_items_loc() ) {
+                    if( cand && cand->has_flag( flag_RADIOCARITEM ) ) {
+                        bomb_opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+                        candidates.push_back( cand );
+                    }
+                }
+                if( !candidates.empty() ) {
+                    const ccb::protocol::ChoiceAnswer *const bomb_ans = ccb::sim::ChoiceSession::query_active(
+                        ccb::protocol::ChoiceSpec::select_one(
+                            "iuse::radiocar_arm", _( "Arm what?" ), std::move( bomb_opts ) ) );
+                    if( bomb_ans && !bomb_ans->cancelled && bomb_ans->selected_index &&
+                        *bomb_ans->selected_index >= 0 &&
+                        static_cast<std::size_t>( *bomb_ans->selected_index ) < candidates.size() ) {
+                        loc = candidates[*bomb_ans->selected_index];
+                    }
+                }
             }
             if( !loc ) {
                 p->add_msg_if_player( m_info, _( "You don't have that item!" ) );
@@ -328,14 +345,18 @@ int iuse::query_radiocontrol( const item &controller )
         car_action,
         _( "Press red button" ), _( "Press blue button" ), _( "Press green button" )
     };
-    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-        { 0, controller.active ? "stop_car" : "control_car", rc_opts[0], true, -1 },
-        { 1, "red_button", rc_opts[1], true, -1 },
-        { 2, "blue_button", rc_opts[2], true, -1 },
-        { 3, "green_button", rc_opts[3], true, -1 },
+    std::vector<ccb::protocol::ChoiceOption> options = {
+        { controller.active ? "stop_car" : "control_car", rc_opts[0], true },
+        { "red_button", rc_opts[1], true },
+        { "blue_button", rc_opts[2], true },
+        { "green_button", rc_opts[3], true },
     };
-    return ccb::sim::prompts::choose_item_menu(
-               "iuse::radiocontrol", title, options, true );
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one( "iuse::radiocontrol", title, std::move( options ) ) );
+    if( !ans || ans->cancelled || !ans->selected_index ) {
+        return -1;
+    }
+    return *ans->selected_index;
 
 }
 

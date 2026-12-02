@@ -1,5 +1,5 @@
 #include "iuse_actor.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "sim/world/choice_session.h"
 
 #include <cstdint>
 
@@ -40,7 +40,6 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -221,10 +220,15 @@ int link_up_actor::query_link_action( Character &who, const item &it ) const
     vehicle *t_veh = ccb::domains::items::has_link_data( it ) ? ccb::domains::items::link( it ).t_veh.get() : nullptr;
 
     std::string prompt_text;
-    std::vector<ccb::sim::prompts::PromptMenuOption> prompt_options;
+    struct link_opt_entry {
+        int retval;
+        bool enabled;
+        std::string label;
+    };
+    std::vector<link_opt_entry> prompt_options;
     const auto add_link_option = [&prompt_options]( int retval, bool enabled,
     const std::string & label ) {
-        prompt_options.push_back( { retval, std::to_string( retval ), label, enabled, -1 } );
+        prompt_options.push_back( { retval, enabled, label } );
     };
 
     if( !is_cable_item || ccb::domains::items::has_no_links( it ) ) {
@@ -372,20 +376,20 @@ int link_up_actor::query_link_action( Character &who, const item &it ) const
     if( targets.size() == 1 ) {
         return prompt_options.front().retval;
     }
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.title = prompt_text;
-    cfg.text = prompt_text;
-    const int chosen = ccb::sim::prompts::choose_item_menu(
-                           "iuse_actor::link_up_action", cfg, prompt_options );
-    if( chosen < 0 ) {
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    opts.reserve( prompt_options.size() );
+    for( const link_opt_entry &opt : prompt_options ) {
+        opts.push_back( { std::to_string( opt.retval ), opt.label, opt.enabled } );
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "iuse_actor::link_up_action", prompt_text, std::move( opts ) ) );
+    if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+        static_cast<std::size_t>( *ans->selected_index ) >= prompt_options.size() ) {
         return -1;
     }
-    for( const ccb::sim::prompts::PromptMenuOption &opt : prompt_options ) {
-        if( opt.enabled && opt.retval == chosen ) {
-            return chosen;
-        }
-    }
-    return -1;
+    const link_opt_entry &picked = prompt_options[*ans->selected_index];
+    return picked.enabled ? picked.retval : -1;
 }
 
 std::optional<int> link_up_actor::use( Character *p, item &it, map *here,
@@ -444,18 +448,33 @@ item_location link_up_actor::query_supply_device( Character &who, link_state sup
     if( !who.capabilities().requires_prompts ) {
         return {};
     }
-    if( supply == link_state::ups ) {
-        item_location selected;
-        ccb::sim::prompts::inv_titled_filter_item_into( []( const item & device ) {
-            return device.has_flag( flag_IS_UPS );
-        }, who, _( "Choose UPS:" ), -1, _( "You need an active UPS." ), selected );
-        return selected;
+    std::vector<item_location> candidates;
+    std::vector<ccb::protocol::ChoiceOption> opts;
+    for( const item_location &cand : who.all_items_loc() ) {
+        const bool match = cand && ( supply == link_state::ups
+                                     ? cand->has_flag( flag_IS_UPS )
+                                     : ( cand->has_flag( flag_SOLARPACK_ON ) && who.is_worn( *cand ) ) );
+        if( match ) {
+            opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+            candidates.push_back( cand );
+        }
     }
-    item_location selected;
-    ccb::sim::prompts::inv_titled_filter_item_into( [&who]( const item & device ) {
-        return device.has_flag( flag_SOLARPACK_ON ) && who.is_worn( device );
-    }, who, _( "Choose solar pack:" ), -1, _( "You need an unfolded solar pack." ), selected );
-    return selected;
+    if( candidates.empty() ) {
+        who.add_msg_if_player( m_info,
+                               supply == link_state::ups ? _( "You need an active UPS." )
+                                                         : _( "You need an unfolded solar pack." ) );
+        return {};
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            supply == link_state::ups ? "iuse_actor::link_ups" : "iuse_actor::link_solarpack",
+            supply == link_state::ups ? _( "Choose UPS:" ) : _( "Choose solar pack:" ),
+            std::move( opts ) ) );
+    if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+        static_cast<std::size_t>( *ans->selected_index ) >= candidates.size() ) {
+        return {};
+    }
+    return candidates[*ans->selected_index];
 }
 
 bool link_up_actor::can_attach_supply( Character &who, const item &cable, link_state supply,

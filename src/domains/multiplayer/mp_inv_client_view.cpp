@@ -235,7 +235,9 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
             // The result has already replaced the carried items. Keep the menu's
             // filter/cursor, but discard locations into the previous replica.
             uistate.consume_uistate.consume_menu_selected_items.clear();
-            uistate.reopen_consume_menu = true;
+            uistate.open_menu = []() {
+                uistate.reopen_consume_menu = true;
+            };
         }
     }
 }

@@ -48,7 +48,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -145,7 +145,6 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const efftype_id effect_contacts( "contacts" );
 static const efftype_id effect_docile( "docile" );
@@ -178,10 +177,10 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
         _( "Set friendly robots to passive mode" ),
         _( "Set friendly robots to combat mode" )
     };
-    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-        { 0, "iff_override", rc_opts[0], true, -1 },
-        { 1, "passive", rc_opts[1], true, -1 },
-        { 2, "combat", rc_opts[2], true, -1 },
+    std::vector<ccb::protocol::ChoiceOption> options = {
+        { "iff_override", rc_opts[0], true },
+        { "passive", rc_opts[1], true },
+        { "combat", rc_opts[2], true },
     };
     if( isComputer ) {
         if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
@@ -213,16 +212,22 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
             return std::nullopt;
         }
 
-        choice = ccb::sim::prompts::choose_item_menu(
-                     "iuse::robotcontrol_computer", _( "Welcome to hackPRO!" ), options, true );
+        const ccb::protocol::ChoiceAnswer *const rc_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "iuse::robotcontrol_computer", _( "Welcome to hackPRO!" ), std::move( options ) ) );
+        choice = ( rc_ans && !rc_ans->cancelled && rc_ans->selected_index )
+                 ? *rc_ans->selected_index : -1;
     } else {
         if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
             p->add_msg_if_player( _( "The %s lacks charge to function." ), it->tname() );
             return std::nullopt;
         }
-        choice = ccb::sim::prompts::choose_item_menu(
-                     "iuse::robotcontrol_magic", _( "You prepare to manipulate nearby robots!" ),
-                     options, true );
+        const ccb::protocol::ChoiceAnswer *const rc_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "iuse::robotcontrol_magic", _( "You prepare to manipulate nearby robots!" ),
+                std::move( options ) ) );
+        choice = ( rc_ans && !rc_ans->cancelled && rc_ans->selected_index )
+                 ? *rc_ans->selected_index : -1;
     }
     switch( choice ) {
         case 0: { // attempt to make a robot friendly
@@ -241,19 +246,17 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
                 p->add_msg_if_player( m_info, _( "No enemy robots in range." ) );
                 return 1;
             }
-            std::vector<std::string> mon_names;
-            mon_names.reserve( mons.size() );
-            for( const shared_ptr_fast<monster> &m : mons ) {
-                mon_names.push_back( m->name() );
+            std::vector<ccb::protocol::ChoiceOption> mon_opts;
+            mon_opts.reserve( mons.size() );
+            for( std::size_t i = 0; i < mons.size(); ++i ) {
+                mon_opts.push_back( { std::to_string( i ), mons[i]->name(), true } );
             }
-            std::vector<ccb::protocol::world_coord> loc_coords;
-            loc_coords.reserve( locations.size() );
-            for( const tripoint_bub_ms &pt : locations ) {
-                loc_coords.push_back( { pt.x(), pt.y(), pt.z() } );
-            }
-            const int picked_idx = ccb::sim::prompts::choose_item_at_points(
-                                       "iuse::robotcontrol_pick_robot",
-                                       _( "Choose an endpoint to hack." ), mon_names, loc_coords );
+            const ccb::protocol::ChoiceAnswer *const pick_ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::robotcontrol_pick_robot", _( "Choose an endpoint to hack." ),
+                    std::move( mon_opts ) ) );
+            const int picked_idx = ( pick_ans && !pick_ans->cancelled && pick_ans->selected_index )
+                                   ? *pick_ans->selected_index : -1;
             if( picked_idx < 0 || static_cast<size_t>( picked_idx ) >= mons.size() ) {
                 p->add_msg_if_player( m_info, _( "Never mind" ) );
                 return 1;
@@ -387,12 +390,14 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
             return std::nullopt;
         } else {
             const std::string query = string_format( _( "Place the %s where?" ), contained_name );
-            const std::optional<ccb::protocol::world_coord> pos_ =
-                ccb::sim::prompts::choose_adjacent_tile( query );
-            if( !pos_ ) {
+            const ccb::protocol::ChoiceAnswer *const rel_ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::target_coord( "iuse::capture_release", query ) );
+            if( !rel_ans || rel_ans->cancelled || !rel_ans->target_coord ) {
                 return std::nullopt;
             }
-            if( ccb::domains::items::release_monster( *(it), tripoint_bub_ms( pos_->x, pos_->y, pos_->z ) ) ) {
+            const tripoint_bub_ms rel_pos = here.get_bub( tripoint_abs_ms(
+                rel_ans->target_coord->x, rel_ans->target_coord->y, rel_ans->target_coord->z ) );
+            if( ccb::domains::items::release_monster( *(it), rel_pos ) ) {
                 p->add_msg_if_player( _( "You release the %s." ), contained_name );
                 p->invalidate_weight_carried_cache();
                 return 0;
@@ -416,18 +421,29 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
             const monster *mon_ptr = get_creature_tracker().creature_at<monster>( pnt );
             return mon_ptr != nullptr;
         };
+        std::vector<ccb::protocol::ChoiceOption> cap_hints;
+        for( const tripoint_bub_ms &cand : here.points_in_radius( p->pos_bub( here ), 1 ) ) {
+            if( adjacent_capturable( cand ) ) {
+                const tripoint_abs_ms abs_c = here.get_abs( cand );
+                const std::string cid = string_format( "%d,%d,%d", abs_c.x(), abs_c.y(), abs_c.z() );
+                cap_hints.push_back( { cid, cid, true } );
+            }
+        }
+        if( cap_hints.empty() ) {
+            p->add_msg_if_player( m_info, _( "There is no creature nearby you can capture." ) );
+            return std::nullopt;
+        }
         const std::string query = string_format( _( "Grab which creature to place in the %s?" ),
             it->tname() );
-        const std::optional<ccb::protocol::world_coord> target_ =
-            ccb::sim::prompts::choose_adjacent_highlight_pred( here, query,
-                _( "There is no creature nearby you can capture." ),
-                [&adjacent_capturable]( const ccb::protocol::world_coord c ) { return adjacent_capturable( tripoint_bub_ms( c.x, c.y, c.z ) ); },
-                false );
-        if( !target_ ) {
+        const ccb::protocol::ChoiceAnswer *const cap_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::target_coord(
+                "iuse::capture_monster", query, std::move( cap_hints ) ) );
+        if( !cap_ans || cap_ans->cancelled || !cap_ans->target_coord ) {
             p->add_msg_if_player( m_info, _( "You can't use a %s there." ), it->tname() );
             return std::nullopt;
         }
-        const tripoint_bub_ms target( target_->x, target_->y, target_->z );
+        const tripoint_bub_ms target = here.get_bub( tripoint_abs_ms(
+            cap_ans->target_coord->x, cap_ans->target_coord->y, cap_ans->target_coord->z ) );
 
         // Capture the thing, if it's on the target square.
         if( const monster *const mon_ptr = get_creature_tracker().creature_at<monster>( target ) ) {

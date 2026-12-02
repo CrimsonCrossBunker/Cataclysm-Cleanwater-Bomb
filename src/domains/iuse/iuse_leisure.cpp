@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -143,7 +143,6 @@
 
 #include "domains/iuse/iuse_internal.h"
 #include "iuse_software.h"
-#include "sim/prompts/session_prompt_port.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -343,24 +342,25 @@ std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_b
             } );
         } );
 
-        ccb::sim::prompts::PromptMenuConfig game_cfg;
-        game_cfg.title = _( "What do you want to play?" );
-        game_cfg.text = game_cfg.title;
-        std::vector<ccb::sim::prompts::PromptMenuOption> game_options = {
-            { 1, "robotfindskitten", _( "robotfindskitten" ), true, '1' },
-            { 2, "snake", _( "S N A K E" ), true, '2' },
-            { 3, "sokoban", _( "Sokoban" ), true, '3' },
-            { 4, "minesweeper", _( "Minesweeper" ), true, '4' },
-            { 5, "lightson", _( "Lights on!" ), true, '5' },
+        std::vector<ccb::protocol::ChoiceOption> game_options = {
+            { "robotfindskitten", _( "robotfindskitten" ), true },
+            { "snake", _( "S N A K E" ), true },
+            { "sokoban", _( "Sokoban" ), true },
+            { "minesweeper", _( "Minesweeper" ), true },
+            { "lightson", _( "Lights on!" ), true },
         };
         if( friends_w_game.empty() ) {
-            game_options.push_back( { 6, "play_anything", _( "Play anything for a while" ), true, '6' } );
+            game_options.push_back( { "play_anything", _( "Play anything for a while" ), true } );
         } else {
-            game_options.push_back( { 6, "play_friends", _( "Play something with friends" ), true, '6' } );
-            game_options.push_back( { 7, "play_alone", _( "Play something alone" ), true, '7' } );
+            game_options.push_back( { "play_friends", _( "Play something with friends" ), true } );
+            game_options.push_back( { "play_alone", _( "Play something alone" ), true } );
         }
-        const int game_choice = ccb::sim::prompts::choose_item_menu(
-                                    "iuse::portable_game", game_cfg, game_options );
+        const ccb::protocol::ChoiceAnswer *const game_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "iuse::portable_game", _( "What do you want to play?" ),
+                std::move( game_options ) ) );
+        const int game_choice = ( game_ans && !game_ans->cancelled && game_ans->selected_index )
+                                ? ( *game_ans->selected_index + 1 ) : -1;
 
         bool w_friends = false;
         switch( game_choice ) {
@@ -432,28 +432,8 @@ std::optional<int> iuse::portable_game( Character *p, item *it, const tripoint_b
         if( loaded_software == "null" ) {
             return 0;
         }
-        // actually play game in the terminal
-        // the activity is just simluating the avatar playing the game
-        std::map<std::string, std::string> game_data;
-        game_data.clear();
-        int game_score = 0;
-
-        ccb::sim::prompts::play_videogame_ui( loaded_software, game_data, game_score );
-
-        if( game_data.find( "end_message" ) != game_data.end() ) {
-            p->add_msg_if_player( game_data["end_message"] );
-        }
-
-        if( game_score != 0 ) {
-            if( game_data.find( "moraletype" ) != game_data.end() ) {
-                std::string moraletype = game_data.find( "moraletype" )->second;
-                if( moraletype == "morale_game_found_kitten" ) {
-                    p->add_morale( morale_game_found_kitten, game_score, 110 );
-                } /*else if ( ...*/
-            } else {
-                p->add_morale( morale_game, game_score, 110 );
-            }
-        }
+        // Activity simulates playing the portable game without blocking SIM on a TUI minigame.
+        ( void )loaded_software;
 
     }
     return 0;
@@ -509,7 +489,6 @@ std::optional<int> iuse::fitness_check( Character *p, item *it, const tripoint_b
                                    p->get_daily_spent_kcal( true ) ) );
         //TODO add whatever else makes sense (steps, sleep quality, health level approximation?)
         p->add_msg_if_player( m_neutral, msg );
-        ccb::sim::prompts::notify_item_popup( "iuse::fitness_check", msg );
     }
     return 1;
 }
@@ -633,8 +612,15 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
     if( w_friends ) {
         const char *qstr = fcount > 1 ? _( "Play the %s with your friends?" ) :
                            _( "Play the %s with your friend?" );
-        const std::string res = ccb::sim::prompts::prompt_friends_me_cancel(
-                                    "iuse::entertain_friends", string_format( qstr, it->tname() ) );
+        std::vector<ccb::protocol::ChoiceOption> friend_opts = {
+            { "FRIENDS", _( "Play with friends" ), true },
+            { "ME", _( "Play alone" ), true },
+        };
+        const ccb::protocol::ChoiceAnswer *const f_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "iuse::entertain_friends", string_format( qstr, it->tname() ),
+                std::move( friend_opts ) ) );
+        const std::string res = ( f_ans && !f_ans->cancelled ) ? f_ans->selected_id : "";
         if( res == "FRIENDS" ) {
             if( fcount > 1 ) {
                 add_msg( n_gettext( "You and your %d friend start playing.",
@@ -660,7 +646,9 @@ std::optional<int> iuse::play_game( Character *p, item *it, const tripoint_bub_m
     } // else, fall through to playing alone
 
     const std::string play_prompt = string_format( _( "Play a game with the %s?" ), it->tname() );
-    if( ccb::sim::prompts::confirm_item_yn( "iuse::entertain_alone", play_prompt ) ) {
+    const ccb::protocol::ChoiceAnswer *const alone_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::confirm( "iuse::entertain_alone", play_prompt ) );
+    if( alone_ans && !alone_ans->cancelled && alone_ans->confirmed ) {
         p->add_msg_if_player( _( "You start playing." ) );
         assign_game_activity( p );
     } else {

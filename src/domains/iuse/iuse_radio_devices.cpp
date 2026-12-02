@@ -1,6 +1,5 @@
 #include "radio_car_control.h"
-#include "sim/prompts/session_prompt_port.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "talker.h"
 #include "dialogue.h"
 #include "iuse.h"
@@ -51,7 +50,6 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -182,9 +180,26 @@ std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms 
         return itm.has_flag( flag_RADIO_MODABLE );
     };
 
-    // note: if !p->is_npc() then p is avatar
     item_location loc;
-    ccb::sim::prompts::inv_titled_filter_item_into( filter, *p, _( "Modify what?" ), -1, {}, loc );
+    {
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> opts;
+        for( const item_location &cand : p->all_items_loc() ) {
+            if( cand && filter( *cand ) ) {
+                opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+                candidates.push_back( cand );
+            }
+        }
+        if( !candidates.empty() ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::radio_mod_target", _( "Modify what?" ), std::move( opts ) ) );
+            if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+                static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
+                loc = candidates[*ans->selected_index];
+            }
+        }
+    }
 
     if( !loc ) {
         p->add_msg_if_player( _( "You don't have that item!" ) );
@@ -192,18 +207,16 @@ std::optional<int> iuse::radio_mod( Character *p, item *, const tripoint_bub_ms 
     }
     item &modded = *loc;
 
-    int choice = ccb::sim::prompts::PROMPT_CANCEL;
     const std::string title = _( "Which signal should activate the item?" );
-    const std::vector<std::string> signal_labels = {
-        _( "\"Red\"" ), _( "\"Blue\"" ), _( "\"Green\"" )
+    std::vector<ccb::protocol::ChoiceOption> signal_options = {
+        { "red", _( "\"Red\"" ), true },
+        { "blue", _( "\"Blue\"" ), true },
+        { "green", _( "\"Green\"" ), true },
     };
-    const std::vector<ccb::sim::prompts::PromptMenuOption> signal_options = {
-        { 0, "red", signal_labels[0], true, -1 },
-        { 1, "blue", signal_labels[1], true, -1 },
-        { 2, "green", signal_labels[2], true, -1 },
-    };
-    choice = ccb::sim::prompts::choose_item_menu(
-                 "iuse::radio_mod", title, signal_options, true );
+    const ccb::protocol::ChoiceAnswer *const sig_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one( "iuse::radio_mod", title, std::move( signal_options ) ) );
+    const int choice = ( sig_ans && !sig_ans->cancelled && sig_ans->selected_index )
+                       ? *sig_ans->selected_index : -1;
 
     flag_id newtag;
     std::string colorname;
@@ -248,16 +261,44 @@ std::optional<int> iuse::remove_all_mods( Character *p, item *, const tripoint_b
     }
 
     item_location loc;
-    ccb::sim::prompts::inv_map_splice_item_into( []( const item & e ) {
-        for( const item *it : ccb::domains::items::toolmods( e ) ) {
-            if( !ccb::domains::items::is_irremovable( *(it) ) ) {
-                return true;
+    {
+        const auto has_removable_mod = []( const item & e ) {
+            for( const item *it : ccb::domains::items::toolmods( e ) ) {
+                if( !ccb::domains::items::is_irremovable( *it ) ) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        map &here = get_map();
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> opts;
+        for( const item_location &cand : p->all_items_loc() ) {
+            if( cand && has_removable_mod( *cand ) ) {
+                opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+                candidates.push_back( cand );
             }
         }
-        return false;
-    },
-    _( "Remove mods from tool?" ), 1,
-    _( "You don't have any modified tools." ), loc );
+        for( const tripoint_bub_ms &pos : here.points_in_radius( p->pos_bub( here ), 1 ) ) {
+            for( item &map_it : here.i_at( pos ) ) {
+                if( has_removable_mod( map_it ) ) {
+                    opts.push_back( { std::to_string( candidates.size() ), map_it.tname(), true } );
+                    candidates.emplace_back( map_cursor( here.get_abs( pos ) ), &map_it );
+                }
+            }
+        }
+        if( candidates.empty() ) {
+            add_msg( m_info, _( "You don't have any modified tools." ) );
+            return std::nullopt;
+        }
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "iuse::remove_all_mods", _( "Remove mods from tool?" ), std::move( opts ) ) );
+        if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+            static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
+            loc = candidates[*ans->selected_index];
+        }
+    }
 
     if( !loc ) {
         add_msg( m_info, _( "Never mind." ) );
@@ -425,10 +466,8 @@ std::optional<int> iuse::radio_on( Character *, item *it, const tripoint_bub_ms 
     std::vector<radio_tower_reference> options = overmap_buffer.find_all_radio_stations();
     if( options.empty() ) {
         const std::string msg = SNIPPET.random_from_category( "radio_scan_no_stations" )->translated();
-        if( ccb::sim::prompts::notify_item_popup(
-                "iuse::radio_scan_no_stations", msg ) ) {
-            add_msg( m_info, msg );
-        }
+        add_msg( m_info, "%s", msg );
+        return 1;
     }
     const std::string scan_title = _( "Select a station" );
     std::vector<std::string> station_names;
@@ -452,18 +491,20 @@ std::optional<int> iuse::radio_on( Character *, item *it, const tripoint_bub_ms 
         add_msg_debug( debugmode::DF_RADIO, "  %d: %d at (%d %d) str [%d/%d]", i + 1, tref.tower->frequency,
                        dbgpos.x(), dbgpos.y(), tref.signal_strength, tref.tower->strength );
     }
-    ccb::sim::prompts::PromptMenuConfig scan_cfg;
-    scan_cfg.title = scan_title;
-    scan_cfg.desc_enabled = true;
-    std::vector<ccb::sim::prompts::PromptMenuOption> prompt_opts;
+    std::vector<ccb::protocol::ChoiceOption> prompt_opts;
     prompt_opts.reserve( station_names.size() );
     for( size_t i = 0; i < station_names.size(); ++i ) {
         prompt_opts.push_back( {
-            static_cast<int>( i ), std::to_string( i ), station_names[i], true, -1, station_descs[i]
+            std::to_string( i ),
+            string_format( "%s — %s", station_names[i], station_descs[i] ),
+            true
         } );
     }
-    const int sel = ccb::sim::prompts::choose_item_menu(
-                        "iuse::radio_scan", scan_cfg, prompt_opts );
+    const ccb::protocol::ChoiceAnswer *const scan_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one( "iuse::radio_scan", scan_title,
+                                               std::move( prompt_opts ) ) );
+    const int sel = ( scan_ans && !scan_ans->cancelled && scan_ans->selected_index )
+                    ? *scan_ans->selected_index : -1;
     if( sel >= 0 && static_cast<size_t>( sel ) < options.size() ) {
         it->frequency = options[sel].tower->frequency;
     }

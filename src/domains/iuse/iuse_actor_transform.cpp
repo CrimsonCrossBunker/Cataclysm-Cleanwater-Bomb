@@ -38,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -241,12 +241,12 @@ bool iuse_transform::query_activation_choices( item_activation_choices &choices 
         return true;
     }
     const std::string prompt_msg = _( "Set the timer to how many seconds (0 to cancel)?" );
-    const std::optional<int> seconds = ccb::sim::prompts::prompt_item_query_int(
-                                           "iuse_actor::iuse_transform_timer", prompt_msg, false );
-    if( !seconds || *seconds <= 0 ) {
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::integer_input( "iuse_actor::iuse_transform_timer", prompt_msg ) );
+    if( !ans || ans->cancelled || !ans->int_value || *ans->int_value <= 0 ) {
         return false;
     }
-    choices.timer_seconds = *seconds;
+    choices.timer_seconds = *ans->int_value;
     return valid_activation_choices( choices );
 }
 

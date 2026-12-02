@@ -65,7 +65,6 @@
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
 #include "mp_world_session.h"
-#include "npc.h"
 #include "output.h"
 #include "overmap_ui.h"
 #include "path_info.h"

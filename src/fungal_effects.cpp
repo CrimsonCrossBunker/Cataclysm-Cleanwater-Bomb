@@ -13,7 +13,6 @@
 #include "character_action_guard.h"
 #include "mp_actor_binding.h"
 #include "mp_client_conn.h"
-#include "npc.h"
 #include "safe_reference.h"
 #include "coordinates.h"
 #include "creature.h"

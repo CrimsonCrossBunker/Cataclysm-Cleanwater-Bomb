@@ -1,5 +1,5 @@
 #include "radio_car_control.h"
-#include "sim/prompts/session_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "talker.h"
 #include "dialogue.h"
 #include "iuse.h"
@@ -49,7 +49,6 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -148,7 +147,6 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const efftype_id effect_bile_irritant( "bile_irritant" );
 static const efftype_id effect_boomered( "boomered" );
@@ -173,11 +171,41 @@ std::optional<int> iuse::water_purifier( Character *p, item *it, const tripoint_
         return std::nullopt;
     }
     item_location obj;
-    ccb::sim::prompts::inv_map_splice_item_into( []( const item & e ) {
-        return !e.empty() && e.has_item_with( []( const item & it ) {
-            return it.typeId() == itype_water;
-        } );
-    }, _( "Purify what?" ), 1, _( "You don't have water to purify." ), obj );
+    {
+        const auto water_filter = []( const item & e ) {
+            return !e.empty() && e.has_item_with( []( const item & it ) {
+                return it.typeId() == itype_water;
+            } );
+        };
+        map &here = get_map();
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> opts;
+        for( const item_location &cand : p->all_items_loc() ) {
+            if( cand && water_filter( *cand ) ) {
+                opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+                candidates.push_back( cand );
+            }
+        }
+        for( const tripoint_bub_ms &pos : here.points_in_radius( p->pos_bub( here ), 1 ) ) {
+            for( item &map_it : here.i_at( pos ) ) {
+                if( water_filter( map_it ) ) {
+                    opts.push_back( { std::to_string( candidates.size() ), map_it.tname(), true } );
+                    candidates.emplace_back( map_cursor( here.get_abs( pos ) ), &map_it );
+                }
+            }
+        }
+        if( candidates.empty() ) {
+            p->add_msg_if_player( m_info, _( "You don't have water to purify." ) );
+            return std::nullopt;
+        }
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "iuse::water_purifier", _( "Purify what?" ), std::move( opts ) ) );
+        if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+            static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
+            obj = candidates[*ans->selected_index];
+        }
+    }
 
     if( !obj ) {
         p->add_msg_if_player( m_info, _( "You don't have that item!" ) );
@@ -268,17 +296,26 @@ std::optional<int> iuse::mop( Character *p, item *it, const tripoint_bub_ms & )
         return ccb::domains::maps::terrain_moppable( here,  pnt );
     };
 
-    const std::optional<ccb::protocol::world_coord> pnt_wc =
-        ccb::sim::prompts::choose_adjacent_highlight_pred(
-            here, _( "Mop where?" ), _( "There is nothing to mop nearby." ),
-            [&f]( const ccb::protocol::world_coord c ) { return f( tripoint_bub_ms( c.x, c.y, c.z ) ); },
-            false );
-    const std::optional<tripoint_bub_ms> pnt_ = pnt_wc
-        ? std::optional<tripoint_bub_ms>( tripoint_bub_ms( pnt_wc->x, pnt_wc->y, pnt_wc->z ) )
-        : std::nullopt;
-    if( !pnt_ ) {
+    std::vector<ccb::protocol::ChoiceOption> mop_hints;
+    for( const tripoint_bub_ms &cand : here.points_in_radius( p->pos_bub( here ), 1 ) ) {
+        if( f( cand ) ) {
+            const tripoint_abs_ms abs_c = here.get_abs( cand );
+            const std::string cid = string_format( "%d,%d,%d", abs_c.x(), abs_c.y(), abs_c.z() );
+            mop_hints.push_back( { cid, cid, true } );
+        }
+    }
+    if( mop_hints.empty() ) {
+        p->add_msg_if_player( m_info, _( "There is nothing to mop nearby." ) );
         return std::nullopt;
     }
+    const ccb::protocol::ChoiceAnswer *const mop_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::target_coord( "iuse::mop", _( "Mop where?" ),
+                                                 std::move( mop_hints ) ) );
+    if( !mop_ans || mop_ans->cancelled || !mop_ans->target_coord ) {
+        return std::nullopt;
+    }
+    const std::optional<tripoint_bub_ms> pnt_ = here.get_bub( tripoint_abs_ms(
+        mop_ans->target_coord->x, mop_ans->target_coord->y, mop_ans->target_coord->z ) );
 
     if( !ccb::domains::items::activation_success( *(it) ) ) {
         p->add_msg_if_player( m_bad,
@@ -477,46 +514,44 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
         return location->has_flag( flag_FILTHY ) && !location->has_flag( flag_NO_CLEAN ) &&
                ( ( soft_items && ccb::domains::items::is_soft( *(location) ) ) || ( hard_items && !ccb::domains::items::is_soft( *(location) ) ) );
     };
-    auto make_raw_stats = [available_water,
-                           available_cleanser]( const std::vector<ccb::sim::prompts::SelectedItemLocationRef> &locs
-    ) -> std::vector<std::pair<std::string, std::string>> {
-        units::volume total_volume = 0_ml;
-        for( const ccb::sim::prompts::SelectedItemLocationRef &entry : locs )
-        {
-            if( entry.loc != nullptr ) {
-                total_volume += ( *entry.loc )->volume( false, true, entry.count );
+    drop_locations to_clean;
+    {
+        map &here = get_map();
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> clean_opts;
+        for( const item_location &cand : p->all_items_loc() ) {
+            if( cand && filter( cand ) ) {
+                clean_opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+                candidates.push_back( cand );
             }
         }
-        washing_requirements required = washing_requirements_for_volume( total_volume );
-        const std::string time = colorize( to_string( time_duration::from_moves( required.time ), true ),
-                                           c_light_gray );
-        auto to_string = []( int val ) -> std::string {
-            if( val == INT_MAX )
-            {
-                return pgettext( "short for infinity", "inf" );
+        for( const tripoint_bub_ms &pos : here.points_in_radius( p->pos_bub( here ), pickup_range ) ) {
+            for( item &map_it : here.i_at( pos ) ) {
+                item_location cand( map_cursor( here.get_abs( pos ) ), &map_it );
+                if( filter( cand ) ) {
+                    clean_opts.push_back( { std::to_string( candidates.size() ), map_it.tname(), true } );
+                    candidates.push_back( std::move( cand ) );
+                }
             }
-            return string_format( "%3d", val );
-        };
-        const auto format_ratio = [&to_string]( const int cur_val, const int max_val ) -> std::string {
-            return colorize( to_string( cur_val ), cur_val > max_val ? c_red : c_light_gray ) +
-                   "/" + colorize( to_string( max_val ), c_light_gray );
-        };
-        const std::string water = format_ratio( required.water, available_water );
-        const std::string cleanser = format_ratio( required.cleanser, available_cleanser );
-        return {
-            { _( "Water" ), water },
-            { _( "Cleanser" ), cleanser },
-            { _( "Estimated time" ), time }
-        };
-    };
-    drop_locations to_clean;
-    ccb::sim::prompts::prompt_item_multiselect_nearby_into(
-        *p, filter, make_raw_stats, _( "ITEMS TO CLEAN" ), _( "Multiclean" ),
-        _( "To clean x items, type a number before selecting." ),
-        "iuse::clean_nothing", _( "You have nothing to clean." ), pickup_range,
-    [&to_clean]( const item_location & loc, const int qty ) {
-        to_clean.emplace_back( loc, qty );
-    } );
+        }
+        if( candidates.empty() ) {
+            p->add_msg_if_player( m_info, _( "You have nothing to clean." ) );
+            return std::nullopt;
+        }
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_many(
+                "iuse::wash_items",
+                string_format( _( "Items to clean (water: %d, cleanser: %d):" ),
+                               available_water, available_cleanser ),
+                std::move( clean_opts ) ) );
+        if( ans && !ans->cancelled ) {
+            for( const int idx : ans->selected_indices ) {
+                if( idx >= 0 && static_cast<std::size_t>( idx ) < candidates.size() ) {
+                    to_clean.emplace_back( candidates[idx], candidates[idx]->count() );
+                }
+            }
+        }
+    }
     if( to_clean.empty() ) {
         return std::nullopt;
     }

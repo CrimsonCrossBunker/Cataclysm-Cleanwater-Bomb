@@ -50,7 +50,6 @@
 #include "messages.h"
 #include "monster.h"
 #include "mtype.h"
-#include "npc.h"
 #include "options.h"
 #include "output.h"
 #include "pocket_type.h"

@@ -10,6 +10,8 @@
 #include "character.h"
 #include "character_id.h"
 #include "coordinates.h"
+#include "craft_command.h"
+#include "crafting.h"
 #include "current_map.h"
 #include "domains/items/inventory_system.h"
 #include "domains/items/item_combat_ops.h"
@@ -418,7 +420,19 @@ protocol::CommandResult handle_craft( sim::WorldRuntime &rt, sim::WorldMutationL
         return protocol::CommandResult::rejected(
                    "cannot_craft", "Actor cannot start craft non-interactively: " + craft.recipe_id );
     }
-    who->make_craft( rid, batch );
+    craft_command craft_cmd( &rec, batch, false, who, std::nullopt );
+    if( !craft_cmd.prepare() ) {
+        return protocol::CommandResult::rejected(
+                   "craft_failed", "Craft preparation cancelled or incomplete: " + craft.recipe_id );
+    }
+    const item preview = craft_cmd.preview_start();
+    if( !preview.is_null() &&
+        !query_craft_placement( *who, preview, std::nullopt, craft_cmd.always_start_on_ground() ) ) {
+        return protocol::CommandResult::rejected(
+                   "craft_failed", "Craft placement choice required or cancelled: " + craft.recipe_id );
+    }
+    *who->inventory_state().last_craft = std::move( craft_cmd );
+    who->inventory_state().last_craft->execute_prepared();
     if( !who->mind().activity ) {
         return protocol::CommandResult::rejected(
                    "craft_failed", "Craft failed to start activity: " + craft.recipe_id );

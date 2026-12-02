@@ -1,5 +1,5 @@
 #include "iuse_actor.h"
-#include "sim/prompts/session_prompt_port.h"
+#include "sim/world/choice_session.h"
 
 #include <cstdint>
 
@@ -39,7 +39,6 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -171,17 +170,19 @@ std::optional<RGBColor> paint_vehicle_select_color()
         return localized_compare( a.second, b.second );
     } );
 
-    std::vector<std::string> labels;
-    labels.reserve( colors.size() );
-    for( const auto &entry : colors ) {
-        labels.push_back( entry.second );
+    std::vector<ccb::protocol::ChoiceOption> options;
+    options.reserve( colors.size() );
+    for( std::size_t i = 0; i < colors.size(); ++i ) {
+        options.push_back( { std::to_string( i ), colors[i].second, true } );
     }
-    const int ret = ccb::sim::prompts::choose_item_label(
-                        "iuse_actor::paint_vehicle_color", _( "Choose paint color" ), labels, true );
-    if( ret < 0 || ret >= static_cast<int>( colors.size() ) ) {
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "iuse_actor::paint_vehicle_color", _( "Choose paint color" ), std::move( options ) ) );
+    if( !ans || ans->cancelled || !ans->selected_index || *ans->selected_index < 0 ||
+        static_cast<std::size_t>( *ans->selected_index ) >= colors.size() ) {
         return std::nullopt;
     }
-    return colors[ret].first;
+    return colors[*ans->selected_index].first;
 }
 } // namespace
 
@@ -218,47 +219,33 @@ std::optional<int> paint_vehicle::use( Character *p, item &it, map *here,
     }
     const RGBColor color = chosen.value();
 
-    // Two-corner rectangular area selection (mirrors debug_menu.cpp kill_area()).
-    ccb::sim::prompts::ScopedItemBanner corner_banner( _( "Select first corner." ) );
-
-    tripoint_bub_ms center = pos;
-    ccb::sim::prompts::LookAroundRequest first_req;
-    first_req.show_window = false;
-    first_req.center_bub = { center.x(), center.y(), center.z() };
-    first_req.start_point_bub = first_req.center_bub;
-    first_req.has_first_point = false;
-    first_req.select_zone = true;
-    first_req.peeking = false;
-    ccb::sim::prompts::LookAroundResponse first_res;
-    ccb::sim::prompts::look_around_ext_into( first_req, first_res );
-    center = tripoint_bub_ms( first_req.center_bub.x, first_req.center_bub.y, first_req.center_bub.z );
+    // Two-corner rectangular area selection via non-blocking ChoiceSpec.
+    const tripoint_abs_ms center_abs = here->get_abs( pos );
+    ccb::protocol::ChoiceSpec first_spec = ccb::protocol::ChoiceSpec::target_coord(
+        "iuse_actor::paint_vehicle_corner1", _( "Select first corner." ) );
+    first_spec.suggested_target = ccb::protocol::world_coord{
+        center_abs.x(), center_abs.y(), center_abs.z()
+    };
+    const ccb::protocol::ChoiceAnswer *const first_ans = ccb::sim::ChoiceSession::query_active(
+        std::move( first_spec ) );
+    if( !first_ans || first_ans->cancelled || !first_ans->target_coord ) {
+        return std::nullopt;
+    }
     look_around_result first;
-    if( first_res.position_bub.has_value() ) {
-        first.position = tripoint_bub_ms( first_res.position_bub->x, first_res.position_bub->y,
-                                          first_res.position_bub->z );
-    }
-    if( !first.position ) {
+    first.position = here->get_bub( tripoint_abs_ms(
+        first_ans->target_coord->x, first_ans->target_coord->y, first_ans->target_coord->z ) );
+
+    ccb::protocol::ChoiceSpec second_spec = ccb::protocol::ChoiceSpec::target_coord(
+        "iuse_actor::paint_vehicle_corner2", _( "Select second corner." ) );
+    second_spec.suggested_target = *first_ans->target_coord;
+    const ccb::protocol::ChoiceAnswer *const second_ans = ccb::sim::ChoiceSession::query_active(
+        std::move( second_spec ) );
+    if( !second_ans || second_ans->cancelled || !second_ans->target_coord ) {
         return std::nullopt;
     }
-    corner_banner.set_message( _( "Select second corner." ) );
-    ccb::sim::prompts::LookAroundRequest second_req;
-    second_req.show_window = false;
-    second_req.center_bub = { center.x(), center.y(), center.z() };
-    second_req.start_point_bub = { first.position->x(), first.position->y(), first.position->z() };
-    second_req.has_first_point = true;
-    second_req.select_zone = true;
-    second_req.peeking = false;
-    ccb::sim::prompts::LookAroundResponse second_res;
-    ccb::sim::prompts::look_around_ext_into( second_req, second_res );
-    center = tripoint_bub_ms( second_req.center_bub.x, second_req.center_bub.y, second_req.center_bub.z );
     look_around_result second;
-    if( second_res.position_bub.has_value() ) {
-        second.position = tripoint_bub_ms( second_res.position_bub->x, second_res.position_bub->y,
-                                           second_res.position_bub->z );
-    }
-    if( !second.position ) {
-        return std::nullopt;
-    }
+    second.position = here->get_bub( tripoint_abs_ms(
+        second_ans->target_coord->x, second_ans->target_coord->y, second_ans->target_coord->z ) );
 
     // Restrict to the vehicle under the first corner (if any), so an area that
     // overlaps two vehicles only paints the one the player aimed at.

@@ -130,7 +130,11 @@
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/world/choice_session.h"
+#include "domains/crafting/crafting_internal.h"
+#include "domains/vehicles/vehicle_fuel_solver.h"
+#include "domains/vehicles/vehicle_kinematics.h"
+#include "vehicle.h"
 #include "vehicle_control.h"
 #include "viewer.h"
 #include "vitamin.h"
@@ -191,13 +195,26 @@ std::optional<int> iuse::crowbar( Character *p, item *it, const tripoint_bub_ms 
     std::optional<tripoint_bub_ms> pnt_;
     if( pos != p->pos_bub( here ) ) {
         pnt_ = pos;
-    } else if( const std::optional<ccb::protocol::world_coord> wc =
-                   ccb::sim::prompts::choose_adjacent_highlight_pred(
-                       here, _( "Pry where?" ), _( "There is nothing to pry nearby." ),
-    [&f]( const ccb::protocol::world_coord c ) {
-        return f( tripoint_bub_ms( c.x, c.y, c.z ) );
-    }, false ) ) {
-        pnt_ = tripoint_bub_ms( wc->x, wc->y, wc->z );
+    } else {
+        std::vector<ccb::protocol::ChoiceOption> pry_hints;
+        for( const tripoint_bub_ms &cand : here.points_in_radius( p->pos_bub( here ), 1 ) ) {
+            if( f( cand ) ) {
+                const tripoint_abs_ms abs_c = here.get_abs( cand );
+                const std::string cid = string_format( "%d,%d,%d", abs_c.x(), abs_c.y(), abs_c.z() );
+                pry_hints.push_back( { cid, cid, true } );
+            }
+        }
+        if( pry_hints.empty() ) {
+            p->add_msg_if_player( m_info, _( "There is nothing to pry nearby." ) );
+            return std::nullopt;
+        }
+        const ccb::protocol::ChoiceAnswer *const pry_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::target_coord(
+                "iuse::pry", _( "Pry where?" ), std::move( pry_hints ) ) );
+        if( pry_ans && !pry_ans->cancelled && pry_ans->target_coord ) {
+            pnt_ = here.get_bub( tripoint_abs_ms(
+                pry_ans->target_coord->x, pry_ans->target_coord->y, pry_ans->target_coord->z ) );
+        }
     }
     if( !pnt_ ) {
         return std::nullopt;
@@ -269,6 +286,32 @@ std::optional<int> iuse::makemound( Character *who, item *tool, const tripoint_b
            std::optional<int>( 1 ) : std::nullopt;
 }
 
+static void start_construction_from_groups( const std::vector<construction_group_str_id> &groups )
+{
+    avatar &player_character = get_avatar();
+    const temp_crafting_inventory &total_inv = player_character.crafting_inventory();
+    auto valid_pair = ccb::internal::crafting_split::valid_constructions_near_player(
+                          groups, total_inv, player_character );
+    map &here = get_map();
+    std::vector<ccb::protocol::ChoiceOption> hints;
+    hints.reserve( valid_pair.first.size() );
+    for( const auto &[pt, con_ptr] : valid_pair.first ) {
+        ( void )con_ptr;
+        const tripoint_abs_ms abs_p = here.get_abs( pt );
+        const std::string cid = string_format( "%d,%d,%d", abs_p.x(), abs_p.y(), abs_p.z() );
+        hints.push_back( { cid, cid, true } );
+    }
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::target_coord(
+            "iuse::place_construction", _( "Construct where?" ), std::move( hints ) ) );
+    if( !ans || ans->cancelled || !ans->target_coord ) {
+        return;
+    }
+    const tripoint_bub_ms pnt = here.get_bub( tripoint_abs_ms(
+        ans->target_coord->x, ans->target_coord->y, ans->target_coord->z ) );
+    ccb::internal::crafting_split::finish_place_construction( pnt, valid_pair.first, valid_pair.second );
+}
+
 std::optional<int> iuse::dig( Character *p, item *it, const tripoint_bub_ms & )
 {
     if( !p ) {
@@ -288,7 +331,7 @@ std::optional<int> iuse::dig( Character *p, item *it, const tripoint_bub_ms & )
         return it.id == construction_constr_pit_shallow;
     } );
 
-    ccb::sim::prompts::place_construction_ui( { build->group.str(), build_shallow->group.str() } );
+    start_construction_from_groups( { build->group, build_shallow->group } );
 
     return 0;
 }
@@ -309,7 +352,7 @@ std::optional<int> iuse::dig_channel( Character *p, item *it, const tripoint_bub
         return it.id == construction_constr_water_channel;
     } );
 
-    ccb::sim::prompts::place_construction_ui( { build->group.str() } );
+    start_construction_from_groups( { build->group } );
     return 0;
 }
 
@@ -329,7 +372,7 @@ std::optional<int> iuse::fill_pit( Character *p, item *it, const tripoint_bub_ms
         return it.id == construction_constr_fill_pit;
     } );
 
-    ccb::sim::prompts::place_construction_ui( { build->group.str() } );
+    start_construction_from_groups( { build->group } );
     return 0;
 }
 
@@ -349,7 +392,7 @@ std::optional<int> iuse::clear_rubble( Character *p, item *it, const tripoint_bu
         return it.id == construction_constr_clear_rubble;
     } );
 
-    ccb::sim::prompts::place_construction_ui( { build->group.str() } );
+    start_construction_from_groups( { build->group } );
     return 0;
 }
 
@@ -384,16 +427,27 @@ std::optional<int> iuse::siphon( Character *p, item *, const tripoint_bub_ms & )
         }
     }
     if( found_more_than_one ) {
-        const std::optional<ccb::protocol::world_coord> pnt_ =
-            ccb::sim::prompts::choose_adjacent_highlight_pred(
-                here, _( "Siphon from where?" ), _( "There is nothing to siphon from nearby." ),
-        [&f]( const ccb::protocol::world_coord c ) {
-            return f( tripoint_bub_ms( c.x, c.y, c.z ) );
-        }, false );
-        if( !pnt_ ) {
+        std::vector<ccb::protocol::ChoiceOption> veh_hints;
+        for( const tripoint_bub_ms &cand : here.points_in_radius( p->pos_bub( here ), 1 ) ) {
+            if( f( cand ) ) {
+                const tripoint_abs_ms abs_c = here.get_abs( cand );
+                const std::string cid = string_format( "%d,%d,%d", abs_c.x(), abs_c.y(), abs_c.z() );
+                veh_hints.push_back( { cid, cid, true } );
+            }
+        }
+        if( veh_hints.empty() ) {
+            p->add_msg_if_player( m_info, _( "There is nothing to siphon from nearby." ) );
             return std::nullopt;
         }
-        const optional_vpart_position vp = here.veh_at( tripoint_bub_ms( pnt_->x, pnt_->y, pnt_->z ) );
+        const ccb::protocol::ChoiceAnswer *const siph_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::target_coord(
+                "iuse::siphon_veh", _( "Siphon from where?" ), std::move( veh_hints ) ) );
+        if( !siph_ans || siph_ans->cancelled || !siph_ans->target_coord ) {
+            return std::nullopt;
+        }
+        const tripoint_bub_ms pnt = here.get_bub( tripoint_abs_ms(
+            siph_ans->target_coord->x, siph_ans->target_coord->y, siph_ans->target_coord->z ) );
+        const optional_vpart_position vp = here.veh_at( pnt );
         if( vp ) {
             v = &vp->vehicle();
         }
@@ -403,7 +457,47 @@ std::optional<int> iuse::siphon( Character *p, item *, const tripoint_bub_ms & )
         p->add_msg_if_player( m_info, _( "There's no vehicle there." ) );
         return std::nullopt;
     }
-    ccb::sim::prompts::act_vehicle_siphon( here, v );
+    std::vector<vpart_reference> tanks;
+    std::vector<ccb::protocol::ChoiceOption> tank_opts;
+    for( const vpart_reference &vp : v->get_any_parts( VPFLAG_FLUIDTANK ) ) {
+        if( vp.part().contains_liquid() ) {
+            tank_opts.push_back( {
+                std::to_string( tanks.size() ),
+                string_format( "%s (%s)", vp.part().name(),
+                               vp.part().get_base().only_item().tname() ),
+                true
+            } );
+            tanks.push_back( vp );
+        }
+    }
+    if( tanks.empty() ) {
+        p->add_msg_if_player( m_info, _( "The vehicle has no liquid fuel left to siphon." ) );
+        return std::nullopt;
+    }
+    int tank_idx = 0;
+    if( tanks.size() > 1 ) {
+        const ccb::protocol::ChoiceAnswer *const tank_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "iuse::siphon_tank", _( "Select tank to siphon:" ), std::move( tank_opts ) ) );
+        if( !tank_ans || tank_ans->cancelled || !tank_ans->selected_index ||
+            *tank_ans->selected_index < 0 ||
+            static_cast<std::size_t>( *tank_ans->selected_index ) >= tanks.size() ) {
+            return std::nullopt;
+        }
+        tank_idx = *tank_ans->selected_index;
+    }
+    const vpart_reference &tank = tanks[tank_idx];
+    if( cata_mp::client_siphon_vehicle( *p, here, *v, tank.part() ) ) {
+        return 1;
+    }
+    item liquid( tank.part().get_base().only_item() );
+    const int liq_charges = liquid.charges;
+    liquid_dest_opt liquid_target;
+    if( liquid_handler::handle_liquid( liquid, liquid_target, nullptr, 1, nullptr, v,
+                                       tank.part_index() ) ) {
+        ccb::domains::vehicles::fuel::drain( *v, here, tank.part_index(), liq_charges - liquid.charges );
+        ccb::domains::vehicles::kinematics::invalidate_mass( *v );
+    }
     return 1;
 }
 
@@ -435,12 +529,13 @@ static std::optional<int> dig_tool( Character *p, item *it, const tripoint_bub_m
     tripoint_bub_ms pnt( target );
     // This should only be true when called through activating the item directly. That is, the player activated it.
     if( target == p->pos_bub() ) {
-        const std::optional<ccb::protocol::world_coord> pnt_ =
-            ccb::sim::prompts::choose_adjacent_tile( prompt );
-        if( !pnt_ ) {
+        const ccb::protocol::ChoiceAnswer *const dig_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::target_coord( "iuse::dig_tool", prompt ) );
+        if( !dig_ans || dig_ans->cancelled || !dig_ans->target_coord ) {
             return std::nullopt;
         }
-        pnt = tripoint_bub_ms( pnt_->x, pnt_->y, pnt_->z );
+        pnt = here.get_bub( tripoint_abs_ms(
+            dig_ans->target_coord->x, dig_ans->target_coord->y, dig_ans->target_coord->z ) );
     }
 
     if( ccb::domains::maps::impassable_field_at( here,  pnt ) ) {

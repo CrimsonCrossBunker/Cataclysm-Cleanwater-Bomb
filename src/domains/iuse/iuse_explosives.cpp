@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -148,7 +148,6 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_blind( "blind" );
@@ -170,12 +169,14 @@ std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bu
     }
     // If anyone other than the player wants to use one of these,
     // they're going to need to figure out how to aim it.
-    const std::optional<ccb::protocol::world_coord> dest_ =
-        ccb::sim::prompts::choose_adjacent_tile( _( "Spray where?" ) );
-    if( !dest_ ) {
+    map &here = get_map();
+    const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::target_coord( "iuse::extinguisher", _( "Spray where?" ) ) );
+    if( !dest_ans || dest_ans->cancelled || !dest_ans->target_coord ) {
         return std::nullopt;
     }
-    tripoint_bub_ms dest( dest_->x, dest_->y, dest_->z );
+    tripoint_bub_ms dest = here.get_bub( tripoint_abs_ms(
+        dest_ans->target_coord->x, dest_ans->target_coord->y, dest_ans->target_coord->z ) );
 
     p->mod_moves( -to_moves<int>( 2_seconds ) );
 
@@ -185,7 +186,6 @@ std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bu
         return std::nullopt;
     }
 
-    map &here = get_map();
     // Reduce the strength of fire (if any) in the target tile.
     here.add_field( dest, fd_extinguisher, 3, 10_turns );
 
@@ -233,12 +233,14 @@ std::optional<int> iuse::mace( Character *p, item *it, const tripoint_bub_ms & )
     }
     // If anyone other than the player wants to use one of these,
     // they're going to need to figure out how to aim it.
-    const std::optional<ccb::protocol::world_coord> dest_ =
-        ccb::sim::prompts::choose_adjacent_tile( _( "Spray where?" ) );
-    if( !dest_ ) {
+    map &here = get_map();
+    const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::target_coord( "iuse::mace", _( "Spray where?" ) ) );
+    if( !dest_ans || dest_ans->cancelled || !dest_ans->target_coord ) {
         return std::nullopt;
     }
-    tripoint_bub_ms dest( dest_->x, dest_->y, dest_->z );
+    tripoint_bub_ms dest = here.get_bub( tripoint_abs_ms(
+        dest_ans->target_coord->x, dest_ans->target_coord->y, dest_ans->target_coord->z ) );
 
     p->mod_moves( -to_moves<int>( 2_seconds ) );
 
@@ -247,7 +249,6 @@ std::optional<int> iuse::mace( Character *p, item *it, const tripoint_bub_ms & )
         return std::nullopt;
     }
 
-    map &here = get_map();
     here.add_field( dest, fd_tear_gas, 2, 3_turns );
 
     // Also spray monsters in that tile.
@@ -568,13 +569,13 @@ std::optional<int> iuse::mininuke( Character *p, item *it, const tripoint_bub_ms
 
     int time = 0;
     const std::string prompt_msg = _( "Set the timer to how many seconds (0 to cancel)?" );
-    const std::optional<int> timer_opt = ccb::sim::prompts::prompt_item_query_int(
-            "iuse::mininuke_timer", prompt_msg, false );
-    if( !timer_opt || *timer_opt <= 0 ) {
+    const ccb::protocol::ChoiceAnswer *const timer_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::integer_input( "iuse::mininuke_timer", prompt_msg ) );
+    if( !timer_ans || timer_ans->cancelled || !timer_ans->int_value || *timer_ans->int_value <= 0 ) {
         p->add_msg_if_player( _( "Never mind." ) );
         return std::nullopt;
     }
-    time = *timer_opt;
+    time = *timer_ans->int_value;
     p->add_msg_if_player( _( "You set the timer to %s." ),
                           to_string( time_duration::from_turns( time ) ) );
     get_event_bus().send<event_type::activates_mininuke>( p->getID() );
@@ -608,12 +609,13 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
 
     tripoint_bub_ms pnt = pos;
     if( pos == p->pos_bub() ) {
-        const std::optional<ccb::protocol::world_coord> pnt_ =
-            ccb::sim::prompts::choose_adjacent_tile( _( "Shock where?" ) );
-        if( !pnt_ ) {
+        const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::target_coord( "iuse::tazer_target", _( "Shock where?" ) ) );
+        if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
             return std::nullopt;
         }
-        pnt = tripoint_bub_ms( pnt_->x, pnt_->y, pnt_->z );
+        pnt = get_map().get_bub( tripoint_abs_ms(
+            pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
     }
 
     if( pnt == p->pos_bub() ) {
@@ -637,8 +639,9 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
     if( foe != nullptr && !foe->is_enemy() ) {
         const std::string prompt_msg = string_format( _( "Do you really want to shock %s?" ),
             target->disp_name() );
-        if( !ccb::sim::prompts::confirm_actor_item_yn(
-                *p, "iuse::tazer_friendly", prompt_msg ) ) {
+        const ccb::protocol::ChoiceAnswer *const shock_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm( "iuse::tazer_friendly", prompt_msg ) );
+        if( !shock_ans || shock_ans->cancelled || !shock_ans->confirmed ) {
             return std::nullopt;
         }
     }

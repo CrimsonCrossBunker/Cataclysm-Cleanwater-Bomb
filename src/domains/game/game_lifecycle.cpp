@@ -114,7 +114,6 @@
 #include "translations.h"
 #include "trap.h"
 #include "veh_appliance.h"
-#include "vehicle.h"
 #include "vehicle_control.h"
 #include "vertical_movement.h"
 #include "viewer.h"

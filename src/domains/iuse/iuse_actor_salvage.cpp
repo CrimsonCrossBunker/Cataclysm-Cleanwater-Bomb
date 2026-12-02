@@ -1,5 +1,5 @@
 #include "iuse_actor.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "sim/world/choice_session.h"
 
 #include <cstdint>
 
@@ -39,7 +39,6 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -155,7 +154,33 @@ bool salvage_actor::query_salvage_choices( Character &who, const item &tool,
     map &here = get_map();
     const auto context = here.get_context_reference();
     item_location selected;
-    ccb::sim::prompts::inv_salvage_into( who, this, selected );
+    {
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> opts;
+        for( const item_location &cand : who.all_items_loc() ) {
+            if( cand && cand.get_item() != &tool && valid_to_cut_up( nullptr, *cand ) ) {
+                opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+                candidates.push_back( cand );
+            }
+        }
+        for( const tripoint_bub_ms &pos : here.points_in_radius( who.pos_bub( here ), 1 ) ) {
+            for( item &map_it : here.i_at( pos ) ) {
+                if( &map_it != &tool && valid_to_cut_up( nullptr, map_it ) ) {
+                    opts.push_back( { std::to_string( candidates.size() ), map_it.tname(), true } );
+                    candidates.emplace_back( map_cursor( here.get_abs( pos ) ), &map_it );
+                }
+            }
+        }
+        if( !candidates.empty() ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse_actor::salvage_target", _( "Cut up what?" ), std::move( opts ) ) );
+            if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+                static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
+                selected = candidates[*ans->selected_index];
+            }
+        }
+    }
     if( !lifetime || !context || !selected || selected.get_item() == &tool ) {
         return false;
     }
@@ -191,8 +216,9 @@ bool salvage_actor::confirm_salvage_choices( Character &who, const item &tool,
     if( theft ) {
         const std::string prompt_msg =
             _( "Cutting these items may anger the people who own them, continue?" );
-        if( !ccb::sim::prompts::confirm_actor_item_yn(
-                who, "iuse_actor::salvage_theft", prompt_msg ) ) {
+        const ccb::protocol::ChoiceAnswer *const theft_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm( "iuse_actor::salvage_theft", prompt_msg ) );
+        if( !theft_ans || theft_ans->cancelled || !theft_ans->confirmed ) {
             return false;
         }
     }
@@ -382,12 +408,14 @@ bool salvage_actor::valid_to_cut_up( const Character *const p, const item &it ) 
         // Softer warnings at the end so we don't ask permission and then tell them no.
         if( &it == p->get_wielded_item().get_item() ) {
             const std::string prompt_msg = _( "You are wielding that, are you sure?" );
-            return ccb::sim::prompts::confirm_item_yn(
-                       "iuse_actor::salvage_wielded", prompt_msg );
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::confirm( "iuse_actor::salvage_wielded", prompt_msg ) );
+            return ans && !ans->cancelled && ans->confirmed;
         } else if( p->is_worn( it ) ) {
             const std::string prompt_msg = _( "You're wearing that, are you sure?" );
-            return ccb::sim::prompts::confirm_item_yn(
-                       "iuse_actor::salvage_worn", prompt_msg );
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::confirm( "iuse_actor::salvage_worn", prompt_msg ) );
+            return ans && !ans->cancelled && ans->confirmed;
         }
     }
 

@@ -51,7 +51,6 @@
 #include "type_id.h"
 #include "uistate.h"
 #include "units.h"
-#include "vehicle.h"
 #include "visitable.h"
 #include "vpart_position.h"
 #include "weather.h"

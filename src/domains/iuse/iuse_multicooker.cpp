@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -307,26 +307,20 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
         }
     }
 
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.title = _( "Welcome to the RobotChef3000.  Choose option:" );
-    cfg.text = cfg.title;
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( cooker_opts.size() );
     for( const cooker_opt &opt : cooker_opts ) {
-        options.push_back( {
-            opt.retval, std::to_string( opt.retval ), opt.label, opt.enabled, opt.hotkey
-        } );
+        options.push_back( { std::to_string( opt.retval ), opt.label, opt.enabled } );
     }
-    int choice = ccb::sim::prompts::choose_item_menu( "iuse::multi_cooker", cfg, options );
-    bool valid_choice = false;
-    for( const cooker_opt &opt : cooker_opts ) {
-        if( opt.enabled && opt.retval == choice ) {
-            valid_choice = true;
-            break;
-        }
-    }
-    if( !valid_choice ) {
-        choice = ccb::sim::prompts::PROMPT_CANCEL;
+    const ccb::protocol::ChoiceAnswer *const mc_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "iuse::multi_cooker", _( "Welcome to the RobotChef3000.  Choose option:" ),
+            std::move( options ) ) );
+    int choice = -1;
+    if( mc_ans && !mc_ans->cancelled && mc_ans->selected_index && *mc_ans->selected_index >= 0 &&
+        static_cast<std::size_t>( *mc_ans->selected_index ) < cooker_opts.size() &&
+        cooker_opts[*mc_ans->selected_index].enabled ) {
+        choice = cooker_opts[*mc_ans->selected_index].retval;
     }
 
     if( choice < 0 ) {
@@ -335,8 +329,9 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
 
     if( mc_stop == choice ) {
         const std::string stop_prompt = _( "Really stop cooking?" );
-        if( ccb::sim::prompts::confirm_item_yn(
-                "iuse::multi_cooker_stop", stop_prompt ) ) {
+        const ccb::protocol::ChoiceAnswer *const stop_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm( "iuse::multi_cooker_stop", stop_prompt ) );
+        if( stop_ans && !stop_ans->cancelled && stop_ans->confirmed ) {
             it->active = false;
             it->erase_var( "DISH" );
             it->erase_var( "COOKTIME" );
@@ -429,22 +424,19 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
             }
         }
 
-        ccb::sim::prompts::PromptMenuConfig meal_cfg;
-        meal_cfg.title = _( "Choose desired meal:" );
-        meal_cfg.text = meal_cfg.title;
-        std::vector<ccb::sim::prompts::PromptMenuOption> meal_options;
+        std::vector<ccb::protocol::ChoiceOption> meal_options;
         meal_options.reserve( meal_opts.size() );
         for( size_t i = 0; i < meal_opts.size(); ++i ) {
-            meal_options.push_back( {
-                meal_opts[i].retval, dishes[i]->ident().str(), meal_opts[i].label,
-                meal_opts[i].enabled, -1
-            } );
+            meal_options.push_back( { dishes[i]->ident().str(), meal_opts[i].label, meal_opts[i].enabled } );
         }
-        int meal_choice = ccb::sim::prompts::choose_item_menu(
-                              "iuse::multi_cooker_meal", meal_cfg, meal_options );
+        const ccb::protocol::ChoiceAnswer *const meal_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "iuse::multi_cooker_meal", _( "Choose desired meal:" ), std::move( meal_options ) ) );
+        int meal_choice = ( meal_ans && !meal_ans->cancelled && meal_ans->selected_index )
+                          ? *meal_ans->selected_index : -1;
         if( meal_choice >= 0 &&
             ( static_cast<size_t>( meal_choice ) >= dishes.size() || !meal_opts[meal_choice].enabled ) ) {
-            meal_choice = ccb::sim::prompts::PROMPT_CANCEL;
+            meal_choice = -1;
         }
 
         if( meal_choice < 0 || static_cast<size_t>( meal_choice ) >= dishes.size() ) {

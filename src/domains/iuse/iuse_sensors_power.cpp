@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -148,7 +148,6 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_world_ops.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const ammotype ammo_battery( "battery" );
 static const efftype_id effect_docile( "docile" );
@@ -174,33 +173,39 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
 
     map &here = get_map();
 
-    int ch = ccb::sim::prompts::PROMPT_CANCEL;
     const std::string title = _( "Geiger counter:" );
-    const std::vector<std::string> geiger_opts = {
-        _( "Scan yourself or other person" ), _( "Scan the ground" ), _( "Turn continuous scan on" )
+    std::vector<ccb::protocol::ChoiceOption> options = {
+        { "scan_person", _( "Scan yourself or other person" ), true },
+        { "scan_ground", _( "Scan the ground" ), true },
+        { "continuous", _( "Turn continuous scan on" ), true },
     };
-    const std::vector<ccb::sim::prompts::PromptMenuOption> options = {
-        { 0, "scan_person", geiger_opts[0], true, -1 },
-        { 1, "scan_ground", geiger_opts[1], true, -1 },
-        { 2, "continuous", geiger_opts[2], true, -1 },
-    };
-    ch = ccb::sim::prompts::choose_item_menu( "iuse::geiger", title, options, true );
+    const ccb::protocol::ChoiceAnswer *const geiger_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one( "iuse::geiger", title, std::move( options ) ) );
+    const int ch = ( geiger_ans && !geiger_ans->cancelled && geiger_ans->selected_index )
+                   ? *geiger_ans->selected_index : -1;
     creature_tracker &creatures = get_creature_tracker();
     switch( ch ) {
         case 0: {
-            const std::function<bool( const tripoint_bub_ms & )> f = [&]( const tripoint_bub_ms & pnt ) {
-                return creatures.creature_at<Character>( pnt ) != nullptr;
-            };
-
-            const std::optional<ccb::protocol::world_coord> pnt_ =
-                ccb::sim::prompts::choose_adjacent_highlight_pred( here, _( "Scan whom?" ),
-                    _( "There is no one to scan nearby." ),
-                    [&f]( const ccb::protocol::world_coord c ) { return f( tripoint_bub_ms( c.x, c.y, c.z ) ); },
-                    false );
-            if( !pnt_ ) {
+            std::vector<ccb::protocol::ChoiceOption> scan_hints;
+            for( const tripoint_bub_ms &cand : here.points_in_radius( p->pos_bub( here ), 1 ) ) {
+                if( creatures.creature_at<Character>( cand ) != nullptr ) {
+                    const tripoint_abs_ms abs_c = here.get_abs( cand );
+                    const std::string cid = string_format( "%d,%d,%d", abs_c.x(), abs_c.y(), abs_c.z() );
+                    scan_hints.push_back( { cid, cid, true } );
+                }
+            }
+            if( scan_hints.empty() ) {
+                p->add_msg_if_player( m_info, _( "There is no one to scan nearby." ) );
                 return std::nullopt;
             }
-            const tripoint_bub_ms pnt( pnt_->x, pnt_->y, pnt_->z );
+            const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::target_coord(
+                    "iuse::geiger_scan", _( "Scan whom?" ), std::move( scan_hints ) ) );
+            if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
+                return std::nullopt;
+            }
+            const tripoint_bub_ms pnt = here.get_bub( tripoint_abs_ms(
+                pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
             if( pnt == p->pos_bub() ) {
                 p->add_msg_if_player( m_info, _( "Your radiation level: %d mSv (%d mSv from items)" ), p->get_rad(),
                                       static_cast<int>( ccb::domains::character::get_leak_level( *(p) ) ) );
@@ -547,7 +552,6 @@ std::optional<int> iuse::calories_intake_tracker( Character *p, item *it, const 
                                    p->get_daily_ingested_kcal( false ),
                                    p->get_daily_ingested_kcal( true ) ) );
         p->add_msg_if_player( m_neutral, msg );
-        ccb::sim::prompts::notify_item_popup( "iuse::calorie_check", msg );
     }
     return 1;
 }
@@ -559,12 +563,14 @@ std::optional<int> iuse::directional_hologram( Character *p, item *it, const tri
                               it->tname() );
         return std::nullopt;
     }
-    const std::optional<ccb::protocol::world_coord> posp =
-        ccb::sim::prompts::choose_adjacent_tile( _( "Choose hologram direction." ) );
-    if( !posp ) {
+    const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::target_coord(
+            "iuse::directional_hologram", _( "Choose hologram direction." ) ) );
+    if( !pos_ans || pos_ans->cancelled || !pos_ans->target_coord ) {
         return std::nullopt;
     }
-    const tripoint_bub_ms pos_bub( posp->x, posp->y, posp->z );
+    const tripoint_bub_ms pos_bub = get_map().get_bub( tripoint_abs_ms(
+        pos_ans->target_coord->x, pos_ans->target_coord->y, pos_ans->target_coord->z ) );
     const tripoint_rel_ms delta = pos_bub - get_player_character().pos_bub();
 
     monster *const hologram = g->place_critter_at( mon_hologram, pos_bub );
@@ -586,13 +592,15 @@ std::optional<int> iuse::voltmeter( Character *p, item *it, const tripoint_bub_m
 {
     map &here = get_map();
 
-    const std::optional<ccb::protocol::world_coord> pnt_ =
-        ccb::sim::prompts::choose_adjacent_tile( _( "Check voltage where?" ) );
-    if( !pnt_ ) {
+    const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::target_coord( "iuse::voltmeter", _( "Check voltage where?" ) ) );
+    if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
         return std::nullopt;
     }
 
-    const optional_vpart_position vp = here.veh_at( tripoint_bub_ms( pnt_->x, pnt_->y, pnt_->z ) );
+    const tripoint_bub_ms pnt = here.get_bub( tripoint_abs_ms(
+        pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
+    const optional_vpart_position vp = here.veh_at( pnt );
 
     if( !vp ) {
         p->add_msg_if_player( _( "There's nothing to measure there." ) );

@@ -48,7 +48,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -145,7 +145,6 @@
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const bionic_id bio_shock( "bio_shock" );
 static const furn_str_id furn_f_translocator_buoy( "f_translocator_buoy" );
@@ -483,17 +482,18 @@ std::optional<int> iuse::afs_translocator( Character *p, item *it, const tripoin
         return std::nullopt;
     }
 
-    const std::optional<ccb::protocol::world_coord> dest_ =
-        ccb::sim::prompts::choose_adjacent_tile( _( "Create buoy where?" ) );
-    if( !dest_ ) {
+    map &here = get_map();
+    const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::target_coord( "iuse::afs_translocator", _( "Create buoy where?" ) ) );
+    if( !dest_ans || dest_ans->cancelled || !dest_ans->target_coord ) {
         return std::nullopt;
     }
 
-    tripoint_bub_ms dest( dest_->x, dest_->y, dest_->z );
+    tripoint_bub_ms dest = here.get_bub( tripoint_abs_ms(
+        dest_ans->target_coord->x, dest_ans->target_coord->y, dest_ans->target_coord->z ) );
 
     p->mod_moves( -to_moves<int>( 2_seconds ) );
 
-    map &here = get_map();
     if( here.impassable( dest ) || here.has_flag( ter_furn_flag::TFLAG_NO_FLOOR, dest ) ||
         here.has_furn( dest ) ) {
         add_msg( m_info, _( "The %s, emits a short angry beep." ), it->tname() );
@@ -540,11 +540,7 @@ std::optional<int> iuse::foodperson( Character *p, item *it, const tripoint_bub_
 std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoint_bub_ms & )
 {
     if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
-        const std::string msg = _( "The device doesn't have enough power to function!" );
-        if( ccb::sim::prompts::notify_item_popup(
-                "iuse::measure_resonance_no_power", msg ) ) {
-            p->add_msg_if_player( m_info, msg );
-        }
+        p->add_msg_if_player( m_info, _( "The device doesn't have enough power to function!" ) );
         return std::nullopt;
     }
 
@@ -554,9 +550,8 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
     }
 
     // Get a list of resonant artifacts to show the player.
-    std::vector<ccb::sim::prompts::PromptMenuOption> scan_options;
+    std::vector<ccb::protocol::ChoiceOption> scan_options;
     std::vector<item_location> artifacts;
-    int i = 0;
     for( const item_location &item_loc : p->all_items_loc() ) {
         const item *tested_item = item_loc.get_item();
         if( !ccb::domains::items::get_proc_enchantments( *(tested_item) ).empty() ) {
@@ -569,40 +564,34 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
                 }
             }
             if( is_resonant_artifact ) {
-                // Return tname, should handle renamed artifacts?
                 scan_options.push_back( {
-                    i, std::to_string( i ), item_loc.get_item()->tname(), true, i + 49
+                    std::to_string( artifacts.size() ), item_loc.get_item()->tname(), true
                 } );
                 artifacts.emplace_back( item_loc );
-                i++;
             }
         }
     }
 
     if( artifacts.empty() ) {
-        const std::string msg =
-            _( "The device indicates none of the items on your person resonate with registered nether phenomena." );
-        if( ccb::sim::prompts::notify_item_popup(
-                "iuse::measure_resonance_none", msg ) ) {
-            p->add_msg_if_player( m_info, msg );
-        }
+        p->add_msg_if_player(
+            m_info,
+            _( "The device indicates none of the items on your person resonate with registered nether phenomena." ) );
         // Explicitly no cost for passive detection
         return std::nullopt;
     }
     const std::string scan_title =
         _( "The device found these items have resonant properties.\nChoose one to scan." );
-    const int choice = ccb::sim::prompts::choose_item_menu(
-                           "iuse::measure_resonance_select", scan_title, scan_options, true );
+    const ccb::protocol::ChoiceAnswer *const scan_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "iuse::measure_resonance_select", scan_title, std::move( scan_options ) ) );
+    const int choice = ( scan_ans && !scan_ans->cancelled && scan_ans->selected_index )
+                       ? *scan_ans->selected_index : -1;
 
     if( choice < 0 || static_cast<size_t>( choice ) >= artifacts.size() ) {
         // Player exited menu. No cost, return early.
         return std::nullopt;
     }
 
-    ccb::sim::prompts::notify_item_popup(
-        "iuse::measure_resonance_calc_1", _( "Calculating." ) );
-    ccb::sim::prompts::notify_item_popup(
-        "iuse::measure_resonance_calc_2", _( "Calculating…" ) );
     int actual_resonance = 0;
     // Add up the resonance of all the enchantments on the selected item to get the item's total resonance
     for( enchant_cache &this_ench : ccb::domains::items::get_proc_enchantments( *(artifacts.at( choice ).get_item()) ) ) {
@@ -613,14 +602,8 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
     int resonance_offset_high = 1.15 * actual_resonance;
     int detected_resonance = rng( resonance_offset_low, resonance_offset_high );
     // Different messages for different resonance levels? Dangerous resonance levels are in suffer::from_artifact_resonance
-    {
-        const std::string msg = string_format(
-                                    _( "Detected resonance approximately equal to %i units." ), detected_resonance );
-        if( ccb::sim::prompts::notify_item_popup(
-                "iuse::measure_resonance_result", msg ) ) {
-            p->add_msg_if_player( m_info, msg );
-        }
-    }
+    p->add_msg_if_player(
+        m_info, _( "Detected resonance approximately equal to %i units." ), detected_resonance );
 
     ccb::domains::items::consume_tool_uses( *(it),  1, get_map(), p->pos_bub(), p );
     p->mod_moves( -to_moves<int>( 2_minutes ) );

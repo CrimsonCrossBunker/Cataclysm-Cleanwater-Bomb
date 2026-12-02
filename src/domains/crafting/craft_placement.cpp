@@ -209,24 +209,27 @@ std::optional<craft_placement> query_craft_placement( Character &who, const item
         return can_place_selected_craft( who, craft, target, on_ground, choice );
     };
     const std::vector<ccb::protocol::ChoiceOption> options = {
-        { "wield", _( "Wield it and start working." ), enabled( craft_placement::wield ) },
-        { "work_on_ground", _( "Put it down and start working." ), enabled( craft_placement::work_on_ground ) },
+        { "wield_craft", _( "Wield it and start working." ), enabled( craft_placement::wield ) },
+        { "drop_craft", _( "Put it down and start working." ), enabled( craft_placement::work_on_ground ) },
         { "stash", _( "Store it in your inventory." ), enabled( craft_placement::stash ) },
         { "drop", _( "Drop it on the ground." ), enabled( craft_placement::drop ) }
     };
     const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
         ccb::protocol::ChoiceSpec::select_one(
-            "crafting::query_craft_placement", prompt_text, options ) );
+            "crafting::place_craft_or_disassembly", prompt_text, options ) );
     if( ans == nullptr || ans->cancelled ) {
-        return craft_placement::drop;
+        return std::nullopt;
     }
-    if( ans->selected_id == "wield" ) {
+    if( ans->selected_id == "wield" || ans->selected_id == "wield_craft" ||
+        ( ans->selected_id.empty() && ans->selected_index == 0 ) ) {
         return craft_placement::wield;
     }
-    if( ans->selected_id == "work_on_ground" ) {
+    if( ans->selected_id == "work_on_ground" || ans->selected_id == "drop_craft" ||
+        ( ans->selected_id.empty() && ans->selected_index == 1 ) ) {
         return craft_placement::work_on_ground;
     }
-    if( ans->selected_id == "stash" ) {
+    if( ans->selected_id == "stash" ||
+        ( ans->selected_id.empty() && ans->selected_index == 2 ) ) {
         return craft_placement::stash;
     }
     return craft_placement::drop;
@@ -323,11 +326,14 @@ item_location place_craft_or_disassembly(
                     "crafting::place_craft_or_disassembly", prompt_text, options ) );
             option choice = DROP;
             if( ans != nullptr && !ans->cancelled ) {
-                if( ans->selected_id == "wield_craft" ) {
+                if( ans->selected_id == "wield_craft" || ans->selected_id == "wield" ||
+                    ( ans->selected_id.empty() && ans->selected_index == 0 ) ) {
                     choice = WIELD_CRAFT;
-                } else if( ans->selected_id == "drop_craft" ) {
+                } else if( ans->selected_id == "drop_craft" || ans->selected_id == "work_on_ground" ||
+                           ( ans->selected_id.empty() && ans->selected_index == 1 ) ) {
                     choice = DROP_CRAFT;
-                } else if( ans->selected_id == "stash" ) {
+                } else if( ans->selected_id == "stash" ||
+                           ( ans->selected_id.empty() && ans->selected_index == 2 ) ) {
                     choice = STASH;
                 }
             }

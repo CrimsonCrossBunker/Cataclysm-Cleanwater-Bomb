@@ -1,5 +1,6 @@
 #include "iuse_actor.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "sim/world/choice_session.h"
+#include "domains/items/item_pockets_ops.h"
 
 #include <cstdint>
 
@@ -39,7 +40,6 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -145,7 +145,28 @@ std::optional<int> saw_barrel_actor::use( Character *p, item &it, map *,
     }
 
     item_location loc;
-    ccb::sim::prompts::inv_saw_barrel_into( *p, it, loc );
+    {
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> opts;
+        for( const item_location &cand : p->all_items_loc() ) {
+            if( cand && cand->is_gun() ) {
+                opts.push_back( { std::to_string( candidates.size() ), cand->tname(),
+                                  can_use_on( *p, it, *cand ).success() } );
+                candidates.push_back( cand );
+            }
+        }
+        if( !candidates.empty() ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse_actor::saw_barrel", _( "Saw barrel of which weapon?" ),
+                    std::move( opts ) ) );
+            if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+                static_cast<std::size_t>( *ans->selected_index ) < candidates.size() &&
+                can_use_on( *p, it, *candidates[*ans->selected_index] ).success() ) {
+                loc = candidates[*ans->selected_index];
+            }
+        }
+    }
 
     if( !loc ) {
         p->add_msg_if_player( _( "Never mind." ) );
@@ -207,7 +228,28 @@ std::optional<int> saw_stock_actor::use( Character *p, item &it, map *,
     }
 
     item_location loc;
-    ccb::sim::prompts::inv_saw_stock_into( *p, it, loc );
+    {
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> opts;
+        for( const item_location &cand : p->all_items_loc() ) {
+            if( cand && cand->is_gun() ) {
+                opts.push_back( { std::to_string( candidates.size() ), cand->tname(),
+                                  can_use_on( *p, it, *cand ).success() } );
+                candidates.push_back( cand );
+            }
+        }
+        if( !candidates.empty() ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse_actor::saw_stock", _( "Saw stock of which weapon?" ),
+                    std::move( opts ) ) );
+            if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+                static_cast<std::size_t>( *ans->selected_index ) < candidates.size() &&
+                can_use_on( *p, it, *candidates[*ans->selected_index] ).success() ) {
+                loc = candidates[*ans->selected_index];
+            }
+        }
+    }
 
     if( !loc ) {
         p->add_msg_if_player( _( "Never mind." ) );
@@ -284,7 +326,29 @@ std::optional<int> molle_attach_actor::use( Character *p, item &it,
     }
 
     item_location loc;
-    ccb::sim::prompts::inv_molle_attach_into( *p, it, loc );
+    {
+        const int avail_space = size - it.get_contents().get_additional_space_used();
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> opts;
+        for( const item_location &cand : p->all_items_loc() ) {
+            if( cand && ccb::domains::items::can_attach_as_pocket( *cand ) ) {
+                const bool fits = avail_space >= ccb::domains::items::get_pocket_size( *cand );
+                opts.push_back( { std::to_string( candidates.size() ), cand->tname(), fits } );
+                candidates.push_back( cand );
+            }
+        }
+        if( !candidates.empty() ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse_actor::molle_attach", _( "Attach an item to the vest" ),
+                    std::move( opts ) ) );
+            if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+                static_cast<std::size_t>( *ans->selected_index ) < candidates.size() &&
+                avail_space >= ccb::domains::items::get_pocket_size( *candidates[*ans->selected_index] ) ) {
+                loc = candidates[*ans->selected_index];
+            }
+        }
+    }
 
     if( !loc ) {
         p->add_msg_if_player( _( "Never mind." ) );
@@ -312,18 +376,16 @@ std::optional<int> molle_detach_actor::use( Character *p, item &it,
 {
 
     std::vector<const item *> items_attached = it.get_contents().get_added_pockets();
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.title = _( "Remove which accessory?" );
-    cfg.text = cfg.title;
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( items_attached.size() );
     for( size_t i = 0; i != items_attached.size(); ++i ) {
-        options.push_back( {
-            static_cast<int>( i ), std::to_string( i ), items_attached[i]->tname(), true, -1, {}, {}
-        } );
+        options.push_back( { std::to_string( i ), items_attached[i]->tname(), true } );
     }
-    const int ret = ccb::sim::prompts::choose_item_menu(
-                        "iuse_actor::molle_detach", cfg, options );
+    const ccb::protocol::ChoiceAnswer *const det_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "iuse_actor::molle_detach", _( "Remove which accessory?" ), std::move( options ) ) );
+    const int ret = ( det_ans && !det_ans->cancelled && det_ans->selected_index )
+                    ? *det_ans->selected_index : -1;
 
     if( ret >= 0 && static_cast<size_t>( ret ) < items_attached.size() ) {
         p->i_add( it.get_contents().remove_pocket( ret ) );
@@ -436,21 +498,21 @@ std::optional<int> detach_gunmods_actor::use( Character *p, item &it,
     filter_irremovable( mods );
     filter_irremovable( mods_copy );
 
-    item_location mod_loc;
-    ccb::sim::prompts::inv_gunmod_to_remove_into( *p, it, mod_loc );
-
-    if( !mod_loc ) {
-        p->add_msg_if_player( _( "Never mind." ) );
-        return std::nullopt;
-    }
-
-    // Find the index of the mod to be removed
-    // used in identifying the mod in mods and mods_copy
     int mod_index = -1;
-    for( size_t i = 0; i != mods.size(); ++i ) {
-        if( mods[ i ] == mod_loc.get_item() ) {
-            mod_index = i;
-            break;
+    if( !mods.empty() ) {
+        std::vector<ccb::protocol::ChoiceOption> mod_opts;
+        mod_opts.reserve( mods.size() );
+        for( size_t i = 0; i != mods.size(); ++i ) {
+            mod_opts.push_back( { std::to_string( i ), mods[i]->tname(), true } );
+        }
+        const ccb::protocol::ChoiceAnswer *const mod_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "iuse_actor::detach_gunmod_pick", _( "Remove which modification?" ),
+                std::move( mod_opts ) ) );
+        if( mod_ans && !mod_ans->cancelled && mod_ans->selected_index &&
+            *mod_ans->selected_index >= 0 &&
+            static_cast<size_t>( *mod_ans->selected_index ) < mods.size() ) {
+            mod_index = *mod_ans->selected_index;
         }
     }
 
@@ -461,11 +523,15 @@ std::optional<int> detach_gunmods_actor::use( Character *p, item &it,
         if( !confirmed ) {
             const std::string prompt_msg =
                 _( "Are you sure?  You may be lacking the skills needed to reattach this modification." );
-            confirmed = ccb::sim::prompts::confirm_item_yn(
-                            "iuse_actor::detach_gunmod_skill", prompt_msg );
+            const ccb::protocol::ChoiceAnswer *const skill_ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::confirm( "iuse_actor::detach_gunmod_skill", prompt_msg ) );
+            confirmed = skill_ans && !skill_ans->cancelled && skill_ans->confirmed;
         }
         if( confirmed ) {
-            if( ccb::sim::prompts::inv_confirm_compare_items( it, gun_copy, _( "Remove modification?" ) ) ) {
+            const ccb::protocol::ChoiceAnswer *const rm_ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::confirm(
+                    "iuse_actor::detach_gunmod_confirm", _( "Remove modification?" ) ) );
+            if( rm_ans && !rm_ans->cancelled && rm_ans->confirmed ) {
                 ccb::domains::character::gunmod_remove( *(p),  it, *mods[mod_index] );
                 return 0;
             }
@@ -526,22 +592,20 @@ std::optional<int> modify_gunmods_actor::use( Character *p, item &it,
         }
     }
 
-    ccb::sim::prompts::PromptMenuConfig cfg;
-    cfg.title = _( "Modify which part" );
-    cfg.text = cfg.title;
-    std::vector<ccb::sim::prompts::PromptMenuOption> options;
+    std::vector<ccb::protocol::ChoiceOption> options;
     options.reserve( mods.size() );
     for( size_t i = 0; i != mods.size(); ++i ) {
         options.push_back( {
-            static_cast<int>( i ),
             std::to_string( i ),
-            string_format( "%s: %s", mods[i]->tname(),
-            mods[i]->get_use( "transform" )->get_name() ),
-            true, -1, {}, {}
+            string_format( "%s: %s", mods[i]->tname(), mods[i]->get_use( "transform" )->get_name() ),
+            true
         } );
     }
-    const int ret = ccb::sim::prompts::choose_item_menu(
-                        "iuse_actor::modify_gunmods", cfg, options );
+    const ccb::protocol::ChoiceAnswer *const mod_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "iuse_actor::modify_gunmods", _( "Modify which part" ), std::move( options ) ) );
+    const int ret = ( mod_ans && !mod_ans->cancelled && mod_ans->selected_index )
+                    ? *mod_ans->selected_index : -1;
 
     if( ret >= 0 && static_cast<size_t>( ret ) < mods.size() ) {
         // set gun to default in case this changes anything

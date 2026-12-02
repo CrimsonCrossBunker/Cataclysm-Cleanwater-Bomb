@@ -214,21 +214,37 @@ protocol::WorldCommand make_world_cmd( const actor_handle actor,
 struct live_adapter_base {
     sim::WorldRuntime &runtime;
     sim::CommandDispatcher &commands;
+    choice_resolver_fn choice_resolver;
 
     bool apply( const actor_handle actor, protocol::WorldCommandPayload payload,
                 std::string &err, std::string *detail_out = nullptr ) const {
-        sim::WorldMutationLog log;
-        const protocol::CommandResult res =
-            commands.dispatch( runtime, log, make_world_cmd( actor, std::move( payload ) ) );
-        if( res.status != protocol::CommandStatus::applied ) {
+        protocol::WorldCommand cmd = make_world_cmd( actor, std::move( payload ) );
+        for( int attempt = 0; attempt < 16; ++attempt ) {
+            sim::WorldMutationLog log;
+            const protocol::CommandResult res = commands.dispatch( runtime, log, cmd );
+            if( res.status == protocol::CommandStatus::applied ) {
+                if( detail_out != nullptr ) {
+                    *detail_out = res.detail;
+                }
+                return true;
+            }
+            if( res.status == protocol::CommandStatus::need_choice && res.choice &&
+                choice_resolver ) {
+                std::optional<protocol::ChoiceAnswer> ans = choice_resolver( *res.choice );
+                if( ans ) {
+                    if( ans->choice_id.empty() ) {
+                        ans->choice_id = res.choice->choice_id;
+                    }
+                    cmd.choices.push_back( std::move( *ans ) );
+                    continue;
+                }
+            }
             err = !res.detail.empty() ? res.detail
                   : ( !res.reason_code.empty() ? res.reason_code : "Command rejected" );
             return false;
         }
-        if( detail_out != nullptr ) {
-            *detail_out = res.detail;
-        }
-        return true;
+        err = "Exceeded choice resolution attempts";
+        return false;
     }
 };
 
@@ -471,10 +487,11 @@ class live_dialogue_adapter final : public sim::creatures::dialogue_world_iface
 dispatch_result dispatch_live_play( const protocol::play_command_envelope &cmd,
                                     sim::prompt_queue &prompts,
                                     sim::WorldRuntime &runtime,
-                                    sim::CommandDispatcher &commands )
+                                    sim::CommandDispatcher &commands,
+                                    choice_resolver_fn choice_resolver )
 {
     live_body_adapter body;
-    const live_adapter_base base{ runtime, commands };
+    const live_adapter_base base{ runtime, commands, std::move( choice_resolver ) };
     live_item_adapter items( base );
     live_combat_adapter combat( body, base );
     live_map_adapter map_ops( base );
@@ -485,7 +502,8 @@ dispatch_result dispatch_live_play( const protocol::play_command_envelope &cmd,
 }
 
 dispatch_result dispatch_live_play( const protocol::play_command_envelope &cmd,
-                                    sim::prompt_queue &prompts )
+                                    sim::prompt_queue &prompts,
+                                    choice_resolver_fn choice_resolver )
 {
     if( g == nullptr ) {
         dispatch_result out;
@@ -494,7 +512,7 @@ dispatch_result dispatch_live_play( const protocol::play_command_envelope &cmd,
         return out;
     }
     sim::WorldRuntime &rt = g->runtime();
-    return dispatch_live_play( cmd, prompts, rt, rt.commands() );
+    return dispatch_live_play( cmd, prompts, rt, rt.commands(), std::move( choice_resolver ) );
 }
 
 } // namespace ccb::session

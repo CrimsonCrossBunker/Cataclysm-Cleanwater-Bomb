@@ -49,7 +49,7 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -147,7 +147,6 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const damage_type_id damage_cut( "cut" );
 static const efftype_id effect_docile( "docile" );
@@ -166,14 +165,17 @@ std::optional<int> iuse::petfood( Character *p, item *it, const tripoint_bub_ms 
         return std::nullopt;
     }
 
-    const std::optional<ccb::protocol::world_coord> pnt =
-        ccb::sim::prompts::choose_adjacent_tile( string_format( _( "Tame which animal with %s?" ), it->tname() ) );
-    if( !pnt ) {
+    const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::target_coord(
+            "iuse::petfood_target", string_format( _( "Tame which animal with %s?" ), it->tname() ) ) );
+    if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
         return std::nullopt;
     }
 
     creature_tracker &creatures = get_creature_tracker();
-    monster *const mon = creatures.creature_at<monster>( tripoint_bub_ms( pnt->x, pnt->y, pnt->z ), true );
+    const tripoint_bub_ms pnt = here.get_bub( tripoint_abs_ms(
+        pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
+    monster *const mon = creatures.creature_at<monster>( pnt, true );
 
     if( mon != nullptr && !mon->type->petfood.food.empty() ) {
         p->mod_moves( -to_moves<int>( 1_seconds ) );
@@ -319,12 +321,14 @@ std::optional<int> iuse::fish_trap( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
-    const std::optional<ccb::protocol::world_coord> pnt_ =
-        ccb::sim::prompts::choose_adjacent_tile( _( "Put fish trap where?" ) );
-    if( !pnt_ ) {
+    const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::target_coord(
+            "iuse::fish_trap_target", _( "Put fish trap where?" ) ) );
+    if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
         return std::nullopt;
     }
-    const tripoint_bub_ms pnt( pnt_->x, pnt_->y, pnt_->z );
+    const tripoint_bub_ms pnt = here.get_bub( tripoint_abs_ms(
+        pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
 
     if( !here.has_flag( ter_furn_flag::TFLAG_FISHABLE, pnt ) ) {
         p->add_msg_if_player( m_info, _( "You can't fish there!" ) );
@@ -522,7 +526,9 @@ std::optional<int> iuse::seed( Character *p, item *it, const tripoint_bub_ms & )
     const std::string prompt_msg = string_format(
                                        _( "Are you sure you want to eat the %s?  You could plant it in a mound of dirt." ),
                                        colorize( it->tname(), ccb::domains::items::color_in_inventory( *(it) ) ) );
-    if( ccb::sim::prompts::confirm_item_yn( "iuse::seed_eat", prompt_msg ) ) {
+    const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::confirm( "iuse::seed_eat", prompt_msg ) );
+    if( ans && !ans->cancelled && ans->confirmed ) {
         return 1; //This eats the seed object.
     }
     return std::nullopt;

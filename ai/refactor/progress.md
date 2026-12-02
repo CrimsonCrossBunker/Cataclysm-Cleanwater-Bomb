@@ -667,3 +667,16 @@ Baseline commit: `219e60077b59a5f2e810a1d7bb99cb4c14fb42a9`
   - L5: Full 4,129/4,129 Catch2 sweep (`755.22s`, `--rng-seed 20261125 --order lex`): **4,023 passed, 106 known P0 baseline failures reproduced, 52 previously failing P0 baseline tests FIXED, 0 unexpected failures, 0 crashes, 0 missing, 0 isolated-pass state pollution**.
   - L6: `[refactor_safety]` 25/25 (704 assertions), `smoke_e2e.py` 18/18 (0 errors), `scenario_regression.py --verify-determinism` 8/8 × 2, `bench_refactor_perf.py --skip-rebuild` mean **`15.736 ms/turn`** (`97.2%` of P0 `16.186 ms/turn`, 2.8% faster; startup `9.84s` vs `10.32s`).
 - **Review Package & Tagging**: Published §4.7 #5 independent review package at artifact `phase4_exit_review_package.md`. Tag `r-phase4-done` intentionally withheld pending independent review and manual playtest; proceeding autonomously to `WP5.0` per user instruction.
+
+## WP5.0 (R5.0a–R5.0e) — Unified Command Pipeline & Zero MP-Reachable Blocking Prompts (`b7e84b59c0b` → `[R5.0e]`)
+
+### §0.0 Capabilities Advanced & Demonstration
+- **Capability 3 (Unified Command Pipeline)**: Wired both multiplayer host action execution (`mp_world_session` / `mp_host_action_dispatch`) and MCP / `dev_bridge` gameplay commands (`live_play_adapters` -> `live_sim_session` -> `dev_bridge`) through L1 `CommandDispatcher` + `WorldMutationLog` with 12 authoritative typed L0 `WorldCommand` payloads. Demonstrated live via `smoke_e2e.py` (18/18), `scenario_regression.py --verify-determinism` (8/8 × 2 byte-identical across runs, 0 errors/debugmsg), standalone `ctest` (21/21), and focused Catch2 suites (`[command_pipeline]`, `[refactor_safety]`, `[multiplayer]`, `[movement]`, `[melee]`, `[ranged]`, `[crafting]`, `[iuse]`, `[npc_talk]`, `[pickup]` — 0 new failures vs `catch2-baseline.json`).
+- **Capability 2 (Non-blocking rules)**: Cleared **all 355** `U4_mp_reachable` prompt-port calls across combat, movement, pickup, avatar/character actions, MP client views, crafting, dialogue (`npctalk*`, `domains/dialogue/*`), and all 30 `src/domains/iuse/*.cpp` files to pure L0/L1 `ChoiceSpec` / `ChoiceSession::query_active` (`U4_mp_reachable`: `355` → **`0`**). Pre-checked craft placement in `handle_craft` via `ChoiceSpec` before consuming components so `CommandDispatcher::dispatch` returns `CommandStatus::need_choice` with zero world mutation, and wired MCP `dev_bridge` `play_command` to resolve `need_choice` iteratively via `ccb_prompt_control`'s scripted policy/audit driver.
+
+### New-Caliber Metrics (`check_refactor_completion.py --wp --wp-base b7e84b59c0b`, 33/33 PASS)
+- `U4`: `1136` → **`782`** (`U4_mp_reachable`: `355` → **`0`**)
+- `K1`: `9` → **`303`** (`CommandDispatcher`: 13, `ChoiceSpec`: 237, `MessageSink`: 1, `WorldRuntime`: 52; `mp_host_uses_command_dispatcher=True`, `mcp_uses_command_dispatcher=True`)
+- `U1=0`, `U2=0`, `U3=0`, `U5=0`, `V1=163`, `B0=5` (`external_ui_lib=0`), `R1=0` (cumulative `b7e84b59c0b..HEAD`)
+- `G1`: `4529` → `4496`, `G2`: `944` → `940`, `G3`: `449` → `443`, `G4`: `4873` → `4817`
+- `T1`: `668` → `668`, `T2`: `425` → `421`, `F1`: `134` → `132`, `F2`: `458` → `455`, `S2`: `78` → `77`, `H1_total`: `1195` → `1188`

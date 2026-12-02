@@ -38,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -118,7 +118,6 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const proficiency_id proficiency_prof_traps( "prof_traps" );
 static const proficiency_id proficiency_prof_trapsetting( "prof_trapsetting" );
@@ -248,12 +247,14 @@ std::optional<int> place_trap_actor::use( Character *p, item &it, map *here,
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
-    const std::optional<ccb::protocol::world_coord> pos_ =
-        ccb::sim::prompts::choose_adjacent_tile( string_format( _( "Place %s where?" ), it.tname() ) );
-    if( !pos_ ) {
+    const ccb::protocol::ChoiceAnswer *const pos_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::target_coord(
+            "iuse_actor::place_trap_pos", string_format( _( "Place %s where?" ), it.tname() ) ) );
+    if( !pos_ans || pos_ans->cancelled || !pos_ans->target_coord ) {
         return std::nullopt;
     }
-    tripoint_bub_ms pos( pos_->x, pos_->y, pos_->z );
+    tripoint_bub_ms pos = here->get_bub( tripoint_abs_ms(
+        pos_ans->target_coord->x, pos_ans->target_coord->y, pos_ans->target_coord->z ) );
 
     if( !is_allowed( *p, pos, it.tname() ) ) {
         return std::nullopt;
@@ -282,8 +283,12 @@ std::optional<int> place_trap_actor::use( Character *p, item &it, map *here,
     bool bury = false;
     if( could_bury && has_shovel && is_diggable ) {
         const std::string bury_msg = bury_question.translated();
-        bury = ccb::sim::prompts::confirm_item_yn(
-                   "iuse_actor::place_trap_bury", bury_msg );
+        const ccb::protocol::ChoiceAnswer *const bury_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm( "iuse_actor::place_trap_bury", bury_msg ) );
+        if( !bury_ans ) {
+            return std::nullopt;
+        }
+        bury = !bury_ans->cancelled && bury_ans->confirmed;
     }
     const place_trap_actor::data &data = bury ? buried_data : unburied_data;
 
@@ -352,13 +357,17 @@ std::optional<int> deploy_tent_actor::use( Character *p, item &it, map *here,
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
-    const std::optional<ccb::protocol::world_coord> dir =
-        ccb::sim::prompts::choose_direction_delta( string_format(
-            _( "Put up the %s where (%dx%d clear area)?" ), it.tname(), diam, diam ) );
-    if( !dir ) {
+    ccb::protocol::ChoiceSpec dir_spec = ccb::protocol::ChoiceSpec::target_coord(
+        "iuse_actor::deploy_tent_dir",
+        string_format( _( "Put up the %s where (%dx%d clear area)?" ), it.tname(), diam, diam ) );
+    dir_spec.prompt_key = "relative_dir";
+    const ccb::protocol::ChoiceAnswer *const dir_ans = ccb::sim::ChoiceSession::query_active(
+        std::move( dir_spec ) );
+    if( !dir_ans || dir_ans->cancelled || !dir_ans->target_coord ) {
         return std::nullopt;
     }
-    const tripoint_rel_ms direction( dir->x, dir->y, dir->z );
+    const tripoint_rel_ms direction( dir_ans->target_coord->x, dir_ans->target_coord->y,
+                                     dir_ans->target_coord->z );
 
     // We place the center of the structure (radius + 1)
     // spaces away from the player.

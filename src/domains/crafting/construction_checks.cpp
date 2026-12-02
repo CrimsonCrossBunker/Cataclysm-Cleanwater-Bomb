@@ -330,7 +330,7 @@ void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
         bool ok = false;
         if( owned_confirm.has_value() ) {
             ok = *owned_confirm;
-        } else if( who.capabilities().requires_prompts ) {
+        } else {
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
                 ccb::protocol::ChoiceSpec::confirm(
                     "construction::deconstruct",
@@ -383,7 +383,7 @@ void construct::do_turn_exhume( const tripoint_bub_ms &p, Character &who )
             bool proceed = false;
             if( owned_confirm.has_value() ) {
                 proceed = *owned_confirm;
-            } else if( who.capabilities().requires_prompts ) {
+            } else {
                 const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
                     ccb::protocol::ChoiceSpec::confirm(
                         "construction::exhume",

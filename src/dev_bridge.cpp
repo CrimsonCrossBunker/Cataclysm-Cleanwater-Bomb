@@ -1114,6 +1114,76 @@ void write_world_event( JsonOut &js, const ccb::protocol::world_event &ev )
     js.end_object();
 }
 
+ccb::sim::prompts::ScriptedPromptQueueDriver &dev_bridge_prompt_handler();
+
+std::optional<ccb::protocol::ChoiceAnswer> resolve_dev_bridge_choice(
+    const ccb::protocol::ChoiceSpec &spec )
+{
+    ccb::sim::prompts::ScriptedPromptCall call;
+    call.source = spec.choice_id;
+    call.title = spec.choice_id;
+    call.message = spec.prompt_fallback;
+    call.allow_cancel = spec.allow_cancel;
+    switch( spec.kind ) {
+        case ccb::protocol::ChoiceKind::confirm:
+            call.kind = ccb::sim::prompts::ScriptedPromptKind::confirm_yn;
+            break;
+        case ccb::protocol::ChoiceKind::select_one:
+        case ccb::protocol::ChoiceKind::select_many:
+        case ccb::protocol::ChoiceKind::target_coord:
+            call.kind = ccb::sim::prompts::ScriptedPromptKind::choose_option;
+            for( std::size_t i = 0; i < spec.options.size(); ++i ) {
+                call.options.push_back( {
+                    static_cast<int>( i ),
+                    spec.options[i].id,
+                    spec.options[i].label,
+                    spec.options[i].enabled
+                } );
+            }
+            break;
+        case ccb::protocol::ChoiceKind::integer_input:
+            call.kind = ccb::sim::prompts::ScriptedPromptKind::number_input;
+            break;
+        case ccb::protocol::ChoiceKind::text_input:
+            call.kind = ccb::sim::prompts::ScriptedPromptKind::text_input;
+            break;
+    }
+    const ccb::sim::prompts::ScriptedPromptDecision dec =
+        dev_bridge_prompt_handler().handle_prompt( call );
+    ccb::protocol::ChoiceAnswer ans;
+    ans.choice_id = spec.choice_id;
+    ans.cancelled = dec.cancelled;
+    ans.confirmed = dec.accepted && !dec.cancelled;
+    if( !dec.cancelled ) {
+        if( dec.selected_retval >= 0 &&
+            static_cast<std::size_t>( dec.selected_retval ) < spec.options.size() ) {
+            ans.selected_index = dec.selected_retval;
+            ans.selected_id = !dec.selected_id.empty()
+                              ? dec.selected_id
+                              : spec.options[dec.selected_retval].id;
+            ans.selected_indices.push_back( dec.selected_retval );
+        } else if( !dec.selected_id.empty() ) {
+            ans.selected_id = dec.selected_id;
+            for( std::size_t i = 0; i < spec.options.size(); ++i ) {
+                if( spec.options[i].id == dec.selected_id ) {
+                    ans.selected_index = static_cast<int>( i );
+                    ans.selected_indices.push_back( static_cast<int>( i ) );
+                    break;
+                }
+            }
+        }
+        if( spec.kind == ccb::protocol::ChoiceKind::integer_input ) {
+            ans.int_value = static_cast<int>( dec.number_value );
+        } else if( spec.kind == ccb::protocol::ChoiceKind::text_input ) {
+            ans.text_value = dec.text_value;
+        } else if( spec.kind == ccb::protocol::ChoiceKind::target_coord &&
+                   spec.suggested_target ) {
+            ans.target_coord = *spec.suggested_target;
+        }
+    }
+    return ans;
+}
+
 std::string handle_play_command( const JsonObject &params )
 {
     if( !is_world_ready() ) {
@@ -1248,7 +1318,7 @@ std::string handle_play_command( const JsonObject &params )
     if( !handled_directly ) {
         ccb::sim::WorldRuntime &runtime = g->runtime();
         ccb::sim::CommandDispatcher &dispatcher = runtime.commands();
-        res = session.submit_play( env, runtime, dispatcher );
+        res = session.submit_play( env, runtime, dispatcher, resolve_dev_bridge_choice );
     }
     if( !res.status.ok() && res.prompt_id == 0 ) {
         throw std::runtime_error( res.status.message.empty()

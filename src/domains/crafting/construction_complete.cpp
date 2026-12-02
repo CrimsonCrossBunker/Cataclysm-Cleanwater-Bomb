@@ -285,7 +285,7 @@ void construct::complete_wiring( const tripoint_bub_ms &p, Character &who,
     bool should_reveal = false;
     if( reveal ) {
         should_reveal = *reveal;
-    } else if( who.capabilities().requires_prompts ) {
+    } else {
         const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
             ccb::protocol::ChoiceSpec::confirm(
                 "construction::complete_wiring", _( "Also reveal all nearby wirings?" ) ) );

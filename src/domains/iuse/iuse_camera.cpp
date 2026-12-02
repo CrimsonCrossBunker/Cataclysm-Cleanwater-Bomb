@@ -1,5 +1,5 @@
 #include "radio_car_control.h"
-#include "sim/prompts/session_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "talker.h"
 #include "dialogue.h"
 #include "iuse.h"
@@ -50,7 +50,6 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -495,16 +494,17 @@ std::optional<int> iuse::camera( Character *p, item *it, const tripoint_bub_ms &
 
     const bool has_photos = edevice_photos != nullptr;
     const std::string view_label = has_photos ? _( "View photos" ) : _( "No photos in memory" );
-    ccb::sim::prompts::PromptMenuConfig cam_cfg;
-    cam_cfg.title = _( "What to do with camera?" );
-    cam_cfg.text = cam_cfg.title;
-    const std::vector<ccb::sim::prompts::PromptMenuOption> cam_options = {
-        { c_shot, "take_photo", _( "Take a photo" ), true, 't' },
-        { c_view, "view_photos", view_label, has_photos, 'v' },
+    std::vector<ccb::protocol::ChoiceOption> cam_options = {
+        { "take_photo", _( "Take a photo" ), true },
+        { "view_photos", view_label, has_photos },
     };
-    int choice = ccb::sim::prompts::choose_item_menu( "iuse::camera", cam_cfg, cam_options );
+    const ccb::protocol::ChoiceAnswer *const cam_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::select_one(
+            "iuse::camera", _( "What to do with camera?" ), std::move( cam_options ) ) );
+    int choice = ( cam_ans && !cam_ans->cancelled && cam_ans->selected_index )
+                 ? *cam_ans->selected_index : -1;
     if( choice != c_shot && !( choice == c_view && has_photos ) ) {
-        choice = ccb::sim::prompts::PROMPT_CANCEL;
+        choice = -1;
     }
 
     if( choice < 0 ) {
@@ -514,28 +514,23 @@ std::optional<int> iuse::camera( Character *p, item *it, const tripoint_bub_ms &
     map &here = get_map();
     creature_tracker &creatures = get_creature_tracker();
     if( c_shot == choice ) {
-        if( edevice_photos == nullptr ) {
-            if( room_for_photo ) {
-                item new_photos( itype_efile_photos );
-                it->get_contents().insert_item( new_photos, pocket_type::E_FILE_STORAGE );
-                edevice_photos = ccb::domains::items::get_photo_gallery( *(it) );
-            } else {
-                p->add_msg_if_player( _( "Your camera cannot hold any more photos." ) );
-                return std::nullopt;
-            }
+        if( edevice_photos == nullptr && !room_for_photo ) {
+            p->add_msg_if_player( _( "Your camera cannot hold any more photos." ) );
+            return std::nullopt;
         }
-
-        const std::optional<ccb::protocol::world_coord> aim_wc =
-            ccb::sim::prompts::look_around_simple();
-        const std::optional<tripoint_bub_ms> aim_point_ =
-            aim_wc ? std::make_optional( tripoint_bub_ms( aim_wc->x, aim_wc->y, aim_wc->z ) )
-            : std::nullopt;
-
-        if( !aim_point_ ) {
+        const ccb::protocol::ChoiceAnswer *const aim_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::target_coord( "iuse::camera_aim", _( "Aim camera where?" ) ) );
+        if( !aim_ans || aim_ans->cancelled || !aim_ans->target_coord ) {
             p->add_msg_if_player( _( "Never mind." ) );
             return std::nullopt;
         }
-        tripoint_bub_ms aim_point{ *aim_point_ };
+        if( edevice_photos == nullptr ) {
+            item new_photos( itype_efile_photos );
+            it->get_contents().insert_item( new_photos, pocket_type::E_FILE_STORAGE );
+            edevice_photos = ccb::domains::items::get_photo_gallery( *( it ) );
+        }
+        tripoint_bub_ms aim_point = here.get_bub( tripoint_abs_ms(
+            aim_ans->target_coord->x, aim_ans->target_coord->y, aim_ans->target_coord->z ) );
         bool incorrect_focus = false;
         tripoint_range<tripoint_bub_ms> aim_bounds = here.points_in_radius( aim_point, 2 );
 

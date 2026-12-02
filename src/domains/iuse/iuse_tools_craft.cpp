@@ -1,6 +1,5 @@
 #include "radio_car_control.h"
-#include "sim/prompts/session_prompt_port.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "talker.h"
 #include "dialogue.h"
 #include "iuse.h"
@@ -51,7 +50,6 @@
 #include "color.h"
 #include "construction.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "mp_client_conn.h"
 #include "mp_inventory_activity.h"
@@ -149,7 +147,6 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const itype_id itype_splinter( "splinter" );
 static const itype_id itype_stick( "stick" );
@@ -161,9 +158,39 @@ static const skill_id skill_mechanics( "mechanics" );
 std::optional<int> iuse::pack_cbm( Character *p, item *it, const tripoint_bub_ms & )
 {
     item_location bionic;
-    ccb::sim::prompts::inv_map_splice_item_into( []( const item & e ) {
-        return ccb::domains::items::is_bionic( e ) && e.has_flag( flag_NO_PACKED );
-    }, _( "Choose CBM to pack" ), pickup_range, _( "You don't have any CBMs." ), bionic );
+    {
+        const auto cbm_filter = []( const item & e ) {
+            return ccb::domains::items::is_bionic( e ) && e.has_flag( flag_NO_PACKED );
+        };
+        map &here = get_map();
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> opts;
+        for( const item_location &cand : p->all_items_loc() ) {
+            if( cand && cbm_filter( *cand ) ) {
+                opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+                candidates.push_back( cand );
+            }
+        }
+        for( const tripoint_bub_ms &pos : here.points_in_radius( p->pos_bub( here ), pickup_range ) ) {
+            for( item &map_it : here.i_at( pos ) ) {
+                if( cbm_filter( map_it ) ) {
+                    opts.push_back( { std::to_string( candidates.size() ), map_it.tname(), true } );
+                    candidates.emplace_back( map_cursor( here.get_abs( pos ) ), &map_it );
+                }
+            }
+        }
+        if( candidates.empty() ) {
+            p->add_msg_if_player( m_info, _( "You don't have any CBMs." ) );
+            return std::nullopt;
+        }
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "iuse::pack_cbm", _( "Choose CBM to pack" ), std::move( opts ) ) );
+        if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+            static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
+            bionic = candidates[*ans->selected_index];
+        }
+    }
 
     if( !bionic ) {
         return std::nullopt;
@@ -171,8 +198,9 @@ std::optional<int> iuse::pack_cbm( Character *p, item *it, const tripoint_bub_ms
     if( !bionic.get_item()->faults.empty() ) {
         const std::string prompt_msg =
             _( "This CBM is faulty.  You should mend it first.  Do you want to try?" );
-        if( ccb::sim::prompts::confirm_actor_item_yn(
-                *p, "iuse::pack_cbm_mend", prompt_msg ) ) {
+        const ccb::protocol::ChoiceAnswer *const mend_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm( "iuse::pack_cbm_mend", prompt_msg ) );
+        if( mend_ans && !mend_ans->cancelled && mend_ans->confirmed ) {
             ccb::domains::character::mend_item( *(p),  std::move( bionic ) );
         }
         return 0;
@@ -358,9 +386,25 @@ std::optional<int> iuse::gun_repair( Character *p, item *it, const tripoint_bub_
         return std::nullopt;
     }
     item_location loc;
-    ccb::sim::prompts::inv_titled_filter_loc_into( []( const item_location & loc ) {
-        return ccb::domains::items::is_firearm( *(loc) ) && !loc->has_flag( flag_NO_REPAIR );
-    }, get_avatar(), _( "Select the firearm to repair:" ), -1, {}, loc );
+    {
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> opts;
+        for( const item_location &cand : p->all_items_loc() ) {
+            if( cand && ccb::domains::items::is_firearm( *cand ) && !cand->has_flag( flag_NO_REPAIR ) ) {
+                opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+                candidates.push_back( cand );
+            }
+        }
+        if( !candidates.empty() ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse::gun_repair", _( "Select the firearm to repair:" ), std::move( opts ) ) );
+            if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+                static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
+                loc = candidates[*ans->selected_index];
+            }
+        }
+    }
     if( !loc ) {
         p->add_msg_if_player( m_info, _( "You don't have that item!" ) );
         return std::nullopt;
@@ -408,31 +452,49 @@ std::optional<int> iuse::gunmod_attach( Character *p, item *it, const tripoint_b
         return std::nullopt;
     }
 
-    do {
-        item_location loc;
-        ccb::sim::prompts::inv_gun_to_modify_into( *p, *it, loc );
-
-        if( !loc ) {
-            add_msg( m_info, _( "Never mind." ) );
+    item_location loc;
+    {
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> opts;
+        for( const item_location &cand : p->all_items_loc() ) {
+            if( cand && cand->is_gun() ) {
+                const bool compat = ccb::domains::items::is_gunmod_compatible( *cand, *it ).success();
+                opts.push_back( { std::to_string( candidates.size() ), cand->tname(), compat } );
+                candidates.push_back( cand );
+            }
+        }
+        if( candidates.empty() ) {
+            add_msg( m_info, _( "You don't have any guns to modify." ) );
             return std::nullopt;
         }
-
-        if( !ccb::domains::items::is_gunmod_compatible( *(loc),  *it ).success() ) {
-            return std::nullopt;
+        const ccb::protocol::ChoiceAnswer *const pick_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "iuse::gunmod_attach_gun", _( "Select gun to modify" ), std::move( opts ) ) );
+        if( pick_ans && !pick_ans->cancelled && pick_ans->selected_index &&
+            *pick_ans->selected_index >= 0 &&
+            static_cast<std::size_t>( *pick_ans->selected_index ) < candidates.size() ) {
+            loc = candidates[*pick_ans->selected_index];
         }
+    }
 
-        const item mod_copy( *it );
-        item modded_gun( *loc );
+    if( !loc ) {
+        add_msg( m_info, _( "Never mind." ) );
+        return std::nullopt;
+    }
 
-        modded_gun.put_in( mod_copy, pocket_type::MOD );
+    if( !ccb::domains::items::is_gunmod_compatible( *(loc), *it ).success() ) {
+        return std::nullopt;
+    }
 
-        if( !ccb::sim::prompts::inv_confirm_compare_items( *loc, modded_gun, _( "Attach modification?" ) ) ) {
-            continue;
-        }
+    const ccb::protocol::ChoiceAnswer *const confirm_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::confirm(
+            "iuse::gunmod_attach_confirm", _( "Attach modification?" ) ) );
+    if( !confirm_ans || confirm_ans->cancelled || !confirm_ans->confirmed ) {
+        return std::nullopt;
+    }
 
-        ccb::domains::character::gunmod_add( *(p),  *loc, *it );
-        return 0;
-    } while( true );
+    ccb::domains::character::gunmod_add( *(p), *loc, *it );
+    return 0;
 }
 
 std::optional<int> iuse::toolmod_attach( Character *p, item *it, const tripoint_bub_ms & )
@@ -472,8 +534,36 @@ std::optional<int> iuse::toolmod_attach( Character *p, item *it, const tripoint_
     };
 
     item_location loc;
-    ccb::sim::prompts::inv_map_splice_item_into( filter, _( "Select tool to modify:" ), 1,
-            _( "You don't have compatible tools." ), loc );
+    {
+        map &here = get_map();
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> opts;
+        for( const item_location &cand : p->all_items_loc() ) {
+            if( cand && filter( *cand ) ) {
+                opts.push_back( { std::to_string( candidates.size() ), cand->tname(), true } );
+                candidates.push_back( cand );
+            }
+        }
+        for( const tripoint_bub_ms &pos : here.points_in_radius( p->pos_bub( here ), 1 ) ) {
+            for( item &map_it : here.i_at( pos ) ) {
+                if( filter( map_it ) ) {
+                    opts.push_back( { std::to_string( candidates.size() ), map_it.tname(), true } );
+                    candidates.emplace_back( map_cursor( here.get_abs( pos ) ), &map_it );
+                }
+            }
+        }
+        if( candidates.empty() ) {
+            add_msg( m_info, _( "You don't have compatible tools." ) );
+            return std::nullopt;
+        }
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one(
+                "iuse::toolmod_attach", _( "Select tool to modify:" ), std::move( opts ) ) );
+        if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+            static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
+            loc = candidates[*ans->selected_index];
+        }
+    }
 
     if( !loc ) {
         add_msg( m_info, _( "Never mind." ) );
@@ -529,8 +619,9 @@ static item *wield_before_use( Character *const p, item *const it, const std::st
         bool proceed = !p->is_armed();
         if( !proceed ) {
             const std::string prompt_msg = string_format( msg.c_str(), it->tname() );
-            proceed = ccb::sim::prompts::confirm_item_yn(
-                          "iuse::wield_before_use", prompt_msg );
+            const ccb::protocol::ChoiceAnswer *const w_ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::confirm( "iuse::wield_before_use", prompt_msg ) );
+            proceed = w_ans && !w_ans->cancelled && w_ans->confirmed;
         }
         if( proceed ) {
             if( !p->wield( *it ) ) {
@@ -645,19 +736,31 @@ std::optional<int> iuse::post_up( Character *p, item *it, const tripoint_bub_ms 
         return here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_WALL, pnt ) && here.i_at( pnt ).size() < 10;
     };
 
-    const std::optional<ccb::protocol::world_coord> pnt_ =
-        ccb::sim::prompts::choose_adjacent_highlight_pred(
-            here, _( "Post to which wall?" ), _( "There is no applicable wall nearby." ),
-            [&f]( const ccb::protocol::world_coord c ) { return f( tripoint_bub_ms( c.x, c.y, c.z ) ); },
-            false );
-    if( !pnt_ ) {
+    std::vector<ccb::protocol::ChoiceOption> wall_hints;
+    for( const tripoint_bub_ms &cand : here.points_in_radius( p->pos_bub( here ), 1 ) ) {
+        if( f( cand ) ) {
+            const tripoint_abs_ms abs_c = here.get_abs( cand );
+            const std::string cid = string_format( "%d,%d,%d", abs_c.x(), abs_c.y(), abs_c.z() );
+            wall_hints.push_back( { cid, cid, true } );
+        }
+    }
+    if( wall_hints.empty() ) {
+        p->add_msg_if_player( m_info, _( "There is no applicable wall nearby." ) );
+        return std::nullopt;
+    }
+    const ccb::protocol::ChoiceAnswer *const wall_ans = ccb::sim::ChoiceSession::query_active(
+        ccb::protocol::ChoiceSpec::target_coord(
+            "iuse::post_up", _( "Post to which wall?" ), std::move( wall_hints ) ) );
+    if( !wall_ans || wall_ans->cancelled || !wall_ans->target_coord ) {
         return std::nullopt;
     }
 
     //copy and place used item and remove the used item from inventory
     item_location original_item( *p, it );
     item copy_item( *original_item );
-    here.add_item( tripoint_bub_ms( pnt_->x, pnt_->y, pnt_->z ), copy_item );
+    const tripoint_bub_ms post_pos = here.get_bub( tripoint_abs_ms(
+        wall_ans->target_coord->x, wall_ans->target_coord->y, wall_ans->target_coord->z ) );
+    here.add_item( post_pos, copy_item );
     original_item.remove_item();
     p->add_msg_if_player( m_good, _( "You put up the %s." ), copy_item.tname() );
 

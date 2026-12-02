@@ -41,7 +41,6 @@
 #include "mp_client_conn.h"
 #include "mp_server.h"
 #include "mp_world_session.h"
-#include "npc.h"
 #include "player_activity.h"
 #include "point.h"
 #include "rng.h"

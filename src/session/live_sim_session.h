@@ -15,6 +15,7 @@
 #include "protocol/world_view.h"
 #include "protocol/zeus_commands.h"
 #include "session/command_router.h"
+#include "session/live_play_adapters.h"
 #include "session/live_world_adapter.h"
 #include "sim/control/player_control_modes.h"
 #include "sim/session/sim_session.h"
@@ -77,10 +78,12 @@ class live_sim_session
         core::status submit_control( const protocol::control_command_envelope &cmd );
         core::status restore_primary( std::uint64_t seq, protocol::command_authority auth );
 
-        dispatch_result submit_play( const protocol::play_command_envelope &cmd );
+        dispatch_result submit_play( const protocol::play_command_envelope &cmd,
+                                     choice_resolver_fn choice_resolver = {} );
         dispatch_result submit_play( const protocol::play_command_envelope &cmd,
                                      sim::WorldRuntime &runtime,
-                                     sim::CommandDispatcher &dispatcher );
+                                     sim::CommandDispatcher &dispatcher,
+                                     choice_resolver_fn choice_resolver = {} );
         dispatch_result start_dialogue( protocol::actor_handle actor,
                                         std::int64_t preferred_npc_id );
 

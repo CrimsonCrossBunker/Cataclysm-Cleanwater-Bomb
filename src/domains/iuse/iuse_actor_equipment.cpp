@@ -1,5 +1,6 @@
 #include "iuse_actor.h"
-#include "sim/prompts/inventory_prompt_port.h"
+#include "sim/world/choice_session.h"
+#include "domains/items/item_pockets_ops.h"
 
 #include <cstdint>
 
@@ -39,7 +40,6 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -614,8 +614,14 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
     item *internal_item = nullptr;
     if( opts.size() > 1 ) {
         const std::string title = string_format( _( "Use %s" ), it.tname() );
-        int ret = ccb::sim::prompts::choose_item_label(
-                      "iuse_actor::holster", title, opts, true );
+        std::vector<ccb::protocol::ChoiceOption> choice_opts;
+        choice_opts.reserve( opts.size() );
+        for( std::size_t i = 0; i < opts.size(); ++i ) {
+            choice_opts.push_back( { std::to_string( i ), opts[i], true } );
+        }
+        const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::select_one( "iuse_actor::holster", title, std::move( choice_opts ) ) );
+        int ret = ( ans && !ans->cancelled && ans->selected_index ) ? *ans->selected_index : -1;
         if( ret < 0 || static_cast<size_t>( ret ) >= opts.size() ) {
             pos = -2;
         } else {
@@ -663,7 +669,24 @@ std::optional<int> holster_actor::use( Character *you, item &it, map *here,
 
         // iuse_actor really needs to work with item_location
         item_location item_loc = form_loc( *you, here, p, it );
-        ccb::sim::prompts::inv_insert_items( item_loc );
+        std::vector<item_location> candidates;
+        std::vector<ccb::protocol::ChoiceOption> insert_opts;
+        for( const item_location &loc : you->all_items_loc() ) {
+            if( loc && loc.get_item() != &it && ccb::domains::items::can_contain( it, *loc ).success() ) {
+                insert_opts.push_back( { std::to_string( candidates.size() ), loc->tname(), true } );
+                candidates.push_back( loc );
+            }
+        }
+        if( !candidates.empty() ) {
+            const ccb::protocol::ChoiceAnswer *const ans = ccb::sim::ChoiceSession::query_active(
+                ccb::protocol::ChoiceSpec::select_one(
+                    "iuse_actor::holster_insert", prompt, std::move( insert_opts ) ) );
+            if( ans && !ans->cancelled && ans->selected_index && *ans->selected_index >= 0 &&
+                static_cast<std::size_t>( *ans->selected_index ) < candidates.size() ) {
+                const item_location &picked = candidates[*ans->selected_index];
+                you->assign_activity( insert_item_activity_actor( item_loc, { { picked, picked->count() } } ) );
+            }
+        }
     }
 
     return 0;

@@ -78,7 +78,6 @@
 #include "messages.h"
 #include "monster.h"
 #include "mutation.h"
-#include "npc.h"
 #include "options.h"
 #include "output.h"
 #include "overmapbuffer.h"

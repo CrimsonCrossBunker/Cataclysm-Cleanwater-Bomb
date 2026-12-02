@@ -60,7 +60,6 @@
 #include "morale.h"
 #include "move_mode.h"
 #include "mutation.h"
-#include "npc.h"
 #include "options.h"
 #include "output.h"
 #include "pimpl.h"

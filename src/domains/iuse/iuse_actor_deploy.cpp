@@ -38,7 +38,7 @@
 #include "clzones.h"
 #include "condition.h"
 #include "coordinates.h"
-#include "sim/prompts/item_prompt_port.h"
+#include "sim/world/choice_session.h"
 #include "crafting.h"
 #include "creature.h"
 #include "creature_tracker.h"
@@ -121,7 +121,6 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
-#include "sim/prompts/vehicle_map_prompt_port.h"
 
 static const efftype_id effect_pet( "pet" );
 static const itype_id itype_char_smoker( "char_smoker" );
@@ -173,13 +172,15 @@ std::optional<int> place_monster_iuse::use( Character *p, item &it, map *here,
         }
     } else {
         const std::string query = string_format( _( "Place the %s where?" ), newmon.name() );
-        const std::optional<ccb::protocol::world_coord> pnt_ =
-            ccb::sim::prompts::choose_adjacent_tile( query );
-        if( !pnt_ ) {
+        const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::target_coord( "iuse_actor::place_monster", query ) );
+        if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
             return std::nullopt;
         }
+        const tripoint_bub_ms place_pos = here->get_bub( tripoint_abs_ms(
+            pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
         // place_critter_at returns the same pointer as its parameter (or null)
-        if( !g->place_critter_at( newmon_ptr, tripoint_bub_ms( pnt_->x, pnt_->y, pnt_->z ) ) ) {
+        if( !g->place_critter_at( newmon_ptr, place_pos ) ) {
             p->add_msg_if_player( m_info, _( "You can't place a %s there." ), newmon.name() );
             return std::nullopt;
         }
@@ -254,9 +255,12 @@ std::optional<int> place_npc_iuse::use( Character *p, item &, map *here,
 {
     tripoint_bub_ms npc_origin = p->pos_bub( *here );
     if( !place_randomly ) {
-        if( const std::optional<ccb::protocol::world_coord> wc =
-                ccb::sim::prompts::choose_adjacent_tile( _( "Place NPC where?" ) ) ) {
-            npc_origin = tripoint_bub_ms( wc->x, wc->y, wc->z );
+        const ccb::protocol::ChoiceAnswer *const npc_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::target_coord(
+                "iuse_actor::place_npc", _( "Place NPC where?" ) ) );
+        if( npc_ans && !npc_ans->cancelled && npc_ans->target_coord ) {
+            npc_origin = here->get_bub( tripoint_abs_ms(
+                npc_ans->target_coord->x, npc_ans->target_coord->y, npc_ans->target_coord->z ) );
         }
     }
     const tripoint_range<tripoint_bub_ms> target_range = points_in_radius( npc_origin, place_randomly ? radius : 0 );
@@ -339,10 +343,12 @@ static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
     }
     tripoint_bub_ms pnt( pos );
     if( pos == p->pos_bub( *here ) ) {
-        // TODO: Use map aware 'choose_adjacent' when available, or reject operation if not reality bubble map
-        if( const std::optional<ccb::protocol::world_coord> pnt_ =
-                ccb::sim::prompts::choose_adjacent_tile( _( "Deploy where?" ) ) ) {
-            pnt = tripoint_bub_ms( pnt_->x, pnt_->y, pnt_->z );
+        const ccb::protocol::ChoiceAnswer *const dep_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::target_coord(
+                "iuse_actor::deploy_furn", _( "Deploy where?" ) ) );
+        if( dep_ans && !dep_ans->cancelled && dep_ans->target_coord ) {
+            pnt = here->get_bub( tripoint_abs_ms(
+                dep_ans->target_coord->x, dep_ans->target_coord->y, dep_ans->target_coord->z ) );
         } else {
             return ret_val<tripoint_bub_ms>::make_failure( pos );
         }
@@ -365,8 +371,9 @@ static ret_val<tripoint_bub_ms> check_deploy_square( Character *p, item &it,
         const std::string prompt_msg = string_format(
                                            _( "Deploying %s there will make it fall down %i stories.  Do you still want to deploy it?" ),
                                            it.tname(), height );
-        if( !ccb::sim::prompts::confirm_item_yn(
-                "iuse_actor::deploy_furn_height", prompt_msg ) ) {
+        const ccb::protocol::ChoiceAnswer *const height_ans = ccb::sim::ChoiceSession::query_active(
+            ccb::protocol::ChoiceSpec::confirm( "iuse_actor::deploy_furn_height", prompt_msg ) );
+        if( !height_ans || height_ans->cancelled || !height_ans->confirmed ) {
             return ret_val<tripoint_bub_ms>::make_failure( pos );
         }
     }
