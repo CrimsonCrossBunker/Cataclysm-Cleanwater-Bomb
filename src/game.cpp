@@ -2820,8 +2820,7 @@ input_context get_default_mode_input_context()
     static const auto make_context = []( bool driving ) {
         input_context ctxt( "DEFAULTMODE", keyboard_mode::keycode );
 #if defined(__ANDROID__)
-        if( android_ui_mode::is_new_ui_build() )
-        {
+        if( android_ui_mode::is_new_ui_build() ) {
             ctxt.set_hud_scene( "gameplay.map", _( "Game map" ) );
         }
 #endif
