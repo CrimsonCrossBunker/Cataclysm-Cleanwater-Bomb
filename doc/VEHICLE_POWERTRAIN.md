@@ -512,3 +512,7 @@ variants. Artists can supply `vp_xlframe_narrow`, `vp_xlframe_small` and
 the existing extra-light frame art. Structural sprites use their physical size
 at eight subtiles per map tile, including remembered vehicle sprites. New
 prototypes install these frames; existing installed frame IDs are preserved.
+
+Oversized vehicle sprites retain their tileset offsets and transform around the
+mount's ground-tile center. This keeps tall cart baskets and hand-truck plates
+aligned with their wheels when scaled or turned, including diagonal headings.

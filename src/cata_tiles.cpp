@@ -4332,6 +4332,8 @@ bool cata_tiles::draw_sprite_at(
     geometry_input.rotation = rota;
     geometry_input.isometric = is_isometric();
     geometry_input.allow_diagonal_rotation = allow_diagonal_rota;
+    geometry_input.anchor_to_tile_center = !is_isometric() &&
+                                           pending_part_exact_angle_deg_.has_value();
     if( !is_isometric() && pending_part_exact_angle_deg_ ) {
         if( spritelist.size() <= 1 ) {
             geometry_input.exact_angle_deg = pending_part_exact_angle_deg_;
