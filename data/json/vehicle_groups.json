@@ -320,8 +320,14 @@
   {
     "type": "vehicle_group",
     "id": "police_pileup",
-    "vehicles": [ [ "policecar", 400 ],
-      [ "policecar_old", 133 ], [ "policesuv", 400 ], [ "policecar_k9", 2 ], [ "policesuv_k9", 3 ], [ "police_k9tpt", 1 ] ]
+    "vehicles": [
+      [ "policecar", 400 ],
+      [ "policecar_old", 133 ],
+      [ "policesuv", 400 ],
+      [ "policecar_k9", 2 ],
+      [ "policesuv_k9", 3 ],
+      [ "police_k9tpt", 1 ]
+    ]
   },
   {
     "type": "vehicle_group",
@@ -1733,13 +1739,17 @@
     "id": "VETS",
     "type": "vehicle_group",
     "//": "for veterinarian",
-    "vehicles": [ [ "car", 300 ],
-      [ "car_i4_20t", 25 ], [ "pickup", 100 ],
+    "vehicles": [
+      [ "car", 300 ],
+      [ "car_i4_20t", 25 ],
+      [ "pickup", 100 ],
       [ "pickup_v6_35tt", 8 ],
-      [ "pickup_v8_62_ohv", 8 ], [ "suv", 50 ],
+      [ "pickup_v8_62_ohv", 8 ],
+      [ "suv", 50 ],
       [ "suv_v6_35tt", 4 ],
       [ "suv_v8_40tt", 4 ],
-      [ "suv_v8_62_ohv", 4 ] ]
+      [ "suv_v8_62_ohv", 4 ]
+    ]
   },
   {
     "type": "vehicle_group",
@@ -2317,8 +2327,14 @@
   {
     "type": "vehicle_group",
     "id": "prison_vehicles",
-    "vehicles": [ [ "policecar", 15 ],
-      [ "policecar_old", 5 ], [ "policesuv", 15 ], [ "truck_swat", 5 ], [ "bus_prison", 25 ], [ "ambulance", 10 ] ]
+    "vehicles": [
+      [ "policecar", 15 ],
+      [ "policecar_old", 5 ],
+      [ "policesuv", 15 ],
+      [ "truck_swat", 5 ],
+      [ "bus_prison", 25 ],
+      [ "ambulance", 10 ]
+    ]
   },
   {
     "type": "vehicle_group",

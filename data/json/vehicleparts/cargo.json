@@ -34,17 +34,9 @@
     "item": "sheet_metal",
     "location": "center",
     "requirements": {
-      "install": {
-        "skills": [ [ "fabrication", 1 ] ],
-        "time": "5 m",
-        "using": [ [ "vehicle_bolt_install_simple", 1 ] ]
-      },
+      "install": { "skills": [ [ "fabrication", 1 ] ], "time": "5 m", "using": [ [ "vehicle_bolt_install_simple", 1 ] ] },
       "removal": { "skills": [ [ "fabrication", 1 ] ], "time": "5 m", "using": [ [ "vehicle_wrench_1", 1 ] ] },
-      "repair": {
-        "skills": [ [ "fabrication", 2 ], [ "mechanics", 2 ] ],
-        "time": "5 m",
-        "using": [ [ "repair_welding_lc_steel", 5 ] ]
-      }
+      "repair": { "skills": [ [ "fabrication", 2 ], [ "mechanics", 2 ] ], "time": "5 m", "using": [ [ "repair_welding_lc_steel", 5 ] ] }
     },
     "flags": [ "CARGO", "BOARDABLE", "CARGO_PASSABLE", "FLAT_SURF" ],
     "breaks_into": "ig_vp_sheet_metal",
@@ -72,11 +64,7 @@
         "using": [ [ "welding_standard", 120 ], [ "vehicle_bolt_install", 1 ] ]
       },
       "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "5 m", "using": [ [ "vehicle_weld_removal", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 1 ], [ "fabrication", 2 ] ],
-        "time": "5 m",
-        "using": [ [ "repair_welding_standard", 3 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 1 ], [ "fabrication", 2 ] ], "time": "5 m", "using": [ [ "repair_welding_standard", 3 ] ] }
     },
     "flags": [ "CARGO" ],
     "damage_reduction": { "all": 6 },
@@ -138,11 +126,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 1 ] ], "time": "20 m", "using": [ [ "welding_standard", 120 ] ] },
       "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "5 m", "using": [ [ "vehicle_weld_removal", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 1 ], [ "fabrication", 2 ] ],
-        "time": "5 m",
-        "using": [ [ "repair_welding_standard", 3 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 1 ], [ "fabrication", 2 ] ], "time": "5 m", "using": [ [ "repair_welding_standard", 3 ] ] }
     },
     "flags": [ "CARGO" ],
     "damage_reduction": { "all": 4 },
@@ -167,11 +151,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 1 ] ], "time": "150 s", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "150 s", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 1 ], [ "fabrication", 1 ] ],
-        "time": "2 m",
-        "using": [ [ "repair_welding_standard", 1 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 1 ], [ "fabrication", 1 ] ], "time": "2 m", "using": [ [ "repair_welding_standard", 1 ] ] }
     },
     "flags": [ "CARGO", "CARGO_PASSABLE" ],
     "damage_reduction": { "all": 6 },

@@ -3,10 +3,7 @@
     "id": "vehicle_shift_down",
     "category": "DEFAULTMODE",
     "name": "Vehicle: shift down (manual transmission)",
-    "bindings": [
-      { "input_method": "keyboard_any", "key": "-" },
-      { "input_method": "keyboard_code", "key": "KEYPAD_MINUS" }
-    ]
+    "bindings": [ { "input_method": "keyboard_any", "key": "-" }, { "input_method": "keyboard_code", "key": "KEYPAD_MINUS" } ]
   },
   {
     "id": "vehicle_shift_up",

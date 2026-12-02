@@ -142,7 +142,7 @@
     "durability": 340,
     "sub_size": [ 30, 13 ],
     "hardness": 16,
-    "shell": { "drag_coeff": 0.30, "frontal_height_m": 1.42, "crumple_absorption": 0.32, "hardness": 16 }
+    "shell": { "drag_coeff": 0.3, "frontal_height_m": 1.42, "crumple_absorption": 0.32, "hardness": 16 }
   },
   {
     "id": "shell_sedan",
@@ -194,7 +194,7 @@
     "sub_size": [ 48, 18 ],
     "hardness": 26,
     "damage_reduction": { "all": 24, "bullet": 16, "cut": 30, "stab": 30 },
-    "shell": { "drag_coeff": 0.56, "frontal_height_m": 2.55, "crumple_absorption": 0.30, "hardness": 26 }
+    "shell": { "drag_coeff": 0.56, "frontal_height_m": 2.55, "crumple_absorption": 0.3, "hardness": 26 }
   },
   {
     "id": "shell_long_body",

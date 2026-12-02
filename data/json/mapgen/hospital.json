@@ -5,7 +5,12 @@
     "name": "Pickup Truck",
     "grid_scale": 8,
     "curb_mass": "2240 kg",
-    "blueprint": [ [ "-o--+o-" ], [ "==='#'|" ], [ "==='#'|" ], [ "-o--+o-" ] ],
+    "blueprint": [
+      [ "-o--+o-" ],
+      [ "==='#'|" ],
+      [ "==='#'|" ],
+      [ "-o--+o-" ]
+    ],
     "parts": [
       { "x": 0, "y": 0, "parts": [ "frame_narrow#vertical", "shifter_console" ] },
       {
@@ -43,12 +48,7 @@
       {
         "x": -12,
         "y": -4,
-        "parts": [
-          "frame#cross",
-          { "part": "tank", "fuel": "gasoline" },
-          "cargo_space",
-          "muffler"
-        ]
+        "parts": [ "frame#cross", { "part": "tank", "fuel": "gasoline" }, "cargo_space", "muffler" ]
       },
       { "x": -12, "y": 4, "parts": [ "frame#cross", "cargo_space" ] },
       { "x": -12, "y": 6, "parts": [ "frame_narrow#vertical", "halfboard#vertical_right" ] },

@@ -18,18 +18,48 @@
     "hardness": 30,
     "variants": [
       { "id": "horizontal", "label": "Horizontal", "symbols": "──│───│─", "symbols_broken": "#" },
-      { "id": "horizontal_front", "label": "Front Horizontal", "symbols": "──│───│─", "symbols_broken": "#" },
-      { "id": "horizontal_rear", "label": "Rear Horizontal", "symbols": "──│───│─", "symbols_broken": "#" },
-      { "id": "horizontal_2", "label": "Thick Horizontal", "symbols": "━━┃━━━┃━", "symbols_broken": "#" },
-      { "id": "horizontal_2_front", "label": "Front Thick Horizontal", "symbols": "━━┃━━━┃━", "symbols_broken": "#" },
+      {
+        "id": "horizontal_front",
+        "label": "Front Horizontal",
+        "symbols": "──│───│─",
+        "symbols_broken": "#"
+      },
+      {
+        "id": "horizontal_rear",
+        "label": "Rear Horizontal",
+        "symbols": "──│───│─",
+        "symbols_broken": "#"
+      },
+      {
+        "id": "horizontal_2",
+        "label": "Thick Horizontal",
+        "symbols": "━━┃━━━┃━",
+        "symbols_broken": "#"
+      },
+      {
+        "id": "horizontal_2_front",
+        "label": "Front Thick Horizontal",
+        "symbols": "━━┃━━━┃━",
+        "symbols_broken": "#"
+      },
       { "id": "vertical", "label": "Vertical", "symbols": "│\\─/│\\─/", "symbols_broken": "#" },
       { "id": "vertical_left", "label": "Left Vertical", "symbols": "│\\─/│\\─/", "symbols_broken": "#" },
       { "id": "vertical_right", "label": "Right Vertical", "symbols": "│\\─/│\\─/", "symbols_broken": "#" },
       { "id": "vertical_T_left", "label": "Left T Joint", "symbols": "│\\─/│\\─/", "symbols_broken": "#" },
       { "id": "vertical_T_right", "label": "Right T Joint", "symbols": "│\\─/│\\─/", "symbols_broken": "#" },
       { "id": "vertical_2", "label": "Thick Vertical", "symbols": "┃┃━┃┃┃━┃", "symbols_broken": "#" },
-      { "id": "vertical_2_left", "label": "Left Thick Vertical", "symbols": "┃┃━┃┃┃━┃", "symbols_broken": "#" },
-      { "id": "vertical_2_right", "label": "Right Thick Vertical", "symbols": "┃┃━┃┃┃━┃", "symbols_broken": "#" },
+      {
+        "id": "vertical_2_left",
+        "label": "Left Thick Vertical",
+        "symbols": "┃┃━┃┃┃━┃",
+        "symbols_broken": "#"
+      },
+      {
+        "id": "vertical_2_right",
+        "label": "Right Thick Vertical",
+        "symbols": "┃┃━┃┃┃━┃",
+        "symbols_broken": "#"
+      },
       { "id": "cover", "label": "Cover", "symbols": "^^<vvv>^", "symbols_broken": "#" },
       { "id": "cross", "label": "Cross", "symbols": "┼X┼X┼X┼X", "symbols_broken": "#" },
       { "id": "ne", "label": "Front Right", "symbols": "┐┐┌└└└┘┐", "symbols_broken": "#" },
@@ -215,10 +245,7 @@
     "item": "xlframe",
     "durability": 150,
     "description": "A small, lightweight frame made from pipework.  Other vehicle components can be mounted on it, and it can be attached to other frames to increase the vehicle's size.",
-    "breaks_into": [
-      { "item": "material_aluminium_ingot", "count": [ 1, 4 ] },
-      { "item": "scrap_aluminum", "count": [ 3, 10 ] }
-    ],
+    "breaks_into": [ { "item": "material_aluminium_ingot", "count": [ 1, 4 ] }, { "item": "scrap_aluminum", "count": [ 3, 10 ] } ],
     "//": "assuming about 50 cm square for a frame's welds",
     "requirements": {
       "install": {
@@ -246,10 +273,7 @@
     "durability": 150,
     "description": "A small, lightweight frame made from pipework.  Other vehicle components can be mounted on it, and it can be attached to other frames to increase the vehicle's size.  If all the frames and components of a vehicle are foldable, the vehicle can be folding into a small package and picked up as a normal item.",
     "folded_volume": "2500 ml",
-    "breaks_into": [
-      { "item": "material_aluminium_ingot", "count": [ 1, 4 ] },
-      { "item": "scrap_aluminum", "count": [ 3, 10 ] }
-    ],
+    "breaks_into": [ { "item": "material_aluminium_ingot", "count": [ 1, 4 ] }, { "item": "scrap_aluminum", "count": [ 3, 10 ] } ],
     "//": "assuming about 50 cm square for a frame's welds",
     "requirements": {
       "install": {

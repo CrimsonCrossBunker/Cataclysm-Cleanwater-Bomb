@@ -16,11 +16,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 1 ] ], "time": "200 s", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "200 s", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 1 ] ],
-        "time": "20 s",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 4 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 1 ] ], "time": "20 s", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 4 ] ] }
     },
     "flags": [ "AISLE_LIGHT", "ENABLED_DRAINS_EPOWER" ],
     "sub_size": [ 2, 2 ],
@@ -48,11 +44,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 1 ] ], "time": "200 s", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "200 s", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 1 ] ],
-        "time": "20 s",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 4 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 1 ] ], "time": "20 s", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 4 ] ] }
     },
     "flags": [ "CIRCLE_LIGHT", "ENABLED_DRAINS_EPOWER" ],
     "sub_size": [ 2, 2 ],
@@ -86,11 +78,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 1 ] ], "time": "200 s", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "200 s", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 1 ] ],
-        "time": "20 s",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 4 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 1 ] ], "time": "20 s", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 4 ] ] }
     },
     "flags": [ "CONE_LIGHT", "ENABLED_DRAINS_EPOWER" ],
     "sub_size": [ 2, 2 ],
@@ -113,11 +101,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 1 ] ], "time": "200 s", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "200 s", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 1 ] ],
-        "time": "20 s",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 3 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 1 ] ], "time": "20 s", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 3 ] ] }
     },
     "flags": [ "CONE_LIGHT", "ENABLED_DRAINS_EPOWER" ],
     "sub_size": [ 2, 2 ],
@@ -177,11 +161,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 1 ] ], "time": "200 s", "using": [ [ "vehicle_screw", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 1 ] ], "time": "200 s", "using": [ [ "vehicle_screw", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 1 ] ],
-        "time": "20 s",
-        "using": [ [ "adhesive", 1 ], [ "soldering_standard", 4 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 1 ] ], "time": "20 s", "using": [ [ "adhesive", 1 ], [ "soldering_standard", 4 ] ] }
     },
     "flags": [ "CIRCLE_LIGHT", "ENABLED_DRAINS_EPOWER" ],
     "damage_reduction": { "all": 6 },

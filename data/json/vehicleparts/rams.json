@@ -120,7 +120,7 @@
         "time": "20 m",
         "using": [ [ "vehicle_weld_removal", 1 ], [ "vehicle_wrench_2", 1 ] ]
       },
-      "repair": { }
+      "repair": {  }
     },
     "sub_size": [ 4, 6 ],
     "hardness": 78,
@@ -171,9 +171,7 @@
     "durability": 825,
     "breaks_into": "ig_vp_steel_plate",
     "damage_reduction": { "all": 70 },
-    "requirements": {
-      "repair": { "skills": [ [ "mechanics", 3 ] ], "time": "10 m", "using": [ [ "repair_welding_lc_steel", 6 ] ] }
-    },
+    "requirements": { "repair": { "skills": [ [ "mechanics", 3 ] ], "time": "10 m", "using": [ [ "repair_welding_lc_steel", 6 ] ] } },
     "sub_size": [ 3, 6 ],
     "hardness": 42
   },
@@ -232,10 +230,7 @@
     "damage_modifier": 50,
     "durability": 40,
     "description": "A mattress, strapped onto the vehicle.  It could serve to blunt any impact.",
-    "breaks_into": [
-      { "item": "sheet_cotton", "count": [ 5, 6 ] },
-      { "item": "cotton_patchwork", "count": [ 8, 15 ] }
-    ],
+    "breaks_into": [ { "item": "sheet_cotton", "count": [ 5, 6 ] }, { "item": "cotton_patchwork", "count": [ 8, 15 ] } ],
     "requirements": {
       "install": { "skills": [ [ "mechanics", 0 ] ], "time": "5 m", "using": [ [ "rope_natural_short", 2 ] ] },
       "removal": { "skills": [ [ "mechanics", 0 ] ], "time": "5 m", "using": [  ] }

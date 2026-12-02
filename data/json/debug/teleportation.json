@@ -51,7 +51,11 @@
     "//": "Test vehicle for dimensional travel",
     "grid_scale": 8,
     "curb_mass": "1850 kg",
-    "blueprint": [ [ "---" ], [ "+#|" ], [ "---" ] ],
+    "blueprint": [
+      [ "---" ],
+      [ "+#|" ],
+      [ "---" ]
+    ],
     "parts": [
       { "x": 0, "y": 0, "parts": [ "hdframe", "seat", "controls", "shell_micro" ] },
       { "x": -5, "y": -4, "parts": [ "frame_narrow#vertical", "board", "roof" ] },

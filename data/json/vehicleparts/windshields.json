@@ -37,12 +37,42 @@
       { "id": "vertical", "label": "Vertical", "symbols": "│\\─/│\\─/", "symbols_broken": "0" },
       { "id": "vertical_left", "label": "Left Vertical", "symbols": "│\\─/│\\─/", "symbols_broken": "0" },
       { "id": "vertical_right", "label": "Right Vertical", "symbols": "│\\─/│\\─/", "symbols_broken": "0" },
-      { "id": "vertical_2_left", "label": "Left Thick Vertical", "symbols": "│\\─/│\\─/", "symbols_broken": "0" },
-      { "id": "vertical_2_right", "label": "Right Thick Vertical", "symbols": "│\\─/│\\─/", "symbols_broken": "0" },
-      { "id": "horizontal_front", "label": "Front Horizontal", "symbols": "──│───│─", "symbols_broken": "0" },
-      { "id": "horizontal_front_edge", "label": "Front Edge Horizontal", "symbols": "^^<vvv>^", "symbols_broken": "0" },
-      { "id": "horizontal_rear", "label": "Rear Horizontal", "symbols": "──│───│─", "symbols_broken": "0" },
-      { "id": "horizontal_rear_edge", "label": "Rear Edge Horizontal", "symbols": "━━┃━━━┃━", "symbols_broken": "0" },
+      {
+        "id": "vertical_2_left",
+        "label": "Left Thick Vertical",
+        "symbols": "│\\─/│\\─/",
+        "symbols_broken": "0"
+      },
+      {
+        "id": "vertical_2_right",
+        "label": "Right Thick Vertical",
+        "symbols": "│\\─/│\\─/",
+        "symbols_broken": "0"
+      },
+      {
+        "id": "horizontal_front",
+        "label": "Front Horizontal",
+        "symbols": "──│───│─",
+        "symbols_broken": "0"
+      },
+      {
+        "id": "horizontal_front_edge",
+        "label": "Front Edge Horizontal",
+        "symbols": "^^<vvv>^",
+        "symbols_broken": "0"
+      },
+      {
+        "id": "horizontal_rear",
+        "label": "Rear Horizontal",
+        "symbols": "──│───│─",
+        "symbols_broken": "0"
+      },
+      {
+        "id": "horizontal_rear_edge",
+        "label": "Rear Edge Horizontal",
+        "symbols": "━━┃━━━┃━",
+        "symbols_broken": "0"
+      },
       { "id": "wheel_left", "label": "Wheel Left", "symbols": "┌┌└┘┘┘┐┌", "symbols_broken": "0" },
       { "id": "wheel_right", "label": "Wheel Right", "symbols": "┐┐┌└└└┘┐", "symbols_broken": "0" }
     ]

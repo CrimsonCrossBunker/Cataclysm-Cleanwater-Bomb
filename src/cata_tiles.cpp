@@ -937,9 +937,9 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                 if( !temp.has_value() ) {
                     continue;
                 }
-                const point tile_pos = *temp;
-                const bool outside_view = tile_pos.y < min_visible.y || tile_pos.y > max_visible.y ||
-                                          tile_pos.x < min_visible.x || tile_pos.x > max_visible.x;
+                const point map_pos = *temp;
+                const bool outside_view = map_pos.y < min_visible.y || map_pos.y > max_visible.y ||
+                                          map_pos.x < min_visible.x || map_pos.x > max_visible.x;
                 for( int zlevel = center.z(); zlevel >= draw_min_z; --zlevel ) {
                     const tripoint_bub_ms pos( point_bub_ms( *temp ), zlevel );
                     const bool is_center_z = zlevel == center.z();
@@ -976,7 +976,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                         if( g->display_overlay_state( ACTION_DISPLAY_SCENT ) && !invisible[0] ) {
                             const int scent_value = get_scent().get( pos );
                             if( scent_value > 0 ) {
-                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( tile_pos ) ) + half_tile,
+                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ) + half_tile,
                                                                 formatted_text( std::to_string( scent_value ),
                                                                         8 + catacurses::yellow, direction::NORTH ) );
                             }
@@ -987,7 +987,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                         if( g->display_overlay_state( ACTION_DISPLAY_SCENT_TYPE ) && !invisible[0] ) {
                             const scenttype_id scent_type = get_scent().get_type( pos );
                             if( !scent_type.is_empty() ) {
-                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( tile_pos ) ) + half_tile,
+                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ) + half_tile,
                                                                 formatted_text( scent_type.c_str(),
                                                                         8 + catacurses::yellow, direction::NORTH ) );
                             }
@@ -1005,7 +1005,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                 } else {
                                     col = catacurses::cyan;
                                 }
-                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( tile_pos ) ) + half_tile,
+                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ) + half_tile,
                                                                 formatted_text( std::to_string( rad_value ),
                                                                         8 + col, direction::NORTH ) );
                             }
@@ -1022,7 +1022,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                 } else {
                                     color = catacurses::white;
                                 }
-                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( tile_pos ) ) + half_tile,
+                                overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ) + half_tile,
                                                                 formatted_text( std::to_string( val ), color,
                                                                         direction::NORTH ) );
                             }
@@ -1057,7 +1057,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             } else {
                                 temp_str = string_format( "%.0f", units::to_fahrenheit( temp_value ) );
                             }
-                            overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( tile_pos ) ),
+                            overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ),
                                                             formatted_text( temp_str, color,
                                                                     text_alignment::left ) );
                         }
@@ -1082,7 +1082,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             }
 
                             std::string snow_str = string_format( "%.0f", snow_mm );
-                            overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( tile_pos ) ),
+                            overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ),
                                                             formatted_text( snow_str, color,
                                                                     text_alignment::left ) );
                         }
@@ -1096,11 +1096,11 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                                     SDL_Color{ 192, 192, 192, 255 };
                             block_color.a = 100;
                             color_blocks_cache_.first = SDL_BLENDMODE_BLEND;
-                            color_blocks_cache_.second.emplace( player_to_screen( point_bub_ms( tile_pos ) ), block_color );
+                            color_blocks_cache_.second.emplace( player_to_screen( point_bub_ms( map_pos ) ), block_color );
 
                             // overlay string
                             std::string visibility_str = visibility ? "+" : "-";
-                            overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( tile_pos ) ) + quarter_tile,
+                            overlay_strings_cache_.emplace( player_to_screen( point_bub_ms( map_pos ) ) + quarter_tile,
                                                             formatted_text( visibility_str, catacurses::black,
                                                                     direction::NORTH ) );
                         }
@@ -1113,7 +1113,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                                 SDL_Color blue = { 0, 0, 255, 255 };
                                 lighting_colors = color_linear_interpolate( white, blue, 9 );
                             }
-                            point tile_pos = player_to_screen( point_bub_ms( tile_pos ) );
+                            point tile_pos = player_to_screen( point_bub_ms( map_pos ) );
 
                             // color overlay
                             SDL_Color color = lighting_colors[std::min( std::max( 0, color_hue ), 10 )];
@@ -5223,7 +5223,7 @@ bool cata_tiles::draw_vehicle_preview( const catacurses::window &w_disp, const v
             const point_rel_ms q_sub = ( vp.mount + cursor_vp_mount ).rotate( 3 );
             const point cell( divide_round_down( q_sub.x(), subtile_step ),
                               divide_round_down( q_sub.y(), subtile_step ) );
-            const tripoint_bub_ms screen_tile( cell, 0 );
+            const tripoint_bub_ms screen_tile( tripoint( cell, 0 ) );
             const point remainder = q_sub.raw() - cell * subtile_step;
             restore_on_out_of_scope restore_tint( pending_part_tint_ );
             restore_on_out_of_scope restore_off( pending_part_offset_ );

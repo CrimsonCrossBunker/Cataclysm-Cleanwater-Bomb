@@ -73,11 +73,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 6 ] ], "time": "2 h", "using": [ [ "welding_standard", 20 ] ] },
       "removal": { "skills": [ [ "mechanics", 6 ] ], "time": "2 h", "using": [ [ "vehicle_weld_removal", 4 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 7 ] ],
-        "time": "2 h",
-        "using": [ [ "welding_standard", 10 ], [ "steel_tiny", 1 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 7 ] ], "time": "2 h", "using": [ [ "welding_standard", 10 ], [ "steel_tiny", 1 ] ] }
     },
     "durability": 100,
     "damage_modifier": 80,
