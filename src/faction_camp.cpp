@@ -5580,6 +5580,10 @@ void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character
         return;
     }
 
+    if( food.calories == 0 && food.vitamins().empty() ) {
+        return;
+    }
+
     // Split the food into equal sized portions.
     food /= num_workers;
     for( const auto &worker_reference : workers ) {
@@ -5989,8 +5993,7 @@ nutrients faction_template::consume_food_supply( const nutrients &consumed )
     // only non-perishable food
     if( _food_supply.size() < 2 ) {
         if( _food_supply.empty() ) {
-            debugmsg( "Consuming food but no food in store??" );
-            return nutrients();
+            return to_supply;
         }
         _food_supply.front().second = consume_left_behind( to_supply, _food_supply.front().second );
         // whatever remains was not consumed
