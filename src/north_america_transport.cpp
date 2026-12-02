@@ -1257,7 +1257,7 @@ const urban_viaduct_registry &get_urban_viaduct_registry()
                                     { false, true, std::hypot( routes[i].end.x - routes[k].begin.x, routes[i].end.y - routes[k].begin.y ) },
                                     { false, false, std::hypot( routes[i].end.x - routes[k].end.x, routes[i].end.y - routes[k].end.y ) }
                                 }};
-                            const ep_pair *const best = std::min_element( pairs.begin(), pairs.end(),
+                            const std::array<ep_pair, 4>::const_iterator best = std::min_element( pairs.begin(), pairs.end(),
                             []( const ep_pair & a, const ep_pair & b ) {
                                 return a.dist < b.dist;
                             } );
