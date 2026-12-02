@@ -967,7 +967,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                             break;
                         }
                     } else {
-                        ll = ch2.visibility_cache[x][y];
+                        ll = ch2.visibility_cache[map_pos.x][map_pos.y];
                     }
 
                     if( is_center_z ) {
@@ -1129,7 +1129,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
 
                         if( g->display_overlay_state( ACTION_DISPLAY_LIGHTING ) ) {
                             if( g->displaying_lighting_condition == 0 ) {
-                                const float light = here.ambient_light_at( {x, y, center.z()} );
+                                const float light = here.ambient_light_at( tripoint_bub_ms( point_bub_ms( map_pos ), center.z() ) );
                                 // note: lighting will be constrained in the [1.0, 11.0] range.
                                 int intensity =
                                     static_cast<int>( std::max( 1.0, LIGHT_AMBIENT_LIT - light + 1.0 ) ) - 1;
@@ -1138,7 +1138,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                         }
 
                         if( g->display_overlay_state( ACTION_DISPLAY_TRANSPARENCY ) ) {
-                            const float tr = here.light_transparency( tripoint_bub_ms{x, y, center.z()} );
+                            const float tr = here.light_transparency( tripoint_bub_ms( point_bub_ms( map_pos ), center.z() ) );
                             int intensity =  tr <= LIGHT_TRANSPARENCY_SOLID ? 10 :  static_cast<int>
                                              ( ( tr - LIGHT_TRANSPARENCY_OPEN_AIR ) * 8 );
                             draw_debug_tile( intensity, string_format( "%.2f", tr ) );

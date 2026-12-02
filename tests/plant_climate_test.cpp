@@ -485,8 +485,8 @@ TEST_CASE( "crop_soil_source_rejects_unknown_values", "[farming][json]" )
 
 TEST_CASE( "crop_heat_units_account_for_cold_and_heat_stress", "[farming][weather]" )
 {
-    const crop_climate_profile tomato{ 10, 26, 0, 38, 690, 510, 88, 0.68 };
-    const crop_climate_profile pea{ 4.4, 19, -4, 29, 480, 320, 63, 0.7 };
+    const crop_climate_profile tomato{ 10, 26, 0, 38, 690, 510, 88, 0.68, 0, 0 };
+    const crop_climate_profile pea{ 4.4, 19, -4, 29, 480, 320, 63, 0.7, 0, 0 };
 
     CHECK( tomato.heat_units( 14, 24 ) == Approx( 9 ) );
     CHECK( tomato.heat_units( 7, 11 ) == 0 );
@@ -511,8 +511,8 @@ TEST_CASE( "closed_windows_and_walls_retain_heat_longer", "[weather]" )
 
 TEST_CASE( "regional_field_calendar_tracks_pre_cataclysm_sowing", "[farming][weather]" )
 {
-    const field_crop spring{ itype_seed_potato_raw, 116, 294 };
-    const field_crop winter{ itype_seed_red_winter_wheat, 275, 200 };
+    const field_crop spring{ itype_seed_potato_raw, 116, 294, 0 };
+    const field_crop winter{ itype_seed_red_winter_wheat, 275, 200, 0 };
     const time_duration year = calendar::year_length();
     const time_point new_year = calendar::turn_zero - calendar::turn_zero_offset();
     const time_point may = new_year + year * ( 139.0 / 365 );
