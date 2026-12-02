@@ -506,7 +506,7 @@ bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool f
 
     if( z_change || src.z() != dp.z() ) {
         if( z_change ) {
-            g->vertical_move( z_change, true );
+            g->vertical_move( player_character, z_change, true );
             // vertical moves can flush the caches, so make sure we're still in the cache
             ccb::domains::maps::add_vehicle_to_cache( *(dest),  &veh );
         }

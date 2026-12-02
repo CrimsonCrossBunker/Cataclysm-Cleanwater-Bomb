@@ -577,6 +577,23 @@ bool check_vertical_move_allowed( Character &who, const int64_t requested_z )
     return true;
 }
 
+bool preflight_vertical_push_choice( const Character &who, const bool force,
+                                     const bool local_input,
+                                     const vertical_move_choices *const choices )
+{
+    if( force || choices != nullptr || !local_input ||
+        who.body_state().grab_point == tripoint_rel_ms::zero ) {
+        return true;
+    }
+    ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
+        "move::vertical_push_dir",
+        _( "Select a direction to push grabbed object towards." ) );
+    spec.prompt_key = "relative_dir";
+    ccb::sim::ChoiceSession::query_active( std::move( spec ) );
+    ccb::sim::ChoiceSession *const session = ccb::sim::active_choice_session();
+    return session == nullptr || !session->has_pending_choice();
+}
+
 void spend_vertical_move_cost( Character &who, const int move_cost )
 {
     if( who.is_mounted() ) {
@@ -685,6 +702,10 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
 
     const std::vector<shared_ptr_fast<monster>> monsters_following =
         collect_vertical_followers( who, here, creatures, pos, movez );
+
+    if( !preflight_vertical_push_choice( who, force, local_input, choices ) ) {
+        return;
+    }
 
     spend_vertical_move_cost( who, move_cost );
     if( surfacing || submerging ) {

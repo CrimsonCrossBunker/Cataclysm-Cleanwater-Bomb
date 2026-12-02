@@ -689,11 +689,6 @@ bool game::walk_move( Character &who, const tripoint_bub_ms &dest_loc, const boo
                who, dest_loc, via_ramp, furniture_move, choices );
 }
 
-void game::vertical_move( int movez, bool force, bool peeking )
-{
-    vertical_move( sim_world().u, movez, force, peeking );
-}
-
 void game::vertical_move( Character &who, int movez, bool force, bool peeking,
                           const vertical_move_choices *choices )
 {

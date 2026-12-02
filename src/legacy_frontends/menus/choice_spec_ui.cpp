@@ -303,3 +303,10 @@ protocol::CommandResult dispatch_interactive_command(
 }
 
 } // namespace ccb::legacy_frontends::menus
+
+void game::vertical_move( int movez, bool force, bool peeking )
+{
+    ccb::legacy_frontends::menus::run_with_interactive_choices( [&]() {
+        vertical_move( sim_world().u, movez, force, peeking );
+    } );
+}

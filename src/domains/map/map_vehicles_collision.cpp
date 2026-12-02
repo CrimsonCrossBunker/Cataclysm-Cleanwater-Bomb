@@ -468,11 +468,11 @@ void displace_vehicle_riders( map &map_self, vehicle &veh, const Character &play
     }
 }
 
-void finish_vehicle_zlevel_displacement( map &map_self, vehicle &veh, submap *dst_submap,
-        const tripoint_bub_ms &src, const tripoint_bub_ms &dst, int z_change )
+void finish_vehicle_zlevel_displacement( map &map_self, vehicle &veh, Character &player_character,
+        submap *dst_submap, const tripoint_bub_ms &src, const tripoint_bub_ms &dst, int z_change )
 {
     if( z_change ) {
-        g->vertical_move( z_change, true );
+        g->vertical_move( player_character, z_change, true );
         // vertical moves can flush the caches, so make sure we're still in the cache
         ccb::domains::maps::cache_vehicle_parts( map_self, veh );
     }
@@ -578,7 +578,8 @@ bool ccb::domains::maps::displace_vehicle( map &map_self, vehicle &veh, const tr
     ccb::domains::maps::cache_vehicle_parts( map_self, veh );
 
     if( z_change || src.z() != dst.z() ) {
-        finish_vehicle_zlevel_displacement( map_self, veh, dst_submap, src, dst, z_change );
+        finish_vehicle_zlevel_displacement( map_self, veh, player_character, dst_submap, src, dst,
+                                            z_change );
     }
 
     if( remote ) {

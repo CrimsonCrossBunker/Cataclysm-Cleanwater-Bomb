@@ -44,7 +44,7 @@ static time_duration reproduction_interval( const mtype &type )
     return std::max( 1_turns, base_interval / speed );
 }
 
-monster::monster() : uid_( generate_next_monster_uid() )
+monster::monster() : uid_( generate_next_monster_uid() ), type( nullptr )
 {
     unset_dest();
     moves = 0;

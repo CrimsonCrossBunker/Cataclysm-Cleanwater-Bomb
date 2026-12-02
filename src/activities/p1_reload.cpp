@@ -287,14 +287,14 @@ void reload_activity_actor::reload( player_activity &act, Character &who, int lo
         // remote operation opening a menu on the host.
         reload_ret = 2;
     } else {
-        const std::vector<ccb::protocol::ChoiceOption> options = {
-            { "wield", wield_label, wield_check },
-            { "drop", drop_label, true }
-        };
+        std::vector<ccb::protocol::ChoiceOption> options;
+        options.reserve( 2 );
+        options.push_back( { "wield", wield_label, wield_check } );
+        options.push_back( { "drop", drop_label, true } );
         const std::optional<ccb::protocol::ChoiceAnswer> ans =
             ccb::sim::ChoiceSession::consume_active(
                 ccb::protocol::ChoiceSpec::select_one(
-                    "activity::reload_overflow", prompt_text, options ) );
+                    "activity::reload_overflow", prompt_text, std::move( options ) ) );
         reload_ret = ( ans && !ans->cancelled && ans->selected_id == "wield" && wield_check )
                      ? 1 : 2;
     }

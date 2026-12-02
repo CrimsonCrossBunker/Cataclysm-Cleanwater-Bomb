@@ -512,6 +512,9 @@ nc_color monster::color_with_effects() const
 
 ccb::sim::ActorCapabilities monster::capabilities() const
 {
+    if( type == nullptr ) {
+        return ccb::sim::ActorCapabilities::for_monster( false, false, false, false, false );
+    }
     return ccb::sim::ActorCapabilities::for_monster(
                has_flag( mon_flag_CAN_OPEN_DOORS ),
                has_flag( mon_flag_CLIMBS ),
@@ -532,6 +535,9 @@ std::unique_ptr<const_talker> monster::make_const_talker() const
 
 std::optional<mtype_id> monster::monster_type_id() const
 {
+    if( type == nullptr || !is_monster() ) {
+        return std::nullopt;
+    }
     return type->id;
 }
 
@@ -543,7 +549,7 @@ std::optional<uint64_t> monster::ensure_monster_uid()
 
 std::string_view monster::creature_bodytype() const
 {
-    return type->bodytype;
+    return type != nullptr ? std::string_view( type->bodytype ) : std::string_view();
 }
 
 void monster::bind_monster_as_ally( monster &victim ) const

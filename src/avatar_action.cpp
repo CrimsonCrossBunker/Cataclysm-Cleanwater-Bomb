@@ -822,13 +822,13 @@ void avatar_action::use_item( Character &you, item_location &loc, std::string co
     if( loc->is_gun() && !loc->is_gunmod() && method.empty() ) {
         bool manage = true;
         if( loc->type->has_use() || ccb::domains::items::has_relic_activation( *(loc) ) ) {
-            const std::vector<ccb::protocol::ChoiceOption> options = {
-                { "manage", _( "Manage gun modifications" ), true },
-                { "activate", _( "Activate item" ), true }
-            };
+            std::vector<ccb::protocol::ChoiceOption> options;
+            options.reserve( 2 );
+            options.push_back( { "manage", _( "Manage gun modifications" ), true } );
+            options.push_back( { "activate", _( "Activate item" ), true } );
             const ccb::protocol::ChoiceAnswer *ans = ccb::sim::ChoiceSession::query_active(
                 ccb::protocol::ChoiceSpec::select_one(
-                    "item::use_gun_choice", loc->tname(), options ) );
+                    "item::use_gun_choice", loc->tname(), std::move( options ) ) );
             if( ans == nullptr || ans->cancelled ||
                 ( ans->selected_id != "manage" && ans->selected_id != "activate" ) ) {
                 return;
