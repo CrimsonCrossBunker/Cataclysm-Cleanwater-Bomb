@@ -12806,19 +12806,42 @@ function CcbVitaminsApi.definitions(options) end
 ---@field details? boolean
 ---@field order? "id"|"native" Default id; native retains registry enumeration order before filtering and pagination.
 
+---@class CcbRegistrySnapshot
+---@field kind string
+---@field name? string
+---@field book_skill? string Raw skill ID, present only for books that teach a skill.
+
+---@class CcbRegistryRawSnapshot: CcbRegistrySnapshot
+---@field id string
+
+---@class CcbRegistryTypedSnapshot: CcbRegistrySnapshot
+---@field id GameId
+---@field value string
+---@field valid true
+---@field detail_level "snapshot"|"identity"
+
 ---@class CcbRegistryDefinitionsApi
 local CcbRegistryDefinitionsApi = {}
+---@param id GameId
+---@return CcbRegistryTypedSnapshot? snapshot
+function CcbRegistryDefinitionsApi.get(id) end
+
 ---@param kind string
 ---@param options? CcbRegistryQuery
----@return table page
+---@return table page Item entries include `book_skill` when `details` is true and the book teaches a skill.
 function CcbRegistryDefinitionsApi.list(kind, options) end
 
 ---@class CcbRegistryApi
 ---@field definitions CcbRegistryDefinitionsApi
 local CcbRegistryApi = {}
 ---@param kind string
+---@param id string
+---@return CcbRegistryRawSnapshot? snapshot
+function CcbRegistryApi.get(kind, id) end
+
+---@param kind string
 ---@param options? CcbRegistryQuery
----@return table page
+---@return table page Item entries include `book_skill` when `details` is true and the book teaches a skill.
 function CcbRegistryApi.list(kind, options) end
 
 ---Read the native monster definition's default faction as raw text.

@@ -7,7 +7,7 @@
     "root_class": "CcbPlatformV1"
   },
   "lua_luals": {
-    "class_count": 844,
+    "class_count": 847,
     "classes": [
       {
         "fields": [
@@ -9554,7 +9554,7 @@
       {
         "fields": [
           {
-            "line": 12817,
+            "line": 12835,
             "name": "definitions",
             "type": "CcbRegistryDefinitionsApi"
           }
@@ -9594,6 +9594,61 @@
           }
         ],
         "name": "CcbRegistryQuery"
+      },
+      {
+        "fields": [
+          {
+            "line": 12815,
+            "name": "id",
+            "type": "string"
+          }
+        ],
+        "name": "CcbRegistryRawSnapshot"
+      },
+      {
+        "fields": [
+          {
+            "line": 12812,
+            "name": "book_skill",
+            "type": "string"
+          },
+          {
+            "line": 12810,
+            "name": "kind",
+            "type": "string"
+          },
+          {
+            "line": 12811,
+            "name": "name",
+            "type": "string"
+          }
+        ],
+        "name": "CcbRegistrySnapshot"
+      },
+      {
+        "fields": [
+          {
+            "line": 12821,
+            "name": "detail_level",
+            "type": "\"snapshot\"|\"identity\""
+          },
+          {
+            "line": 12818,
+            "name": "id",
+            "type": "GameId"
+          },
+          {
+            "line": 12820,
+            "name": "valid",
+            "type": "true"
+          },
+          {
+            "line": 12819,
+            "name": "value",
+            "type": "string"
+          }
+        ],
+        "name": "CcbRegistryTypedSnapshot"
       },
       {
         "fields": [],
@@ -24195,7 +24250,7 @@
         "name": "ZoneTypeDefinitionOptions"
       }
     ],
-    "function_count": 1435,
+    "function_count": 1437,
     "functions": [
       {
         "line": "3203",
@@ -25692,7 +25747,7 @@
         "parameters": "owner, token, step"
       },
       {
-        "line": "12844",
+        "line": "12867",
         "name": "set_friendly",
         "owner": "CcbMonstersApi",
         "parameters": "monster, friendly"
@@ -29028,19 +29083,31 @@
         "parameters": "character, id_text"
       },
       {
-        "line": "12822",
+        "line": "12840",
+        "name": "get",
+        "owner": "CcbRegistryApi",
+        "parameters": "kind, id"
+      },
+      {
+        "line": "12845",
         "name": "list",
         "owner": "CcbRegistryApi",
         "parameters": "kind, options"
       },
       {
-        "line": "12828",
+        "line": "12851",
         "name": "monster_default_faction",
         "owner": "CcbRegistryApi",
         "parameters": "id"
       },
       {
-        "line": "12814",
+        "line": "12827",
+        "name": "get",
+        "owner": "CcbRegistryDefinitionsApi",
+        "parameters": "id"
+      },
+      {
+        "line": "12832",
         "name": "list",
         "owner": "CcbRegistryDefinitionsApi",
         "parameters": "kind, options"
@@ -29100,7 +29167,7 @@
         "parameters": "teacher, student"
       },
       {
-        "line": "12837",
+        "line": "12860",
         "name": "monster",
         "owner": "CcbSpawnsApi",
         "parameters": "monster_type, position, radius, upgrade"

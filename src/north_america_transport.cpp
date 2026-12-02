@@ -41,9 +41,9 @@
 #include "overmapbuffer.h"
 #include "path_info.h"
 #include "point.h"
-#include "submap.h"
 #include "regional_settings.h"
 #include "rng.h"
+#include "submap.h"
 #include "type_id.h"
 
 static const furn_str_id furn_f_street_light( "f_street_light" );
@@ -440,31 +440,31 @@ template<typename Visitor>
 void visit_road_raster( point begin, point end, point low, point high, const Visitor &visit )
 {
     const point delta = end - begin;
-    const point extent( std::abs( delta.x ), std::abs( delta.y ) );
+    const point extent = delta.abs();
     const int length = std::max( extent.x, extent.y );
     if( length == 0 ) {
         visit( begin, begin );
         return;
     }
-    const point step_sign( ( delta.x > 0 ) - ( delta.x < 0 ),
+    const point direction( ( delta.x > 0 ) - ( delta.x < 0 ),
                            ( delta.y > 0 ) - ( delta.y < 0 ) );
     const bool east_west = extent.x >= extent.y;
     const int start = east_west ? begin.x : begin.y;
-    const int sign = east_west ? step_sign.x : step_sign.y;
+    const int sign = east_west ? direction.x : direction.y;
     const int minimum = east_west ? low.x : low.y;
     const int maximum = east_west ? high.x : high.y;
     const int first = std::max( 0, sign > 0 ? minimum - start : start - maximum );
     const int last = std::min( length, sign > 0 ? maximum - start : start - minimum );
-    const auto at = [begin, extent, length, step_sign, east_west]( int step ) {
-        if( extent.x == extent.y ) {
-            return begin + step_sign * step;
+    const int short_axis = std::min( extent.x, extent.y );
+    const auto at = [begin, length, short_axis, direction, east_west]( int step ) {
+        if( length == short_axis ) {
+            return begin + direction * step;
         }
         // Preserve the native t=0 Bresenham phase when skipping distant points.
         const int minor = step == 0 ? 0 : static_cast<int>(
-                              ( static_cast<std::int64_t>( std::min( extent.x,
-                                      extent.y ) ) * ( step - 1 ) + length - 1 ) / length );
-        return begin + ( east_west ? point( step_sign.x * step, step_sign.y * minor ) :
-                         point( step_sign.x * minor, step_sign.y * step ) );
+                              ( static_cast<std::int64_t>( short_axis ) * ( step - 1 ) + length - 1 ) / length );
+        return begin + ( east_west ? point( direction.x * step, direction.y * minor ) :
+                         point( direction.x * minor, direction.y * step ) );
     };
     for( int step = first; step <= last; ++step ) {
         visit( at( std::max( 0, step - 1 ) ), at( step ) );
@@ -1262,13 +1262,13 @@ const urban_viaduct_registry &get_urban_viaduct_registry()
                                     { false, true, std::hypot( routes[i].end.x - routes[k].begin.x, routes[i].end.y - routes[k].begin.y ) },
                                     { false, false, std::hypot( routes[i].end.x - routes[k].end.x, routes[i].end.y - routes[k].end.y ) }
                                 }};
-                            const std::array<ep_pair, 4>::const_iterator best = std::min_element( pairs.begin(), pairs.end(),
+                            const ep_pair &best = *std::min_element( pairs.begin(), pairs.end(),
                             []( const ep_pair & a, const ep_pair & b ) {
                                 return a.dist < b.dist;
                             } );
-                            if( best->dist <= 20.0 ) {
-                                ( best->i_begin ? links_begin[i] : links_end[i] ).push_back( { k, aligned, best->k_begin } );
-                                ( best->k_begin ? links_begin[k] : links_end[k] ).push_back( { i, aligned, best->i_begin } );
+                            if( best.dist <= 20.0 ) {
+                                ( best.i_begin ? links_begin[i] : links_end[i] ).push_back( { k, aligned, best.k_begin } );
+                                ( best.k_begin ? links_begin[k] : links_end[k] ).push_back( { i, aligned, best.i_begin } );
                             }
                         }
                     }
@@ -1694,7 +1694,7 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
         bool is_perimeter_exit = false;
     };
     std::vector<span_meta> meta;
-    const auto push_span = [&]( wide_bridge_span s, span_meta m ) {
+    const auto push_span = [&]( wide_bridge_span s, const span_meta & m ) {
         spans.push_back( std::move( s ) );
         meta.push_back( m );
     };
@@ -2462,9 +2462,10 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
             }
         }
     }
-    for( const auto &[center, route] : service_routes ) {
-        const highway_stroke main = make_highway_stroke( route );
-        if( std::any_of( spans.begin(), spans.end(), [center = center]( const wide_bridge_span & span ) {
+    for( const auto &service_route : service_routes ) {
+        const point &center = service_route.first;
+        const highway_stroke main = make_highway_stroke( service_route.second );
+        if( std::any_of( spans.begin(), spans.end(), [&center]( const wide_bridge_span & span ) {
         return span.contains( center, 360.0 );
         } ) ) {
             continue;
@@ -3751,7 +3752,7 @@ std::vector<unsigned> chart_roads( point_abs_omt origin, int width, int height, 
     const point first = origin.raw();
     const auto stamp = [&screen, width, height]( point p, unsigned lanes ) {
         if( p.x >= 0 && p.y >= 0 && p.x < width && p.y < height ) {
-            auto &value = screen[p.y * width + p.x];
+            unsigned &value = screen[p.y * width + p.x];
             value = std::max( value, lanes );
         }
     };
