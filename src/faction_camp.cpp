@@ -1551,8 +1551,7 @@ void basecamp::player_eats_meal()
         add_msg( _( "There's only one meal left.  Guess that's dinner!" ) );
         kcal_to_eat = food_available;
     }
-    nutrients dinner = camp_food_supply( -kcal_to_eat );
-    feed_workers( you, dinner, true );
+    feed_workers( you, kcal_to_eat, true );
 }
 
 bool basecamp::handle_mission( const ui_mission_id &miss_id )
@@ -1831,8 +1830,8 @@ npc_ptr basecamp::start_mission( const mission_id &miss_id, time_duration total_
         comp->companion_mission_exertion = exertion_level;
         if( must_feed ) {
             // TODO update spent food after assigning a specific worker to the mission and recalculating travel time
-            feed_workers( *comp.get()->as_character(), camp_food_supply( total_time, exertion_level,
-                    travel_time ) );
+            feed_workers( *comp.get()->as_character(), time_to_food( total_time, exertion_level,
+                          travel_time ) );
         }
         if( !equipment.empty() ) {
             map &target_map = get_camp_map();
@@ -1922,7 +1921,7 @@ comp_list basecamp::start_multi_mission( const mission_id &miss_id,
             for( npc_ptr &comp : result ) {
                 work_party.emplace_back( *comp.get()->as_character() );
             }
-            feed_workers( work_party, camp_food_supply( work_days * result.size(), making.exertion_level() ) );
+            feed_workers( work_party, time_to_food( work_days * result.size(), making.exertion_level() ) );
         }
         return result;
     }
@@ -3810,7 +3809,7 @@ void basecamp::finish_return( npc &comp, const bool fixed_time, const std::strin
     // Missions that are not fixed_time can try to draw more food than is in the food supply.
     // Fixed-time missions paid up front and have no food to deduct here.
     if( need_food > 0 ) {
-        feed_workers( comp, camp_food_supply( -need_food ) );
+        feed_workers( comp, need_food );
     }
     if( has_water() ) {
         comp.set_thirst( 0 );
@@ -5517,7 +5516,7 @@ int basecamp::camp_food_supply_days( float exertion_level ) const
     return fac()->food_supply().kcal() / time_to_food( 24_hours, exertion_level );
 }
 
-nutrients basecamp::camp_food_supply( nutrients change )
+nutrients basecamp::camp_food_supply( nutrients change, std::map<time_point, nutrients> *withdrawn )
 {
     if( !fac()->consumes_food ) {
         return -change;
@@ -5539,7 +5538,7 @@ nutrients basecamp::camp_food_supply( nutrients change )
     }
 
     // change is negative, so flip the sign
-    nutrients left = fac()->consume_food_supply( -change );
+    nutrients left = fac()->consume_food_supply( -change, withdrawn );
     if( left.calories > 0 ) {
         //Whoops, we don't have enough food. Empty the larder! No crumb shall go un-eaten!
         faction *yours = get_player_character().get_faction();
@@ -5554,12 +5553,12 @@ nutrients basecamp::camp_food_supply( nutrients change )
     return ( -change ) - left;
 }
 
-nutrients basecamp::camp_food_supply( int change )
+nutrients basecamp::camp_food_supply( int change, std::map<time_point, nutrients> *withdrawn )
 {
     nutrients added;
     // Kcal to calories
     added.calories = ( change * 1000 );
-    return camp_food_supply( added );
+    return camp_food_supply( added, withdrawn );
 }
 
 nutrients basecamp::camp_food_supply( const time_duration &total_time, float exertion_level,
@@ -5569,23 +5568,28 @@ nutrients basecamp::camp_food_supply( const time_duration &total_time, float exe
 }
 
 void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character>> &workers,
-                             nutrients food, bool is_player_meal )
+                             int kcal, bool is_player_meal )
 {
     const int num_workers = workers.size();
     if( num_workers == 0 ) {
         debugmsg( "feed_workers called without any workers to feed!" );
         return;
     }
+    if( kcal <= 0 ) {
+        return;
+    }
+    std::map<time_point, nutrients> withdrawn;
+    nutrients food = camp_food_supply( -kcal, &withdrawn );
     if( !is_player_meal && get_option<bool>( "NO_NPC_FOOD" ) ) {
         return;
     }
-
     if( food.calories == 0 && food.vitamins().empty() ) {
         return;
     }
 
     // Split the food into equal sized portions.
     food /= num_workers;
+    int refused = 0;
     for( const auto &worker_reference : workers ) {
         Character &worker = worker_reference.get();
         if( !allowed_access_by( worker ) ) {
@@ -5649,17 +5653,26 @@ void basecamp::feed_workers( const std::vector<std::reference_wrapper <Character
                 debugmsg( "Unexpected food condition encountered in camp larder" );
                 break;
         }
-        if( refund_food && fac()->consumes_food ) {
-            fac()->add_to_food_supply( { { calendar::turn_zero, food } } );
+        if( refund_food ) {
+            ++refused;
         }
+    }
+    if( refused > 0 && !withdrawn.empty() ) {
+        if( refused < num_workers ) {
+            const double fraction = static_cast<double>( refused ) / num_workers;
+            for( auto &entry : withdrawn ) {
+                entry.second *= fraction;
+            }
+        }
+        fac()->add_to_food_supply( withdrawn );
     }
 }
 
-void basecamp::feed_workers( Character &worker, nutrients food, bool is_player_meal )
+void basecamp::feed_workers( Character &worker, int kcal, bool is_player_meal )
 {
     std::vector<std::reference_wrapper <Character>> work_party;
     work_party.emplace_back( worker );
-    feed_workers( work_party, std::move( food ), is_player_meal );
+    feed_workers( work_party, kcal, is_player_meal );
 }
 
 int basecamp::time_to_food( time_duration total_time, float work_exertion_level,
@@ -5933,38 +5946,15 @@ nutrients faction_template::add_to_food_supply( const std::map<time_point, nutri
     // iteration over a map is lowest key -> highest key, the same direction of the list
     auto list_iter = _food_supply.begin();
     for( const std::pair<const time_point, nutrients> &entry : added ) {
-        // on the exact right entry
-        if( entry.first == list_iter->first ) {
-            list_iter->second += entry.second;
-        }
-        // behind the entry we're looking for
-        while( entry.first > list_iter->first ) {
+        while( list_iter != _food_supply.end() && list_iter->first < entry.first ) {
             ++list_iter;
-            // end of list
-            if( list_iter == _food_supply.end() ) {
-                list_iter = _food_supply.emplace( list_iter, entry.first, entry.second );
-                continue;
-            }
-            // entry we're on is still behind this
-            if( entry.first > list_iter->first ) {
-                continue;
-            }
-            // we found an entry for this existing
-            if( entry.first == list_iter->first ) {
-                list_iter->second += entry.second;
-            }
-            // we've gone far enough that we found an entry further in the future, add behind it
-            if( list_iter->first > entry.first ) {
-                list_iter = _food_supply.emplace( list_iter, entry.first, entry.second );
-            }
-            break;
         }
-        // the next entry is further in the future, add behind it
-        if( entry.first < list_iter->first ) {
-            list_iter = _food_supply.emplace( list_iter, entry.first, entry.second );
+        if( list_iter != _food_supply.end() && list_iter->first == entry.first ) {
+            list_iter->second += entry.second;
+            ++list_iter;
+        } else {
+            _food_supply.emplace( list_iter, entry.first, entry.second );
         }
-        // next list entry, we've inserted into this one
-        ++list_iter;
         accumulator += entry.second;
     }
     return accumulator;
@@ -5984,28 +5974,37 @@ static nutrients consume_left_behind( nutrients &consumer, const nutrients &sour
     return left;
 }
 
-nutrients faction_template::consume_food_supply( const nutrients &consumed )
+nutrients faction_template::consume_food_supply( const nutrients &consumed,
+        std::map<time_point, nutrients> *withdrawn )
 {
     prune_food_supply();
-    // the nutrients we need to supply
+    if( _food_supply.empty() ) {
+        return consumed;
+    }
     nutrients to_supply = consumed;
+    const auto consume_batch = [&]( std::pair<time_point, nutrients> &batch ) {
+        nutrients remaining = consume_left_behind( to_supply, batch.second );
+        if( withdrawn ) {
+            nutrients taken = batch.second - remaining;
+            taken.ensure_positive();
+            if( taken.calories > 0 || !taken.vitamins().empty() ) {
+                ( *withdrawn )[batch.first] += taken;
+            }
+        }
+        batch.second = std::move( remaining );
+    };
 
-    // only non-perishable food
-    if( _food_supply.size() < 2 ) {
-        if( _food_supply.empty() ) {
+    auto it = _food_supply.begin();
+    const bool has_nonperishable = it->first == calendar::turn_zero;
+    if( has_nonperishable ) {
+        ++it;
+        if( it == _food_supply.end() ) {
+            consume_batch( _food_supply.front() );
             return to_supply;
         }
-        _food_supply.front().second = consume_left_behind( to_supply, _food_supply.front().second );
-        // whatever remains was not consumed
-        return to_supply;
     }
-    for( auto it = _food_supply.begin(); it != _food_supply.end(); ) {
-        // start by skipping the non-perishable food
-        if( it == _food_supply.begin() ) {
-            ++it;
-            continue;
-        }
-        it->second = consume_left_behind( to_supply, it->second );
+    for( ; it != _food_supply.end(); ) {
+        consume_batch( *it );
         // remove consumed entries
         if( it->second.calories == 0 && it->second.vitamins().empty() ) {
             it = _food_supply.erase( it );
@@ -6016,10 +6015,9 @@ nutrients faction_template::consume_food_supply( const nutrients &consumed )
             break;
         }
     }
-    // we consumed everything perishable, consume non-perishable
-    if( to_supply.calories > 0 ) {
-        // eat everything here
-        _food_supply.front().second = consume_left_behind( to_supply, _food_supply.front().second );
+    // Fall back to non-perishable food only after drawing from dated stock.
+    if( has_nonperishable && to_supply.calories > 0 ) {
+        consume_batch( _food_supply.front() );
     }
     return to_supply;
 }
