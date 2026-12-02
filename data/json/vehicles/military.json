@@ -153,8 +153,9 @@
       { "x": -12, "y": 5, "parts": [ "hdframe#horizontal_rear", "hdboard#horizontal_rear", "plating_military" ] },
       { "x": -12, "y": 7, "parts": [ "frame_narrow#vertical", "hdboard#se", "muffler", "plating_military" ] },
       { "x": -17, "y": -7, "parts": [ { "part": "external_tank", "fuel": "jp8" } ] },
-      { "x": -17, "y": 7, "parts": [ { "part": "external_tank", "fuel": "jp8" } ] }
-    , { "x": 24, "y": 5, "parts": [ "transmission_us_at6" ] }],
+      { "x": -17, "y": 7, "parts": [ { "part": "external_tank", "fuel": "jp8" } ] },
+      { "x": 24, "y": 5, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 18, "y": -5, "chance": 2, "items": [ "id_military" ] },
       { "x": 18, "y": -5, "chance": 20, "item_groups": [ "tools_survival" ] },
@@ -326,8 +327,9 @@
       { "x": -12, "y": 5, "parts": [ "hdframe#horizontal_rear", "hdboard#horizontal_rear", "plating_military" ] },
       { "x": -12, "y": 7, "parts": [ "frame_narrow#vertical", "hdboard#se", "muffler", "plating_military" ] },
       { "x": -17, "y": -7, "parts": [ { "part": "external_tank", "fuel": "jp8" } ] },
-      { "x": -17, "y": 7, "parts": [ { "part": "external_tank", "fuel": "jp8" } ] }
-    , { "x": 24, "y": 5, "parts": [ "transmission_us_at6" ] }],
+      { "x": -17, "y": 7, "parts": [ { "part": "external_tank", "fuel": "jp8" } ] },
+      { "x": 24, "y": 5, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 18, "y": -5, "chance": 2, "items": [ "id_military" ] },
       { "x": 18, "y": -5, "chance": 20, "item_groups": [ "tools_survival" ] },
@@ -499,8 +501,9 @@
       { "x": -12, "y": 5, "parts": [ "hdframe#horizontal_rear", "hdboard#horizontal_rear", "plating_military" ] },
       { "x": -12, "y": 7, "parts": [ "frame_narrow#vertical", "hdboard#se", "muffler", "plating_military" ] },
       { "x": -17, "y": -7, "parts": [ { "part": "external_tank", "fuel": "jp8" } ] },
-      { "x": -17, "y": 7, "parts": [ { "part": "external_tank", "fuel": "jp8" } ] }
-    , { "x": 24, "y": 5, "parts": [ "transmission_us_at6" ] }],
+      { "x": -17, "y": 7, "parts": [ { "part": "external_tank", "fuel": "jp8" } ] },
+      { "x": 24, "y": 5, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [ { "y": -5, "x": 18, "chance": 2, "items": [ "id_military" ] } ]
   },
   {
@@ -657,8 +660,9 @@
       { "x": -12, "y": 5, "parts": [ "hdframe#horizontal_rear", "hdboard#horizontal_rear", "plating_military" ] },
       { "x": -12, "y": 7, "parts": [ "frame_narrow#vertical", "hdboard#se", "muffler", "plating_military" ] },
       { "x": -17, "y": -7, "parts": [ { "part": "external_tank", "fuel": "jp8" } ] },
-      { "x": -17, "y": 7, "parts": [ { "part": "external_tank", "fuel": "jp8" } ] }
-    , { "x": 24, "y": 5, "parts": [ "transmission_us_at6" ] }],
+      { "x": -17, "y": 7, "parts": [ { "part": "external_tank", "fuel": "jp8" } ] },
+      { "x": 24, "y": 5, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [ { "y": -5, "x": 18, "chance": 2, "items": [ "id_military" ] } ]
   },
   {
@@ -780,8 +784,9 @@
         "x": -18,
         "y": 7,
         "parts": [ "frame_narrow#vertical", "hdboard#se", "plating_military", "wheel_mount_heavy", "wheel_armor" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": -5, "chance": 5, "items": [ "id_military" ] },
       { "x": -12, "y": 5, "chance": 15, "item_groups": [ "fuel_jp8" ] },
@@ -907,8 +912,9 @@
         "x": -18,
         "y": 7,
         "parts": [ "frame_narrow#vertical", "hdboard#se", "plating_military", "wheel_mount_heavy", "wheel_armor" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": -5, "chance": 5, "items": [ "id_military" ] },
       { "x": -12, "y": -5, "chance": 5, "item_groups": [ "fuel_jp8" ] }
@@ -1033,8 +1039,9 @@
         "x": -18,
         "y": 7,
         "parts": [ "frame_narrow#vertical", "hdboard#se", "plating_military", "wheel_mount_heavy", "wheel_armor" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": -5, "chance": 5, "items": [ "id_military" ] },
       { "x": -12, "y": -5, "chance": 5, "item_groups": [ "fuel_jp8" ] },
@@ -1173,8 +1180,9 @@
       { "x": -30, "y": 7, "parts": [ "frame_narrow#vertical", "hdhalfboard#vertical_right", "plating_military" ] },
       { "x": -34, "y": -5, "parts": [ "frame_narrow#horizontal", "hddoor_trunk" ] },
       { "x": -34, "y": 0, "parts": [ "frame_narrow#horizontal", "hddoor_trunk" ] },
-      { "x": -34, "y": 5, "parts": [ "frame_narrow#horizontal", "hddoor_trunk" ] }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -34, "y": 5, "parts": [ "frame_narrow#horizontal", "hddoor_trunk" ] },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": -5, "chance": 6, "items": [ "id_military" ] },
       { "x": 0, "y": 0, "chance": 3, "item_groups": [ "mil_food_nodrugs" ] },
@@ -1313,8 +1321,9 @@
       { "x": -30, "y": 7, "parts": [ "frame_narrow#vertical", "hdhalfboard#vertical_right", "plating_military" ] },
       { "x": -34, "y": -5, "parts": [ "frame_narrow#horizontal", "hddoor_trunk" ] },
       { "x": -34, "y": 0, "parts": [ "frame_narrow#horizontal", "hddoor_trunk" ] },
-      { "x": -34, "y": 5, "parts": [ "frame_narrow#horizontal", "hddoor_trunk" ] }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -34, "y": 5, "parts": [ "frame_narrow#horizontal", "hddoor_trunk" ] },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": -5, "chance": 6, "items": [ "id_military" ] },
       { "x": 0, "y": 0, "chance": 3, "item_groups": [ "mil_food_nodrugs" ] },

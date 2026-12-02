@@ -10,7 +10,10 @@
     "type": "vehicle",
     "name": "1.5 L Turbo Sedan",
     "curb_mass": "1480 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_15t_road" }, { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" } ]
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_i4_15t_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -23,7 +26,10 @@
     "type": "vehicle",
     "name": "2.0 L Turbo Sedan",
     "curb_mass": "1480 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_h4_20t_road" }, { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" } ]
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_h4_20t_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -36,7 +42,10 @@
     "type": "vehicle",
     "name": "2.4 L Turbo SUV",
     "curb_mass": "2180 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_h4_24t_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_cvt_heavy" } ]
+    "replace_parts": [
+      { "from": "engine_v6", "to": "engine_h4_24t_road" },
+      { "from": "transmission_us_at6", "to": "transmission_jp_cvt_heavy" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -49,7 +58,10 @@
     "type": "vehicle",
     "name": "2.5 L Sedan",
     "curb_mass": "1480 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_25_road" }, { "from": "transmission_jp_at4", "to": "transmission_jp_at8" } ]
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_i4_25_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_jp_at8" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -75,7 +87,10 @@
     "type": "vehicle",
     "name": "3.0 L Twin-Turbo Sports Coupe",
     "curb_mass": "1640 kg",
-    "replace_parts": [ { "from": "engine_v12", "to": "engine_i6_30tt_road" }, { "from": "transmission_it_amt6", "to": "transmission_jp_mt6" } ]
+    "replace_parts": [
+      { "from": "engine_v12", "to": "engine_i6_30tt_road" },
+      { "from": "transmission_it_amt6", "to": "transmission_jp_mt6" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -114,7 +129,11 @@
     "type": "vehicle",
     "name": "5.0 L V8 Sports Sedan",
     "curb_mass": "1830 kg",
-    "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_50_road" }, { "from": "tank", "to": "tank_large" }, { "from": "transmission_us_at6", "to": "transmission_jp_at8" } ]
+    "replace_parts": [
+      { "from": "engine_v8", "to": "engine_v8_50_road" },
+      { "from": "tank", "to": "tank_large" },
+      { "from": "transmission_us_at6", "to": "transmission_jp_at8" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -166,7 +185,10 @@
     "type": "vehicle",
     "name": "1.5 L Turbo Hatchback",
     "curb_mass": "1340 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_15t_road" }, { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" } ]
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_i4_15t_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" }
+    ]
   },
   {
     "front_tire": "wheel_205_55r16_all_season",
@@ -179,7 +201,10 @@
     "type": "vehicle",
     "name": "2.0 L Turbo Hatchback",
     "curb_mass": "1340 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_h4_20t_road" }, { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" } ]
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_h4_20t_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_jp_mt6" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -192,7 +217,10 @@
     "type": "vehicle",
     "name": "2.5 L Coupe",
     "curb_mass": "1460 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_25_road" }, { "from": "transmission_jp_at4", "to": "transmission_jp_at8" } ]
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_i4_25_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_jp_at8" }
+    ]
   },
   {
     "front_tire": "wheel_225_50r18_summer",
@@ -231,7 +259,10 @@
     "type": "vehicle",
     "name": "2.4 L Turbo Long Shooting Brake",
     "curb_mass": "1860 kg",
-    "replace_parts": [ { "from": "engine_v8", "to": "engine_h4_24t_road" }, { "from": "transmission_us_at6", "to": "transmission_jp_cvt_heavy" } ]
+    "replace_parts": [
+      { "from": "engine_v8", "to": "engine_h4_24t_road" },
+      { "from": "transmission_us_at6", "to": "transmission_jp_cvt_heavy" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -257,7 +288,10 @@
     "type": "vehicle",
     "name": "2.0 L Turbo I4 Hatchback",
     "curb_mass": "1420 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_20t_road" }, { "from": "transmission_jp_at4", "to": "transmission_de_dct7" } ]
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_i4_20t_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_de_dct7" }
+    ]
   },
   {
     "front_tire": "wheel_205_55r16_all_season",
@@ -270,7 +304,10 @@
     "type": "vehicle",
     "name": "2.0 L Turbo Diesel I4 Hatchback",
     "curb_mass": "1460 kg",
-    "replace_parts": [ { "from": "diesel_engine_inline4", "to": "engine_i4_20td_road" }, { "from": "transmission_de_at6", "to": "transmission_de_at8" } ]
+    "replace_parts": [
+      { "from": "diesel_engine_inline4", "to": "engine_i4_20td_road" },
+      { "from": "transmission_de_at6", "to": "transmission_de_at8" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -283,7 +320,10 @@
     "type": "vehicle",
     "name": "2.0 L Turbo I4 Sedan",
     "curb_mass": "1550 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_20t_road" }, { "from": "transmission_jp_at4", "to": "transmission_de_dct7" } ]
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_i4_20t_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_de_dct7" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -296,7 +336,10 @@
     "type": "vehicle",
     "name": "2.3 L Turbo I4 Sedan",
     "curb_mass": "1620 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_23t_road" }, { "from": "transmission_jp_at4", "to": "transmission_us_at10" } ]
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_i4_23t_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_us_at10" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -309,7 +352,10 @@
     "type": "vehicle",
     "name": "2.0 L Turbo Diesel I4 Sedan",
     "curb_mass": "1600 kg",
-    "replace_parts": [ { "from": "diesel_engine_inline4", "to": "engine_i4_20td_road" }, { "from": "transmission_de_at6", "to": "transmission_de_at8" } ]
+    "replace_parts": [
+      { "from": "diesel_engine_inline4", "to": "engine_i4_20td_road" },
+      { "from": "transmission_de_at6", "to": "transmission_de_at8" }
+    ]
   },
   {
     "front_tire": "wheel_225_40r19_performance",
@@ -335,7 +381,10 @@
     "type": "vehicle",
     "name": "3.0 L Turbo Diesel I6 Sedan",
     "curb_mass": "1790 kg",
-    "replace_parts": [ { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
+    "replace_parts": [
+      { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" },
+      { "from": "transmission_us_at6", "to": "transmission_de_at8" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -374,7 +423,10 @@
     "type": "vehicle",
     "name": "3.0 L Turbo Diesel I6 Luxury Sedan",
     "curb_mass": "1980 kg",
-    "replace_parts": [ { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
+    "replace_parts": [
+      { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" },
+      { "from": "transmission_us_at6", "to": "transmission_de_at8" }
+    ]
   },
   {
     "front_tire": "wheel_235_55r17_all_season",
@@ -387,7 +439,10 @@
     "type": "vehicle",
     "name": "2.3 L Turbo I4 Coupe",
     "curb_mass": "1650 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_23t_road" }, { "from": "transmission_jp_at4", "to": "transmission_us_at10" } ]
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_i4_23t_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_us_at10" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -400,7 +455,10 @@
     "type": "vehicle",
     "name": "6.2 L OHV V8 Muscle Coupe",
     "curb_mass": "1700 kg",
-    "replace_parts": [ { "from": "engine_v8", "to": "engine_v8_62_ohv_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at8" } ]
+    "replace_parts": [
+      { "from": "engine_v8", "to": "engine_v8_62_ohv_road" },
+      { "from": "transmission_us_at6", "to": "transmission_us_at8" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -426,7 +484,10 @@
     "type": "vehicle",
     "name": "3.0 L Turbo I6 Sports Car",
     "curb_mass": "1530 kg",
-    "replace_parts": [ { "from": "engine_v12", "to": "engine_i6_30t_road" }, { "from": "transmission_it_amt6", "to": "transmission_de_at8" } ]
+    "replace_parts": [
+      { "from": "engine_v12", "to": "engine_i6_30t_road" },
+      { "from": "transmission_it_amt6", "to": "transmission_de_at8" }
+    ]
   },
   {
     "front_tire": "wheel_255_35r19_performance",
@@ -439,7 +500,10 @@
     "type": "vehicle",
     "name": "6.2 L OHV V8 Sports Car",
     "curb_mass": "1550 kg",
-    "replace_parts": [ { "from": "engine_v12", "to": "engine_v8_62_ohv_road" }, { "from": "transmission_it_amt6", "to": "transmission_us_at8" } ]
+    "replace_parts": [
+      { "from": "engine_v12", "to": "engine_v8_62_ohv_road" },
+      { "from": "transmission_it_amt6", "to": "transmission_us_at8" }
+    ]
   },
   {
     "front_tire": "wheel_255_35r19_performance",
@@ -452,7 +516,10 @@
     "type": "vehicle",
     "name": "6.2 L Supercharged V8 Sports Car",
     "curb_mass": "1650 kg",
-    "replace_parts": [ { "from": "engine_v12", "to": "engine_v8_62sc_road" }, { "from": "transmission_it_amt6", "to": "transmission_us_at8" } ]
+    "replace_parts": [
+      { "from": "engine_v12", "to": "engine_v8_62sc_road" },
+      { "from": "transmission_it_amt6", "to": "transmission_us_at8" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -465,7 +532,10 @@
     "type": "vehicle",
     "name": "3.5 L Twin-Turbo V6 SUV",
     "curb_mass": "2600 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35tt_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at10" } ]
+    "replace_parts": [
+      { "from": "engine_v6", "to": "engine_v6_35tt_road" },
+      { "from": "transmission_us_at6", "to": "transmission_us_at10" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -491,7 +561,10 @@
     "type": "vehicle",
     "name": "3.0 L Turbo Diesel I6 SUV",
     "curb_mass": "2350 kg",
-    "replace_parts": [ { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" }, { "from": "transmission_us_at6", "to": "transmission_de_at8" } ]
+    "replace_parts": [
+      { "from": "diesel_engine_v6", "to": "engine_i6_30td_road" },
+      { "from": "transmission_us_at6", "to": "transmission_de_at8" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -504,7 +577,10 @@
     "type": "vehicle",
     "name": "6.2 L OHV V8 SUV",
     "curb_mass": "2650 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_62_ohv_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at8" } ]
+    "replace_parts": [
+      { "from": "engine_v6", "to": "engine_v8_62_ohv_road" },
+      { "from": "transmission_us_at6", "to": "transmission_us_at8" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -517,7 +593,10 @@
     "type": "vehicle",
     "name": "2.0 L Turbo I4 Station Wagon",
     "curb_mass": "1640 kg",
-    "replace_parts": [ { "from": "engine_inline4", "to": "engine_i4_20t_road" }, { "from": "transmission_jp_at4", "to": "transmission_de_dct7" } ]
+    "replace_parts": [
+      { "from": "engine_inline4", "to": "engine_i4_20t_road" },
+      { "from": "transmission_jp_at4", "to": "transmission_de_dct7" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -530,7 +609,10 @@
     "type": "vehicle",
     "name": "2.0 L Turbo Diesel I4 Station Wagon",
     "curb_mass": "1690 kg",
-    "replace_parts": [ { "from": "diesel_engine_inline4", "to": "engine_i4_20td_road" }, { "from": "transmission_de_at6", "to": "transmission_de_at8" } ]
+    "replace_parts": [
+      { "from": "diesel_engine_inline4", "to": "engine_i4_20td_road" },
+      { "from": "transmission_de_at6", "to": "transmission_de_at8" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -582,7 +664,10 @@
     "type": "vehicle",
     "name": "3.5 L Twin-Turbo V6 Pickup",
     "curb_mass": "2350 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35tt_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at10" } ]
+    "replace_parts": [
+      { "from": "engine_v6", "to": "engine_v6_35tt_road" },
+      { "from": "transmission_us_at6", "to": "transmission_us_at10" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -595,7 +680,10 @@
     "type": "vehicle",
     "name": "6.2 L OHV V8 Pickup",
     "curb_mass": "2450 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_62_ohv_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at8" } ]
+    "replace_parts": [
+      { "from": "engine_v6", "to": "engine_v8_62_ohv_road" },
+      { "from": "transmission_us_at6", "to": "transmission_us_at8" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -608,7 +696,10 @@
     "type": "vehicle",
     "name": "3.5 L Twin-Turbo V6 Crew Cab Pickup",
     "curb_mass": "2550 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_v6_35tt_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at10" } ]
+    "replace_parts": [
+      { "from": "engine_v6", "to": "engine_v6_35tt_road" },
+      { "from": "transmission_us_at6", "to": "transmission_us_at10" }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -621,7 +712,10 @@
     "type": "vehicle",
     "name": "6.2 L OHV V8 Crew Cab Pickup",
     "curb_mass": "2600 kg",
-    "replace_parts": [ { "from": "engine_v6", "to": "engine_v8_62_ohv_road" }, { "from": "transmission_us_at6", "to": "transmission_us_at8" } ]
+    "replace_parts": [
+      { "from": "engine_v6", "to": "engine_v8_62_ohv_road" },
+      { "from": "transmission_us_at6", "to": "transmission_us_at8" }
+    ]
   },
   {
     "front_tire": "wheel_245_35r19_performance",

@@ -3,16 +3,11 @@
     "id": "wheel_175_65r14_all_season",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "175/65 R14 all-season wheel"
-    },
+    "name": { "str": "175/65 R14 all-season wheel" },
     "description": "A complete 175/65 R14 all-season tire and wheel assembly.",
     "item": "wheel_175_65r14_all_season",
     "looks_like": "wheel",
-    "sub_size": [
-      5,
-      2
-    ],
+    "sub_size": [ 5, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 119,
     "tire": {
@@ -32,16 +27,11 @@
     "id": "wheel_185_65r15_all_season",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "185/65 R15 all-season wheel"
-    },
+    "name": { "str": "185/65 R15 all-season wheel" },
     "description": "A complete 185/65 R15 all-season tire and wheel assembly.",
     "item": "wheel_185_65r15_all_season",
     "looks_like": "wheel",
-    "sub_size": [
-      5,
-      2
-    ],
+    "sub_size": [ 5, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 126,
     "tire": {
@@ -61,16 +51,11 @@
     "id": "wheel_195_65r15_all_season",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "195/65 R15 all-season wheel"
-    },
+    "name": { "str": "195/65 R15 all-season wheel" },
     "description": "A complete 195/65 R15 all-season tire and wheel assembly.",
     "item": "wheel_195_65r15_all_season",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 133,
     "tire": {
@@ -90,16 +75,11 @@
     "id": "wheel_205_55r16_all_season",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "205/55 R16 all-season wheel"
-    },
+    "name": { "str": "205/55 R16 all-season wheel" },
     "description": "A complete 205/55 R16 all-season tire and wheel assembly.",
     "item": "wheel_205_55r16_all_season",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 139,
     "tire": {
@@ -119,16 +99,11 @@
     "id": "wheel_215_55r17_all_season",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "215/55 R17 all-season wheel"
-    },
+    "name": { "str": "215/55 R17 all-season wheel" },
     "description": "A complete 215/55 R17 all-season tire and wheel assembly.",
     "item": "wheel_215_55r17_all_season",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 146,
     "tire": {
@@ -148,16 +123,11 @@
     "id": "wheel_225_55r17_all_season",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "225/55 R17 all-season wheel"
-    },
+    "name": { "str": "225/55 R17 all-season wheel" },
     "description": "A complete 225/55 R17 all-season tire and wheel assembly.",
     "item": "wheel_225_55r17_all_season",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 153,
     "tire": {
@@ -177,16 +147,11 @@
     "id": "wheel_225_50r17_all_season",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "225/50 R17 all-season wheel"
-    },
+    "name": { "str": "225/50 R17 all-season wheel" },
     "description": "A complete 225/50 R17 all-season tire and wheel assembly.",
     "item": "wheel_225_50r17_all_season",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 153,
     "tire": {
@@ -206,16 +171,11 @@
     "id": "wheel_235_50r18_all_season",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "235/50 R18 all-season wheel"
-    },
+    "name": { "str": "235/50 R18 all-season wheel" },
     "description": "A complete 235/50 R18 all-season tire and wheel assembly.",
     "item": "wheel_235_50r18_all_season",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 160,
     "tire": {
@@ -235,16 +195,11 @@
     "id": "wheel_235_55r18_all_season",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "235/55 R18 all-season wheel"
-    },
+    "name": { "str": "235/55 R18 all-season wheel" },
     "description": "A complete 235/55 R18 all-season tire and wheel assembly.",
     "item": "wheel_235_55r18_all_season",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 160,
     "tire": {
@@ -264,16 +219,11 @@
     "id": "wheel_235_55r19_all_season",
     "copy-from": "wheel_wide_or",
     "type": "vehicle_part",
-    "name": {
-      "str": "235/55 R19 all-season wheel"
-    },
+    "name": { "str": "235/55 R19 all-season wheel" },
     "description": "A complete 235/55 R19 all-season tire and wheel assembly.",
     "item": "wheel_235_55r19_all_season",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 160,
     "tire": {
@@ -293,16 +243,11 @@
     "id": "wheel_245_45r18_all_season",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "245/45 R18 all-season wheel"
-    },
+    "name": { "str": "245/45 R18 all-season wheel" },
     "description": "A complete 245/45 R18 all-season tire and wheel assembly.",
     "item": "wheel_245_45r18_all_season",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 167,
     "tire": {
@@ -322,16 +267,11 @@
     "id": "wheel_245_40r19_all_season",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "245/40 R19 all-season wheel"
-    },
+    "name": { "str": "245/40 R19 all-season wheel" },
     "description": "A complete 245/40 R19 all-season tire and wheel assembly.",
     "item": "wheel_245_40r19_all_season",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 167,
     "tire": {
@@ -351,16 +291,11 @@
     "id": "wheel_255_45r20_all_season",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "255/45 R20 all-season wheel"
-    },
+    "name": { "str": "255/45 R20 all-season wheel" },
     "description": "A complete 255/45 R20 all-season tire and wheel assembly.",
     "item": "wheel_255_45r20_all_season",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      3
-    ],
+    "sub_size": [ 6, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 173,
     "tire": {
@@ -380,16 +315,11 @@
     "id": "wheel_265_50r20_all_season",
     "copy-from": "wheel_wide_or",
     "type": "vehicle_part",
-    "name": {
-      "str": "265/50 R20 all-season wheel"
-    },
+    "name": { "str": "265/50 R20 all-season wheel" },
     "description": "A complete 265/50 R20 all-season tire and wheel assembly.",
     "item": "wheel_265_50r20_all_season",
     "looks_like": "wheel",
-    "sub_size": [
-      7,
-      3
-    ],
+    "sub_size": [ 7, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 180,
     "tire": {
@@ -409,16 +339,11 @@
     "id": "wheel_235_55r17_all_season",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "235/55 R17 all-season wheel"
-    },
+    "name": { "str": "235/55 R17 all-season wheel" },
     "description": "A complete 235/55 R17 all-season tire and wheel assembly.",
     "item": "wheel_235_55r17_all_season",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 160,
     "tire": {
@@ -438,16 +363,11 @@
     "id": "wheel_195_55r16_summer",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "195/55 R16 summer wheel"
-    },
+    "name": { "str": "195/55 R16 summer wheel" },
     "description": "A complete 195/55 R16 summer tire and wheel assembly.",
     "item": "wheel_195_55r16_summer",
     "looks_like": "wheel",
-    "sub_size": [
-      5,
-      2
-    ],
+    "sub_size": [ 5, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 133,
     "tire": {
@@ -467,16 +387,11 @@
     "id": "wheel_205_50r17_summer",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "205/50 R17 summer wheel"
-    },
+    "name": { "str": "205/50 R17 summer wheel" },
     "description": "A complete 205/50 R17 summer tire and wheel assembly.",
     "item": "wheel_205_50r17_summer",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 139,
     "tire": {
@@ -496,16 +411,11 @@
     "id": "wheel_215_45r17_summer",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "215/45 R17 summer wheel"
-    },
+    "name": { "str": "215/45 R17 summer wheel" },
     "description": "A complete 215/45 R17 summer tire and wheel assembly.",
     "item": "wheel_215_45r17_summer",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 146,
     "tire": {
@@ -525,16 +435,11 @@
     "id": "wheel_225_45r17_summer",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "225/45 R17 summer wheel"
-    },
+    "name": { "str": "225/45 R17 summer wheel" },
     "description": "A complete 225/45 R17 summer tire and wheel assembly.",
     "item": "wheel_225_45r17_summer",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 153,
     "tire": {
@@ -554,16 +459,11 @@
     "id": "wheel_225_40r18_summer",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "225/40 R18 summer wheel"
-    },
+    "name": { "str": "225/40 R18 summer wheel" },
     "description": "A complete 225/40 R18 summer tire and wheel assembly.",
     "item": "wheel_225_40r18_summer",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 153,
     "tire": {
@@ -583,16 +483,11 @@
     "id": "wheel_225_50r18_summer",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "225/50 R18 summer wheel"
-    },
+    "name": { "str": "225/50 R18 summer wheel" },
     "description": "A complete 225/50 R18 summer tire and wheel assembly.",
     "item": "wheel_225_50r18_summer",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 153,
     "tire": {
@@ -612,16 +507,11 @@
     "id": "wheel_235_45r18_summer",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "235/45 R18 summer wheel"
-    },
+    "name": { "str": "235/45 R18 summer wheel" },
     "description": "A complete 235/45 R18 summer tire and wheel assembly.",
     "item": "wheel_235_45r18_summer",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 160,
     "tire": {
@@ -641,16 +531,11 @@
     "id": "wheel_245_45r18_summer",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "245/45 R18 summer wheel"
-    },
+    "name": { "str": "245/45 R18 summer wheel" },
     "description": "A complete 245/45 R18 summer tire and wheel assembly.",
     "item": "wheel_245_45r18_summer",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 167,
     "tire": {
@@ -670,16 +555,11 @@
     "id": "wheel_245_40r19_summer",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "245/40 R19 summer wheel"
-    },
+    "name": { "str": "245/40 R19 summer wheel" },
     "description": "A complete 245/40 R19 summer tire and wheel assembly.",
     "item": "wheel_245_40r19_summer",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 167,
     "tire": {
@@ -699,16 +579,11 @@
     "id": "wheel_255_40r19_summer",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "255/40 R19 summer wheel"
-    },
+    "name": { "str": "255/40 R19 summer wheel" },
     "description": "A complete 255/40 R19 summer tire and wheel assembly.",
     "item": "wheel_255_40r19_summer",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      3
-    ],
+    "sub_size": [ 6, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 173,
     "tire": {
@@ -728,16 +603,11 @@
     "id": "wheel_275_40r19_summer",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "275/40 R19 summer wheel"
-    },
+    "name": { "str": "275/40 R19 summer wheel" },
     "description": "A complete 275/40 R19 summer tire and wheel assembly.",
     "item": "wheel_275_40r19_summer",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      3
-    ],
+    "sub_size": [ 6, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 187,
     "tire": {
@@ -757,16 +627,11 @@
     "id": "wheel_225_40r18_performance",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "225/40 R18 performance wheel"
-    },
+    "name": { "str": "225/40 R18 performance wheel" },
     "description": "A complete 225/40 R18 performance tire and wheel assembly.",
     "item": "wheel_225_40r18_performance",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 153,
     "tire": {
@@ -786,16 +651,11 @@
     "id": "wheel_225_40r19_performance",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "225/40 R19 performance wheel"
-    },
+    "name": { "str": "225/40 R19 performance wheel" },
     "description": "A complete 225/40 R19 performance tire and wheel assembly.",
     "item": "wheel_225_40r19_performance",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 153,
     "tire": {
@@ -815,16 +675,11 @@
     "id": "wheel_235_40r18_performance",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "235/40 R18 performance wheel"
-    },
+    "name": { "str": "235/40 R18 performance wheel" },
     "description": "A complete 235/40 R18 performance tire and wheel assembly.",
     "item": "wheel_235_40r18_performance",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 160,
     "tire": {
@@ -844,16 +699,11 @@
     "id": "wheel_245_40r18_performance",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "245/40 R18 performance wheel"
-    },
+    "name": { "str": "245/40 R18 performance wheel" },
     "description": "A complete 245/40 R18 performance tire and wheel assembly.",
     "item": "wheel_245_40r18_performance",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 167,
     "tire": {
@@ -873,16 +723,11 @@
     "id": "wheel_245_35r19_performance",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "245/35 R19 performance wheel"
-    },
+    "name": { "str": "245/35 R19 performance wheel" },
     "description": "A complete 245/35 R19 performance tire and wheel assembly.",
     "item": "wheel_245_35r19_performance",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 167,
     "tire": {
@@ -902,16 +747,11 @@
     "id": "wheel_255_35r19_performance",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "255/35 R19 performance wheel"
-    },
+    "name": { "str": "255/35 R19 performance wheel" },
     "description": "A complete 255/35 R19 performance tire and wheel assembly.",
     "item": "wheel_255_35r19_performance",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      3
-    ],
+    "sub_size": [ 6, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 173,
     "tire": {
@@ -931,16 +771,11 @@
     "id": "wheel_265_35r19_performance",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "265/35 R19 performance wheel"
-    },
+    "name": { "str": "265/35 R19 performance wheel" },
     "description": "A complete 265/35 R19 performance tire and wheel assembly.",
     "item": "wheel_265_35r19_performance",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      3
-    ],
+    "sub_size": [ 6, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 180,
     "tire": {
@@ -960,16 +795,11 @@
     "id": "wheel_265_35r20_performance",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "265/35 R20 performance wheel"
-    },
+    "name": { "str": "265/35 R20 performance wheel" },
     "description": "A complete 265/35 R20 performance tire and wheel assembly.",
     "item": "wheel_265_35r20_performance",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      3
-    ],
+    "sub_size": [ 6, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 180,
     "tire": {
@@ -989,16 +819,11 @@
     "id": "wheel_275_35r19_performance",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "275/35 R19 performance wheel"
-    },
+    "name": { "str": "275/35 R19 performance wheel" },
     "description": "A complete 275/35 R19 performance tire and wheel assembly.",
     "item": "wheel_275_35r19_performance",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      3
-    ],
+    "sub_size": [ 6, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 187,
     "tire": {
@@ -1018,16 +843,11 @@
     "id": "wheel_275_30r20_performance",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "275/30 R20 performance wheel"
-    },
+    "name": { "str": "275/30 R20 performance wheel" },
     "description": "A complete 275/30 R20 performance tire and wheel assembly.",
     "item": "wheel_275_30r20_performance",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      3
-    ],
+    "sub_size": [ 6, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 187,
     "tire": {
@@ -1047,16 +867,11 @@
     "id": "wheel_285_30r20_performance",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "285/30 R20 performance wheel"
-    },
+    "name": { "str": "285/30 R20 performance wheel" },
     "description": "A complete 285/30 R20 performance tire and wheel assembly.",
     "item": "wheel_285_30r20_performance",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      3
-    ],
+    "sub_size": [ 6, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 194,
     "tire": {
@@ -1076,16 +891,11 @@
     "id": "wheel_295_35r20_performance",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "295/35 R20 performance wheel"
-    },
+    "name": { "str": "295/35 R20 performance wheel" },
     "description": "A complete 295/35 R20 performance tire and wheel assembly.",
     "item": "wheel_295_35r20_performance",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      3
-    ],
+    "sub_size": [ 6, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 201,
     "tire": {
@@ -1105,16 +915,11 @@
     "id": "wheel_305_30r20_performance",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "305/30 R20 performance wheel"
-    },
+    "name": { "str": "305/30 R20 performance wheel" },
     "description": "A complete 305/30 R20 performance tire and wheel assembly.",
     "item": "wheel_305_30r20_performance",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      3
-    ],
+    "sub_size": [ 6, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 207,
     "tire": {
@@ -1134,16 +939,11 @@
     "id": "wheel_285_40r22_performance",
     "copy-from": "wheel_wide_or",
     "type": "vehicle_part",
-    "name": {
-      "str": "285/40 R22 performance wheel"
-    },
+    "name": { "str": "285/40 R22 performance wheel" },
     "description": "A complete 285/40 R22 performance tire and wheel assembly.",
     "item": "wheel_285_40r22_performance",
     "looks_like": "wheel",
-    "sub_size": [
-      7,
-      3
-    ],
+    "sub_size": [ 7, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 194,
     "tire": {
@@ -1163,16 +963,11 @@
     "id": "wheel_345_35r19_performance",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "345/35 R19 performance wheel"
-    },
+    "name": { "str": "345/35 R19 performance wheel" },
     "description": "A complete 345/35 R19 performance tire and wheel assembly.",
     "item": "wheel_345_35r19_performance",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      3
-    ],
+    "sub_size": [ 6, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 235,
     "tire": {
@@ -1192,16 +987,11 @@
     "id": "wheel_245_40r18_semi_slick",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "245/40 R18 semi-slick wheel"
-    },
+    "name": { "str": "245/40 R18 semi-slick wheel" },
     "description": "A complete 245/40 R18 semi-slick tire and wheel assembly.",
     "item": "wheel_245_40r18_semi_slick",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 167,
     "tire": {
@@ -1221,16 +1011,11 @@
     "id": "wheel_255_35r19_semi_slick",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "255/35 R19 semi-slick wheel"
-    },
+    "name": { "str": "255/35 R19 semi-slick wheel" },
     "description": "A complete 255/35 R19 semi-slick tire and wheel assembly.",
     "item": "wheel_255_35r19_semi_slick",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      3
-    ],
+    "sub_size": [ 6, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 173,
     "tire": {
@@ -1250,16 +1035,11 @@
     "id": "wheel_275_35r19_semi_slick",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "275/35 R19 semi-slick wheel"
-    },
+    "name": { "str": "275/35 R19 semi-slick wheel" },
     "description": "A complete 275/35 R19 semi-slick tire and wheel assembly.",
     "item": "wheel_275_35r19_semi_slick",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      3
-    ],
+    "sub_size": [ 6, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 187,
     "tire": {
@@ -1279,16 +1059,11 @@
     "id": "wheel_305_30r20_semi_slick",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "305/30 R20 semi-slick wheel"
-    },
+    "name": { "str": "305/30 R20 semi-slick wheel" },
     "description": "A complete 305/30 R20 semi-slick tire and wheel assembly.",
     "item": "wheel_305_30r20_semi_slick",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      3
-    ],
+    "sub_size": [ 6, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 207,
     "tire": {
@@ -1308,16 +1083,11 @@
     "id": "wheel_245_40r18_slick",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "245/40 R18 slick wheel"
-    },
+    "name": { "str": "245/40 R18 slick wheel" },
     "description": "A complete 245/40 R18 slick tire and wheel assembly.",
     "item": "wheel_245_40r18_slick",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 167,
     "tire": {
@@ -1337,16 +1107,11 @@
     "id": "wheel_275_35r19_slick",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "275/35 R19 slick wheel"
-    },
+    "name": { "str": "275/35 R19 slick wheel" },
     "description": "A complete 275/35 R19 slick tire and wheel assembly.",
     "item": "wheel_275_35r19_slick",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      3
-    ],
+    "sub_size": [ 6, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 187,
     "tire": {
@@ -1366,16 +1131,11 @@
     "id": "wheel_305_30r20_slick",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "305/30 R20 slick wheel"
-    },
+    "name": { "str": "305/30 R20 slick wheel" },
     "description": "A complete 305/30 R20 slick tire and wheel assembly.",
     "item": "wheel_305_30r20_slick",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      3
-    ],
+    "sub_size": [ 6, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 207,
     "tire": {
@@ -1395,16 +1155,11 @@
     "id": "wheel_205_55r16_winter",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "205/55 R16 winter wheel"
-    },
+    "name": { "str": "205/55 R16 winter wheel" },
     "description": "A complete 205/55 R16 winter tire and wheel assembly.",
     "item": "wheel_205_55r16_winter",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 139,
     "tire": {
@@ -1424,16 +1179,11 @@
     "id": "wheel_225_45r17_winter",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "225/45 R17 winter wheel"
-    },
+    "name": { "str": "225/45 R17 winter wheel" },
     "description": "A complete 225/45 R17 winter tire and wheel assembly.",
     "item": "wheel_225_45r17_winter",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 153,
     "tire": {
@@ -1453,16 +1203,11 @@
     "id": "wheel_225_40r18_winter",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "225/40 R18 winter wheel"
-    },
+    "name": { "str": "225/40 R18 winter wheel" },
     "description": "A complete 225/40 R18 winter tire and wheel assembly.",
     "item": "wheel_225_40r18_winter",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 153,
     "tire": {
@@ -1482,16 +1227,11 @@
     "id": "wheel_245_40r19_winter",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "245/40 R19 winter wheel"
-    },
+    "name": { "str": "245/40 R19 winter wheel" },
     "description": "A complete 245/40 R19 winter tire and wheel assembly.",
     "item": "wheel_245_40r19_winter",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 167,
     "tire": {
@@ -1511,16 +1251,11 @@
     "id": "wheel_225_75r16_all_terrain",
     "copy-from": "wheel_wide_or",
     "type": "vehicle_part",
-    "name": {
-      "str": "225/75 R16 all-terrain wheel"
-    },
+    "name": { "str": "225/75 R16 all-terrain wheel" },
     "description": "A complete 225/75 R16 all-terrain tire and wheel assembly.",
     "item": "wheel_225_75r16_all_terrain",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 153,
     "tire": {
@@ -1540,16 +1275,11 @@
     "id": "wheel_245_75r16_all_terrain",
     "copy-from": "wheel_wide_or",
     "type": "vehicle_part",
-    "name": {
-      "str": "245/75 R16 all-terrain wheel"
-    },
+    "name": { "str": "245/75 R16 all-terrain wheel" },
     "description": "A complete 245/75 R16 all-terrain tire and wheel assembly.",
     "item": "wheel_245_75r16_all_terrain",
     "looks_like": "wheel",
-    "sub_size": [
-      7,
-      2
-    ],
+    "sub_size": [ 7, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 167,
     "tire": {
@@ -1569,16 +1299,11 @@
     "id": "wheel_265_70r17_all_terrain",
     "copy-from": "wheel_wide_or",
     "type": "vehicle_part",
-    "name": {
-      "str": "265/70 R17 all-terrain wheel"
-    },
+    "name": { "str": "265/70 R17 all-terrain wheel" },
     "description": "A complete 265/70 R17 all-terrain tire and wheel assembly.",
     "item": "wheel_265_70r17_all_terrain",
     "looks_like": "wheel",
-    "sub_size": [
-      7,
-      3
-    ],
+    "sub_size": [ 7, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 180,
     "tire": {
@@ -1598,16 +1323,11 @@
     "id": "wheel_275_65r18_all_terrain",
     "copy-from": "wheel_wide_or",
     "type": "vehicle_part",
-    "name": {
-      "str": "275/65 R18 all-terrain wheel"
-    },
+    "name": { "str": "275/65 R18 all-terrain wheel" },
     "description": "A complete 275/65 R18 all-terrain tire and wheel assembly.",
     "item": "wheel_275_65r18_all_terrain",
     "looks_like": "wheel",
-    "sub_size": [
-      7,
-      3
-    ],
+    "sub_size": [ 7, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 187,
     "tire": {
@@ -1627,16 +1347,11 @@
     "id": "wheel_285_70r17_all_terrain",
     "copy-from": "wheel_wide_or",
     "type": "vehicle_part",
-    "name": {
-      "str": "285/70 R17 all-terrain wheel"
-    },
+    "name": { "str": "285/70 R17 all-terrain wheel" },
     "description": "A complete 285/70 R17 all-terrain tire and wheel assembly.",
     "item": "wheel_285_70r17_all_terrain",
     "looks_like": "wheel",
-    "sub_size": [
-      7,
-      3
-    ],
+    "sub_size": [ 7, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 194,
     "tire": {
@@ -1656,16 +1371,11 @@
     "id": "wheel_265_75r16_mud_terrain",
     "copy-from": "wheel_wide_or",
     "type": "vehicle_part",
-    "name": {
-      "str": "265/75 R16 mud-terrain wheel"
-    },
+    "name": { "str": "265/75 R16 mud-terrain wheel" },
     "description": "A complete 265/75 R16 mud-terrain tire and wheel assembly.",
     "item": "wheel_265_75r16_mud_terrain",
     "looks_like": "wheel",
-    "sub_size": [
-      7,
-      3
-    ],
+    "sub_size": [ 7, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 180,
     "tire": {
@@ -1685,16 +1395,11 @@
     "id": "wheel_285_70r17_mud_terrain",
     "copy-from": "wheel_wide_or",
     "type": "vehicle_part",
-    "name": {
-      "str": "285/70 R17 mud-terrain wheel"
-    },
+    "name": { "str": "285/70 R17 mud-terrain wheel" },
     "description": "A complete 285/70 R17 mud-terrain tire and wheel assembly.",
     "item": "wheel_285_70r17_mud_terrain",
     "looks_like": "wheel",
-    "sub_size": [
-      7,
-      3
-    ],
+    "sub_size": [ 7, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 194,
     "tire": {
@@ -1714,16 +1419,11 @@
     "id": "wheel_315_70r17_mud_terrain",
     "copy-from": "wheel_wide_or",
     "type": "vehicle_part",
-    "name": {
-      "str": "315/70 R17 mud-terrain wheel"
-    },
+    "name": { "str": "315/70 R17 mud-terrain wheel" },
     "description": "A complete 315/70 R17 mud-terrain tire and wheel assembly.",
     "item": "wheel_315_70r17_mud_terrain",
     "looks_like": "wheel",
-    "sub_size": [
-      7,
-      3
-    ],
+    "sub_size": [ 7, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 214,
     "tire": {
@@ -1743,16 +1443,11 @@
     "id": "wheel_235_45r17_performance",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "235/45 R17 performance wheel"
-    },
+    "name": { "str": "235/45 R17 performance wheel" },
     "description": "A complete 235/45 R17 performance tire and wheel assembly.",
     "item": "wheel_235_45r17_performance",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      2
-    ],
+    "sub_size": [ 6, 2 ],
     "rolling_resistance": 1.0,
     "contact_area": 160,
     "tire": {
@@ -1772,16 +1467,11 @@
     "id": "wheel_255_40r17_performance",
     "copy-from": "wheel",
     "type": "vehicle_part",
-    "name": {
-      "str": "255/40 R17 performance wheel"
-    },
+    "name": { "str": "255/40 R17 performance wheel" },
     "description": "A complete 255/40 R17 performance tire and wheel assembly.",
     "item": "wheel_255_40r17_performance",
     "looks_like": "wheel",
-    "sub_size": [
-      6,
-      3
-    ],
+    "sub_size": [ 6, 3 ],
     "rolling_resistance": 1.0,
     "contact_area": 173,
     "tire": {

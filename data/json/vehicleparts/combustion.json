@@ -92,12 +92,7 @@
       "repair": {
         "skills": [ [ "mechanics", 5 ] ],
         "time": "60 m",
-        "using": [
-          [ "repair_welding_standard", 3 ],
-          [ "repair_welding_alloys", 1 ],
-          [ "vehicle_wrench_2", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 3 ], [ "repair_welding_alloys", 1 ], [ "vehicle_wrench_2", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "damage_reduction": { "all": 100 },
@@ -129,12 +124,7 @@
       "repair": {
         "skills": [ [ "mechanics", 4 ] ],
         "time": "60 m",
-        "using": [
-          [ "repair_welding_standard", 3 ],
-          [ "repair_welding_alloys", 1 ],
-          [ "vehicle_wrench_2", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 3 ], [ "repair_welding_alloys", 1 ], [ "vehicle_wrench_2", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "damage_reduction": { "all": 50 },
@@ -166,12 +156,7 @@
       "repair": {
         "skills": [ [ "mechanics", 3 ] ],
         "time": "60 m",
-        "using": [
-          [ "repair_welding_standard", 1 ],
-          [ "repair_welding_alloys", 1 ],
-          [ "vehicle_wrench_2", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 1 ], [ "repair_welding_alloys", 1 ], [ "vehicle_wrench_2", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "sub_size": [ 3, 3 ],
@@ -202,12 +187,7 @@
       "repair": {
         "skills": [ [ "mechanics", 5 ] ],
         "time": "60 m",
-        "using": [
-          [ "repair_welding_standard", 3 ],
-          [ "repair_welding_alloys", 1 ],
-          [ "vehicle_wrench_2", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 3 ], [ "repair_welding_alloys", 1 ], [ "vehicle_wrench_2", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "damage_reduction": { "all": 100 },
@@ -239,12 +219,7 @@
       "repair": {
         "skills": [ [ "mechanics", 5 ] ],
         "time": "60 m",
-        "using": [
-          [ "repair_welding_standard", 5 ],
-          [ "repair_welding_alloys", 1 ],
-          [ "vehicle_wrench_2", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 5 ], [ "repair_welding_alloys", 1 ], [ "vehicle_wrench_2", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "damage_reduction": { "all": 100 },
@@ -276,12 +251,7 @@
       "repair": {
         "skills": [ [ "mechanics", 3 ] ],
         "time": "60 m",
-        "using": [
-          [ "repair_welding_standard", 1 ],
-          [ "repair_welding_alloys", 1 ],
-          [ "vehicle_wrench_2", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 1 ], [ "repair_welding_alloys", 1 ], [ "vehicle_wrench_2", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "damage_reduction": { "all": 40 },
@@ -313,12 +283,7 @@
       "repair": {
         "skills": [ [ "mechanics", 4 ] ],
         "time": "60 m",
-        "using": [
-          [ "repair_welding_standard", 2 ],
-          [ "repair_welding_alloys", 1 ],
-          [ "vehicle_wrench_2", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 2 ], [ "repair_welding_alloys", 1 ], [ "vehicle_wrench_2", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "damage_reduction": { "all": 40 },
@@ -361,12 +326,7 @@
       "repair": {
         "skills": [ [ "mechanics", 4 ] ],
         "time": "60 m",
-        "using": [
-          [ "repair_welding_standard", 2 ],
-          [ "repair_welding_alloys", 1 ],
-          [ "vehicle_wrench_2", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 2 ], [ "repair_welding_alloys", 1 ], [ "vehicle_wrench_2", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "damage_reduction": { "all": 40 },
@@ -428,12 +388,7 @@
       "repair": {
         "skills": [ [ "mechanics", 6 ] ],
         "time": "60 m",
-        "using": [
-          [ "repair_welding_standard", 3 ],
-          [ "repair_welding_alloys", 2 ],
-          [ "vehicle_wrench_2", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 3 ], [ "repair_welding_alloys", 2 ], [ "vehicle_wrench_2", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "damage_reduction": { "all": 50 },
@@ -465,12 +420,7 @@
       "repair": {
         "skills": [ [ "mechanics", 3 ] ],
         "time": "60 m",
-        "using": [
-          [ "repair_welding_standard", 3 ],
-          [ "repair_welding_alloys", 1 ],
-          [ "vehicle_wrench_2", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 3 ], [ "repair_welding_alloys", 1 ], [ "vehicle_wrench_2", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "damage_reduction": { "all": 50 },
@@ -502,12 +452,7 @@
       "repair": {
         "skills": [ [ "mechanics", 7 ] ],
         "time": "60 m",
-        "using": [
-          [ "repair_welding_standard", 5 ],
-          [ "repair_welding_alloys", 4 ],
-          [ "vehicle_wrench_2", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 5 ], [ "repair_welding_alloys", 4 ], [ "vehicle_wrench_2", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "damage_reduction": { "all": 110 },
@@ -539,12 +484,7 @@
       "repair": {
         "skills": [ [ "mechanics", 8 ] ],
         "time": "60 m",
-        "using": [
-          [ "repair_welding_standard", 8 ],
-          [ "repair_welding_alloys", 2 ],
-          [ "vehicle_wrench_2", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 8 ], [ "repair_welding_alloys", 2 ], [ "vehicle_wrench_2", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "damage_reduction": { "all": 110 },
@@ -576,12 +516,7 @@
       "repair": {
         "skills": [ [ "mechanics", 4 ] ],
         "time": "60 m",
-        "using": [
-          [ "repair_welding_standard", 3 ],
-          [ "repair_welding_alloys", 2 ],
-          [ "vehicle_wrench_2", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 3 ], [ "repair_welding_alloys", 2 ], [ "vehicle_wrench_2", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "damage_reduction": { "all": 100 },
@@ -613,12 +548,7 @@
       "repair": {
         "skills": [ [ "mechanics", 4 ] ],
         "time": "60 m",
-        "using": [
-          [ "repair_welding_standard", 4 ],
-          [ "repair_welding_alloys", 3 ],
-          [ "vehicle_wrench_2", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 4 ], [ "repair_welding_alloys", 3 ], [ "vehicle_wrench_2", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "damage_reduction": { "all": 100 },
@@ -650,12 +580,7 @@
       "repair": {
         "skills": [ [ "mechanics", 3 ] ],
         "time": "60 m",
-        "using": [
-          [ "repair_welding_standard", 1 ],
-          [ "repair_welding_alloys", 1 ],
-          [ "vehicle_wrench_2", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 1 ], [ "repair_welding_alloys", 1 ], [ "vehicle_wrench_2", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "damage_reduction": { "all": 60 },
@@ -786,12 +711,7 @@
       "repair": {
         "skills": [ [ "mechanics", 8 ] ],
         "time": "60 m",
-        "using": [
-          [ "repair_welding_standard", 3 ],
-          [ "repair_welding_alloys", 2 ],
-          [ "vehicle_wrench_2", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 3 ], [ "repair_welding_alloys", 2 ], [ "vehicle_wrench_2", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "damage_reduction": { "all": 60 },
@@ -820,12 +740,7 @@
       "repair": {
         "skills": [ [ "mechanics", 9 ] ],
         "time": "60 m",
-        "using": [
-          [ "repair_welding_standard", 5 ],
-          [ "repair_welding_alloys", 3 ],
-          [ "vehicle_wrench_2", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 5 ], [ "repair_welding_alloys", 3 ], [ "vehicle_wrench_2", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "damage_reduction": { "all": 65 },
@@ -854,12 +769,7 @@
       "repair": {
         "skills": [ [ "mechanics", 10 ] ],
         "time": "60 m",
-        "using": [
-          [ "repair_welding_standard", 7 ],
-          [ "repair_welding_alloys", 5 ],
-          [ "vehicle_wrench_2", 1 ],
-          [ "vehicle_screw", 1 ]
-        ]
+        "using": [ [ "repair_welding_standard", 7 ], [ "repair_welding_alloys", 5 ], [ "vehicle_wrench_2", 1 ], [ "vehicle_screw", 1 ] ]
       }
     },
     "damage_reduction": { "all": 70 },

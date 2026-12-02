@@ -1176,12 +1176,13 @@ const urban_viaduct_registry &get_urban_viaduct_registry()
         urban_viaduct_registry result;
         std::vector<wide_route> routes;
         std::vector<highway_stroke> strokes;
-        visit_all_roads( [&]( const road_segment & seg ) {
+        visit_all_roads( [&]( const road_segment & seg )
+        {
             if( seg.lanes < 4 || seg.begin == seg.end ) {
                 return;
             }
             const point offset = point( SEEX, SEEY ) + highway_alignment( seg );
-            wide_route route{ seg.begin * road_span + offset, seg.end * road_span + offset,
+            wide_route route{ seg.begin *road_span + offset, seg.end *road_span + offset,
                               seg.lanes, true };
             if( route.end < route.begin ) {
                 std::swap( route.begin, route.end );
@@ -1190,7 +1191,8 @@ const urban_viaduct_registry &get_urban_viaduct_registry()
             if( st.length < 1.0 ) {
                 return;
             }
-            const int check_steps = std::max( 1, static_cast<int>( std::ceil( st.length / ( road_span / 2.0 ) ) ) );
+            const int check_steps = std::max( 1,
+                                              static_cast<int>( std::ceil( st.length / ( road_span / 2.0 ) ) ) );
             bool touches_urban = false;
             for( int s = 0; s <= check_steps; ++s ) {
                 const double along = std::min( s * ( road_span / 2.0 ), st.length );
@@ -1217,7 +1219,8 @@ const urban_viaduct_registry &get_urban_viaduct_registry()
         std::vector<std::vector<seg_link>> links_end( n );
         std::unordered_map<point, std::vector<std::size_t>> ep_grid;
         constexpr int ep_cell = 64;
-        for( std::size_t i = 0; i < n; ++i ) {
+        for( std::size_t i = 0; i < n; ++i )
+        {
             ep_grid[divide_xy_round_to_minus_infinity( routes[i].begin, ep_cell )].push_back( i );
             const point c_end = divide_xy_round_to_minus_infinity( routes[i].end, ep_cell );
             if( c_end != divide_xy_round_to_minus_infinity( routes[i].begin, ep_cell ) ) {
@@ -1225,8 +1228,11 @@ const urban_viaduct_registry &get_urban_viaduct_registry()
             }
         }
         std::set<std::pair<std::size_t, std::size_t>> linked_pairs;
-        for( std::size_t i = 0; i < n; ++i ) {
-            for( const point &ep : { routes[i].begin, routes[i].end } ) {
+        for( std::size_t i = 0; i < n; ++i )
+        {
+            for( const point &ep : {
+                     routes[i].begin, routes[i].end
+                 } ) {
                 const point cell = divide_xy_round_to_minus_infinity( ep, ep_cell );
                 for( int dy = -1; dy <= 1; ++dy ) {
                     for( int dx = -1; dx <= 1; ++dx ) {
@@ -1246,11 +1252,11 @@ const urban_viaduct_registry &get_urban_viaduct_registry()
                                 double dist;
                             };
                             const std::array<ep_pair, 4> pairs{{
-                                { true, true, std::hypot( routes[i].begin.x - routes[k].begin.x, routes[i].begin.y - routes[k].begin.y ) },
-                                { true, false, std::hypot( routes[i].begin.x - routes[k].end.x, routes[i].begin.y - routes[k].end.y ) },
-                                { false, true, std::hypot( routes[i].end.x - routes[k].begin.x, routes[i].end.y - routes[k].begin.y ) },
-                                { false, false, std::hypot( routes[i].end.x - routes[k].end.x, routes[i].end.y - routes[k].end.y ) }
-                            }};
+                                    { true, true, std::hypot( routes[i].begin.x - routes[k].begin.x, routes[i].begin.y - routes[k].begin.y ) },
+                                    { true, false, std::hypot( routes[i].begin.x - routes[k].end.x, routes[i].begin.y - routes[k].end.y ) },
+                                    { false, true, std::hypot( routes[i].end.x - routes[k].begin.x, routes[i].end.y - routes[k].begin.y ) },
+                                    { false, false, std::hypot( routes[i].end.x - routes[k].end.x, routes[i].end.y - routes[k].end.y ) }
+                                }};
                             const auto best = std::min_element( pairs.begin(), pairs.end(),
                             []( const ep_pair & a, const ep_pair & b ) {
                                 return a.dist < b.dist;
@@ -1266,9 +1272,11 @@ const urban_viaduct_registry &get_urban_viaduct_registry()
         }
 
         std::map<std::pair<std::size_t, std::size_t>, bool> chain_city_elevated;
-        const auto route_touches_city = [&]( std::size_t idx, std::size_t city_idx ) {
+        const auto route_touches_city = [&]( std::size_t idx, std::size_t city_idx )
+        {
             const highway_stroke &st = strokes[idx];
-            const int check_steps = std::max( 1, static_cast<int>( std::ceil( st.length / ( road_span / 2.0 ) ) ) );
+            const int check_steps = std::max( 1,
+                                              static_cast<int>( std::ceil( st.length / ( road_span / 2.0 ) ) ) );
             for( int s = 0; s <= check_steps; ++s ) {
                 const double along = std::min( s * ( road_span / 2.0 ), st.length );
                 const point pt = routes[idx].begin + point( std::lround( along * st.east ),
@@ -1280,7 +1288,8 @@ const urban_viaduct_registry &get_urban_viaduct_registry()
             }
             return false;
         };
-        const auto corridor_elevated_at = [&]( std::size_t idx, point_abs_omt tile ) {
+        const auto corridor_elevated_at = [&]( std::size_t idx, point_abs_omt tile )
+        {
             const std::optional<std::size_t> city = dominant_urban_city( tile );
             if( !city ) {
                 return false;
@@ -1325,13 +1334,14 @@ const urban_viaduct_registry &get_urban_viaduct_registry()
             }
             const bool elevated = urban_viaduct_for_city( *city, std::abs( sum_dy ) > std::abs( sum_dx ) );
             for( std::size_t member : comp ) {
-                chain_city_elevated[{ member, *city }] = elevated;
+                chain_city_elevated[ { member, *city }] = elevated;
             }
             return elevated;
         };
 
         std::vector<std::vector<std::pair<double, double>>> seg_intervals( n );
-        for( std::size_t i = 0; i < n; ++i ) {
+        for( std::size_t i = 0; i < n; ++i )
+        {
             const wide_route &route = routes[i];
             const highway_stroke &stroke = strokes[i];
             constexpr double step_len = road_span / 2.0;
@@ -1367,7 +1377,8 @@ const urban_viaduct_registry &get_urban_viaduct_registry()
             }
         }
 
-        const auto endpoint_has_deck = [&]( std::size_t idx, bool at_begin ) {
+        const auto endpoint_has_deck = [&]( std::size_t idx, bool at_begin )
+        {
             const double len = strokes[idx].length;
             for( const auto &iv : seg_intervals[idx] ) {
                 if( at_begin ? ( iv.first <= 1.0 ) : ( iv.second >= len - 1.0 ) ) {
@@ -1376,20 +1387,23 @@ const urban_viaduct_registry &get_urban_viaduct_registry()
             }
             return false;
         };
-        const auto continues_elevated_at = [&]( std::size_t idx, bool at_begin ) {
+        const auto continues_elevated_at = [&]( std::size_t idx, bool at_begin )
+        {
             const auto &adj = at_begin ? links_begin[idx] : links_end[idx];
             return std::any_of( adj.begin(), adj.end(), [&]( const seg_link & lk ) {
                 return endpoint_has_deck( lk.other, lk.touches_other_begin );
             } );
         };
-        const auto has_angled_neighbor = [&]( std::size_t idx, bool at_begin ) {
+        const auto has_angled_neighbor = [&]( std::size_t idx, bool at_begin )
+        {
             const auto &adj = at_begin ? links_begin[idx] : links_end[idx];
             return std::any_of( adj.begin(), adj.end(), []( const seg_link & lk ) {
                 return !lk.aligned;
             } );
         };
 
-        for( int pass = 0; pass < 32; ++pass ) {
+        for( int pass = 0; pass < 32; ++pass )
+        {
             bool changed = false;
             for( std::size_t i = 0; i < n; ++i ) {
                 if( seg_intervals[i].empty() ) {
@@ -1429,7 +1443,8 @@ const urban_viaduct_registry &get_urban_viaduct_registry()
             }
         }
 
-        for( std::size_t i = 0; i < n; ++i ) {
+        for( std::size_t i = 0; i < n; ++i )
+        {
             const wide_route &route = routes[i];
             const highway_stroke &stroke = strokes[i];
             const auto rkey = canonical_route_endpoints( route );
@@ -1440,7 +1455,8 @@ const urban_viaduct_registry &get_urban_viaduct_registry()
                 const double base_low = cont_low ? -miter_pad : iv.first;
                 const double base_high = cont_high ? stroke.length + miter_pad : iv.second;
                 const double total_len = base_high - base_low;
-                const int chunks = std::max( 1, static_cast<int>( std::ceil( total_len / max_urban_viaduct_chunk ) ) );
+                const int chunks = std::max( 1,
+                                             static_cast<int>( std::ceil( total_len / max_urban_viaduct_chunk ) ) );
                 const double chunk_len = total_len / chunks;
                 for( int c = 0; c < chunks; ++c ) {
                     const bool first_chunk = ( c == 0 );
@@ -2183,8 +2199,8 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
                                                seg_clear( city_local, elbow_b ) && seg_clear( elbow_b, target_pt );
                         if( orth_ok_a || orth_ok_b ) {
                             const point elbow = ( !orth_ok_b || ( orth_ok_a &&
-                                                  std::hypot( elbow_a.x - center.x, elbow_a.y - center.y ) >=
-                                                  std::hypot( elbow_b.x - center.x, elbow_b.y - center.y ) ) ) ?
+                                                                  std::hypot( elbow_a.x - center.x, elbow_a.y - center.y ) >=
+                                                                  std::hypot( elbow_b.x - center.x, elbow_b.y - center.y ) ) ) ?
                                                 elbow_a : elbow_b;
                             span.connections.push_back( { city_local, elbow, 2, false, upper.half_width } );
                             span.connections.push_back( { elbow, target_pt, 2, false, upper.half_width } );
@@ -2443,7 +2459,7 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
     }
     for( const auto &[center, route] : service_routes ) {
         const highway_stroke main = make_highway_stroke( route );
-        if( std::any_of( spans.begin(), spans.end(), [&center]( const wide_bridge_span & span ) {
+        if( std::any_of( spans.begin(), spans.end(), [center = center]( const wide_bridge_span & span ) {
         return span.contains( center, 360.0 );
         } ) ) {
             continue;
@@ -3857,7 +3873,8 @@ static bool draw_wide_avenue( mapgendata &dat )
         const int half_width = taper_width( 8, full_half_width, expansion, taper );
         const int pavement_start = middle - half_width;
         const int pavement_end = middle + half_width;
-        const int lane_width = std::max( 2, ( full_half_width - ( highway ? 2 : 0 ) ) / lanes_per_direction );
+        const int lane_width = std::max( 2,
+                                         ( full_half_width - ( highway ? 2 : 0 ) ) / lanes_per_direction );
         const point_abs_ms centerline = origin + across_step * ( middle - offset * span ) +
                                         along_step * along;
         const int altitude = grade_surface ?
@@ -4481,7 +4498,8 @@ void connect_wide_road_driveways( mapgendata &dat )
     };
     const auto submap_tile = []( const tripoint_abs_omt & omt, point local ) ->
     std::pair<submap *, point_sm_ms> {
-        if( local.x < 0 || local.x >= road_span || local.y < 0 || local.y >= road_span ) {
+        if( local.x < 0 || local.x >= road_span || local.y < 0 || local.y >= road_span )
+        {
             return { nullptr, point_sm_ms::zero };
         }
         const tripoint_abs_sm sm_pos = project_to<coords::sm>( omt ) +

@@ -83,8 +83,9 @@
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "engine_inline4", "alternator_car", "hood#horizontal_front" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_jp_at4" ] }]
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_jp_at4" ] }
+    ]
   },
   {
     "front_tire": "wheel_225_55r17_all_season",
@@ -186,8 +187,9 @@
         "parts": [ "frame#horizontal_front", "engine_v6", "alternator_car", "hood#horizontal_front" ]
       },
       { "x": -22, "y": -4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] },
-      { "x": -22, "y": 4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -22, "y": 4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": 4, "chance": 90, "item_groups": "car_misc" },
       { "x": -18, "y": -4, "chance": 90, "item_groups": "car_kit" },
@@ -524,8 +526,9 @@
         "x": -18,
         "y": 7,
         "parts": [ "frame_narrow#vertical", "hdboard#se", "plating_steel", "wheel_mount_heavy", "wheel_armor" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": -12, "y": -5, "chance": 100, "item_groups": [ "serum_kits" ] },
       { "x": -12, "y": 0, "chance": 100, "item_groups": [ "serum_kits" ] },

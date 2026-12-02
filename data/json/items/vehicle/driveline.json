@@ -3,9 +3,7 @@
     "id": "gear_shifter",
     "copy-from": "road_transmission",
     "type": "ITEM",
-    "name": {
-      "str": "floor gear selector"
-    },
+    "name": { "str": "floor gear selector" },
     "description": "A floor-mounted selector and linkage for changing transmission gears.",
     "weight": "1 kg",
     "volume": "750 ml",
@@ -16,9 +14,7 @@
     "id": "gear_shifter_column",
     "copy-from": "road_transmission",
     "type": "ITEM",
-    "name": {
-      "str": "column gear selector"
-    },
+    "name": { "str": "column gear selector" },
     "description": "A selector mounted on the steering column, as found in some older vehicles.",
     "weight": "900 g",
     "volume": "600 ml",
@@ -29,9 +25,7 @@
     "id": "axle_differential",
     "copy-from": "road_transmission",
     "type": "ITEM",
-    "name": {
-      "str": "axle differential and half-shafts"
-    },
+    "name": { "str": "axle differential and half-shafts" },
     "description": "A differential and axle shafts connecting both wheels on one axle.  Mount it on the same fore-aft line as the wheels.",
     "weight": "28 kg",
     "volume": "12 L",
@@ -42,9 +36,7 @@
     "id": "drive_shaft",
     "copy-from": "road_transmission",
     "type": "ITEM",
-    "name": {
-      "str": "propeller shaft"
-    },
+    "name": { "str": "propeller shaft" },
     "description": "A propeller shaft and universal joints transmitting torque to an axle away from the engine.",
     "weight": "10 kg",
     "volume": "10 L",
@@ -55,9 +47,7 @@
     "id": "transfer_case",
     "copy-from": "road_transmission",
     "type": "ITEM",
-    "name": {
-      "str": "transfer case and power take-off"
-    },
+    "name": { "str": "transfer case and power take-off" },
     "description": "A torque-distribution unit for driving multiple axles or routing a transverse power unit to a remote axle.",
     "weight": "25 kg",
     "volume": "15 L",

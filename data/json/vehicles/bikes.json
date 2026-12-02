@@ -27,10 +27,7 @@
     "type": "vehicle",
     "name": "Mountain bike",
     "curb_mass": "14 kg",
-    "parts": [
-      { "x": 4, "y": 0, "parts": [ "wheel_bicycle_or" ] },
-      { "x": -4, "y": 0, "parts": [ "wheel_bicycle_or#rear" ] }
-    ]
+    "parts": [ { "x": 4, "y": 0, "parts": [ "wheel_bicycle_or" ] }, { "x": -4, "y": 0, "parts": [ "wheel_bicycle_or#rear" ] } ]
   },
   {
     "id": "bicycle_electric",
@@ -65,8 +62,9 @@
         ]
       },
       { "x": 4, "y": 0, "parts": [ "frame#vertical_2", "wheel_mount_light_steerable", "wheel_motorbike_or" ] },
-      { "x": -4, "y": 0, "parts": [ "xlframe#vertical", "muffler", "wheel_mount_light", "wheel_motorbike_or#rear" ] }
-    , { "x": 0, "y": 0, "parts": [ "transmission_jp_amt5" ] }]
+      { "x": -4, "y": 0, "parts": [ "xlframe#vertical", "muffler", "wheel_mount_light", "wheel_motorbike_or#rear" ] },
+      { "x": 0, "y": 0, "parts": [ "transmission_jp_amt5" ] }
+    ]
   },
   {
     "id": "motorcycle_enduro",
@@ -103,16 +101,16 @@
       {
         "x": 4,
         "y": 0,
-        "parts": [
-          "frame_handle",
-          { "part": "tank_small", "fuel": "gasoline" },
-          "motorcycle_headlight",
-          "battery_motorbike"
-        ]
+        "parts": [ "frame_handle", { "part": "tank_small", "fuel": "gasoline" }, "motorcycle_headlight", "battery_motorbike" ]
       },
-      { "x": -4, "y": 0, "parts": [ "frame#vertical", "wheel_mount_light", "wheel_motorbike#rear", "muffler", "box" ] },
-      { "x": 8, "y": 0, "parts": [ "frame#vertical", "wheel_mount_light_steerable", "wheel_motorbike" ] }
-    , { "x": 0, "y": 0, "parts": [ "transmission_jp_mt5" ] }]
+      {
+        "x": -4,
+        "y": 0,
+        "parts": [ "frame#vertical", "wheel_mount_light", "wheel_motorbike#rear", "muffler", "box" ]
+      },
+      { "x": 8, "y": 0, "parts": [ "frame#vertical", "wheel_mount_light_steerable", "wheel_motorbike" ] },
+      { "x": 0, "y": 0, "parts": [ "transmission_jp_mt5" ] }
+    ]
   },
   {
     "id": "motorcycle",
@@ -140,7 +138,10 @@
     "type": "vehicle",
     "name": "Motorcycle",
     "curb_mass": "295 kg",
-    "blueprint": [ [ "o#>o" ], [ " #> " ] ],
+    "blueprint": [
+      [ "o#>o" ],
+      [ " #> " ]
+    ],
     "parts": [
       { "x": 0, "y": 5, "parts": [ "frame#cross", "wheel_mount_light", "wheel_motorbike", "seat" ] },
       { "x": 4, "y": 5, "parts": [ "frame_handle", "box" ] }
@@ -157,29 +158,21 @@
     "name": "Three-Wheel Motorcycle",
     "//": "Based on CanAm three-wheelers",
     "grid_scale": 8,
-    "blueprint": [ [ "   O" ], [ "o#>o" ], [ "   O" ] ],
+    "blueprint": [
+      [ "   O" ],
+      [ "o#>o" ],
+      [ "   O" ]
+    ],
     "parts": [
       {
         "x": 0,
         "y": 0,
-        "parts": [
-          "frame#vertical_2",
-          "saddle#motor",
-          "controls",
-          "controls_electronic",
-          "vehicle_alarm",
-          "shell_motorcycle_fairing"
-        ]
+        "parts": [ "frame#vertical_2", "saddle#motor", "controls", "controls_electronic", "vehicle_alarm", "shell_motorcycle_fairing" ]
       },
       {
         "x": 4,
         "y": 0,
-        "parts": [
-          "frame_handle",
-          { "part": "tank_medium", "fuel": "gasoline" },
-          "motorcycle_headlight",
-          "battery_motorbike"
-        ]
+        "parts": [ "frame_handle", { "part": "tank_medium", "fuel": "gasoline" }, "motorcycle_headlight", "battery_motorbike" ]
       },
       { "x": 8, "y": 0, "parts": [ "frame#cover", "box", "horn_car" ] },
       { "x": 8, "y": -4, "parts": [ "frame#horizontal", "wheel_mount_medium_steerable", "wheel" ] },
@@ -192,14 +185,20 @@
     "copy-from": "motorcycle_3wheel_abstract",
     "type": "vehicle",
     "curb_mass": "460 kg",
-    "parts": [ { "x": 8, "y": 0, "parts": [ "engine_vtwin", "alternator_motorbike" ] } , { "x": 8, "y": 0, "parts": [ "transmission_jp_mt5" ] }]
+    "parts": [
+      { "x": 8, "y": 0, "parts": [ "engine_vtwin", "alternator_motorbike" ] },
+      { "x": 8, "y": 0, "parts": [ "transmission_jp_mt5" ] }
+    ]
   },
   {
     "id": "motorcycle_3wheel_super",
     "copy-from": "motorcycle_3wheel_abstract",
     "type": "vehicle",
     "curb_mass": "485 kg",
-    "parts": [ { "x": 8, "y": 0, "parts": [ "engine_inline4", "alternator_motorbike" ] } , { "x": 8, "y": 0, "parts": [ "transmission_jp_at4" ] }]
+    "parts": [
+      { "x": 8, "y": 0, "parts": [ "engine_inline4", "alternator_motorbike" ] },
+      { "x": 8, "y": 0, "parts": [ "transmission_jp_at4" ] }
+    ]
   },
   {
     "drive_layout": "RWD",
@@ -210,13 +209,13 @@
     "name": "Quad Bike",
     "grid_scale": 8,
     "curb_mass": "285 kg",
-    "blueprint": [ [ "O O" ], [ "=#>" ], [ "O O" ] ],
+    "blueprint": [
+      [ "O O" ],
+      [ "=#>" ],
+      [ "O O" ]
+    ],
     "parts": [
-      {
-        "x": 0,
-        "y": 0,
-        "parts": [ "frame#vertical_2", "saddle#motor", "controls", "controls_electronic", "horn_car" ]
-      },
+      { "x": 0, "y": 0, "parts": [ "frame#vertical_2", "saddle#motor", "controls", "controls_electronic", "horn_car" ] },
       {
         "x": 5,
         "y": 0,
@@ -234,8 +233,9 @@
       { "x": 5, "y": 4, "parts": [ "frame#horizontal", "wheel_mount_light_steerable", "wheel_motorbike_or" ] },
       { "x": 5, "y": -4, "parts": [ "frame#horizontal", "wheel_mount_light_steerable", "wheel_motorbike_or" ] },
       { "x": -5, "y": -4, "parts": [ "frame#horizontal", "wheel_mount_light", "wheel_motorbike_or#rear" ] },
-      { "x": -5, "y": 4, "parts": [ "frame#horizontal", "wheel_mount_light", "wheel_motorbike_or#rear" ] }
-    , { "x": 5, "y": 0, "parts": [ "transmission_jp_mt5" ] }],
+      { "x": -5, "y": 4, "parts": [ "frame#horizontal", "wheel_mount_light", "wheel_motorbike_or#rear" ] },
+      { "x": 5, "y": 0, "parts": [ "transmission_jp_mt5" ] }
+    ],
     "items": [ { "x": -5, "y": 0, "chance": 10, "items": [ "helmet_motor" ] } ]
   },
   {
@@ -244,7 +244,11 @@
     "name": "Quad Bike Chassis",
     "grid_scale": 8,
     "curb_mass": "150 kg",
-    "blueprint": [ [ "O O" ], [ "|#>" ], [ "O  " ] ],
+    "blueprint": [
+      [ "O O" ],
+      [ "|#>" ],
+      [ "O  " ]
+    ],
     "parts": [
       { "x": 0, "y": 0, "parts": [ "frame#vertical_2", "saddle#motor" ] },
       { "x": 5, "y": 0, "parts": [ "frame#cover" ] },
@@ -277,12 +281,7 @@
       {
         "x": 4,
         "y": 0,
-        "parts": [
-          "xlframe#vertical",
-          "wheel_mount_light_steerable",
-          "wheel_small#scooter_front",
-          "motorcycle_headlight"
-        ]
+        "parts": [ "xlframe#vertical", "wheel_mount_light_steerable", "wheel_small#scooter_front", "motorcycle_headlight" ]
       },
       { "x": -4, "y": 0, "parts": [ "xlframe#vertical", "wheel_mount_light", "wheel_small#scooter_rear" ] }
     ]
@@ -305,15 +304,11 @@
       {
         "x": 0,
         "y": 0,
-        "parts": [
-          "engine_1cyl",
-          "alternator_motorbike",
-          "battery_motorbike",
-          { "part": "tank_small", "fuel": "gasoline" }
-        ]
+        "parts": [ "engine_1cyl", "alternator_motorbike", "battery_motorbike", { "part": "tank_small", "fuel": "gasoline" } ]
       },
-      { "x": -4, "y": 0, "parts": [ "muffler" ] }
-    , { "x": 0, "y": 0, "parts": [ "transmission_jp_amt5" ] }]
+      { "x": -4, "y": 0, "parts": [ "muffler" ] },
+      { "x": 0, "y": 0, "parts": [ "transmission_jp_amt5" ] }
+    ]
   },
   {
     "id": "scooter_electric",
@@ -351,16 +346,12 @@
       {
         "x": 4,
         "y": 0,
-        "parts": [
-          "frame_handle",
-          { "part": "tank_small", "fuel": "gasoline" },
-          "motorcycle_headlight",
-          "battery_car"
-        ]
+        "parts": [ "frame_handle", { "part": "tank_small", "fuel": "gasoline" }, "motorcycle_headlight", "battery_car" ]
       },
       { "x": -4, "y": 0, "parts": [ "frame#vertical", "wheel_mount_light", "wheel_motorbike#rear", "muffler" ] },
-      { "x": 8, "y": 0, "parts": [ "frame#vertical", "wheel_mount_light_steerable", "wheel_motorbike" ] }
-    , { "x": 0, "y": 0, "parts": [ "transmission_jp_at4" ] }]
+      { "x": 8, "y": 0, "parts": [ "frame#vertical", "wheel_mount_light_steerable", "wheel_motorbike" ] },
+      { "x": 0, "y": 0, "parts": [ "transmission_jp_at4" ] }
+    ]
   },
   {
     "id": "tandem",
@@ -387,9 +378,7 @@
     "grid_scale": 8,
     "curb_mass": "6 kg",
     "blueprint": [ "#" ],
-    "parts": [
-      { "x": 0, "y": 0, "parts": [ "xlframe#vertical", "saddle#pedal", "foot_pedals", "wheel_tricycle" ] }
-    ]
+    "parts": [ { "x": 0, "y": 0, "parts": [ "xlframe#vertical", "saddle#pedal", "foot_pedals", "wheel_tricycle" ] } ]
   },
   {
     "id": "unicycle",
@@ -399,11 +388,7 @@
     "curb_mass": "5 kg",
     "blueprint": [ "#" ],
     "parts": [
-      {
-        "x": 0,
-        "y": 0,
-        "parts": [ "frame_handle", "saddle#pedal", "foot_pedals", "wheel_mount_light", "wheel_unicycle" ]
-      }
+      { "x": 0, "y": 0, "parts": [ "frame_handle", "saddle#pedal", "foot_pedals", "wheel_mount_light", "wheel_unicycle" ] }
     ]
   }
 ]

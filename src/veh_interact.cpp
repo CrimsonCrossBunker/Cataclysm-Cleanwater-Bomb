@@ -6,9 +6,13 @@
 #include <input_context.h>
 #include <input_enums.h>
 #include <item_location.h>
+#include <item_source.h>
+#include <map_iterator.h>
+#include <safe_reference.h>
 #include <type_id.h>
 #include <algorithm>
 #include <array>
+#include <climits>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -40,6 +44,7 @@
 #include "faction.h"
 #include "fault.h"
 #include "flag.h"
+#include "flexbuffer_json.h"
 #include "game.h"
 #include "game_constants.h"
 #include "handle_liquid.h"
@@ -58,7 +63,6 @@
 #include "messages.h"
 #include "monster.h"
 #include "mp_client_conn.h"
-#include "mp_inventory_activity.h"
 #include "npc.h"
 #include "output.h"
 #include "pimpl.h"
@@ -66,7 +70,6 @@
 #include "point.h"
 #include "proficiency.h"
 #include "requirements.h"
-#include "visitable.h"
 #include "ret_val.h"
 #include "skill.h"
 #include "string_formatter.h"
@@ -86,6 +89,7 @@
 #include "vehicle_control.h"
 #include "vehicle_part_location.h"
 #include "vehicle_selector.h"
+#include "visitable.h"
 #include "vpart_position.h"
 #include "vpart_range.h"
 
@@ -284,7 +288,7 @@ bool can_refill_vehicle_part( const vehicle_part &part, const item &source )
 bool vehicle_work_in_reach( const Character &who, map &here, const vehicle &target )
 {
     for( const tripoint_bub_ms &position : here.points_in_radius( who.pos_bub( here ), 1 ) ) {
-        const auto at = here.veh_at( position );
+        const optional_vpart_position at = here.veh_at( position );
         if( at && &at->vehicle() == &target ) {
             return true;
         }
@@ -439,7 +443,8 @@ std::optional<time_duration> validate_vehicle_work( Character &who, map &here, v
     bool needs_lifting = false;
     switch( action ) {
         case VEHICLE_INSTALL: {
-            const auto extra = additional_installation_skills( target, selection.mount.xy(), info );
+            const vehicle_installation_skills extra = additional_installation_skills( target,
+                    selection.mount.xy(), info );
             if( selection.part_uid != 0 || info.has_flag( "NO_INSTALL_HIDDEN" ) ||
                 info.has_flag( VPFLAG_APPLIANCE ) ||
                 veh_interact::service_installation_denial( target, selection.mount.xy(), info,
@@ -1086,7 +1091,7 @@ bool veh_interact::handle_preview_click( map &here )
     if( tilecontext != nullptr ) {
         if( const std::optional<point> coord = main_context.get_raw_coordinate() ) {
             if( const std::optional<point_rel_ms> delta =
-                        tilecontext->vehicle_preview_click_delta( w_disp, *veh, *coord ) ) {
+                    tilecontext->vehicle_preview_click_delta( w_disp, *veh, *coord ) ) {
                 move_cursor( here, *delta );
                 return true;
             }
@@ -1707,7 +1712,8 @@ bool veh_interact::update_part_requirements( map &here )
         }
     }
 
-    const auto extra = additional_installation_skills( *veh, -cursor_vp_mount, *sel_vpart_info );
+    const vehicle_installation_skills extra = additional_installation_skills( *veh, -cursor_vp_mount,
+            *sel_vpart_info );
     const int engines = extra.engines;
     const int dif_eng = extra.engine_skill;
     const int dif_steering = extra.steering_skill;
@@ -3079,9 +3085,8 @@ int veh_interact::part_at_mount( const vehicle &veh, const tripoint_rel_ms &moun
             const int ax2 = 2 * vp.mount.x() + vpi.sub_size.x;
             const int ay1 = 2 * vp.mount.y() - vpi.sub_size.y;
             const int ay2 = 2 * vp.mount.y() + vpi.sub_size.y;
-            const int px = 2 * mount.x();
-            const int py = 2 * mount.y();
-            if( px >= ax1 && px <= ax2 && py >= ay1 && py <= ay2 ) {
+            const point center = 2 * mount.xy().raw();
+            if( center.x >= ax1 && center.x <= ax2 && center.y >= ay1 && center.y <= ay2 ) {
                 const int z_ord = vpi.location->z_order;
                 if( z_ord > best_z ) {
                     best_z = z_ord;
@@ -3406,16 +3411,16 @@ void veh_interact::display_veh( map &here )
             const vpart_info &vpi = vp.info();
             const vpart_display vd = veh->get_display_of_tile( vp.mount_pos3(), false, false );
             const point_rel_ms q_center = ( vp.mount + cursor_vp_mount ).rotate( 3 );
-            const int hx = std::max( 0, ( vpi.sub_size.x - 1 ) / 2 );
-            const int hy = std::max( 0, ( vpi.sub_size.y - 1 ) / 2 );
-            const int ox = std::max( 0, vpi.sub_size.x - 1 - hx );
-            const int oy = std::max( 0, vpi.sub_size.y - 1 - hy );
+            const point half_size( std::max( 0, ( vpi.sub_size.x - 1 ) / 2 ),
+                                   std::max( 0, ( vpi.sub_size.y - 1 ) / 2 ) );
+            const point offset( std::max( 0, vpi.sub_size.x - 1 - half_size.x ),
+                                std::max( 0, vpi.sub_size.y - 1 - half_size.y ) );
             const int z_ord = vpi.location->z_order;
-            for( int lx = vp.mount.x() - hx; lx <= vp.mount.x() + ox; ++lx ) {
-                for( int ly = vp.mount.y() - hy; ly <= vp.mount.y() + oy; ++ly ) {
+            for( int lx = vp.mount.x() - half_size.x; lx <= vp.mount.x() + offset.x; ++lx ) {
+                for( int ly = vp.mount.y() - half_size.y; ly <= vp.mount.y() + offset.y; ++ly ) {
                     const point_rel_ms q = ( point_rel_ms( lx, ly ) + cursor_vp_mount ).rotate( 3 );
                     const point scr = h_size + q.raw();
-                    const bool is_ctr = ( lx == vp.mount.x() && ly == vp.mount.y() );
+                    const bool is_ctr = lx == vp.mount.x() && ly == vp.mount.y();
                     int cell_sym = vd.symbol_curses;
                     if( !is_ctr && !vd.is_open && vpi.sub_size.x > 1 && vpi.sub_size.y > 1 &&
                         ( vpi.has_flag( "SEAT" ) || vpi.has_flag( "BED" ) ||

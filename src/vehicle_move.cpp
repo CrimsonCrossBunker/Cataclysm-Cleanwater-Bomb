@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <ostream>
@@ -34,6 +35,7 @@
 #include "map_iterator.h"
 #include "mapdata.h"
 #include "material.h"
+#include "math_defines.h"
 #include "messages.h"
 #include "monster.h"
 #include "north_america_elevation.h"
@@ -580,21 +582,21 @@ void vehicle::thrust( map &here, int thd, int z )
             const vehicle_part &vp = part( p );
             if( is_engine_on( vp ) && is_engine_type_combustion( vp ) ) {
                 lugging = std::max( lugging, std::clamp( 1.0 - coupled_rpm /
-                                   ( vp.info().engine_info->idle_rpm * 0.9 ), 0.0, 1.0 ) );
+                                    ( vp.info().engine_info->idle_rpm * 0.9 ), 0.0, 1.0 ) );
             }
         }
         // Taller gearing and less wheel force per mass make assisted clutch engagement harder.
         // Slipping tyres transmit less load to the engine.
         const double gearing_loss = 1.0 - ratio / box.ratios.front();
         const double launch_load = std::clamp( static_cast<double>( mps_to_vmiph( 1.0 ) ) *
-                                             traction / accel,
-                                             0.1, 1.0 );
+                                               traction / accel,
+                                               0.1, 1.0 );
         if( x_in_y( lugging * gearing_loss * launch_load * std::clamp( traction, 0.0f, 1.0f ),
                     1.0 ) ) {
             if( operator_character ) {
                 operator_character->add_msg_if_player( m_warning,
                                                        _( "The %s's engine shudders and stalls: gear %d is too high to pull away.  "
-                                                          "Select a lower gear and restart the engine." ),
+                                                               "Select a lower gear and restart the engine." ),
                                                        name, transmission_gear );
             }
             engine_load = 0;
@@ -2365,7 +2367,7 @@ vehicle *vehicle::move_atlas_aircraft( map &here, tripoint_rel_ms dp, const tile
             if( !here.inbounds( tile ) ) {
                 return false;
             }
-            const auto other = here.veh_at( tile );
+            const optional_vpart_position other = here.veh_at( tile );
             const Creature *creature = get_creature_tracker().creature_at( tile );
             return here.passable_ter_furn( tile ) &&
                    !here.get_impassable_field_at( tile ) && ( !other || &other->vehicle() == this ) &&

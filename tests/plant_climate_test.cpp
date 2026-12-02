@@ -32,6 +32,7 @@
 #include "map.h"
 #include "map_helpers.h"
 #include "mapdata.h"
+#include "north_america.h"
 #include "options_helpers.h"
 #include "plant_climate.h"
 #include "player_activity.h"
@@ -524,15 +525,23 @@ TEST_CASE( "regional_field_calendar_tracks_pre_cataclysm_sowing", "[farming][wea
     CHECK_FALSE( spring.sowing_date( new_year + year * ( 310.0 / 365 ) ) );
 }
 
-TEST_CASE( "regional_farms_select_distinct_local_mix", "[farming][north_america]" )
+TEST_CASE( "regional_farms_preserve_local_crop_calendars", "[farming][north_america]" )
 {
-    const auto iowa = regional_field_crop( "US-IA", 0 );
-    const auto maine = regional_field_crop( "US-ME", 0 );
-    const auto sinaloa = regional_field_crop( "MX-SIN", 0 );
+    const point_abs_omt iowa_field = project_to<coords::omt>(
+                                         north_america::position_at( { 42.0, -93.5 } ) );
+    const point_abs_omt maine_field = project_to<coords::omt>(
+                                          north_america::position_at( { 46.7, -68.0 } ) );
+    const point_abs_omt sinaloa_field = project_to<coords::omt>(
+                                            north_america::position_at( { 24.8, -107.4 } ) );
+    const std::optional<field_crop> iowa = regional_field_crop( iowa_field, itype_seed_corn );
+    const std::optional<field_crop> maine = regional_field_crop( maine_field, itype_seed_potato_raw );
+    const std::optional<field_crop> sinaloa = regional_field_crop( sinaloa_field, itype_seed_corn );
     REQUIRE( iowa );
     REQUIRE( maine );
     REQUIRE( sinaloa );
     CHECK( iowa->seed == itype_seed_corn );
     CHECK( maine->seed == itype_seed_potato_raw );
+    CHECK( iowa->planting_day < iowa->harvest_day );
+    CHECK( maine->planting_day < maine->harvest_day );
     CHECK( sinaloa->planting_day > sinaloa->harvest_day );
 }

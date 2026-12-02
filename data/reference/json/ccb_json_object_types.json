@@ -4,7 +4,7 @@
   "inventory_kind": "json_object_types",
   "source": {
     "project": "Cataclysm-Cleanwater-Bomb",
-    "source_fingerprint": "sha256:e20143e2e974704e2ab79c8d2578051b4c5782bf46653870d7a365db4c06c7bd",
+    "source_fingerprint": "sha256:4ee44dd6149a56ffe12c5d2cc38969076ceaffcffac5cd2fa2517685be837317",
     "contract_roots": [
       "data/core",
       "data/json",
@@ -29,8 +29,8 @@
       "wound_fix"
     ],
     "observed_not_registered": [],
-    "tracked_json_files": 6891,
-    "top_level_objects": 97981,
+    "tracked_json_files": 6905,
+    "top_level_objects": 98398,
     "top_level_objects_without_string_type": 0,
     "schema_complete_types": 0
   },
@@ -113,7 +113,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 15390,
+        "occurrences": 15526,
         "examples": [
           {
             "path": "data/json/artifact/artifact_item_types.json",
@@ -457,7 +457,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 4188,
+        "occurrences": 4192,
         "examples": [
           {
             "path": "data/json/monsters/LIXA_monsters.json",
@@ -4504,7 +4504,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 194,
+        "occurrences": 196,
         "examples": [
           {
             "path": "data/json/item_actions.json",
@@ -4558,7 +4558,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 9816,
+        "occurrences": 9820,
         "examples": [
           {
             "path": "data/json/deconstruction.json",
@@ -4676,7 +4676,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 938,
+        "occurrences": 948,
         "examples": [
           {
             "path": "data/json/flags.json",
@@ -5396,7 +5396,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 135,
+        "occurrences": 137,
         "examples": [
           {
             "path": "data/json/monster_special_attacks/feral_weapon_attacks.json",
@@ -6983,7 +6983,7 @@
         "evidence": [
           {
             "path": "doc/JSON/OVERMAP.md",
-            "line": 350
+            "line": 360
           }
         ],
         "confidence": "lexical_only"
@@ -7485,7 +7485,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 8229,
+        "occurrences": 8252,
         "examples": [
           {
             "path": "data/json/items/armor/jewelry.json",
@@ -8424,7 +8424,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 83,
+        "occurrences": 142,
         "examples": [
           {
             "path": "data/json/regional_climate/canada_mexico_stations.json",
@@ -9923,7 +9923,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1807,
+        "occurrences": 1808,
         "examples": [
           {
             "path": "data/json/furniture_and_terrain/LIXA_furniture_and_terrain.json",
@@ -10267,7 +10267,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 1618,
+        "occurrences": 1619,
         "examples": [
           {
             "path": "data/json/recipes/armor/mutant_clothing.json",
@@ -10385,7 +10385,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 406,
+        "occurrences": 437,
         "examples": [
           {
             "path": "data/json/debug/teleportation.json",
@@ -10557,7 +10557,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 627,
+        "occurrences": 765,
         "examples": [
           {
             "path": "data/json/debug/teleportation.json",
@@ -10670,7 +10670,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 22,
+        "occurrences": 28,
         "examples": [
           {
             "path": "data/core/sentinels.json",

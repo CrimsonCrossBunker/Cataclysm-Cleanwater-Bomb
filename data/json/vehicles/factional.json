@@ -84,8 +84,9 @@
         "parts": [ "frame#horizontal_front", "engine_v6", "alternator_truck", "hood#horizontal_front" ]
       },
       { "x": -28, "y": -4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] },
-      { "x": -28, "y": 4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -28, "y": 4, "parts": [ "frame_narrow#horizontal", "door_trunk" ] },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": 4, "chance": 30, "item_groups": [ "car_misc" ] },
       { "x": 0, "y": 4, "chance": 5, "item_groups": [ "snacks" ] },
@@ -205,8 +206,9 @@
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "engine_v6", "alternator_car", "hood#horizontal_front" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": -4, "chance": 10, "items": [ "roadmap" ] },
       { "x": -18, "y": -4, "chance": 100, "item_groups": [ "spare_tire_kit_wide_wheel" ] },

@@ -1,8 +1,5 @@
 #include "vehicle.h"
 #include "vehicle_control.h" // IWYU pragma: associated
-#include "character_action_guard.h"
-#include "cata_scope_helpers.h"
-#include "mp_client_conn.h"
 #include "vpart_position.h" // IWYU pragma: associated
 #include "vpart_range.h" // IWYU pragma: associated
 
@@ -21,6 +18,7 @@
 #include <tileray.h>
 #include <type_id.h>
 #include <units.h>
+#include <vehicle_turning.h>
 #include <vehicle_uid.h>
 #include <algorithm>
 #include <array>
@@ -28,6 +26,7 @@
 #include <complex>
 #include <cstdint>
 #include <cstdlib>
+#include <initializer_list>
 #include <limits>
 #include <list>
 #include <memory>
@@ -48,8 +47,10 @@
 #include "cached_options.h"
 #include "cata_assert.h"
 #include "cata_bitset.h"
+#include "cata_scope_helpers.h"
 #include "cata_utility.h"
 #include "character.h"
+#include "character_action_guard.h"
 #include "clzones.h"
 #include "colony.h"
 #include "coordinates.h"
@@ -83,7 +84,6 @@
 #include "map_scale_constants.h"
 #include "mapbuffer.h"
 #include "mapdata.h"
-#include "north_america_elevation.h"
 #include "material.h"
 #include "math_defines.h"
 #include "math_parser_diag_value.h"
@@ -91,6 +91,8 @@
 #include "mod_manager.h"
 #include "monster.h"
 #include "move_mode.h"
+#include "mp_client_conn.h"
+#include "north_america_elevation.h"
 #include "npc.h"
 #include "options.h"
 #include "output.h"
@@ -125,6 +127,7 @@ class Skill;
 namespace
 {
 struct scoped_power_graph;
+
 thread_local scoped_power_graph *current_power_graph = nullptr;
 
 struct scoped_power_graph {
@@ -198,9 +201,13 @@ static const proficiency_id proficiency_prof_driver( "prof_driver" );
 
 static const skill_id skill_swimming( "swimming" );
 
+static const vpart_id vpart_axle_differential( "axle_differential" );
 static const vpart_id vpart_door_elock( "door_elock" );
 static const vpart_id vpart_door_lock( "door_lock" );
+static const vpart_id vpart_drive_shaft( "drive_shaft" );
 static const vpart_id vpart_power_cord( "power_cord" );
+
+static const vpart_id vpart_transfer_case( "transfer_case" );
 
 static const vpart_location_id vpart_location_center( "center" );
 static const vpart_location_id vpart_location_on_roof( "on_roof" );
@@ -1346,7 +1353,8 @@ bool vehicle::has_broken_window_for_part( int part_index ) const
             return true;
         }
     }
-    if( is_subtile() && target.info().has_flag( "DOOR" ) && !target.info().has_flag( "CABIN_WINDOW" ) ) {
+    if( is_subtile() && target.info().has_flag( "DOOR" ) &&
+        !target.info().has_flag( "CABIN_WINDOW" ) ) {
         for( const int elem : parts_at_world_tile( target.precalc[0] ) ) {
             const vehicle_part &vp = parts[elem];
             if( !vp.removed && vp.mount_level == target.mount_level &&
@@ -1691,8 +1699,7 @@ void vehicle::add_chat_topic( const std::string &topic )
 }
 
 static constexpr std::array<tripoint, 6> vehicle_structure_neighbors = {{
-        tripoint( 1, 0, 0 ), tripoint( -1, 0, 0 ), tripoint( 0, 1, 0 ),
-        tripoint( 0, -1, 0 ), tripoint::above, tripoint::below
+        tripoint::east, tripoint::west, tripoint::south, tripoint::north, tripoint::above, tripoint::below
     }
 };
 
@@ -1732,16 +1739,18 @@ bool vehicle::is_structural_part_removed() const
 ret_val<void> vehicle::can_mount( const tripoint_rel_ms &dp, const vpart_info &vpi ) const
 {
     if( vpi.has_flag( "DRIVE_DIFFERENTIAL" ) &&
-        std::none_of( parts.begin(), parts.end(), [&]( const vehicle_part &wheel ) {
-        return !wheel.removed && !wheel.is_fake && !wheel.has_flag( vp_flag::carried_flag ) &&
+    std::none_of( parts.begin(), parts.end(), [&]( const vehicle_part & wheel ) {
+    return !wheel.removed && !wheel.is_fake && !wheel.has_flag( vp_flag::carried_flag ) &&
                wheel.info().has_flag( VPFLAG_WHEEL ) && wheel.mount.x() == dp.x() &&
                wheel.mount_level == dp.z();
     } ) ) {
-        return ret_val<void>::make_failure( _( "Mount the differential on the same axle line as the wheels." ) );
+        return ret_val<void>::make_failure(
+                   _( "Mount the differential on the same axle line as the wheels." ) );
     }
     if( dp.z() != 0 && ( vpi.has_flag( "DRIVE_DIFFERENTIAL" ) ||
-                        vpi.has_flag( "DRIVE_SHAFT" ) || vpi.has_flag( "TRANSFER_CASE" ) ) ) {
-        return ret_val<void>::make_failure( _( "Driveline components must be mounted on the chassis deck." ) );
+                         vpi.has_flag( "DRIVE_SHAFT" ) || vpi.has_flag( "TRANSFER_CASE" ) ) ) {
+        return ret_val<void>::make_failure(
+                   _( "Driveline components must be mounted on the chassis deck." ) );
     }
     if( vpi.transmission_info && transmission_part() >= 0 ) {
         return ret_val<void>::make_failure( _( "This vehicle already has a transmission." ) );
@@ -2643,7 +2652,7 @@ bool vehicle::merge_appliance_into_grid( map *here, vehicle &veh_target )
         if( who.get_grab_type() != object_type::VEHICLE ) {
             return;
         }
-        const auto grabbed = here->veh_at( who.pos_bub( *here ) + who.grab_point );
+        const optional_vpart_position grabbed = here->veh_at( who.pos_bub( *here ) + who.grab_point );
         if( grabbed && ( &grabbed->vehicle() == this || &grabbed->vehicle() == &veh_target ) ) {
             who.add_msg_if_player( _( "You release the %s." ), grabbed->vehicle().name );
             who.grab( object_type::NONE );
@@ -5205,12 +5214,12 @@ static bool subtile_boxes_touch_2x( const point_rel_ms &ma, const point &sa, con
     const int bx2 = 2 * mb.x() + sb.x;
     const int by1 = 2 * mb.y() - sb.y;
     const int by2 = 2 * mb.y() + sb.y;
-    const int ox = std::min( ax2, bx2 ) - std::max( ax1, bx1 );
-    const int oy = std::min( ay2, by2 ) - std::max( ay1, by1 );
+    const point overlap( std::min( ax2, bx2 ) - std::max( ax1, bx1 ),
+                         std::min( ay2, by2 ) - std::max( ay1, by1 ) );
     if( za != zb ) {
-        return ox > 0 && oy > 0;
+        return overlap.x > 0 && overlap.y > 0;
     }
-    return ( ox > 0 && oy >= -1 ) || ( oy > 0 && ox >= -1 );
+    return ( overlap.x > 0 && overlap.y >= -1 ) || ( overlap.y > 0 && overlap.x >= -1 );
 }
 
 bool vehicle::sub_footprints_touch( const vehicle_part &a, const vehicle_part &b ) const
@@ -5618,6 +5627,7 @@ std::vector<int> vehicle::cabin_windows_on_ray( const map &here, const Character
     }
     std::sort( hits.begin(), hits.end() );
     std::vector<int> result;
+    result.reserve( hits.size() );
     for( const auto &hit : hits ) {
         result.push_back( hit.second );
     }
@@ -6395,14 +6405,14 @@ bool vehicle::uses_road_transmission() const
 
 bool vehicle::has_gear_selector() const
 {
-    return std::any_of( parts.begin(), parts.end(), []( const vehicle_part &p ) {
+    return std::any_of( parts.begin(), parts.end(), []( const vehicle_part & p ) {
         return !p.removed && !p.is_fake && !p.has_flag( vp_flag::carried_flag ) &&
                p.is_available() && p.info().has_flag( "GEAR_SELECTOR" );
     } );
 }
 
 void vehicle::configure_driveline( map &here, const std::string &layout,
-                                  const std::string &orientation, const std::string &selector )
+                                   const std::string &orientation, const std::string &selector )
 {
     if( wheelcache.empty() || engines.empty() || is_watercraft() || is_aircraft( here ) ) {
         return;
@@ -6439,7 +6449,7 @@ void vehicle::configure_driveline( map &here, const std::string &layout,
         if( selected ) {
             remote = remote || !local_axles.count( axle.first );
             const int installed = install_part( here, tripoint_rel_ms( axle.second, 0 ),
-                                               vpart_id( "axle_differential" ) );
+                                                vpart_axle_differential );
             if( installed < 0 ) {
                 debugmsg( "Cannot install differential in prototype %s at %d,%d", name,
                           axle.second.x(), axle.second.y() );
@@ -6447,7 +6457,7 @@ void vehicle::configure_driveline( map &here, const std::string &layout,
         }
     }
     if( remote ) {
-        if( install_part( here, tripoint_rel_ms( power_mount, 0 ), vpart_id( "drive_shaft" ) ) < 0 ) {
+        if( install_part( here, tripoint_rel_ms( power_mount, 0 ), vpart_drive_shaft ) < 0 ) {
             debugmsg( "Cannot install propeller shaft in prototype %s", name );
         }
         const vehicle_part &power_unit = parts[engines.front()];
@@ -6455,7 +6465,7 @@ void vehicle::configure_driveline( map &here, const std::string &layout,
                                 std::abs( units::sin( power_unit.direction ) ) > 0.5;
         if( layout == "AWD" || transverse ) {
             if( install_part( here, tripoint_rel_ms( power_mount, 0 ),
-                              vpart_id( "transfer_case" ) ) < 0 ) {
+                              vpart_transfer_case ) < 0 ) {
                 debugmsg( "Cannot install transfer case in prototype %s", name );
             }
         }
@@ -6613,7 +6623,7 @@ double vehicle::driven_axle_load( map &here, double acceleration ) const
     const double span = static_cast<double>( front ) - rear;
     const double wheelbase = span / ( is_subtile() ? 8.0 : 1.0 );
     const double static_front = std::clamp( ( local_center_of_mass( here ).x() - rear ) / span,
-                                          0.05, 0.95 );
+                                            0.05, 0.95 );
     const double direction = velocity < 0 || ( velocity == 0 && cruise_velocity < 0 ) ? -1 : 1;
     // A representative road-car centre-of-gravity height; axle loads sum to total weight.
     const double transfer = direction * acceleration * 0.55 / ( 9.81 * wheelbase );
@@ -6774,7 +6784,7 @@ double vehicle::wheel_drive_force( map &here, double speed_mps, bool fueled, int
                                 box.cvt_min_ratio, box.cvt_max_ratio );
         }
         const double coupled_rpm = std::max( static_cast<double>( engine.idle_rpm ),
-                                            wheel_rpm * ratio * box.final_drive );
+                                             wheel_rpm * ratio * box.final_drive );
         if( coupled_rpm >= ( safe ? continuous : redline ) ) {
             continue; // The ignition/fuel limiter cuts drive, rather than destroying the engine.
         }
@@ -6844,7 +6854,7 @@ void vehicle::update_transmission( map &here, bool accelerating )
         const double available = units::to_watt( wheel_power( here ) );
         if( available > 0 ) {
             engine_load = std::clamp( engine_load +
-                                     propulsion_power_w( here, speed, false, false ) / available, 0.0, 1.0 );
+                                      propulsion_power_w( here, speed, false, false ) / available, 0.0, 1.0 );
         }
     }
     transmission_gear = std::clamp( transmission_gear, 0, static_cast<int>( box.ratios.size() ) );
@@ -7124,7 +7134,7 @@ double vehicle::road_speed_limit( map &here, bool fueled, bool safe ) const
     const double air = coeff_air_drag();
     const double rolling = coeff_rolling_drag( here );
     double upper = simple_cubic_solution( air, rolling,
-                                         rolling * vehicles::rolling_constant_to_variable, -power );
+                                          rolling * vehicles::rolling_constant_to_variable, -power );
     if( !uses_road_transmission() ) {
         return std::max( 0.0, upper );
     }
@@ -8515,7 +8525,7 @@ float vehicle::steering_effectiveness( map &here ) const
 
     if( !wheelcache.empty() && !is_flying && !is_watercraft() ) {
         total_steering_capacity = std::clamp( total_steering_capacity *
-                                            static_cast<float>( tire_grip( here, false ) / 0.85 ), 0.0f, 1.0f );
+                                              static_cast<float>( tire_grip( here, false ) / 0.85 ), 0.0f, 1.0f );
     }
     if( tags.count( "DRIVELINE_REQUIRED" ) && engine_on && engine_load > 0.5 &&
         drive_layout() == "FWD" ) {
@@ -8611,7 +8621,7 @@ constexpr double combined_road_cycle( double city, double highway )
 
 double uncalibrated_liquid_fuel_input_w( const vpart_info &data, double shaft_w, double speed_mps )
 {
-    const auto &engine = *data.engine_info;
+    const vpslot_engine &engine = *data.engine_info;
     const double rated = std::max( 1.0, static_cast<double>( units::to_watt( data.power ) ) );
     const double pressure = std::clamp( shaft_w / rated, 0.0, 1.0 );
     const bool diesel = data.has_flag( "E_DIESEL_FUEL" );
@@ -9718,23 +9728,23 @@ void vehicle::do_engine_damage( map &here, vehicle_part &vp, int strain )
             if( damage > 0 ) {
                 if( driver ) {
                     driver->add_msg_if_player( m_bad,
-                                              _( "Mechanical over-revving is damaging the %s's engine!  "
-                                                 "Shift up or slow down." ), name );
+                                               _( "Mechanical over-revving is damaging the %s's engine!  "
+                                                  "Shift up or slow down." ), name );
                 }
                 damage_direct( here, vp, damage );
             }
         } else if( engine_load > 0.95 && rpm > continuous && one_in( 3600 ) ) {
             if( driver ) {
                 driver->add_msg_if_player( m_warning,
-                                          _( "Sustained high RPM and load are wearing the %s's engine.  "
-                                             "Shift up or ease off the accelerator." ), name );
+                                           _( "Sustained high RPM and load are wearing the %s's engine.  "
+                                              "Shift up or ease off the accelerator." ), name );
             }
             damage_direct( here, vp, 1 );
         } else if( driver && transmission().type == "MT" && transmission_gear > 0 &&
                    rpm > continuous && calendar::once_every( 10_seconds ) ) {
             driver->add_msg_if_player( m_warning,
-                                      _( "The %s's engine is running too fast for sustained driving in this gear.  "
-                                         "Shift up or slow down." ), name );
+                                       _( "The %s's engine is running too fast for sustained driving in this gear.  "
+                                          "Shift up or slow down." ), name );
         }
         return;
     }

@@ -1,3 +1,4 @@
+#include <creature.h>
 #include <algorithm>
 #include <cstddef>
 #include <functional>
@@ -9,7 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "avatar.h"
 #include "cata_assert.h"
 #include "character.h"
 #include "character_action_guard.h"
@@ -23,15 +23,14 @@
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "generic_factory.h"
-#include "line.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "mapgen_functions.h"
 #include "math_parser_diag_value.h"
 #include "messages.h"
 #include "mission.h"
-#include "npc.h"
 #include "north_america_elevation.h"
+#include "npc.h"
 #include "omdata.h"
 #include "overmap.h"
 #include "overmapbuffer.h"
@@ -156,7 +155,7 @@ tripoint_abs_omt mission_util::random_house_in_closest_city( const Character &pl
     const tripoint_abs_sm center = player_character.pos_abs_sm();
     const city_reference cref = overmap_buffer.closest_city( center );
     if( !cref || rl_dist( player_character.pos_abs_omt(),
-                         project_to<coords::omt>( cref.abs_sm_pos ) ) > local_mission_range ) {
+                          project_to<coords::omt>( cref.abs_sm_pos ) ) > local_mission_range ) {
         debugmsg( "could not find closest city" );
         return player_character.pos_abs_omt();
     }
@@ -200,7 +199,7 @@ static std::optional<tripoint_abs_omt> find_or_create_om_terrain(
                         special_id.str() == "sunken_helicopter";
         if( atlas_salvage ) {
             find_params.search_range = std::min( OMAPX,
-                                                find_params.search_range > 0 ? find_params.search_range : OMAPX );
+                                                 find_params.search_range > 0 ? find_params.search_range : OMAPX );
         }
 
         if( !atlas_salvage && overmap_buffer.contains_unique_special( special_id ) ) {

@@ -284,8 +284,9 @@
         "x": -3,
         "y": 0,
         "parts": [ "hdframe#cross", "hdhood#cover", "diesel_engine_inline4", "alternator_car", "battery_car" ]
-      }
-    , { "x": -3, "y": 0, "parts": [ "transmission_de_at6" ] }],
+      },
+      { "x": -3, "y": 0, "parts": [ "transmission_de_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": 0, "chance": 5, "items": [ "hat_hard" ] },
       { "x": 0, "y": 0, "chance": 8, "items": [ "vest" ] },

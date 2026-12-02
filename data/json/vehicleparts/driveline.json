@@ -3,116 +3,66 @@
     "abstract": "vehicle_driveline_component",
     "copy-from": "vehicle_transmission",
     "type": "vehicle_part",
-    "delete": {
-      "flags": [
-        "TRANSMISSION"
-      ]
-    }
+    "delete": { "flags": [ "TRANSMISSION" ] }
   },
   {
     "id": "gear_shifter",
     "copy-from": "vehicle_driveline_component",
     "type": "vehicle_part",
-    "name": {
-      "str": "floor gear selector"
-    },
+    "name": { "str": "floor gear selector" },
     "description": "A floor-mounted selector and linkage for changing transmission gears.",
     "item": "gear_shifter",
     "looks_like": "controls",
     "location": "gear_selector",
-    "sub_size": [
-      2,
-      2
-    ],
-    "extend": {
-      "flags": [
-        "GEAR_SELECTOR"
-      ]
-    }
+    "sub_size": [ 2, 2 ],
+    "extend": { "flags": [ "GEAR_SELECTOR" ] }
   },
   {
     "id": "gear_shifter_column",
     "copy-from": "vehicle_driveline_component",
     "type": "vehicle_part",
-    "name": {
-      "str": "column gear selector"
-    },
+    "name": { "str": "column gear selector" },
     "description": "A selector mounted on the steering column, as found in some older vehicles.",
     "item": "gear_shifter_column",
     "looks_like": "controls",
     "location": "gear_selector",
-    "sub_size": [
-      2,
-      2
-    ],
-    "extend": {
-      "flags": [
-        "GEAR_SELECTOR",
-        "COLUMN_GEAR_SELECTOR"
-      ]
-    }
+    "sub_size": [ 2, 2 ],
+    "extend": { "flags": [ "GEAR_SELECTOR", "COLUMN_GEAR_SELECTOR" ] }
   },
   {
     "id": "axle_differential",
     "copy-from": "vehicle_driveline_component",
     "type": "vehicle_part",
-    "name": {
-      "str": "axle differential and half-shafts"
-    },
+    "name": { "str": "axle differential and half-shafts" },
     "description": "A differential and axle shafts connecting both wheels on one axle.  Mount it on the same fore-aft line as the wheels.",
     "item": "axle_differential",
     "looks_like": "wheel_mount_medium",
     "location": "differential",
-    "sub_size": [
-      4,
-      2
-    ],
-    "extend": {
-      "flags": [
-        "DRIVE_DIFFERENTIAL"
-      ]
-    }
+    "sub_size": [ 4, 2 ],
+    "extend": { "flags": [ "DRIVE_DIFFERENTIAL" ] }
   },
   {
     "id": "drive_shaft",
     "copy-from": "vehicle_driveline_component",
     "type": "vehicle_part",
-    "name": {
-      "str": "propeller shaft"
-    },
+    "name": { "str": "propeller shaft" },
     "description": "A propeller shaft and universal joints transmitting torque to an axle away from the engine.",
     "item": "drive_shaft",
     "looks_like": "muffler",
     "location": "drive_shaft",
-    "sub_size": [
-      4,
-      2
-    ],
-    "extend": {
-      "flags": [
-        "DRIVE_SHAFT"
-      ]
-    }
+    "sub_size": [ 4, 2 ],
+    "extend": { "flags": [ "DRIVE_SHAFT" ] }
   },
   {
     "id": "transfer_case",
     "copy-from": "vehicle_driveline_component",
     "type": "vehicle_part",
-    "name": {
-      "str": "transfer case and power take-off"
-    },
+    "name": { "str": "transfer case and power take-off" },
     "description": "A torque-distribution unit for driving multiple axles or routing a transverse power unit to a remote axle.",
     "item": "transfer_case",
     "looks_like": "alternator_car",
     "location": "transfer_case",
-    "sub_size": [
-      4,
-      2
-    ],
-    "extend": {
-      "flags": [
-        "TRANSFER_CASE"
-      ]
-    }
+    "sub_size": [ 4, 2 ],
+    "extend": { "flags": [ "TRANSFER_CASE" ] }
   }
 ]

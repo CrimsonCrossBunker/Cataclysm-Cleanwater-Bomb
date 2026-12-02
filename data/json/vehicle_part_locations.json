@@ -1,9 +1,39 @@
 [
-  {"type": "vehicle_part_location", "id": "gear_selector", "name": "Gear selector", "z_order": 7, "list_order": 9},
-  {"type": "vehicle_part_location", "id": "differential", "name": "Differential", "z_order": 3, "list_order": 9},
-  {"type": "vehicle_part_location", "id": "drive_shaft", "name": "Drive shaft", "z_order": 3, "list_order": 9},
-  {"type": "vehicle_part_location", "id": "transfer_case", "name": "Transfer case", "z_order": 3, "list_order": 9},
-  { "type": "vehicle_part_location", "id": "transmission", "name": "Transmission", "z_order": 4, "list_order": 8 },
+  {
+    "type": "vehicle_part_location",
+    "id": "gear_selector",
+    "name": "Gear selector",
+    "z_order": 7,
+    "list_order": 9
+  },
+  {
+    "type": "vehicle_part_location",
+    "id": "differential",
+    "name": "Differential",
+    "z_order": 3,
+    "list_order": 9
+  },
+  {
+    "type": "vehicle_part_location",
+    "id": "drive_shaft",
+    "name": "Drive shaft",
+    "z_order": 3,
+    "list_order": 9
+  },
+  {
+    "type": "vehicle_part_location",
+    "id": "transfer_case",
+    "name": "Transfer case",
+    "z_order": 3,
+    "list_order": 9
+  },
+  {
+    "type": "vehicle_part_location",
+    "id": "transmission",
+    "name": "Transmission",
+    "z_order": 4,
+    "list_order": 8
+  },
   {
     "type": "vehicle_part_location",
     "id": "structure",

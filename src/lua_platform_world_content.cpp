@@ -2949,7 +2949,8 @@ void world_content_transaction::impl::install_vehicle_api( sol::table &content )
             *value->drive_layout != "RWD" && *value->drive_layout != "AWD" ) {
             throw std::invalid_argument( "drive_layout must be FWD, RWD or AWD" );
         }
-        if( value->engine_orientation && !value->engine_orientation->empty() && *value->engine_orientation != "longitudinal" &&
+        if( value->engine_orientation && !value->engine_orientation->empty() &&
+            *value->engine_orientation != "longitudinal" &&
             *value->engine_orientation != "transverse" ) {
             throw std::invalid_argument( "engine_orientation must be longitudinal or transverse" );
         }

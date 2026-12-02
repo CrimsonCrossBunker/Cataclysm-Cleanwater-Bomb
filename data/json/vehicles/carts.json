@@ -14,7 +14,10 @@
     "name": "Food Vendor Cart",
     "grid_scale": 8,
     "curb_mass": "120 kg",
-    "blueprint": [ [ "&" ], [ "H" ] ],
+    "blueprint": [
+      [ "&" ],
+      [ "H" ]
+    ],
     "parts": [
       { "x": 0, "y": 0, "parts": [ "xlframe#cross", "wheel_10", "big_portable_fridge", "controls_electronic" ] },
       {
@@ -42,13 +45,12 @@
     "name": "Golf Cart",
     "grid_scale": 8,
     "curb_mass": "420 kg",
-    "blueprint": [ [ "o|o" ], [ "o|o" ] ],
+    "blueprint": [
+      [ "o|o" ],
+      [ "o|o" ]
+    ],
     "parts": [
-      {
-        "x": 0,
-        "y": -3,
-        "parts": [ "frame#vertical_T_left", "seat_back#left", "controls", "roof", "engine_electric" ]
-      },
+      { "x": 0, "y": -3, "parts": [ "frame#vertical_T_left", "seat_back#left", "controls", "roof", "engine_electric" ] },
       { "x": 0, "y": 3, "parts": [ "frame#vertical_T_right", "seat_back#right", "roof", "storage_battery" ] },
       { "x": 6, "y": -3, "parts": [ "frame#nw", "halfboard#nw", "wheel_mount_light_steerable", "wheel_small" ] },
       { "x": 6, "y": 3, "parts": [ "frame#ne", "halfboard#ne", "wheel_mount_light_steerable", "wheel_small" ] },
@@ -69,13 +71,12 @@
     "name": "Golf Cart",
     "grid_scale": 8,
     "curb_mass": "540 kg",
-    "blueprint": [ [ "o|o" ], [ "o|o" ] ],
+    "blueprint": [
+      [ "o|o" ],
+      [ "o|o" ]
+    ],
     "parts": [
-      {
-        "x": 0,
-        "y": -3,
-        "parts": [ "frame#vertical_T_left", "seat_back#left", "controls", "roof", "engine_electric" ]
-      },
+      { "x": 0, "y": -3, "parts": [ "frame#vertical_T_left", "seat_back#left", "controls", "roof", "engine_electric" ] },
       { "x": 0, "y": 3, "parts": [ "frame#vertical_T_right", "seat_back#right", "roof", "storage_battery" ] },
       { "x": 6, "y": -3, "parts": [ "frame#nw", "halfboard#nw", "wheel_mount_light_steerable", "wheel_small" ] },
       { "x": 6, "y": 3, "parts": [ "frame#ne", "halfboard#ne", "wheel_mount_light_steerable", "wheel_small" ] },
@@ -118,13 +119,7 @@
       {
         "x": 0,
         "y": 0,
-        "parts": [
-          "xlframe#vertical_2",
-          "wheel_10",
-          "small_storage_battery",
-          "chest_minifreezer",
-          "controls_electronic"
-        ]
+        "parts": [ "xlframe#vertical_2", "wheel_10", "small_storage_battery", "chest_minifreezer", "controls_electronic" ]
       }
     ]
   },
@@ -147,15 +142,7 @@
         "x": 0,
         "y": 0,
         "chance": 6,
-        "item_groups": [
-          "bags_trip",
-          "beauty",
-          "dresses",
-          "dresses",
-          "female_underwear_bottom",
-          "female_underwear_top",
-          "female_underwear"
-        ]
+        "item_groups": [ "bags_trip", "beauty", "dresses", "dresses", "female_underwear_bottom", "female_underwear_top", "female_underwear" ]
       },
       { "x": 0, "y": 0, "chance": 3, "item_groups": [ "bags_trip", "jackets", "shirts", "child_items", "underwear" ] },
       {
@@ -192,7 +179,10 @@
     "name": "Grocery Cart",
     "grid_scale": 8,
     "curb_mass": "28 kg",
-    "blueprint": [ [ "o" ], [ "-" ] ],
+    "blueprint": [
+      [ "o" ],
+      [ "-" ]
+    ],
     "parts": [
       { "x": 0, "y": 0, "parts": [ "xlframe#vertical_2", "wheel_caster_large", "basketlg#cart" ] },
       { "x": -5, "y": 0, "parts": [ "cart_handle" ] }
@@ -219,13 +209,7 @@
       {
         "x": 0,
         "y": 0,
-        "parts": [
-          "xlframe#vertical_2",
-          "wheel_caster",
-          { "part": "tank_small", "fuel": "water_clean" },
-          "water_faucet",
-          "basketsm"
-        ]
+        "parts": [ "xlframe#vertical_2", "wheel_caster", { "part": "tank_small", "fuel": "water_clean" }, "water_faucet", "basketsm" ]
       }
     ],
     "items": [
@@ -285,9 +269,7 @@
     "grid_scale": 8,
     "curb_mass": "24 kg",
     "blueprint": [ "o" ],
-    "parts": [
-      { "x": 0, "y": 0, "parts": [ "frame_handle", "wheel_mount_light", "wheel_barrow", "box#wheelbarrow" ] }
-    ]
+    "parts": [ { "x": 0, "y": 0, "parts": [ "frame_handle", "wheel_mount_light", "wheel_barrow", "box#wheelbarrow" ] } ]
   },
   {
     "id": "wheelchair",
@@ -300,14 +282,7 @@
       {
         "x": 0,
         "y": 0,
-        "parts": [
-          "folding_frame",
-          "folding_seat",
-          "wheel_mount_light",
-          "wheel_wheelchair",
-          "hand_rims",
-          "basketsm#wheelchair"
-        ]
+        "parts": [ "folding_frame", "folding_seat", "wheel_mount_light", "wheel_wheelchair", "hand_rims", "basketsm#wheelchair" ]
       }
     ]
   },
@@ -317,7 +292,10 @@
     "name": "hospital bed",
     "grid_scale": 8,
     "curb_mass": "115 kg",
-    "blueprint": [ [ "x" ], [ "o" ] ],
+    "blueprint": [
+      [ "x" ],
+      [ "o" ]
+    ],
     "parts": [
       { "x": 0, "y": 0, "parts": [ "xlframe#vertical_2", "wheel_10", "bed" ] },
       { "x": -5, "y": 0, "parts": [ "xlframe#vertical_2", "wheel_10", "bed" ] }
@@ -350,7 +328,10 @@
     "name": "Large Animal Transport Cart",
     "grid_scale": 8,
     "curb_mass": "567 kg",
-    "blueprint": [ [ "o|o" ], [ "o|o" ] ],
+    "blueprint": [
+      [ "o|o" ],
+      [ "o|o" ]
+    ],
     "parts": [
       { "x": 0, "y": -3, "parts": [ "frame#vertical_T_left", "seat", "controls", "roof", "engine_electric" ] },
       { "x": 0, "y": 3, "parts": [ "frame#vertical_T_right", "seat", "roof", "storage_battery" ] },
@@ -373,7 +354,10 @@
     "name": "Animal Transport Cart",
     "grid_scale": 8,
     "curb_mass": "369 kg",
-    "blueprint": [ [ "o|o" ], [ "o|o" ] ],
+    "blueprint": [
+      [ "o|o" ],
+      [ "o|o" ]
+    ],
     "parts": [
       { "x": 0, "y": -3, "parts": [ "frame#vertical_T_left", "seat", "controls", "roof", "engine_electric" ] },
       { "x": 0, "y": 3, "parts": [ "frame#vertical_T_right", "seat", "roof", "storage_battery" ] },
@@ -393,7 +377,10 @@
     "name": "Cart Chassis",
     "grid_scale": 8,
     "curb_mass": "151 kg",
-    "blueprint": [ [ "o|o" ], [ "o|o" ] ],
+    "blueprint": [
+      [ "o|o" ],
+      [ "o|o" ]
+    ],
     "parts": [
       { "x": 0, "y": -3, "parts": [ "frame#vertical_left" ] },
       { "x": 0, "y": 3, "parts": [ "frame#vertical_right" ] },
@@ -409,7 +396,10 @@
     "name": "Cart Chassis",
     "grid_scale": 8,
     "curb_mass": "138 kg",
-    "blueprint": [ [ "o|o" ], [ "o|o" ] ],
+    "blueprint": [
+      [ "o|o" ],
+      [ "o|o" ]
+    ],
     "parts": [
       { "x": 0, "y": -3, "parts": [ "frame#vertical_left" ] },
       { "x": 0, "y": 3, "parts": [ "frame#vertical_right" ] },

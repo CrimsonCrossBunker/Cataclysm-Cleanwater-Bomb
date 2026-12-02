@@ -4,7 +4,7 @@
   "inventory_kind": "eoc_effects",
   "source": {
     "project": "Cataclysm-Cleanwater-Bomb",
-    "source_fingerprint": "sha256:e20143e2e974704e2ab79c8d2578051b4c5782bf46653870d7a365db4c06c7bd",
+    "source_fingerprint": "sha256:4ee44dd6149a56ffe12c5d2cc38969076ceaffcffac5cd2fa2517685be837317",
     "contract_roots": [
       "data/core",
       "data/json",
@@ -6427,7 +6427,7 @@
       "contract_kind": "effect",
       "example_evidence": {
         "status": "lexical_candidate",
-        "occurrences": 2002,
+        "occurrences": 2003,
         "examples": [
           {
             "path": "data/json/artifact/altered_object_active.json",

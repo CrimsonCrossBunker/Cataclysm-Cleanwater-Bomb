@@ -226,7 +226,17 @@
     "variants": [ { "symbols": "B", "symbols_broken": "E" } ]
   },
   {
-    "tire": {"width_mm": 225, "aspect_ratio": 55, "rim_diameter_in": 17, "type": "all_season", "rolling_coefficient": 0.012, "dry_grip": 0.95, "wet_grip": 0.78, "offroad_grip": 0.55, "ice_grip": 0.12},
+    "tire": {
+      "width_mm": 225,
+      "aspect_ratio": 55,
+      "rim_diameter_in": 17,
+      "type": "all_season",
+      "rolling_coefficient": 0.012,
+      "dry_grip": 0.95,
+      "wet_grip": 0.78,
+      "offroad_grip": 0.55,
+      "ice_grip": 0.12
+    },
     "id": "wheel",
     "type": "vehicle_part",
     "item": "wheel",
@@ -249,11 +259,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 0 ] ], "time": "15 m", "using": [ [ "vehicle_fasten", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 0 ] ], "time": "15 m", "using": [ [ "vehicle_fasten", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 4 ] ],
-        "time": "10 m",
-        "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 4 ] ], "time": "10 m", "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ] }
     },
     "flags": [ "WHEEL", "UNSTABLE_WHEEL", "NEEDS_JACKING", "NEEDS_WHEEL_MOUNT_MEDIUM" ],
     "damage_reduction": { "bash": 20 },
@@ -262,7 +268,17 @@
     "variants": [ { "symbols": "0", "symbols_broken": "x" } ]
   },
   {
-    "tire": {"width_mm": 245, "aspect_ratio": 40, "rim_diameter_in": 18, "type": "slick", "rolling_coefficient": 0.016, "dry_grip": 1.42, "wet_grip": 0.18, "offroad_grip": 0.2, "ice_grip": 0.03},
+    "tire": {
+      "width_mm": 245,
+      "aspect_ratio": 40,
+      "rim_diameter_in": 18,
+      "type": "slick",
+      "rolling_coefficient": 0.016,
+      "dry_grip": 1.42,
+      "wet_grip": 0.18,
+      "offroad_grip": 0.2,
+      "ice_grip": 0.03
+    },
     "id": "wheel_slick",
     "copy-from": "wheel",
     "type": "vehicle_part",
@@ -297,11 +313,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 0 ] ], "time": "20 m", "using": [ [ "vehicle_fasten", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 0 ] ], "time": "20 m", "using": [ [ "vehicle_fasten", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 5 ] ],
-        "time": "10 m",
-        "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 5 ] ], "time": "10 m", "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ] }
     },
     "flags": [ "WHEEL", "UNSTABLE_WHEEL", "NEEDS_JACKING", "NEEDS_WHEEL_MOUNT_HEAVY", "RESIST_RUNOVER_DAMAGE" ],
     "damage_reduction": { "all": 60, "cut": 30, "stab": 16 },
@@ -335,11 +347,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 0 ] ], "time": "15 m", "using": [ [ "vehicle_wrench_2", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 0 ] ], "time": "15 m", "using": [ [ "vehicle_wrench_2", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 2 ] ],
-        "time": "5 m",
-        "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "5 m", "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ] }
     },
     "flags": [ "WHEEL", "NEEDS_JACKING", "STABLE", "STEERABLE", "NEEDS_WHEEL_MOUNT_LIGHT" ],
     "damage_reduction": { "bash": 10 },
@@ -372,11 +380,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 0 ] ], "time": "5 m", "using": [ [ "vehicle_wrench_2", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 0 ] ], "time": "5 m", "using": [ [ "vehicle_wrench_2", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 2 ] ],
-        "time": "5 m",
-        "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "5 m", "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ] }
     },
     "flags": [ "WHEEL", "UNSTABLE_WHEEL", "NEEDS_JACKING", "NEEDS_WHEEL_MOUNT_LIGHT" ],
     "damage_reduction": { "bash": 6 },
@@ -485,11 +489,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 1 ] ], "time": "15 m", "using": [ [ "vehicle_wrench_2", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 2 ] ], "time": "15 m", "using": [ [ "vehicle_wrench_2", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 2 ] ],
-        "time": "10 m",
-        "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "10 m", "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ] }
     },
     "flags": [ "WHEEL", "NEEDS_JACKING", "STABLE" ],
     "sub_size": [ 3, 2 ],
@@ -580,11 +580,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 0 ] ], "time": "15 m", "using": [ [ "vehicle_fasten", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 0 ] ], "time": "15 m", "using": [ [ "vehicle_fasten", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 2 ] ],
-        "time": "5 m",
-        "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "5 m", "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ] }
     },
     "flags": [ "WHEEL", "UNSTABLE_WHEEL", "NEEDS_JACKING", "NEEDS_WHEEL_MOUNT_LIGHT" ],
     "damage_reduction": { "bash": 10 },
@@ -643,11 +639,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 0 ] ], "time": "15 m", "using": [ [ "vehicle_wrench_1", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 0 ] ], "time": "15 m", "using": [ [ "vehicle_wrench_1", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 2 ] ],
-        "time": "5 m",
-        "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "5 m", "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ] }
     },
     "flags": [ "WHEEL", "UNSTABLE_WHEEL", "NEEDS_WHEEL_MOUNT_LIGHT" ],
     "sub_size": [ 4, 2 ],
@@ -709,11 +701,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 0 ] ], "time": "5 m", "using": [ [ "vehicle_wrench_2", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 0 ] ], "time": "5 m", "using": [ [ "vehicle_wrench_2", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 2 ] ],
-        "time": "5 m",
-        "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "5 m", "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ] }
     },
     "flags": [ "WHEEL", "NEEDS_JACKING", "STABLE", "STEERABLE", "NEEDS_WHEEL_MOUNT_LIGHT" ],
     "damage_reduction": { "bash": 8 },
@@ -749,11 +737,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 0 ] ], "time": "15 m", "using": [ [ "vehicle_wrench_2", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 0 ] ], "time": "15 m", "using": [ [ "vehicle_wrench_2", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 2 ] ],
-        "time": "10 m",
-        "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 2 ] ], "time": "10 m", "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ] }
     },
     "flags": [ "WHEEL", "NEEDS_JACKING", "STABLE", "STEERABLE", "NEEDS_WHEEL_MOUNT_LIGHT" ],
     "damage_reduction": { "bash": 6 },
@@ -762,7 +746,17 @@
     "variants": [ { "symbols": "|", "symbols_broken": "x" } ]
   },
   {
-    "tire": {"width_mm": 265, "aspect_ratio": 70, "rim_diameter_in": 17, "type": "all_terrain", "rolling_coefficient": 0.018, "dry_grip": 0.85, "wet_grip": 0.66, "offroad_grip": 0.95, "ice_grip": 0.14},
+    "tire": {
+      "width_mm": 265,
+      "aspect_ratio": 70,
+      "rim_diameter_in": 17,
+      "type": "all_terrain",
+      "rolling_coefficient": 0.018,
+      "dry_grip": 0.85,
+      "wet_grip": 0.66,
+      "offroad_grip": 0.95,
+      "ice_grip": 0.14
+    },
     "id": "wheel_wide",
     "type": "vehicle_part",
     "item": "wheel_wide",
@@ -787,11 +781,7 @@
     "requirements": {
       "install": { "skills": [ [ "mechanics", 0 ] ], "time": "15 m", "using": [ [ "vehicle_fasten", 1 ] ] },
       "removal": { "skills": [ [ "mechanics", 0 ] ], "time": "15 m", "using": [ [ "vehicle_fasten", 1 ] ] },
-      "repair": {
-        "skills": [ [ "mechanics", 4 ] ],
-        "time": "10 m",
-        "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ]
-      }
+      "repair": { "skills": [ [ "mechanics", 4 ] ], "time": "10 m", "using": [ [ "adhesive_rubber", 1 ], [ "tire_rubber", 1 ] ] }
     },
     "flags": [ "WHEEL", "UNSTABLE_WHEEL", "NEEDS_JACKING", "NEEDS_WHEEL_MOUNT_MEDIUM" ],
     "damage_reduction": { "bash": 25 },
@@ -800,7 +790,17 @@
     "variants": [ { "symbols": "O", "symbols_broken": "x" } ]
   },
   {
-    "tire": {"width_mm": 265, "aspect_ratio": 70, "rim_diameter_in": 17, "type": "all_terrain", "rolling_coefficient": 0.018, "dry_grip": 0.85, "wet_grip": 0.66, "offroad_grip": 0.95, "ice_grip": 0.14},
+    "tire": {
+      "width_mm": 265,
+      "aspect_ratio": 70,
+      "rim_diameter_in": 17,
+      "type": "all_terrain",
+      "rolling_coefficient": 0.018,
+      "dry_grip": 0.85,
+      "wet_grip": 0.66,
+      "offroad_grip": 0.95,
+      "ice_grip": 0.14
+    },
     "id": "wheel_wide_or",
     "copy-from": "wheel_wide",
     "type": "vehicle_part",
@@ -886,11 +886,7 @@
     "durability": 140,
     "damage_modifier": 50,
     "folded_volume": "5500 ml",
-    "breaks_into": [
-      { "item": "mc_steel_lump" },
-      { "item": "mc_steel_chunk", "count": [ 1, 3 ] },
-      { "item": "scrap", "count": [ 1, 6 ] }
-    ],
+    "breaks_into": [ { "item": "mc_steel_lump" }, { "item": "mc_steel_chunk", "count": [ 1, 3 ] }, { "item": "scrap", "count": [ 1, 6 ] } ],
     "rolling_resistance": 1.5,
     "wheel_offroad_rating": 0.3,
     "wheel_terrain_modifiers": { "FLAT": [ 0, 5 ], "ROAD": [ 0, 2 ] },

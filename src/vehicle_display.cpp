@@ -1,5 +1,7 @@
 #include "vehicle.h" // IWYU pragma: associated
 
+#include <hsv_color.h>
+#include <line.h>
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -42,8 +44,8 @@ static const ammotype ammo_battery( "battery" );
 static const itype_id fuel_type_muscle( "muscle" );
 static const itype_id itype_battery( "battery" );
 
-static const vpart_location_id vpart_location_on_roof( "on_roof" );
 static const vpart_location_id vpart_location_engine_block( "engine_block" );
+static const vpart_location_id vpart_location_on_roof( "on_roof" );
 static const vpart_location_id vpart_location_structure( "structure" );
 
 std::string vehicle::disp_name() const
@@ -347,7 +349,7 @@ vpart_display vehicle::get_display_of_world_tile( const tripoint_rel_ms &precalc
         } else if( ( !has_w || !has_e ) && has_n && has_s ) {
             ret.symbol_curses = LINE_XOXO;
         } else if( diagonal && !( has_n && has_s && has_w && has_e ) ) {
-            ret.symbol_curses = ( deg < 90 ) ? '\\' : '/';
+            ret.symbol_curses = static_cast<unsigned char>( deg < 90 ? '\\' : '/' );
         }
     }
 

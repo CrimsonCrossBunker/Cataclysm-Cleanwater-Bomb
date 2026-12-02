@@ -80,6 +80,8 @@ generic_factory<vehicle_prototype> &cata::lua_platform::detail::vehicle_prototyp
 
 static const ammotype ammo_battery( "battery" );
 
+static const damage_type_id damage_bash( "bash" );
+
 static const itype_id fuel_type_animal( "animal" );
 
 static const quality_id qual_JACK( "JACK" );
@@ -954,7 +956,7 @@ void vpart_info::finalize()
             hardness = shell_info->hardness;
         } else {
             float bash_dr = 0.0f;
-            const auto bash_it = damage_reduction.find( damage_type_id( "bash" ) );
+            const auto bash_it = damage_reduction.find( damage_bash );
             if( bash_it != damage_reduction.end() ) {
                 bash_dr = bash_it->second;
             }
@@ -1301,8 +1303,9 @@ int vpart_info::format_description( std::string &msg, const nc_color &format_col
                          static_cast<int>( std::lround( shell_info->crumple_absorption * 100.0f ) ) ) );
     }
     if( engine_info && engine_info->peak_torque_nm > 0 ) {
-        append_desc( string_format( _( "Rated engine/motor shaft power: %.1f kW (before transmission and driveline losses)." ),
-                                    units::to_watt( power ) / 1000.0 ) );
+        append_desc( string_format(
+                         _( "Rated engine/motor shaft power: %.1f kW (before transmission and driveline losses)." ),
+                         units::to_watt( power ) / 1000.0 ) );
         if( engine_info->peak_torque_rpm > 0 ) {
             append_desc( string_format( _( "Peak torque: %1$d N·m at %2$d rpm." ),
                                         engine_info->peak_torque_nm, engine_info->peak_torque_rpm ) );

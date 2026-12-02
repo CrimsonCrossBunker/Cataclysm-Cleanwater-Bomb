@@ -1,10 +1,13 @@
 #include "display.h"
 
+#include <veh_type.h>
+#include <vpart_range.h>
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <memory>
 #include <optional>
+#include <set>
 #include <tuple>
 #include <type_traits>
 #include <vector>
@@ -27,8 +30,8 @@
 #include "map.h"
 #include "mood_face.h"
 #include "move_mode.h"
-#include "north_america_elevation.h"
 #include "mtype.h"
+#include "north_america_elevation.h"
 #include "npc.h"
 #include "omdata.h"
 #include "options.h"

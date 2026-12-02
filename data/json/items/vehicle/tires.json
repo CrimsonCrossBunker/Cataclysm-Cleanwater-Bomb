@@ -3,9 +3,7 @@
     "id": "wheel_175_65r14_all_season",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "175/65 R14 all-season wheel"
-    },
+    "name": { "str": "175/65 R14 all-season wheel" },
     "description": "A complete wheel with a 175 mm-wide all-season tire, a 65 percent sidewall and a 14-inch rim.",
     "looks_like": "wheel",
     "weight": "16.9 kg",
@@ -14,18 +12,13 @@
     "diameter": 23,
     "width": 7,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_185_65r15_all_season",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "185/65 R15 all-season wheel"
-    },
+    "name": { "str": "185/65 R15 all-season wheel" },
     "description": "A complete wheel with a 185 mm-wide all-season tire, a 65 percent sidewall and a 15-inch rim.",
     "looks_like": "wheel",
     "weight": "17.7 kg",
@@ -34,18 +27,13 @@
     "diameter": 24,
     "width": 7,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_195_65r15_all_season",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "195/65 R15 all-season wheel"
-    },
+    "name": { "str": "195/65 R15 all-season wheel" },
     "description": "A complete wheel with a 195 mm-wide all-season tire, a 65 percent sidewall and a 15-inch rim.",
     "looks_like": "wheel",
     "weight": "17.9 kg",
@@ -54,18 +42,13 @@
     "diameter": 25,
     "width": 8,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_205_55r16_all_season",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "205/55 R16 all-season wheel"
-    },
+    "name": { "str": "205/55 R16 all-season wheel" },
     "description": "A complete wheel with a 205 mm-wide all-season tire, a 55 percent sidewall and a 16-inch rim.",
     "looks_like": "wheel",
     "weight": "18.7 kg",
@@ -74,18 +57,13 @@
     "diameter": 25,
     "width": 8,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_215_55r17_all_season",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "215/55 R17 all-season wheel"
-    },
+    "name": { "str": "215/55 R17 all-season wheel" },
     "description": "A complete wheel with a 215 mm-wide all-season tire, a 55 percent sidewall and a 17-inch rim.",
     "looks_like": "wheel",
     "weight": "19.5 kg",
@@ -94,18 +72,13 @@
     "diameter": 26,
     "width": 8,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_225_55r17_all_season",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "225/55 R17 all-season wheel"
-    },
+    "name": { "str": "225/55 R17 all-season wheel" },
     "description": "A complete wheel with a 225 mm-wide all-season tire, a 55 percent sidewall and a 17-inch rim.",
     "looks_like": "wheel",
     "weight": "19.7 kg",
@@ -114,18 +87,13 @@
     "diameter": 27,
     "width": 9,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_225_50r17_all_season",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "225/50 R17 all-season wheel"
-    },
+    "name": { "str": "225/50 R17 all-season wheel" },
     "description": "A complete wheel with a 225 mm-wide all-season tire, a 50 percent sidewall and a 17-inch rim.",
     "looks_like": "wheel",
     "weight": "19.7 kg",
@@ -134,18 +102,13 @@
     "diameter": 26,
     "width": 9,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_235_50r18_all_season",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "235/50 R18 all-season wheel"
-    },
+    "name": { "str": "235/50 R18 all-season wheel" },
     "description": "A complete wheel with a 235 mm-wide all-season tire, a 50 percent sidewall and a 18-inch rim.",
     "looks_like": "wheel",
     "weight": "20.5 kg",
@@ -154,18 +117,13 @@
     "diameter": 27,
     "width": 9,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_235_55r18_all_season",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "235/55 R18 all-season wheel"
-    },
+    "name": { "str": "235/55 R18 all-season wheel" },
     "description": "A complete wheel with a 235 mm-wide all-season tire, a 55 percent sidewall and a 18-inch rim.",
     "looks_like": "wheel",
     "weight": "20.5 kg",
@@ -174,18 +132,13 @@
     "diameter": 28,
     "width": 9,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_235_55r19_all_season",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "235/55 R19 all-season wheel"
-    },
+    "name": { "str": "235/55 R19 all-season wheel" },
     "description": "A complete wheel with a 235 mm-wide all-season tire, a 55 percent sidewall and a 19-inch rim.",
     "looks_like": "wheel",
     "weight": "21.1 kg",
@@ -194,18 +147,13 @@
     "diameter": 29,
     "width": 9,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_245_45r18_all_season",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "245/45 R18 all-season wheel"
-    },
+    "name": { "str": "245/45 R18 all-season wheel" },
     "description": "A complete wheel with a 245 mm-wide all-season tire, a 45 percent sidewall and a 18-inch rim.",
     "looks_like": "wheel",
     "weight": "20.7 kg",
@@ -214,18 +162,13 @@
     "diameter": 27,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_245_40r19_all_season",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "245/40 R19 all-season wheel"
-    },
+    "name": { "str": "245/40 R19 all-season wheel" },
     "description": "A complete wheel with a 245 mm-wide all-season tire, a 40 percent sidewall and a 19-inch rim.",
     "looks_like": "wheel",
     "weight": "21.3 kg",
@@ -234,18 +177,13 @@
     "diameter": 27,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_255_45r20_all_season",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "255/45 R20 all-season wheel"
-    },
+    "name": { "str": "255/45 R20 all-season wheel" },
     "description": "A complete wheel with a 255 mm-wide all-season tire, a 45 percent sidewall and a 20-inch rim.",
     "looks_like": "wheel",
     "weight": "22.1 kg",
@@ -254,18 +192,13 @@
     "diameter": 29,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_265_50r20_all_season",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "265/50 R20 all-season wheel"
-    },
+    "name": { "str": "265/50 R20 all-season wheel" },
     "description": "A complete wheel with a 265 mm-wide all-season tire, a 50 percent sidewall and a 20-inch rim.",
     "looks_like": "wheel",
     "weight": "22.3 kg",
@@ -274,18 +207,13 @@
     "diameter": 30,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_235_55r17_all_season",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "235/55 R17 all-season wheel"
-    },
+    "name": { "str": "235/55 R17 all-season wheel" },
     "description": "A complete wheel with a 235 mm-wide all-season tire, a 55 percent sidewall and a 17-inch rim.",
     "looks_like": "wheel",
     "weight": "19.9 kg",
@@ -294,18 +222,13 @@
     "diameter": 27,
     "width": 9,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_195_55r16_summer",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "195/55 R16 summer wheel"
-    },
+    "name": { "str": "195/55 R16 summer wheel" },
     "description": "A complete wheel with a 195 mm-wide summer tire, a 55 percent sidewall and a 16-inch rim.",
     "looks_like": "wheel",
     "weight": "18.5 kg",
@@ -314,18 +237,13 @@
     "diameter": 24,
     "width": 8,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_205_50r17_summer",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "205/50 R17 summer wheel"
-    },
+    "name": { "str": "205/50 R17 summer wheel" },
     "description": "A complete wheel with a 205 mm-wide summer tire, a 50 percent sidewall and a 17-inch rim.",
     "looks_like": "wheel",
     "weight": "19.3 kg",
@@ -334,18 +252,13 @@
     "diameter": 25,
     "width": 8,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_215_45r17_summer",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "215/45 R17 summer wheel"
-    },
+    "name": { "str": "215/45 R17 summer wheel" },
     "description": "A complete wheel with a 215 mm-wide summer tire, a 45 percent sidewall and a 17-inch rim.",
     "looks_like": "wheel",
     "weight": "19.5 kg",
@@ -354,18 +267,13 @@
     "diameter": 25,
     "width": 8,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_225_45r17_summer",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "225/45 R17 summer wheel"
-    },
+    "name": { "str": "225/45 R17 summer wheel" },
     "description": "A complete wheel with a 225 mm-wide summer tire, a 45 percent sidewall and a 17-inch rim.",
     "looks_like": "wheel",
     "weight": "19.7 kg",
@@ -374,18 +282,13 @@
     "diameter": 25,
     "width": 9,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_225_40r18_summer",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "225/40 R18 summer wheel"
-    },
+    "name": { "str": "225/40 R18 summer wheel" },
     "description": "A complete wheel with a 225 mm-wide summer tire, a 40 percent sidewall and a 18-inch rim.",
     "looks_like": "wheel",
     "weight": "20.3 kg",
@@ -394,18 +297,13 @@
     "diameter": 25,
     "width": 9,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_225_50r18_summer",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "225/50 R18 summer wheel"
-    },
+    "name": { "str": "225/50 R18 summer wheel" },
     "description": "A complete wheel with a 225 mm-wide summer tire, a 50 percent sidewall and a 18-inch rim.",
     "looks_like": "wheel",
     "weight": "20.3 kg",
@@ -414,18 +312,13 @@
     "diameter": 27,
     "width": 9,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_235_45r18_summer",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "235/45 R18 summer wheel"
-    },
+    "name": { "str": "235/45 R18 summer wheel" },
     "description": "A complete wheel with a 235 mm-wide summer tire, a 45 percent sidewall and a 18-inch rim.",
     "looks_like": "wheel",
     "weight": "20.5 kg",
@@ -434,18 +327,13 @@
     "diameter": 26,
     "width": 9,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_245_45r18_summer",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "245/45 R18 summer wheel"
-    },
+    "name": { "str": "245/45 R18 summer wheel" },
     "description": "A complete wheel with a 245 mm-wide summer tire, a 45 percent sidewall and a 18-inch rim.",
     "looks_like": "wheel",
     "weight": "20.7 kg",
@@ -454,18 +342,13 @@
     "diameter": 27,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_245_40r19_summer",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "245/40 R19 summer wheel"
-    },
+    "name": { "str": "245/40 R19 summer wheel" },
     "description": "A complete wheel with a 245 mm-wide summer tire, a 40 percent sidewall and a 19-inch rim.",
     "looks_like": "wheel",
     "weight": "21.3 kg",
@@ -474,18 +357,13 @@
     "diameter": 27,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_255_40r19_summer",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "255/40 R19 summer wheel"
-    },
+    "name": { "str": "255/40 R19 summer wheel" },
     "description": "A complete wheel with a 255 mm-wide summer tire, a 40 percent sidewall and a 19-inch rim.",
     "looks_like": "wheel",
     "weight": "21.5 kg",
@@ -494,18 +372,13 @@
     "diameter": 27,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_275_40r19_summer",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "275/40 R19 summer wheel"
-    },
+    "name": { "str": "275/40 R19 summer wheel" },
     "description": "A complete wheel with a 275 mm-wide summer tire, a 40 percent sidewall and a 19-inch rim.",
     "looks_like": "wheel",
     "weight": "21.9 kg",
@@ -514,18 +387,13 @@
     "diameter": 28,
     "width": 11,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_225_40r18_performance",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "225/40 R18 performance wheel"
-    },
+    "name": { "str": "225/40 R18 performance wheel" },
     "description": "A complete wheel with a 225 mm-wide performance tire, a 40 percent sidewall and a 18-inch rim.",
     "looks_like": "wheel",
     "weight": "20.3 kg",
@@ -534,18 +402,13 @@
     "diameter": 25,
     "width": 9,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_225_40r19_performance",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "225/40 R19 performance wheel"
-    },
+    "name": { "str": "225/40 R19 performance wheel" },
     "description": "A complete wheel with a 225 mm-wide performance tire, a 40 percent sidewall and a 19-inch rim.",
     "looks_like": "wheel",
     "weight": "20.9 kg",
@@ -554,18 +417,13 @@
     "diameter": 26,
     "width": 9,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_235_40r18_performance",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "235/40 R18 performance wheel"
-    },
+    "name": { "str": "235/40 R18 performance wheel" },
     "description": "A complete wheel with a 235 mm-wide performance tire, a 40 percent sidewall and a 18-inch rim.",
     "looks_like": "wheel",
     "weight": "20.5 kg",
@@ -574,18 +432,13 @@
     "diameter": 25,
     "width": 9,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_245_40r18_performance",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "245/40 R18 performance wheel"
-    },
+    "name": { "str": "245/40 R18 performance wheel" },
     "description": "A complete wheel with a 245 mm-wide performance tire, a 40 percent sidewall and a 18-inch rim.",
     "looks_like": "wheel",
     "weight": "20.7 kg",
@@ -594,18 +447,13 @@
     "diameter": 26,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_245_35r19_performance",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "245/35 R19 performance wheel"
-    },
+    "name": { "str": "245/35 R19 performance wheel" },
     "description": "A complete wheel with a 245 mm-wide performance tire, a 35 percent sidewall and a 19-inch rim.",
     "looks_like": "wheel",
     "weight": "21.3 kg",
@@ -614,18 +462,13 @@
     "diameter": 26,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_255_35r19_performance",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "255/35 R19 performance wheel"
-    },
+    "name": { "str": "255/35 R19 performance wheel" },
     "description": "A complete wheel with a 255 mm-wide performance tire, a 35 percent sidewall and a 19-inch rim.",
     "looks_like": "wheel",
     "weight": "21.5 kg",
@@ -634,18 +477,13 @@
     "diameter": 26,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_265_35r19_performance",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "265/35 R19 performance wheel"
-    },
+    "name": { "str": "265/35 R19 performance wheel" },
     "description": "A complete wheel with a 265 mm-wide performance tire, a 35 percent sidewall and a 19-inch rim.",
     "looks_like": "wheel",
     "weight": "21.7 kg",
@@ -654,18 +492,13 @@
     "diameter": 26,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_265_35r20_performance",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "265/35 R20 performance wheel"
-    },
+    "name": { "str": "265/35 R20 performance wheel" },
     "description": "A complete wheel with a 265 mm-wide performance tire, a 35 percent sidewall and a 20-inch rim.",
     "looks_like": "wheel",
     "weight": "22.3 kg",
@@ -674,18 +507,13 @@
     "diameter": 27,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_275_35r19_performance",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "275/35 R19 performance wheel"
-    },
+    "name": { "str": "275/35 R19 performance wheel" },
     "description": "A complete wheel with a 275 mm-wide performance tire, a 35 percent sidewall and a 19-inch rim.",
     "looks_like": "wheel",
     "weight": "21.9 kg",
@@ -694,18 +522,13 @@
     "diameter": 27,
     "width": 11,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_275_30r20_performance",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "275/30 R20 performance wheel"
-    },
+    "name": { "str": "275/30 R20 performance wheel" },
     "description": "A complete wheel with a 275 mm-wide performance tire, a 30 percent sidewall and a 20-inch rim.",
     "looks_like": "wheel",
     "weight": "22.5 kg",
@@ -714,18 +537,13 @@
     "diameter": 26,
     "width": 11,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_285_30r20_performance",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "285/30 R20 performance wheel"
-    },
+    "name": { "str": "285/30 R20 performance wheel" },
     "description": "A complete wheel with a 285 mm-wide performance tire, a 30 percent sidewall and a 20-inch rim.",
     "looks_like": "wheel",
     "weight": "22.7 kg",
@@ -734,18 +552,13 @@
     "diameter": 27,
     "width": 11,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_295_35r20_performance",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "295/35 R20 performance wheel"
-    },
+    "name": { "str": "295/35 R20 performance wheel" },
     "description": "A complete wheel with a 295 mm-wide performance tire, a 35 percent sidewall and a 20-inch rim.",
     "looks_like": "wheel",
     "weight": "22.9 kg",
@@ -754,18 +567,13 @@
     "diameter": 28,
     "width": 12,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_305_30r20_performance",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "305/30 R20 performance wheel"
-    },
+    "name": { "str": "305/30 R20 performance wheel" },
     "description": "A complete wheel with a 305 mm-wide performance tire, a 30 percent sidewall and a 20-inch rim.",
     "looks_like": "wheel",
     "weight": "23.1 kg",
@@ -774,18 +582,13 @@
     "diameter": 27,
     "width": 12,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_285_40r22_performance",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "285/40 R22 performance wheel"
-    },
+    "name": { "str": "285/40 R22 performance wheel" },
     "description": "A complete wheel with a 285 mm-wide performance tire, a 40 percent sidewall and a 22-inch rim.",
     "looks_like": "wheel",
     "weight": "23.9 kg",
@@ -794,18 +597,13 @@
     "diameter": 31,
     "width": 11,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_345_35r19_performance",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "345/35 R19 performance wheel"
-    },
+    "name": { "str": "345/35 R19 performance wheel" },
     "description": "A complete wheel with a 345 mm-wide performance tire, a 35 percent sidewall and a 19-inch rim.",
     "looks_like": "wheel",
     "weight": "23.3 kg",
@@ -814,18 +612,13 @@
     "diameter": 29,
     "width": 14,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_245_40r18_semi_slick",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "245/40 R18 semi-slick wheel"
-    },
+    "name": { "str": "245/40 R18 semi-slick wheel" },
     "description": "A complete wheel with a 245 mm-wide semi-slick tire, a 40 percent sidewall and a 18-inch rim.",
     "looks_like": "wheel",
     "weight": "20.7 kg",
@@ -834,18 +627,13 @@
     "diameter": 26,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_255_35r19_semi_slick",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "255/35 R19 semi-slick wheel"
-    },
+    "name": { "str": "255/35 R19 semi-slick wheel" },
     "description": "A complete wheel with a 255 mm-wide semi-slick tire, a 35 percent sidewall and a 19-inch rim.",
     "looks_like": "wheel",
     "weight": "21.5 kg",
@@ -854,18 +642,13 @@
     "diameter": 26,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_275_35r19_semi_slick",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "275/35 R19 semi-slick wheel"
-    },
+    "name": { "str": "275/35 R19 semi-slick wheel" },
     "description": "A complete wheel with a 275 mm-wide semi-slick tire, a 35 percent sidewall and a 19-inch rim.",
     "looks_like": "wheel",
     "weight": "21.9 kg",
@@ -874,18 +657,13 @@
     "diameter": 27,
     "width": 11,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_305_30r20_semi_slick",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "305/30 R20 semi-slick wheel"
-    },
+    "name": { "str": "305/30 R20 semi-slick wheel" },
     "description": "A complete wheel with a 305 mm-wide semi-slick tire, a 30 percent sidewall and a 20-inch rim.",
     "looks_like": "wheel",
     "weight": "23.1 kg",
@@ -894,18 +672,13 @@
     "diameter": 27,
     "width": 12,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_245_40r18_slick",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "245/40 R18 slick wheel"
-    },
+    "name": { "str": "245/40 R18 slick wheel" },
     "description": "A complete wheel with a 245 mm-wide slick tire, a 40 percent sidewall and a 18-inch rim.",
     "looks_like": "wheel",
     "weight": "20.7 kg",
@@ -914,18 +687,13 @@
     "diameter": 26,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_275_35r19_slick",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "275/35 R19 slick wheel"
-    },
+    "name": { "str": "275/35 R19 slick wheel" },
     "description": "A complete wheel with a 275 mm-wide slick tire, a 35 percent sidewall and a 19-inch rim.",
     "looks_like": "wheel",
     "weight": "21.9 kg",
@@ -934,18 +702,13 @@
     "diameter": 27,
     "width": 11,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_305_30r20_slick",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "305/30 R20 slick wheel"
-    },
+    "name": { "str": "305/30 R20 slick wheel" },
     "description": "A complete wheel with a 305 mm-wide slick tire, a 30 percent sidewall and a 20-inch rim.",
     "looks_like": "wheel",
     "weight": "23.1 kg",
@@ -954,18 +717,13 @@
     "diameter": 27,
     "width": 12,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_205_55r16_winter",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "205/55 R16 winter wheel"
-    },
+    "name": { "str": "205/55 R16 winter wheel" },
     "description": "A complete wheel with a 205 mm-wide winter tire, a 55 percent sidewall and a 16-inch rim.",
     "looks_like": "wheel",
     "weight": "18.7 kg",
@@ -974,18 +732,13 @@
     "diameter": 25,
     "width": 8,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_225_45r17_winter",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "225/45 R17 winter wheel"
-    },
+    "name": { "str": "225/45 R17 winter wheel" },
     "description": "A complete wheel with a 225 mm-wide winter tire, a 45 percent sidewall and a 17-inch rim.",
     "looks_like": "wheel",
     "weight": "19.7 kg",
@@ -994,18 +747,13 @@
     "diameter": 25,
     "width": 9,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_225_40r18_winter",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "225/40 R18 winter wheel"
-    },
+    "name": { "str": "225/40 R18 winter wheel" },
     "description": "A complete wheel with a 225 mm-wide winter tire, a 40 percent sidewall and a 18-inch rim.",
     "looks_like": "wheel",
     "weight": "20.3 kg",
@@ -1014,18 +762,13 @@
     "diameter": 25,
     "width": 9,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_245_40r19_winter",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "245/40 R19 winter wheel"
-    },
+    "name": { "str": "245/40 R19 winter wheel" },
     "description": "A complete wheel with a 245 mm-wide winter tire, a 40 percent sidewall and a 19-inch rim.",
     "looks_like": "wheel",
     "weight": "21.3 kg",
@@ -1034,18 +777,13 @@
     "diameter": 27,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_225_75r16_all_terrain",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "225/75 R16 all-terrain wheel"
-    },
+    "name": { "str": "225/75 R16 all-terrain wheel" },
     "description": "A complete wheel with a 225 mm-wide all-terrain tire, a 75 percent sidewall and a 16-inch rim.",
     "looks_like": "wheel",
     "weight": "19.1 kg",
@@ -1054,18 +792,13 @@
     "diameter": 29,
     "width": 9,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_245_75r16_all_terrain",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "245/75 R16 all-terrain wheel"
-    },
+    "name": { "str": "245/75 R16 all-terrain wheel" },
     "description": "A complete wheel with a 245 mm-wide all-terrain tire, a 75 percent sidewall and a 16-inch rim.",
     "looks_like": "wheel",
     "weight": "19.5 kg",
@@ -1074,18 +807,13 @@
     "diameter": 30,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_265_70r17_all_terrain",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "265/70 R17 all-terrain wheel"
-    },
+    "name": { "str": "265/70 R17 all-terrain wheel" },
     "description": "A complete wheel with a 265 mm-wide all-terrain tire, a 70 percent sidewall and a 17-inch rim.",
     "looks_like": "wheel",
     "weight": "20.5 kg",
@@ -1094,18 +822,13 @@
     "diameter": 32,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_275_65r18_all_terrain",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "275/65 R18 all-terrain wheel"
-    },
+    "name": { "str": "275/65 R18 all-terrain wheel" },
     "description": "A complete wheel with a 275 mm-wide all-terrain tire, a 65 percent sidewall and a 18-inch rim.",
     "looks_like": "wheel",
     "weight": "21.3 kg",
@@ -1114,18 +837,13 @@
     "diameter": 32,
     "width": 11,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_285_70r17_all_terrain",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "285/70 R17 all-terrain wheel"
-    },
+    "name": { "str": "285/70 R17 all-terrain wheel" },
     "description": "A complete wheel with a 285 mm-wide all-terrain tire, a 70 percent sidewall and a 17-inch rim.",
     "looks_like": "wheel",
     "weight": "20.9 kg",
@@ -1134,18 +852,13 @@
     "diameter": 33,
     "width": 11,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_265_75r16_mud_terrain",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "265/75 R16 mud-terrain wheel"
-    },
+    "name": { "str": "265/75 R16 mud-terrain wheel" },
     "description": "A complete wheel with a 265 mm-wide mud-terrain tire, a 75 percent sidewall and a 16-inch rim.",
     "looks_like": "wheel",
     "weight": "19.9 kg",
@@ -1154,18 +867,13 @@
     "diameter": 32,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_285_70r17_mud_terrain",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "285/70 R17 mud-terrain wheel"
-    },
+    "name": { "str": "285/70 R17 mud-terrain wheel" },
     "description": "A complete wheel with a 285 mm-wide mud-terrain tire, a 70 percent sidewall and a 17-inch rim.",
     "looks_like": "wheel",
     "weight": "20.9 kg",
@@ -1174,18 +882,13 @@
     "diameter": 33,
     "width": 11,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_315_70r17_mud_terrain",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "315/70 R17 mud-terrain wheel"
-    },
+    "name": { "str": "315/70 R17 mud-terrain wheel" },
     "description": "A complete wheel with a 315 mm-wide mud-terrain tire, a 70 percent sidewall and a 17-inch rim.",
     "looks_like": "wheel",
     "weight": "21.5 kg",
@@ -1194,18 +897,13 @@
     "diameter": 34,
     "width": 12,
     "price": "220 USD",
-    "material": [
-      "steel",
-      "rubber"
-    ]
+    "material": [ "steel", "rubber" ]
   },
   {
     "id": "wheel_235_45r17_performance",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "235/45 R17 performance wheel"
-    },
+    "name": { "str": "235/45 R17 performance wheel" },
     "description": "A complete 235/45 R17 performance tire and wheel assembly.",
     "looks_like": "wheel",
     "weight": "20.3 kg",
@@ -1214,18 +912,13 @@
     "diameter": 25,
     "width": 9,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   },
   {
     "id": "wheel_255_40r17_performance",
     "copy-from": "wheel",
     "type": "ITEM",
-    "name": {
-      "str": "255/40 R17 performance wheel"
-    },
+    "name": { "str": "255/40 R17 performance wheel" },
     "description": "A complete 255/40 R17 performance tire and wheel assembly.",
     "looks_like": "wheel",
     "weight": "20.3 kg",
@@ -1234,9 +927,6 @@
     "diameter": 25,
     "width": 10,
     "price": "220 USD",
-    "material": [
-      "aluminum",
-      "rubber"
-    ]
+    "material": [ "aluminum", "rubber" ]
   }
 ]

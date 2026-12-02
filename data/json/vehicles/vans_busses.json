@@ -141,8 +141,9 @@
         "x": -18,
         "y": 7,
         "parts": [ "frame_narrow#vertical", "hdboard#se", "plating_steel", "wheel_mount_heavy", "wheel_armor" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }]
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ]
   },
   {
     "drive_layout": "RWD",
@@ -236,8 +237,9 @@
       { "x": -30, "y": -5, "parts": [ "frame#horizontal_rear", "door_shutter", "roof" ] },
       { "x": -30, "y": 0, "parts": [ "frame#horizontal_rear", "door_shutter", "beeper", "roof" ] },
       { "x": -30, "y": 5, "parts": [ "frame#horizontal_rear", "door_shutter", "roof" ] },
-      { "x": -30, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -30, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": -12, "y": -5, "chance": 15, "items": [ "2x4" ] },
       { "x": -12, "y": -5, "chance": 12, "items": [ "2x4" ] },
@@ -344,8 +346,9 @@
       { "x": -30, "y": -5, "parts": [ "frame#horizontal_rear", "board#horizontal_rear", "roof" ] },
       { "x": -30, "y": 0, "parts": [ "frame#horizontal_rear", "muffler", "door_shutter", "beeper", "roof" ] },
       { "x": -30, "y": 5, "parts": [ "frame#horizontal_rear", "muffler", "board#horizontal_rear", "roof" ] },
-      { "x": -30, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -30, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": -12, "y": -5, "chance": 25, "item_groups": [ "irradiated_food" ] },
       { "x": -12, "y": -5, "chance": 20, "item_groups": [ "irradiated_food" ] },
@@ -451,8 +454,9 @@
       { "x": -30, "y": -5, "parts": [ "frame#horizontal_rear", "door_shutter", "roof" ] },
       { "x": -30, "y": 0, "parts": [ "frame#horizontal_rear", "door_shutter", "beeper", "roof" ] },
       { "x": -30, "y": 5, "parts": [ "frame#horizontal_rear", "door_shutter", "roof" ] },
-      { "x": -30, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] }
-    , { "x": 12, "y": 0, "parts": [ "transmission_jp_at4" ] }],
+      { "x": -30, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] },
+      { "x": 12, "y": 0, "parts": [ "transmission_jp_at4" ] }
+    ],
     "items": [
       { "x": -12, "y": -5, "chance": 5, "item_groups": [ "hardware" ] },
       { "x": -12, "y": 5, "chance": 5, "item_groups": [ "hardware" ] },
@@ -524,20 +528,15 @@
       {
         "x": -24,
         "y": 0,
-        "parts": [
-          "frame#horizontal_rear",
-          "hood#horizontal_rear",
-          "engine_h4_16_air_road",
-          "alternator_car",
-          "battery_car"
-        ]
+        "parts": [ "frame#horizontal_rear", "hood#horizontal_rear", "engine_h4_16_air_road", "alternator_car", "battery_car" ]
       },
       { "x": -18, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -12, "y": 0, "parts": [ "frame_narrow#vertical" ] },
       { "x": -6, "y": 0, "parts": [ "frame_narrow#vertical", "shell_commercial" ] },
       { "x": 6, "y": 0, "parts": [ "frame_narrow#vertical" ] },
-      { "x": 12, "y": 0, "parts": [ "frame#horizontal_front", "hood#horizontal_front" ] }
-    , { "x": -24, "y": 0, "parts": [ "transmission_de_mt4" ] }],
+      { "x": 12, "y": 0, "parts": [ "frame#horizontal_front", "hood#horizontal_front" ] },
+      { "x": -24, "y": 0, "parts": [ "transmission_de_mt4" ] }
+    ],
     "items": [
       { "x": 0, "y": -4, "chance": 3, "items": [ "sunglasses" ] },
       { "x": 0, "y": 4, "chance": 10, "items": [ "sunglasses" ] },
@@ -640,8 +639,9 @@
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "engine_v6", "alternator_car", "hood#horizontal_front" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": -4, "chance": 10, "items": [ "roadmap" ] },
       { "x": -18, "y": -4, "chance": 100, "item_groups": [ "spare_tire_kit_wide_wheel" ] }
@@ -741,8 +741,9 @@
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "engine_v6", "alternator_truck", "hood#horizontal_front" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": -4, "chance": 10, "items": [ "roadmap" ] },
       { "x": -18, "y": -4, "chance": 85, "item_groups": [ "spare_tire_kit_wide_wheel" ] }
@@ -841,8 +842,9 @@
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "engine_inline4", "alternator_car", "hood#horizontal_front" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_jp_at4" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_jp_at4" ] }
+    ],
     "items": [
       { "x": 0, "y": -4, "chance": 10, "items": [ "roadmap" ] },
       { "x": -18, "y": -4, "chance": 100, "item_groups": [ "spare_tire_kit_wide_wheel" ] }
@@ -942,8 +944,9 @@
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "engine_inline4", "alternator_truck", "hood#horizontal_front" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_jp_at4" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_jp_at4" ] }
+    ],
     "items": [
       { "x": 0, "y": -4, "chance": 10, "items": [ "roadmap" ] },
       { "x": -18, "y": -4, "chance": 85, "item_groups": [ "spare_tire_kit_wide_wheel" ] }
@@ -1030,8 +1033,9 @@
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "engine_v6", "alternator_car", "hood#horizontal_front" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": -4, "chance": 10, "items": [ "roadmap" ] },
       { "x": -18, "y": -4, "chance": 100, "item_groups": [ "spare_tire_kit_wide_wheel" ] }
@@ -1130,8 +1134,9 @@
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "engine_v6", "alternator_car", "hood#horizontal_front" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": -4, "chance": 10, "items": [ "roadmap" ] },
       { "x": -18, "y": -4, "chance": 100, "item_groups": [ "spare_tire_kit_wide_wheel" ] }
@@ -1239,8 +1244,9 @@
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "engine_v6", "alternator_car", "hood#horizontal_front" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": -4, "chance": 10, "items": [ "roadmap" ] },
       { "x": -18, "y": -4, "chance": 100, "item_groups": [ "spare_tire_kit_wide_wheel" ] }
@@ -1338,8 +1344,9 @@
       { "x": -24, "y": -5, "parts": [ "frame#horizontal", "board#horizontal_rear", "muffler", "roof" ] },
       { "x": -24, "y": 0, "parts": [ "frame#horizontal", "door#rear", "door_window", "roof" ] },
       { "x": -24, "y": 5, "parts": [ "frame#horizontal", "board#horizontal_rear", "beeper", "roof" ] },
-      { "x": -24, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -24, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": -18, "y": -5, "chance": 60, "item_groups": [ "dessert" ] },
       { "x": -18, "y": -5, "chance": 30, "item_groups": [ "dessert" ] },
@@ -1460,8 +1467,9 @@
       { "x": -30, "y": -5, "parts": [ "frame#horizontal", "board#horizontal_rear", "muffler", "roof" ] },
       { "x": -30, "y": 0, "parts": [ "frame#horizontal", "door_opaque#rear", "roof" ] },
       { "x": -30, "y": 5, "parts": [ "frame#horizontal", "board#horizontal_rear", "beeper", "roof" ] },
-      { "x": -30, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -30, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": -18, "y": -5, "chance": 70, "item_groups": [ "food_mexican_truck" ] },
       { "x": -24, "y": -5, "chance": 70, "item_groups": [ "dessert" ] },
@@ -1571,8 +1579,9 @@
       { "x": -24, "y": -5, "parts": [ "frame#horizontal", "board#horizontal_rear", "muffler", "roof" ] },
       { "x": -24, "y": 0, "parts": [ "frame#horizontal", "door_opaque#rear", "roof" ] },
       { "x": -24, "y": 5, "parts": [ "frame#horizontal", "board#horizontal_rear", "beeper", "roof" ] },
-      { "x": -24, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -24, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": -18, "y": -5, "chance": 70, "item_groups": [ "SUS_fridge_snacks" ] },
       { "x": -18, "y": -5, "chance": 20, "items": [ "foodplace_food" ] },
@@ -1715,8 +1724,9 @@
       { "x": -24, "y": -5, "parts": [ "frame#horizontal", "board#horizontal_rear", "muffler", "roof" ] },
       { "x": -24, "y": 0, "parts": [ "frame#horizontal", "door_opaque#rear", "roof" ] },
       { "x": -24, "y": 5, "parts": [ "frame#horizontal", "board#horizontal_rear", "beeper", "roof" ] },
-      { "x": -24, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -24, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": -18, "y": -5, "chance": 100, "items": [ "foodplace_food" ] },
       { "x": -18, "y": -5, "chance": 100, "items": [ "foodplace_food" ] },
@@ -1918,8 +1928,9 @@
         "y": 5,
         "parts": [ "hdframe#horizontal", "hddoor_trunk", "beeper", "roof", "muffler", "solar_panel" ]
       },
-      { "x": -54, "y": 7, "parts": [ "frame_narrow#vertical", "board#se", "solar_panel" ] }
-    , { "x": -54, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -54, "y": 7, "parts": [ "frame_narrow#vertical", "board#se", "solar_panel" ] },
+      { "x": -54, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": -5, "chance": 5, "items": [ "sunglasses" ] },
       { "x": 0, "y": -5, "chance": 1, "items": [ "roadmap" ] },
@@ -2153,8 +2164,9 @@
         ]
       },
       { "x": -54, "y": 5, "parts": [ "hdframe#horizontal", "hddoor_trunk", "beeper", "roof", "muffler" ] },
-      { "x": -54, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] }
-    , { "x": -54, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -54, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] },
+      { "x": -54, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": -5, "chance": 15, "items": [ "survivormap" ] },
       { "x": 0, "y": 5, "chance": 25, "items": [ "cigar" ] },
@@ -2295,8 +2307,9 @@
       { "x": -36, "y": -5, "parts": [ "hdframe#horizontal", "board#horizontal_rear", "muffler", "roof" ] },
       { "x": -36, "y": 0, "parts": [ "hdframe#horizontal", "door_opaque#rear", "roof" ] },
       { "x": -36, "y": 5, "parts": [ "hdframe#horizontal", "board#horizontal_rear", "beeper", "roof" ] },
-      { "x": -36, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -36, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": -5, "chance": 100, "items": [ "porkpie" ] },
       { "x": -12, "y": -5, "chance": 60, "item_groups": [ "mobile_meth_lab" ] },
@@ -2435,8 +2448,9 @@
       { "x": -36, "y": -5, "parts": [ "hdframe#horizontal_rear", "board#horizontal_rear", "beeper", "roof" ] },
       { "x": -36, "y": 0, "parts": [ "hdframe#horizontal_rear", "door_opaque#rear", "roof" ] },
       { "x": -36, "y": 5, "parts": [ "hdframe#horizontal_rear", "board#horizontal_rear", "roof" ] },
-      { "x": -36, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -36, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": -5, "chance": 5, "items": [ "sunglasses" ] },
       { "x": -24, "y": -5, "chance": 12, "item_groups": [ "SUS_fridge_snacks" ] },
@@ -2572,8 +2586,9 @@
         "x": 12,
         "y": 0,
         "parts": [ "frame#horizontal_front", "engine_v6", "alternator_car", "hood#horizontal_front" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": -36, "y": 4, "chance": 80, "item_groups": "ammo_light_batteries_full" },
       { "x": -36, "y": 4, "chance": 80, "item_groups": "ammo_light_batteries_full" },
@@ -2720,8 +2735,9 @@
         "y": 5,
         "parts": [ "hdframe#horizontal_rear", "windshield#horizontal_rear_edge", "beeper", "roof" ]
       },
-      { "x": -48, "y": 7, "parts": [ "frame_narrow#vertical", "windshield#se_edge" ] }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -48, "y": 7, "parts": [ "frame_narrow#vertical", "windshield#se_edge" ] },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": -6, "y": -5, "chance": 7, "item_groups": [ "child_items" ] },
       { "x": -6, "y": 5, "chance": 6, "item_groups": [ "child_items" ] },
@@ -2927,8 +2943,9 @@
         "y": 5,
         "parts": [ "frame#vertical", "reinforced_windshield#horizontal_rear_edge", "beeper", "roof", "plating_steel" ]
       },
-      { "x": -48, "y": 7, "parts": [ "frame_narrow#vertical", "reinforced_windshield#se_edge", "plating_steel" ] }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -48, "y": 7, "parts": [ "frame_narrow#vertical", "reinforced_windshield#se_edge", "plating_steel" ] },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": -6, "y": 5, "chance": 35, "magazine": 100, "ammo": 50, "item_groups": [ "guns_cop" ] },
       { "x": -6, "y": 5, "chance": 20, "magazine": 100, "ammo": 50, "item_groups": [ "guns_shotgun_milspec" ] },
@@ -3085,22 +3102,16 @@
       {
         "x": -66,
         "y": 0,
-        "parts": [
-          "hdframe#horizontal_rear",
-          "roof",
-          "hood#horizontal_rear",
-          "diesel_engine_v6",
-          "alternator_truck",
-          "battery_car"
-        ]
+        "parts": [ "hdframe#horizontal_rear", "roof", "hood#horizontal_rear", "diesel_engine_v6", "alternator_truck", "battery_car" ]
       },
       {
         "x": -66,
         "y": 5,
         "parts": [ "hdframe#horizontal_rear", "windshield#horizontal_rear_edge", "beeper", "roof" ]
       },
-      { "x": -66, "y": 7, "parts": [ "frame_narrow#vertical", "windshield#se_edge" ] }
-    , { "x": -66, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -66, "y": 7, "parts": [ "frame_narrow#vertical", "windshield#se_edge" ] },
+      { "x": -66, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": -6, "y": 5, "chance": 35, "item_groups": [ "bus_common" ] },
       { "x": -12, "y": -5, "chance": 35, "item_groups": [ "bus_common" ] },
@@ -3292,22 +3303,16 @@
       {
         "x": -66,
         "y": 0,
-        "parts": [
-          "hdframe#horizontal_rear",
-          "roof",
-          "hood#horizontal_rear",
-          "diesel_engine_v6",
-          "alternator_truck",
-          "battery_car"
-        ]
+        "parts": [ "hdframe#horizontal_rear", "roof", "hood#horizontal_rear", "diesel_engine_v6", "alternator_truck", "battery_car" ]
       },
       {
         "x": -66,
         "y": 5,
         "parts": [ "hdframe#horizontal_rear", "windshield#full_horizontal_rear_edge", "beeper", "roof" ]
       },
-      { "x": -66, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] }
-    , { "x": -66, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -66, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] },
+      { "x": -66, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": -5, "chance": 35, "item_groups": [ "bus_common" ] },
       { "x": -12, "y": 5, "chance": 35, "item_groups": [ "bus_common" ] },
@@ -3478,8 +3483,9 @@
         "x": -30,
         "y": 7,
         "parts": [ "frame_narrow#vertical", "hdboard#se", "plating_steel", "wheel_mount_medium", "wheel_wide" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": 0, "chance": 70, "magazine": 100, "ammo": 50, "item_groups": [ "guns_cop" ] },
       { "x": -12, "y": -5, "chance": 50, "item_groups": [ "supplies_metal_precious", "gemstones" ] },
@@ -3592,8 +3598,9 @@
       { "x": -36, "y": -5, "parts": [ "frame#horizontal", "door_trunk", "beeper", "roof" ] },
       { "x": -36, "y": 0, "parts": [ "frame#horizontal", "roof", "halfboard#horizontal_rear" ] },
       { "x": -36, "y": 5, "parts": [ "frame#horizontal", "board#horizontal_rear", "beeper", "roof", "muffler" ] },
-      { "x": -36, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] }
-    , { "x": 0, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      { "x": -36, "y": 7, "parts": [ "frame_narrow#vertical", "board#se" ] },
+      { "x": 0, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": -5, "chance": 90, "item_groups": [ "car_misc" ] },
       { "x": 0, "y": 5, "chance": 25, "items": [ "roadmap" ] },
@@ -3761,8 +3768,9 @@
         "x": -30,
         "y": 7,
         "parts": [ "frame_narrow#vertical", "hdboard#se", "plating_steel", "wheel_mount_medium", "wheel_wide" ]
-      }
-    , { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }],
+      },
+      { "x": 12, "y": 0, "parts": [ "transmission_us_at6" ] }
+    ],
     "items": [
       { "x": 0, "y": 0, "chance": 70, "magazine": 100, "ammo": 50, "item_groups": [ "guns_cop" ] },
       { "x": 0, "y": 0, "chance": 10, "items": [ "id_science_transport_1" ] }

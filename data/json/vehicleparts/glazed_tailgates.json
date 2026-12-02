@@ -4,33 +4,19 @@
     "copy-from": "door_trunk",
     "type": "vehicle_part",
     "item": "door_trunk_glass",
-    "name": {
-      "str": "glazed tailgate"
-    },
+    "name": { "str": "glazed tailgate" },
     "looks_like": "hatchback_trunk",
     "description": "A rear luggage-compartment door with a glass window.  It has the footprint, locks and opening behavior of a trunk door.",
-    "extend": {
-      "flags": [
-        "WINDOW",
-        "WINDSHIELD"
-      ]
-    }
+    "extend": { "flags": [ "WINDOW", "WINDSHIELD" ] }
   },
   {
     "id": "hddoor_trunk_glass",
     "copy-from": "hddoor_trunk",
     "type": "vehicle_part",
     "item": "hddoor_trunk_glass",
-    "name": {
-      "str": "heavy-duty glazed tailgate"
-    },
+    "name": { "str": "heavy-duty glazed tailgate" },
     "looks_like": "hatchback_trunk",
     "description": "A rear luggage-compartment door with a glass window.  It has the footprint, locks and opening behavior of a trunk door.",
-    "extend": {
-      "flags": [
-        "WINDOW",
-        "WINDSHIELD"
-      ]
-    }
+    "extend": { "flags": [ "WINDOW", "WINDSHIELD" ] }
   }
 ]
