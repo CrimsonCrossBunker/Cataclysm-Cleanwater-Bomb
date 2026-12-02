@@ -1,5 +1,7 @@
 #include "faction_camp.h" // IWYU pragma: associated
 
+#include <kill_statistics.h>
+#include <temp_crafting_inventory.h>
 #include <veh_type.h>
 #include <algorithm>
 #include <array>
@@ -62,7 +64,6 @@
 #include "item_location.h"
 #include "item_pocket.h"
 #include "itype.h"
-#include "kill_tracker.h"
 #include "list.h"
 #include "localized_comparator.h"
 #include "map.h"
@@ -89,8 +90,8 @@
 #include "overmap_ui.h"
 #include "overmapbuffer.h"
 #include "pimpl.h"
-#include "player_activity.h"
 #include "plant_climate.h"
+#include "player_activity.h"
 #include "point.h"
 #include "recipe.h"
 #include "recipe_groups.h"
