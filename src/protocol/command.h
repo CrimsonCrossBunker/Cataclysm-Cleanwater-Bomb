@@ -83,6 +83,33 @@ struct ChoiceSpec {
     bool operator!=( const ChoiceSpec &other ) const noexcept;
 };
 
+struct ItemSourceRef {
+    std::string kind;
+    world_coord position;
+    std::vector<std::int64_t> path;
+    std::int64_t vehicle = 0;
+    std::int64_t cargo = 0;
+
+    bool operator==( const ItemSourceRef &other ) const noexcept;
+    bool operator!=( const ItemSourceRef &other ) const noexcept;
+};
+
+struct ChoiceAnswer {
+    std::string choice_id;
+    bool cancelled = false;
+    bool confirmed = false;
+    std::optional<int> selected_index;
+    std::string selected_id;
+    std::vector<int> selected_indices;
+    std::optional<world_coord> target_coord;
+    std::optional<int> int_value;
+    std::string text_value;
+    std::vector<ItemSourceRef> selected_items;
+
+    bool operator==( const ChoiceAnswer &other ) const noexcept;
+    bool operator!=( const ChoiceAnswer &other ) const noexcept;
+};
+
 enum class CommandStatus : std::uint8_t {
     applied = 0,
     rejected,
@@ -131,20 +158,13 @@ struct PickupItemEntry {
 struct PickupCmd {
     std::vector<PickupItemEntry> items;
     bool autopickup = false;
+    std::string item_id;
+    std::optional<world_coord> source_pos;
+    int count = 0;
+    std::string raw_request_json;
 
     bool operator==( const PickupCmd &other ) const noexcept;
     bool operator!=( const PickupCmd &other ) const noexcept;
-};
-
-struct ItemSourceRef {
-    std::string kind;
-    world_coord position;
-    std::vector<std::int64_t> path;
-    std::int64_t vehicle = 0;
-    std::int64_t cargo = 0;
-
-    bool operator==( const ItemSourceRef &other ) const noexcept;
-    bool operator!=( const ItemSourceRef &other ) const noexcept;
 };
 
 enum class ThrowMethod : std::uint8_t {
@@ -164,6 +184,7 @@ struct ThrowCmd {
     std::optional<std::string> disposition_action;
     std::int64_t disposition_container = 0;
     std::int64_t disposition_pocket = 0;
+    std::string item_id;
 
     bool operator==( const ThrowCmd &other ) const noexcept;
     bool operator!=( const ThrowCmd &other ) const noexcept;
@@ -220,14 +241,154 @@ struct FirearmActionCmd {
     bool operator!=( const FirearmActionCmd &other ) const noexcept;
 };
 
-using WorldCommandPayload =
-    std::variant<WalkMoveCmd, PickupCmd, ThrowCmd, CastSpellCmd, MeleeAttackCmd, FirearmActionCmd>;
+struct VerticalMoveCmd {
+    int dz = 0;
+    bool force = false;
+    bool peeking = false;
+    bool allow_danger = false;
+    bool allow_dismount = false;
+    std::optional<world_coord> push_direction;
+    std::optional<world_coord> destination;
+
+    bool operator==( const VerticalMoveCmd &other ) const noexcept;
+    bool operator!=( const VerticalMoveCmd &other ) const noexcept;
+};
+
+struct DropItemCmd {
+    std::string item_id;
+    int count = 1;
+    std::optional<ItemSourceRef> source;
+
+    bool operator==( const DropItemCmd &other ) const noexcept;
+    bool operator!=( const DropItemCmd &other ) const noexcept;
+};
+
+struct EquipItemCmd {
+    std::string item_id;
+    bool wear = true;
+    std::string raw_intent_json;
+
+    bool operator==( const EquipItemCmd &other ) const noexcept;
+    bool operator!=( const EquipItemCmd &other ) const noexcept;
+};
+
+struct WieldItemCmd {
+    std::string item_id;
+    std::optional<ItemSourceRef> source;
+
+    bool operator==( const WieldItemCmd &other ) const noexcept;
+    bool operator!=( const WieldItemCmd &other ) const noexcept;
+};
+
+struct UseItemCmd {
+    std::string item_id;
+    std::string method;
+    std::optional<world_coord> target;
+    std::optional<ItemSourceRef> source;
+    bool allow_theft = false;
+    bool allow_wet = false;
+
+    bool operator==( const UseItemCmd &other ) const noexcept;
+    bool operator!=( const UseItemCmd &other ) const noexcept;
+};
+
+struct CraftRecipeCmd {
+    std::string recipe_id;
+    int batch = 1;
+
+    bool operator==( const CraftRecipeCmd &other ) const noexcept;
+    bool operator!=( const CraftRecipeCmd &other ) const noexcept;
+};
+
+struct DialogueActionCmd {
+    std::uint64_t session_id = 0;
+    int response_index = 0;
+    std::int64_t npc_id = 0;
+    bool start = false;
+    bool cancel = false;
+
+    bool operator==( const DialogueActionCmd &other ) const noexcept;
+    bool operator!=( const DialogueActionCmd &other ) const noexcept;
+};
+
+struct InteractTileCmd {
+    world_coord target;
+    std::string mode;
+
+    bool operator==( const InteractTileCmd &other ) const noexcept;
+    bool operator!=( const InteractTileCmd &other ) const noexcept;
+};
+
+struct DriveVehicleCmd {
+    std::string operation;
+    int dx = 0;
+    int dy = 0;
+    int dz = 0;
+
+    bool operator==( const DriveVehicleCmd &other ) const noexcept;
+    bool operator!=( const DriveVehicleCmd &other ) const noexcept;
+};
+
+struct PartnerActionCmd {
+    std::string operation;
+    std::string target_player;
+    int target_npc = -1;
+    std::string raw_request_json;
+
+    bool operator==( const PartnerActionCmd &other ) const noexcept;
+    bool operator!=( const PartnerActionCmd &other ) const noexcept;
+};
+
+struct WaitCmd {
+    int moves = 0;
+
+    bool operator==( const WaitCmd &other ) const noexcept;
+    bool operator!=( const WaitCmd &other ) const noexcept;
+};
+
+struct InventoryActivityCmd {
+    std::string operation;
+    std::int64_t request_seq = 0;
+    std::string activity_id;
+    std::string raw_request_json;
+
+    bool operator==( const InventoryActivityCmd &other ) const noexcept;
+    bool operator!=( const InventoryActivityCmd &other ) const noexcept;
+};
+
+using WorldCommandPayload = std::variant<
+                            WalkMoveCmd,
+                            PickupCmd,
+                            ThrowCmd,
+                            CastSpellCmd,
+                            MeleeAttackCmd,
+                            FirearmActionCmd,
+                            VerticalMoveCmd,
+                            DropItemCmd,
+                            EquipItemCmd,
+                            WieldItemCmd,
+                            UseItemCmd,
+                            CraftRecipeCmd,
+                            DialogueActionCmd,
+                            InteractTileCmd,
+                            DriveVehicleCmd,
+                            PartnerActionCmd,
+                            WaitCmd,
+                            InventoryActivityCmd>;
 
 struct WorldCommand {
     std::uint64_t sequence = 0;
     ActorRef actor;
     command_authority authority = command_authority::player;
     WorldCommandPayload payload;
+    std::vector<ChoiceAnswer> choices;
+
+    WorldCommand() = default;
+    WorldCommand( const std::uint64_t seq, const ActorRef actor_in,
+                  const command_authority auth, WorldCommandPayload payload_in,
+                  std::vector<ChoiceAnswer> choices_in = {} ) :
+        sequence( seq ), actor( actor_in ), authority( auth ),
+        payload( std::move( payload_in ) ), choices( std::move( choices_in ) ) {}
 
     const char *kind_name() const noexcept;
     bool operator==( const WorldCommand &other ) const noexcept;

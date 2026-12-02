@@ -2,6 +2,7 @@
 #include <string>
 
 #include "protocol/command.h"
+#include "sim/world/choice_session.h"
 #include "sim/world/command_dispatcher.h"
 #include "sim/world/content_database.h"
 #include "sim/world/sim_config.h"
@@ -188,6 +189,68 @@ void test_dispatcher()
 
     // 6. Invalid JSON rejected
     assert( dispatcher.dispatch_json( rt, log, "{broken" ).reason_code == "invalid_json" );
+
+    // 7. WorldRuntime-owned CommandDispatcher + ChoiceSession non-blocking roundtrip
+    rt.commands().register_handler<UseItemCmd>(
+    []( WorldRuntime &, WorldMutationLog &mlog, const WorldCommand &cmd,
+    const UseItemCmd &use ) -> CommandResult {
+        ccb::sim::ChoiceSession *session = ccb::sim::active_choice_session();
+        const ChoiceAnswer *ans = session != nullptr ? session->find_answer( "confirm_use" ) : nullptr;
+        if( ans == nullptr ) {
+            ChoiceSpec spec;
+            spec.choice_id = "confirm_use";
+            spec.kind = ChoiceKind::confirm;
+            spec.prompt_fallback = "Confirm use " + use.item_id + "?";
+            session->request_choice( std::move( spec ) );
+            return CommandResult::rejected( "pending_choice" );
+        }
+        if( ans->cancelled || !ans->confirmed ) {
+            return CommandResult::rejected( "cancelled" );
+        }
+        mlog.entity_changed( cmd.actor.entity );
+        return CommandResult::applied( 50 );
+    } );
+
+    WorldCommand use_cmd{
+        7, ActorRef::from_character( 3 ), command_authority::player,
+        UseItemCmd{ "bandages", {}, world_coord{ 1, 2, 0 }, std::nullopt, false, false }
+    };
+    const CommandResult step1 = rt.commands().dispatch( rt, log, use_cmd );
+    assert( step1.status == CommandStatus::need_choice );
+    assert( step1.choice && step1.choice->choice_id == "confirm_use" );
+
+    ChoiceAnswer yes;
+    yes.choice_id = "confirm_use";
+    yes.confirmed = true;
+    use_cmd.choices.push_back( yes );
+    const std::optional<WorldCommand> roundtrip = world_command_from_json( to_json( use_cmd ) );
+    assert( roundtrip && *roundtrip == use_cmd );
+
+    const CommandResult step2 = rt.commands().dispatch_json( rt, log, to_json( use_cmd ) );
+    assert( step2.status == CommandStatus::applied );
+    assert( step2.moves_spent == 50 );
+
+    // 8. Extended payload JSON roundtrips
+    const std::vector<WorldCommandPayload> extra_payloads = {
+        VerticalMoveCmd{ 1, false, false, true, false, world_coord{ 1, 0, 0 }, world_coord{ 5, 6, 1 } },
+        DropItemCmd{ "crowbar", 2, std::nullopt },
+        EquipItemCmd{ "backpack", true, {} },
+        WieldItemCmd{ "crowbar", std::nullopt },
+        CraftRecipeCmd{ "bandages_makeshift", 2 },
+        DialogueActionCmd{ 42, 1, 9, false, false },
+        InteractTileCmd{ world_coord{ 4, 5, 0 }, "open" },
+        DriveVehicleCmd{ "pldrive", 1, -1, 0 },
+        PartnerActionCmd{ "swap_with_partner", "p2", -1, {} },
+        WaitCmd{ 100 },
+        InventoryActivityCmd{ "start", 99, "12", "{\"operation\":\"start\"}" },
+    };
+    std::uint64_t seq = 20;
+    for( const WorldCommandPayload &payload : extra_payloads ) {
+        const WorldCommand c{ seq++, ActorRef::from_character( 4 ), command_authority::player, payload };
+        std::string err;
+        const std::optional<WorldCommand> dec = world_command_from_json( to_json( c ), &err );
+        assert( dec.has_value() && *dec == c );
+    }
 }
 
 } // namespace

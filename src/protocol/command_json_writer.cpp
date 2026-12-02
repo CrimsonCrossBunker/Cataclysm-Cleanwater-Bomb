@@ -164,7 +164,18 @@ void write_walk_payload( std::ostringstream &os, const WalkMoveCmd &c )
 
 void write_pickup_payload( std::ostringstream &os, const PickupCmd &c )
 {
-    os << "{\"autopickup\":" << ( c.autopickup ? "true" : "false" ) << ",\"items\":[";
+    os << "{\"autopickup\":" << ( c.autopickup ? "true" : "false" )
+       << ",\"item_id\":";
+    write_escaped( os, c.item_id );
+    os << ",\"source_pos\":";
+    if( c.source_pos ) {
+        write_coord( os, *c.source_pos );
+    } else {
+        os << "null";
+    }
+    os << ",\"count\":" << c.count << ",\"raw_request_json\":";
+    write_escaped( os, c.raw_request_json );
+    os << ",\"items\":[";
     for( std::size_t i = 0; i < c.items.size(); ++i ) {
         if( i > 0 ) {
             os << ',';
@@ -216,7 +227,10 @@ void write_throw_payload( std::ostringstream &os, const ThrowCmd &c )
         os << "null";
     }
     os << ",\"disposition_container\":" << c.disposition_container
-       << ",\"disposition_pocket\":" << c.disposition_pocket << '}';
+       << ",\"disposition_pocket\":" << c.disposition_pocket
+       << ",\"item_id\":";
+    write_escaped( os, c.item_id );
+    os << '}';
 }
 
 void write_cast_payload( std::ostringstream &os, const CastSpellCmd &c )
@@ -285,6 +299,178 @@ void write_firearm_payload( std::ostringstream &os, const FirearmActionCmd &c )
     os << '}';
 }
 
+void write_opt_coord( std::ostringstream &os, const std::optional<world_coord> &c )
+{
+    if( c ) {
+        write_coord( os, *c );
+    } else {
+        os << "null";
+    }
+}
+
+void write_opt_source( std::ostringstream &os, const std::optional<ItemSourceRef> &s )
+{
+    if( s ) {
+        write_item_source_ref( os, *s );
+    } else {
+        os << "null";
+    }
+}
+
+void write_choice_answer( std::ostringstream &os, const ChoiceAnswer &a )
+{
+    os << "{\"choice_id\":";
+    write_escaped( os, a.choice_id );
+    os << ",\"cancelled\":" << ( a.cancelled ? "true" : "false" )
+       << ",\"confirmed\":" << ( a.confirmed ? "true" : "false" )
+       << ",\"selected_index\":";
+    if( a.selected_index ) {
+        os << *a.selected_index;
+    } else {
+        os << "null";
+    }
+    os << ",\"selected_id\":";
+    write_escaped( os, a.selected_id );
+    os << ",\"selected_indices\":[";
+    for( std::size_t i = 0; i < a.selected_indices.size(); ++i ) {
+        if( i > 0 ) {
+            os << ',';
+        }
+        os << a.selected_indices[i];
+    }
+    os << "],\"target_coord\":";
+    write_opt_coord( os, a.target_coord );
+    os << ",\"int_value\":";
+    if( a.int_value ) {
+        os << *a.int_value;
+    } else {
+        os << "null";
+    }
+    os << ",\"text_value\":";
+    write_escaped( os, a.text_value );
+    os << ",\"selected_items\":[";
+    for( std::size_t i = 0; i < a.selected_items.size(); ++i ) {
+        if( i > 0 ) {
+            os << ',';
+        }
+        write_item_source_ref( os, a.selected_items[i] );
+    }
+    os << "]}";
+}
+
+void write_vertical_payload( std::ostringstream &os, const VerticalMoveCmd &c )
+{
+    os << "{\"dz\":" << c.dz << ",\"force\":" << ( c.force ? "true" : "false" )
+       << ",\"peeking\":" << ( c.peeking ? "true" : "false" )
+       << ",\"allow_danger\":" << ( c.allow_danger ? "true" : "false" )
+       << ",\"allow_dismount\":" << ( c.allow_dismount ? "true" : "false" )
+       << ",\"push_direction\":";
+    write_opt_coord( os, c.push_direction );
+    os << ",\"destination\":";
+    write_opt_coord( os, c.destination );
+    os << '}';
+}
+
+void write_drop_payload( std::ostringstream &os, const DropItemCmd &c )
+{
+    os << "{\"item_id\":";
+    write_escaped( os, c.item_id );
+    os << ",\"count\":" << c.count << ",\"source\":";
+    write_opt_source( os, c.source );
+    os << '}';
+}
+
+void write_equip_payload( std::ostringstream &os, const EquipItemCmd &c )
+{
+    os << "{\"item_id\":";
+    write_escaped( os, c.item_id );
+    os << ",\"wear\":" << ( c.wear ? "true" : "false" ) << ",\"raw_intent_json\":";
+    write_escaped( os, c.raw_intent_json );
+    os << '}';
+}
+
+void write_wield_payload( std::ostringstream &os, const WieldItemCmd &c )
+{
+    os << "{\"item_id\":";
+    write_escaped( os, c.item_id );
+    os << ",\"source\":";
+    write_opt_source( os, c.source );
+    os << '}';
+}
+
+void write_use_item_payload( std::ostringstream &os, const UseItemCmd &c )
+{
+    os << "{\"item_id\":";
+    write_escaped( os, c.item_id );
+    os << ",\"method\":";
+    write_escaped( os, c.method );
+    os << ",\"target\":";
+    write_opt_coord( os, c.target );
+    os << ",\"source\":";
+    write_opt_source( os, c.source );
+    os << ",\"allow_theft\":" << ( c.allow_theft ? "true" : "false" )
+       << ",\"allow_wet\":" << ( c.allow_wet ? "true" : "false" ) << '}';
+}
+
+void write_craft_payload( std::ostringstream &os, const CraftRecipeCmd &c )
+{
+    os << "{\"recipe_id\":";
+    write_escaped( os, c.recipe_id );
+    os << ",\"batch\":" << c.batch << '}';
+}
+
+void write_dialogue_payload( std::ostringstream &os, const DialogueActionCmd &c )
+{
+    os << "{\"session_id\":" << c.session_id
+       << ",\"response_index\":" << c.response_index
+       << ",\"npc_id\":" << c.npc_id
+       << ",\"start\":" << ( c.start ? "true" : "false" )
+       << ",\"cancel\":" << ( c.cancel ? "true" : "false" ) << '}';
+}
+
+void write_interact_payload( std::ostringstream &os, const InteractTileCmd &c )
+{
+    os << "{\"target\":";
+    write_coord( os, c.target );
+    os << ",\"mode\":";
+    write_escaped( os, c.mode );
+    os << '}';
+}
+
+void write_drive_payload( std::ostringstream &os, const DriveVehicleCmd &c )
+{
+    os << "{\"operation\":";
+    write_escaped( os, c.operation );
+    os << ",\"dx\":" << c.dx << ",\"dy\":" << c.dy << ",\"dz\":" << c.dz << '}';
+}
+
+void write_partner_payload( std::ostringstream &os, const PartnerActionCmd &c )
+{
+    os << "{\"operation\":";
+    write_escaped( os, c.operation );
+    os << ",\"target_player\":";
+    write_escaped( os, c.target_player );
+    os << ",\"target_npc\":" << c.target_npc << ",\"raw_request_json\":";
+    write_escaped( os, c.raw_request_json );
+    os << '}';
+}
+
+void write_wait_payload( std::ostringstream &os, const WaitCmd &c )
+{
+    os << "{\"moves\":" << c.moves << '}';
+}
+
+void write_inv_act_payload( std::ostringstream &os, const InventoryActivityCmd &c )
+{
+    os << "{\"operation\":";
+    write_escaped( os, c.operation );
+    os << ",\"request_seq\":" << c.request_seq << ",\"activity_id\":";
+    write_escaped( os, c.activity_id );
+    os << ",\"raw_request_json\":";
+    write_escaped( os, c.raw_request_json );
+    os << '}';
+}
+
 } // namespace
 
 std::string to_json( const WorldCommand &cmd )
@@ -311,10 +497,44 @@ std::string to_json( const WorldCommand &cmd )
             write_melee_payload( os, p );
         } else if constexpr( std::is_same_v<T, FirearmActionCmd> ) {
             write_firearm_payload( os, p );
+        } else if constexpr( std::is_same_v<T, VerticalMoveCmd> ) {
+            write_vertical_payload( os, p );
+        } else if constexpr( std::is_same_v<T, DropItemCmd> ) {
+            write_drop_payload( os, p );
+        } else if constexpr( std::is_same_v<T, EquipItemCmd> ) {
+            write_equip_payload( os, p );
+        } else if constexpr( std::is_same_v<T, WieldItemCmd> ) {
+            write_wield_payload( os, p );
+        } else if constexpr( std::is_same_v<T, UseItemCmd> ) {
+            write_use_item_payload( os, p );
+        } else if constexpr( std::is_same_v<T, CraftRecipeCmd> ) {
+            write_craft_payload( os, p );
+        } else if constexpr( std::is_same_v<T, DialogueActionCmd> ) {
+            write_dialogue_payload( os, p );
+        } else if constexpr( std::is_same_v<T, InteractTileCmd> ) {
+            write_interact_payload( os, p );
+        } else if constexpr( std::is_same_v<T, DriveVehicleCmd> ) {
+            write_drive_payload( os, p );
+        } else if constexpr( std::is_same_v<T, PartnerActionCmd> ) {
+            write_partner_payload( os, p );
+        } else if constexpr( std::is_same_v<T, WaitCmd> ) {
+            write_wait_payload( os, p );
+        } else if constexpr( std::is_same_v<T, InventoryActivityCmd> ) {
+            write_inv_act_payload( os, p );
         } else {
             write_cast_payload( os, p );
         }
     }, cmd.payload );
+    if( !cmd.choices.empty() ) {
+        os << ",\"choices\":[";
+        for( std::size_t i = 0; i < cmd.choices.size(); ++i ) {
+            if( i > 0 ) {
+                os << ',';
+            }
+            write_choice_answer( os, cmd.choices[i] );
+        }
+        os << ']';
+    }
     os << '}';
     return os.str();
 }

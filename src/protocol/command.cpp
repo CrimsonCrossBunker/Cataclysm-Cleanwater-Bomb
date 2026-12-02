@@ -29,6 +29,20 @@ bool ChoiceSpec::operator!=( const ChoiceSpec &other ) const noexcept
     return !( *this == other );
 }
 
+bool ChoiceAnswer::operator==( const ChoiceAnswer &other ) const noexcept
+{
+    return std::tie( choice_id, cancelled, confirmed, selected_index, selected_id,
+                     selected_indices, target_coord, int_value, text_value, selected_items ) ==
+           std::tie( other.choice_id, other.cancelled, other.confirmed, other.selected_index,
+                     other.selected_id, other.selected_indices, other.target_coord,
+                     other.int_value, other.text_value, other.selected_items );
+}
+
+bool ChoiceAnswer::operator!=( const ChoiceAnswer &other ) const noexcept
+{
+    return !( *this == other );
+}
+
 CommandResult CommandResult::applied( const std::int64_t spent )
 {
     CommandResult res;
@@ -91,7 +105,9 @@ bool PickupItemEntry::operator!=( const PickupItemEntry &other ) const noexcept
 
 bool PickupCmd::operator==( const PickupCmd &other ) const noexcept
 {
-    return items == other.items && autopickup == other.autopickup;
+    return std::tie( items, autopickup, item_id, source_pos, count, raw_request_json ) ==
+           std::tie( other.items, other.autopickup, other.item_id, other.source_pos,
+                     other.count, other.raw_request_json );
 }
 
 bool PickupCmd::operator!=( const PickupCmd &other ) const noexcept
@@ -114,11 +130,11 @@ bool ThrowCmd::operator==( const ThrowCmd &other ) const noexcept
 {
     return std::tie( method, origin, target, blind_from, item, wielded, peek_request,
                      allow_theft, disposition_action, disposition_container,
-                     disposition_pocket ) ==
+                     disposition_pocket, item_id ) ==
            std::tie( other.method, other.origin, other.target, other.blind_from, other.item,
                      other.wielded, other.peek_request, other.allow_theft,
                      other.disposition_action, other.disposition_container,
-                     other.disposition_pocket );
+                     other.disposition_pocket, other.item_id );
 }
 
 bool ThrowCmd::operator!=( const ThrowCmd &other ) const noexcept
@@ -171,6 +187,138 @@ bool FirearmActionCmd::operator!=( const FirearmActionCmd &other ) const noexcep
     return !( *this == other );
 }
 
+bool VerticalMoveCmd::operator==( const VerticalMoveCmd &other ) const noexcept
+{
+    return std::tie( dz, force, peeking, allow_danger, allow_dismount, push_direction, destination ) ==
+           std::tie( other.dz, other.force, other.peeking, other.allow_danger, other.allow_dismount,
+                     other.push_direction, other.destination );
+}
+
+bool VerticalMoveCmd::operator!=( const VerticalMoveCmd &other ) const noexcept
+{
+    return !( *this == other );
+}
+
+bool DropItemCmd::operator==( const DropItemCmd &other ) const noexcept
+{
+    return std::tie( item_id, count, source ) == std::tie( other.item_id, other.count, other.source );
+}
+
+bool DropItemCmd::operator!=( const DropItemCmd &other ) const noexcept
+{
+    return !( *this == other );
+}
+
+bool EquipItemCmd::operator==( const EquipItemCmd &other ) const noexcept
+{
+    return std::tie( item_id, wear, raw_intent_json ) ==
+           std::tie( other.item_id, other.wear, other.raw_intent_json );
+}
+
+bool EquipItemCmd::operator!=( const EquipItemCmd &other ) const noexcept
+{
+    return !( *this == other );
+}
+
+bool WieldItemCmd::operator==( const WieldItemCmd &other ) const noexcept
+{
+    return std::tie( item_id, source ) == std::tie( other.item_id, other.source );
+}
+
+bool WieldItemCmd::operator!=( const WieldItemCmd &other ) const noexcept
+{
+    return !( *this == other );
+}
+
+bool UseItemCmd::operator==( const UseItemCmd &other ) const noexcept
+{
+    return std::tie( item_id, method, target, source, allow_theft, allow_wet ) ==
+           std::tie( other.item_id, other.method, other.target, other.source, other.allow_theft,
+                     other.allow_wet );
+}
+
+bool UseItemCmd::operator!=( const UseItemCmd &other ) const noexcept
+{
+    return !( *this == other );
+}
+
+bool CraftRecipeCmd::operator==( const CraftRecipeCmd &other ) const noexcept
+{
+    return recipe_id == other.recipe_id && batch == other.batch;
+}
+
+bool CraftRecipeCmd::operator!=( const CraftRecipeCmd &other ) const noexcept
+{
+    return !( *this == other );
+}
+
+bool DialogueActionCmd::operator==( const DialogueActionCmd &other ) const noexcept
+{
+    return std::tie( session_id, response_index, npc_id, start, cancel ) ==
+           std::tie( other.session_id, other.response_index, other.npc_id, other.start,
+                     other.cancel );
+}
+
+bool DialogueActionCmd::operator!=( const DialogueActionCmd &other ) const noexcept
+{
+    return !( *this == other );
+}
+
+bool InteractTileCmd::operator==( const InteractTileCmd &other ) const noexcept
+{
+    return target == other.target && mode == other.mode;
+}
+
+bool InteractTileCmd::operator!=( const InteractTileCmd &other ) const noexcept
+{
+    return !( *this == other );
+}
+
+bool DriveVehicleCmd::operator==( const DriveVehicleCmd &other ) const noexcept
+{
+    return std::tie( operation, dx, dy, dz ) ==
+           std::tie( other.operation, other.dx, other.dy, other.dz );
+}
+
+bool DriveVehicleCmd::operator!=( const DriveVehicleCmd &other ) const noexcept
+{
+    return !( *this == other );
+}
+
+bool PartnerActionCmd::operator==( const PartnerActionCmd &other ) const noexcept
+{
+    return std::tie( operation, target_player, target_npc, raw_request_json ) ==
+           std::tie( other.operation, other.target_player, other.target_npc,
+                     other.raw_request_json );
+}
+
+bool PartnerActionCmd::operator!=( const PartnerActionCmd &other ) const noexcept
+{
+    return !( *this == other );
+}
+
+bool WaitCmd::operator==( const WaitCmd &other ) const noexcept
+{
+    return moves == other.moves;
+}
+
+bool WaitCmd::operator!=( const WaitCmd &other ) const noexcept
+{
+    return !( *this == other );
+}
+
+bool InventoryActivityCmd::operator==( const InventoryActivityCmd &other ) const noexcept
+{
+    return std::tie( operation, request_seq, activity_id, raw_request_json ) ==
+           std::tie( other.operation, other.request_seq, other.activity_id,
+                     other.raw_request_json );
+}
+
+bool InventoryActivityCmd::operator!=( const InventoryActivityCmd &other ) const noexcept
+{
+    return !( *this == other );
+}
+
 const char *WorldCommand::kind_name() const noexcept
 {
     if( std::holds_alternative<WalkMoveCmd>( payload ) ) {
@@ -188,13 +336,49 @@ const char *WorldCommand::kind_name() const noexcept
     if( std::holds_alternative<FirearmActionCmd>( payload ) ) {
         return "firearm_action";
     }
+    if( std::holds_alternative<VerticalMoveCmd>( payload ) ) {
+        return "vertical_move";
+    }
+    if( std::holds_alternative<DropItemCmd>( payload ) ) {
+        return "drop_item";
+    }
+    if( std::holds_alternative<EquipItemCmd>( payload ) ) {
+        return "equip_item";
+    }
+    if( std::holds_alternative<WieldItemCmd>( payload ) ) {
+        return "wield_item";
+    }
+    if( std::holds_alternative<UseItemCmd>( payload ) ) {
+        return "use_item";
+    }
+    if( std::holds_alternative<CraftRecipeCmd>( payload ) ) {
+        return "craft_recipe";
+    }
+    if( std::holds_alternative<DialogueActionCmd>( payload ) ) {
+        return "dialogue_action";
+    }
+    if( std::holds_alternative<InteractTileCmd>( payload ) ) {
+        return "interact_tile";
+    }
+    if( std::holds_alternative<DriveVehicleCmd>( payload ) ) {
+        return "drive_vehicle";
+    }
+    if( std::holds_alternative<PartnerActionCmd>( payload ) ) {
+        return "partner_action";
+    }
+    if( std::holds_alternative<WaitCmd>( payload ) ) {
+        return "wait";
+    }
+    if( std::holds_alternative<InventoryActivityCmd>( payload ) ) {
+        return "inventory_activity";
+    }
     return "cast_spell";
 }
 
 bool WorldCommand::operator==( const WorldCommand &other ) const noexcept
 {
     return sequence == other.sequence && actor == other.actor &&
-           authority == other.authority && payload == other.payload;
+           authority == other.authority && payload == other.payload && choices == other.choices;
 }
 
 bool WorldCommand::operator!=( const WorldCommand &other ) const noexcept

@@ -16,6 +16,7 @@
 #include "session/live_dialogue_session.h"
 #include "session/live_play_adapters.h"
 #include "session/live_zeus_adapter.h"
+#include "sim/world/world_runtime.h"
 
 namespace ccb::session
 {
@@ -102,17 +103,19 @@ core::status live_sim_session::restore_primary( const std::uint64_t seq,
     return st;
 }
 
-dispatch_result live_sim_session::submit_play( const protocol::play_command_envelope &cmd )
+dispatch_result live_sim_session::submit_play( const protocol::play_command_envelope &cmd,
+        sim::WorldRuntime &runtime, sim::CommandDispatcher &dispatcher )
 {
     sync();
     dispatch_result captured;
-    core_.submit_play( cmd, [&captured]( const protocol::play_command_envelope & env,
-                                         sim::prompt_queue & prompts,
-                                         std::vector<protocol::world_event> &out_events,
-                                         std::optional<protocol::crafting_view_model> &out_crafting,
-                                         std::optional<protocol::dialogue_view_model> &out_dialogue,
+    core_.submit_play( cmd, [&captured, &runtime, &dispatcher](
+                           const protocol::play_command_envelope & env,
+                           sim::prompt_queue & prompts,
+                           std::vector<protocol::world_event> &out_events,
+                           std::optional<protocol::crafting_view_model> &out_crafting,
+                           std::optional<protocol::dialogue_view_model> &out_dialogue,
     std::string & out_error ) -> bool {
-        captured = dispatch_live_play( env, prompts );
+        captured = dispatch_live_play( env, prompts, runtime, dispatcher );
         out_events = captured.events;
         out_crafting = captured.crafting_view;
         out_dialogue = captured.dialogue_view;
@@ -125,6 +128,18 @@ dispatch_result live_sim_session::submit_play( const protocol::play_command_enve
     } );
     mirror_active_controller();
     return captured;
+}
+
+dispatch_result live_sim_session::submit_play( const protocol::play_command_envelope &cmd )
+{
+    if( g == nullptr ) {
+        dispatch_result out;
+        out.status = core::status::failure( core::status_code::precondition_failed,
+                                            "Game instance unavailable" );
+        return out;
+    }
+    sim::WorldRuntime &rt = g->runtime();
+    return submit_play( cmd, rt, rt.commands() );
 }
 
 dispatch_result live_sim_session::start_dialogue( const protocol::actor_handle actor,

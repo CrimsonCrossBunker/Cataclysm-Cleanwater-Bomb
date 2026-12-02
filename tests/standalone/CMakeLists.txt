@@ -142,6 +142,12 @@ add_test(NAME sim_session COMMAND sim_session_test)
 
 add_executable(world_runtime_test
     world_runtime_test.cpp
+    "${CCB_ROOT}/src/protocol/command.cpp"
+    "${CCB_ROOT}/src/protocol/command_json.cpp"
+    "${CCB_ROOT}/src/protocol/command_json_ext.cpp"
+    "${CCB_ROOT}/src/protocol/command_json_writer.cpp"
+    "${CCB_ROOT}/src/sim/world/choice_session.cpp"
+    "${CCB_ROOT}/src/sim/world/command_dispatcher.cpp"
     "${CCB_ROOT}/src/sim/world/world_runtime.cpp"
     "${CCB_ROOT}/src/sim/world/simulation_region.cpp"
     "${CCB_ROOT}/src/sim/world/content_database.cpp"
@@ -156,7 +162,9 @@ add_executable(command_framework_test
     command_framework_test.cpp
     "${CCB_ROOT}/src/protocol/command.cpp"
     "${CCB_ROOT}/src/protocol/command_json.cpp"
+    "${CCB_ROOT}/src/protocol/command_json_ext.cpp"
     "${CCB_ROOT}/src/protocol/command_json_writer.cpp"
+    "${CCB_ROOT}/src/sim/world/choice_session.cpp"
     "${CCB_ROOT}/src/sim/world/command_dispatcher.cpp"
     "${CCB_ROOT}/src/sim/world/world_runtime.cpp"
     "${CCB_ROOT}/src/sim/world/simulation_region.cpp"

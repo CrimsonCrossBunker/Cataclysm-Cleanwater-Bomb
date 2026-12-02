@@ -50,6 +50,10 @@
 #include "flexbuffer_json.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
+#include "protocol/command.h"
+#include "sim/world/command_dispatcher.h"
+#include "sim/world/world_mutation_log.h"
+#include "sim/world/world_runtime.h"
 #include "get_version.h"
 #include "input_enums.h"
 #include "item.h"
@@ -1242,7 +1246,9 @@ std::string handle_play_command( const JsonObject &params )
     }
 
     if( !handled_directly ) {
-        res = session.submit_play( env );
+        ccb::sim::WorldRuntime &runtime = g->runtime();
+        ccb::sim::CommandDispatcher &dispatcher = runtime.commands();
+        res = session.submit_play( env, runtime, dispatcher );
     }
     if( !res.status.ok() && res.prompt_id == 0 ) {
         throw std::runtime_error( res.status.message.empty()

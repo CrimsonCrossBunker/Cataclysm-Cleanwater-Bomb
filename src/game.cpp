@@ -1,6 +1,8 @@
 #include "game.h"
 #include "domains/game/game_internal.h"
+#include "overmapbuffer.h"
 #include "domains/game/sim_world.h"
+#include "domains/game/world_command_handlers.h"
 
 #include <algorithm>
 #include <chrono>
@@ -179,6 +181,7 @@ game::game() :
     services.active_map = &sw.current_map;
     services.primary_scent = &sw.scent;
     services.creatures = &*sw.critter_tracker;
+    services.overmaps = &overmap_buffer;
     services.weather = &sw.weather;
     services.events = &*sw.event_bus_ptr;
     services.timed_events = &sw.timed_events;
@@ -190,6 +193,7 @@ game::game() :
     services.controls = &*sw.player_controls_ptr;
     services.npc_lifetimes = &*sw.npc_lifetimes_ptr;
     services.primary_avatar = &sw.u;
+    services.primary_character = &sw.u;
     services.player_view = &sw.u;
     services.active_scenario = sw.scen;
 
@@ -198,6 +202,7 @@ game::game() :
     world_runtime_ptr->regions().register_primary( sw.primary_region_ptr.get() );
     world_runtime_ptr->bind_owner_thread(
         static_cast<std::uint64_t>( std::hash<std::thread::id> {}( std::this_thread::get_id() ) ) );
+    ccb::domains::game::register_default_world_commands( *world_runtime_ptr );
 
     first_redraw_since_waiting_started = true;
     reset_light_level();

@@ -1,4 +1,5 @@
 #include "protocol/command.h"
+#include "protocol/command_json_detail.h"
 
 #include <cctype>
 #include <cerrno>
@@ -11,35 +12,8 @@
 
 namespace ccb::protocol
 {
-namespace
+namespace json_detail
 {
-
-struct JsonVal;
-using JsonArray = std::vector<JsonVal>;
-using JsonObject = std::vector<std::pair<std::string, JsonVal>>;
-
-struct JsonVal {
-    std::variant<std::monostate, bool, std::int64_t, std::string, JsonArray, JsonObject> data;
-
-    bool is_null() const noexcept {
-        return std::holds_alternative<std::monostate>( data );
-    }
-    const JsonObject *as_object() const noexcept {
-        return std::get_if<JsonObject>( &data );
-    }
-    const JsonArray *as_array() const noexcept {
-        return std::get_if<JsonArray>( &data );
-    }
-    const std::string *as_string() const noexcept {
-        return std::get_if<std::string>( &data );
-    }
-    const bool *as_bool() const noexcept {
-        return std::get_if<bool>( &data );
-    }
-    const std::int64_t *as_int() const noexcept {
-        return std::get_if<std::int64_t>( &data );
-    }
-};
 
 const JsonVal *find_field( const JsonObject &obj, const std::string &key )
 {
@@ -354,6 +328,51 @@ bool decode_int_array( const JsonVal &v, std::vector<std::int64_t> &out, std::st
     return true;
 }
 
+bool read_opt_str( const JsonObject &obj, const std::string &key, std::string &out, std::string &err )
+{
+    const JsonVal *v = find_field( obj, key );
+    if( v == nullptr || v->is_null() ) { return true; }
+    if( const std::string *s = v->as_string() ) { out = *s; return true; }
+    err = "invalid string field: " + key;
+    return false;
+}
+
+bool read_opt_int( const JsonObject &obj, const std::string &key, int &out, std::string &err )
+{
+    const JsonVal *v = find_field( obj, key );
+    if( v == nullptr || v->is_null() ) { return true; }
+    if( const std::int64_t *n = v->as_int() ) { out = static_cast<int>( *n ); return true; }
+    err = "invalid int field: " + key;
+    return false;
+}
+
+bool read_opt_bool( const JsonObject &obj, const std::string &key, bool &out, std::string &err )
+{
+    const JsonVal *v = find_field( obj, key );
+    if( v == nullptr || v->is_null() ) { return true; }
+    if( const bool *b = v->as_bool() ) { out = *b; return true; }
+    err = "invalid bool field: " + key;
+    return false;
+}
+
+bool decode_item_source_ref( const JsonObject &io, ItemSourceRef &out, std::string &err )
+{
+    const JsonVal *ip = find_field( io, "position" );
+    const JsonVal *ipath = find_field( io, "path" );
+    if( ip == nullptr || ipath == nullptr ||
+        !read_req_str( io, "kind", out.kind, err ) ||
+        !decode_coord( *ip, out.position, err ) ||
+        !decode_int_array( *ipath, out.path, err ) ||
+        !read_req_i64( io, "vehicle", out.vehicle, err ) ||
+        !read_req_i64( io, "cargo", out.cargo, err ) ) {
+        return false;
+    }
+    return true;
+}
+
+namespace
+{
+
 bool parse_entity_kind( const std::string &s, entity_kind &out ) noexcept
 {
     if( s == "none" ) {
@@ -424,7 +443,11 @@ bool decode_walk_cmd( const JsonObject &p, WalkMoveCmd &out, std::string &err )
 
 bool decode_pickup_cmd( const JsonObject &p, PickupCmd &out, std::string &err )
 {
-    if( !read_req_bool( p, "autopickup", out.autopickup, err ) ) {
+    if( !read_req_bool( p, "autopickup", out.autopickup, err ) ||
+        !read_opt_str( p, "item_id", out.item_id, err ) ||
+        !decode_opt_coord( p, "source_pos", out.source_pos, err ) ||
+        !read_opt_int( p, "count", out.count, err ) ||
+        !read_opt_str( p, "raw_request_json", out.raw_request_json, err ) ) {
         return false;
     }
     const JsonVal *iv = find_field( p, "items" );
@@ -444,21 +467,6 @@ bool decode_pickup_cmd( const JsonObject &p, PickupCmd &out, std::string &err )
             return false;
         }
         out.items.push_back( entry );
-    }
-    return true;
-}
-
-bool decode_item_source_ref( const JsonObject &io, ItemSourceRef &out, std::string &err )
-{
-    const JsonVal *ip = find_field( io, "position" );
-    const JsonVal *ipath = find_field( io, "path" );
-    if( ip == nullptr || ipath == nullptr ||
-        !read_req_str( io, "kind", out.kind, err ) ||
-        !decode_coord( *ip, out.position, err ) ||
-        !decode_int_array( *ipath, out.path, err ) ||
-        !read_req_i64( io, "vehicle", out.vehicle, err ) ||
-        !read_req_i64( io, "cargo", out.cargo, err ) ) {
-        return false;
     }
     return true;
 }
@@ -489,7 +497,8 @@ bool decode_throw_cmd( const JsonObject &p, ThrowCmd &out, std::string &err )
            read_req_i64( p, "peek_request", out.peek_request, err ) &&
            read_req_bool( p, "allow_theft", out.allow_theft, err ) &&
            read_req_i64( p, "disposition_container", out.disposition_container, err ) &&
-           read_req_i64( p, "disposition_pocket", out.disposition_pocket, err );
+           read_req_i64( p, "disposition_pocket", out.disposition_pocket, err ) &&
+           read_opt_str( p, "item_id", out.item_id, err );
 }
 
 bool decode_spell_list( const JsonObject &p, const std::string &key,
@@ -630,6 +639,9 @@ bool decode_choice_spec( const JsonVal &v, ChoiceSpec &out, std::string &err )
 }
 
 } // namespace
+} // namespace json_detail
+
+using namespace json_detail;
 
 std::optional<WorldCommand> world_command_from_json( const std::string &json, std::string *error )
 {
@@ -699,7 +711,10 @@ std::optional<WorldCommand> world_command_from_json( const std::string &json, st
         ok = decode_firearm_cmd( *pobj, p, err );
         cmd.payload = std::move( p );
     } else {
-        err = "unknown command kind";
+        ok = decode_extended_payload( kind_s, *pobj, cmd.payload, err );
+    }
+    if( ok ) {
+        ok = decode_choice_answers( *root, cmd.choices, err );
     }
     if( !ok ) {
         if( error != nullptr ) {

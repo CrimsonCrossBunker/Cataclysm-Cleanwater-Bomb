@@ -1,9 +1,11 @@
 #include "sim/world/command_dispatcher.h"
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <utility>
 
+#include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 
 namespace ccb::sim
@@ -35,7 +37,13 @@ protocol::CommandResult CommandDispatcher::dispatch( WorldRuntime &runtime,
             "unsupported_command",
             std::string( "No handler registered for command: " ) + cmd.kind_name() );
     }
-    return handlers_[idx]( runtime, log, cmd );
+    ChoiceSession choice_session( cmd.choices );
+    const ScopedChoiceSession bind_choices( &choice_session );
+    protocol::CommandResult res = handlers_[idx]( runtime, log, cmd );
+    if( std::optional<protocol::ChoiceSpec> pending = choice_session.take_pending_choice() ) {
+        return protocol::CommandResult::need_choice( std::move( *pending ) );
+    }
+    return res;
 }
 
 protocol::CommandResult CommandDispatcher::dispatch_json( WorldRuntime &runtime,

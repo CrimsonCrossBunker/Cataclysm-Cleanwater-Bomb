@@ -9,6 +9,7 @@
 
 #include "core/world_services_fwd.h"
 #include "sim/scripting/script_hook_registry.h"
+#include "sim/world/command_dispatcher.h"
 #include "sim/world/content_database.h"
 #include "sim/world/message_sink.h"
 #include "sim/world/sim_config.h"
@@ -91,6 +92,7 @@ struct WorldRuntimeServices {
     player_control_registry *controls = nullptr;
     npc_lifetime_registry *npc_lifetimes = nullptr;
     avatar *primary_avatar = nullptr;
+    Character *primary_character = nullptr;
     viewer *player_view = nullptr;
     const scenario *active_scenario = nullptr;
 };
@@ -124,6 +126,13 @@ class WorldRuntime
         }
         const WorldMutationLog &mutation_log() const noexcept {
             return mutation_log_;
+        }
+
+        CommandDispatcher &commands() noexcept {
+            return commands_;
+        }
+        const CommandDispatcher &commands() const noexcept {
+            return commands_;
         }
 
         MessageSink &message_sink() noexcept {
@@ -188,6 +197,7 @@ class WorldRuntime
         WorldRuntimeServices services_;
         SimulationRegionRegistry regions_;
         WorldMutationLog mutation_log_;
+        CommandDispatcher commands_;
         MessageSink message_sink_;
         TurnClock clock_;
         SeededRandomSource default_rng_;

@@ -1,0 +1,61 @@
+#pragma once
+#ifndef CATA_SRC_SIM_WORLD_CHOICE_SESSION_H
+#define CATA_SRC_SIM_WORLD_CHOICE_SESSION_H
+
+#include <optional>
+#include <string_view>
+#include <vector>
+
+#include "protocol/command.h"
+
+namespace ccb::sim
+{
+
+/**
+ * Pure L1 non-blocking choice exchange used during CommandDispatcher::dispatch.
+ *
+ * Simulation rules never block or call into any frontend UI. Instead, a rule
+ * looks up a pre-supplied ChoiceAnswer in the active ChoiceSession; if missing,
+ * it records a ChoiceSpec as pending and returns early without mutating state.
+ * CommandDispatcher converts a pending ChoiceSpec into CommandResult::need_choice.
+ */
+class ChoiceSession
+{
+    public:
+        explicit ChoiceSession( const std::vector<protocol::ChoiceAnswer> &answers ) noexcept;
+
+        const protocol::ChoiceAnswer *find_answer( std::string_view choice_id ) const noexcept;
+
+        void request_choice( protocol::ChoiceSpec spec );
+
+        bool has_pending_choice() const noexcept {
+            return pending_choice_.has_value();
+        }
+        const std::optional<protocol::ChoiceSpec> &pending_choice() const noexcept {
+            return pending_choice_;
+        }
+        std::optional<protocol::ChoiceSpec> take_pending_choice() noexcept;
+
+    private:
+        const std::vector<protocol::ChoiceAnswer> *answers_ = nullptr;
+        std::optional<protocol::ChoiceSpec> pending_choice_;
+};
+
+class ScopedChoiceSession
+{
+    public:
+        explicit ScopedChoiceSession( ChoiceSession *session ) noexcept;
+        ~ScopedChoiceSession() noexcept;
+
+        ScopedChoiceSession( const ScopedChoiceSession & ) = delete;
+        ScopedChoiceSession &operator=( const ScopedChoiceSession & ) = delete;
+
+    private:
+        ChoiceSession *prev_ = nullptr;
+};
+
+ChoiceSession *active_choice_session() noexcept;
+
+} // namespace ccb::sim
+
+#endif // CATA_SRC_SIM_WORLD_CHOICE_SESSION_H
