@@ -2441,8 +2441,9 @@ void append_highway_overpasses( std::vector<wide_bridge_span> &spans, point_abs_
             }
         }
     }
-    for( const auto &[center, route] : service_routes ) {
-        const highway_stroke main = make_highway_stroke( route );
+    for( const auto &service_route : service_routes ) {
+        const point &center = service_route.first;
+        const highway_stroke main = make_highway_stroke( service_route.second );
         if( std::any_of( spans.begin(), spans.end(), [&center]( const wide_bridge_span & span ) {
         return span.contains( center, 360.0 );
         } ) ) {
