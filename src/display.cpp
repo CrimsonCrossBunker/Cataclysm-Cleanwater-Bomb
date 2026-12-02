@@ -1053,7 +1053,11 @@ std::pair<std::string, nc_color> display::vehicle_cruise_text_color( const Chara
                     rpm = std::max( rpm, static_cast<int>( veh->engine_rpm( vp.part() ) ) );
                 }
             }
-            vel_text += string_format( " %s%s %d rpm", veh->transmission().type, gear, rpm );
+            std::string transmission_type = veh->transmission().type;
+            if( transmission_type == "AMT" ) {
+                transmission_type += veh->is_manual_transmission() ? "-M" : "-A";
+            }
+            vel_text += string_format( " %s%s %d rpm", transmission_type, gear, rpm );
         }
         if( veh->tags.count( "DRIVELINE_REQUIRED" ) ) {
             vel_text += " " + veh->drive_layout();

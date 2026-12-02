@@ -1865,6 +1865,8 @@ class vehicle
         int transmission_part() const;
         const vpslot_transmission &transmission() const;
         bool uses_road_transmission() const;
+        bool is_manual_transmission() const;
+        void set_transmission_manual_mode( bool manual );
         double driven_wheel_radius() const;
         double tire_grip( map &here, bool driven_only = true ) const;
         std::vector<int> driven_wheels() const;
@@ -1874,6 +1876,7 @@ class vehicle
         bool has_gear_selector() const;
         void configure_driveline( map &here, const std::string &layout,
                                   const std::string &orientation, const std::string &selector );
+        void configure_exhaust( map &here );
         int engine_redline( const vehicle_part &vp ) const;
         double engine_rpm( const vehicle_part &vp, double speed_mps = -1,
                            int gear = -1 ) const;
@@ -2861,7 +2864,7 @@ class vehicle
         unsigned char vehicle_noise = 0;
 
         // return vehicle part index and muffle value
-        std::pair < int, double > get_exhaust_part() const;
+        std::pair < int, double > get_exhaust_part( int engine = -1 ) const;
 
         // destination for exhaust emissions
         tripoint_bub_ms exhaust_dest( map *here, int part ) const;

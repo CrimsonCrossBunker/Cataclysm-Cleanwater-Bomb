@@ -1,6 +1,13 @@
 [
   {
     "type": "vehicle_part_location",
+    "id": "exhaust_pipe",
+    "name": "Exhaust pipe",
+    "z_order": 3,
+    "list_order": 9
+  },
+  {
+    "type": "vehicle_part_location",
     "id": "gear_selector",
     "name": "Gear selector",
     "z_order": 7,

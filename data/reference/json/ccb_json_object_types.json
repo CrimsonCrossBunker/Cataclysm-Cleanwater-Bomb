@@ -4,7 +4,7 @@
   "inventory_kind": "json_object_types",
   "source": {
     "project": "Cataclysm-Cleanwater-Bomb",
-    "source_fingerprint": "sha256:584f5fa0e6d0f41dd346b78f761780bdc056ca8b9686f4eacd29015703c487e0",
+    "source_fingerprint": "sha256:38df1d08a6b32fbb56ee6f1da99cf6cd638f6e4edd6d6be16a90f02360679540",
     "contract_roots": [
       "data/core",
       "data/json",
@@ -29,8 +29,8 @@
       "wound_fix"
     ],
     "observed_not_registered": [],
-    "tracked_json_files": 6905,
-    "top_level_objects": 98401,
+    "tracked_json_files": 6908,
+    "top_level_objects": 98412,
     "top_level_objects_without_string_type": 0,
     "schema_complete_types": 0
   },
@@ -113,7 +113,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 15526,
+        "occurrences": 15529,
         "examples": [
           {
             "path": "data/json/artifact/artifact_item_types.json",
@@ -4676,7 +4676,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 948,
+        "occurrences": 949,
         "examples": [
           {
             "path": "data/json/flags.json",
@@ -7485,7 +7485,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 8252,
+        "occurrences": 8255,
         "examples": [
           {
             "path": "data/json/items/armor/jewelry.json",
@@ -10557,7 +10557,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 768,
+        "occurrences": 771,
         "examples": [
           {
             "path": "data/json/debug/teleportation.json",
@@ -10670,7 +10670,7 @@
       ],
       "compile_conditional_variants": false,
       "instance_evidence": {
-        "occurrences": 28,
+        "occurrences": 29,
         "examples": [
           {
             "path": "data/core/sentinels.json",

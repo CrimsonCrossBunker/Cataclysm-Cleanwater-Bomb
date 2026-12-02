@@ -104,7 +104,8 @@ std::vector<vehicle_part_sprite> vehicle::get_subtile_sprites( const tripoint_re
                            effective_sub_size( vp );
         entry.scale_x = visual_scale( size.y );
         entry.scale_y = visual_scale( size.x );
-        if( is_subtile() && info.location == vpart_location_structure ) {
+        if( is_subtile() && ( info.location == vpart_location_structure ||
+                              info.has_flag( "EXHAUST_PIPE" ) || info.has_flag( "MUFFLER" ) ) ) {
             entry.scale_x = static_cast<float>( size.y ) / 8.0f;
             entry.scale_y = static_cast<float>( size.x ) / 8.0f;
         }

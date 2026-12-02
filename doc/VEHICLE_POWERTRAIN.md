@@ -5,7 +5,13 @@ transmission. While controlling a vehicle, `-` shifts a manual transmission down
 and `=` shifts it up. Downshifting from first selects neutral; upshifting selects
 first again. Downshifts that mechanically over-rev an engine warn the driver and
 can damage it; a manual gearbox does not electronically refuse the shift.
-AT, DCT and AMT shift automatically. CVT changes ratio continuously. The existing
+AT and DCT shift automatically. AMT defaults to automatic; the `^` vehicle-controls
+menu offers **AMT shift mode**, with automatic and manual choices. Manual AMT uses
+the same `-` / `=` gear controls, retains assisted clutch engagement and displays
+`AMT-M`; automatic mode displays `AMT-A`. The choice persists in saves and is
+validated/synchronized for multiplayer. Installing a replacement gearbox resets
+AMT to automatic. Autodriving retains automatic gear selection.
+CVT changes ratio continuously. The existing
 reverse-driving controls select the reverse reduction. Clutch operation is assisted.
 The driving speed display includes the current transmission, gear and engine RPM.
 
@@ -314,6 +320,12 @@ They are whole doors, not separately wound-down cabin windows. Frunks retain
 hood-shaped geometry and cargo/locking behavior, but no longer inherit the
 `ENGINE_HOOD` exception that prevented normal bump-opening.
 
+Frunks use the existing `vehicle_open` and `vehicle_close` sound IDs. Sound packs
+can override the `frunk`, `hdfrunk` and `xlfrunk` variants independently for each
+event. Without an exact override, a reinforced frunk first tries `hddoor_trunk`;
+the remaining fallback order is `door_trunk`, then `hatchback_trunk`. No new audio
+files or directory naming convention are required.
+
 | Stable item / part ID | Item fallback | Vehicle-part fallback |
 | --- | --- | --- |
 | `door_trunk_glass`, `hddoor_trunk_glass` | `glass_sheet` | `hatchback_trunk` |
@@ -516,3 +528,49 @@ prototypes install these frames; existing installed frame IDs are preserved.
 Oversized vehicle sprites retain their tileset offsets and transform around the
 mount's ground-tile center. This keeps tall cart baskets and hand-truck plates
 aligned with their wheels when scaled or turned, including diagonal headings.
+
+Vehicle parts are drawn by location layer, with all background pads in a layer
+before its foreground sprites. This prevents one side's legacy background pad
+from erasing the opposite side's foreground, for cardinal and diagonal headings.
+Live and remembered vehicles share this deferred drawing path; roofs remain above
+occupants.
+
+## Connected exhaust systems
+
+New combustion-powered road prototypes receive flexible exhaust sections along
+connected chassis mounts from each engine to the authored muffler/tailpipe
+locations. A prototype without an outlet receives one at a rear chassis mount.
+Front-, middle- and rear-mounted engines therefore use their actual positions.
+Pure electric, pedal, aircraft and watercraft layouts are not given road exhausts.
+An explicitly authored pipe layout is retained. Existing saved vehicles keep
+their installed parts; installing a pipe enables the connected-exhaust model.
+
+`exhaust_pipe` is a 75 cm, 900 g section; `exhaust_pipe_short` is a 50 cm, 600 g
+section. `muffler_motorcycle` is a 2.5 kg silencer/tailpipe assembly used instead of
+the full-size car muffler on single-track two-wheel prototypes. These masses are
+game approximations. New hardware is installed before curb-mass ballast is
+calculated, so its mass is included in the target rather than added twice.
+All three items have crafting recipes and can be recovered from vehicles.
+
+The `EXHAUST_PIPE` flag identifies flexible sections. Working sections connect
+on the same deck when their mount separation fits their combined reach; a working
+section must share the engine mount and the muffler mount. Broken, removed, fake
+or carried parts do not complete a route. The installation orientation controls
+the physical/rendered footprint; flex joints allow bends between nearby mounts.
+
+A disconnected silencer no longer reduces that engine's noise. Exhaust vents
+at the reachable pipe end, or at the engine when its first section is missing,
+instead of being moved magically beyond the body. The driver receives a periodic
+repair warning. Fumes use the existing smoke-field exposure mechanics, without a
+separate CO concentration or hot-pipe fire simulation; missing pipes do not apply
+an arbitrary engine-power penalty. Older saves without pipes retain legacy
+exhaust routing, and cooler heat venting retains its existing muffler behavior.
+
+Artists can provide `vp_exhaust_pipe`, `vp_exhaust_pipe_short` and
+`vp_muffler_motorcycle`, including standard broken-state variants. The current
+fallbacks are the existing pipe item and muffler vehicle art. Exhaust pipe and
+muffler sprites use their physical 1/8-tile size; pipes support
+longitudinal/transverse installation.
+
+The exhaust-fume hazard follows the [CDC's vehicle exhaust guidance](https://www.cdc.gov/carbon-monoxide/about/index.html).
+Noise and hot-exhaust placement are also described in the [Texas vehicle inspection manual](https://www.dps.texas.gov/internetforms/Forms/VI-87.pdf).

@@ -1986,16 +1986,24 @@ void vehicles::finalize_prototypes()
 
         int front_axle = std::numeric_limits<int>::min();
         int rear_axle = std::numeric_limits<int>::max();
+        int wheel_count = 0;
+        std::set<int> wheel_tracks;
         for( const vehicle_prototype::part_def &pt : proto.parts ) {
             if( pt.mount_level == 0 && pt.part.is_valid() && pt.part->has_flag( VPFLAG_WHEEL ) ) {
                 front_axle = std::max( front_axle, pt.pos.x() );
                 rear_axle = std::min( rear_axle, pt.pos.x() );
+                ++wheel_count;
+                wheel_tracks.insert( pt.pos.y() );
             }
         }
         const double axle_middle = ( static_cast<double>( front_axle ) + rear_axle ) / 2.0;
         blueprint.suspend_refresh();
         for( vehicle_prototype::part_def &authored : proto.parts ) {
             std::optional<vehicle_prototype::part_def> fitted;
+            if( wheel_count == 2 && wheel_tracks.size() == 1 && authored.part == vpart_id( "muffler" ) ) {
+                fitted = authored;
+                fitted->part = vpart_id( "muffler_motorcycle" );
+            }
             if( ( !proto.front_tire.empty() || !proto.rear_tire.empty() ) &&
                 authored.part.is_valid() && authored.part->has_flag( VPFLAG_WHEEL ) ) {
                 fitted = authored;
@@ -2129,6 +2137,7 @@ void vehicles::finalize_prototypes()
             blueprint.configure_driveline( here, proto.drive_layout, proto.engine_orientation,
                                            proto.gear_selector );
         }
+        blueprint.configure_exhaust( here );
         blueprint.init_chassis_ballast( proto.target_curb_mass );
 
         for( vehicle_item_spawn &i : proto.item_spawns ) {

@@ -2289,10 +2289,14 @@ int vehicle::install_part( map &here, const tripoint_rel_ms &dp, vehicle_part &&
     vehicle_part &vp_installed = parts.emplace_back( std::move( vp ) );
     if( vpi.transmission_info ) {
         tags.insert( "TRANSMISSION_REQUIRED" );
+        tags.erase( "AMT_MANUAL" );
     }
     if( vpi.has_flag( "DRIVE_DIFFERENTIAL" ) || vpi.has_flag( "DRIVE_SHAFT" ) ||
         vpi.has_flag( "TRANSFER_CASE" ) ) {
         tags.insert( "DRIVELINE_REQUIRED" );
+    }
+    if( vpi.has_flag( "EXHAUST_PIPE" ) ) {
+        tags.insert( "EXHAUST_REQUIRED" );
     }
     vp_installed.enabled = enable;
     vp_installed.mount = dp.xy();
@@ -6488,6 +6492,133 @@ void vehicle::configure_driveline( map &here, const std::string &layout,
     refresh();
 }
 
+void vehicle::configure_exhaust( map &here )
+{
+    if( wheelcache.empty() || is_aircraft( here ) || is_watercraft() || has_part( "EXHAUST_PIPE" ) ) {
+        return;
+    }
+    std::vector<int> sources;
+    for( const int engine : engines ) {
+        if( parts[engine].mount_level == 0 && is_engine_type_combustion( parts[engine] ) &&
+            !parts[engine].is_fake && !parts[engine].has_flag( vp_flag::carried_flag ) ) {
+            sources.push_back( engine );
+        }
+    }
+    if( sources.empty() ) {
+        return;
+    }
+    std::vector<int> frames;
+    for( int i = 0; i < part_count(); ++i ) {
+        const vehicle_part &vp = parts[i];
+        if( !vp.removed && !vp.is_fake && vp.mount_level == 0 &&
+            !vp.has_flag( vp_flag::carried_flag ) && !vp.info().has_flag( "PROTRUSION" ) &&
+            vp.info().location == vpart_location_structure ) {
+            frames.push_back( i );
+        }
+    }
+    if( frames.empty() ) {
+        return;
+    }
+    const bool motorcycle = wheelcache.size() == 2 &&
+                            parts[wheelcache.front()].mount.y() == parts[wheelcache.back()].mount.y();
+    std::vector<int> outlets;
+    for( const int muffler : mufflers ) {
+        if( parts[muffler].mount_level == 0 && !parts[muffler].is_fake ) {
+            outlets.push_back( muffler );
+        }
+    }
+    if( outlets.empty() ) {
+        const int engine_y = parts[sources.front()].mount.y();
+        const int rear = *std::min_element( frames.begin(), frames.end(), [&]( int a, int b ) {
+            const point_rel_ms &pa = parts[a].mount;
+            const point_rel_ms &pb = parts[b].mount;
+            return pa.x() != pb.x() ? pa.x() < pb.x() :
+                   std::abs( pa.y() - engine_y ) < std::abs( pb.y() - engine_y );
+        } );
+        const int installed = install_part( here, parts[rear].mount_pos3(),
+                                            vpart_id( motorcycle ? "muffler_motorcycle" : "muffler" ) );
+        if( installed < 0 ) {
+            debugmsg( "Cannot install exhaust outlet in prototype %s", name );
+            return;
+        }
+        outlets.push_back( installed );
+    }
+    std::vector<std::vector<int>> neighbors( frames.size() );
+    for( size_t a = 0; a < frames.size(); ++a ) {
+        for( size_t b = a + 1; b < frames.size(); ++b ) {
+            const point_rel_ms delta = parts[frames[a]].mount - parts[frames[b]].mount;
+            if( sub_footprints_touch( parts[frames[a]], parts[frames[b]] ) &&
+                std::abs( delta.x() ) + std::abs( delta.y() ) <= ( is_subtile() ? 6 : 1 ) ) {
+                neighbors[a].push_back( static_cast<int>( b ) );
+                neighbors[b].push_back( static_cast<int>( a ) );
+            }
+        }
+    }
+    std::set<int> route;
+    std::map<int, int> onward;
+    bool short_sections = motorcycle;
+    for( const int engine : sources ) {
+        int start = -1;
+        for( size_t i = 0; i < frames.size(); ++i ) {
+            if( parts[frames[i]].mount == parts[engine].mount ) {
+                start = static_cast<int>( i );
+                break;
+            }
+        }
+        if( start < 0 ) {
+            continue;
+        }
+        std::vector<int> parent( frames.size(), -1 );
+        std::queue<int> pending;
+        parent[start] = start;
+        pending.push( start );
+        while( !pending.empty() ) {
+            const int current = pending.front();
+            pending.pop();
+            for( const int next : neighbors[current] ) {
+                if( parent[next] < 0 ) {
+                    parent[next] = current;
+                    pending.push( next );
+                }
+            }
+        }
+        for( const int outlet : outlets ) {
+            for( size_t i = 0; i < frames.size(); ++i ) {
+                if( parts[frames[i]].mount != parts[outlet].mount || parent[i] < 0 ) {
+                    continue;
+                }
+                int current = static_cast<int>( i );
+                route.insert( current );
+                while( current != start ) {
+                    const int previous = parent[current];
+                    const point_rel_ms delta = parts[frames[current]].mount - parts[frames[previous]].mount;
+                    short_sections = short_sections &&
+                                     std::abs( delta.x() ) + std::abs( delta.y() ) <= 4;
+                    onward.emplace( previous, current );
+                    route.insert( previous );
+                    current = previous;
+                }
+                break;
+            }
+        }
+    }
+    const vpart_id pipe( short_sections ? "exhaust_pipe_short" : "exhaust_pipe" );
+    for( const int node : route ) {
+        const int frame = frames[node];
+        const int installed = install_part( here, parts[frame].mount_pos3(), pipe );
+        if( installed < 0 ) {
+            debugmsg( "Cannot install exhaust pipe in prototype %s at %d,%d", name,
+                      parts[frame].mount.x(), parts[frame].mount.y() );
+            continue;
+        }
+        const auto next = onward.find( node );
+        if( next != onward.end() &&
+            parts[frames[next->second]].mount.y() != parts[frame].mount.y() ) {
+            parts[installed].direction = 90_degrees;
+        }
+    }
+}
+
 std::vector<int> vehicle::driven_wheels() const
 {
     std::vector<int> healthy;
@@ -6839,6 +6970,21 @@ double vehicle::transmission_speed_limit( bool safe ) const
     return limit;
 }
 
+bool vehicle::is_manual_transmission() const
+{
+    return transmission().type == "MT" ||
+           ( transmission().type == "AMT" && tags.count( "AMT_MANUAL" ) );
+}
+
+void vehicle::set_transmission_manual_mode( bool manual )
+{
+    if( manual && transmission().type == "AMT" ) {
+        tags.insert( "AMT_MANUAL" );
+    } else {
+        tags.erase( "AMT_MANUAL" );
+    }
+}
+
 void vehicle::update_transmission( map &here, bool accelerating )
 {
     engine_load = accelerating ? std::clamp( std::abs( cruise_velocity - velocity ) / 1200.0,
@@ -6861,7 +7007,7 @@ void vehicle::update_transmission( map &here, bool accelerating )
     if( !has_gear_selector() ) {
         return;
     }
-    if( box.type == "MT" && !is_autodriving ) {
+    if( is_manual_transmission() && !is_autodriving ) {
         return;
     }
     if( box.type == "CVT" ) {
@@ -6917,7 +7063,7 @@ void vehicle::update_transmission( map &here, bool accelerating )
 
 bool vehicle::shift_transmission( Character &driver, int direction )
 {
-    if( !uses_road_transmission() || transmission().type != "MT" ||
+    if( !uses_road_transmission() || !is_manual_transmission() ||
         ( direction != -1 && direction != 1 ) ) {
         return false;
     }
@@ -7310,12 +7456,7 @@ void vehicle::noise_and_smoke( map &here, int load, time_duration time )
     };
     const std::string heli_noise = translate_marker( "WUMPWUMPWUMP!" );
     double noise = 0.0;
-    double mufflesmoke = 0.0;
-    double muffle;
-    int exhaust_part;
-    std::tie( exhaust_part, muffle ) = get_exhaust_part();
-
-    bool bad_filter = false;
+    std::map<int, std::pair<double, bool>> exhaust_smoke;
     bool combustion = false;
 
     this->vehicle_noise = 0; // reset noise, in case all combustion engines are dead
@@ -7334,6 +7475,7 @@ void vehicle::noise_and_smoke( map &here, int load, time_duration time )
 
             if( is_engine_type_combustion( vp ) ) {
                 combustion = true;
+                const auto [exhaust_part, muffle] = get_exhaust_part( p );
                 double health = vp.health_percent();
                 if( vp.has_fault_flag( "ENG_BACKFIRE" ) ) {
                     health = 0.0;
@@ -7343,15 +7485,22 @@ void vehicle::noise_and_smoke( map &here, int load, time_duration time )
                 }
                 double j = cur_stress * to_turns<int>( time ) * muffle * 1000;
 
-                if( vp.has_fault_flag( "EXTRA_EXHAUST" ) ) {
-                    bad_filter = true;
+                const bool bad_filter = vp.has_fault_flag( "EXTRA_EXHAUST" );
+                if( bad_filter ) {
                     j *= j;
                 }
 
-                if( ( exhaust_part == -1 ) && engine_on ) {
-                    spew_field( here, j, p, fd_smoke, bad_filter ? fd_smoke->get_max_intensity() : 1 );
-                } else {
-                    mufflesmoke += j;
+                auto &emission = exhaust_smoke[exhaust_part < 0 ? p : exhaust_part];
+                emission.first += j;
+                emission.second = emission.second || bad_filter;
+                if( tags.count( "EXHAUST_REQUIRED" ) &&
+                    ( exhaust_part < 0 || !parts[exhaust_part].info().has_flag( "MUFFLER" ) ) &&
+                    calendar::once_every( 30_seconds ) ) {
+                    if( Character *driver = vehicle_operator( *this, here ) ) {
+                        driver->add_msg_if_player( m_warning,
+                                                   _( "The %s's exhaust is leaking near the engine or under the body.  "
+                                                      "Repair its exhaust pipes and muffler." ), name );
+                    }
                 }
                 part_noise = ( part_noise + max_stress * 3 + 5 ) * muffle;
             }
@@ -7363,9 +7512,9 @@ void vehicle::noise_and_smoke( map &here, int load, time_duration time )
     }
     /// TODO: handle other engine types: muscle / animal / wind / coal / ...
 
-    if( exhaust_part != -1 && engine_on ) {
-        spew_field( here, mufflesmoke, exhaust_part, fd_smoke,
-                    bad_filter ? fd_smoke->get_max_intensity() : 1 );
+    for( const auto &emission : exhaust_smoke ) {
+        spew_field( here, emission.second.first, emission.first, fd_smoke,
+                    emission.second.second ? fd_smoke->get_max_intensity() : 1 );
     }
     if( is_rotorcraft( here ) ) {
         noise *= 2;
@@ -9738,7 +9887,7 @@ void vehicle::do_engine_damage( map &here, vehicle_part &vp, int strain )
                                               "Shift up or ease off the accelerator." ), name );
             }
             damage_direct( here, vp, 1 );
-        } else if( driver && transmission().type == "MT" && transmission_gear > 0 &&
+        } else if( driver && is_manual_transmission() && transmission_gear > 0 &&
                    rpm > continuous && calendar::once_every( 10_seconds ) ) {
             driver->add_msg_if_player( m_warning,
                                        _( "The %s's engine is running too fast for sustained driving in this gear.  "
@@ -13096,8 +13245,64 @@ bool vehicle::refresh_zones()
     return false;
 }
 
-std::pair < int, double > vehicle::get_exhaust_part() const
+std::pair < int, double > vehicle::get_exhaust_part( int engine ) const
 {
+    if( engine >= 0 && engine < part_count() && tags.count( "EXHAUST_REQUIRED" ) ) {
+        std::vector<int> pipes;
+        std::set<int> visited;
+        std::queue<int> pending;
+        for( int i = 0; i < part_count(); ++i ) {
+            const vehicle_part &vp = parts[i];
+            if( !vp.removed && !vp.is_fake && !vp.has_flag( vp_flag::carried_flag ) && vp.is_available() &&
+                vp.mount_level == parts[engine].mount_level && vp.info().has_flag( "EXHAUST_PIPE" ) ) {
+                pipes.push_back( i );
+                if( vp.mount == parts[engine].mount ) {
+                    visited.insert( i );
+                    pending.push( i );
+                }
+            }
+        }
+        int outlet = -1;
+        double attenuation = 1.0;
+        int leak = -1;
+        int leak_distance = -1;
+        while( !pending.empty() ) {
+            const int current = pending.front();
+            pending.pop();
+            const vehicle_part &vp = parts[current];
+            const point_rel_ms from_engine = vp.mount - parts[engine].mount;
+            const int distance = std::abs( from_engine.x() ) + std::abs( from_engine.y() );
+            if( distance > leak_distance ) {
+                leak_distance = distance;
+                leak = current;
+            }
+            for( const int muffler : mufflers ) {
+                const vehicle_part &silencer = parts[muffler];
+                if( !silencer.removed && !silencer.is_fake && !silencer.has_flag( vp_flag::carried_flag ) &&
+                    silencer.is_available() && silencer.mount_pos3() == vp.mount_pos3() ) {
+                    const double m = 1.0 - ( 1.0 - silencer.info().bonus / 100.0 ) * silencer.health_percent();
+                    if( outlet < 0 || m < attenuation ) {
+                        outlet = muffler;
+                        attenuation = m;
+                    }
+                }
+            }
+            for( const int next : pipes ) {
+                if( visited.count( next ) ) {
+                    continue;
+                }
+                const point_rel_ms delta = parts[next].mount - vp.mount;
+                const point a = vp.info().sub_size;
+                const point b = parts[next].info().sub_size;
+                const int reach = is_subtile() ? ( std::max( a.x, a.y ) + std::max( b.x, b.y ) ) / 2 : 1;
+                if( std::abs( delta.x() ) + std::abs( delta.y() ) <= reach ) {
+                    visited.insert( next );
+                    pending.push( next );
+                }
+            }
+        }
+        return outlet >= 0 ? std::make_pair( outlet, attenuation ) : std::make_pair( leak, 1.0 );
+    }
     double muffle = 1.0;
     double m = 0.0;
     int exhaust_part = -1;
@@ -13114,6 +13319,11 @@ std::pair < int, double > vehicle::get_exhaust_part() const
 
 tripoint_bub_ms vehicle::exhaust_dest( map *here, int part ) const
 {
+    if( tags.count( "EXHAUST_REQUIRED" ) &&
+        ( parts[part].info().has_flag( "EXHAUST_PIPE" ) ||
+          ( parts[part].is_engine() && is_engine_type_combustion( parts[part] ) ) ) ) {
+        return bub_part_pos( *here, parts[part] );
+    }
     point_rel_ms p = parts[part].mount;
     if( is_subtile() ) {
         const int step = ( velocity < 0 ? 1 : -1 ) * std::max( 1, grid_scale );

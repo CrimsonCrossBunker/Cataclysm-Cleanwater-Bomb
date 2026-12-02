@@ -916,5 +916,10 @@
     "id": "VEHICLE_SHELL",
     "type": "json_flag",
     "info": "Outer aerodynamic body shell or fairing that lowers vehicle air drag and helps shield enclosed parts."
+  },
+  {
+    "id": "EXHAUST_PIPE",
+    "type": "json_flag",
+    "info": "This part carries combustion exhaust between neighboring chassis mounts.  Missing or broken sections disconnect the silencer."
   }
 ]

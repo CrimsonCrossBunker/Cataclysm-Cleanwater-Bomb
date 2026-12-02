@@ -22,6 +22,7 @@
 #include <cstring>
 #include <filesystem>
 #include <functional>
+#include <initializer_list>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -2234,17 +2235,39 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                 std::stable_sort( roof_items.begin(), roof_items.end(), sort_vparts );
 
                 std::map<tripoint_bub_ms, int> subtile_heights;
-                for( const deferred_subtile_item &it : non_roof_items ) {
-                    m_cur_tile = it.src->tile;
-                    const tripoint_bub_ms &pos = it.src->tile->view.pos;
-                    int h3d = it.src->height_3d;
-                    if( draw_subtile_vpart_entry( *it.entry, pos, it.src->ll, h3d ) ) {
-                        auto [iter, inserted] = subtile_heights.emplace( pos, h3d );
-                        if( !inserted ) {
-                            iter->second = std::max( iter->second, h3d );
+                const auto draw_vpart_layers = [this, &subtile_heights](
+                const std::vector<deferred_subtile_item> &items, bool roof ) {
+                    for( size_t first = 0; first < items.size(); ) {
+                        size_t last = first + 1;
+                        while( last < items.size() && items[last].entry->z_order == items[first].entry->z_order ) {
+                            ++last;
                         }
+                        // Background pads stay below every foreground on their own layer.
+                        for( const auto pass : {
+                                 subtile_vpart_pass::background, subtile_vpart_pass::foreground
+                             } ) {
+                            for( size_t i = first; i < last; ++i ) {
+                                const deferred_subtile_item &it = items[i];
+                                m_cur_tile = it.src->tile;
+                                const tripoint_bub_ms &pos = it.src->tile->view.pos;
+                                int h3d = it.src->height_3d;
+                                const auto hit = subtile_heights.find( pos );
+                                if( roof && hit != subtile_heights.end() ) {
+                                    h3d = std::max( h3d, hit->second );
+                                }
+                                if( draw_subtile_vpart_entry( *it.entry, pos, it.src->ll, h3d, pass ) &&
+                                    !roof && pass == subtile_vpart_pass::foreground ) {
+                                    auto [iter, inserted] = subtile_heights.emplace( pos, h3d );
+                                    if( !inserted ) {
+                                        iter->second = std::max( iter->second, h3d );
+                                    }
+                                }
+                            }
+                        }
+                        first = last;
                     }
-                }
+                };
+                draw_vpart_layers( non_roof_items, false );
                 std::stable_sort( m_deferred_subtile_critters.begin(),
                                   m_deferred_subtile_critters.end(),
                 []( const deferred_subtile_critter & a, const deferred_subtile_critter & b ) {
@@ -2261,16 +2284,7 @@ void cata_tiles::draw( const point &dest, const tripoint_bub_ms &center, int wid
                         draw_critter_at( c.pos, c.ll, h3d, c.invisible );
                     }
                 }
-                for( const deferred_subtile_item &it : roof_items ) {
-                    m_cur_tile = it.src->tile;
-                    const tripoint_bub_ms &pos = it.src->tile->view.pos;
-                    int h3d = it.src->height_3d;
-                    const auto hit = subtile_heights.find( pos );
-                    if( hit != subtile_heights.end() ) {
-                        h3d = std::max( h3d, hit->second );
-                    }
-                    draw_subtile_vpart_entry( *it.entry, pos, it.src->ll, h3d );
-                }
+                draw_vpart_layers( roof_items, true );
                 m_cur_tile = nullptr;
                 for( deferred_subtile_critter &c : m_deferred_subtile_critters ) {
                     if( !c.inside_subtile ) {
@@ -4468,10 +4482,14 @@ bool cata_tiles::draw_tile_at(
     const point &offset, bool allow_diagonal_rota )
 {
     int fake_int = height_3d;
-    draw_sprite_at( tile, tile.bg, p, loc_rand, /*fg:*/ false, rota, rp,
-                    retract, fake_int, offset, allow_diagonal_rota );
-    draw_sprite_at( tile, tile.fg, p, loc_rand, /*fg:*/ true, rota, rp,
-                    retract, height_3d, offset, allow_diagonal_rota );
+    if( pending_subtile_vpart_pass_ != subtile_vpart_pass::foreground ) {
+        draw_sprite_at( tile, tile.bg, p, loc_rand, /*fg:*/ false, rota, rp,
+                        retract, fake_int, offset, allow_diagonal_rota );
+    }
+    if( pending_subtile_vpart_pass_ != subtile_vpart_pass::background ) {
+        draw_sprite_at( tile, tile.fg, p, loc_rand, /*fg:*/ true, rota, rp,
+                        retract, height_3d, offset, allow_diagonal_rota );
+    }
     return true;
 }
 
@@ -4937,7 +4955,7 @@ bool cata_tiles::draw_vpart_roof( const tripoint_bub_ms &p, lit_level ll, int &h
 
 bool cata_tiles::draw_subtile_vpart_entry(
     const tile_render_info::sprite::subtile_vpart_entry &entry,
-    const tripoint_bub_ms &p, const lit_level ll, int &height_3d )
+    const tripoint_bub_ms &p, const lit_level ll, int &height_3d, const subtile_vpart_pass pass )
 {
     if( !entry.id.is_valid() ) {
         return false;
@@ -4999,6 +5017,8 @@ bool cata_tiles::draw_subtile_vpart_entry(
     restore_on_out_of_scope restore_off( pending_part_offset_ );
     restore_on_out_of_scope restore_sx( pending_part_scale_x_ );
     restore_on_out_of_scope restore_sy( pending_part_scale_y_ );
+    restore_on_out_of_scope restore_pass( pending_subtile_vpart_pass_ );
+    pending_subtile_vpart_pass_ = pass;
     pending_part_tint_ = entry.tint;
     pending_part_exact_angle_deg_ = entry.exact_angle_deg;
     pending_part_offset_ = point( static_cast<int>( std::lround( entry.offset_x * tw ) ),
@@ -5011,7 +5031,8 @@ bool cata_tiles::draw_subtile_vpart_entry(
                          entry.subtile, entry.rotation, ll,
                          nv_goggles_activated, local_height, 0,
                          variant );
-    if( ret ) {
+    if( ret && pass != subtile_vpart_pass::background ) {
+        pending_subtile_vpart_pass_ = subtile_vpart_pass::all;
         pending_part_exact_angle_deg_.reset();
         pending_part_scale_x_ = 1.0f;
         pending_part_scale_y_ = 1.0f;
