@@ -141,9 +141,13 @@ constexpr int TERRAIN_HEIGHT_ORIGIN = -FAR_SUBMAP_RADIUS - TERRAIN_HEIGHT_MARGIN
 constexpr size_t TERRAIN_HEIGHT_SAMPLE_COUNT = static_cast<size_t>( TERRAIN_HEIGHT_SIZE ) *
         TERRAIN_HEIGHT_SIZE;
 constexpr size_t TERRAIN_HEIGHT_BYTES = TERRAIN_HEIGHT_SAMPLE_COUNT * sizeof( float );
-constexpr int TERRAIN_GRID_MATERIAL_FLOATS = 12;
+constexpr int TERRAIN_GRID_MATERIAL_FLOATS = 16;
 constexpr size_t TERRAIN_GRID_MATERIAL_BYTES = TERRAIN_HEIGHT_SAMPLE_COUNT *
         TERRAIN_GRID_MATERIAL_FLOATS * sizeof( float );
+// Adjacent display-height differences above this become vertical soil faces.
+// 0.75 display units is about 1.15 metres at the current elevation scale.
+constexpr float TERRAIN_CLIFF_HEIGHT_DIFF = 0.75f;
+constexpr float TERRAIN_CLIFF_EPSILON = 0.001f;
 constexpr int WATER_FLAG = 1 << 14;
 
 struct terrain_height_state {
@@ -159,6 +163,9 @@ struct terrain_height_state {
     float max_z = 0.0f;
     uint64_t serial = 0;
     std::vector<float> samples;
+    // NaN: retain the continuous heightfield. Otherwise: flat display height
+    // for a tile touching a neighbour across a cliff-height difference.
+    std::vector<float> tile_heights;
 };
 terrain_height_state g_terrain_height;
 
@@ -174,6 +181,8 @@ struct terrain_grid_bucket {
 struct terrain_grid_gather {
     std::vector<float> materials;
     std::vector<terrain_grid_bucket> buckets;
+    std::vector<Uint32> cells;
+    std::vector<Uint32> cliff_indices;
     std::unordered_map<SDL_Texture *, size_t> bucket_index;
     size_t bucket_count = 0;
     int min_x = TERRAIN_HEIGHT_SIZE;
@@ -181,12 +190,21 @@ struct terrain_grid_gather {
     int max_x = -1;
     int max_y = -1;
     uint64_t tiles = 0;
+    uint32_t serial = 0;
 
     bool empty() const {
         return tiles == 0;
     }
     void clear() {
+        ++serial;
         materials.resize( TERRAIN_HEIGHT_SAMPLE_COUNT * TERRAIN_GRID_MATERIAL_FLOATS );
+        // Only invalidate metadata written last frame. Most of this large table
+        // is sparse, and stale occupancy must not create phantom cliff faces.
+        for( const Uint32 cell : cells ) {
+            materials[static_cast<size_t>( cell ) * TERRAIN_GRID_MATERIAL_FLOATS + 14] = 0.0f;
+        }
+        cells.clear();
+        cliff_indices.clear();
         bucket_index.clear();
         bucket_count = 0;
         for( terrain_grid_bucket &bucket : buckets ) {
@@ -876,15 +894,53 @@ float sample_terrain_height( const float x, const float y )
     return top + ( bottom - top ) * fy;
 }
 
+float terrain_flat_height_at_grid( const int x, const int y )
+{
+    if( !terrain_height_enabled() || g_terrain_height.tile_heights.empty() ||
+        x < 0 || y < 0 || x + 1 >= TERRAIN_HEIGHT_SIZE || y + 1 >= TERRAIN_HEIGHT_SIZE ) {
+        return std::numeric_limits<float>::quiet_NaN();
+    }
+    return g_terrain_height.tile_heights[static_cast<size_t>( y ) * TERRAIN_HEIGHT_SIZE + x];
+}
+
+float terrain_grade_height_offset( const graded_surface &grade )
+{
+    constexpr double vertical_scale = LEVEL_HEIGHT / north_america::floor_height_m;
+    return static_cast<float>( ( grade.centimetres / 100.0 - g_terrain_height.reference_m ) *
+                               vertical_scale );
+}
+
+// CPU counterpart of the shader's display-height lookup. Ordinary tiles sample
+// the same cell centre used to classify cliffs; cliff tiles and graded
+// foundations are flat across their full footprint.
+float terrain_display_height( const point_abs_ms &position )
+{
+    if( !terrain_height_enabled() ) {
+        return 0.0f;
+    }
+    const point relative = position.raw() - g_terrain_height.origin.raw();
+    const float flat = terrain_flat_height_at_grid( relative.x, relative.y );
+    if( std::isfinite( flat ) ) {
+        return flat;
+    }
+    return sample_terrain_height( static_cast<float>( relative.x + TERRAIN_HEIGHT_ORIGIN ) + 0.5f,
+                                  static_cast<float>( relative.y + TERRAIN_HEIGHT_ORIGIN ) + 0.5f );
+}
+
+float sample_terrain_display_height( const float x, const float y )
+{
+    const int tx = static_cast<int>( std::floor( x - TERRAIN_HEIGHT_ORIGIN ) );
+    const int ty = static_cast<int>( std::floor( y - TERRAIN_HEIGHT_ORIGIN ) );
+    const float flat = terrain_flat_height_at_grid( tx, ty );
+    return std::isfinite( flat ) ? flat : sample_terrain_height( x, y );
+}
+
 float terrain_height_offset( const tripoint_abs_ms &position, const graded_surface *grade )
 {
     if( !terrain_height_enabled() || position.z() < 0 ) {
         return 0.0f;
     }
-    const double altitude = grade ? grade->centimetres / 100.0 :
-                            north_america::surface_elevation( position.xy() );
-    constexpr double vertical_scale = LEVEL_HEIGHT / north_america::floor_height_m;
-    return static_cast<float>( ( altitude - g_terrain_height.reference_m ) * vertical_scale );
+    return grade ? terrain_grade_height_offset( *grade ) : terrain_display_height( position.xy() );
 }
 
 float terrain_height_offset( map &here, const tripoint_bub_ms &position )
@@ -892,10 +948,11 @@ float terrain_height_offset( map &here, const tripoint_bub_ms &position )
     if( !terrain_height_enabled() || position.z() < 0 ) {
         return 0.0f;
     }
-    constexpr double vertical_scale = LEVEL_HEIGHT / north_america::floor_height_m;
-    const double ground = north_america::altitude_at( here, position ) -
-                          position.z() * north_america::floor_height_m;
-    return static_cast<float>( ( ground - g_terrain_height.reference_m ) * vertical_scale );
+    const tripoint_bub_ms surface( position.xy(), 0 );
+    if( const graded_surface *grade = here.get_surface_grade( surface ) ) {
+        return terrain_grade_height_offset( *grade );
+    }
+    return terrain_display_height( here.get_abs( position ).xy() );
 }
 
 const graded_surface *terrain_grade_at( map &here, const tripoint_bub_ms &position )
@@ -1124,6 +1181,7 @@ void prepare_terrain_height( map &here, const tripoint_bub_ms &center )
     ++g_profile.height_rebuilds;
     if( !requested ) {
         g_terrain_height.samples.clear();
+        g_terrain_height.tile_heights.clear();
         g_terrain_height.min_z = 0.0f;
         g_terrain_height.max_z = 0.0f;
         g_profile.height_build_ms = profile_ms( begin, profile_ticks( true ) );
@@ -1172,6 +1230,35 @@ void prepare_terrain_height( map &here, const tripoint_bub_ms &center )
             }
         }
     }
+
+    g_terrain_height.tile_heights.assign( TERRAIN_HEIGHT_SAMPLE_COUNT,
+                                         std::numeric_limits<float>::quiet_NaN() );
+    const auto tile_center = [&]( const int x, const int y ) {
+        const size_t i = static_cast<size_t>( y ) * TERRAIN_HEIGHT_SIZE + x;
+        return 0.25f * ( g_terrain_height.samples[i] + g_terrain_height.samples[i + 1] +
+                         g_terrain_height.samples[i + TERRAIN_HEIGHT_SIZE] +
+                         g_terrain_height.samples[i + TERRAIN_HEIGHT_SIZE + 1] );
+    };
+    for( int y = 0; y + 1 < TERRAIN_HEIGHT_SIZE; ++y ) {
+        for( int x = 0; x + 1 < TERRAIN_HEIGHT_SIZE; ++x ) {
+            const float center_height = tile_center( x, y );
+            bool cliff = false;
+            for( const point &step : four_cardinal_directions ) {
+                const int nx = x + step.x;
+                const int ny = y + step.y;
+                if( nx < 0 || ny < 0 || nx + 1 >= TERRAIN_HEIGHT_SIZE ||
+                    ny + 1 >= TERRAIN_HEIGHT_SIZE ) {
+                    continue;
+                }
+                cliff = cliff || std::abs( center_height - tile_center( nx, ny ) ) >=
+                        TERRAIN_CLIFF_HEIGHT_DIFF;
+            }
+            if( cliff ) {
+                g_terrain_height.tile_heights[static_cast<size_t>( y ) * TERRAIN_HEIGHT_SIZE + x] =
+                    center_height;
+            }
+        }
+    }
     g_terrain_height.valid = true;
     g_profile.height_build_ms = profile_ms( begin, profile_ticks( true ) );
 }
@@ -1216,27 +1303,28 @@ bool upload_terrain_height( SDL_GPUCommandBuffer *cmd, frame_slot &slot )
 
 void bind_terrain_height_vertex( SDL_GPURenderPass *pass, frame_slot &slot )
 {
-    SDL_GPUTextureSamplerBinding binding{};
-    binding.texture = slot.terrain_height_tex ? slot.terrain_height_tex : g_ctx.fallback_tex;
-    binding.sampler = g_ctx.sampler;
-    SDL_BindGPUVertexSamplers( pass, 0, &binding, 1 );
+    std::array<SDL_GPUTextureSamplerBinding, 2> bindings{};
+    bindings[0].texture = slot.terrain_height_tex ? slot.terrain_height_tex : g_ctx.fallback_tex;
+    bindings[0].sampler = g_ctx.sampler;
+    bindings[1].texture = slot.terrain_grid_material_tex ? slot.terrain_grid_material_tex :
+                          g_ctx.fallback_tex;
+    bindings[1].sampler = g_ctx.sampler;
+    SDL_BindGPUVertexSamplers( pass, 0, bindings.data(), bindings.size() );
 }
 
 bool upload_terrain_grid( SDL_GPUCommandBuffer *cmd, frame_slot &slot,
                           const std::vector<Uint32> &indices )
 {
-    if( g_terrain_grid.empty() ) {
+    if( g_terrain_grid.cells.empty() ) {
         return true;
     }
-    if( indices.empty() ) {
-        return false;
-    }
+    const bool has_indices = !indices.empty();
     if( !slot.terrain_grid_material_tex ) {
         SDL_GPUTextureCreateInfo ci{};
         ci.type = SDL_GPU_TEXTURETYPE_2D;
         ci.format = SDL_GPU_TEXTUREFORMAT_R32G32B32A32_FLOAT;
         ci.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER;
-        ci.width = TERRAIN_HEIGHT_SIZE * 3;
+        ci.width = TERRAIN_HEIGHT_SIZE * 4;
         ci.height = TERRAIN_HEIGHT_SIZE;
         ci.layer_count_or_depth = 1;
         ci.num_levels = 1;
@@ -1283,15 +1371,15 @@ bool upload_terrain_grid( SDL_GPUCommandBuffer *cmd, frame_slot &slot,
         slot.terrain_grid_index_tb_size = slot.terrain_grid_index_tb ? new_size : 0;
     }
     if( !slot.terrain_grid_material_tex || !slot.terrain_grid_material_tb ||
-        !slot.terrain_grid_ib || !slot.terrain_grid_index_tb ) {
+        ( has_indices && ( !slot.terrain_grid_ib || !slot.terrain_grid_index_tb ) ) ) {
         return false;
     }
 
     auto *material = static_cast<char *>( SDL_MapGPUTransferBuffer( g_ctx.device,
                                          slot.terrain_grid_material_tb, false ) );
-    auto *index_data = static_cast<char *>( SDL_MapGPUTransferBuffer( g_ctx.device,
-                                            slot.terrain_grid_index_tb, false ) );
-    if( !material || !index_data ) {
+    auto *index_data = has_indices ? static_cast<char *>( SDL_MapGPUTransferBuffer( g_ctx.device,
+                       slot.terrain_grid_index_tb, false ) ) : nullptr;
+    if( !material || ( has_indices && !index_data ) ) {
         if( material ) {
             SDL_UnmapGPUTransferBuffer( g_ctx.device, slot.terrain_grid_material_tb );
         }
@@ -1308,12 +1396,16 @@ bool upload_terrain_grid( SDL_GPUCommandBuffer *cmd, frame_slot &slot,
         const size_t bytes = static_cast<size_t>( width ) * TERRAIN_GRID_MATERIAL_FLOATS * sizeof( float );
         std::memcpy( material + floats * sizeof( float ), g_terrain_grid.materials.data() + floats, bytes );
     }
-    std::memcpy( index_data, indices.data(), index_bytes );
+    if( has_indices ) {
+        std::memcpy( index_data, indices.data(), index_bytes );
+    }
 
     SDL_GPUCopyPass *copy = SDL_BeginGPUCopyPass( cmd );
     if( !copy ) {
         SDL_UnmapGPUTransferBuffer( g_ctx.device, slot.terrain_grid_material_tb );
-        SDL_UnmapGPUTransferBuffer( g_ctx.device, slot.terrain_grid_index_tb );
+        if( has_indices ) {
+            SDL_UnmapGPUTransferBuffer( g_ctx.device, slot.terrain_grid_index_tb );
+        }
         return false;
     }
     const size_t material_offset = ( static_cast<size_t>( g_terrain_grid.min_y ) * TERRAIN_HEIGHT_SIZE +
@@ -1321,13 +1413,13 @@ bool upload_terrain_grid( SDL_GPUCommandBuffer *cmd, frame_slot &slot,
     SDL_GPUTextureTransferInfo material_src{};
     material_src.transfer_buffer = slot.terrain_grid_material_tb;
     material_src.offset = static_cast<Uint32>( material_offset );
-    material_src.pixels_per_row = TERRAIN_HEIGHT_SIZE * 3;
+    material_src.pixels_per_row = TERRAIN_HEIGHT_SIZE * 4;
     material_src.rows_per_layer = TERRAIN_HEIGHT_SIZE;
     SDL_GPUTextureRegion material_dst{};
     material_dst.texture = slot.terrain_grid_material_tex;
-    material_dst.x = g_terrain_grid.min_x * 3;
+    material_dst.x = g_terrain_grid.min_x * 4;
     material_dst.y = g_terrain_grid.min_y;
-    material_dst.w = width * 3;
+    material_dst.w = width * 4;
     material_dst.h = height;
     material_dst.d = 1;
     SDL_UploadToGPUTexture( copy, &material_src, &material_dst, false );
@@ -1337,10 +1429,14 @@ bool upload_terrain_grid( SDL_GPUCommandBuffer *cmd, frame_slot &slot,
     SDL_GPUBufferRegion index_dst{};
     index_dst.buffer = slot.terrain_grid_ib;
     index_dst.size = static_cast<Uint32>( index_bytes );
-    SDL_UploadToGPUBuffer( copy, &index_src, &index_dst, false );
+    if( has_indices ) {
+        SDL_UploadToGPUBuffer( copy, &index_src, &index_dst, false );
+    }
     SDL_EndGPUCopyPass( copy );
     SDL_UnmapGPUTransferBuffer( g_ctx.device, slot.terrain_grid_material_tb );
-    SDL_UnmapGPUTransferBuffer( g_ctx.device, slot.terrain_grid_index_tb );
+    if( has_indices ) {
+        SDL_UnmapGPUTransferBuffer( g_ctx.device, slot.terrain_grid_index_tb );
+    }
     g_profile.grid_upload_bytes += index_bytes +
                                    static_cast<size_t>( width ) * height * TERRAIN_GRID_MATERIAL_FLOATS * sizeof( float );
     return true;
@@ -2255,8 +2351,8 @@ bool probe( SDL_Renderer *renderer )
     }
     g_ctx.device = device;
 
-    SDL_GPUShader *vs = load_shader( device, "terrain3d.vert", SDL_GPU_SHADERSTAGE_VERTEX, 1, 1 );
-    SDL_GPUShader *fs = load_shader( device, "terrain3d.frag", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 6 );
+    SDL_GPUShader *vs = load_shader( device, "terrain3d.vert", SDL_GPU_SHADERSTAGE_VERTEX, 1, 2 );
+    SDL_GPUShader *fs = load_shader( device, "terrain3d.frag", SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 7 );
     if( !vs || !fs ) {
         if( vs ) {
             SDL_ReleaseGPUShader( device, vs );
@@ -2382,9 +2478,9 @@ bool probe( SDL_Renderer *renderer )
         write_status( "depth prepass unavailable; GTAO disabled" );
     }
 
-    SDL_GPUShader *grid_vs = load_shader( device, "terrain_grid.vert", SDL_GPU_SHADERSTAGE_VERTEX, 1, 1 );
+    SDL_GPUShader *grid_vs = load_shader( device, "terrain_grid.vert", SDL_GPU_SHADERSTAGE_VERTEX, 1, 2 );
     SDL_GPUShader *grid_shadow_vs = load_shader( device, "terrain_grid_shadow.vert",
-                                      SDL_GPU_SHADERSTAGE_VERTEX, 1, 1 );
+                                      SDL_GPU_SHADERSTAGE_VERTEX, 1, 2 );
     SDL_GPUShader *grid_shadow_fs = load_shader( device, "terrain_grid_shadow.frag",
                                       SDL_GPU_SHADERSTAGE_FRAGMENT, 0 );
     if( grid_vs ) {
@@ -2428,7 +2524,7 @@ bool probe( SDL_Renderer *renderer )
     SDL_ReleaseGPUShader( device, vs );
     SDL_ReleaseGPUShader( device, fs );
 
-    SDL_GPUShader *shadow_vs = load_shader( device, "terrain3d_shadow.vert", SDL_GPU_SHADERSTAGE_VERTEX, 1, 1 );
+    SDL_GPUShader *shadow_vs = load_shader( device, "terrain3d_shadow.vert", SDL_GPU_SHADERSTAGE_VERTEX, 1, 2 );
     SDL_GPUShader *shadow_fs = load_shader( device, "terrain3d_shadow.frag",
                                             SDL_GPU_SHADERSTAGE_FRAGMENT, 0, 1 );
     if( shadow_vs && shadow_fs ) {
@@ -2518,7 +2614,7 @@ bool probe( SDL_Renderer *renderer )
     SDL_GPUShader *bounce_blur_fs = load_shader( device, "bounce3d_blur.frag",
                                     SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 1 );
     SDL_GPUShader *bounce_apply_fs = load_shader( device, "bounce3d_apply.frag",
-                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 5 );
+                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 6 );
     SDL_GPUShader *post_bloom_fs = load_shader( device, "tonemap3d_bloom.frag",
                                    SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 6 );
     SDL_GPUShader *water_fs = load_shader( device, "water3d.frag",
@@ -2526,7 +2622,7 @@ bool probe( SDL_Renderer *renderer )
     SDL_GPUShader *precipitation_vs = load_shader( device, "precipitation3d.vert",
                                       SDL_GPU_SHADERSTAGE_VERTEX, 1 );
     SDL_GPUShader *precipitation_fs = load_shader( device, "precipitation3d.frag",
-                                      SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 2 );
+                                      SDL_GPU_SHADERSTAGE_FRAGMENT, 1, 3 );
     SDL_GPUGraphicsPipelineCreateInfo ppi{};
     ppi.vertex_shader = post_vs;
     ppi.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
@@ -2933,6 +3029,9 @@ struct sprite_info {
     // transparent regions that must alpha-cutout instead of rendering black
     bool has_transparency = false;
 };
+
+sprite_info g_cliff_sprite;
+std::array<float, 3> g_cliff_color = { 1.0f, 1.0f, 1.0f };
 
 bool fill_sprite_info( const texture_draw_data &d, sprite_info &out )
 {
@@ -3409,19 +3508,45 @@ std::vector<Uint32> &terrain_grid_bucket_for( SDL_Texture *atlas )
     return g_terrain_grid.buckets[index].indices;
 }
 
-void push_grid_ground( const int dx, const int dy, const sprite_info &spr,
-                       const float r, const float g, const float b, const int rota4 = 0,
-                       const bool ghost = false, const float saturation = 1.0f,
-                       const bool memory = false, const bool lod = false,
-                       const std::array<float, 4> &emission = {}, const bool water = false )
+void register_grid_ground_height( const int dx, const int dy, const graded_surface *grade )
 {
     const int x = dx - TERRAIN_HEIGHT_ORIGIN;
     const int y = dy - TERRAIN_HEIGHT_ORIGIN;
     if( x < 0 || y < 0 || x + 1 >= TERRAIN_HEIGHT_SIZE || y + 1 >= TERRAIN_HEIGHT_SIZE ) {
         return;
     }
-    const size_t material = ( static_cast<size_t>( y ) * TERRAIN_HEIGHT_SIZE + x ) *
-                            TERRAIN_GRID_MATERIAL_FLOATS;
+    const Uint32 cell = static_cast<Uint32>( y * TERRAIN_HEIGHT_SIZE + x );
+    float *out = g_terrain_grid.materials.data() +
+                 static_cast<size_t>( cell ) * TERRAIN_GRID_MATERIAL_FLOATS;
+    const float flat = grade ? terrain_grade_height_offset( *grade ) :
+                       terrain_flat_height_at_grid( x, y );
+    out[12] = std::isfinite( flat ) ? flat : 0.0f;
+    out[13] = std::isfinite( flat ) ? 1.0f : 0.0f;
+    if( out[14] < 0.5f ) {
+        g_terrain_grid.cells.push_back( cell );
+    }
+    out[14] = 1.0f;
+    out[15] = static_cast<float>( g_terrain_grid.serial );
+    g_terrain_grid.min_x = std::min( g_terrain_grid.min_x, x );
+    g_terrain_grid.min_y = std::min( g_terrain_grid.min_y, y );
+    g_terrain_grid.max_x = std::max( g_terrain_grid.max_x, x );
+    g_terrain_grid.max_y = std::max( g_terrain_grid.max_y, y );
+}
+
+void push_grid_ground( const int dx, const int dy, const sprite_info &spr,
+                       const float r, const float g, const float b, const int rota4 = 0,
+                       const bool ghost = false, const float saturation = 1.0f,
+                       const bool memory = false, const bool lod = false,
+                       const std::array<float, 4> &emission = {}, const bool water = false,
+                       const graded_surface *grade = nullptr )
+{
+    const int x = dx - TERRAIN_HEIGHT_ORIGIN;
+    const int y = dy - TERRAIN_HEIGHT_ORIGIN;
+    if( x < 0 || y < 0 || x + 1 >= TERRAIN_HEIGHT_SIZE || y + 1 >= TERRAIN_HEIGHT_SIZE ) {
+        return;
+    }
+    const Uint32 cell = static_cast<Uint32>( y * TERRAIN_HEIGHT_SIZE + x );
+    const size_t material = static_cast<size_t>( cell ) * TERRAIN_GRID_MATERIAL_FLOATS;
     float *out = g_terrain_grid.materials.data() + material;
     out[0] = spr.u0;
     out[1] = spr.v0;
@@ -3437,11 +3562,12 @@ void push_grid_ground( const int dx, const int dy, const sprite_info &spr,
     out[9] = emission[0];
     out[10] = emission[1];
     out[11] = emission[2];
+    register_grid_ground_height( dx, dy, grade );
 
-    const Uint32 v00 = static_cast<Uint32>( y * TERRAIN_HEIGHT_SIZE + x );
+    const Uint32 v00 = cell * 4;
     const Uint32 v10 = v00 + 1;
-    const Uint32 v01 = v00 + TERRAIN_HEIGHT_SIZE;
-    const Uint32 v11 = v01 + 1;
+    const Uint32 v11 = v00 + 2;
+    const Uint32 v01 = v00 + 3;
     std::vector<Uint32> &indices = terrain_grid_bucket_for( spr.atlas );
     indices.insert( indices.end(), { v00, v10, v11, v00, v11, v01 } );
     g_terrain_grid.min_x = std::min( g_terrain_grid.min_x, x );
@@ -3450,6 +3576,66 @@ void push_grid_ground( const int dx, const int dy, const sprite_info &spr,
     g_terrain_grid.max_y = std::max( g_terrain_grid.max_y, y );
     ++g_terrain_grid.tiles;
     ++g_profile.height_instances;
+}
+
+float terrain_grid_corner_height( const int x, const int y, const int corner_x, const int corner_y )
+{
+    if( x >= 0 && y >= 0 && x + 1 < TERRAIN_HEIGHT_SIZE && y + 1 < TERRAIN_HEIGHT_SIZE ) {
+        const size_t material = ( static_cast<size_t>( y ) * TERRAIN_HEIGHT_SIZE + x ) *
+                                TERRAIN_GRID_MATERIAL_FLOATS;
+        const float *data = g_terrain_grid.materials.data() + material;
+        if( data[14] > 0.5f && data[13] > 0.5f ) {
+            return data[12];
+        }
+    }
+    return sample_terrain_height( static_cast<float>( x + TERRAIN_HEIGHT_ORIGIN + corner_x ),
+                                  static_cast<float>( y + TERRAIN_HEIGHT_ORIGIN + corner_y ) );
+}
+
+void build_terrain_cliffs()
+{
+    static constexpr std::array<point, 4> directions = { point::east, point::south, point::west,
+            point::north };
+    static constexpr std::array<std::array<point, 2>, 4> corners = {{
+            { point( 1, 0 ), point( 1, 1 ) }, // east
+            { point( 1, 1 ), point( 0, 1 ) }, // south
+            { point( 0, 1 ), point( 0, 0 ) }, // west
+            { point( 0, 0 ), point( 1, 0 ) }  // north
+        }
+    };
+    const Uint32 side_base = static_cast<Uint32>( TERRAIN_HEIGHT_SAMPLE_COUNT * 4 );
+    for( const Uint32 cell : g_terrain_grid.cells ) {
+        const int x = static_cast<int>( cell % TERRAIN_HEIGHT_SIZE );
+        const int y = static_cast<int>( cell / TERRAIN_HEIGHT_SIZE );
+        for( int dir = 0; dir < 4; ++dir ) {
+            const point &step = directions[dir];
+            const int nx = x + step.x;
+            const int ny = y + step.y;
+            float top[2];
+            float bottom[2];
+            float top_sum = 0.0f;
+            float bottom_sum = 0.0f;
+            for( int end = 0; end < 2; ++end ) {
+                const point &corner = corners[dir][end];
+                top[end] = terrain_grid_corner_height( x, y, corner.x, corner.y );
+                const float neighbour = terrain_grid_corner_height( nx, ny, corner.x - step.x,
+                                        corner.y - step.y );
+                bottom[end] = std::min( top[end], neighbour );
+                top_sum += top[end];
+                bottom_sum += neighbour;
+            }
+            // The neighbour emits the opposing face when it is higher. Clamping
+            // each endpoint handles a smooth neighbour crossing a flat top.
+            if( top_sum <= bottom_sum + TERRAIN_CLIFF_EPSILON ||
+                ( top[0] - bottom[0] <= TERRAIN_CLIFF_EPSILON &&
+                  top[1] - bottom[1] <= TERRAIN_CLIFF_EPSILON ) ) {
+                continue;
+            }
+            const Uint32 side = side_base + ( cell * 4 + static_cast<Uint32>( dir ) ) * 4;
+            g_terrain_grid.cliff_indices.insert( g_terrain_grid.cliff_indices.end(),
+            { side, side + 1, side + 2, side, side + 2, side + 3 } );
+        }
+    }
 }
 
 // instances grouped by (geometry mode, atlas texture) -> one draw call each
@@ -3849,7 +4035,7 @@ std::optional<tripoint_bub_ms> tile_at_pixel( const point &logical_pixel )
         const auto difference = [&]( const float distance ) {
             const float x = g_eye.x + ray.x * distance;
             const float y = g_eye.y + ray.y * distance;
-            return g_eye.z + ray.z * distance - sample_terrain_height( x, y );
+            return g_eye.z + ray.z * distance - sample_terrain_display_height( x, y );
         };
         if( difference( 0.0f ) < 0.0f ) {
             return std::nullopt;
@@ -4145,6 +4331,22 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
 {
     map &here = get_map();
     g_terrain_grid.clear();
+    sprite_lookup_3d cliff_layers;
+    lookup_sprite_layers_3d( tiles, "t_soil", TILE_CATEGORY::TERRAIN, center,
+                             SUBTILE_EDGE, 1, true, cliff_layers );
+    if( !cliff_layers.fg_tex ) {
+        lookup_sprite_layers_3d( tiles, "t_dirt", TILE_CATEGORY::TERRAIN, center,
+                                 SUBTILE_EDGE, 1, true, cliff_layers );
+    }
+    g_cliff_sprite = cliff_layers.fg;
+    if( cliff_layers.fg_tex ) {
+        g_cliff_color = { 1.0f, 1.0f, 1.0f };
+    } else {
+        g_cliff_sprite.atlas = nullptr;
+        const ter_str_id soil_id( "t_soil" );
+        terrain_color( soil_id.is_valid() ? ter_id( soil_id ).to_i() : 0,
+                       g_cliff_color[0], g_cliff_color[1], g_cliff_color[2] );
+    }
     g_emit_logical_z = std::numeric_limits<float>::quiet_NaN();
     bucket_count = 0;
     decals.clear();
@@ -4327,7 +4529,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
     const point d, float wz, const graded_surface *grade ) -> bool {
         g_emit_logical_z = wz;
         wz += terrain_height_offset( here.get_abs( p ), grade );
-        const bool deform_floor = terrain_height_enabled() && p.z() == 0 && !grade;
+        const bool deform_floor = terrain_height_enabled() && p.z() == 0;
         const structure_traits &traits = structure_traits_for( t, p );
         if( traits.no_floor && !traits.is_tree && !traits.is_shrub )
         {
@@ -4339,8 +4541,9 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
             const auto &color = traits.ground_color;
             if( deform_floor && !traits.is_water ) {
                 push_grid_ground( d.x, d.y, traits.ground_sprite, color[0], color[1], color[2],
-                                  0, false, 1.0f, false, true );
+                                  0, false, 1.0f, false, true, {}, false, grade );
             } else if( deform_floor ) {
+                register_grid_ground_height( d.x, d.y, grade );
                 std::vector<float> &v = bucket_for( MODE_FLATQUAD, traits.ground_sprite.atlas );
                 push_lod_instance( v, static_cast<float>( d.x ), static_cast<float>( d.y ),
                                    wz - 0.001f, 1.0f, 1.0f, 1.0f, traits.ground_sprite,
@@ -4535,7 +4738,7 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
         wz += grade ? terrain_height_offset( here.get_abs( p ), grade ) :
               terrain_height_offset( here, p );
         const graded_surface *active_grade = grade ? grade : terrain_grade_at( here, p );
-        const bool deform_floor = terrain_height_enabled() && p.z() == 0 && !active_grade;
+        const bool deform_floor = terrain_height_enabled() && p.z() == 0;
         const int &dx = d.x;
         const int &dy = d.y;
         const memorized_tile &mt = get_avatar().get_memorized_tile( here.get_abs( p ) );
@@ -4748,7 +4951,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                 gspr.atlas = nullptr;
             }
             if( deform_floor ) {
-                push_grid_ground( dx, dy, gspr, gr, gg, gb, ground_rot4, false, 1.0f, true );
+                push_grid_ground( dx, dy, gspr, gr, gg, gb, ground_rot4, false, 1.0f, true,
+                                  false, {}, false, active_grade );
             } else {
                 std::vector<float> &v = bucket_for( MODE_BOX, ground_tex ? gspr.atlas : nullptr );
                 push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
@@ -5121,8 +5325,8 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                     continue;
                 }
                 wz += terrain_height_offset( here, p );
-                const bool deform_floor = terrain_height_enabled() && p.z() == 0 &&
-                                          !terrain_grade_at( here, p );
+                const graded_surface *active_grade = terrain_grade_at( here, p );
+                const bool deform_floor = terrain_height_enabled() && p.z() == 0;
                 const std::array<float, 4> terrain_emission = emission_from_light(
                             t->light_emitted, t->light_color );
                 const bool is_water = t->has_flag( ter_furn_flag::TFLAG_SWIMMABLE ) ||
@@ -5375,8 +5579,9 @@ int gather_instances( cata_tiles *tiles, const tripoint_bub_ms &center,
                         }
                         if( deform_floor && !is_water ) {
                             push_grid_ground( dx, dy, gspr, gr, gg, gb, ground_rot4, ghost, tone.sat,
-                                              false, false, terrain_emission, false );
+                                              false, false, terrain_emission, false, active_grade );
                         } else if( deform_floor ) {
+                            register_grid_ground_height( dx, dy, active_grade );
                             std::vector<float> &v = bucket_for( MODE_FLATQUAD,
                                                                 ground_tex ? gspr.atlas : nullptr );
                             push_instance( v, static_cast<float>( dx ), static_cast<float>( dy ),
@@ -7945,6 +8150,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
     static std::vector<Uint32> grid_indices;
     grid_segments.clear();
     grid_indices.clear();
+    build_terrain_cliffs();
     for( size_t i = 0; i < g_terrain_grid.bucket_count; ++i ) {
         const terrain_grid_bucket &bucket = g_terrain_grid.buckets[i];
         if( bucket.indices.empty() ) {
@@ -7953,6 +8159,12 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         grid_segments.push_back( { bucket.atlas, static_cast<Uint32>( grid_indices.size() ),
                                    static_cast<Uint32>( bucket.indices.size() ) } );
         grid_indices.insert( grid_indices.end(), bucket.indices.begin(), bucket.indices.end() );
+    }
+    if( !g_terrain_grid.cliff_indices.empty() ) {
+        grid_segments.push_back( { g_cliff_sprite.atlas, static_cast<Uint32>( grid_indices.size() ),
+                                   static_cast<Uint32>( g_terrain_grid.cliff_indices.size() ) } );
+        grid_indices.insert( grid_indices.end(), g_terrain_grid.cliff_indices.begin(),
+                             g_terrain_grid.cliff_indices.end() );
     }
     g_profile.grid_indices = grid_indices.size();
 
@@ -8071,7 +8283,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
                           };
     uniforms.height_mapping = { static_cast<float>( TERRAIN_HEIGHT_ORIGIN ),
                                 static_cast<float>( TERRAIN_HEIGHT_ORIGIN ), -center.z() * LEVEL_HEIGHT,
-                                terrain_height_enabled() ? 1.0f : 0.0f
+                                terrain_height_enabled() ? static_cast<float>( g_terrain_grid.serial ) : 0.0f
                               };
     vert_uniforms shadow_uniforms = uniforms;
     shadow_uniforms.mvp = light_vp;
@@ -8176,8 +8388,11 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         std::array<float, 4> mask_mapping;
         std::array<float, 4> bounce_params;
         std::array<float, 4> grid_mapping;
+        std::array<float, 4> cliff_uv;
+        std::array<float, 4> cliff_tint;
+        std::array<float, 4> cliff_params;
     };
-    static_assert( sizeof( frag_uniforms ) == 31 * 16, "terrain3d fragment UBO must match std140" );
+    static_assert( sizeof( frag_uniforms ) == 34 * 16, "terrain3d fragment UBO must match std140" );
     frag_uniforms frag_ub{};
     const tripoint_bub_ms upos = get_avatar().pos_bub();
     const float player_gz = ( upos.z() - center.z() ) * LEVEL_HEIGHT +
@@ -8261,6 +8476,9 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
                              static_cast<float>( TERRAIN_HEIGHT_SIZE ),
                              g_terrain_grid.empty() ? 0.0f : 1.0f
                            };
+    frag_ub.cliff_uv = { g_cliff_sprite.u0, g_cliff_sprite.v0, g_cliff_sprite.u1, g_cliff_sprite.v1 };
+    frag_ub.cliff_tint = { g_cliff_color[0], g_cliff_color[1], g_cliff_color[2], 1.0f };
+    frag_ub.cliff_params = { g_cliff_sprite.atlas ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f };
     water_ub.sunlight_color = frag_ub.sunlight_color;
 
     struct post_uniforms {
@@ -8561,7 +8779,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
             SDL_GPUBufferBinding index_bind{};
             index_bind.buffer = slot.terrain_grid_ib;
             SDL_BindGPUIndexBuffer( shadow_pass, &index_bind, SDL_GPU_INDEXELEMENTSIZE_32BIT );
-            shadow_uniforms.params = { 0.0f, 0.0f, 0.0f, 0.0f };
+            shadow_uniforms.params = { 0.0f, LEVEL_HEIGHT, 0.0f, 0.0f };
             SDL_PushGPUVertexUniformData( cmd, 0, &shadow_uniforms, sizeof( shadow_uniforms ) );
             for( const terrain_grid_segment &seg : grid_segments ) {
                 SDL_DrawGPUIndexedPrimitives( shadow_pass, seg.num_indices, 1, seg.first_index, 0, 0 );
@@ -8626,7 +8844,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
             SDL_BindGPUIndexBuffer( prepass, &index_bind, SDL_GPU_INDEXELEMENTSIZE_32BIT );
             for( const terrain_grid_segment &seg : grid_segments ) {
                 SDL_GPUTexture *atlas_gpu = seg.atlas ? gpu_texture_of( seg.atlas ) : g_ctx.fallback_tex;
-                std::array<SDL_GPUTextureSamplerBinding, 6> sampler_binds{};
+                std::array<SDL_GPUTextureSamplerBinding, 7> sampler_binds{};
                 sampler_binds[0].texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
                 sampler_binds[0].sampler = g_ctx.sampler;
                 sampler_binds[1].texture = shadows_ready ? slot.shadow_tex : g_ctx.fallback_tex;
@@ -8639,8 +8857,11 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
                 sampler_binds[4].sampler = g_ctx.sampler;
                 sampler_binds[5].texture = slot.terrain_grid_material_tex;
                 sampler_binds[5].sampler = g_ctx.sampler;
+                sampler_binds[6].texture = g_cliff_sprite.atlas ? gpu_texture_of( g_cliff_sprite.atlas ) :
+                                             g_ctx.fallback_tex;
+                sampler_binds[6].sampler = g_ctx.sampler;
                 SDL_BindGPUFragmentSamplers( prepass, 0, sampler_binds.data(), sampler_binds.size() );
-                uniforms.params = { 0.0f, 0.0f, 0.0f, 0.0f };
+                uniforms.params = { 0.0f, LEVEL_HEIGHT, 0.0f, 0.0f };
                 SDL_PushGPUVertexUniformData( cmd, 0, &uniforms, sizeof( uniforms ) );
                 frag_ub.mask_params[3] = 1.0f;
                 SDL_PushGPUFragmentUniformData( cmd, 0, &frag_ub, sizeof( frag_ub ) );
@@ -8671,7 +8892,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
             const SDL_GPUBufferBinding vbs[2] = { geom_bind, inst_bind };
             SDL_BindGPUVertexBuffers( prepass, 0, vbs, 2 );
             SDL_GPUTexture *atlas_gpu = seg.atlas ? gpu_texture_of( seg.atlas ) : g_ctx.fallback_tex;
-            std::array<SDL_GPUTextureSamplerBinding, 6> sampler_binds{};
+            std::array<SDL_GPUTextureSamplerBinding, 7> sampler_binds{};
             sampler_binds[0].texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
             sampler_binds[0].sampler = g_ctx.sampler;
             sampler_binds[1].texture = shadows_ready ? slot.shadow_tex : g_ctx.fallback_tex;
@@ -8685,6 +8906,9 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
             sampler_binds[5].texture = slot.terrain_grid_material_tex ? slot.terrain_grid_material_tex :
                                        g_ctx.fallback_tex;
             sampler_binds[5].sampler = g_ctx.sampler;
+            sampler_binds[6].texture = g_cliff_sprite.atlas ? gpu_texture_of( g_cliff_sprite.atlas ) :
+                                             g_ctx.fallback_tex;
+            sampler_binds[6].sampler = g_ctx.sampler;
             SDL_BindGPUFragmentSamplers( prepass, 0, sampler_binds.data(), sampler_binds.size() );
             uniforms.params = { static_cast<float>( seg.mode ), 0.0f, 0.0f, 0.0f };
             SDL_PushGPUVertexUniformData( cmd, 0, &uniforms, sizeof( uniforms ) );
@@ -8758,7 +8982,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         SDL_BindGPUIndexBuffer( pass, &index_bind, SDL_GPU_INDEXELEMENTSIZE_32BIT );
         for( const terrain_grid_segment &seg : grid_segments ) {
             SDL_GPUTexture *atlas_gpu = seg.atlas ? gpu_texture_of( seg.atlas ) : g_ctx.fallback_tex;
-            std::array<SDL_GPUTextureSamplerBinding, 6> sampler_binds{};
+            std::array<SDL_GPUTextureSamplerBinding, 7> sampler_binds{};
             sampler_binds[0].texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
             sampler_binds[0].sampler = g_ctx.sampler;
             sampler_binds[1].texture = shadows_ready ? slot.shadow_tex : g_ctx.fallback_tex;
@@ -8771,8 +8995,11 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
             sampler_binds[4].sampler = g_ctx.sampler;
             sampler_binds[5].texture = slot.terrain_grid_material_tex;
             sampler_binds[5].sampler = g_ctx.sampler;
+            sampler_binds[6].texture = g_cliff_sprite.atlas ? gpu_texture_of( g_cliff_sprite.atlas ) :
+                                         g_ctx.fallback_tex;
+            sampler_binds[6].sampler = g_ctx.sampler;
             SDL_BindGPUFragmentSamplers( pass, 0, sampler_binds.data(), sampler_binds.size() );
-            uniforms.params = { 0.0f, 0.0f, 0.0f, 0.0f };
+            uniforms.params = { 0.0f, LEVEL_HEIGHT, 0.0f, 0.0f };
             SDL_PushGPUVertexUniformData( cmd, 0, &uniforms, sizeof( uniforms ) );
             frag_ub.mask_params[3] = 1.0f;
             SDL_PushGPUFragmentUniformData( cmd, 0, &frag_ub, sizeof( frag_ub ) );
@@ -8816,7 +9043,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         const SDL_GPUBufferBinding vbs[2] = { geom_bind, inst_bind };
         SDL_BindGPUVertexBuffers( pass, 0, vbs, 2 );
         SDL_GPUTexture *atlas_gpu = seg.atlas ? gpu_texture_of( seg.atlas ) : g_ctx.fallback_tex;
-        std::array<SDL_GPUTextureSamplerBinding, 6> sampler_binds{};
+        std::array<SDL_GPUTextureSamplerBinding, 7> sampler_binds{};
         sampler_binds[0].texture = atlas_gpu ? atlas_gpu : g_ctx.fallback_tex;
         sampler_binds[0].sampler = g_ctx.sampler;
         sampler_binds[1].texture = shadows_ready ? slot.shadow_tex : g_ctx.fallback_tex;
@@ -8830,6 +9057,9 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         sampler_binds[5].texture = slot.terrain_grid_material_tex ? slot.terrain_grid_material_tex :
                                    g_ctx.fallback_tex;
         sampler_binds[5].sampler = g_ctx.sampler;
+        sampler_binds[6].texture = g_cliff_sprite.atlas ? gpu_texture_of( g_cliff_sprite.atlas ) :
+                                       g_ctx.fallback_tex;
+        sampler_binds[6].sampler = g_ctx.sampler;
         SDL_BindGPUFragmentSamplers( pass, 0, sampler_binds.data(), sampler_binds.size() );
         // decal modes share their geometry path with the plain modes
         // (6 -> flatquad 5, 7 -> fence linequad 4); the shader never sees them
@@ -8934,7 +9164,7 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         apply_target.store_op = SDL_GPU_STOREOP_STORE;
         SDL_GPURenderPass *apply_pass = SDL_BeginGPURenderPass( cmd, &apply_target, 1, nullptr );
         SDL_BindGPUGraphicsPipeline( apply_pass, g_ctx.bounce_apply_pipeline );
-        SDL_GPUTextureSamplerBinding apply_samplers[5]{};
+        SDL_GPUTextureSamplerBinding apply_samplers[6]{};
         apply_samplers[0].texture = slot.bounce_raw_tex;
         apply_samplers[0].sampler = g_ctx.linear_sampler;
         apply_samplers[1].texture = slot.bounce_blur_tex[0];
@@ -8945,7 +9175,10 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         apply_samplers[3].sampler = g_ctx.sampler;
         apply_samplers[4].texture = slot.terrain_height_tex ? slot.terrain_height_tex : g_ctx.fallback_tex;
         apply_samplers[4].sampler = g_ctx.sampler;
-        SDL_BindGPUFragmentSamplers( apply_pass, 0, apply_samplers, 5 );
+        apply_samplers[5].texture = slot.terrain_grid_material_tex ? slot.terrain_grid_material_tex :
+                                    g_ctx.fallback_tex;
+        apply_samplers[5].sampler = g_ctx.sampler;
+        SDL_BindGPUFragmentSamplers( apply_pass, 0, apply_samplers, 6 );
         SDL_PushGPUFragmentUniformData( cmd, 0, &bounce_apply_ub, sizeof( bounce_apply_ub ) );
         SDL_DrawGPUPrimitives( apply_pass, 3, 1, 0, 0 );
         SDL_EndGPURenderPass( apply_pass );
@@ -8963,12 +9196,15 @@ void draw_terrain_window( SDL_Renderer *renderer, const SDL_FRect &dest,
         SDL_GPURenderPass *precipitation_pass = SDL_BeginGPURenderPass( cmd, &precipitation_target, 1,
                                                 &precipitation_depth );
         SDL_BindGPUGraphicsPipeline( precipitation_pass, g_ctx.precipitation_pipeline );
-        SDL_GPUTextureSamplerBinding mask_samplers[2]{};
+        SDL_GPUTextureSamplerBinding mask_samplers[3]{};
         mask_samplers[0].texture = slot.weather_mask_tex;
         mask_samplers[0].sampler = g_ctx.sampler;
         mask_samplers[1].texture = slot.terrain_height_tex ? slot.terrain_height_tex : g_ctx.fallback_tex;
         mask_samplers[1].sampler = g_ctx.sampler;
-        SDL_BindGPUFragmentSamplers( precipitation_pass, 0, mask_samplers, 2 );
+        mask_samplers[2].texture = slot.terrain_grid_material_tex ? slot.terrain_grid_material_tex :
+                                   g_ctx.fallback_tex;
+        mask_samplers[2].sampler = g_ctx.sampler;
+        SDL_BindGPUFragmentSamplers( precipitation_pass, 0, mask_samplers, 3 );
         for( int mode = 0; mode < 2; ++mode ) {
             const float strength = mode == 0 ? weather_state.rain : weather_state.snow;
             if( strength <= 0.001f ) {

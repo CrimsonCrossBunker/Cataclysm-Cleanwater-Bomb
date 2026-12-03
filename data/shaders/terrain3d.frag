@@ -16,6 +16,7 @@ layout(set = 2, binding = 2) uniform sampler2D light_tex;
 layout(set = 2, binding = 3) uniform sampler2D ao_tex;
 layout(set = 2, binding = 4) uniform sampler2D weather_mask_tex;
 layout(set = 2, binding = 5) uniform sampler2D grid_material_tex;
+layout(set = 2, binding = 6) uniform sampler2D cliff_tex;
 
 layout(set = 3, binding = 0) uniform FragUBO {
     vec4 eye_pos;      // xyz = camera position (scene coords)
@@ -49,6 +50,9 @@ layout(set = 3, binding = 0) uniform FragUBO {
     vec4 mask_mapping; // xy = map origin, z = level height, w = roof-mask layers
     vec4 bounce_params; // x = enabled, y = indoor penumbra multiplier, z = portal gain
     vec4 grid_mapping; // xy = tile-grid origin, z = tile count per row, w = enabled
+    vec4 cliff_uv;     // atlas UV rect for the solid-earth side sprite
+    vec4 cliff_tint;
+    vec4 cliff_params; // x = textured
 };
 
 #include "weather3d.glsl"
@@ -260,11 +264,16 @@ void main()
     vec2 instance_uv = v_uv;
     vec4 instance_emission = v_emission;
     int flags = int( v_flags + 0.5 );
-    if( v_grid > 0.5 ) {
+    if( v_grid > 1.5 ) {
+        instance_uv = mix( cliff_uv.xy, cliff_uv.zw, fract( v_uv ) );
+        instance_color = cliff_tint;
+        flags = cliff_params.x > 0.5 ? 3 : 2;
+        instance_emission = vec4( 0.0 );
+    } else if( v_grid > 0.5 ) {
         ivec2 tile = ivec2( floor( v_world.xy - grid_mapping.xy ) );
         ivec2 texture_size = textureSize( grid_material_tex, 0 );
-        tile = clamp( tile, ivec2( 0 ), ivec2( texture_size.x / 3, texture_size.y ) - 1 );
-        int material_x = tile.x * 3;
+        tile = clamp( tile, ivec2( 0 ), ivec2( texture_size.x / 4, texture_size.y ) - 1 );
+        int material_x = tile.x * 4;
         vec4 uv_rect = texelFetch( grid_material_tex, ivec2( material_x, tile.y ), 0 );
         instance_color = texelFetch( grid_material_tex, ivec2( material_x + 1, tile.y ), 0 );
         vec4 packed = texelFetch( grid_material_tex, ivec2( material_x + 2, tile.y ), 0 );
@@ -370,7 +379,11 @@ void main()
     }
     vec4 sampled = vec4( 1.0 );
     if( textured ) {
-        sampled = texture( atlas_tex, instance_uv );
+        if( v_grid > 1.5 ) {
+            sampled = texture( cliff_tex, instance_uv );
+        } else {
+            sampled = texture( atlas_tex, instance_uv );
+        }
         if( !no_discard && sampled.a < 0.1 ) {
             discard;
         }

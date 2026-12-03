@@ -3,6 +3,7 @@
 
 layout(set = 2, binding = 0) uniform sampler2D weather_mask_tex;
 layout(set = 2, binding = 1) uniform sampler2D height_tex;
+layout(set = 2, binding = 2) uniform sampler2D grid_material_tex;
 
 layout(set = 3, binding = 0) uniform PrecipFragUBO {
     mat4 view_proj;

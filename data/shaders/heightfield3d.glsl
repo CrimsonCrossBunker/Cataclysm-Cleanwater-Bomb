@@ -1,9 +1,10 @@
 #ifndef HEIGHTFIELD3D_GLSL
 #define HEIGHTFIELD3D_GLSL
 
-// The caller declares height_tex and height_mapping. World XY and the mapping
-// origin are view-center-relative; texels store display-unit height offsets.
-float terrain_height_at( vec2 world_xy )
+// The caller declares height_tex, grid_material_tex and height_mapping. World XY
+// and the mapping origin are view-center-relative; texels store display-unit
+// height offsets. Material texel 3 holds a per-tile flat display-height override.
+float terrain_raw_height_at( vec2 world_xy )
 {
     vec2 p = world_xy - height_mapping.xy;
     ivec2 size = textureSize( height_tex, 0 );
@@ -18,13 +19,59 @@ float terrain_height_at( vec2 world_xy )
     return mix( top, bottom, f.y );
 }
 
+vec4 terrain_tile_display( ivec2 tile )
+{
+    ivec2 size = textureSize( height_tex, 0 );
+    if( textureSize( grid_material_tex, 0 ).x != size.x * 4 ) {
+        return vec4( 0.0 );
+    }
+    tile = clamp( tile, ivec2( 0 ), size - 2 );
+    vec4 display = texelFetch( grid_material_tex, ivec2( tile.x * 4 + 3, tile.y ), 0 );
+    // Uploads cover only the active bounds. A per-gather serial rejects stale
+    // metadata elsewhere in the persistent texture without clearing all of it.
+    return abs( display.w - height_mapping.w ) < 0.5 ? display : vec4( 0.0 );
+}
+
+vec4 terrain_tile_display_at( vec2 world_xy )
+{
+    return terrain_tile_display( ivec2( floor( world_xy - height_mapping.xy ) ) );
+}
+
+float terrain_tile_corner_height( ivec2 tile, vec2 world_xy )
+{
+    ivec2 size = textureSize( height_tex, 0 );
+    if( any( lessThan( tile, ivec2( 0 ) ) ) || any( greaterThanEqual( tile, size - 1 ) ) ) {
+        return terrain_raw_height_at( world_xy );
+    }
+    vec4 display = terrain_tile_display( tile );
+    if( display.z > 0.5 && display.y > 0.5 ) {
+        return display.x;
+    }
+    return terrain_raw_height_at( world_xy );
+}
+
+float terrain_height_at( vec2 world_xy )
+{
+    return terrain_tile_corner_height(
+               ivec2( floor( world_xy - height_mapping.xy ) ), world_xy );
+}
+
+vec3 terrain_tile_normal( ivec2 tile, vec2 world_xy )
+{
+    vec4 display = terrain_tile_display( tile );
+    if( display.z > 0.5 && display.y > 0.5 ) {
+        return vec3( 0.0, 0.0, 1.0 );
+    }
+    float dx = ( terrain_raw_height_at( world_xy + vec2( 1.0, 0.0 ) ) -
+                 terrain_raw_height_at( world_xy - vec2( 1.0, 0.0 ) ) ) * 0.5;
+    float dy = ( terrain_raw_height_at( world_xy + vec2( 0.0, 1.0 ) ) -
+                 terrain_raw_height_at( world_xy - vec2( 0.0, 1.0 ) ) ) * 0.5;
+    return normalize( vec3( -dx, -dy, 1.0 ) );
+}
+
 vec3 terrain_height_normal( vec2 world_xy )
 {
-    float dx = ( terrain_height_at( world_xy + vec2( 1.0, 0.0 ) ) -
-                 terrain_height_at( world_xy - vec2( 1.0, 0.0 ) ) ) * 0.5;
-    float dy = ( terrain_height_at( world_xy + vec2( 0.0, 1.0 ) ) -
-                 terrain_height_at( world_xy - vec2( 0.0, 1.0 ) ) ) * 0.5;
-    return normalize( vec3( -dx, -dy, 1.0 ) );
+    return terrain_tile_normal( ivec2( floor( world_xy - height_mapping.xy ) ), world_xy );
 }
 
 #endif

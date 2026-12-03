@@ -19,6 +19,7 @@ layout(location = 9) in vec4 a_inst_emission;
 layout(location = 10) in float a_inst_logical_z;
 
 layout(set = 0, binding = 0) uniform sampler2D height_tex;
+layout(set = 0, binding = 1) uniform sampler2D grid_material_tex;
 
 layout(set = 1, binding = 0) uniform UBO {
     mat4 mvp;

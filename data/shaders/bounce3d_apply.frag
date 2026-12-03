@@ -10,6 +10,7 @@ layout(set = 2, binding = 1) uniform sampler2D bounce_blur_tex;
 layout(set = 2, binding = 2) uniform sampler2D depth_tex;
 layout(set = 2, binding = 3) uniform sampler2D weather_mask_tex;
 layout(set = 2, binding = 4) uniform sampler2D height_tex;
+layout(set = 2, binding = 5) uniform sampler2D grid_material_tex;
 
 layout(set = 3, binding = 0) uniform BounceApplyUBO {
     vec4 eye_pos;
