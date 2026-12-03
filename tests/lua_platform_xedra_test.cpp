@@ -374,12 +374,12 @@ TEST_CASE( "xedra_vampire_ascension_uses_native_kill_and_dialogue", "[.][mods][x
         Messages::clear_messages();
         clear_npcs();
         clear_avatar();
-        mission::clear_all();
+        get_missions().clear_all();
     } );
     cata::lua_platform::runtime_world_ready( true );
     avatar &player = get_avatar();
     ccb::domains::character::reset_all_missions( player );
-    mission::clear_all();
+    get_missions().clear_all();
     const trait_id third( "VAMPIRE3" );
     const trait_id fourth( "VAMPIRE4" );
     const trait_id fifth( "BLOOD_DRINKER" );
@@ -388,7 +388,7 @@ TEST_CASE( "xedra_vampire_ascension_uses_native_kill_and_dialogue", "[.][mods][x
     const std::string morality( "shed_morality" );
 
     const auto create_mission = []( Character & owner, const mission_type_id & type ) {
-        mission *entry = mission::reserve_new( type, character_id() );
+        mission *entry = get_missions().reserve_new( type, character_id() );
         REQUIRE( entry != nullptr );
         entry->assign( owner );
         REQUIRE( entry->in_progress() );

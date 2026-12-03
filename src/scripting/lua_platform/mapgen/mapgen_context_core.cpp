@@ -141,7 +141,7 @@ bool script_mapgen_context::publish_deferred(
     };
     for( const context_state::deferred_zone &zone : state.zones ) {
         try {
-            if( zone_manager::get_manager().add( zone.name, zone.type, zone.faction,
+            if( ( *g->runtime().zones() ).add( zone.name, zone.type, zone.faction,
                                                  false, true, zone.start, zone.end, zone.options,
                                                  true, &state.data->m, false ) == nullptr ) {
                 failure( "zone", zone.type.str() );

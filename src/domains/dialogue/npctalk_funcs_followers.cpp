@@ -5,6 +5,8 @@
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "domains/game/sim_world.h"
+#include "game.h"
+#include "clzones.h"
 
 namespace
 {
@@ -278,7 +280,8 @@ void talk_function::hostile( npc &p )
         add_msg( _( "%s turns hostile!" ), p.get_name() );
     }
 
-    get_event_bus().send<event_type::npc_becomes_hostile>( p.getID(), p.identity().name );
+    ( p.world() != nullptr ? p.world() :
+      &g->runtime() )->events()->send<event_type::npc_becomes_hostile>( p.getID(), p.identity().name );
     p.set_attitude( NPCATT_KILL );
 }
 
@@ -464,7 +467,7 @@ void talk_function::distribute_food_auto( npc &p )
         return;
     }
 
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = *( p.world() != nullptr ? p.world() : &g->runtime() )->zones();
     const tripoint_abs_ms &npc_abs_loc = p.pos_abs();
     // 3x3 square with NPC in the center, includes NPC's tile and all adjacent ones, for overflow
     const tripoint_abs_ms top_left = npc_abs_loc + point::north_west;

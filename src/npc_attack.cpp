@@ -84,7 +84,8 @@ static bool has_obstruction( const tripoint_bub_ms &from, const tripoint_bub_ms 
     // @to is what we want to hit. we don't need to check for obstruction there.
     line.pop_back();
     const map &here = g->runtime().current_map();
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *( here.world() != nullptr ? *here.world() :
+                                     g->runtime() ).creatures();
     for( const tripoint_bub_ms &line_point : line ) {
         if( here.impassable( line_point ) || ( check_ally && creatures.creature_at( line_point ) ) ) {
             return true;
@@ -234,7 +235,8 @@ npc_attack_rating npc_attack_spell::evaluate_tripoint(
 
     double total_potential = 0;
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( source.world() != nullptr ? *source.world() :
+                                       g->runtime() ).creatures() );
     for( const tripoint_bub_ms &potential_target : calculate_spell_effect_area( attack_spell, location,
             source ) ) {
         Creature *critter = creatures.creature_at( potential_target );
@@ -294,7 +296,8 @@ void npc_attack_melee::use( npc &source, const tripoint_bub_ms &location ) const
         }
         return;
     }
-    Creature *critter = get_creature_tracker().creature_at( location );
+    Creature *critter = ( *( source.world() != nullptr ? *source.world() :
+                             g->runtime() ).creatures() ).creature_at( location );
     if( !critter ) {
         debugmsg( "ERROR: npc tried to attack null critter" );
         return;
@@ -309,7 +312,8 @@ void npc_attack_melee::use( npc &source, const tripoint_bub_ms &location ) const
             path.pop_back(); // Last point is the target
             bool can_attack = true;
             for( const tripoint_bub_ms &path_point : path ) {
-                Creature *inter = get_creature_tracker().creature_at( path_point );
+                Creature *inter = ( *( source.world() != nullptr ? *source.world() :
+                                       g->runtime() ).creatures() ).creature_at( path_point );
                 if( inter != nullptr && source.attitude_to( *inter ) == Creature::Attitude::FRIENDLY ) {
                     add_msg_debug( debugmode::debug_filter::DF_NPC, "%s aborted a reach attack; ally in the way",
                                    source.disp_name() );
@@ -402,7 +406,8 @@ npc_attack_rating npc_attack_melee::evaluate( const npc &source,
         return effectiveness;
     }
     const int time_penalty = base_time_penalty( source );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( source.world() != nullptr ? *source.world() :
+                                       g->runtime() ).creatures() );
     for( const tripoint_bub_ms &targetable_point : targetable_points( source ) ) {
         if( Creature *critter = creatures.creature_at( targetable_point ) ) {
             if( source.attitude_to( *critter ) != Creature::Attitude::HOSTILE ) {
@@ -427,7 +432,8 @@ std::vector<npc_attack_rating> npc_attack_melee::all_evaluations( const npc &sou
         return effectiveness;
     }
     const int time_penalty = base_time_penalty( source );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( source.world() != nullptr ? *source.world() :
+                                       g->runtime() ).creatures() );
     for( const tripoint_bub_ms &targetable_point : targetable_points( source ) ) {
         if( Creature *critter = creatures.creature_at( targetable_point ) ) {
             if( source.attitude_to( *critter ) != Creature::Attitude::HOSTILE ) {
@@ -667,7 +673,8 @@ std::vector<tripoint_bub_ms> npc_attack_gun::targetable_creatures( const npc &so
     const auto bounds = targetable_points( source );
     const tripoint_bub_ms minimum = bounds.min();
     const tripoint_bub_ms maximum = bounds.max();
-    creature_tracker &tracker = get_creature_tracker();
+    creature_tracker &tracker = ( *( source.world() != nullptr ? *source.world() :
+                                     g->runtime() ).creatures() );
     std::vector<tripoint_bub_ms> positions;
     const auto &monsters = tracker.get_monsters_list();
     if( bounds.size() <= monsters.size() + 1 ) {
@@ -753,14 +760,15 @@ npc_attack_rating npc_attack_gun::evaluate_tripoint(
 {
     map &here = ( source.world() != nullptr && source.world()->active_map_context() != nullptr ) ?
                 source.world()->current_map() : g->runtime().current_map();
-    const Creature *critter = get_creature_tracker().creature_at( location );
+    const Creature *critter = ( *( source.world() != nullptr ? *source.world() :
+                                   g->runtime() ).creatures() ).creature_at( location );
     if( !critter || !source.sees( here, *critter ) ||
         source.attitude_to( *critter ) != Creature::Attitude::HOSTILE ) {
         return npc_attack_rating( std::nullopt, location );
     }
     const item *weapon = gunmode.target;
     const int distance = rl_dist( source.pos_bub(), location );
-    if( distance > ccb::domains::items::gun_range( *(weapon),  &source ) ) {
+    if( distance > ccb::domains::items::gun_range( *( weapon ),  &source ) ) {
         return npc_attack_rating( std::nullopt, location );
     }
     const bool avoids_friendly_fire = source.rules.has_flag( ally_rule::avoid_friendly_fire );
@@ -1013,7 +1021,8 @@ npc_attack_rating npc_attack_throw::evaluate(
         }
     }
     const int penalty = base_penalty( source );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( source.world() != nullptr ? *source.world() :
+                                       g->runtime() ).creatures() );
     for( const tripoint_bub_ms &potential : targetable_points( source ) ) {
 
         // hot potato! HOT POTATO!
@@ -1052,7 +1061,8 @@ std::vector<npc_attack_rating> npc_attack_throw::all_evaluations( const npc &sou
     }
     const int penalty = base_penalty( source );
     const bool throw_now = thrown_item.has_flag( flag_NPC_THROW_NOW );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( source.world() != nullptr ? *source.world() :
+                                       g->runtime() ).creatures() );
     for( const tripoint_bub_ms &potential : targetable_points( source ) ) {
         if( throw_now ) {
             const npc_attack_rating candidate = evaluate_tripoint( source, target, potential );
@@ -1116,7 +1126,8 @@ npc_attack_rating npc_attack_throw::evaluate_tripoint(
     }
 
     Creature::Attitude att = Creature::Attitude::NEUTRAL;
-    const Creature *critter = get_creature_tracker().creature_at( location );
+    const Creature *critter = ( *( source.world() != nullptr ? *source.world() :
+                                   g->runtime() ).creatures() ).creature_at( location );
     if( critter ) {
         att = source.attitude_to( *critter );
     }

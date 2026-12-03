@@ -1,5 +1,6 @@
 #include "scripting/lua_platform/world/world_internal.h"
 #include "item_reload.h"
+#include "timed_event.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -337,7 +338,7 @@ sol::table transform_world_radius(
         require_transform_radius_native_footprint( lower, api_name );
         const time_point when = timed_event_due_time(
                                     options.delay, 1_seconds );
-        get_timed_events().add(
+        ( *g->runtime().timed_events() ).add(
             timed_event_type::TRANSFORM_RADIUS,
             when, -1, center, radius,
             requested_transform.value(), options.key );
@@ -414,7 +415,7 @@ sol::table schedule_world_location_revert(
             // Native scheduling is incremental: a later provider failure
             // leaves the events queued by earlier successful providers.
             const std::size_t index = x * 2 + y;
-            get_timed_events().add( timed_event_type::REVERT_SUBMAP, when, -1,
+            ( *g->runtime().timed_events() ).add( timed_event_type::REVERT_SUBMAP, when, -1,
                                     event_positions[index], 0, "", std::move( snapshot ), key );
             keys[index + 1] = key;
         }
@@ -487,7 +488,7 @@ sol::table schedule_world_location_copy(
             translate_submap_linked_items( snapshot, offset );
             const std::string key = evaluate_world_location_event_key( event_key, api_name );
             const std::size_t index = x * 2 + y;
-            get_timed_events().add( timed_event_type::REVERT_SUBMAP, when, -1,
+            ( *g->runtime().timed_events() ).add( timed_event_type::REVERT_SUBMAP, when, -1,
                                     event_positions[index], 0, "", std::move( snapshot ), key );
             keys[index + 1] = key;
         }
@@ -525,7 +526,7 @@ sol::table override_world_place_name(
     const time_duration duration = requested_duration.to_native();
     const std::string key = requested_key.value_or( "" );
     const time_point when = timed_event_due_time( duration, 1_seconds );
-    get_timed_events().add(
+    ( *g->runtime().timed_events() ).add(
         timed_event_type::OVERRIDE_PLACE,
         when, -1, tripoint_abs_ms::zero,
         -1, name, key );
@@ -546,12 +547,12 @@ sol::table reschedule_world_events(
     const time_duration delay = requested_delay.to_native();
     std::size_t matched = 0;
     for( const timed_event &event :
-         get_timed_events().get_all() ) {
+         ( *g->runtime().timed_events() ).get_all() ) {
         if( event.key == key ) {
             ++matched;
         }
     }
-    get_timed_events().set_all( key, delay );
+    ( *g->runtime().timed_events() ).set_all( key, delay );
     sol::state_view state( lua );
     sol::table value = state.create_table();
     value["key"] = key;

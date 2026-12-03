@@ -132,7 +132,8 @@ static std::vector<tripoint_bub_ms> route_best_workbench(
     std::unordered_set<tripoint_bub_ms> passable_tiles;
     map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
                 you.world()->current_map() : g->runtime().current_map();
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *( here.world() != nullptr ? here.world() :
+                                     &g->runtime() )->creatures();
     for( const tripoint_bub_ms &tp : here.points_in_radius( dest, 1 ) ) {
         if( tp == you.pos_bub() || ( here.passable_through( tp ) && !creatures.creature_at( tp ) ) ) {
             passable_tiles.insert( tp );
@@ -326,7 +327,7 @@ std::unordered_set<tripoint_abs_ms> generic_locations( Character &you, const act
     if( !query ) {
         query = &owned_query;
     }
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
     std::unordered_set<tripoint_abs_ms> src_set;
 
     zone_type_id zone_type = multi_activity_actor::get_zone_for_act( tripoint_bub_ms::zero, mgr, act_id,
@@ -405,7 +406,7 @@ std::unordered_set<tripoint_abs_ms> multi_study_activity_actor::multi_activity_l
     const activity_id act_id = get_type();
     const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
                       you.world()->current_map() : g->runtime().current_map();
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
     const tripoint_abs_ms abspos = here.get_abs( you.pos_bub() );
     std::unordered_set<tripoint_abs_ms> src_set;
 

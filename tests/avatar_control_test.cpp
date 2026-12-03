@@ -407,9 +407,9 @@ TEST_CASE( "local_takeover_transfers_only_the_players_mission_ledger",
     ccb::domains::character::get_kill_statistics( fixture.local ).reset( { { killed, 8 } }, {} );
     ccb::domains::character::get_kill_statistics( follower ).reset( { { killed, 3 } }, {} );
     npc &giver = spawn_npc( point_bub_ms( 63, 60 ), "test_talker" );
-    mission *owned = mission::reserve_new( type, giver.getID() );
-    mission *unassigned = mission::reserve_new( type, giver.getID() );
-    mission *other = mission::reserve_new( type, giver.getID() );
+    mission *owned = get_missions().reserve_new( type, giver.getID() );
+    mission *unassigned = get_missions().reserve_new( type, giver.getID() );
+    mission *other = get_missions().reserve_new( type, giver.getID() );
     giver.chatbin.missions_assigned = { owned, unassigned, other };
     owned->assign( fixture.local );
     unassigned->assign( fixture.local );
@@ -423,13 +423,13 @@ TEST_CASE( "local_takeover_transfers_only_the_players_mission_ledger",
         giver.chatbin.missions_assigned.clear();
         ccb::domains::character::reset_all_missions( fixture.local );
         ccb::domains::character::reset_all_missions( follower );
-        owned->remove_active_world_mission( *owned );
-        unassigned->remove_active_world_mission( *unassigned );
-        other->remove_active_world_mission( *other );
+        get_missions().remove_active_world_mission( *owned );
+        get_missions().remove_active_world_mission( *unassigned );
+        get_missions().remove_active_world_mission( *other );
     } );
 
     if( GENERATE( false, true ) ) {
-        mission::on_creature_death( fixture.local );
+        get_missions().on_creature_death( fixture.local );
         REQUIRE_FALSE( owned->is_assigned() );
     }
     fixture.local.control_npc( follower );

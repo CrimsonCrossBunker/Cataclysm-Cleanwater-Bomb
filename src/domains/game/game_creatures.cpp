@@ -182,7 +182,7 @@ bool game::swap_critters( Creature &a, Creature &b )
         debugmsg( "Tried to swap %s with itself", lhs->disp_name() );
         return true;
     }
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *runtime().creatures();
     if( creatures.creature_at( lhs_cached_pos ) != &a ) {
         if( creatures.creature_at( lhs_cached_pos ) == nullptr ) {
             debugmsg( "Tried to swap %s and %s when the latter isn't present at its own location %s.",

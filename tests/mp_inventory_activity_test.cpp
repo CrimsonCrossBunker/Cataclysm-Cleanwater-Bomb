@@ -4382,7 +4382,7 @@ TEST_CASE( "observer_message_specs_render_locally_per_observer_without_rng_advan
     spec.third_person_template = "{subject} strikes {monster}.";
     spec.args.push_back( { "monster", "zombie" } );
     log.emit_message( std::move( spec ), 1 );
-    cata_mp::publish_mutation_log( log );
+    cata_mp::publish_mutation_log( g->runtime(), log );
 
     REQUIRE( actor_peer.observer_messages.pending.size() == 1 );
     REQUIRE( observer_peer.observer_messages.pending.size() == 1 );
@@ -6662,7 +6662,7 @@ TEST_CASE( "owned_autopilot_patrol_uses_initiating_faction_zones_and_survives_sa
 {
     vehicle_control_fixture fixture;
     map &here = get_map();
-    zone_manager &zones = zone_manager::get_manager();
+    zone_manager &zones = get_zone_manager();
     zones.clear();
     const on_out_of_scope clear_zones( [&]() {
         zones.clear();
@@ -7722,8 +7722,9 @@ TEST_CASE( "planter_enabling_reads_the_operator_environment_instead_of_the_host"
     who.setpos( here, tripoint_bub_ms( 50, 50, 0 ), false );
     here.ter_set( who.pos_bub(), ter_str_id( "t_greenhouse_tilled" ) );
     get_avatar().setpos( here, tripoint_bub_ms( 30, 30, -1 ), false );
-    REQUIRE( warm_enough_to_plant( who.pos_bub(), itype_id( "seed_buckwheat" ) ).success() );
-    REQUIRE_FALSE( warm_enough_to_plant( get_avatar().pos_bub(),
+    REQUIRE( warm_enough_to_plant( get_weather(), who.pos_bub(),
+                                   itype_id( "seed_buckwheat" ) ).success() );
+    REQUIRE_FALSE( warm_enough_to_plant( get_weather(), get_avatar().pos_bub(),
                                          itype_id( "seed_buckwheat" ) ).success() );
     CHECK( can_enable_vehicle_part( who, here, target, target.part( planter ) ) );
     CHECK_FALSE( target.can_enable( here, target.part( planter ) ) );
@@ -10935,7 +10936,7 @@ TEST_CASE( "personal_zone_queries_keep_each_operator_origin_and_scope_independen
     npc &second = fixture.remote();
     bind_feedback_player( first, 'a', 701 );
     bind_feedback_player( second, 'b', 702 );
-    zone_manager &zones = zone_manager::get_manager();
+    zone_manager &zones = get_zone_manager();
     zones.clear();
     const on_out_of_scope cleanup( [&]() {
         zones.clear();
@@ -10988,7 +10989,7 @@ TEST_CASE( "owned_zone_sort_keeps_personal_anchor_and_scope_across_save_and_trav
     reload_fixture fixture;
     npc &who = fixture.remote();
     bind_feedback_player( who, 'a', 701 );
-    zone_manager &zones = zone_manager::get_manager();
+    zone_manager &zones = get_zone_manager();
     zones.clear();
     const on_out_of_scope cleanup( [&]() {
         zones.clear();
@@ -11027,7 +11028,7 @@ TEST_CASE( "owned_zone_sort_moves_items_once_without_toggling_other_players_zone
     npc &who = fixture.remote();
     bind_feedback_player( who, 'a', 701 );
     get_avatar().setpos( here, tripoint_bub_ms( 90, 90, 0 ) );
-    zone_manager &zones = zone_manager::get_manager();
+    zone_manager &zones = get_zone_manager();
     zones.clear();
     const on_out_of_scope cleanup( [&]() {
         zones.clear();
@@ -11077,7 +11078,7 @@ TEST_CASE( "remote_sorting_uses_its_held_cart_without_sorting_transport_cargo",
     npc &who = fixture.remote();
     bind_feedback_player( who, 'a', 701 );
     get_avatar().setpos( here, tripoint_bub_ms( 90, 90, 0 ) );
-    zone_manager &zones = zone_manager::get_manager();
+    zone_manager &zones = get_zone_manager();
     zones.clear();
     const on_out_of_scope cleanup( [&]() {
         zones.clear();
@@ -11125,7 +11126,7 @@ TEST_CASE( "saved_cart_sorting_batch_requires_the_same_operator_and_live_hold",
     bind_feedback_player( who, 'a', 701 );
     get_avatar().setpos( here, tripoint_bub_ms( 90, 90, 0 ) );
     who.set_str_base( 50 );
-    zone_manager &zones = zone_manager::get_manager();
+    zone_manager &zones = get_zone_manager();
     zones.clear();
     const on_out_of_scope cleanup( [&]() {
         zones.clear();
@@ -11401,7 +11402,7 @@ TEST_CASE( "sorting_settles_a_drop_before_leaving_a_callback_replacement_activit
     map &here = get_map();
     avatar &host = get_avatar();
     host.setpos( here, tripoint_bub_ms( 90, 90, 0 ) );
-    zone_manager &zones = zone_manager::get_manager();
+    zone_manager &zones = get_zone_manager();
     zones.clear();
     const on_out_of_scope cleanup( [&]() {
         zones.clear();
@@ -11495,7 +11496,7 @@ TEST_CASE( "sorting_auto_wield_commits_its_source_before_acquisition_events",
     bind_feedback_player( who, 'a', 701 );
     map &here = get_map();
     get_avatar().setpos( here, tripoint_bub_ms( 90, 90, 0 ) );
-    zone_manager &zones = zone_manager::get_manager();
+    zone_manager &zones = get_zone_manager();
     zones.clear();
     const on_out_of_scope cleanup( [&]() {
         zones.clear();
@@ -11588,7 +11589,7 @@ TEST_CASE( "zone_edit_draft_does_not_mutate_world_options_or_cache",
     reload_fixture fixture;
     npc &who = fixture.remote();
     bind_feedback_player( who, 'a', 701 );
-    zone_manager &manager = zone_manager::get_manager();
+    zone_manager &manager = get_zone_manager();
     manager.clear();
     const on_out_of_scope cleanup( [&]() {
         manager.clear();
@@ -11611,7 +11612,7 @@ TEST_CASE( "zone_edit_draft_does_not_mutate_world_options_or_cache",
         CHECK( draft.get_identity() == live->get_identity() );
         REQUIRE( draft.set_name( "Changed" ) );
         draft.set_enabled( false );
-        dynamic_cast<loot_options &>( draft.get_options() ).set_mark( "stick" );
+        dynamic_cast<loot_options &>( draft.options() ).set_mark( "stick" );
         draft.set_position( std::make_pair( position + tripoint( 2, 0, 0 ), position + tripoint( 2, 0,
                 0 ) ) );
         draft.toggle_display();
@@ -11628,7 +11629,7 @@ TEST_CASE( "zone_edit_draft_does_not_mutate_world_options_or_cache",
     CHECK( zone_edit_definition::capture( *live ) == original );
     CHECK( manager.get_near( zone_type_id( "LOOT_CUSTOM" ), position, 5,
                              nullptr, who.get_faction_id() ) == original_points );
-    CHECK( dynamic_cast<const loot_options &>( live->get_options() ).get_mark() == "rock" );
+    CHECK( dynamic_cast<const loot_options &>( live->options() ).get_mark() == "rock" );
 }
 
 TEST_CASE( "zone_edit_session_keeps_owners_and_originals_for_combined_submit",
@@ -11639,7 +11640,7 @@ TEST_CASE( "zone_edit_session_keeps_owners_and_originals_for_combined_submit",
     npc &second = fixture.remote();
     bind_feedback_player( first, 'a', 701 );
     bind_feedback_player( second, 'b', 702 );
-    zone_manager &manager = zone_manager::get_manager();
+    zone_manager &manager = get_zone_manager();
     manager.clear();
     const on_out_of_scope cleanup( [&]() {
         manager.clear();
@@ -11720,7 +11721,7 @@ TEST_CASE( "zone_edit_authority_applies_a_combined_draft_and_preserves_other_own
     npc &other = fixture.remote();
     bind_feedback_player( who, 'a', 701 );
     bind_feedback_player( other, 'b', 702 );
-    zone_manager &manager = zone_manager::get_manager();
+    zone_manager &manager = get_zone_manager();
     manager.clear();
     const on_out_of_scope cleanup( [&]() {
         manager.clear();
@@ -11773,7 +11774,7 @@ TEST_CASE( "zone_edit_rejects_conflicts_and_invalid_choices_before_any_mutation"
     npc &other = fixture.remote();
     bind_feedback_player( who, 'a', 701 );
     bind_feedback_player( other, 'b', 702 );
-    zone_manager &manager = zone_manager::get_manager();
+    zone_manager &manager = get_zone_manager();
     manager.clear();
     const on_out_of_scope cleanup( [&]() {
         manager.clear();
@@ -11837,7 +11838,7 @@ TEST_CASE( "zone_editor_projection_and_request_replay_keep_world_authority",
     npc &other = fixture.remote();
     bind_feedback_player( who, 'a', 701 );
     bind_feedback_player( other, 'b', 702 );
-    zone_manager &manager = zone_manager::get_manager();
+    zone_manager &manager = get_zone_manager();
     manager.clear();
     const on_out_of_scope cleanup( [&]() {
         manager.clear();
@@ -11883,7 +11884,7 @@ TEST_CASE( "vehicle_zone_edits_resolve_exact_cargo_and_do_not_replay_creation",
     bind_feedback_player( who, 'a', 701 );
     map &here = get_map();
     vehicle &car = owned_test_vehicle( who, tripoint_bub_ms( 60, 60, 0 ) );
-    zone_manager &manager = zone_manager::get_manager();
+    zone_manager &manager = get_zone_manager();
     manager.clear();
     const on_out_of_scope cleanup( [&]() {
         manager.clear();
@@ -11964,7 +11965,7 @@ TEST_CASE( "zone_work_scan_cache_belongs_to_one_job_and_observes_zone_edits",
     reload_fixture fixture;
     npc &who = fixture.remote();
     bind_feedback_player( who, 'a', 701 );
-    zone_manager &manager = zone_manager::get_manager();
+    zone_manager &manager = get_zone_manager();
     manager.clear();
     const on_out_of_scope cleanup( [&]() {
         manager.clear();
@@ -12010,7 +12011,7 @@ TEST_CASE( "zone_fetch_preserves_parent_origin_and_runtime_requirements_across_s
     map &here = get_map();
     npc &who = fixture.remote();
     bind_feedback_player( who, 'a', 701 );
-    zone_manager &manager = zone_manager::get_manager();
+    zone_manager &manager = get_zone_manager();
     manager.clear();
     const on_out_of_scope cleanup( [&]() {
         manager.clear();
@@ -12065,7 +12066,7 @@ TEST_CASE( "zone_action_query_and_dispatch_use_the_actual_owner_and_do_not_repla
     npc &other = fixture.remote();
     bind_feedback_player( who, 'a', 701 );
     bind_feedback_player( other, 'b', 702 );
-    zone_manager &manager = zone_manager::get_manager();
+    zone_manager &manager = get_zone_manager();
     manager.clear();
     const on_out_of_scope cleanup( [&]() {
         manager.clear();
@@ -12114,7 +12115,7 @@ TEST_CASE( "zone_unload_rechecks_owner_and_zone_after_planning",
     npc &other = fixture.remote();
     bind_feedback_player( who, 'a', 701 );
     bind_feedback_player( other, 'b', 702 );
-    zone_manager &manager = zone_manager::get_manager();
+    zone_manager &manager = get_zone_manager();
     manager.clear();
     const on_out_of_scope cleanup( [&]() {
         manager.clear();
@@ -12568,7 +12569,7 @@ TEST_CASE( "owned_study_rechecks_preferences_and_zone_before_starting_a_child",
     bind_feedback_player( who, 'a', 701 );
     who.i_add( item( itype_id( "test_lamp" ) ) );
     map &here = get_map();
-    zone_manager &manager = zone_manager::get_manager();
+    zone_manager &manager = get_zone_manager();
     manager.clear();
     const on_out_of_scope cleanup( [&]() {
         manager.clear();
@@ -12618,7 +12619,7 @@ TEST_CASE( "automatic_study_uses_the_selected_ebook_reader_battery",
     npc &who = fixture.remote();
     bind_feedback_player( who, 'a', 701 );
     who.i_add( item( itype_id( "test_lamp" ) ) );
-    zone_manager &manager = zone_manager::get_manager();
+    zone_manager &manager = get_zone_manager();
     manager.clear();
     const on_out_of_scope cleanup( [&]() {
         manager.clear();
@@ -19084,11 +19085,11 @@ TEST_CASE( "server_owned_dialogue_session_drives_mission_assignment_and_synchron
     map &here = get_map();
     ccb::domains::character::reset_all_missions( host );
     ccb::domains::character::reset_all_missions( remote );
-    mission::clear_all();
+    get_missions().clear_all();
     const on_out_of_scope cleanup_missions( [&]() {
         ccb::domains::character::reset_all_missions( remote );
         ccb::domains::character::reset_all_missions( host );
-        mission::clear_all();
+        get_missions().clear_all();
     } );
 
     npc &provider = spawn_npc( { 60, 61 }, "test_talker" );
@@ -19106,7 +19107,7 @@ TEST_CASE( "server_owned_dialogue_session_drives_mission_assignment_and_synchron
     definition.start = []( mission *, Character & ) {};
     definition.dialogue["offer"] = to_translation( "Please help me with this task." );
     definition.dialogue["accepted"] = to_translation( "Thank you for helping." );
-    mission *task = mission::reserve_new( test_mission_id, provider.getID() );
+    mission *task = get_missions().reserve_new( test_mission_id, provider.getID() );
     REQUIRE( task != nullptr );
     provider.chatbin.missions = { task };
     const uint64_t initial_generation = task->identity_generation();
@@ -19255,7 +19256,7 @@ TEST_CASE( "server_owned_dialogue_trade_requotes_before_moving_stock",
     remote.set_value( "bool_test_tools_access", "yes" );
     const tripoint_bub_ms stock_tile = merchant.pos_bub();
     const tripoint_abs_ms stock_position = here.get_abs( stock_tile );
-    REQUIRE( zone_manager::get_manager().add( "Test shop stock", zone_type_id( "LOOT_UNSORTED" ),
+    REQUIRE( get_zone_manager().add( "Test shop stock", zone_type_id( "LOOT_UNSORTED" ),
             merchant.get_fac_id(), false, true, stock_position, stock_position ) );
     merchant.shop_restock();
 

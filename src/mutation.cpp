@@ -327,7 +327,8 @@ void Character::toggle_trait( const trait_id &trait_, const std::string &var_ )
     if( not_found_in_mutations ) {
         set_mutation( trait, trait->variant( var_ ) );
     } else {
-        get_event_bus().send<event_type::loses_mutation>( getID(), trait );
+        ( world() != nullptr ? world() : &g->runtime() )->events()->send<event_type::loses_mutation>
+        ( getID(), trait );
         unset_mutation( trait );
     }
 }
@@ -1994,8 +1995,11 @@ void apply_mutation_prereq_replacements(
         else {
             do_interrupt = false;
         }
-        get_event_bus().send<event_type::evolves_mutation>( ch.getID(), replace_mdata.id, mdata.id );
-        get_event_bus().send<event_type::loses_mutation>( ch.getID(), replace_mdata.id );
+        ( ch.world() != nullptr ? ch.world() :
+          &g->runtime() )->events()->send<event_type::evolves_mutation>( ch.getID(), replace_mdata.id,
+                  mdata.id );
+        ( ch.world() != nullptr ? ch.world() : &g->runtime() )->events()->send<event_type::loses_mutation>
+        ( ch.getID(), replace_mdata.id );
         ch.unset_mutation( replacing );
         mutation_replaced = true;
     }
@@ -2035,8 +2039,11 @@ void apply_mutation_prereq_replacements(
         else {
             do_interrupt = false;
         }
-        get_event_bus().send<event_type::evolves_mutation>( ch.getID(), replace_mdata.id, mdata.id );
-        get_event_bus().send<event_type::loses_mutation>( ch.getID(), replace_mdata.id );
+        ( ch.world() != nullptr ? ch.world() :
+          &g->runtime() )->events()->send<event_type::evolves_mutation>( ch.getID(), replace_mdata.id,
+                  mdata.id );
+        ( ch.world() != nullptr ? ch.world() : &g->runtime() )->events()->send<event_type::loses_mutation>
+        ( ch.getID(), replace_mdata.id );
         ch.unset_mutation( replacing2 );
         mutation_replaced = true;
     }
@@ -2071,8 +2078,11 @@ void apply_mutation_cancel_and_gain_messages(
                                       _( "<npcname> loses their innate %1$s trait!" ),
                                       lost_name );
         }
-        get_event_bus().send<event_type::evolves_mutation>( ch.getID(), cancel_mdata.id, mdata.id );
-        get_event_bus().send<event_type::loses_mutation>( ch.getID(), cancel_mdata.id );
+        ( ch.world() != nullptr ? ch.world() :
+          &g->runtime() )->events()->send<event_type::evolves_mutation>( ch.getID(), cancel_mdata.id,
+                  mdata.id );
+        ( ch.world() != nullptr ? ch.world() : &g->runtime() )->events()->send<event_type::loses_mutation>
+        ( ch.getID(), cancel_mdata.id );
         ch.unset_mutation( i );
         mutation_replaced = true;
     }
@@ -2094,7 +2104,8 @@ void apply_mutation_cancel_and_gain_messages(
                                       gained_name );
             do_interrupt = true;
         }
-        get_event_bus().send<event_type::gains_mutation>( ch.getID(), mdata.id );
+        ( ch.world() != nullptr ? ch.world() : &g->runtime() )->events()->send<event_type::gains_mutation>
+        ( ch.getID(), mdata.id );
     }
 }
 
@@ -2460,7 +2471,8 @@ void ccb::domains::character::remove_mutation( Character &char_self,  const trai
     }
 
     // This should revert back to a removed base trait rather than simply removing the mutation
-    get_event_bus().send<event_type::loses_mutation>( char_self.getID(), mut );
+    ( char_self.world() != nullptr ? char_self.world() :
+      &g->runtime() )->events()->send<event_type::loses_mutation>( char_self.getID(), mut );
     char_self.unset_mutation( mut );
 
     bool mutation_replaced = false;
@@ -2590,11 +2602,14 @@ void ccb::domains::character::cross_threshold( Character &char_self,  const muta
                        _( "Something strains mightily for a moment… and then… you're… FREE!" ) );
     // Thresholds can cancel unpurifiable traits
     for( const trait_id &canceled : thrdata.cancels ) {
-        get_event_bus().send<event_type::loses_mutation>( char_self.getID(), canceled );
+        ( char_self.world() != nullptr ? char_self.world() :
+          &g->runtime() )->events()->send<event_type::loses_mutation>( char_self.getID(), canceled );
         char_self.unset_mutation( canceled );
     }
     char_self.set_mutation( mutation_thresh );
-    get_event_bus().send<event_type::crosses_mutation_threshold>( char_self.getID(), m_category.id );
+    ( char_self.world() != nullptr ? char_self.world() :
+      &g->runtime() )->events()->send<event_type::crosses_mutation_threshold>( char_self.getID(),
+              m_category.id );
 }
 
 static void fail_mutation_wounds( Character &guy, const bionic_id &bio, bool catastrophic )
@@ -2715,7 +2730,8 @@ void ccb::domains::character::give_all_mutations( Character &char_self,  const m
 void ccb::domains::character::unset_all_mutations( Character &char_self )
 {
     for( const trait_id &mut : char_self.get_mutations( true, true ) ) {
-        get_event_bus().send<event_type::loses_mutation>( char_self.getID(), mut );
+        ( char_self.world() != nullptr ? char_self.world() :
+          &g->runtime() )->events()->send<event_type::loses_mutation>( char_self.getID(), mut );
         char_self.unset_mutation( mut );
     }
 }

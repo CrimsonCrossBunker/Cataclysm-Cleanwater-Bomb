@@ -93,7 +93,7 @@ struct rl_vec2d;
 struct trap;
 
 double precip_mm_per_hour( precip_class p );
-void handle_weather_effects( const weather_type_id &w );
+void handle_weather_effects( weather_manager &weather, const weather_type_id &w );
 
 /**
  * Weather drawing tracking.
@@ -123,12 +123,12 @@ struct weather_sum {
 bool is_creature_outside( const Creature &target );
 bool can_creature_see_sky( const Creature &target );
 void wet_character( Character &target, int amount );
-weather_type_id get_bad_weather();
+weather_type_id get_bad_weather( const weather_manager &weather );
 std::string get_shortdirstring( int angle );
 
 std::string get_dirstring( int angle );
 
-std::string weather_forecast( const point_abs_sm &abs_sm_pos );
+std::string weather_forecast( weather_manager &weather, const point_abs_sm &abs_sm_pos );
 
 // Returns input value (in Fahrenheit) converted to whatever temperature scale set in options.
 //
@@ -150,7 +150,8 @@ int get_local_humidity( double humidity, const weather_type_id &weather, bool sh
 int get_local_windpower( int windpower, const oter_id &omter, const tripoint_abs_ms &location,
                          const int &winddirection,
                          bool sheltered = false );
-weather_sum sum_conditions( const time_point &start,
+weather_sum sum_conditions( const weather_manager &weather,
+                            const time_point &start,
                             const time_point &end,
                             const tripoint_abs_ms &location );
 
@@ -160,8 +161,9 @@ weather_sum sum_conditions( const time_point &start,
  * by the @ref map, but absolute).
  * @param tr The funnel (trap which acts as a funnel).
  */
-void retroactively_fill_from_funnel( item &it, const trap &tr, const time_point &start,
-                                     const time_point &end, const tripoint_abs_ms &pos );
+void retroactively_fill_from_funnel( const weather_manager &weather, item &it, const trap &tr,
+                                     const time_point &start, const time_point &end,
+                                     const tripoint_abs_ms &pos );
 
 double funnel_charges_per_turn( double surface_area_mm2, double rain_depth_mm_per_hour );
 
@@ -177,11 +179,13 @@ nc_color get_wind_color( double );
  * Is it warm enough to plant seeds? Will it be warm enough during the type's grow periods?
  * Also includes check for whether the tile is exposed to sunlight.
  */
-ret_val<void> warm_enough_to_plant( const tripoint_bub_ms &pos, const itype_id &it );
+ret_val<void> warm_enough_to_plant( const weather_manager &weather, const tripoint_bub_ms &pos,
+                                    const itype_id &it );
 
 bool is_wind_blocker( const tripoint_bub_ms &location );
 
-weather_type_id current_weather( const tripoint_abs_ms &location,
+weather_type_id current_weather( const weather_manager &weather,
+                                 const tripoint_abs_ms &location,
                                  const time_point &t = calendar::turn );
 
 void glare( const weather_type_id &w );
@@ -294,8 +298,5 @@ class weather_manager
         units::temperature indoor_reference_temperature;
         ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
-
-weather_manager &get_weather();
-const weather_manager &get_weather_const();
 
 #endif // CATA_SRC_WEATHER_H

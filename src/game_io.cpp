@@ -458,7 +458,7 @@ void finalize_loaded_world_entities( game &gm, map &here )
     get_auto_pickup().load_character(); // Load character auto pickup rules
     get_auto_notes_settings().load( true ); // Load character auto notes settings
     get_safemode().load_character(); // Load character safemode rules
-    zone_manager::get_manager().load_zones(); // Load character world zones
+    gm.runtime().zones()->load_zones(); // Load character world zones
     read_from_file_optional_json(
         PATH_INFO::world_base_save_path() / "uistate.json",
     []( const JsonValue & jsin ) {
@@ -956,7 +956,7 @@ bool game::save_achievements()
             character_id ) + ".json";
 
     return write_to_file( json_path_string, [&]( std::ostream & fout ) {
-        get_achievements().write_json_achievements( fout, sim_world().u.identity().name );
+        runtime().achievements()->write_json_achievements( fout, sim_world().u.identity().name );
     }, _( "player achievements" ) );
 
 }
@@ -1040,7 +1040,7 @@ bool game::save()
             !get_auto_pickup().save_character() ||
             !get_auto_notes_settings().save( true ) ||
             !get_safemode().save_character() ||
-            !zone_manager::get_manager().save_zones() ||
+            !runtime().zones()->save_zones() ||
             !write_to_file( PATH_INFO::world_base_save_path() / "uistate.json", [&](
         std::ostream & fout ) {
         JsonOut jsout( fout );

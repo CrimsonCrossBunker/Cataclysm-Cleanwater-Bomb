@@ -112,10 +112,10 @@ bool is_creature_outside( const Creature &target )
            here.get_abs_sub().z() >= 0;
 }
 
-weather_type_id get_bad_weather()
+weather_type_id get_bad_weather( const weather_manager &weather )
 {
     weather_type_id bad_weather = WEATHER_NULL;
-    for( const weather_type_id &weather_type : get_weather().get_cur_weather_gen().sorted_weather ) {
+    for( const weather_type_id &weather_type : weather.get_cur_weather_gen().sorted_weather ) {
         if( weather_type->precip == precip_class::heavy ) {
             bad_weather = weather_type;
         }
@@ -231,9 +231,9 @@ static std::optional<double> regional_precipitation_rate( const weather_type_id 
     return std::nullopt;
 }
 
-weather_type_id current_weather( const tripoint_abs_ms &location, const time_point &t )
+weather_type_id current_weather( const weather_manager &weather, const tripoint_abs_ms &location,
+                                 const time_point &t )
 {
-    weather_manager &weather = get_weather();
     const weather_generator &wgen = weather.get_cur_weather_gen();
     if( weather.weather_override != WEATHER_NULL ) {
         return weather.weather_override;
@@ -242,13 +242,12 @@ weather_type_id current_weather( const tripoint_abs_ms &location, const time_poi
 }
 
 ////// Funnels.
-weather_sum sum_conditions( const time_point &start, const time_point &end,
-                            const tripoint_abs_ms &location )
+weather_sum sum_conditions( const weather_manager &weather, const time_point &start,
+                            const time_point &end, const tripoint_abs_ms &location )
 {
     time_duration tick_size = 0_turns;
     weather_sum data;
 
-    weather_manager &weather = get_weather();
     const weather_generator &generator = weather.get_cur_weather_gen();
     const std::string eternal = get_option<std::string>( "ETERNAL_WEATHER" );
     const weather_type_id forced = eternal == "normal" ? weather.weather_override :
@@ -283,8 +282,9 @@ weather_sum sum_conditions( const time_point &start, const time_point &end,
 /**
  * Determine what a funnel has filled out of game, using funnelcontainer.bday as a starting point.
  */
-void retroactively_fill_from_funnel( item &it, const trap &tr, const time_point &start,
-                                     const time_point &end, const tripoint_abs_ms &pos )
+void retroactively_fill_from_funnel( const weather_manager &weather, item &it, const trap &tr,
+                                     const time_point &start, const time_point &end,
+                                     const tripoint_abs_ms &pos )
 {
     if( start > end || !tr.is_funnel() ) {
         return;
@@ -292,7 +292,7 @@ void retroactively_fill_from_funnel( item &it, const trap &tr, const time_point 
 
     // bday == last fill check
     ccb::domains::items::set_birthday( it,  end );
-    weather_sum data = sum_conditions( start, end, pos );
+    weather_sum data = sum_conditions( weather, start, end, pos );
 
     // Technically 0.0 division is OK, but it will be cleaner without it
     if( data.rain_amount > 0 ) {
@@ -517,8 +517,12 @@ static void apply_rain_to_map( map &terrain, const weather_type_id &w,
     if( !w->rains || w->precip == precip_class::none ) {
         return;
     }
-    const double rain_depth = get_weather_const().climate_precipitation_mm_per_hour.value_or(
-                                  precip_mm_per_hour( w->precip ) );
+    const weather_manager *const weather = ( terrain.world() != nullptr ? *terrain.world() :
+        g->runtime() ).weather();
+    const double rain_depth = ( weather != nullptr &&
+                                weather->climate_precipitation_mm_per_hour.has_value() ) ?
+                              *weather->climate_precipitation_mm_per_hour :
+                              precip_mm_per_hour( w->precip );
     fill_water_collectors( rain_depth, regions );
     const time_duration decay_time = w->precip == precip_class::very_light ? 5_turns :
                                      w->precip == precip_class::light ? 15_turns :
@@ -549,9 +553,10 @@ void Character::apply_weather_turn( map &here, const weather_type_id &w )
     }
 }
 
-void handle_weather_effects( const weather_type_id &w )
+void handle_weather_effects( weather_manager &weather, const weather_type_id &w )
 {
-    map &here = g->runtime().current_map();
+    ccb::sim::WorldRuntime &rt = weather.world() != nullptr ? *weather.world() : g->runtime();
+    map &here = rt.current_map();
     const auto &session = g->multiplayer_session();
     if( session.has_regions() ) {
         const map_simulation_regions regions = session.simulation_regions( here );
@@ -570,17 +575,16 @@ void handle_weather_effects( const weather_type_id &w )
             actor.apply_weather_turn( *terrain, w );
             ccb::domains::maps::maybe_apply_field_effect( *(terrain),  w->passive_effect, actor );
         }
-        get_weather().lightning_active = false;
+        weather.lightning_active = false;
         return;
     }
     apply_rain_to_map( here, w, nullptr );
-    apply_weather_to_player( here, w, here.world() != nullptr ? here.world()->player() :
-                             g->runtime().player() );
+    apply_weather_to_player( here, w, rt.player() );
     for( Creature &c : g->all_creatures() ) {
         ccb::domains::maps::maybe_apply_field_effect( here,  w->passive_effect, c );
     }
 
-    get_weather().lightning_active = false;
+    weather.lightning_active = false;
 }
 
 std::string to_string( const weekdays &d )
@@ -634,21 +638,21 @@ static std::string print_time_just_hour( const time_point &p )
 /**
  * Generate textual weather forecast for the specified radio tower.
  */
-std::string weather_forecast( const point_abs_sm &abs_sm_pos )
+std::string weather_forecast( weather_manager &weather, const point_abs_sm &abs_sm_pos )
 {
     std::string weather_report;
     // Local conditions
+    ccb::sim::WorldRuntime &rt = weather.world() != nullptr ? *weather.world() : g->runtime();
     const city_reference cref =
-        g->runtime().overmaps()->closest_city( tripoint_abs_sm( abs_sm_pos, 0 ) );
+        rt.overmaps()->closest_city( tripoint_abs_sm( abs_sm_pos, 0 ) );
     const std::string city_name = cref ? cref.city->name : std::string( _( "middle of nowhere" ) );
-    weather_manager &weather = get_weather();
     // Current time
     weather_report += string_format(
                           //~ %1$s: time of day, %2$s: hour of day, %3$s: city name, %4$s: weather name, %5$s: temperature value
                           _( "The current time is %1$s Eastern Standard Time.  At %2$s in %3$s, it was %4$s.  The temperature was %5$s. " ),
                           to_string_time_of_day( calendar::turn ), print_time_just_hour( calendar::turn ),
                           city_name,
-                          weather.weather_id->name, print_temperature( get_weather().temperature )
+                          weather.weather_id->name, print_temperature( weather.temperature )
                       );
 
     //weather_report += ", the dewpoint ???, and the relative humidity ???.  ";
@@ -674,7 +678,7 @@ std::string weather_forecast( const point_abs_sm &abs_sm_pos )
                                  1_hours;
     for( int d = 0; d < 6; d++ ) {
         weather_type_id forecast = WEATHER_NULL;
-        const weather_generator wgen = get_weather().get_cur_weather_gen();
+        const weather_generator wgen = weather.get_cur_weather_gen();
         for( time_point i = last_hour + d * 12_hours; i < last_hour + ( d + 1 ) * 12_hours; i += 1_hours ) {
             w_point w = wgen.get_weather( abs_ms_pos, i, g->get_seed() );
             *weather.weather_precise = w;
@@ -1055,10 +1059,11 @@ bool can_creature_see_sky( const Creature &target )
     return false;
 }
 
-ret_val<void> warm_enough_to_plant( const tripoint_bub_ms &pos, const itype_id &it )
+ret_val<void> warm_enough_to_plant( const weather_manager &weather, const tripoint_bub_ms &pos,
+                                    const itype_id &it )
 {
     std::map<time_point, units::temperature> planting_times;
-    const map &here = g->runtime().current_map();
+    const map &here = ( weather.world() != nullptr ? *weather.world() : g->runtime() ).current_map();
 
     if( !has_sunlight_access( pos ) &&
         !here.has_flag( ter_furn_flag::TFLAG_INDOOR_GROWTH, pos ) ) {
@@ -1075,7 +1080,7 @@ ret_val<void> warm_enough_to_plant( const tripoint_bub_ms &pos, const itype_id &
 
     const std::vector<std::pair<flag_id, time_duration>> &growth_stages = it->seed->get_growth_stages();
     // we will iterate a copy of the weather into the future to see if they'll be plantable then as well.
-    const weather_generator weather_gen = get_weather().get_cur_weather_gen();
+    const weather_generator weather_gen = weather.get_cur_weather_gen();
     // initialize the first...
     time_point check_date = calendar::turn;
     planting_times[check_date] = highest_temp_on_day( check_date, checked_omt, weather_gen );
@@ -1537,11 +1542,6 @@ void weather_manager::clear_temp_cache()
 {
     temperature_cache.clear();
     ground_temperature_cache.clear();
-}
-
-const weather_manager &get_weather_const()
-{
-    return const_cast<const weather_manager &>( get_weather() );
 }
 
 ///@}

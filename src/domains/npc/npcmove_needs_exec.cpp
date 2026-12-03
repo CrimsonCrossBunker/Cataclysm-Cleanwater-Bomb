@@ -113,7 +113,7 @@ std::optional<tripoint_bub_ms> npc::find_fire_spot()
         if( here.get_field( adj, fd_fire ) ) {
             continue;
         }
-        if( get_creature_tracker().creature_at( adj ) ) {
+        if( ( world() != nullptr ? world() : &g->runtime() )->creatures()->creature_at( adj ) ) {
             continue;
         }
         if( is_no_go_position( here.get_abs( adj ) ) ) {

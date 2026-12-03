@@ -110,7 +110,8 @@ void find_mount_activity_actor::do_turn( player_activity &act, Character &who )
     const std::uint64_t activity_identity = act.identity_generation();
     shared_ptr_fast<monster> strong_monster;
     if( target_monster_uid > 0 ) {
-        strong_monster = get_creature_tracker().find_by_uid( target_monster_uid );
+        strong_monster = ( *( guy.world() != nullptr ? *guy.world() :
+                              g->runtime() ).creatures() ).find_by_uid( target_monster_uid );
     } else {
         strong_monster = guy.chosen_mount.lock();
         if( strong_monster ) {
@@ -130,7 +131,8 @@ void find_mount_activity_actor::do_turn( player_activity &act, Character &who )
             mon->remove_effect( effect_controlled );
             if( g->find_npc( npc_id ) != &guy ||
                 act.identity_generation() != activity_identity ||
-                get_creature_tracker().find_by_uid( selected_uid ) != strong_monster ) {
+                ( *( guy.world() != nullptr ? *guy.world() : g->runtime() ).creatures() ).find_by_uid(
+                    selected_uid ) != strong_monster ) {
                 return;
             }
         }
@@ -155,11 +157,12 @@ void find_mount_activity_actor::do_turn( player_activity &act, Character &who )
             who.mind().activity = player_activity();
             mon->add_effect( effect_controlled, 40_turns );
             if( g->find_npc( npc_id ) != &guy || who.mind().activity ||
-                get_creature_tracker().find_by_uid( selected_uid ) != strong_monster ) {
+                ( *( guy.world() != nullptr ? *guy.world() : g->runtime() ).creatures() ).find_by_uid(
+                    selected_uid ) != strong_monster ) {
                 return;
             }
             ccb::domains::character::set_destination( who,  route,
-                                 player_activity( find_mount_activity_actor( selected_uid ) ) );
+                    player_activity( find_mount_activity_actor( selected_uid ) ) );
         }
     }
 }
@@ -266,7 +269,8 @@ static std::optional<tripoint_bub_ms> mounted_charge_knockback_tile( map &here,
         const tripoint_bub_ms landing = next + offset;
         if( here.inbounds( landing ) && !here.impassable( landing ) &&
             !ccb::domains::maps::impassable_field_at( here,  landing ) &&
-            get_creature_tracker().creature_at( landing, true ) == nullptr ) {
+            ( *( here.world() != nullptr ? *here.world() : g->runtime() ).creatures() ).creature_at( landing,
+                    true ) == nullptr ) {
             return landing;
         }
     }
@@ -316,10 +320,11 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
 
     const time_duration cooldown = cooldown_started ? 0_turns :
                                    tec_mounted_charge->activation_cooldown( who );
-    Creature *const target = get_creature_tracker().creature_at( next, true );
+    Creature *const target = ( *( who.world() != nullptr ? *who.world() :
+                                  g->runtime() ).creatures() ).creature_at( next, true );
     if( target != nullptr ) {
         if( !ccb::domains::character::try_break_relax_gas( who, _( "Your mount surges forward!" ),
-                                          _( "You are too pacified to charge." ) ) ) {
+                _( "You are too pacified to charge." ) ) ) {
             stop( act );
             return;
         }
@@ -368,7 +373,8 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
         } else {
             struck_monster->setpos( here, *landing );
         }
-        if( get_creature_tracker().creature_at( next ) != nullptr ) {
+        if( ( *( who.world() != nullptr ? *who.world() : g->runtime() ).creatures() ).creature_at(
+                next ) != nullptr ) {
             stop( act );
             return;
         }

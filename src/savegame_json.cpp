@@ -34,6 +34,7 @@
 #include "recipe.h"
 #include "recipe_dictionary.h"
 #include "sim/world/world_runtime.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "stats_tracker.h"
 #include "type_id.h"
@@ -449,7 +450,7 @@ void stats_tracker::deserialize( const JsonObject &jo )
     event_multiset gan_evts = get_events( event_type::game_avatar_new );
     if( !gan_evts.count() ) {
         const auto send_restored_event = [this]( const cata::event & event ) {
-            get_event_bus().send( event );
+            ( world() != nullptr ? *world() : g->runtime() ).events()->send( event );
             restored_avatar_events.push_back( event );
         };
         event_multiset gs_evts = get_events( event_type::game_start );

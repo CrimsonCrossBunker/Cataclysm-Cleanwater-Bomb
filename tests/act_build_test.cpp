@@ -129,7 +129,7 @@ construction setup_testcase( Character &u, std::string const &constr,
     u.cancel_activity();
     construction build = get_construction( constr );
 
-    zone_manager &zmgr = zone_manager::get_manager();
+    zone_manager &zmgr = get_zone_manager();
     shared_ptr_fast<blueprint_options> options =
         make_shared_fast<blueprint_options>( build.pre_terrain.empty() ? "" : *
                 build.pre_terrain.begin(), build.group, build.id );
@@ -218,7 +218,7 @@ void run_test_case( Character &u )
         tripoint_bub_ms const tri_gravel( tripoint::south );
         construction const pre_build =
             setup_testcase( u, "test_constr_railroad_rubble", tri_gravel, tripoint_bub_ms() );
-        zone_manager::get_manager().clear();
+        get_zone_manager().clear();
         construction const build =
             setup_testcase( u, "test_constr_remove_gravel", tri_gravel, tripoint_bub_ms() );
         // first check that we don't get stuck in a loop

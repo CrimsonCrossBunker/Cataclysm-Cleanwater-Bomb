@@ -21,6 +21,8 @@
 #include "type_id.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 bool Character::has_proficiency( const proficiency_id &prof ) const
 {
@@ -96,7 +98,8 @@ bool Character::practice_proficiency( const proficiency_id &prof, const time_dur
 
     if( learned ) {
         const character_action_guard lifetime( *this );
-        get_event_bus().send<event_type::gains_proficiency>( getID(), prof );
+        ( world() != nullptr ? world() : &g->runtime() )->events()->send<event_type::gains_proficiency>
+        ( getID(), prof );
         if( !lifetime ) {
             return learned;
         }

@@ -5,6 +5,7 @@
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "sim/world/world_runtime.h"
+#include "game.h"
 
 namespace
 {
@@ -348,7 +349,8 @@ bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat
     } );
 
     if( p.has_value() ) {
-        Creature *target = get_creature_tracker().creature_at( *p );
+        Creature *target = ( player_character.world() != nullptr ? player_character.world() :
+                             &g->runtime() )->creatures()->creature_at( *p );
         if( target ) {
             auto it = std::find( ctx.available.begin(), ctx.available.end(), target );
             if( it != ctx.available.end() ) {

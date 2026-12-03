@@ -6,6 +6,7 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -346,7 +347,8 @@ void revive_selected_corpse( monster *z, map &here, Character &player_character,
     cata_assert( raised.second );
     // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage)
     const float corpse_damage = raised.second->damage_level();
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( z != nullptr &&
+                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
     if( !g->revive_corpse( raised.first, *raised.second ) ) {
         return;
     }

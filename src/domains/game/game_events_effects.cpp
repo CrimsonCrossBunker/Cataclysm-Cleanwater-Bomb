@@ -522,7 +522,7 @@ void game::knockback( std::vector<tripoint_bub_ms> &traj, int stun, int dam_mult
     map &here = runtime().current_map();
     const tripoint_bub_ms pos = sim_world().u.pos_bub( here );
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *runtime().creatures();
     if( !creatures.creature_at( tp ) ) {
         debugmsg( _( "Nothing at (%d,%d,%d) to knockback!" ), tp.x(), tp.y(), tp.z() );
         return;
@@ -561,7 +561,7 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
     tileray tdir( dir );
     int range = flvel / 10;
     tripoint_bub_ms pt = pos;
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *runtime().creatures();
     while( range > 0 ) {
         c->underwater = false;
         const bool seen = is_u || sim_world().u.sees( here, *c );
@@ -644,8 +644,9 @@ void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const 
     }
     const bool is_u = &who == &( m.world() != nullptr ? m.world()->u() : g->runtime().u() );
     if( is_u ) {
-        get_event_bus().send<event_type::avatar_moves>( mount_type, m.ter( new_pos ).id(),
-                who.current_movement_mode(), who.is_underwater(), new_pos.z() );
+        ( m.world() != nullptr ? m.world() : &g->runtime() )->events()->send<event_type::avatar_moves>
+        ( mount_type, m.ter( new_pos ).id(),
+          who.current_movement_mode(), who.is_underwater(), new_pos.z() );
     }
     if( !lifetime ) {
         return;
@@ -661,7 +662,8 @@ void character_moves( const tripoint_abs_ms &old_abs_pos, Character &who, const 
         const oter_id &cur_ter = omb.ter( new_abs_omt );
         const oter_id &past_ter = omb.ter( old_abs_omt );
         if( is_u ) {
-            get_event_bus().send<event_type::avatar_enters_omt>( new_abs_omt.raw(), cur_ter );
+            ( m.world() != nullptr ? m.world() : &g->runtime() )->events()->send<event_type::avatar_enters_omt>
+            ( new_abs_omt.raw(), cur_ter );
             omb.add_extra_note( new_abs_omt );
         }
         if( !lifetime ) {

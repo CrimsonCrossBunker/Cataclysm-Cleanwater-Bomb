@@ -145,10 +145,10 @@ bool tutorial_game::init()
 
     // Start at noon at the end of the spring and set a fixed temperature of 20 degrees to prevent freezing
     calendar::turn = calendar::start_of_cataclysm + 8_weeks + 12_hours;
-    get_weather().forced_temperature = units::from_celsius( 20 );
+    g->runtime().weather()->forced_temperature = units::from_celsius( 20 );
 
     tutorials_seen.clear();
-    get_scent().reset();
+    g->runtime().scent()->reset();
     // We use a Z-factor of 10 so that we don't plop down tutorial rooms in the
     // middle of the "real" game world
     avatar &player_character = g->runtime().u();
@@ -376,7 +376,7 @@ void tutorial_game::post_action( action_id act )
         break;
 
         case ACTION_SAVE:
-            get_weather().forced_temperature.reset();
+            g->runtime().weather()->forced_temperature.reset();
             break;
 
         default:

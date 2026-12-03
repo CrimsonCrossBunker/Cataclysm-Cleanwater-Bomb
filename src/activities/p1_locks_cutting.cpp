@@ -641,7 +641,8 @@ std::optional<tripoint_bub_ms> lockpick_activity_actor::select_location( avatar 
     const ter_id &terr_type = here.ter( *target );
     if( *target == you.pos_bub() ) {
         you.add_msg_if_player( m_info, _( "You pick your nose and your sinuses swing open." ) );
-    } else if( get_creature_tracker().creature_at<npc>( *target ) ) {
+    } else if( ( *( you.world() != nullptr ? *you.world() :
+                    g->runtime() ).creatures() ).creature_at<npc>( *target ) ) {
         you.add_msg_if_player( m_info,
                                _( "You can pick your friends, and you can\npick your nose, but you can't pick\nyour friend's nose." ) );
     } else if( terr_type == ter_t_door_c ) {

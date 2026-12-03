@@ -462,7 +462,8 @@ void mp_log_safemode_check( int newseen, int mostseen, int safe_mode )
     int nearest = 9999;
     bool nearest_synced = false;
     std::string nearest_id;
-    for( const auto &ptr : get_creature_tracker().get_monsters_list() ) {
+    for( const auto &ptr : ( u.world() != nullptr ? u.world() :
+                             &g->runtime() )->creatures()->get_monsters_list() ) {
         monster *mon = ptr.get();
         if( !mon || mon->is_dead() ) {
             continue;

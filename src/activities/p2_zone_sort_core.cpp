@@ -206,7 +206,7 @@ void zone_sort_activity_actor::restore_viewport( Character &you )
 
 void zone_sort_activity_actor::stage_init( player_activity &, Character &you )
 {
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = ( *( you.world() != nullptr ? *you.world() : g->runtime() ).zones() );
     if( !personal_origin ) {
         personal_origin = you.pos_abs();
     }
@@ -548,7 +548,7 @@ bool zone_sort_activity_actor::find_dropoff_destination( Character &you,
 {
     ( void )src_bub;
     map &here = target_map( you );
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = ( *( you.world() != nullptr ? *you.world() : g->runtime() ).zones() );
     const zone_query_context query = query_for( you );
     const faction_id fac_id = you.get_faction_id();
 

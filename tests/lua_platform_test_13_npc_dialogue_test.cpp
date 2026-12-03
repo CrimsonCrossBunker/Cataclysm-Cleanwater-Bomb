@@ -2223,10 +2223,10 @@ TEST_CASE( "lua_platform_dialogue_clear_mission_matches_native_talk_effect",
            "[lua][platform][dialogue][missions][semantic]" )
 {
     cata::lua_platform::clear_active_runtimes();
-    mission::clear_all();
+    get_missions().clear_all();
     struct mission_cleanup {
         ~mission_cleanup() {
-            mission::clear_all();
+            get_missions().clear_all();
         }
     } cleanup;
 
@@ -2249,13 +2249,13 @@ TEST_CASE( "lua_platform_dialogue_clear_mission_matches_native_talk_effect",
         cata::lua_platform::retire_npc_handle_identity( platform_interlocutor );
     } );
 
-    mission *const native_first = mission::reserve_new(
+    mission *const native_first = get_missions().reserve_new(
                                       mission_TEST_MISSION_GOAL_CONDITION1, native_interlocutor.getID() );
-    mission *const native_selected = mission::reserve_new(
+    mission *const native_selected = get_missions().reserve_new(
                                          mission_TEST_MISSION_GOAL_CONDITION1, native_interlocutor.getID() );
-    mission *const platform_first = mission::reserve_new(
+    mission *const platform_first = get_missions().reserve_new(
                                         mission_TEST_MISSION_GOAL_CONDITION1, platform_interlocutor.getID() );
-    mission *const platform_selected = mission::reserve_new(
+    mission *const platform_selected = get_missions().reserve_new(
                                            mission_TEST_MISSION_GOAL_CONDITION1, platform_interlocutor.getID() );
     REQUIRE( native_first != nullptr );
     REQUIRE( native_selected != nullptr );
@@ -2364,13 +2364,13 @@ TEST_CASE( "lua_platform_dialogue_mission_success_matches_native_talk_effect",
     cata::lua_platform::clear_active_runtimes();
     avatar &owner = get_avatar();
     ccb::domains::character::reset_all_missions( owner );
-    mission::clear_all();
+    get_missions().clear_all();
     struct mission_success_cleanup {
         avatar &owner;
         ~mission_success_cleanup() {
             cata::lua_platform::clear_active_runtimes();
             ccb::domains::character::reset_all_missions( owner );
-            mission::clear_all();
+            get_missions().clear_all();
         }
     } cleanup{ owner };
 
@@ -2396,9 +2396,9 @@ TEST_CASE( "lua_platform_dialogue_mission_success_matches_native_talk_effect",
     faction *const shared_faction = native_interlocutor.get_faction();
     REQUIRE( shared_faction != nullptr );
     REQUIRE( platform_interlocutor.get_faction() == shared_faction );
-    mission *const native_mission = mission::reserve_new(
+    mission *const native_mission = get_missions().reserve_new(
                                         mission_TEST_MISSION_GENERIC_REWARD, native_interlocutor.getID() );
-    mission *const platform_mission = mission::reserve_new(
+    mission *const platform_mission = get_missions().reserve_new(
                                           mission_TEST_MISSION_GENERIC_REWARD, platform_interlocutor.getID() );
     REQUIRE( native_mission != nullptr );
     REQUIRE( platform_mission != nullptr );
@@ -2543,13 +2543,13 @@ TEST_CASE( "lua_platform_dialogue_mission_failure_sequence_matches_native_talk_e
     cata::lua_platform::clear_active_runtimes();
     avatar &owner = get_avatar();
     ccb::domains::character::reset_all_missions( owner );
-    mission::clear_all();
+    get_missions().clear_all();
     struct mission_failure_cleanup {
         avatar &owner;
         ~mission_failure_cleanup() {
             cata::lua_platform::clear_active_runtimes();
             ccb::domains::character::reset_all_missions( owner );
-            mission::clear_all();
+            get_missions().clear_all();
         }
     } cleanup{ owner };
 
@@ -2574,9 +2574,9 @@ TEST_CASE( "lua_platform_dialogue_mission_failure_sequence_matches_native_talk_e
         cata::lua_platform::retire_npc_handle_identity( platform_interlocutor );
     } );
 
-    mission *const native_mission = mission::reserve_new(
+    mission *const native_mission = get_missions().reserve_new(
                                         mission_TEST_MISSION_GENERIC_REWARD, native_interlocutor.getID() );
-    mission *const platform_mission = mission::reserve_new(
+    mission *const platform_mission = get_missions().reserve_new(
                                           mission_TEST_MISSION_GENERIC_REWARD, platform_interlocutor.getID() );
     REQUIRE( native_mission != nullptr );
     REQUIRE( platform_mission != nullptr );

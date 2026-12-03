@@ -53,17 +53,19 @@ struct WorldCommandExecContext {
 class ScopedWorldCommandExecContext
 {
     public:
-        explicit ScopedWorldCommandExecContext( WorldCommandExecContext *ctx ) noexcept;
+        explicit ScopedWorldCommandExecContext( ccb::sim::WorldRuntime &rt,
+                                                WorldCommandExecContext *ctx ) noexcept;
         ~ScopedWorldCommandExecContext() noexcept;
 
         ScopedWorldCommandExecContext( const ScopedWorldCommandExecContext & ) = delete;
         ScopedWorldCommandExecContext &operator=( const ScopedWorldCommandExecContext & ) = delete;
 
     private:
+        ccb::sim::WorldRuntime *rt_ = nullptr;
         WorldCommandExecContext *prev_ = nullptr;
 };
 
-WorldCommandExecContext *active_world_command_exec_context() noexcept;
+WorldCommandExecContext *active_world_command_exec_context( ccb::sim::WorldRuntime &rt ) noexcept;
 
 /**
  * Register all authoritative gameplay domain command handlers onto a

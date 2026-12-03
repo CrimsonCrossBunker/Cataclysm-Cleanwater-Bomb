@@ -183,7 +183,7 @@ void zone_sort_activity_actor::deliver_picked_items( Character &you,
     const character_action_guard lifetime( you );
     const uint64_t activity_generation = you.mind().activity.identity_generation();
     const auto context = here.get_context_reference();
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = ( *( you.world() != nullptr ? *you.world() : g->runtime() ).zones() );
     const zone_query_context query = query_for( you );
     const faction_id fac_id = you.get_faction_id();
     const tripoint_abs_ms abspos = you.pos_abs();
@@ -282,7 +282,7 @@ bool zone_sort_activity_actor::try_adjacent_delivery( Character &you, item &this
         zone_sorting::zone_items::iterator it, bool &drop_callback )
 {
     map &here = target_map( you );
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = ( *( you.world() != nullptr ? *you.world() : g->runtime() ).zones() );
     const zone_query_context query = query_for( you );
     const faction_id fac_id = you.get_faction_id();
     const tripoint_abs_ms abspos = you.pos_abs();
@@ -668,7 +668,7 @@ void zone_sort_activity_actor::stage_do( player_activity &act, Character &you )
         return lifetime && context && you.mind().activity.identity_generation() == activity_generation &&
                you.mind().activity.actor.get() == this;
     };
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = ( *( you.world() != nullptr ? *you.world() : g->runtime() ).zones() );
     const zone_query_context query = query_for( you );
     const faction_id fac_id = you.get_faction_id();
     const tripoint_abs_ms src( placement );

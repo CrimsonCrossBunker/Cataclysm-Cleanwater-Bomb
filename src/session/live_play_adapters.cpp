@@ -128,7 +128,7 @@ Creature *resolve_entity( const entity_ref &h, shared_ptr_fast<monster> &keep_mo
     if( const std::optional<std::uint64_t> mon_uid = h.as_monster_uid();
         mon_uid.has_value() &&
         *mon_uid <= static_cast<std::uint64_t>( std::numeric_limits<int64_t>::max() ) ) {
-        keep_mon = get_creature_tracker().find_by_uid( static_cast<int64_t>( *mon_uid ) );
+        keep_mon = ( *g->runtime().creatures() ).find_by_uid( static_cast<int64_t>( *mon_uid ) );
         return keep_mon.get();
     }
     return nullptr;
@@ -364,7 +364,7 @@ class live_combat_adapter final : public sim::combat::combat_world_iface
             if( !resolve_target( actor, target, who, bub, info.failure_reason ) ) {
                 return info;
             }
-            Creature *victim = get_creature_tracker().creature_at( bub, true );
+            Creature *victim = ( *g->runtime().creatures() ).creature_at( bub, true );
             shared_ptr_fast<monster> keep_mon = pin_at_monster( victim );
             const int hp_before = victim ? total_hp( *victim ) : 0;
             protocol::MeleeAttackCmd melee;
@@ -388,7 +388,7 @@ class live_combat_adapter final : public sim::combat::combat_world_iface
             if( !resolve_target( actor, target, who, bub, info.failure_reason ) ) {
                 return info;
             }
-            Creature *victim = get_creature_tracker().creature_at( bub, true );
+            Creature *victim = ( *g->runtime().creatures() ).creature_at( bub, true );
             shared_ptr_fast<monster> keep_mon = pin_at_monster( victim );
             const int hp_before = victim ? total_hp( *victim ) : 0;
             protocol::FirearmActionCmd fire;
@@ -412,7 +412,7 @@ class live_combat_adapter final : public sim::combat::combat_world_iface
             if( !resolve_target( actor, target, who, bub, info.failure_reason ) ) {
                 return info;
             }
-            Creature *victim = get_creature_tracker().creature_at( bub, true );
+            Creature *victim = ( *g->runtime().creatures() ).creature_at( bub, true );
             shared_ptr_fast<monster> keep_mon = pin_at_monster( victim );
             const int hp_before = victim ? total_hp( *victim ) : 0;
             protocol::ThrowCmd thr;
@@ -431,7 +431,7 @@ class live_combat_adapter final : public sim::combat::combat_world_iface
     private:
         static shared_ptr_fast<monster> pin_at_monster( Creature *c ) {
             if( const std::optional<std::uint64_t> uid = c ? c->ensure_monster_uid() : std::nullopt ) {
-                return get_creature_tracker().find_by_uid( static_cast<int64_t>( *uid ) );
+                return ( *g->runtime().creatures() ).find_by_uid( static_cast<int64_t>( *uid ) );
             }
             return nullptr;
         }

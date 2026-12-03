@@ -82,6 +82,7 @@ class zone_type
         static void load_zones( const JsonObject &jo, const std::string &src );
         static void finalize_all();
         static void reset();
+        static std::uint64_t revision() noexcept;
         void load( const JsonObject &jo, std::string_view );
         /**
          * All zone types in the game.
@@ -571,7 +572,7 @@ class zone_data
         tripoint_rel_ms personal_end;
         // for personal zones a cached value for the global shift to where the player was at activity start
         tripoint_abs_ms cached_shift;
-        shared_ptr_fast<zone_options> options;
+        shared_ptr_fast<zone_options> options_;
         bool is_displayed;
         // Transient object identity for generation-safe native handles.  Copies
         // and moves of the same logical zone retain the anchor, while a newly
@@ -603,7 +604,7 @@ class zone_data
             personal_start = tripoint_rel_ms::zero;
             personal_end = tripoint_rel_ms::zero;
             cached_shift = tripoint_abs_ms::zero;
-            options = nullptr;
+            options_ = nullptr;
             is_displayed = false;
         }
 
@@ -622,9 +623,9 @@ class zone_data
 
             // ensure that supplied options is of correct class
             if( _options == nullptr || !zone_options::is_valid( type, *_options ) ) {
-                options = zone_options::create( type );
+                options_ = zone_options::create( type );
             } else {
-                options = _options;
+                options_ = _options;
             }
         }
 
@@ -751,13 +752,13 @@ class zone_data
         }
         tripoint_abs_ms get_center_point() const;
         bool has_options() const {
-            return options->has_options();
+            return options_->has_options();
         }
-        const zone_options &get_options() const {
-            return *options;
+        const zone_options &options() const {
+            return *options_;
         }
-        zone_options &get_options() {
-            return *options;
+        zone_options &options() {
+            return *options_;
         }
         // check if the entry is inside
         // if cached is set to true, use the cached location instead of the current player location
@@ -814,7 +815,9 @@ class zone_manager
         //copy of original data to be re-added
         std::vector < zone_data > removed_vzones; // NOLINT(cata-serialize)
 
-        std::map < zone_type_id, zone_type > types; // NOLINT(cata-serialize)
+        mutable std::map < zone_type_id, zone_type > types; // NOLINT(cata-serialize)
+        mutable std::uint64_t types_revision_ = 0; // NOLINT(cata-serialize)
+        void ensure_types_synced() const;
 
         // a count of the number of personal zones the character has
         int num_personal_zones = 0; // NOLINT(cata-serialize)
@@ -853,11 +856,6 @@ class zone_manager
         zone_manager( const zone_manager & ) = default;
         zone_manager &operator=( zone_manager && ) = default;
         zone_manager &operator=( const zone_manager & ) = default;
-
-        static zone_manager &get_manager() {
-            static zone_manager manager;
-            return manager;
-        }
 
         void clear();
         uint64_t revision() const {
@@ -898,6 +896,7 @@ class zone_manager
             return zones.size();
         }
         const std::map < zone_type_id, zone_type > &get_types() const {
+            ensure_types_synced();
             return types;
         }
         void refresh_types();

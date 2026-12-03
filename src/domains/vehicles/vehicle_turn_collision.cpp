@@ -202,10 +202,12 @@ void ccb::domains::vehicles::autopilot::autopilot_patrol( vehicle &veh_self,  ma
             ccb::domains::vehicles::autopilot::stop_autodriving( veh_self );
             return;
         }
-        ccb::domains::vehicles::autopilot::drive_to_local_target( veh_self,  here, veh_self.autodrive_local_target, false );
+        ccb::domains::vehicles::autopilot::drive_to_local_target( veh_self,  here,
+                veh_self.autodrive_local_target, false );
         return;
     }
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = ( *( veh_self.world() != nullptr &&
+                             veh_self.world()->zones() != nullptr ? veh_self.world()->zones() : g->runtime().zones() ) );
     const auto &zone_src_set =
         mgr.get_near( zone_type_VEHICLE_PATROL, veh_self.pos_abs(), MAX_VIEW_DISTANCE, nullptr, veh_self.patrol_faction );
     if( zone_src_set.empty() ) {
@@ -344,7 +346,9 @@ bool ccb::domains::vehicles::autopilot::precollision_check( vehicle &veh_self,  
     // Check the tileray in the direction we need to head towards.
     std::set<point_abs_ms> points_to_check = ccb::domains::vehicles::autopilot::immediate_path( veh_self,  &here, angle );
     bool stop = false;
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( veh_self.world() != nullptr &&
+                                       veh_self.world()->creatures() != nullptr ? veh_self.world()->creatures() :
+                                       g->runtime().creatures() ) );
     for( const point_abs_ms &pt_elem : points_to_check ) {
         point_bub_ms elem = here.get_bub( pt_elem );
         if( stop ) {

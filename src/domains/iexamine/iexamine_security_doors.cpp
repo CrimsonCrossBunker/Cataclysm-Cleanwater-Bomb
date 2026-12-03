@@ -376,7 +376,9 @@ void iexamine::rubble( Character &you, const tripoint_bub_ms &examp )
     }
     map &here = target_map( you );
     if( here.veh_at( examp ) || here.can_see_trap_at( examp, you ) ||
-        get_creature_tracker().creature_at( examp ) != nullptr ) {
+        ( *( you.world() != nullptr &&
+             you.world()->creatures() != nullptr ? you.world()->creatures() :
+             g->runtime().creatures() ) ).creature_at( examp ) != nullptr ) {
         const std::string prompt_msg = string_format( _( "Clear up that %s?" ), here.furnname( examp ) );
         if( !ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::rubble_clear", prompt_msg ) ) {

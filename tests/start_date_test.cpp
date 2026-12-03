@@ -9,6 +9,7 @@
 #include "options_helpers.h"
 #include "scenario.h"
 #include "string_id.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 static const string_id<scenario> scenario_test_custom_both( "test_custom_both" );
 static const string_id<scenario> scenario_test_custom_cataclysm( "test_custom_cataclysm" );

@@ -18,6 +18,8 @@
 #include "string_formatter.h"
 #include "talker.h"
 
+#include "sim/world/world_runtime.h"
+#include "game.h"
 diag_value const &read_var_value( const var_info &info, const_dialogue const &d )
 {
     static diag_value const null_val;
@@ -27,7 +29,8 @@ diag_value const &read_var_value( const var_info &info, const_dialogue const &d 
 
 diag_value const *maybe_read_var_value( const var_info &info, const_dialogue const &d )
 {
-    global_variables &globvars = get_globals();
+    global_variables &globvars = ( *( d.world() != nullptr ? *d.world() :
+                                      g->runtime() ).global_vars() );
     switch( info.type ) {
         case var_type::global:
             return globvars.maybe_get_global_value( info.name );

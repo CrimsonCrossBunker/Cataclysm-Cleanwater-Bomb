@@ -453,7 +453,8 @@ bool computer_session::can_activate( computer_action action, const map &here, co
             return ccb::domains::maps::has_nearby_ter( here,  you.pos_bub(), ter_t_reinforced_glass_lab, 3 );
 
         case COMPACT_TERMINATE: {
-            creature_tracker &creatures = get_creature_tracker();
+            creature_tracker &creatures = *( here.world() != nullptr ? here.world() :
+                                             &g->runtime() )->creatures();
             for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
                 monster *const mon = creatures.creature_at<monster>( p );
                 if( !mon ) {
@@ -606,7 +607,8 @@ void computer_session::helper_release( float radius, map &here, const avatar &yo
 
 void computer_session::action_release( map &here, avatar &you )
 {
-    get_event_bus().send<event_type::releases_subspace_specimens>();
+    ( you.world() != nullptr ? you.world() :
+      &g->runtime() )->events()->send<event_type::releases_subspace_specimens>();
     helper_release( 25.0, here, you );
 }
 
@@ -623,8 +625,9 @@ void computer_session::action_release_bionics( map &here, avatar &you )
 
 void computer_session::action_terminate( map &here, avatar &you )
 {
-    get_event_bus().send<event_type::terminates_subspace_specimens>();
-    creature_tracker &creatures = get_creature_tracker();
+    const ccb::sim::WorldRuntime *const rt = here.world() != nullptr ? here.world() : &g->runtime();
+    rt->events()->send<event_type::terminates_subspace_specimens>();
+    creature_tracker &creatures = *rt->creatures();
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
         monster *const mon = creatures.creature_at<monster>( p );
         if( !mon ) {
@@ -639,7 +642,8 @@ void computer_session::action_terminate( map &here, avatar &you )
 
 void computer_session::action_portal( map &here, avatar & /*you*/ )
 {
-    get_event_bus().send<event_type::opens_portal>();
+    ( here.world() != nullptr ? here.world() :
+      &g->runtime() )->events()->send<event_type::opens_portal>();
     for( const tripoint_bub_ms &tmp : here.points_on_zlevel() ) {
         int numtowers = 0;
         for( const tripoint_bub_ms &tmp2 : here.points_in_radius( tmp, 2 ) ) {
@@ -662,7 +666,8 @@ void computer_session::action_cascade( map &here, avatar &you )
     if( !query_bool( _( "WARNING: Resonance cascade carries severe risk!  Continue?" ) ) ) {
         return;
     }
-    get_event_bus().send<event_type::causes_resonance_cascade>();
+    ( you.world() != nullptr ? you.world() :
+      &g->runtime() )->events()->send<event_type::causes_resonance_cascade>();
     tripoint_bub_ms player_pos = you.pos_bub();
     std::vector<tripoint_bub_ms> cascade_points;
     for( const tripoint_bub_ms &dest : here.points_in_radius( player_pos, 10 ) ) {
@@ -772,7 +777,8 @@ void computer_session::action_miss_disarm( map &here, avatar &you )
     const std::string prompt_msg = _( "Disarm missile." );
     if( ccb::sim::prompts::confirm_gameplay_yn(
             "computer_session::action_miss_disarm", prompt_msg ) ) {
-        get_event_bus().send<event_type::disarms_nuke>();
+        ( you.world() != nullptr ? you.world() :
+          &g->runtime() )->events()->send<event_type::disarms_nuke>();
         add_msg( m_info, _( "Nuclear missile disarmed!" ) );
         //disable missile.
         comp.options.clear();
@@ -956,7 +962,8 @@ void computer_session::action_elevator_on( map &here, avatar & /*you*/ )
 
 void computer_session::action_amigara_log( map &here, avatar &you )
 {
-    get_timed_events().add( timed_event_type::AMIGARA_WHISPERS, calendar::turn + 5_minutes );
+    ( here.world() != nullptr ? here.world() : &g->runtime() )->timed_events()->add(
+        timed_event_type::AMIGARA_WHISPERS, calendar::turn + 5_minutes );
 
     tripoint_abs_sm abs_loc = here.get_abs_sub();
     point_abs_sm abs_sub = abs_loc.xy();
@@ -999,9 +1006,10 @@ void computer_session::action_amigara_log( map &here, avatar &you )
     reset_terminal();
 }
 
-void computer_session::action_amigara_start( map & /*here*/, avatar & /*you*/ )
+void computer_session::action_amigara_start( map &here, avatar & /*you*/ )
 {
-    get_timed_events().add( timed_event_type::AMIGARA, calendar::turn + 10_seconds );
+    ( here.world() != nullptr ? here.world() : &g->runtime() )->timed_events()->add(
+        timed_event_type::AMIGARA, calendar::turn + 10_seconds );
     // Disable this action to prevent further amigara events, which would lead to
     // further amigara monster, which would lead to further artifacts.
     comp.remove_option( COMPACT_AMIGARA_START );
@@ -1059,7 +1067,8 @@ void computer_session::action_repeater_mod( map &here, avatar &you )
 
 void computer_session::action_download_software( map & /*here*/, avatar &you )
 {
-    mission *miss = mission::find( comp.mission_id );
+    mission *miss = ( you.world() != nullptr ? you.world() : &g->runtime() )->missions()->find(
+                        comp.mission_id );
     if( miss == nullptr ) {
         debugmsg( _( "Computer couldn't find its mission!" ) );
         return;
@@ -1210,7 +1219,8 @@ void computer_session::action_srcf_seal_order( map & /*here*/, avatar & /*you*/ 
 
 void computer_session::action_srcf_seal( map &here, avatar &you )
 {
-    get_event_bus().send<event_type::seals_hazardous_material_sarcophagus>();
+    ( you.world() != nullptr ? you.world() :
+      &g->runtime() )->events()->send<event_type::seals_hazardous_material_sarcophagus>();
     print_line( _( "Charges Detonated" ) );
     print_line( _( "Backup Generator Power Failing" ) );
     print_line( _( "Evacuate Immediately" ) );
@@ -1591,7 +1601,8 @@ void computer_session::failure_shutdown( map &here, avatar &you )
 
 void computer_session::failure_alarm( map & /*here*/, avatar &you )
 {
-    get_event_bus().send<event_type::triggers_alarm>( you.getID() );
+    ( you.world() != nullptr ? you.world() :
+      &g->runtime() )->events()->send<event_type::triggers_alarm>( you.getID() );
     sounds::sound( you.pos_bub(), 60, sounds::sound_t::alarm, _( "an alarm sound!" ),
                    false,
                    "environment",
@@ -1673,7 +1684,8 @@ void computer_session::failure_pump_leak( map &here, avatar & /*you*/ )
 
 void computer_session::failure_amigara( map &here, avatar &you )
 {
-    get_timed_events().add( timed_event_type::AMIGARA, calendar::turn + 30_seconds );
+    ( here.world() != nullptr ? here.world() : &g->runtime() )->timed_events()->add(
+        timed_event_type::AMIGARA, calendar::turn + 30_seconds );
     you.add_effect( effect_amigara, 2_minutes );
     explosion_handler::explosion( &you,
                                   tripoint_bub_ms( rng( 0, MAPSIZE_X ), rng( 0, MAPSIZE_Y ), here.get_abs_sub().z() ), 10, 0.7, false,
@@ -1731,7 +1743,8 @@ void computer_session::action_emerg_ref_center( map & /*here*/, avatar &you )
 
     if( !has_mission ) {
         mission *new_mission =
-            mission::reserve_new( mission_MISSION_REACH_REFUGEE_CENTER, character_id() );
+            ( you.world() != nullptr ? you.world() : &g->runtime() )->missions()->reserve_new(
+                mission_MISSION_REACH_REFUGEE_CENTER, character_id() );
         new_mission->assign( you );
         mission_target = new_mission->get_target();
     }

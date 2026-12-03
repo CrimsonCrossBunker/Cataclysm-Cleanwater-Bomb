@@ -343,7 +343,8 @@ std::map < item, int > ccb::domains::vehicles::interaction::prepare_tools( const
             if( !is_sm_tile_outside( here.get_abs( vp_pos ) ) ) {
                 continue;
             }
-            const weather_type_id wtype = current_weather( veh_self.pos_abs() );
+            const weather_type_id wtype = current_weather( *( veh_self.world() != nullptr ? veh_self.world() :
+                &g->runtime() )->weather(), veh_self.pos_abs() );
             if( incident_sun_irradiance( wtype, calendar::turn ) <= irradiance::high ) {
                 continue;
             }

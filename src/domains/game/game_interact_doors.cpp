@@ -488,7 +488,7 @@ void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
         return;
     }
 
-    Creature *c = get_creature_tracker().creature_at( examp );
+    Creature *c = runtime().creatures()->creature_at( examp );
     if( c != nullptr ) {
         monster *mon = dynamic_cast<monster *>( c );
         if( mon != nullptr ) {

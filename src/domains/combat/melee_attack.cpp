@@ -749,7 +749,9 @@ int monster::emit_character_melee_attack_event( Character &attacker, const itype
 {
     cata::event e = cata::event::make<event_type::character_melee_attacks_monster>(
                         attacker.getID(), weapon, hits, type->id );
-    get_event_bus().send_with_talker( &attacker, this, e );
+    ( *( world() != nullptr &&
+         world()->events() != nullptr ? world()->events() : g->runtime().events() ) ).send_with_talker(
+             &attacker, this, e );
     return type->melee_training_cap;
 }
 
@@ -758,7 +760,9 @@ int Character::emit_character_melee_attack_event( Character &attacker, const ity
 {
     cata::event e = cata::event::make<event_type::character_melee_attacks_character>(
                         attacker.getID(), weapon, hits, getID(), get_name() );
-    get_event_bus().send_with_talker( &attacker, this, e );
+    ( *( world() != nullptr &&
+         world()->events() != nullptr ? world()->events() : g->runtime().events() ) ).send_with_talker(
+             &attacker, this, e );
     return MAX_SKILL;
 }
 

@@ -3,6 +3,7 @@
 #define CATA_SRC_TALKER_H
 
 #include "coords_fwd.h"
+#include "core/world_services_fwd.h"
 #include "effect.h"
 #include "item.h"
 #include "math_parser_diag_value.h"
@@ -86,6 +87,9 @@ class const_talker
             return nullptr;
         }
         virtual vehicle const *get_const_vehicle() const {
+            return nullptr;
+        }
+        virtual ccb::sim::WorldRuntime *world() const noexcept {
             return nullptr;
         }
 

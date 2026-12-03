@@ -2,6 +2,7 @@
 #include "player_control.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 static const flag_id json_flag_DIGGABLE( "DIGGABLE" );
 static const flag_id json_flag_EASY_DECONSTRUCT( "EASY_DECONSTRUCT" );
 static const flag_id json_flag_FLAT( "FLAT" );
@@ -271,7 +272,8 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
         return false;
     }
     if( avoid_creatures ) {
-        Creature *c = get_creature_tracker().creature_at( get_abs( p ), true );
+        Creature *c = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).creature_at(
+                          get_abs( p ), true );
         if( c ) {
             return false;
         }
@@ -393,7 +395,7 @@ bool map::ter_set( const tripoint_bub_ms &p, const ter_id &new_terrain, bool avo
     }
 
     if( ( old_t.movecost == 0 ) != ( new_t.movecost == 0 ) ) {
-        get_creature_tracker().invalidate_reachability_cache();
+        ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).invalidate_reachability_cache();
     }
     ccb::domains::maps::support_dirty( *this,  p + tripoint::above );
 
@@ -443,9 +445,11 @@ void ccb::domains::maps::refresh_terrain_cache( map &map_self,  const tripoint_b
 }
 
 
-void ccb::domains::maps::kill_creature( map &map_self,  const tripoint_bub_ms &p, bool remove_corpse )
+void ccb::domains::maps::kill_creature( map &map_self,  const tripoint_bub_ms &p,
+                                        bool remove_corpse )
 {
-    Creature *tmp_critter = get_creature_tracker().creature_at( map_self.get_abs( p ), true );
+    Creature *tmp_critter = ( *( map_self.world() != nullptr ? *map_self.world() :
+                                 g->runtime() ).creatures() ).creature_at( map_self.get_abs( p ), true );
     if( tmp_critter != nullptr &&
         ( ( tmp_critter->world() != nullptr && tmp_critter->world()->controls() != nullptr ) ?
           !tmp_critter->world()->controls()->controlled( *tmp_critter ) :

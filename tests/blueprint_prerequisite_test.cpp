@@ -32,7 +32,7 @@ TEST_CASE( "blueprints_dig_directly_instead_of_creating_graves", "[blueprint_pre
     const std::string ground = GENERATE( "t_dirt", "t_sand", "t_grave_new" );
     here.ter_set( pos, ter_id( ground ) );
     auto options = make_shared_fast<blueprint_options>( "", build.group, build.id );
-    zone_manager::get_manager().add( "digging blueprint", zone_type_CONSTRUCTION_BLUEPRINT,
+    get_zone_manager().add( "digging blueprint", zone_type_CONSTRUCTION_BLUEPRINT,
                                      you.get_faction()->id, false, true,
                                      here.get_abs( pos ), here.get_abs( pos ), options );
     multi_build_construction_activity_actor actor;

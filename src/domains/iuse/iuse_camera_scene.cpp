@@ -423,7 +423,9 @@ std::string effects_description_for_creature( Creature *const creature, std::str
         }
         if( creature->has_effect( effect_riding ) ) {
             pose = _( "rides" );
-            monster *const mon = get_creature_tracker().creature_at<monster>( creature->pos_bub(), false );
+            monster *const mon = ( *( creature->world() != nullptr &&
+                                      creature->world()->creatures() != nullptr ? creature->world()->creatures() :
+                                      g->runtime().creatures() ) ).creature_at<monster>( creature->pos_bub(), false );
             figure_effects += pronoun_gender + string_format( _( " is riding %s.  " ),
                 colorize( mon->name(), c_light_blue ) );
         }

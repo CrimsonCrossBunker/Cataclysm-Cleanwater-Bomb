@@ -270,7 +270,7 @@ const pathfinding_settings &npc::get_pathfinding_settings( bool no_bashing ) con
 std::function<bool( const tripoint_bub_ms & )> npc::get_path_avoid() const
 {
     return [this]( const tripoint_bub_ms & p ) {
-        if( get_creature_tracker().creature_at( p ) ) {
+        if( ( world() != nullptr ? world() : &g->runtime() )->creatures()->creature_at( p ) ) {
             return true;
         }
         map &here = ( world() != nullptr &&

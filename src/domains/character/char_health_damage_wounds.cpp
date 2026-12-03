@@ -293,10 +293,11 @@ void Character::apply_damage( Creature *source, bodypart_id hurt, int dam,
     if( source ) {
         cata::event e = cata::event::make<event_type::character_takes_damage>( getID(), dam_to_bodypart,
             part_to_damage.id(), pain );
-        get_event_bus().send_with_talker( this, source, e );
+        ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send_with_talker( this, source, e );
     } else {
-        get_event_bus().send<event_type::character_takes_damage>( getID(), dam_to_bodypart,
-                part_to_damage.id(), pain );
+        ( *( world() != nullptr ? *world() :
+             g->runtime() ).events() ).send<event_type::character_takes_damage>( getID(), dam_to_bodypart,
+                     part_to_damage.id(), pain );
     }
     if( !lifetime || mind_.activity.identity_generation() != activity_generation ) {
         return;
@@ -525,10 +526,13 @@ void Character::hurtall( int dam, Creature *source, bool disturb /*= true*/ )
         if( source ) {
             cata::event e = cata::event::make<event_type::character_takes_damage>( getID(), dam_to_bodypart,
                 bp.id(), pain / body_parts.size() );
-            get_event_bus().send_with_talker( this, source == nullptr ? nullptr : source, e );
+            ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send_with_talker( this,
+                    source == nullptr ? nullptr : source, e );
         } else {
-            get_event_bus().send<event_type::character_takes_damage>( getID(), dam_to_bodypart, bp.id(),
-                    pain / body_parts.size() );
+            ( *( world() != nullptr ? *world() :
+                 g->runtime() ).events() ).send<event_type::character_takes_damage>( getID(), dam_to_bodypart,
+                         bp.id(),
+                         pain / body_parts.size() );
         }
 
     }

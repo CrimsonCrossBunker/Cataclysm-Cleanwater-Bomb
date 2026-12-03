@@ -234,7 +234,8 @@ bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attac
         map &here = ( char_self.world() != nullptr &&
                       char_self.world()->active_map_context() != nullptr ) ?
                     char_self.world()->current_map() : g->runtime().current_map();
-        creature_tracker &creatures = get_creature_tracker();
+        creature_tracker &creatures = ( *( char_self.world() != nullptr ? *char_self.world() :
+                                           g->runtime() ).creatures() );
 
         // No need to recalculate it in-loop, breaking previous grabs doesn't change skills
         float skill_factor = std::min( 0.8f,

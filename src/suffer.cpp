@@ -393,7 +393,8 @@ void suffer::while_grabbed( Character &you )
     map &here = ( you.world() != nullptr &&
                   you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
                 g->runtime().current_map();
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( you.world() != nullptr ? *you.world() :
+                                       g->runtime() ).creatures() );
     int crowd = 0;
     float crowd_pressure = 0.0f;
     int impassable_ter = 0;
@@ -817,9 +818,11 @@ void suffer::in_sunlight( Character &you )
         const bool leafiest = you.has_trait( trait_LEAVES3 );
         const double sleeve_factor = ccb::domains::character::armwear_factor( you );
         const bool has_hat = ccb::domains::character::wearing_something_on( you,  bodypart_id( "head" ) );
-        const float weather_factor = std::min( incident_sun_irradiance( get_weather().weather_id,
+        const float weather_factor = std::min( incident_sun_irradiance( ( *( you.world() != nullptr ?
+            *you.world() : g->runtime() ).weather() ).weather_id,
             calendar::turn ) / irradiance::moderate, 1.f );
-        const int player_local_temp = units::to_fahrenheit( get_weather().get_temperature(
+        const int player_local_temp = units::to_fahrenheit( ( *( you.world() != nullptr ? *you.world() :
+            g->runtime() ).weather() ).get_temperature(
                 position ) );
         const int flux = ( player_local_temp - 65 ) / 2;
         if( !has_hat ) {
@@ -845,34 +848,52 @@ void suffer::in_sunlight( Character &you )
     }
 
     if( ( you.has_trait( trait_TROGLO ) || you.has_trait( trait_TROGLO2 ) ) &&
-        incident_sun_irradiance( get_weather().weather_id, calendar::turn ) > irradiance::moderate ) {
-        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:troglo", "Sunlight", -1 );
-        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::dex, "suffer:troglo", "Sunlight", -1 );
+        incident_sun_irradiance( ( *( you.world() != nullptr ? *you.world() :
+                                      g->runtime() ).weather() ).weather_id, calendar::turn ) > irradiance::moderate ) {
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:troglo",
+                "Sunlight", -1 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::dex, "suffer:troglo",
+                "Sunlight", -1 );
         ccb::domains::character::add_miss_reason( you,  _( "The sunlight distracts you." ), 1 );
-        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::intel, "suffer:troglo", "Sunlight", -1 );
-        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::per, "suffer:troglo", "Sunlight", -1 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::intel, "suffer:troglo",
+                "Sunlight", -1 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::per, "suffer:troglo",
+                "Sunlight", -1 );
     }
     if( you.has_trait( trait_TROGLO2 ) &&
-        incident_sun_irradiance( get_weather().weather_id, calendar::turn ) > irradiance::low ) {
-        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:troglo2", "Sunlight", -1 );
-        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::dex, "suffer:troglo2", "Sunlight", -1 );
+        incident_sun_irradiance( ( *( you.world() != nullptr ? *you.world() :
+                                      g->runtime() ).weather() ).weather_id, calendar::turn ) > irradiance::low ) {
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:troglo2",
+                "Sunlight", -1 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::dex, "suffer:troglo2",
+                "Sunlight", -1 );
         ccb::domains::character::add_miss_reason( you,  _( "The sunlight distracts you." ), 1 );
-        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::intel, "suffer:troglo2", "Sunlight", -1 );
-        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::per, "suffer:troglo2", "Sunlight", -1 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::intel, "suffer:troglo2",
+                "Sunlight", -1 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::per, "suffer:troglo2",
+                "Sunlight", -1 );
     }
     if( you.has_flag( json_flag_DAYFEAR ) ) {
-        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:dayfear", "Sunlight", -2 );
-        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::dex, "suffer:dayfear", "Sunlight", -2 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:dayfear",
+                "Sunlight", -2 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::dex, "suffer:dayfear",
+                "Sunlight", -2 );
         ccb::domains::character::add_miss_reason( you,  _( "You fear the sunlight!" ), 2 );
-        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::intel, "suffer:dayfear", "Sunlight", -2 );
-        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::per, "suffer:dayfear", "Sunlight", -2 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::intel, "suffer:dayfear",
+                "Sunlight", -2 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::per, "suffer:dayfear",
+                "Sunlight", -2 );
     }
     if( you.has_trait( trait_TROGLO3 ) ) {
-        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:troglo3", "Sunlight", -4 );
-        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::dex, "suffer:troglo3", "Sunlight", -4 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::str, "suffer:troglo3",
+                "Sunlight", -4 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::dex, "suffer:troglo3",
+                "Sunlight", -4 );
         ccb::domains::character::add_miss_reason( you,  _( "You can't stand the sunlight!" ), 4 );
-        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::intel, "suffer:troglo3", "Sunlight", -4 );
-        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::per, "suffer:troglo3", "Sunlight", -4 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::intel, "suffer:troglo3",
+                "Sunlight", -4 );
+        ccb::domains::character::add_stat_modifier( you,  ccb::sim::StatId::per, "suffer:troglo3",
+                "Sunlight", -4 );
     }
 }
 
@@ -1218,7 +1239,8 @@ void suffer::from_radiation( Character &you )
         // 1000 rads = 900 / 10000 = 9 / 100 = 10% !!!
         // 2000 rads = 2000 / 10000 = 1 / 5 = 20% !!!
         if( get_option<bool>( "RAD_MUTATION" ) && rng( 100, 10000 ) < you.get_rad() ) {
-            get_event_bus().send<event_type::character_radioactively_mutates>( you.getID() );
+            ( *( you.world() != nullptr ? *you.world() :
+                 g->runtime() ).events() ).send<event_type::character_radioactively_mutates>( you.getID() );
         }
         if( you.get_rad() > 50 && rng( 1, 3000 ) < you.get_rad() &&
             ( you.metabolism().stomach.contains() > 0_ml || radiation_increasing || !you.in_sleep_state() ) ) {
@@ -1945,15 +1967,17 @@ void ccb::domains::character::mend( Character &char_self,  int rate_multiplier )
         if( eff.get_duration() >= eff.get_max_duration() ) {
             char_self.set_part_hp_cur( bp, 1 );
             char_self.remove_effect( effect_mending, bp );
-            get_event_bus().send<event_type::broken_bone_mends>( char_self.getID(), bp );
+            ( *( char_self.world() != nullptr ? *char_self.world() :
+                 g->runtime() ).events() ).send<event_type::broken_bone_mends>( char_self.getID(), bp );
             //~ %s is bodypart
             char_self.add_msg_if_player( m_good, _( "Your %s has started to mend!" ),
-                               body_part_name( bp ) );
+                                         body_part_name( bp ) );
         }
     }
 }
 
-void ccb::domains::character::drench( Character &char_self,  int saturation, const body_part_set &flags, bool ignore_waterproof )
+void ccb::domains::character::drench( Character &char_self,  int saturation,
+                                      const body_part_set &flags, bool ignore_waterproof )
 {
     bool in_shell = char_self.has_active_mutation( trait_SHELL2 ) ||
                     char_self.has_active_mutation( trait_SHELL3 );
@@ -2146,13 +2170,15 @@ void Character::add_addiction( const addiction_id &type, int strength )
         const std::string type_name = type->get_type_name().translated();
         add_msg_debug( debugmode::DF_CHAR_HEALTH, "%s got addicted to %s", disp_name(), type_name );
         metabolism_.addictions.emplace_back( type, 1 );
-        get_event_bus().send<event_type::gains_addiction>( getID(), type );
+        ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send<event_type::gains_addiction>
+        ( getID(), type );
     }
 }
 
 bool ccb::domains::character::has_addiction( const Character &char_self,  const addiction_id &type )
 {
-    return std::any_of( char_self.metabolism().addictions.begin(), char_self.metabolism().addictions.end(),
+    return std::any_of( char_self.metabolism().addictions.begin(),
+                        char_self.metabolism().addictions.end(),
     [type]( const addiction & ad ) {
         return ad.type == type && ad.intensity >= MIN_ADDICTION_LEVEL;
     } );
@@ -2167,13 +2193,16 @@ void Character::rem_addiction( const addiction_id &type )
 
     if( iter != metabolism_.addictions.end() ) {
         metabolism_.addictions.erase( iter );
-        get_event_bus().send<event_type::loses_addiction>( getID(), type );
+        ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send<event_type::loses_addiction>
+        ( getID(), type );
     }
 }
 
-int ccb::domains::character::addiction_level( const Character &char_self,  const addiction_id &type )
+int ccb::domains::character::addiction_level( const Character &char_self,
+        const addiction_id &type )
 {
-    auto iter = std::find_if( char_self.metabolism().addictions.begin(), char_self.metabolism().addictions.end(),
+    auto iter = std::find_if( char_self.metabolism().addictions.begin(),
+                              char_self.metabolism().addictions.end(),
     [type]( const addiction & ad ) {
         return ad.type == type;
     } );

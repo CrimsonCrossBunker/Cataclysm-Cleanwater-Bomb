@@ -5068,12 +5068,12 @@ bool cata_tiles::draw_zone_mark( const tripoint_bub_ms &p, lit_level ll, int &he
         return false;
     }
 
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = get_zone_manager();
     const tripoint_abs_ms abs = get_map().get_abs( p );
     const zone_data *zone = mgr.get_bottom_zone( abs );
 
     if( zone && zone->has_options() ) {
-        const mark_option *option = dynamic_cast<const mark_option *>( &zone->get_options() );
+        const mark_option *option = dynamic_cast<const mark_option *>( &zone->options() );
 
         if( option && !option->get_mark().empty() ) {
             restore_on_out_of_scope<draw_light> restore_light( m_draw_light );

@@ -424,7 +424,8 @@ bool mon_spellcasting_actor::call( monster &mon ) const
     spell_instance.set_message( spell_data.trigger_message );
 
     if( !spell_data.self && !allow_no_target ) {
-        Creature *tgt_creature = get_creature_tracker().creature_at( target );
+        Creature *tgt_creature = ( mon.world() != nullptr ? mon.world() :
+                                   &g->runtime() )->creatures()->creature_at( target );
         if( tgt_creature && mon.is_underwater() && !tgt_creature->is_underwater() &&
             target_map( mon ).has_flag_ter_or_furn( ter_furn_flag::TFLAG_SWIM_UNDER, mon.pos_bub() ) ) {
             return false;
@@ -437,7 +438,8 @@ bool mon_spellcasting_actor::call( monster &mon ) const
     }
 
     std::string target_name;
-    if( const Creature *target_monster = get_creature_tracker().creature_at( target ) ) {
+    if( const Creature *target_monster = ( mon.world() != nullptr ? mon.world() :
+                                           &g->runtime() )->creatures()->creature_at( target ) ) {
         target_name = target_monster->disp_name();
     }
 
@@ -638,7 +640,7 @@ Creature *melee_actor::find_target( monster &z ) const
 
         // Scaled-down reimplementation of Character::reach_attack() with character-specific values removed.
         for( const tripoint_bub_ms &path_point : path ) {
-            Creature *collateral_damage = get_creature_tracker().creature_at( path_point );
+            Creature *collateral_damage = g->runtime().creatures()->creature_at( path_point );
             if( collateral_damage ) {
                 return nullptr; // Something else in the way, can't attack
             }
@@ -808,7 +810,7 @@ int prepare_grab_bodypart( monster &z, Creature *target, const melee_actor &acto
         add_msg_debug( debugmode::DF_MATTACK, "Exclusive grab, begin filtering" );
         map &here = target_map( z );
         const tripoint_range<tripoint_bub_ms> &surrounding = here.points_in_radius( target->pos_bub(), 1, 0 );
-        creature_tracker &creatures = get_creature_tracker();
+        creature_tracker &creatures = *( z.world() != nullptr ? z.world() : &g->runtime() )->creatures();
         for( const effect &eff : target->get_effects_with_flag( json_flag_GRAB ) ) {
             monster *grabber = nullptr;
             for( const tripoint_bub_ms loc : surrounding ) {

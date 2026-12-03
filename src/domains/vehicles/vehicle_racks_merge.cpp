@@ -348,8 +348,10 @@ void apply_rackable_vehicle_merge( vehicle &veh_self, map *here, vehicle *carry_
         }
     }
     for( auto &new_zone : new_zones ) {
-        zone_manager::get_manager().create_vehicle_loot_zone(
-            veh_self, new_zone.first, new_zone.second, here );
+        ( *( veh_self.world() != nullptr &&
+             veh_self.world()->zones() != nullptr ? veh_self.world()->zones() :
+             g->runtime().zones() ) ).create_vehicle_loot_zone(
+                 veh_self, new_zone.first, new_zone.second, here );
     }
     veh_self.zones_dirty = true;
     ccb::domains::vehicles::topology::remove_fake_parts( veh_self, *here, /* cleanup = */ true );

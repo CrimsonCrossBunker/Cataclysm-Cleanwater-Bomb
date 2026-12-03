@@ -38,6 +38,7 @@
 #include "units_utility.h"
 #include "value_ptr.h"
 #include "sim/world/world_runtime.h"
+#include "global_vars.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_bullet( "bullet" );
@@ -486,7 +487,9 @@ void Creature::load( const JsonObject &jsin )
     // u/npc variables
     jsin.read( "values", values );
     // potentially migrate some values
-    for( std::pair<std::string, std::string> migration : get_globals().migrations ) {
+    for( std::pair<std::string, std::string> migration : ( *( world() != nullptr &&
+            world()->global_vars() != nullptr ? world()->global_vars() :
+            g->runtime().global_vars() ) ).migrations ) {
         if( values.count( migration.first ) != 0 ) {
             auto extracted = values.extract( migration.first );
             extracted.key() = migration.second;

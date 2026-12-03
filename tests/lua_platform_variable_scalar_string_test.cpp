@@ -15,6 +15,7 @@
 #include "lua_platform_runtime_internal.h"
 #include "lua_platform_sol.h"
 #include "math_parser_diag_value.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 TEST_CASE( "lua_platform_native_variable_scalar_strings_preserve_full_bytes",
            "[lua][platform][semantic][variables]" )

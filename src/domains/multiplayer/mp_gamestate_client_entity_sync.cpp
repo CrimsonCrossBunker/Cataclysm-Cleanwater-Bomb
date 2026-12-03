@@ -529,7 +529,7 @@ void apply_monster_sync( JsonObject &jo )
         return;
     }
 
-    creature_tracker &ct = get_creature_tracker();
+    creature_tracker &ct = *g->runtime().creatures();
     const std::vector<shared_ptr_fast<monster>> &mons = ct.get_monsters_list();
     map &m = g->runtime().current_map();
 

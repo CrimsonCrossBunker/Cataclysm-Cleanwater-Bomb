@@ -468,7 +468,8 @@ ccb::internal::game_split::collect_climb_down_options( Character &you,
         return entries;
     }
 
-    const climbing_aid::fall_scan fall( examp );
+    const climbing_aid::fall_scan fall( *( here.world() != nullptr ? here.world() : &g->runtime() ),
+                                        examp );
     add_msg_debug( debugmode::DF_IEXAMINE, "Ledge height %d", fall.height );
     if( fall.height == 0 ) {
         you.add_msg_if_player( _( "You can't climb down there." ) );

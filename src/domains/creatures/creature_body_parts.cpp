@@ -241,7 +241,7 @@ void Creature::set_part_hp_cur( const bodypart_id &id, int set )
     set_part_helper( *this, id, &bodypart::set_hp_cur, set );
     if( !was_broken && track_break && is_limb_broken( id ) ) {
         const std::optional<int> char_id = character_stable_id();
-        get_event_bus().send<event_type::broken_bone>(
+        ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send<event_type::broken_bone>(
             char_id ? character_id( *char_id ) : character_id(), id );
     }
 }
@@ -305,7 +305,7 @@ void Creature::mod_part_hp_cur( const bodypart_id &id, int mod )
     set_part_helper( *this, id, &bodypart::mod_hp_cur, mod );
     if( !was_broken && track_break && is_limb_broken( id ) ) {
         const std::optional<int> char_id = character_stable_id();
-        get_event_bus().send<event_type::broken_bone>(
+        ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send<event_type::broken_bone>(
             char_id ? character_id( *char_id ) : character_id(), id );
     }
 }

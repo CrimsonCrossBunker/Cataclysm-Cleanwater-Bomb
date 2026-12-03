@@ -90,7 +90,7 @@ struct mp_replay_fixture {
         cata_mp::get_mp_queue().clear();
         clear_npcs();
         get_creature_tracker().clear();
-        mission::clear_all();
+        get_missions().clear_all();
         clear_avatar();
         clear_map();
     }
@@ -475,7 +475,7 @@ for( const item_location & loc : who.all_items_loc() )
         fx.advance_turn();
         ccb::domains::character::reset_all_missions( fx.host );
         ccb::domains::character::reset_all_missions( fx.remote );
-        mission::clear_all();
+        get_missions().clear_all();
 
         npc &provider = spawn_npc( { 62, 60 }, "test_talker" );
         provider.setpos( here, fx.remote.pos_bub() + tripoint::east );
@@ -491,7 +491,7 @@ for( const item_location & loc : who.all_items_loc() )
         def.start = []( mission *, Character & ) {};
         def.dialogue["offer"] = to_translation( "Replay offer." );
         def.dialogue["accepted"] = to_translation( "Replay accepted." );
-        mission *task = mission::reserve_new( test_mission_id, provider.getID() );
+        mission *task = get_missions().reserve_new( test_mission_id, provider.getID() );
         REQUIRE( task != nullptr );
         provider.chatbin.missions = { task };
 

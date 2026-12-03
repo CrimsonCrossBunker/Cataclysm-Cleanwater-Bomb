@@ -8,12 +8,15 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
 #include "calendar.h"
 #include "character_id.h"
 #include "coordinates.h"
+#include "core/world_services_fwd.h"
 #include "dialogue_helpers.h"
 #include "enums.h"
 #include "npc_favor.h"
@@ -285,6 +288,7 @@ class mission
         // So it can initialize some properties
         friend struct mission_start;
         friend class debug_menu::mission_debug;
+        friend class mission_store;
 
         const mission_type *type;
         mission_status status;
@@ -342,6 +346,7 @@ class mission
         // This process-local token generation must be reissued, not deserialized.
         // NOLINTNEXTLINE(cata-serialize)
         std::size_t identity_generation_ = 0;
+        ccb::sim::WorldBinding world_;
     public:
 
         std::string name() const;
@@ -427,59 +432,16 @@ class mission
         // TODO: Give topics a string_id
         std::string dialogue_for_topic( const std::string &topic ) const;
 
-        /**
-         * Create a new mission of the given type and assign it to the given npc.
-         * Returns the new mission.
-         */
-        static mission *reserve_new( const mission_type_id &type, const character_id &npc_id );
-        static mission *reserve_random( mission_origin origin, const tripoint_abs_omt &p,
-                                        const character_id &npc_id );
-        /**
-         * Returns the mission with the matching id (@ref uid). Returns NULL if no mission with that
-         * id exists.
-         */
-        static mission *find( int id, bool ok_missing = false );
-        // Validate a legacy borrowed address before reading its uid/generation.
-        static mission *find_by_address( const mission *candidate );
-        /**
-         * Remove a reserved mission that has not been assigned.
-         * Returns false when the mission is missing or already assigned.
-         */
-        static bool remove_unassigned( int id );
-        /**
-         * Remove all active missions, used to cleanup on exit and before reloading a new game.
-         */
-        static void clear_all();
-        /**
-         * Handles mission deadline processing.
-         */
-        static void process_all();
-
-        /**
-         * various callbacks from events that may affect all missions
-         */
-        /*@{*/
-        static void on_creature_death( Creature &poor_dead_dude );
-        // returns: whether any mission is transferred to fuser
-        static bool on_creature_fusion( Creature &fuser, Creature &fused );
-        /*@}*/
-
-        // Serializes and unserializes all missions
-        static void serialize_all( JsonOut &json );
-        static void unserialize_all( const JsonArray &ja );
-        /** Converts a vector mission ids to a vector of mission pointers. Invalid ids are skipped! */
-        static std::vector < mission * > to_ptr_vector( const std::vector < int > &vec,
-                bool ok_missing = false );
-        static std::vector < int > to_uid_vector( const std::vector < mission * > &vec );
-
-        // For save/load
-        static std::vector < mission * > get_all_active();
-        void remove_active_world_mission( mission &cur_mission );
-        static void add_existing( const mission &m );
-        static void sync_replica( const mission &m );
+        void bind_world( ccb::sim::WorldRuntime *world ) noexcept {
+            world_.bind( world );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
 
         static mission_status status_from_string( const std::string &s );
         static std::string status_to_string( mission_status st );
+        static std::vector < int > to_uid_vector( const std::vector < mission * > &vec );
 
     private:
 
@@ -493,6 +455,161 @@ class mission
             const itype_id &actual_container,
             bool &specific_container_required );
 
+};
+
+class mission_store
+{
+    public:
+        void bind_world( ccb::sim::WorldRuntime *world ) noexcept {
+            world_.bind( world );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
+
+        /**
+         * Create a new mission of the given type and assign it to the given npc.
+         * Returns the new mission.
+         */
+        mission *reserve_new( const mission_type_id &type, const character_id &npc_id );
+        mission *reserve_random( mission_origin origin, const tripoint_abs_omt &p,
+                                 const character_id &npc_id );
+        /**
+         * Returns the mission with the matching id (@ref uid). Returns NULL if no mission with that
+         * id exists.
+         */
+        mission *find( int id, bool ok_missing = false );
+        // Validate a legacy borrowed address before reading its uid/generation.
+        mission *find_by_address( const mission *candidate ) {
+            const auto address = mission_addresses.find( candidate );
+            if( address == mission_addresses.end() ) {
+                return nullptr;
+            }
+            mission *live = find( address->second, true );
+            return live == candidate ? live : nullptr;
+        }
+        /**
+         * Remove a reserved mission that has not been assigned.
+         * Returns false when the mission is missing or already assigned.
+         */
+        bool remove_unassigned( int id ) {
+            const auto iter = world_missions.find( id );
+            if( iter == world_missions.end() ||
+                iter->second.is_assigned() ) {
+                return false;
+            }
+            mission_addresses.erase( &iter->second );
+            world_missions.erase( iter );
+            return true;
+        }
+        /**
+         * Remove all active missions, used to cleanup on exit and before reloading a new game.
+         */
+        void clear_all() {
+            mission_addresses.clear();
+            world_missions.clear();
+        }
+        /**
+         * Handles mission deadline processing.
+         */
+        void process_all();
+
+        /**
+         * various callbacks from events that may affect all missions
+         */
+        /*@{*/
+        void on_creature_death( Creature &poor_dead_dude );
+        // returns: whether any mission is transferred to fuser
+        bool on_creature_fusion( Creature &fuser, Creature &fused );
+        /*@}*/
+
+        // Serializes and unserializes all missions
+        void serialize_all( JsonOut &json ) const;
+        void unserialize_all( const JsonArray &ja );
+        /** Converts a vector mission ids to a vector of mission pointers. Invalid ids are skipped! */
+        std::vector < mission * > to_ptr_vector( const std::vector < int > &vec,
+                bool ok_missing = false ) {
+            std::vector<mission *> result;
+            for( const int &id : vec ) {
+                mission *miss = find( id, ok_missing );
+                if( miss != nullptr ) {
+                    result.push_back( miss );
+                }
+            }
+            return result;
+        }
+        std::vector < int > to_uid_vector( const std::vector < mission * > &vec ) {
+            std::vector<int> result;
+            result.reserve( vec.size() );
+            for( const mission *miss : vec ) {
+                if( const mission *live = find_by_address( miss ) ) {
+                    result.push_back( live->uid );
+                }
+            }
+            return result;
+        }
+
+        // For save/load
+        std::vector < mission * > get_all_active() {
+            std::vector<mission *> ret;
+            ret.reserve( world_missions.size() );
+            for( auto &pr : world_missions ) {
+                ret.push_back( &pr.second );
+            }
+            return ret;
+        }
+        void remove_active_world_mission( mission &cur_mission ) {
+            for( auto iter = world_missions.begin(); iter != world_missions.end(); iter++ ) {
+                if( iter->second.get_id() == cur_mission.get_id() && iter->second.in_progress() ) {
+                    mission_addresses.erase( &iter->second );
+                    world_missions.erase( iter );
+                    break;
+                }
+            }
+        }
+        void add_existing( const mission &m ) {
+            mission &stored = world_missions[m.uid] = m;
+            stored.bind_world( world() );
+            stored.identity_generation_ = issue_mission_identity_generation();
+            mission_addresses[&stored] = stored.uid;
+        }
+        void sync_replica( const mission &m ) {
+            auto iter = world_missions.find( m.uid );
+            if( iter == world_missions.end() ) {
+                add_existing( m );
+                return;
+            }
+            const std::size_t preserved_generation = iter->second.identity_generation_;
+            iter->second = m;
+            iter->second.bind_world( world() );
+            iter->second.identity_generation_ = preserved_generation;
+            mission_addresses[&iter->second] = iter->second.uid;
+        }
+
+    private:
+        std::vector<std::pair<int, std::size_t>> snapshot_missions() const {
+            std::vector<std::pair<int, std::size_t>> result;
+            result.reserve( world_missions.size() );
+            for( const auto &entry : world_missions ) {
+                result.emplace_back( entry.first, entry.second.identity_generation() );
+            }
+            return result;
+        }
+        std::size_t issue_mission_identity_generation() {
+            const std::size_t result = next_mission_identity_generation;
+            ++next_mission_identity_generation;
+            if( next_mission_identity_generation == 0 ) {
+                next_mission_identity_generation = 1;
+            }
+            return result;
+        }
+
+        std::unordered_map<int, mission> world_missions;
+        // Reverse index of the same registry, used to validate legacy borrowed pointers
+        // without dereferencing freed storage or scanning every mission on each query.
+        std::unordered_map<const mission *, int> mission_addresses;
+        std::size_t next_mission_identity_generation = 1;
+        ccb::sim::WorldBinding world_;
 };
 
 template < >

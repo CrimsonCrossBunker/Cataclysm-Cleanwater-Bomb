@@ -140,7 +140,9 @@ void assign_task_actor( runtime &owner, const game_handle &actor, persistent_tas
                 throw std::invalid_argument( "persistent task Monster actor has no stable uid" );
             }
             const shared_ptr_fast<monster> tracked_actor =
-                get_creature_tracker().find_by_uid( uid );
+                ( *( owner.world_runtime != nullptr &&
+                     owner.world_runtime->creatures() != nullptr ? owner.world_runtime->creatures() :
+                     g->runtime().creatures() ) ).find_by_uid( uid );
             if( !tracked_actor || tracked_actor.get() != actor_monster ) {
                 throw std::invalid_argument(
                     "persistent task Monster actor is not the exact loaded tracker occupant" );
@@ -214,7 +216,9 @@ void resolve_task_participant_handle( runtime &owner, const game_handle &handle,
                                  handle, owner.handle_runtime(),
                                  detail::runtime_world_generation_storage(), handle_error );
             if( value == nullptr || !value->uid().is_valid() ||
-                get_creature_tracker().find_by_uid(
+                ( *( owner.world_runtime != nullptr &&
+                     owner.world_runtime->creatures() != nullptr ? owner.world_runtime->creatures() :
+                     g->runtime().creatures() ) ).find_by_uid(
                     value->uid().get_value() ).get() != value ) {
                 throw std::invalid_argument(
                     handle_error ? handle_error->message :

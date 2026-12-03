@@ -9,6 +9,7 @@
 #include "line.h"
 #include "mapgen_functions.h"
 
+#include "sim/world/world_runtime.h"
 namespace ccb::internal::mapgen_split
 {
 
@@ -228,9 +229,9 @@ std::string enum_to_string<mapgen_parameter_scope>( mapgen_parameter_scope v )
 
 } // namespace io
 
-void set_queued_points()
+void set_queued_points( ccb::sim::WorldRuntime &rt )
 {
-    global_variables &globvars = get_globals();
+    global_variables &globvars = *rt.global_vars();
     for( std::pair<const std::string, tripoint_abs_ms> &queued_point :
          ccb::internal::mapgen_split::queued_points ) {
         globvars.set_global_value( queued_point.first, queued_point.second );

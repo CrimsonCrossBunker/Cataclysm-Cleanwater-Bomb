@@ -493,7 +493,8 @@ std::optional<int> explosion_iuse::use( Character *p, item &it, map *here,
     if( scrambler_blast_radius >= 0 ) {
         for( const tripoint_bub_ms &dest : here->points_in_radius( pos, scrambler_blast_radius ) ) {
             // TODO: Use map aware 'scrambler_blast' when available.
-            explosion_handler::scrambler_blast( dest );
+            explosion_handler::scrambler_blast( here->world() != nullptr ? *here->world() : g->runtime(),
+                                                dest );
         }
     }
     if( emp_blast_radius >= 0 ) {
@@ -513,7 +514,7 @@ std::optional<int> explosion_iuse::use( Character *p, item &it, map *here,
         }
         for( const tripoint_bub_ms &dest : here->points_in_radius( pos, emp_blast_radius ) ) {
             // TODO: Use map aware 'emp_blast' when available.
-            explosion_handler::emp_blast( dest );
+            explosion_handler::emp_blast( here->world() != nullptr ? *here->world() : g->runtime(), dest );
         }
     }
     return 1;

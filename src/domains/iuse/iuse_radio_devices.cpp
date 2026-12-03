@@ -414,7 +414,9 @@ std::optional<int> iuse::radio_tick( Character *p, item *it, const tripoint_bub_
         if( selected_tower->type == radio_type::MESSAGE_BROADCAST ) {
             message = selected_tower->message;
         } else if( selected_tower->type == radio_type::WEATHER_RADIO ) {
-            message = weather_forecast( tref.abs_sm_pos );
+            message = weather_forecast( *( p != nullptr && p->world() != nullptr &&
+                                           p->world()->weather() != nullptr ? p->world()->weather() : g->runtime().weather() ),
+                                        tref.abs_sm_pos );
         }
 
         const city *c = omb.closest_city( tripoint_abs_sm( tref.abs_sm_pos, 0 ) ).city;
@@ -558,10 +560,10 @@ std::optional<int> iuse::emf_passive_on( Character *, item *it, const tripoint_b
     const int max = 10;
     int distance = max + 1;
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *g->runtime().creatures() );
     map &here = g->runtime().current_map();
     // can't get a reading during a portal storm
-    if( get_weather().weather_id == weather_portal_storm ) {
+    if( ( *g->runtime().weather() ).weather_id == weather_portal_storm ) {
         sounds::sound( pos, 6, sounds::sound_t::alarm, _( "BEEEEE-CHHHHHHH-eeEEEEEEE-CHHHHHHHHHHHH" ), true,
                        "tool", "emf_detector" );
         // skip continuing to check for locations

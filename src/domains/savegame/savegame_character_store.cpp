@@ -229,7 +229,9 @@ void ccb::domains::character::load_mission_state( Character &char_self,  const J
     const auto read_list = [&]( const char *key, std::vector<mission *> &result ) {
         std::vector<int> ids;
         data.read( key, ids );
-        for( mission *entry : mission::to_ptr_vector( ids ) ) {
+        for( mission *entry : ( *( char_self.world() != nullptr &&
+                                   char_self.world()->missions() != nullptr ? char_self.world()->missions() :
+                                   g->runtime().missions() ) ).to_ptr_vector( ids ) ) {
             if( std::find( result.begin(), result.end(), entry ) == result.end() ) {
                 result.push_back( entry );
             }

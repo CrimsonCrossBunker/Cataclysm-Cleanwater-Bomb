@@ -84,17 +84,19 @@ static const skill_id skill_computer( "computer" );
 static const skill_id skill_electronics( "electronics" );
 static const skill_id skill_mechanics( "mechanics" );
 
-void disable_activity_actor::start( player_activity &act, Character &/*who*/ )
+void disable_activity_actor::start( player_activity &act, Character &who )
 {
     act.moves_total = moves_total;
     act.moves_left = moves_total;
-    monster &critter = *get_creature_tracker().creature_at<monster>( target );
+    monster &critter = *( who.world() != nullptr ? *who.world() :
+                          g->runtime() ).creatures()->creature_at<monster>( target );
     critter.add_effect( effect_worked_on, 1_turns );
 }
 
 void disable_activity_actor::do_turn( player_activity &, Character &who )
 {
-    monster *const mon_ptr = get_creature_tracker().creature_at<monster>( target );
+    monster *const mon_ptr = ( who.world() != nullptr ? *who.world() :
+                               g->runtime() ).creatures()->creature_at<monster>( target );
     if( !mon_ptr ) {
         who.add_msg_if_player( _( "The robot has moved somewhere else." ) );
         who.cancel_activity();
@@ -117,7 +119,8 @@ void disable_activity_actor::finish( player_activity &act, Character &who )
     map &here = target_map( who );
 
     // Should never be null as we just checked in do_turn
-    monster &critter = *get_creature_tracker().creature_at<monster>( target );
+    monster &critter = *( *( who.world() != nullptr ? *who.world() :
+                             g->runtime() ).creatures() ).creature_at<monster>( target );
 
     if( reprogram ) {
         if( critter.has_effect( effect_docile ) ) {
@@ -207,7 +210,8 @@ void robot_control_activity_actor::do_turn( player_activity &act, Character &who
         act.set_to_null();
         return;
     }
-    const shared_ptr_fast<monster> z = get_creature_tracker().from_temporary_id(
+    const shared_ptr_fast<monster> z = ( *( who.world() != nullptr ? *who.world() :
+                                            g->runtime() ).creatures() ).from_temporary_id(
                                            *controlled_monster_temp_id );
 
     if( !z || !iuse::robotcontrol_can_target( who, *z ) ) {
@@ -228,7 +232,8 @@ void robot_control_activity_actor::finish( player_activity &act, Character &who 
         return;
     }
 
-    shared_ptr_fast<monster> z = get_creature_tracker().from_temporary_id(
+    shared_ptr_fast<monster> z = ( *( who.world() != nullptr ? *who.world() :
+                                      g->runtime() ).creatures() ).from_temporary_id(
                                      *controlled_monster_temp_id );
     controlled_monster_temp_id.reset();
 

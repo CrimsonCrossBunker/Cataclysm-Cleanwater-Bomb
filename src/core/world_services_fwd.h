@@ -17,8 +17,10 @@ class map;
 class map_simulation_regions;
 class mapbuffer;
 class memorial_logger;
+class mission_store;
 class MonsterGenerator;
 class npc_lifetime_registry;
+class options_manager;
 class overmapbuffer;
 class player_control_registry;
 class power_network_manager;
@@ -33,6 +35,11 @@ class weather_manager;
 class worldfactory;
 class zone_manager;
 struct WORLD;
+
+namespace ccb::sim::scripting
+{
+class IDomainScriptPort;
+} // namespace ccb::sim::scripting
 
 namespace ccb::sim
 {

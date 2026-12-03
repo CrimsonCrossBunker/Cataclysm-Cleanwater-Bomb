@@ -527,7 +527,7 @@ TEST_CASE( "npc_talk_mission_goal", "[npc_talk]" )
     bool set_mission = false;
     for( const mission_type &some_mission : all_missions ) {
         if( some_mission.goal == MGOAL_ASSASSINATE ) {
-            mission *assassinate = mission::reserve_new( some_mission.id, talker_npc.getID() );
+            mission *assassinate = get_missions().reserve_new( some_mission.id, talker_npc.getID() );
             talker_npc.chatbin.missions.push_back( assassinate );
             talker_npc.chatbin.mission_selected = assassinate;
             d.actor( true )->select_mission( assassinate );
@@ -1964,20 +1964,20 @@ TEST_CASE( "interleaved_dialogues_isolate_selected_missions_and_preserve_clones"
     clear_map();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     npc &provider = create_test_talker();
     npc &remote = spawn_npc( point_bub_ms( 26, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
         ccb::domains::character::reset_all_missions( host );
         ccb::domains::character::reset_all_missions( remote );
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
     } );
 
-    mission *host_available = mission::reserve_new(
+    mission *host_available = get_missions().reserve_new(
                                   mission_TEST_MISSION_FIND_ITEM, provider.getID() );
-    mission *remote_available = mission::reserve_new(
+    mission *remote_available = get_missions().reserve_new(
                                     mission_TEST_MISSION_GOAL_CONDITION1, provider.getID() );
     REQUIRE( host_available != nullptr );
     REQUIRE( remote_available != nullptr );
@@ -2056,7 +2056,7 @@ TEST_CASE( "competing_dialogue_mission_assignment_and_unauthorized_selection_are
     clear_map();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     npc &provider = create_test_talker();
     npc &other_npc = create_test_talker();
     npc &remote = spawn_npc( point_bub_ms( 26, 25 ), "test_talker" );
@@ -2064,7 +2064,7 @@ TEST_CASE( "competing_dialogue_mission_assignment_and_unauthorized_selection_are
     const on_out_of_scope cleanup( [&]() {
         ccb::domains::character::reset_all_missions( host );
         ccb::domains::character::reset_all_missions( remote );
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
     } );
 
@@ -2073,9 +2073,9 @@ TEST_CASE( "competing_dialogue_mission_assignment_and_unauthorized_selection_are
     const restore_on_out_of_scope restore_follow_up( reward_def.follow_up );
     reward_def.follow_up = mission_TEST_MISSION_FIND_ITEM;
 
-    mission *contested = mission::reserve_new(
+    mission *contested = get_missions().reserve_new(
                              mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
-    mission *foreign_npc_mission = mission::reserve_new(
+    mission *foreign_npc_mission = get_missions().reserve_new(
                                        mission_TEST_MISSION_FIND_ITEM, other_npc.getID() );
     REQUIRE( contested != nullptr );
     REQUIRE( foreign_npc_mission != nullptr );
@@ -2151,13 +2151,13 @@ TEST_CASE( "mission_dialogue_callbacks_survive_mission_replacement_and_actor_ret
     clear_map();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     npc &provider = create_test_talker();
     npc &remote = spawn_npc( point_bub_ms( 26, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
         ccb::domains::character::reset_all_missions( host );
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
     } );
 
@@ -2166,7 +2166,7 @@ TEST_CASE( "mission_dialogue_callbacks_survive_mission_replacement_and_actor_ret
     const restore_on_out_of_scope restore_start( reward_def.start );
 
     SECTION( "same_uid_replacement_rejects_stale_session_selection" ) {
-        mission *original = mission::reserve_new(
+        mission *original = get_missions().reserve_new(
                                 mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
         REQUIRE( original != nullptr );
         const int uid = original->get_id();
@@ -2178,8 +2178,8 @@ TEST_CASE( "mission_dialogue_callbacks_survive_mission_replacement_and_actor_ret
         REQUIRE( remote_dialogue.const_actor( true )->selected_mission() == original );
 
         mission replacement = *original;
-        mission::add_existing( replacement );
-        mission *replaced_ptr = mission::find( uid, true );
+        get_missions().add_existing( replacement );
+        mission *replaced_ptr = get_missions().find( uid, true );
         REQUIRE( replaced_ptr != nullptr );
         CHECK( replaced_ptr->identity_generation() != original_gen );
         CHECK( remote_dialogue.const_actor( true )->selected_mission() == nullptr );
@@ -2206,12 +2206,12 @@ TEST_CASE( "mission_dialogue_callbacks_survive_mission_replacement_and_actor_ret
             } else {
                 REQUIRE( unassigned_snapshot );
                 who.remove_active_mission( *task );
-                mission::add_existing( *unassigned_snapshot );
-                provider.chatbin.missions = { mission::find( unassigned_snapshot->get_id(), true ) };
+                get_missions().add_existing( *unassigned_snapshot );
+                provider.chatbin.missions = { get_missions().find( unassigned_snapshot->get_id(), true ) };
             }
         };
 
-        mission *task = mission::reserve_new(
+        mission *task = get_missions().reserve_new(
                             mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
         REQUIRE( task != nullptr );
         const int uid = task->get_id();
@@ -2228,10 +2228,10 @@ TEST_CASE( "mission_dialogue_callbacks_survive_mission_replacement_and_actor_ret
 
         if( !retire_remote_in_callback ) {
             REQUIRE( provider.chatbin.missions.size() == 1 );
-            CHECK( provider.chatbin.missions.front() == mission::find( uid, true ) );
+            CHECK( provider.chatbin.missions.front() == get_missions().find( uid, true ) );
             CHECK( provider.chatbin.missions_assigned.empty() );
             CHECK( remote_dialogue.const_actor( true )->selected_mission() == nullptr );
-            mission *after = mission::find( uid, true );
+            mission *after = get_missions().find( uid, true );
             REQUIRE( after != nullptr );
             CHECK_FALSE( after->has_succeeded() );
             CHECK_FALSE( after->is_assigned() );
@@ -2248,14 +2248,14 @@ TEST_CASE( "native_talk_effects_and_lua_dialogue_context_share_session_mission_s
     clear_map();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     npc &provider = create_test_talker();
     npc &remote = spawn_npc( point_bub_ms( 26, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
         ccb::domains::character::reset_all_missions( host );
         ccb::domains::character::reset_all_missions( remote );
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
     } );
 
@@ -2300,7 +2300,8 @@ TEST_CASE( "native_talk_effects_and_lua_dialogue_context_share_session_mission_s
     lua_ctx.clear_selected_mission();
     CHECK( provider.chatbin.missions_assigned.empty() );
     CHECK( remote_dialogue.const_actor( true )->selected_mission() == nullptr );
-    mission *failed = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
+    mission *failed = get_missions().reserve_new(
+                          mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
     provider.chatbin.missions.push_back( failed );
     remote_dialogue.actor( true )->select_mission( failed );
     mission_dialogue::assign_selected_mission( remote_dialogue );
@@ -2320,13 +2321,13 @@ TEST_CASE( "mission_phase_removal_stops_the_outer_dialogue_effect_chain",
     clear_map();
     avatar &owner = get_avatar();
     ccb::domains::character::reset_all_missions( owner );
-    mission::clear_all();
+    get_missions().clear_all();
     npc &provider = create_test_talker();
     const character_id provider_id = provider.getID();
     const npc_lifetime reference = g->npc_lifetimes().track_active( provider );
     const on_out_of_scope cleanup( [&]() {
         ccb::domains::character::reset_all_missions( owner );
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
     } );
     mission_type &definition = const_cast<mission_type &>( mission_TEST_MISSION_GENERIC_REWARD.obj() );
@@ -2336,7 +2337,7 @@ TEST_CASE( "mission_phase_removal_stops_the_outer_dialogue_effect_chain",
     const auto remove_provider = [provider_id]( mission *, Character & ) {
         g->remove_npc( provider_id );
     };
-    mission *task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, provider_id );
+    mission *task = get_missions().reserve_new( mission_TEST_MISSION_GENERIC_REWARD, provider_id );
     provider.chatbin.missions = { task };
     dialogue conversation( get_talker_for( owner ), get_talker_for( provider ) );
     conversation.actor( true )->select_mission( task );
@@ -2385,10 +2386,10 @@ TEST_CASE( "mission_dialogue_rejects_freed_objects_and_same_id_substitutes",
 {
     clear_avatar();
     clear_map();
-    mission::clear_all();
+    get_missions().clear_all();
     npc &provider = create_test_talker();
     const on_out_of_scope cleanup( []() {
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
     } );
     auto speaker = std::make_unique<npc>();
@@ -2396,12 +2397,12 @@ TEST_CASE( "mission_dialogue_rejects_freed_objects_and_same_id_substitutes",
     ccb::domains::character::setID( *(speaker),  get_avatar().getID() );
     dialogue conversation( get_talker_for( *speaker ), get_talker_for( provider ) );
     CHECK( mission_dialogue::resolve_dialogue_character( conversation ) == speaker.get() );
-    mission *task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
+    mission *task = get_missions().reserve_new( mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
     provider.chatbin.missions = { task };
     conversation.actor( true )->select_mission( task );
     REQUIRE( conversation.const_actor( true )->selected_mission() == task );
     const int uid = task->get_id();
-    REQUIRE( mission::remove_unassigned( uid ) );
+    REQUIRE( get_missions().remove_unassigned( uid ) );
     CHECK_FALSE( mission_dialogue::identify_mission( task ).is_set() );
     CHECK( conversation.const_actor( true )->selected_mission() == nullptr );
     CHECK( conversation.const_actor( true )->available_missions().empty() );
@@ -2421,19 +2422,20 @@ TEST_CASE( "dialogue_training_uses_its_selected_reward_and_preserves_paid_traini
     clear_map();
     avatar &owner = get_avatar();
     ccb::domains::character::reset_all_missions( owner );
-    mission::clear_all();
+    get_missions().clear_all();
     npc &teacher = create_test_talker();
     const on_out_of_scope cleanup( [&]() {
         owner.mind().activity.set_to_null();
         ccb::domains::character::reset_all_missions( owner );
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
     } );
     teacher.chatbin.skill = skill_driving;
     teacher.set_skill_level( skill_driving, 4 );
     owner.set_skill_level( skill_driving, 0 );
     teacher.op_of_u.owed = 1000000;
-    mission *reward = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, teacher.getID() );
+    mission *reward = get_missions().reserve_new(
+                          mission_TEST_MISSION_GENERIC_REWARD, teacher.getID() );
     reward->assign( owner );
     reward->wrap_up( owner );
     REQUIRE( reward->has_succeeded() );
@@ -2580,7 +2582,7 @@ TEST_CASE( "dialogue_choice_rejects_mission_taken_by_another_player",
     clear_map();
     avatar &owner = get_avatar();
     ccb::domains::character::reset_all_missions( owner );
-    mission::clear_all();
+    get_missions().clear_all();
     npc &provider = create_test_talker();
     npc remote;
     remote.normalize();
@@ -2588,13 +2590,13 @@ TEST_CASE( "dialogue_choice_rejects_mission_taken_by_another_player",
     const on_out_of_scope cleanup( [&]() {
         ccb::domains::character::reset_all_missions( remote );
         ccb::domains::character::reset_all_missions( owner );
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
     } );
     mission_type &definition = const_cast<mission_type &>( mission_TEST_MISSION_GENERIC_REWARD.obj() );
     const restore_on_out_of_scope restore_start( definition.start );
     definition.start = []( mission *, Character & ) {};
-    mission *task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
+    mission *task = get_missions().reserve_new( mission_TEST_MISSION_GENERIC_REWARD, provider.getID() );
     provider.chatbin.missions = { task };
     dialogue first( get_talker_for( owner ), get_talker_for( provider ) );
     first.gen_responses( talk_topic( "TALK_MISSION_LIST" ) );
@@ -2811,7 +2813,7 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
         remote.cancel_activity();
         provider.cancel_activity();
 
-        mission *reward_miss = mission::reserve_new(
+        mission *reward_miss = get_missions().reserve_new(
                                    mission_TEST_MISSION_GENERIC_REWARD,
                                    provider.getID() );
         REQUIRE( reward_miss != nullptr );
@@ -2832,7 +2834,7 @@ TEST_CASE( "dialogue_npc_services_use_session_character_ownership",
     }
 
     SECTION( "remote_mission_reward_credits_remote_debt_without_host_ui" ) {
-        mission *miss = mission::reserve_new(
+        mission *miss = get_missions().reserve_new(
                             mission_TEST_MISSION_GENERIC_REWARD,
                             provider.getID() );
         REQUIRE( miss != nullptr );

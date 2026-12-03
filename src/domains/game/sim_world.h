@@ -36,6 +36,7 @@ class kill_tracker;
 class map;
 class mapbuffer;
 class memorial_logger;
+class mission_store;
 class npc_lifetime_registry;
 class overmapbuffer;
 class player_control;
@@ -47,6 +48,7 @@ class spell_events;
 class stats_tracker;
 class timed_event_manager;
 class worldfactory;
+class zone_manager;
 struct special_game;
 
 namespace cata_mp
@@ -83,6 +85,7 @@ struct SimWorld {
     pimpl<achievements_tracker> achievements_tracker_ptr;
     pimpl<kill_tracker> kill_tracker_ptr;
     pimpl<memorial_logger> memorial_logger_ptr; // NOLINT(cata-serialize)
+    pimpl<mission_store> missions_ptr; // NOLINT(cata-serialize)
     pimpl<spell_events> spell_events_ptr; // NOLINT(cata-serialize)
     pimpl<power_network_manager> power_networks_ptr;
     pimpl<cata_mp::world_session> multiplayer_session_ptr; // NOLINT(cata-serialize)
@@ -95,6 +98,7 @@ struct SimWorld {
     std::unique_ptr<mapbuffer> owned_submaps_ptr; // NOLINT(cata-serialize)
     std::unique_ptr<overmapbuffer> owned_overmaps_ptr; // NOLINT(cata-serialize)
     std::unique_ptr<worldfactory> owned_worlds_ptr; // NOLINT(cata-serialize)
+    std::unique_ptr<zone_manager> owned_zones_ptr; // NOLINT(cata-serialize)
 
     map &m; // NOLINT(cata-serialize)
     ::current_map &current_map; // NOLINT(cata-serialize)

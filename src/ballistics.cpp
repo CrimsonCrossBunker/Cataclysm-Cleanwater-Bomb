@@ -947,7 +947,8 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
                         const dispersion_sources &dispersion, Creature *origin, const vehicle *in_veh,
                         const weakpoint_attack &wp_attack )
 {
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *( here != nullptr &&
+                                     here->world() != nullptr ? here->world() : &g->runtime() )->creatures();
     double initial_range = 0.0;
     double target_size = 1.0;
     const projectile_attack_aim aim = compute_ballistics_aim(

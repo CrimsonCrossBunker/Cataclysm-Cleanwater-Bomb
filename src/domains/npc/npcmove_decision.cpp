@@ -531,7 +531,8 @@ void npc::evaluate_best_attack( const Creature *target )
     } );
     if( progression_.magic->spells().empty() ) {
         progression_.magic->clear_opens_spellbook_data();
-        get_event_bus().send<event_type::opens_spellbook>( getID() );
+        ( world() != nullptr ? world() : &g->runtime() )->events()->send<event_type::opens_spellbook>
+        ( getID() );
         progression_.magic->evaluate_opens_spellbook_data( *this );
     }
     for( const spell_id &sp : progression_.magic->spells() ) {
@@ -543,7 +544,8 @@ void npc::evaluate_best_attack( const Creature *target )
     autonomy.attack_target.reset();
     autonomy.committed_damage = 0;
     if( best_evaluated_attack > 0 ) {
-        const Creature *chosen = get_creature_tracker().creature_at( best_evaluated_attack.target() );
+        const Creature *chosen = ( world() != nullptr ? world() : &g->runtime() )->creatures()->creature_at(
+                                     best_evaluated_attack.target() );
         if( chosen && best_evaluated_attack.expected_damage() > 0 ) {
             autonomous_reserve_attack( *chosen, best_evaluated_attack.expected_damage() );
         }

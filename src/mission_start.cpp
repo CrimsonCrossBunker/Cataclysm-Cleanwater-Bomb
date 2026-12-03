@@ -66,7 +66,8 @@ void mission_start::kill_nemesis( mission *miss, Character &who )
     const std::size_t generation = miss->identity_generation();
     const character_action_guard owner( who );
     const auto live = [&]() {
-        const mission *current = mission::find( quest_id, true );
+        const mission *current = ( miss != nullptr &&
+                                   miss->world() != nullptr ? *miss->world() : g->runtime() ).missions()->find( quest_id, true );
         return owner && current == miss && current->identity_generation() == generation &&
                current->in_progress() && current->get_assigned_player_id() == who.getID();
     };
@@ -177,7 +178,9 @@ void mission_start::place_npc_software( mission *miss, Character &who )
     const int mission_id = miss->get_id();
     const std::size_t generation = miss->identity_generation();
     who.i_add( item( itype_usb_drive, calendar::turn_zero ) );
-    if( !owner || !giver || mission::find( mission_id, true ) != miss ||
+    if( !owner || !giver || ( miss != nullptr &&
+                              miss->world() != nullptr ? *miss->world() : g->runtime() ).missions()->find( mission_id,
+                                      true ) != miss ||
         miss->identity_generation() != generation ) {
         return;
     }

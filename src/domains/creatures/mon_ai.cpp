@@ -7,6 +7,7 @@
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -111,7 +112,8 @@ Creature *monster::attack_target()
         return nullptr;
     }
 
-    Creature *target = get_creature_tracker().creature_at( get_dest() );
+    Creature *target = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).creature_at(
+                           get_dest() );
     if( target == nullptr || target == this ||
         attitude_to( *target ) == Attitude::FRIENDLY || !sees( here,  *target ) ||
         target->is_hallucination() ) {

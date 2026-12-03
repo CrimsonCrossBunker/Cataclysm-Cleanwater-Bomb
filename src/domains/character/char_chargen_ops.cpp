@@ -101,7 +101,8 @@ int trait_points_used( const Character &u )
 {
     int used = 0;
     for( trait_id cur_trait : u.get_mutations( true ) ) {
-        bool locked = get_scenario()->is_locked_trait( cur_trait )
+        bool locked = ( u.world() != nullptr ? *u.world() : g->runtime() ).scenario()->is_locked_trait(
+                          cur_trait )
                       || u.identity().prof->is_locked_trait( cur_trait );
         for( const profession *hobby : u.identity().hobbies ) {
             locked = locked || hobby->is_locked_trait( cur_trait );
@@ -122,7 +123,7 @@ int skill_point_pool()
 
 int skill_points_used( const Character &u )
 {
-    const int scenario = get_scenario()->point_cost();
+    const int scenario = ( u.world() != nullptr ? *u.world() : g->runtime() ).scenario()->point_cost();
     const int profession_points = u.identity().prof->point_cost();
     int hobbies = 0;
     for( const profession *hobby : u.identity().hobbies ) {
@@ -435,13 +436,14 @@ void Character::randomize( const bool random_scenario, bool play_now )
         }
         const scenario *selected_scenario = random_entry( scenarios );
         if( selected_scenario ) {
-            set_scenario( selected_scenario );
+            ( world() != nullptr ? *world() : g->runtime() ).set_scenario( selected_scenario );
         } else {
             debugmsg( "Failed randomizing scenario - no entries matching requirements." );
         }
     }
 
-    const scenario *scenario_from = !uses_npc_chargen_tables() ? get_scenario() :
+    const scenario *scenario_from = !uses_npc_chargen_tables() ? ( world() != nullptr ? *world() :
+        g->runtime() ).scenario() :
                                     scenario::generic();
     identity_.prof = scenario_from->weighted_random_profession( uses_npc_chargen_tables() );
     identity_.play_name_suffix = identity_.prof->gender_appropriate_name( identity_.male );
@@ -580,7 +582,8 @@ void ccb::domains::character::add_profession_items( Character &char_self, bool i
 void ccb::domains::character::randomize_hobbies( Character &char_self )
 {
     char_self.identity().hobbies.clear();
-    std::vector<profession_id> choices = get_scenario()->permitted_hobbies( char_self.uses_npc_chargen_tables() );
+    std::vector<profession_id> choices = ( char_self.world() != nullptr ? *char_self.world() :
+                                           g->runtime() ).scenario()->permitted_hobbies( char_self.uses_npc_chargen_tables() );
     choices.erase( std::remove_if( choices.begin(), choices.end(),
     [&char_self]( const string_id<profession> &hobby ) {
         return !char_self.identity().prof->allows_hobby( hobby );
@@ -723,7 +726,8 @@ void ccb::domains::character::add_traits( Character &char_self )
             ccb::domains::character::toggle_trait_deps( char_self, tr.trait );
         }
     }
-    for( const trait_id &tr : get_scenario()->get_locked_traits() ) {
+    for( const trait_id &tr : ( char_self.world() != nullptr ? *char_self.world() :
+                                g->runtime() ).scenario()->get_locked_traits() ) {
         if( !char_self.has_trait( tr ) ) {
             ccb::domains::character::toggle_trait_deps( char_self, tr );
         }
@@ -748,13 +752,15 @@ trait_id ccb::domains::character::random_bad_trait( Character &char_self )
     } );
 }
 
-trait_id ccb::domains::character::get_random_trait( Character & /*char_self*/,
+trait_id ccb::domains::character::get_random_trait( Character &char_self,
         const std::function<bool( const mutation_branch & )> &func )
 {
     std::vector<trait_id> vTraits;
+    const scenario *scen = ( char_self.world() != nullptr ? *char_self.world() :
+                             g->runtime() ).scenario();
 
     for( const mutation_branch &traits_iter : mutation_branch::get_all() ) {
-        if( func( traits_iter ) && get_scenario()->traitquery( traits_iter.id ) ) {
+        if( func( traits_iter ) && scen->traitquery( traits_iter.id ) ) {
             vTraits.push_back( traits_iter.id );
         }
     }

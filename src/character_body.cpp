@@ -485,7 +485,8 @@ struct bodytemp_context {
 bodytemp_context build_bodytemp_context( Character &char_self )
 {
     bodytemp_context ctx;
-    weather_manager &weather_man = get_weather();
+    weather_manager &weather_man = ( *( char_self.world() != nullptr ? *char_self.world() :
+                                        g->runtime() ).weather() );
     ctx.player_local_temp = weather_man.get_temperature( char_self.pos_bub() );
     const w_point weather = *weather_man.weather_precise;
     int vehwindspeed = 0;
@@ -524,12 +525,13 @@ bodytemp_context build_bodytemp_context( Character &char_self )
     ctx.sleepiness_warmth = has_sleep ? 0_C_delta : -1.725_C_delta * scaled_sleepiness;
 
     const float scaled_sun_irradiance = incident_sun_irradiance( weather_man.weather_id,
-                                        calendar::turn ) / max_sun_irradiance();
+        calendar::turn ) / max_sun_irradiance();
     ctx.sunlight_warmth = !sheltered ? 3_C_delta * scaled_sun_irradiance : 0_C_delta;
     ctx.best_fire = get_best_fire( char_self.pos_bub() );
     ctx.lying_warmth = use_floor_warmth ?
                        ccb::domains::character::floor_warmth( char_self, char_self.pos_bub() ) : 0_C_delta;
-    ctx.water_temperature = get_weather().get_cur_weather_gen().get_water_temperature();
+    ctx.water_temperature = ( *( char_self.world() != nullptr ? *char_self.world() :
+                                 g->runtime() ).weather() ).get_cur_weather_gen().get_water_temperature();
 
     ctx.mutation_heat_low = ccb::domains::character::bodytemp_modifier_traits( char_self, true );
     const units::temperature_delta mutation_heat_high =
@@ -915,7 +917,8 @@ void ccb::domains::character::update_frostbite( Character &char_self,  const bod
     Less than -35F, more than 10 mp
     **/
 
-    const float player_local_temp = units::to_fahrenheit( get_weather().get_temperature( char_self.pos_bub() ) );
+    const float player_local_temp = units::to_fahrenheit( ( *( char_self.world() != nullptr ?
+        *char_self.world() : g->runtime() ).weather() ).get_temperature( char_self.pos_bub() ) );
     const units::temperature temp_after = char_self.get_part_temp_cur( bp );
 
     if( bp == body_part_mouth || bp == body_part_foot_r ||
@@ -1427,7 +1430,8 @@ void ccb::domains::character::update_heartrate_index( Character &char_self )
     // The following code was adapted from the heartrate function, which will now probably need to be rewritten to be based on the heartrate index.
 
     //COLDBLOOD dependencies, works almost same way as temperature effect for speed.
-    const float player_local_temp = units::to_fahrenheit( get_weather().get_temperature( char_self.pos_bub() ) );
+    const float player_local_temp = units::to_fahrenheit( ( *( char_self.world() != nullptr ?
+        *char_self.world() : g->runtime() ).weather() ).get_temperature( char_self.pos_bub() ) );
     float temperature_modifier = 0.0f;
     if( char_self.has_flag( json_flag_COLDBLOOD ) ) {
         temperature_modifier = 0.002f;

@@ -230,7 +230,8 @@ units::power ccb::domains::vehicles::power_grid::total_solar_epower( const vehic
     }
     // Weather doesn't change much across the area of the vehicle, so just
     // sample it once.
-    weather_type_id wtype = current_weather( veh_self.pos_abs() );
+    weather_type_id wtype = current_weather( *( veh_self.world() != nullptr ? veh_self.world() :
+        &g->runtime() )->weather(), veh_self.pos_abs() );
     const float intensity = incident_sun_irradiance( wtype, calendar::turn ) / max_sun_irradiance();
     return epower * intensity;
 }
@@ -242,7 +243,8 @@ units::power ccb::domains::vehicles::power_grid::total_wind_epower( const vehicl
                          ( ( here.world() != nullptr && here.world()->overmaps() != nullptr ) ?
                            *here.world()->overmaps() : *g->runtime().overmaps() );
     const oter_id &cur_om_ter = omb.ter( veh_self.pos_abs_omt() );
-    weather_manager &weather = get_weather();
+    weather_manager &weather = ( *( veh_self.world() != nullptr &&
+                                    veh_self.world()->weather() != nullptr ? veh_self.world()->weather() : g->runtime().weather() ) );
     const w_point weatherPoint = *weather.weather_precise;
     units::power epower = 0_W;
     for( const int p : veh_self.wind_turbines ) {

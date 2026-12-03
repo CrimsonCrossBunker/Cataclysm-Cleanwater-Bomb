@@ -116,7 +116,7 @@ bool sort_skip_item( Character &you, const item *it,
                      const float base_spoil_multiplier,
                      bool *spillable_skipped, const zone_query_context *query )
 {
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
 
     // skip unpickable liquid
     if( !it->made_of_from_type( phase_id::SOLID ) ) {
@@ -184,7 +184,7 @@ bool sort_skip_item( Character &you, const item *it,
 unload_sort_options set_unload_options( Character &you, const tripoint_abs_ms &src,
                                         bool use_zone_type, const zone_query_context *query )
 {
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
     unload_sort_options zone_sort_options;
 
     std::vector<zone_data const *> const zones = mgr.get_zones_at( src, zone_type_UNLOAD_ALL,
@@ -195,7 +195,7 @@ unload_sort_options set_unload_options( Character &you, const tripoint_abs_ms &s
         if( !zone->get_enabled() ) {
             continue;
         };
-        zone_options const &options = zone->get_options();
+        zone_options const &options = zone->options();
         zone_sort_options.unload_molle |= options.unload_molle();
         zone_sort_options.unload_mods |= options.unload_mods();
         zone_sort_options.unload_always |= options.unload_always();
@@ -273,13 +273,13 @@ zone_items populate_items( const tripoint_bub_ms &src_bub )
 
 bool ignore_contents( Character &you, const tripoint_abs_ms &src, const zone_query_context *query )
 {
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
     // check ignorable zones for ignore_contents enabled
     for( const auto &zone_type : ignorable_zone_types ) {
         // add zones using mgr.get_zones_at
         for( zone_data const *zone : mgr.get_zones_at( src, zone_type,
                 ccb::internal::crafting_split::act_item_fac_id( you ), query ) ) {
-            if( zone->get_options().get_ignore_contents() ) {
+            if( zone->options().get_ignore_contents() ) {
                 return true;
             }
         }
@@ -290,7 +290,7 @@ bool ignore_contents( Character &you, const tripoint_abs_ms &src, const zone_que
 bool ignore_zone_position( Character &you, const tripoint_abs_ms &src,
                            bool ignore_contents, const zone_query_context *query )
 {
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
     map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
                 you.world()->current_map() : g->runtime().current_map();
     const tripoint_bub_ms src_bub = here.get_bub( src );
@@ -327,8 +327,8 @@ carry_gate_result carry_gate_check( Character &you, const item &it,
 bool dest_has_capacity( const tripoint_abs_ms &dest, const zone_type_id &ztype,
                         const item &sample, const faction_id &fac, const zone_query_context *query )
 {
-    const zone_manager &mgr = zone_manager::get_manager();
     map &here = g->runtime().current_map();
+    const zone_manager &mgr = *( here.world() != nullptr ? here.world() : &g->runtime() )->zones();
     const tripoint_bub_ms dest_bub = here.get_bub( dest );
     const bool has_veh_zone = mgr.has_vehicle( ztype, dest, fac, query );
     const bool has_ter_zone = mgr.has_terrain( ztype, dest, fac, query );
@@ -364,7 +364,7 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
                         const zone_items &items, bool *pickup_failure,
                         bool *spillable_skipped, const zone_query_context *query )
 {
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
     const faction_id fac_id = ccb::internal::crafting_split::act_item_fac_id( you );
     const tripoint_abs_ms &abspos = you.pos_abs();
 
@@ -620,7 +620,7 @@ std::optional<bool> unload_item( Character &you, const tripoint_abs_ms &src,
                                  item *it, const std::unordered_set<tripoint_abs_ms> &dest_set,
                                  int &num_processed, const zone_query_context *query )
 {
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
     const faction_id fac_id = ccb::internal::crafting_split::act_item_fac_id( you );
     map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
                 you.world()->current_map() : g->runtime().current_map();

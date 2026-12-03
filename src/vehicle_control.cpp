@@ -1034,8 +1034,10 @@ std::optional<vehicle_control_selection> query_vehicle_autopilot( Character &who
         return std::nullopt;
     }
     if( selected == 0 && !cata_mp::is_client_mode() &&
-        !zone_manager::get_manager().has_near( zone_type_id( "VEHICLE_PATROL" ), target.pos_abs(),
-                MAX_VIEW_DISTANCE, who.get_faction()->id ) ) {
+        !( *( who.world() != nullptr &&
+              who.world()->zones() != nullptr ? who.world()->zones() : g->runtime().zones() ) ).has_near(
+            zone_type_id( "VEHICLE_PATROL" ), target.pos_abs(),
+            MAX_VIEW_DISTANCE, who.get_faction()->id ) ) {
         // Preserve the local zone editor. A remote request uses server zones;
         // it must never open the host's editor while processing an action.
         ccb::sim::prompts::display_zone_manager_ui();
@@ -1195,7 +1197,9 @@ std::optional<bool> execute_vehicle_subsystem_action( Character &who, map &here,
         return true;
     }
     if( selection.action == "autopilot_patrol" ) {
-        if( !zone_manager::get_manager().has_near( zone_type_id( "VEHICLE_PATROL" ), target.pos_abs(),
+        if( !( *( who.world() != nullptr &&
+                  who.world()->zones() != nullptr ? who.world()->zones() : g->runtime().zones() ) ).has_near(
+                zone_type_id( "VEHICLE_PATROL" ), target.pos_abs(),
                 MAX_VIEW_DISTANCE, who.get_faction()->id ) ) {
             who.add_msg_if_player( _( "No vehicle patrol zone nearby." ) );
             return false;

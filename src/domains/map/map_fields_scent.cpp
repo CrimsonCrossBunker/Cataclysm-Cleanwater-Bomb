@@ -2,6 +2,8 @@
 #include "domains/items/item_crafting_ops.h"
 
 
+#include "sim/world/world_runtime.h"
+#include "game.h"
 bool ccb::domains::maps::is_water_shallow_current( const map &map_self,  const tripoint_bub_ms &p )
 {
     return map_self.has_flag( ter_furn_flag::TFLAG_CURRENT, p ) &&
@@ -200,12 +202,12 @@ bool ccb::domains::maps::is_flammable( map &map_self,  const tripoint_bub_ms &p 
 
 
 void ccb::domains::maps::decay_fields_and_scent( map &map_self,  const time_duration &amount,
-                                  const map_simulation_regions *regions )
+        const map_simulation_regions *regions )
 {
     // TODO: Make this happen on all z-levels
 
     // Decay scent separately, so that later we can use field count to skip empty submaps
-    get_scent().decay();
+    ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).scent() ).decay();
 
     // Coordinate code copied from lightmap calculations
     // TODO: Z

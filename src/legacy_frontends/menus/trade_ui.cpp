@@ -70,7 +70,7 @@ void populate_trade_selectors( Character &you, npc &trader, trade_selector &you_
 
         add_fallback_zone( trader );
 
-        zone_manager &zmgr = zone_manager::get_manager();
+        zone_manager &zmgr = get_zone_manager();
         const std::unordered_set<tripoint_bub_ms> src =
             zmgr.get_point_set_loot( trader.pos_abs(), pickup_range, trader.get_fac_id() );
 

@@ -7,6 +7,8 @@
 #include <map>
 #include <memory>
 #include <set>
+
+#include "core/world_services_fwd.h"
 #include <vector>
 
 #include "mp_actor_binding.h"
@@ -144,10 +146,18 @@ struct world_session {
         // established connections must end before world objects are replaced.
         void prepare_for_world_load();
 
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
+
     private:
         // Stable player IDs make overlap priority independent of transport IDs.
         std::map<player_id, std::unique_ptr<resident_region>> regions_;
         mutable ccb::sim::SimulationRegion primary_region_;
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
         void reset_state( bool preserve_pending_client );
 };
 } // namespace cata_mp

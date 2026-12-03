@@ -3,6 +3,7 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -100,7 +101,8 @@ bool mattack::breathe( monster *z )
     int spawn_radius = old_breather_type ? 3 : 2;
 
     bool able = z->type->id == hub_type;
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( z != nullptr &&
+                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
     if( !able ) {
         for( const tripoint_bub_ms &dest : target_map( z ).points_in_radius( z->pos_bub(),
                 spawn_radius ) ) {
@@ -317,7 +319,8 @@ bool mattack::zombie_fuse( monster *z )
     map &here = target_map( z );
 
     monster *critter = nullptr;
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( z != nullptr &&
+                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
         critter = creatures.creature_at<monster>( p );
         if( critter != nullptr && critter->faction == z->faction
@@ -360,7 +363,9 @@ bool mattack::zombie_fuse( monster *z )
     }
 
     z->heal( critter->get_hp(), true );
-    if( mission::on_creature_fusion( *z, *critter ) ) {
+    if( ( z != nullptr &&
+          z->world() != nullptr ? *z->world() : g->runtime() ).missions()->on_creature_fusion( *z,
+                  *critter ) ) {
         z->mission_fused.emplace_back( critter->name() );
         z->mission_fused.insert( z->mission_fused.end(),
                                  critter->mission_fused.begin(), critter->mission_fused.end() );

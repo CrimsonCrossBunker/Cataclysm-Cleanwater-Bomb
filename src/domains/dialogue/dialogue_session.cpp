@@ -477,7 +477,8 @@ bool const_dialogue::has_actor( bool is_beta ) const
 const_dialogue::const_dialogue( const const_dialogue &d )
     : has_beta( d.has_beta ), has_alpha( d.has_alpha ),
       cur_item( d.cur_item ), reason( d.reason ),
-      missions_assigned( d.missions_assigned ), by_radio( d.by_radio )
+      missions_assigned( d.missions_assigned ), by_radio( d.by_radio ),
+      world_( d.world_ )
 {
     if( has_alpha ) {
         alpha = d.const_actor( false )->const_clone();
@@ -568,6 +569,8 @@ const_dialogue::const_dialogue( std::unique_ptr < const_talker > alpha_in,
 {
     has_alpha = static_cast < bool >( alpha );
     has_beta = static_cast < bool >( beta );
+    ccb::sim::WorldRuntime *const w = alpha ? alpha->world() : nullptr;
+    world_.bind( w != nullptr ? w : ( beta ? beta->world() : nullptr ) );
     if( alpha && beta ) {
         alpha->bind_interlocutor(
             beta->get_const_character() ? beta->getID() : character_id(),
@@ -589,6 +592,12 @@ dialogue::dialogue(
                       beta_in ? beta_in->const_clone() : nullptr, cond, ctx ),
       alpha( std::move( alpha_in ) ), beta( std::move( beta_in ) )
 {
+    if( world() == nullptr ) {
+        bind_world( alpha ? alpha->world() : nullptr );
+        if( world() == nullptr && beta ) {
+            bind_world( beta->world() );
+        }
+    }
     if( alpha && beta ) {
         alpha->bind_interlocutor(
             beta->get_const_character() ? beta->getID() : character_id(),

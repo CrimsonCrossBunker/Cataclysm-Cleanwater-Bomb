@@ -107,7 +107,7 @@ void install_inventory_and_achievement_extras( sol::table &services,
                 "services.achievements.complete requires a valid GameId<achievement>" );
         }
         const achievement_id native_id( id.value() );
-        achievements_tracker &tracker = get_achievements();
+        achievements_tracker &tracker = ( *g->runtime().achievements() );
         const std::vector<const achievement *> valid = tracker.valid_achievements();
         const auto found = std::find_if( valid.begin(), valid.end(), [&native_id](
         const achievement * entry ) {

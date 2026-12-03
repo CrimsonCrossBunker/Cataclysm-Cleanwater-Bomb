@@ -107,7 +107,8 @@ bool _to_veh( item const &it, std::optional<vpart_reference> const &vp )
 
 void add_fallback_zone( npc &guy )
 {
-    zone_manager &zmgr = zone_manager::get_manager();
+    zone_manager &zmgr = ( *( guy.world() != nullptr &&
+                              guy.world()->zones() != nullptr ? guy.world()->zones() : g->runtime().zones() ) );
     tripoint_abs_ms const loc = guy.pos_abs();
     faction_id const &fac_id = guy.get_fac_id();
     map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) ?
@@ -147,7 +148,8 @@ void add_fallback_zone( npc &guy )
 std::list<item> distribute_items_to_npc_zones( std::list<item> &items, npc &guy,
         std::vector<tripoint_abs_ms> *changed_tiles )
 {
-    zone_manager &zmgr = zone_manager::get_manager();
+    zone_manager &zmgr = ( *( guy.world() != nullptr &&
+                              guy.world()->zones() != nullptr ? guy.world()->zones() : g->runtime().zones() ) );
     map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) ?
                 guy.world()->current_map() : g->runtime().current_map();
     tripoint_abs_ms const loc_abs = guy.pos_abs();
@@ -192,8 +194,10 @@ std::list<item> distribute_items_to_npc_zones( std::list<item> &items, npc &guy,
 
 void consume_items_in_zones( npc &guy, time_duration const &elapsed )
 {
-    std::unordered_set<tripoint_bub_ms> const src = zone_manager::get_manager().get_point_set_loot(
-                guy.pos_abs(), pickup_range, guy.get_fac_id() );
+    std::unordered_set<tripoint_bub_ms> const src = ( *( guy.world() != nullptr &&
+        guy.world()->zones() != nullptr ? guy.world()->zones() :
+        g->runtime().zones() ) ).get_point_set_loot(
+            guy.pos_abs(), pickup_range, guy.get_fac_id() );
 
     consume_cache cache;
     map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) ?

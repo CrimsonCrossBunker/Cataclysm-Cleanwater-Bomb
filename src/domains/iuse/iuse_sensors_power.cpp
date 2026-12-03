@@ -197,7 +197,8 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
         ccb::protocol::ChoiceSpec::select_one( "iuse::geiger", title, std::move( options ) ) );
     const int ch = ( geiger_ans && !geiger_ans->cancelled && geiger_ans->selected_index )
                    ? *geiger_ans->selected_index : -1;
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( p->world() != nullptr &&
+                                       p->world()->creatures() != nullptr ? p->world()->creatures() : g->runtime().creatures() ) );
     switch( ch ) {
         case 0: {
             std::vector<ccb::protocol::ChoiceOption> scan_hints;
@@ -411,7 +412,8 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
 {
     map &here = target_map( p );
 
-    weather_manager &weather = get_weather();
+    weather_manager &weather = ( *( p->world() != nullptr &&
+                                    p->world()->weather() != nullptr ? p->world()->weather() : g->runtime().weather() ) );
     const w_point weatherPoint = *weather.weather_precise;
 
     /* Possibly used twice. Worth spending the time to precalculate. */
@@ -432,7 +434,9 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
         std::string temperature_str;
         if( here.has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, p->pos_bub() ) ||
             here.has_flag_ter( ter_furn_flag::TFLAG_SHALLOW_WATER, p->pos_bub() ) ) {
-            temperature_str = print_temperature( get_weather().get_cur_weather_gen().get_water_temperature() );
+            temperature_str = print_temperature( ( *( p->world() != nullptr &&
+                p->world()->weather() != nullptr ? p->world()->weather() :
+                g->runtime().weather() ) ).get_cur_weather_gen().get_water_temperature() );
         } else {
             temperature_str = print_temperature( player_local_temp );
         }
@@ -448,12 +452,14 @@ std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bu
         if( it->typeId() == itype_hygrometer ) {
             p->add_msg_if_player(
                 m_neutral, _( "The %1$s reads %2$s." ), it->tname(),
-                print_humidity( get_local_humidity( weatherPoint.humidity, get_weather().weather_id,
+                print_humidity( get_local_humidity( weatherPoint.humidity, ( *( p->world() != nullptr &&
+                        p->world()->weather() != nullptr ? p->world()->weather() : g->runtime().weather() ) ).weather_id,
                                                     g->is_sheltered( p->pos_bub() ) ) ) );
         } else {
             p->add_msg_if_player(
                 m_neutral, _( "Relative Humidity: %s." ),
-                print_humidity( get_local_humidity( weatherPoint.humidity, get_weather().weather_id,
+                print_humidity( get_local_humidity( weatherPoint.humidity, ( *( p->world() != nullptr &&
+                        p->world()->weather() != nullptr ? p->world()->weather() : g->runtime().weather() ) ).weather_id,
                                                     g->is_sheltered( p->pos_bub() ) ) ) );
         }
     }
@@ -539,12 +545,16 @@ std::optional<int> iuse::lux_meter( Character *p, item *it, const tripoint_bub_m
 std::optional<int> iuse::dbg_lux_meter( Character *p, item *, const tripoint_bub_ms &pos )
 {
     map &here = target_map( p );
-    const float incident_light = incident_sunlight( current_weather( here.get_abs( pos ) ),
+    const float incident_light = incident_sunlight( current_weather( *( here.world() != nullptr &&
+        here.world()->weather() != nullptr ? here.world()->weather() : g->runtime().weather() ),
+        here.get_abs( pos ) ),
         calendar::turn );
     const float nat_light = g->natural_light_level( pos.z() );
     const float sunlight = sun_light_at( calendar::turn );
     const float sun_irrad = sun_irradiance( calendar::turn );
-    const float incident_irrad = incident_sun_irradiance( current_weather( here.get_abs( pos ) ),
+    const float incident_irrad = incident_sun_irradiance( current_weather( *( here.world() != nullptr &&
+        here.world()->weather() != nullptr ? here.world()->weather() : g->runtime().weather() ),
+        here.get_abs( pos ) ),
         calendar::turn );
     p->add_msg_if_player( m_neutral,
                           _( "Incident light: %.1f\nNatural light: %.1f\nSunlight: %.1f\nSun irradiance: %.1f\nIncident irradiance %.1f" ),

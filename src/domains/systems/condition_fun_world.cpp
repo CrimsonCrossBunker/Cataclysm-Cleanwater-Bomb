@@ -575,7 +575,9 @@ conditional_t::func f_is_weather( const JsonObject &jo, std::string_view member 
 {
     str_or_var weather = get_str_or_var( jo.get_member( member ), member, true );
     return [weather]( const_dialogue const & d ) {
-        return get_weather().weather_id == weather_type_id( weather.evaluate( d ) );
+        return ( *( d.world() != nullptr &&
+                    d.world()->weather() != nullptr ? d.world()->weather() : g->runtime().weather() ) ).weather_id ==
+               weather_type_id( weather.evaluate( d ) );
     };
 }
 

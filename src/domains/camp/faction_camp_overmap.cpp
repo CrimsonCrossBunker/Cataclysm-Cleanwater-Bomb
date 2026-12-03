@@ -485,7 +485,7 @@ std::string camp_trip_description( const time_duration &total_time,
 
 bool basecamp::validate_sort_points()
 {
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = ( *( world() != nullptr ? *world() : g->runtime() ).zones() );
     map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
                 world()->current_map() : g->runtime().current_map();
     const tripoint_abs_ms abspos =

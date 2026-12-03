@@ -367,7 +367,7 @@ void invoke_character_start_handler(
     } else {
         payload["profession_id"] = sol::lua_nil;
     }
-    if( const scenario *selected = get_scenario() ) {
+    if( const scenario *selected = ( g->runtime().scenario() ) ) {
         payload["scenario_id"] = selected->ident().str();
     } else {
         payload["scenario_id"] = sol::lua_nil;

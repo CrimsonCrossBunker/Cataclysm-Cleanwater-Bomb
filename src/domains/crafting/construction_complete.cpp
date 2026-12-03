@@ -193,8 +193,10 @@ void construct::done_grave( const tripoint_bub_ms &p, Character &player_characte
                              ccb::domains::items::get_corpse_name( it ) );
                 }
             }
-            get_event_bus().send<event_type::buries_corpse>(
-                player_character.getID(), ccb::domains::items::get_mtype( it )->id, ccb::domains::items::get_corpse_name( it ) );
+            ( here.world() != nullptr ? here.world() :
+              &g->runtime() )->events()->send<event_type::buries_corpse>(
+                  player_character.getID(), ccb::domains::items::get_mtype( it )->id,
+                  ccb::domains::items::get_corpse_name( it ) );
         }
     }
     if( player_character.has_quality( qual_CUT ) ) {
@@ -472,7 +474,8 @@ void construct::complete_digormine_stair( const tripoint_bub_ms &p, bool dig,
             unroll_digging( here, dig ? 8 : 12, player_character );
         } else {
             add_msg( m_warning, _( "You just tunneled into lava!" ) );
-            get_event_bus().send<event_type::digs_into_lava>();
+            ( here.world() != nullptr ? here.world() :
+              &g->runtime() )->events()->send<event_type::digs_into_lava>();
             here.ter_set( p, ter_t_open_air );
         }
 
@@ -516,10 +519,11 @@ void construct::done_dig_grave( const tripoint_bub_ms &p, Character &who )
         if( it->is_armor() ) {
             it->set_flag( json_flag_FILTHY );
             it->set_damage( rng( 1, it->max_damage() - 1 ) );
-            ccb::domains::items::rand_degradation( *(it) );
+            ccb::domains::items::rand_degradation( *( it ) );
         }
     }
-    get_event_bus().send<event_type::exhumes_grave>( who.getID() );
+    ( who.world() != nullptr ? who.world() : &g->runtime() )->events()->send<event_type::exhumes_grave>
+    ( who.getID() );
 }
 
 void construct::done_dig_grave_nospawn( const tripoint_bub_ms &p, Character &who )
@@ -527,7 +531,8 @@ void construct::done_dig_grave_nospawn( const tripoint_bub_ms &p, Character &who
     map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
                 who.world()->current_map() : g->runtime().current_map();
     here.furn_set( p, furn_f_coffin_c );
-    get_event_bus().send<event_type::exhumes_grave>( who.getID() );
+    ( who.world() != nullptr ? who.world() : &g->runtime() )->events()->send<event_type::exhumes_grave>
+    ( who.getID() );
 }
 
 void construct::done_channel_fill( const tripoint_bub_ms &p, Character &who )

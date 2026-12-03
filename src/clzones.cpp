@@ -133,17 +133,37 @@ static const std::unordered_map< std::string, zone_type_id> legacy_zone_types = 
     {"zone_unload_all", zone_type_UNLOAD_ALL}
 };
 
+namespace
+{
+std::uint64_t &zone_type_revision_counter() noexcept
+{
+    static std::uint64_t counter = 1;
+    return counter;
+}
+} // namespace
+
 zone_manager::zone_manager()
 {
     refresh_types();
 }
 
-void zone_manager::refresh_types()
+void zone_manager::ensure_types_synced() const
 {
+    const std::uint64_t rev = zone_type::revision();
+    if( types_revision_ == rev ) {
+        return;
+    }
     types.clear();
     for( const zone_type &zone : zone_type::get_all() ) {
         types.emplace( zone.id, zone );
     }
+    types_revision_ = rev;
+}
+
+void zone_manager::refresh_types()
+{
+    types_revision_ = 0;
+    ensure_types_synced();
 }
 
 void zone_manager::clear()
@@ -229,13 +249,18 @@ void zone_type::load_zones( const JsonObject &jo, const std::string &src )
 void zone_type::finalize_all()
 {
     zone_type_factory.finalize();
-    zone_manager::get_manager().refresh_types();
+    ++zone_type_revision_counter();
 }
 
 void zone_type::reset()
 {
     zone_type_factory.reset();
-    zone_manager::get_manager().refresh_types();
+    ++zone_type_revision_counter();
+}
+
+std::uint64_t zone_type::revision() noexcept
+{
+    return zone_type_revision_counter();
 }
 
 void zone_type::load( const JsonObject &jo, std::string_view )
@@ -491,13 +516,17 @@ unload_options::query_unload_result unload_options::query_unload()
 plot_options::query_seed_result plot_options::query_seed()
 {
     Character &player_character = g->runtime().player();
-    std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( player_character,  "is_seed",
-        &item::is_seed );
-    zone_manager &mgr = zone_manager::get_manager();
-    map &here = zone_map( mgr );
+    std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with(
+            player_character,  "is_seed",
+            &item::is_seed );
+    zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
+    if( mgr == nullptr ) {
+        return {};
+    }
+    map &here = zone_map( *mgr );
     const std::unordered_set<tripoint_abs_ms> zone_src_set =
-        mgr.get_near( zone_type_LOOT_SEEDS, here.get_abs( player_character.pos_bub() ),
-                      MAX_VIEW_DISTANCE );
+        mgr->get_near( zone_type_LOOT_SEEDS, here.get_abs( player_character.pos_bub() ),
+                       MAX_VIEW_DISTANCE );
     for( const tripoint_abs_ms &elem : zone_src_set ) {
         tripoint_bub_ms elem_loc = here.get_bub( elem );
         for( item &it : here.i_at( elem_loc ) ) {
@@ -864,7 +893,7 @@ std::optional<std::string> zone_manager::query_name( const std::string &default_
 
 std::optional<zone_type_id> zone_manager::query_type( bool personal ) const
 {
-    const auto &types = get_manager().get_types();
+    const auto &types = get_types();
 
     // Copy zone types into an array and sort by name
     std::vector<std::pair<zone_type_id, zone_type>> types_vec;
@@ -930,10 +959,10 @@ zone_data zone_data::make_edit_draft() const
     std::ostringstream stream;
     JsonOut out( stream );
     out.start_object();
-    options->serialize( out );
+    options_->serialize( out );
     out.end_object();
-    result.options = zone_options::create( type );
-    result.options->deserialize( json_loader::from_string( stream.str() ).get_object() );
+    result.options_ = zone_options::create( type );
+    result.options_->deserialize( json_loader::from_string( stream.str() ).get_object() );
     result.lifetime_identity = std::make_shared<unsigned char>( 0 );
     result.vehicle_owner = safe_reference<vehicle>();
     return result;
@@ -941,7 +970,11 @@ zone_data zone_data::make_edit_draft() const
 
 bool zone_data::set_name()
 {
-    const auto maybe_name = zone_manager::get_manager().query_name( name );
+    zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
+    if( mgr == nullptr ) {
+        return false;
+    }
+    const auto maybe_name = mgr->query_name( name );
     if( maybe_name.has_value() ) {
         auto new_name = maybe_name.value();
         if( new_name.empty() ) {
@@ -957,7 +990,8 @@ bool zone_data::set_name( const std::string &new_name )
     if( name == new_name ) {
         return false;
     }
-    if( !zone_manager::get_manager().zone_edited( *this ) ) {
+    zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
+    if( mgr == nullptr || !mgr->zone_edited( *this ) ) {
         return false;
     }
     name = new_name;
@@ -966,17 +1000,21 @@ bool zone_data::set_name( const std::string &new_name )
 
 bool zone_data::set_type()
 {
-    const auto maybe_type = zone_manager::get_manager().query_type( is_personal );
+    zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
+    if( mgr == nullptr ) {
+        return false;
+    }
+    const auto maybe_type = mgr->query_type( is_personal );
     if( maybe_type.has_value() && maybe_type.value() != type ) {
         shared_ptr_fast<zone_options> new_options = zone_options::create( maybe_type.value() );
         if( new_options->query_at_creation() ) {
-            if( !zone_manager::get_manager().zone_edited( *this ) ) {
+            if( !mgr->zone_edited( *this ) ) {
                 return false;
             }
             type = maybe_type.value();
-            options = new_options;
+            options_ = new_options;
             if( !editing_draft ) {
-                zone_manager::get_manager().cache_data();
+                mgr->cache_data();
             }
             return true;
         }
@@ -1013,7 +1051,9 @@ void zone_data::set_position( const std::pair<tripoint_abs_ms, tripoint_abs_ms> 
     }
 
     if( !editing_draft && !skip_cache_update ) {
-        zone_manager::get_manager().cache_data( update_avatar );
+        if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
+            mgr->cache_data( update_avatar );
+        }
     }
 }
 
@@ -1044,13 +1084,16 @@ void zone_data::set_position( const std::pair<tripoint_rel_ms, tripoint_rel_ms> 
     }
 
     if( !editing_draft && !skip_cache_update ) {
-        zone_manager::get_manager().cache_data( update_avatar );
+        if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
+            mgr->cache_data( update_avatar );
+        }
     }
 }
 
 void zone_data::set_enabled( const bool enabled_arg )
 {
-    if( !zone_manager::get_manager().zone_edited( *this ) ) {
+    zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr;
+    if( mgr == nullptr || !mgr->zone_edited( *this ) ) {
         return;
     }
     enabled = enabled_arg;
@@ -1059,7 +1102,9 @@ void zone_data::set_enabled( const bool enabled_arg )
 void zone_data::set_temporary_disabled( const bool enabled_arg )
 {
     if( temporarily_disabled != enabled_arg && !editing_draft ) {
-        zone_manager::get_manager().invalidate_zone_queries();
+        if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
+            mgr->invalidate_zone_queries();
+        }
     }
     temporarily_disabled = enabled_arg;
 }
@@ -1170,27 +1215,29 @@ void zone_data::toggle_display()
 
         const inclusive_rectangle<point_abs_ms> zone_rectangle( start, end );
 
-        for( zone_manager::ref_zone_data zone : zone_manager::get_manager().get_zones() ) {
-            // Assumes zones are a single Z level only. Also, inclusive_cuboid doesn't have an overlap function...
-            if( zone.get().get_is_displayed() && zone.get().get_type() == this->get_type() &&
-                this->start.z() == zone.get().get_start_point().z() ) {
-                const point_abs_ms candidate_begin = zone.get().get_start_point().xy();
-                const point_abs_ms candidate_stop = zone.get().get_end_point().xy();
+        if( zone_manager *const mgr = g != nullptr ? g->runtime().zones() : nullptr ) {
+            for( zone_manager::ref_zone_data zone : mgr->get_zones() ) {
+                // Assumes zones are a single Z level only. Also, inclusive_cuboid doesn't have an overlap function...
+                if( zone.get().get_is_displayed() && zone.get().get_type() == this->get_type() &&
+                    this->start.z() == zone.get().get_start_point().z() ) {
+                    const point_abs_ms candidate_begin = zone.get().get_start_point().xy();
+                    const point_abs_ms candidate_stop = zone.get().get_end_point().xy();
 
-                const point_abs_ms candidate_start = { std::min( candidate_begin.x(),
-                    candidate_stop.x() ),
-                                                       std::min( candidate_begin.y(), candidate_stop.y() )
-                                                     };
+                    const point_abs_ms candidate_start = { std::min( candidate_begin.x(),
+                        candidate_stop.x() ),
+                                                           std::min( candidate_begin.y(), candidate_stop.y() )
+                                                         };
 
-                const point_abs_ms candidate_end = { std::max( candidate_begin.x(),
-                    candidate_stop.x() ),
-                                                     std::max( candidate_begin.y(), candidate_stop.y() )
-                                                   };
+                    const point_abs_ms candidate_end = { std::max( candidate_begin.x(),
+                        candidate_stop.x() ),
+                                                         std::max( candidate_begin.y(), candidate_stop.y() )
+                                                       };
 
-                const inclusive_rectangle<point_abs_ms> candidate_rectangle( candidate_start, candidate_end );
+                    const inclusive_rectangle<point_abs_ms> candidate_rectangle( candidate_start, candidate_end );
 
-                if( zone_rectangle.overlaps( candidate_rectangle ) ) {
-                    zone.get().refresh_display();
+                    if( zone_rectangle.overlaps( candidate_rectangle ) ) {
+                        zone.get().refresh_display();
+                    }
                 }
             }
         }
@@ -1222,6 +1269,7 @@ tripoint_abs_ms zone_data::get_center_point() const
 
 std::string zone_manager::get_name_from_type( const zone_type_id &type ) const
 {
+    ensure_types_synced();
     const auto &iter = types.find( type );
     if( iter != types.end() ) {
         return iter->second.name();
@@ -1232,6 +1280,7 @@ std::string zone_manager::get_name_from_type( const zone_type_id &type ) const
 
 bool zone_manager::has_type( const zone_type_id &type ) const
 {
+    ensure_types_synced();
     return types.count( type ) > 0;
 }
 
@@ -1242,7 +1291,12 @@ bool start_owned_zone_sort( Character &who, zone_scope scope )
           scope != zone_scope::personal_only ) ) {
         return false;
     }
-    zone_manager::get_manager().cache_vzones();
+    zone_manager *const mgr = who.world() != nullptr ? who.world()->zones() :
+                              ( g != nullptr ? g->runtime().zones() : nullptr );
+    if( mgr == nullptr ) {
+        return false;
+    }
+    mgr->cache_vzones();
     player_activity activity{ zone_sort_activity_actor( scope ) };
     activity.set_execution( activity_execution::authoritative );
     const character_action_guard lifetime( who );
@@ -1622,7 +1676,7 @@ std::vector<zone_data const *> zone_manager::get_near_zones( const zone_type_id 
 
 bool zone_manager::has_loot_dest_near( const tripoint_abs_ms &where ) const
 {
-    for( const auto &ztype : get_manager().get_types() ) {
+    for( const auto &ztype : get_types() ) {
         const zone_type_id &type = ztype.first;
         if( type == zone_type_CAMP_FOOD || type == zone_type_FARM_PLOT ||
             type == zone_type_LOOT_UNSORTED || type == zone_type_LOOT_IGNORE ||
@@ -1696,7 +1750,7 @@ bool zone_manager::custom_loot_has( const tripoint_abs_ms &where, const item *it
             }
         }
 
-        std::string const filter_string = zone->get_options().get_mark_value();
+        std::string const filter_string = zone->options().get_mark_value();
         bool has = false;
         if( ztype == zone_type_LOOT_CUSTOM ) {
             const std::function<bool( const item & )> &z = cached_item_filter( filter_string );
@@ -2341,7 +2395,7 @@ void zone_data::serialize( JsonOut &json ) const
         json.member( "end", end );
     }
     json.member( "is_displayed", is_displayed );
-    options->serialize( json );
+    options_->serialize( json );
     json.end_object();
 }
 
@@ -2421,7 +2475,7 @@ void zone_data::deserialize( const JsonObject &data )
     }
     auto new_options = zone_options::create( type );
     new_options->deserialize( data );
-    options = new_options;
+    options_ = new_options;
 }
 
 namespace
@@ -2674,7 +2728,11 @@ void mapgen_place_zone( tripoint_abs_ms const &start, tripoint_abs_ms const &end
                         faction_id const &fac, std::string const &name, std::string const &filter,
                         map *pmap )
 {
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager *const mgr = ( pmap != nullptr && pmap->world() != nullptr ) ? pmap->world()->zones() :
+                              ( g != nullptr ? g->runtime().zones() : nullptr );
+    if( mgr == nullptr ) {
+        return;
+    }
     auto options = zone_options::create( type );
     tripoint_abs_ms const s_ = std::min( start, end );
     tripoint_abs_ms const e_ = std::max( start, end );
@@ -2683,7 +2741,7 @@ void mapgen_place_zone( tripoint_abs_ms const &start, tripoint_abs_ms const &end
             options->set_mark_value( filter );
         }
     }
-    mgr.add( name, type, fac, false, true, s_, e_, options, true, pmap );
+    mgr->add( name, type, fac, false, true, s_, e_, options, true, pmap );
 }
 
 std::unique_ptr<talker> talker::create( zone_data &me )

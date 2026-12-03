@@ -176,7 +176,7 @@ TEST_CASE( "lua_platform_mapgen_deferred_npc_and_zones_publish_only_after_commit
            "[lua][platform][mapgen][transaction]" )
 {
     platform_mapgen_callback_transaction_test_fixture fixture;
-    zone_manager &zones = zone_manager::get_manager();
+    zone_manager &zones = get_zone_manager();
     const zone_manager zones_before = zones;
     const std::string unique_id = "platform_deferred_mapgen_test_npc";
     REQUIRE_FALSE( g->unique_npc_exists( unique_id ) );
@@ -486,7 +486,7 @@ TEST_CASE( "lua_platform_mapgen_run_update_matches_native_immediate_operator",
     const ret_val<void> native = run_mapgen_update_func(
                                      update_mapgen_fbmc_shelter_1_0, position, {}, nullptr );
     REQUIRE( native.success() );
-    set_queued_points();
+    set_queued_points( g->runtime() );
     submap *const native_southeast = MAPBUFFER.lookup_submap(
                                          tripoint_abs_sm( base.x() + 1,
                                                  base.y() + 1, base.z() ) );

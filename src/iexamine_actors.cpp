@@ -153,7 +153,8 @@ bool appliance_convert_examine_actor::execute( Character &who, map &here,
     }
     const tripoint_bub_ms tile = here.get_bub( position );
     if( !here.has_loaded_submap( tile ) || here.veh_at( tile ) ||
-        get_creature_tracker().creature_at( position, true ) || !choice.target.matches( here ) ) {
+        ( *( who.world() != nullptr ? *who.world() : g->runtime() ).creatures() ).creature_at( position,
+                true ) || !choice.target.matches( here ) ) {
         return false;
     }
     const iexamine_actor *examined = here.has_furn( tile ) ?
@@ -306,7 +307,7 @@ bool cardreader_examine_actor::apply( const tripoint_bub_ms &examp ) const
             debugmsg( "Failed to apply magen function %s, collision with %s", mapgen_id.str(),
                       has_colliding_vehicle.str() );
         }
-        set_queued_points();
+        set_queued_points( here.world() != nullptr ? *here.world() : g->runtime() );
         here.set_seen_cache_dirty( examp );
         here.set_transparency_cache_dirty( examp.z() );
     } else {
@@ -543,11 +544,13 @@ void mortar_examine_actor::call( Character &you, const tripoint_bub_ms &examp ) 
                          : *g->runtime().overmaps();
     target_abs_ms.z() = omb.highest_omt_point( project_to<coords::omt>( target_abs_ms ) );
 
-    for( ammo_effect_str_id ammo_eff : ccb::domains::items::ammo_data( *(loc.get_item()) )->ammo->ammo_effects ) {
+    for( ammo_effect_str_id ammo_eff : ccb::domains::items::ammo_data( *
+            ( loc.get_item() ) )->ammo->ammo_effects ) {
         if( ammo_eff.obj().aoe_explosion_data.power > 0 ) {
-            get_timed_events().add( timed_event_type::EXPLOSION,
-                                    calendar::turn + flight_time.evaluate( d ) + aim_dur,
-                                    target_abs_ms, ammo_eff.obj().aoe_explosion_data );
+            ( *( you.world() != nullptr ? *you.world() : g->runtime() ).timed_events() ).add(
+                timed_event_type::EXPLOSION,
+                calendar::turn + flight_time.evaluate( d ) + aim_dur,
+                target_abs_ms, ammo_eff.obj().aoe_explosion_data );
         }
 
     }

@@ -213,7 +213,9 @@ void iexamine_helper::handle_harvest( Character &you, const itype_id &itemid, bo
     map &here = target_map( you );
     item value( itemid );
     if( ccb::domains::items::has_temperature( value ) ) {
-        ccb::domains::items::set_item_temperature( value,  get_weather().get_temperature( you.pos_bub() ) );
+        ccb::domains::items::set_item_temperature( value, ( *( you.world() != nullptr &&
+                you.world()->weather() != nullptr ? you.world()->weather() :
+                g->runtime().weather() ) ).get_temperature( you.pos_bub() ) );
     }
     item &stored = ccb::domains::maps::add_item_unprocessed( here,  you.pos_bub(), std::move( value ) );
     if( !stored.is_null() ) {

@@ -655,7 +655,8 @@ void start_owned_dialogue( Character &who, map &here, const JsonObject &request,
         if( !here.inbounds( target_pos ) ) {
             return;
         }
-        Creature *critter = get_creature_tracker().creature_at( here.get_bub( target_pos ) );
+        Creature *critter = ( here.world() != nullptr ? here.world() :
+                              &g->runtime() )->creatures()->creature_at( here.get_bub( target_pos ) );
         if( critter != nullptr && critter->can_converse_with_player() ) {
             const diag_value *proxy_tag = critter->maybe_get_value( "mp_proxy" );
             const bool proxy = proxy_tag != nullptr && proxy_tag->is_str() && proxy_tag->str() == "1";

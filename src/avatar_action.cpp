@@ -189,7 +189,8 @@ void avatar_action::swim( map &m, Character &you, const tripoint_bub_ms &p,
     const auto at_origin = [&]() {
         return lifetime && you.pos_abs() == origin;
     };
-    if( const Creature *occupant = get_creature_tracker().creature_at( p ) ) {
+    if( const Creature *occupant = ( *( m.world() != nullptr ? *m.world() :
+                                        g->runtime() ).creatures() ).creature_at( p ) ) {
         if( occupant != &you ) {
             return;
         }

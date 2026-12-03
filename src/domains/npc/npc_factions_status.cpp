@@ -455,7 +455,8 @@ bool npc::emergency( float danger ) const
 //Active npcs are the npcs near the player that are actively simulated.
 bool npc::is_active() const
 {
-    return get_creature_tracker().creature_at<npc>( pos_bub() ) == this;
+    return ( world() != nullptr ? world() : &g->runtime() )->creatures()->creature_at<npc>
+           ( pos_bub() ) == this;
 }
 
 int npc::follow_distance() const

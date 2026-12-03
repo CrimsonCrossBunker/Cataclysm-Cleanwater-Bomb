@@ -6,21 +6,34 @@
 #include <string>
 #include <vector>
 
+class achievements_tracker;
 class avatar;
 class Character;
 class computer;
 class const_talker;
 class Creature;
+class creature_tracker;
+class event_bus;
+class global_variables;
 class item_location;
+class item_wakeup_manager;
 class map;
 class mapbuffer;
+class memorial_logger;
+class mission_store;
 class npc;
 class overmapbuffer;
+class scenario;
+class scent_map;
+class stats_tracker;
 class talker;
+class timed_event_manager;
 class vehicle;
 class viewer;
+class weather_manager;
 class worldfactory;
 class zone_data;
+class zone_manager;
 
 // Process-level legacy single-world stores kept strictly for legacy_frontends,
 // main.cpp, and legacy Catch2 tests. SIM (L0/L1) must never include this header
@@ -36,6 +49,21 @@ map &get_map();
 viewer &get_player_view();
 avatar &get_avatar();
 Character &get_player_character();
+achievements_tracker &get_achievements();
+creature_tracker &get_creature_tracker();
+event_bus &get_event_bus();
+memorial_logger &get_memorial();
+const scenario *get_scenario();
+void set_scenario( const scenario *new_scenario );
+scent_map &get_scent();
+stats_tracker &get_stats();
+timed_event_manager &get_timed_events();
+item_wakeup_manager &get_item_wakeups();
+weather_manager &get_weather();
+const weather_manager &get_weather_const();
+global_variables &get_globals();
+zone_manager &get_zone_manager();
+mission_store &get_missions();
 std::unique_ptr<talker> get_talker_for( Creature &me );
 std::unique_ptr<talker> get_talker_for( Creature *me );
 std::unique_ptr<talker> get_talker_for( avatar &me );

@@ -6,6 +6,7 @@
 #include "options.h"
 #include "weather.h"
 #include "weather_type.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 override_option::override_option( const std::string &option, const std::string &value ) :
     option_( option )

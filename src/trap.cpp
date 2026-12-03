@@ -362,7 +362,8 @@ void trap::trigger( const tripoint_bub_ms &pos, item &item ) const
 
 void Character::on_triggered_trap( const trap &tr, const tripoint_bub_ms &/*pos*/ )
 {
-    get_event_bus().send<event_type::character_triggers_trap>( getID(), tr.id );
+    ( *( world() != nullptr ? *world() :
+         g->runtime() ).events() ).send<event_type::character_triggers_trap>( getID(), tr.id );
 }
 
 void trap::trigger( const tripoint_bub_ms &pos, Creature *creature,

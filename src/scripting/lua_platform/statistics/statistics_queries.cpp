@@ -31,6 +31,8 @@ extern "C" {
 #include "stats_tracker.h"
 
 #include "scripting/lua_platform/statistics/statistics_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::statistics_detail
 {
@@ -523,7 +525,7 @@ sol::table list_statistic_values(
         entry["value"] =
             snapshot_variant(
                 state,
-                get_stats().value_of(
+                ( *g->runtime().stats() ).value_of(
                     matches[index]->id ) );
         items[index - first + 1] =
             std::move( entry );
@@ -563,7 +565,7 @@ sol::table get_statistic_value(
     value["value"] =
         snapshot_variant(
             state,
-            get_stats().value_of(
+            ( *g->runtime().stats() ).value_of(
                 entry.id ) );
     return make_game_value_result(
                state, sol::make_object(

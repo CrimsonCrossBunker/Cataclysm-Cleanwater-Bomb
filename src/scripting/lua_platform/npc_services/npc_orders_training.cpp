@@ -364,7 +364,7 @@ sol::table add_assigned_npc_mission(
                             state, *provider,
                             runtime_generation,
                             world_generation );
-    mission *created = mission::reserve_new(
+    mission *created = ( *g->runtime().missions() ).reserve_new(
                            mission_type_id( requested_mission.value() ),
                            provider->getID() );
     if( created == nullptr ) {
@@ -378,7 +378,7 @@ sol::table add_assigned_npc_mission(
         assigned_after = provider->chatbin.missions_assigned;
         assigned_after.push_back( created );
     } catch( const std::exception & ) {
-        const bool rolled_back = mission::remove_unassigned( created->get_id() );
+        const bool rolled_back = ( *g->runtime().missions() ).remove_unassigned( created->get_id() );
         return make_game_error_result( state, {
             rolled_back ? "rejected" : "rollback_failed",
             rolled_back ? "The NPC mission assignment could not be staged" :
@@ -391,7 +391,7 @@ sol::table add_assigned_npc_mission(
     } catch( ... ) {
         const bool rolled_back = created->is_assigned() ?
                                  rollback_new_assigned_mission( created, *owner ) :
-                                 mission::remove_unassigned( created_uid );
+                                 ( *g->runtime().missions() ).remove_unassigned( created_uid );
         return make_game_error_result( state, {
             rolled_back ? "rejected" : "rollback_failed",
             rolled_back ? "The engine rejected explicit NPC mission assignment" :
@@ -402,7 +402,7 @@ sol::table add_assigned_npc_mission(
         created->get_assigned_player_id() != owner->getID() ) {
         const bool rolled_back = created->is_assigned() ?
                                  rollback_new_assigned_mission( created, *owner ) :
-                                 mission::remove_unassigned( created_uid );
+                                 ( *g->runtime().missions() ).remove_unassigned( created_uid );
         return make_game_error_result( state, {
             rolled_back ? "rejected" : "rollback_failed",
             rolled_back ? "The engine rejected explicit NPC mission assignment" :

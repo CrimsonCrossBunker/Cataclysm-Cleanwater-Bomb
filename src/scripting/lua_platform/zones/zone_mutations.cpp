@@ -23,6 +23,8 @@
 #include "lua_platform_handle.h"
 
 #include "scripting/lua_platform/zones/zones_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 namespace cata::lua_platform::zones_detail
 {
 sol::table rename_zone(
@@ -371,7 +373,7 @@ sol::table remove_zone(
             world_generation );
     const bool vehicle =
         entry->get_is_vehicle();
-    if( !zone_manager::get_manager().remove(
+    if( !( *g->runtime().zones() ).remove(
             *entry ) ) {
         return make_game_error_result(
         state, {
@@ -380,7 +382,7 @@ sol::table remove_zone(
         } );
     }
     if( !vehicle ) {
-        zone_manager::get_manager().
+        ( *g->runtime().zones() ).
         cache_data();
     }
     sol::table value = state.create_table();
@@ -399,7 +401,7 @@ std::vector<zone_match> matching_zones(
     const std::string query =
         lowercase_ascii( options.query );
     std::vector<zone_manager::ref_zone_data> zones =
-        zone_manager::get_manager().get_zones(
+        ( *g->runtime().zones() ).get_zones(
             options.faction );
     std::vector<zone_match> result;
     result.reserve( zones.size() );

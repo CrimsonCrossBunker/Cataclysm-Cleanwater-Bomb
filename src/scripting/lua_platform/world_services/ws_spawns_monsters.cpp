@@ -338,7 +338,7 @@ static sol::table spawn_monster_population(
                                         options.max_radius, point, options.outdoor_only,
                                         options.indoor_only, options.open_air_allowed ) &&
             g->spawn_hallucination( point, type, lifespan() ) ) {
-            if( Creature *critter = get_creature_tracker().creature_at( point ) ) {
+            if( Creature *critter = ( *g->runtime().creatures() ).creature_at( point ) ) {
                 if( options.friendly ) {
                     critter->make_friendly_to_player( -1 );
                 }
@@ -460,7 +460,7 @@ static sol::table spawn_configured_monster(
                 "Native hallucination spawning rejected the request"
             } );
         }
-        placed = get_creature_tracker().creature_at<monster>(
+        placed = ( *g->runtime().creatures() ).creature_at<monster>(
                      spawn_point, true );
     } else {
         placed = g->place_critter_at( type, spawn_point );

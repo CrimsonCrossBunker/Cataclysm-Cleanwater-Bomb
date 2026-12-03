@@ -14,7 +14,7 @@ static bool clear_shot_reach( const tripoint_bub_ms &from, const tripoint_bub_ms
 {
     std::vector<tripoint_bub_ms> path = line_to( from, to );
     path.pop_back();
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *g->runtime().creatures();
     for( const tripoint_bub_ms &p : path ) {
         Creature *inter = creatures.creature_at( p );
         if( check_ally && inter != nullptr ) {

@@ -178,10 +178,12 @@ int ccb::domains::maps::burn_body_part( map &/*map_self*/, Character &you, field
 
 void ccb::domains::maps::process_fields( map &map_self )
 {
-    ccb::domains::maps::process_fields( map_self,  get_scent(), nullptr );
+    ccb::domains::maps::process_fields( map_self,
+                                        *( map_self.world() != nullptr ? map_self.world() : &g->runtime() )->scent(), nullptr );
 }
 
-void ccb::domains::maps::process_fields( map &map_self,  scent_map &scents, const map_simulation_regions &regions )
+void ccb::domains::maps::process_fields( map &map_self,  scent_map &scents,
+        const map_simulation_regions &regions )
 {
     ccb::domains::maps::process_fields( map_self,  scents, &regions );
 }
@@ -323,7 +325,8 @@ void ccb::domains::maps::spread_gas( map &map_self,  field_entry &cur, const tri
     }
 
     const bool sheltered = g->is_sheltered( p );
-    weather_manager &weather = get_weather();
+    weather_manager &weather = *( map_self.world() != nullptr ? map_self.world() :
+                                  &g->runtime() )->weather();
     const int winddirection = weather.winddirection;
     const int windpower = get_local_windpower( weather.windspeed, om_ter, map_self.get_abs( p ),
                           winddirection,
@@ -731,7 +734,8 @@ static void field_processor_fd_electricity( const tripoint_bub_ms &p, field_entr
         if( pd.here.impassable( dst ) ) {
             grounded_tiles.push_back( dst );
         } else {
-            if( get_creature_tracker().creature_at( dst ) ) {
+            if( ( pd.here.world() != nullptr ? pd.here.world() : &g->runtime() )->creatures()->creature_at(
+                    dst ) ) {
                 tiles_with_creatures.push_back( dst );
             } else {
                 other_tiles.push_back( dst );
@@ -842,7 +846,8 @@ static void field_processor_fd_push_items( const tripoint_bub_ms &p, field_entry
         field_proc_data &pd )
 {
     map_stack items = pd.here.i_at( p );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *( pd.here.world() != nullptr ? pd.here.world() :
+                                     &g->runtime() )->creatures();
     for( auto pushee = items.begin(); pushee != items.end(); ) {
         if( pushee->typeId() != itype_rock ||
             ccb::domains::items::age( *(pushee) ) < 1_turns ) {
@@ -1264,7 +1269,8 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
 
     cur.set_field_age( std::max( -24_hours, cur.get_field_age() ) );
     const bool sheltered = g->is_sheltered( p );
-    weather_manager &weather = get_weather();
+    weather_manager &weather = *( here.world() != nullptr ? here.world() :
+                                  &g->runtime() )->weather();
     const int winddirection = weather.winddirection;
     const int windpower = get_local_windpower( weather.windspeed, om_ter,
         g->runtime().current_map().get_abs( p ),
@@ -1334,7 +1340,8 @@ static void field_processor_fd_last_known( const tripoint_bub_ms &p, field_entry
         field_proc_data &pd )
 {
     ( void )pd;
-    Creature *const loc_creature = get_creature_tracker().creature_at( p, false );
+    Creature *const loc_creature = ( pd.here.world() != nullptr ? pd.here.world() :
+                                     &g->runtime() )->creatures()->creature_at( p, false );
     // Remove field when duration expires or non-player creature enters
     if( cur.get_field_age() > 5_seconds ||
         ( loc_creature != nullptr &&

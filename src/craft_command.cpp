@@ -312,9 +312,11 @@ const char *craft_command::spoilage_warning( const item &preview ) const
         return nullptr;
     }
     const time_duration duration = time_duration::from_moves(
-                                       ccb::domains::character::expected_time_to_craft( *(crafter),  *rec, batch_size ) );
-    const double rot = ccb::domains::items::get_relative_rot_after( preview, 
-                           get_weather().get_temperature( crafter->pos_bub() ), 1.0f, duration );
+                                       ccb::domains::character::expected_time_to_craft( *( crafter ),  *rec, batch_size ) );
+    const double rot = ccb::domains::items::get_relative_rot_after( preview,
+        ( *( crafter->world() != nullptr &&
+             crafter->world()->weather() != nullptr ? crafter->world()->weather() :
+             g->runtime().weather() ) ).get_temperature( crafter->pos_bub() ), 1.0f, duration );
     if( rot >= 1.0 ) {
         return _( "The selected ingredients may be rotten before this craft "
                   "finishes.\nStart crafting anyway?" );

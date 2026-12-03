@@ -77,6 +77,8 @@
 #include "units_utility.h"
 #include "vitamin.h"
 #include "domains/character/char_mutations_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ///// avatar.h
@@ -102,8 +104,9 @@ void avatar::store( JsonOut &json ) const
     if( identity_.prof != nullptr ) {
         json.member( "profession", identity_.prof->ident() );
     }
-    if( get_scenario() != nullptr ) {
-        json.member( "scenario", get_scenario()->ident() );
+    if( ( world() != nullptr ? world()->scenario() : g->runtime().scenario() ) != nullptr ) {
+        json.member( "scenario", ( world() != nullptr ? world()->scenario() :
+                                   g->runtime().scenario() )->ident() );
     }
     if( !identity_.hobbies.empty() ) {
         json.member( "hobbies" );
@@ -217,17 +220,20 @@ void avatar::load( const JsonObject &data, const JsonObject *legacy_kills )
     ccb::domains::character::drench_mut_calc( *this );
     std::string scen_ident = "(null)";
     if( data.read( "scenario", scen_ident ) && string_id<scenario>( scen_ident ).is_valid() ) {
-        set_scenario( &string_id<scenario>( scen_ident ).obj() );
+        ( world() != nullptr ? world() : &g->runtime() )->set_scenario( &string_id<scenario>
+                ( scen_ident ).obj() );
 
-        if( !get_scenario()->allowed_start( identity_.start_location ) ) {
-            identity_.start_location = get_scenario()->random_start_location();
+        if( !( world() != nullptr ? world()->scenario() : g->runtime().scenario() )->allowed_start(
+                identity_.start_location ) ) {
+            identity_.start_location = ( world() != nullptr ? world()->scenario() :
+                                         g->runtime().scenario() )->random_start_location();
         }
     } else {
         const scenario *generic_scenario = scenario::generic();
 
         debugmsg( "Tried to use non-existent scenario '%s'. Setting to generic '%s'.",
                   scen_ident.c_str(), generic_scenario->ident().c_str() );
-        set_scenario( generic_scenario );
+        ( world() != nullptr ? world() : &g->runtime() )->set_scenario( generic_scenario );
     }
 
 
@@ -443,14 +449,15 @@ void dialogue_chatbin::deserialize( const JsonObject &data )
 
     std::vector<int> tmpmissions;
     data.read( "missions", tmpmissions );
-    missions = mission::to_ptr_vector( tmpmissions, /* ok_missing */ true );
+    missions = ( *g->runtime().missions() ).to_ptr_vector( tmpmissions, /* ok_missing */ true );
     std::vector<int> tmpmissions_assigned;
     data.read( "missions_assigned", tmpmissions_assigned );
-    missions_assigned = mission::to_ptr_vector( tmpmissions_assigned, /* ok_missing */ true );
+    missions_assigned = ( *g->runtime().missions() ).to_ptr_vector(
+                            tmpmissions_assigned, /* ok_missing */ true );
 
     int tmpmission_selected = 0;
     mission_selected = nullptr;
     if( data.read( "mission_selected", tmpmission_selected ) && tmpmission_selected != -1 ) {
-        mission_selected = mission::find( tmpmission_selected, /* ok_missing */ true );
+        mission_selected = ( *g->runtime().missions() ).find( tmpmission_selected, /* ok_missing */ true );
     }
 }

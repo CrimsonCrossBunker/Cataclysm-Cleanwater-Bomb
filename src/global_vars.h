@@ -2,6 +2,7 @@
 #ifndef CATA_SRC_GLOBAL_VARS_H
 #define CATA_SRC_GLOBAL_VARS_H
 
+#include "core/world_services_fwd.h"
 #include "math_parser_diag_value.h"
 
 #include "json.h"
@@ -70,9 +71,16 @@ class global_variables
         std::map<std::string, std::string> migrations; // NOLINT(cata-serialize)
         static void load_migrations( const JsonObject &jo, std::string_view src );
 
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
+
     private:
         impl_t global_values;
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
-global_variables &get_globals();
 
 #endif // CATA_SRC_GLOBAL_VARS_H

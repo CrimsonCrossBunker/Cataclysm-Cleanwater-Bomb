@@ -512,7 +512,9 @@ bool remove_dependent_bionics_on_uninstall( Character &char_self,
         }
         add_msg( m_neutral, _( "%s removed with %s." ),
                  dependent_id->name.translated(), bio_id->name.translated() );
-        get_event_bus().send<event_type::removes_cbm>( char_self.getID(), dependent_id );
+        ( *( char_self.world() != nullptr &&
+             char_self.world()->events() != nullptr ? char_self.world()->events() :
+             g->runtime().events() ) ).send<event_type::removes_cbm>( char_self.getID(), dependent_id );
         if( !character_reference ) {
             return false;
         }
@@ -553,7 +555,9 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
     }
 
     if( success > 0 ) {
-        get_event_bus().send<event_type::removes_cbm>( char_self.getID(), bio_id );
+        ( *( char_self.world() != nullptr &&
+             char_self.world()->events() != nullptr ? char_self.world()->events() :
+             g->runtime().events() ) ).send<event_type::removes_cbm>( char_self.getID(), bio_id );
         if( !character_reference ) {
             return;
         }
@@ -592,7 +596,9 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
         }
         drop_uninstalled_cbm_item( char_self, bio_id, bio_source_item );
     } else {
-        get_event_bus().send<event_type::fails_to_remove_cbm>( char_self.getID(), bio_id );
+        ( *( char_self.world() != nullptr &&
+             char_self.world()->events() != nullptr ? char_self.world()->events() :
+             g->runtime().events() ) ).send<event_type::fails_to_remove_cbm>( char_self.getID(), bio_id );
         if( !character_reference ) {
             return;
         }

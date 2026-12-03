@@ -6,6 +6,8 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/world_runtime.h"
+#include "game.h"
+#include "clzones.h"
 
 namespace
 {
@@ -411,7 +413,8 @@ static std::vector<vehicle_part_install_candidate> vehicle_part_sources(
 static std::optional<tripoint_abs_ms> vehicle_service_output_position( map &here,
         const npc &mechanic )
 {
-    const std::unordered_set<tripoint_abs_ms> candidates = zone_manager::get_manager().get_near(
+    const std::unordered_set<tripoint_abs_ms> candidates = ( here.world() != nullptr ? here.world() :
+        ( mechanic.world() != nullptr ? mechanic.world() : &g->runtime() ) )->zones()->get_near(
             zone_type_VEHICLE_SERVICE_OUTPUT, mechanic.pos_abs(), MAX_VIEW_DISTANCE, nullptr,
             mechanic.get_fac_id() );
     std::optional<tripoint_abs_ms> result;
@@ -435,8 +438,9 @@ static bool vehicle_service_output_is_valid( map &here, const npc &mechanic,
 {
     const tripoint_bub_ms local = here.get_bub( output );
     return here.inbounds( local ) && here.furn( local ) == furn_f_counter &&
-           zone_manager::get_manager().has( zone_type_VEHICLE_SERVICE_OUTPUT, output,
-                                            mechanic.get_fac_id() );
+           ( here.world() != nullptr ? here.world() : ( mechanic.world() != nullptr ? mechanic.world() :
+                   &g->runtime() ) )->zones()->has( zone_type_VEHICLE_SERVICE_OUTPUT, output,
+                           mechanic.get_fac_id() );
 }
 
 namespace ccb::internal::dialogue_split

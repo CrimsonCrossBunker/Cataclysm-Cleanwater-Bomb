@@ -83,7 +83,8 @@ static const npc_class_id NC_HALLU( "NC_HALLU" );
 
 static bool can_place_monster( const monster &mon, const tripoint_bub_ms &p )
 {
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *( mon.world() != nullptr ? mon.world() :
+                                     &g->runtime() )->creatures();
     if( const monster *const critter = creatures.creature_at<monster>( p ) ) {
         // creature_tracker handles this. The hallucination monster will simply vanish
         if( !critter->is_hallucination() ) {
@@ -101,7 +102,9 @@ static bool can_place_monster( const monster &mon, const tripoint_bub_ms &p )
 static bool can_place_monster( const monster &mon, map *here, const tripoint_bub_ms &p )
 {
     const tripoint_abs_ms pos = here->get_abs( p );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *( ( here != nullptr &&
+                                       here->world() != nullptr ) ? here->world() : ( mon.world() != nullptr ? mon.world() :
+                                           &g->runtime() ) )->creatures();
     if( const monster *const critter = creatures.creature_at<monster>( pos ) ) {
         // creature_tracker handles this. The hallucination monster will simply vanish
         if( !critter->is_hallucination() ) {
@@ -118,7 +121,7 @@ static bool can_place_monster( const monster &mon, map *here, const tripoint_bub
 
 static bool can_place_npc( const tripoint_bub_ms &p )
 {
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *g->runtime().creatures();
     if( const monster *const critter = creatures.creature_at<monster>( p ) ) {
         // creature_tracker handles this. The hallucination monster will simply vanish
         if( !critter->is_hallucination() ) {
@@ -350,7 +353,7 @@ bool game::spawn_hallucination( const tripoint_bub_ms &p )
         tmp->normalize();
         tmp->randomize( NC_HALLU );
         tmp->spawn_at_precise( here.get_abs( p ) );
-        if( !get_creature_tracker().creature_at( p, true ) ) {
+        if( !runtime().creatures()->creature_at( p, true ) ) {
             omb.insert_npc( tmp );
             load_npcs();
             ccb::sim::scripting::domain_script_port().dispatch_native_npc_spawn(
@@ -395,7 +398,7 @@ bool game::spawn_hallucination( const tripoint_bub_ms &p, const mtype_id &mt,
         phantasm->set_summon_time( lifespan.value() );
     }
     //Don't attempt to place phantasms inside of other creatures
-    if( !get_creature_tracker().creature_at( phantasm->pos_bub(), true ) ) {
+    if( !runtime().creatures()->creature_at( phantasm->pos_bub(), true ) ) {
         if( sim_world().critter_tracker->add( phantasm ) ) {
             ccb::sim::scripting::domain_script_port().dispatch_native_monster_spawn(
                 *phantasm, "hallucination" );

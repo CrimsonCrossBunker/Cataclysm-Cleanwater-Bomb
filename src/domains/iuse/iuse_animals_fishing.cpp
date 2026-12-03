@@ -186,7 +186,8 @@ std::optional<int> iuse::petfood( Character *p, item *it, const tripoint_bub_ms 
         return std::nullopt;
     }
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( p->world() != nullptr &&
+                                       p->world()->creatures() != nullptr ? p->world()->creatures() : g->runtime().creatures() ) );
     const tripoint_bub_ms pnt = here.get_bub( tripoint_abs_ms(
         pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
     monster *const mon = creatures.creature_at<monster>( pnt, true );

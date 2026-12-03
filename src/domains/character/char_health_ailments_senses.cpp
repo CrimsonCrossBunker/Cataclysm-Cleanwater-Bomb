@@ -273,7 +273,8 @@ void Character::wake_up()
 
     if( has_effect( effect_sleep ) ) {
         get_effect( effect_sleep ).set_duration( 0_turns );
-        get_event_bus().send<event_type::character_wakes_up>( getID() );
+        ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send<event_type::character_wakes_up>
+        ( getID() );
     }
     if( has_effect( effect_melatonin_sleep ) ) {
         get_effect( effect_melatonin_sleep ).set_duration( 0_turns );
@@ -311,7 +312,8 @@ void Character::vomit()
     } else {
         add_msg_if_player( m_warning, _( "You retched, but your stomach is empty." ) );
     }
-    get_event_bus().send<event_type::throws_up>( getID() );
+    ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send<event_type::throws_up>
+    ( getID() );
 
     if( stomach_contents_before_vomit != 0_ml ) {
         map &here = ( world() != nullptr &&
@@ -493,7 +495,8 @@ bool ccb::domains::character::can_hear( const Character &char_self,  const tripo
     }
     const int dist = rl_dist( source, char_self.pos_bub() );
     const float volume_multiplier = char_self.hearing_ability();
-    return ( volume - get_weather().weather_id->sound_attn ) * volume_multiplier >= dist;
+    return ( volume - ( *( char_self.world() != nullptr ? *char_self.world() :
+                           g->runtime() ).weather() ).weather_id->sound_attn ) * volume_multiplier >= dist;
 }
 
 float Character::hearing_ability() const

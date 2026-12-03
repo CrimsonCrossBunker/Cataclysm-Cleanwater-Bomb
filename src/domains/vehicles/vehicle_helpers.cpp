@@ -660,7 +660,9 @@ std::optional<std::string> vehicle_service_installation_position_denial( map &he
     if( other && &other->vehicle() != &veh ) {
         return _( "Another vehicle blocks the installation position." );
     }
-    if( vpart.has_flag( VPFLAG_OBSTACLE ) && get_creature_tracker().creature_at( position ) ) {
+    if( vpart.has_flag( VPFLAG_OBSTACLE ) && ( *( here.world() != nullptr &&
+            here.world()->creatures() != nullptr ? here.world()->creatures() :
+            g->runtime().creatures() ) ).creature_at( position ) ) {
         return _( "A creature blocks the installation position." );
     }
     return std::nullopt;

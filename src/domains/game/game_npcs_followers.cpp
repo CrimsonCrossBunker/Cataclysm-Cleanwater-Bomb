@@ -308,7 +308,7 @@ void game::create_starting_npcs()
     tmp->toggle_trait( trait_NPC_STARTING_NPC );
     tmp->set_fac( faction_no_faction );
     //One random starting NPC mission
-    tmp->add_new_mission( mission::reserve_random( ORIGIN_OPENER_NPC, tmp->pos_abs_omt(),
+    tmp->add_new_mission( runtime().missions()->reserve_random( ORIGIN_OPENER_NPC, tmp->pos_abs_omt(),
             tmp->getID() ) );
     ccb::sim::scripting::domain_script_port().dispatch_native_npc_spawn( *tmp, "starting" );
 }
@@ -435,7 +435,7 @@ void game::reset_npc_dispositions()
         npc_to_add->set_attitude( NPCATT_NULL );
         npc_to_add->op_of_u = npc_opinion();
         npc_to_add->set_fac( faction_no_faction );
-        npc_to_add->add_new_mission( mission::reserve_random( ORIGIN_ANY_NPC,
+        npc_to_add->add_new_mission( runtime().missions()->reserve_random( ORIGIN_ANY_NPC,
                 npc_to_add->pos_abs_omt(),
                 npc_to_add->getID() ) );
 
@@ -484,7 +484,7 @@ bool game::spawn_npc( const tripoint_bub_ms &p, const string_id<npc_template> &n
     tmp->normalize();
     tmp->load_npc_template( npc_class );
     tmp->spawn_at_precise( runtime().current_map().get_abs( p ) );
-    if( !get_creature_tracker().creature_at( p, true ) ) {
+    if( !runtime().creatures()->creature_at( p, true ) ) {
         runtime().overmaps()->insert_npc( tmp );
         for( const trait_id &new_trait : traits ) {
             tmp->set_mutation( new_trait );
@@ -637,7 +637,7 @@ void game::perhaps_add_random_npc( bool ignore_spawn_timers_and_rates )
     tmp->form_opinion( sim_world().u );
     tmp->mission = NPC_MISSION_NULL;
     tmp->long_term_goal_action();
-    tmp->add_new_mission( mission::reserve_random( ORIGIN_ANY_NPC, tmp->pos_abs_omt(),
+    tmp->add_new_mission( runtime().missions()->reserve_random( ORIGIN_ANY_NPC, tmp->pos_abs_omt(),
             tmp->getID() ) );
     // This will make the new NPC active- if its nearby to the player
     load_npcs();

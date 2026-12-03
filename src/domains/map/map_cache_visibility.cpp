@@ -3,6 +3,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 static const efftype_id effect_haslight( "haslight" );
 static const efftype_id effect_onfire( "onfire" );
 
@@ -26,7 +27,7 @@ void map::set_transparency_cache_dirty( const tripoint_bub_ms &p, bool field )
         get_cache( smp.z() ).transparency_cache_dirty.set( smp.x() * MAPSIZE + smp.y() );
         ccb::domains::maps::set_lightmap_cache_dirty_below( *this,  smp.z() );
         if( !field ) {
-            get_creature_tracker().invalidate_reachability_cache();
+            ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).invalidate_reachability_cache();
         }
     }
 }

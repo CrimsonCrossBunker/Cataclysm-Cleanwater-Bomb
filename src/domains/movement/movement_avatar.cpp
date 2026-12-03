@@ -574,7 +574,8 @@ bool MovementSystem::execute_avatar_step( Character &you, map &m, const tripoint
         return lifetime && movement_context && you.pos_abs() == origin &&
                you.body_state().mounted_creature == mount && ccb::domains::character::destination_generation( you ) == route_generation;
     };
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( m.world() != nullptr &&
+                                       m.world()->creatures() != nullptr ? m.world()->creatures() : g->runtime().creatures() ) );
 
     tripoint_bub_ms dest_loc;
     bool via_ramp = false;

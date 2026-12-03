@@ -139,7 +139,8 @@ void select_client_healing( Character &healer, const item_location &source,
         std::vector<std::string> labels{ _( "Yourself" ) };
         map &here = target_map( healer );
         for( const tripoint_bub_ms &pos : here.points_in_radius( healer.pos_bub(), 1 ) ) {
-            Character *other = get_creature_tracker().creature_at<Character>( pos );
+            Character *other = ( *( healer.world() != nullptr ? *healer.world() :
+                                    g->runtime() ).creatures() ).creature_at<Character>( pos );
             if( other && other != &healer && !other->is_dead_state() ) {
                 labels.push_back( other->disp_name() );
                 candidates.push_back( other->get_safe_reference() );

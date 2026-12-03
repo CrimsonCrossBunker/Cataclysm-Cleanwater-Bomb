@@ -51,6 +51,8 @@ extern "C" {
 #include "talker.h"
 #include "type_id.h"
 #include "scripting/lua_platform/npc_services/npc_services_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 
 namespace cata::lua_platform::npc_services_detail
@@ -69,7 +71,7 @@ bool live_mission_pointer( const mission *candidate )
     if( candidate == nullptr ) {
         return false;
     }
-    const std::vector<mission *> live = mission::get_all_active();
+    const std::vector<mission *> live = ( *g->runtime().missions() ).get_all_active();
     return contains_mission( live, candidate );
 }
 
@@ -98,7 +100,7 @@ bool rollback_new_assigned_mission( mission *entry, avatar &owner )
     }
     const int uid = entry->get_id();
     owner.remove_active_mission( *entry );
-    return mission::find( uid, true ) == nullptr;
+    return ( *g->runtime().missions() ).find( uid, true ) == nullptr;
 }
 
 std::string mission_service_status( const mission &entry )
@@ -252,7 +254,7 @@ mission *resolve_mission_token(
         };
         return nullptr;
     }
-    mission *entry = mission::find( token.uid(), true );
+    mission *entry = ( *g->runtime().missions() ).find( token.uid(), true );
     if( entry == nullptr ) {
         error = game_handle_error{
             "missing_mission",

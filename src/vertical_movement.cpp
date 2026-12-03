@@ -367,7 +367,9 @@ std::vector<tripoint_abs_ms> peek_destinations( const Character &who, const map 
                              ter_furn_flag::TFLAG_GOES_DOWN;
     if( here.has_flag( stairs_flag, origin ) ) {
         if( const auto stairs = g->find_stairs( here, vertical.z(), origin ) ) {
-            const Creature *blocker = get_creature_tracker().creature_at( *stairs );
+            const Creature *blocker = ( *( who.world() != nullptr &&
+                                           who.world()->creatures() != nullptr ? who.world()->creatures() :
+                                           g->runtime().creatures() ) ).creature_at( *stairs );
             if( !blocker || blocker == &who || is_yieldable_stair_occupant( *blocker ) ) {
                 append( *stairs );
             }
@@ -525,7 +527,9 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
                    !ccb::domains::maps::valid_move( here,  ledge, landing, false, true ) ) {
             who.add_msg_if_player( m_warning,
                                    _( "You cannot jump over an obstacle - something is blocking the way." ) );
-        } else if( const Creature *blocker = get_creature_tracker().creature_at( landing ) ) {
+        } else if( const Creature *blocker = ( *( who.world() != nullptr &&
+            who.world()->creatures() != nullptr ? who.world()->creatures() :
+            g->runtime().creatures() ) ).creature_at( landing ) ) {
             who.add_msg_if_player( m_warning,
                                    _( "You cannot jump over an obstacle - there is %s blocking the way." ), blocker->disp_name() );
         } else if( ccb::domains::maps::is_open_air( here,  landing ) ) {
@@ -540,15 +544,20 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
         return false;
     }
     if( choice.action == "ledge_fall" ) {
-        if( !choice.choices.allow_one_way || get_creature_tracker().creature_at( ledge ) ) {
+        if( !choice.choices.allow_one_way || ( *( who.world() != nullptr &&
+                who.world()->creatures() != nullptr ? who.world()->creatures() :
+                g->runtime().creatures() ) ).creature_at( ledge ) ) {
             return false;
         }
         who.mod_moves( -to_moves<int>( 1_seconds ) );
         if( !who.move_effects( false ) || !at_origin() ) {
             return false;
         }
-        if( !ccb::domains::maps::is_open_air( here,  ledge ) || !ccb::domains::maps::valid_move( here,  pos, ledge, false, true ) ||
-            get_creature_tracker().creature_at( ledge ) ) {
+        if( !ccb::domains::maps::is_open_air( here,  ledge ) ||
+            !ccb::domains::maps::valid_move( here,  pos, ledge, false, true ) ||
+            ( *( who.world() != nullptr &&
+                 who.world()->creatures() != nullptr ? who.world()->creatures() :
+                 g->runtime().creatures() ) ).creature_at( ledge ) ) {
             return false;
         }
         if( who.has_effect_with_flag( json_character_flag( "LEVITATION" ) ) ) {
@@ -564,7 +573,9 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
         return true;
     }
     if( choice.action != "ledge_glide" || !can_glide_from_ledge( who ) ||
-        get_creature_tracker().creature_at( ledge ) ) {
+        ( *( who.world() != nullptr &&
+             who.world()->creatures() != nullptr ? who.world()->creatures() :
+             g->runtime().creatures() ) ).creature_at( ledge ) ) {
         return false;
     }
     if( !ccb::domains::character::can_fly( who ) ) {
@@ -588,7 +599,8 @@ static bool execute_ledge_move( Character &who, map &here, const vertical_move_s
         return false;
     }
     const int direction = std::distance( headings.begin(), found );
-    const weather_manager &weather = get_weather();
+    const weather_manager &weather = ( *( who.world() != nullptr &&
+                                          who.world()->weather() != nullptr ? who.world()->weather() : g->runtime().weather() ) );
     int distance = 5;
     int difference = std::abs( weather.winddirection - direction * 45 );
     difference = std::min( difference, 360 - difference );
@@ -687,7 +699,9 @@ bool populate_vertical_terrain_option( Character &who, const map &here, int dire
         }
     } else if( const auto stairs = g->find_stairs( here, vertical.z(), pos ) ) {
         choices.landing = here.get_abs( *stairs );
-        if( const Creature *blocker = get_creature_tracker().creature_at( *stairs ) ) {
+        if( const Creature *blocker = ( *( who.world() != nullptr &&
+                                           who.world()->creatures() != nullptr ? who.world()->creatures() :
+                                           g->runtime().creatures() ) ).creature_at( *stairs ) ) {
             if( blocker->is_blocking_other_player_stairs( who ) ) {
                 prompt.title = _( "Another player is blocking the stairs." );
                 return true;
@@ -771,8 +785,10 @@ vertical_move_prompt make_vertical_move_prompt( Character &who, map &here, int d
     };
     if( const auto source = here.veh_at( pos ) ) {
         if( const auto destination = ccb::domains::vehicles::topology::deck_transition( source->vehicle(),
-                                     here, pos, direction ) ) {
-            if( who.is_mounted() || get_creature_tracker().creature_at( *destination ) ) {
+            here, pos, direction ) ) {
+            if( who.is_mounted() || ( *( who.world() != nullptr &&
+                                         who.world()->creatures() != nullptr ? who.world()->creatures() :
+                                         g->runtime().creatures() ) ).creature_at( *destination ) ) {
                 prompt.title = _( "The vehicle stairs are blocked." );
                 return prompt;
             }
@@ -876,7 +892,9 @@ bool execute_vertical_move( Character &who, map &here, const vertical_move_selec
         }
         const auto destination = ccb::domains::vehicles::topology::deck_transition( source->vehicle(),  here, pos, selection.direction );
         if( !destination || here.get_abs( *destination ) != selection.target ||
-            get_creature_tracker().creature_at( *destination ) ||
+            ( *( who.world() != nullptr &&
+                 who.world()->creatures() != nullptr ? who.world()->creatures() :
+                 g->runtime().creatures() ) ).creature_at( *destination ) ||
             ( here.dangerous_field_at( *destination ) && !selection.choices.allow_danger ) ) {
             return false;
         }

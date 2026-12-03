@@ -605,7 +605,8 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
     map &here = ( who.world() != nullptr &&
                   who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
                 g->runtime().current_map();
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( who.world() != nullptr &&
+                                       who.world()->creatures() != nullptr ? who.world()->creatures() : g->runtime().creatures() ) );
     const character_action_guard lifetime( who );
     if( !lifetime || !here.inbounds( dest_loc ) ) {
         return false;

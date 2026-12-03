@@ -255,8 +255,8 @@ static double target_size_in_moa( int range, double size )
 
 Target_attributes::Target_attributes( tripoint_bub_ms src, tripoint_bub_ms target )
 {
-    Creature *target_critter = get_creature_tracker().creature_at( target );
-    Creature *shooter = get_creature_tracker().creature_at( src );
+    Creature *target_critter = ( *g->runtime().creatures() ).creature_at( target );
+    Creature *shooter = ( *g->runtime().creatures() ).creature_at( src );
     const Creature *owner = shooter != nullptr ? shooter : target_critter;
     const map &here = ( owner != nullptr && owner->world() != nullptr &&
                         owner->world()->active_map_context() != nullptr )
@@ -355,7 +355,9 @@ static bool aim_gun_until_recoil( Character &you, const item &weapon,
     while( you.get_moves() > 0 && !aimed() ) {
         do_aim( you, weapon, target, min_recoil );
     }
-    return aimed() || ( !get_creature_tracker().creature_at( dst ) && you.body_state().recoil <= min_recoil );
+    return aimed() || ( !( *( you.world() != nullptr &&
+                              you.world()->creatures() != nullptr ? you.world()->creatures() :
+                              g->runtime().creatures() ) ).creature_at( dst ) && you.body_state().recoil <= min_recoil );
 }
 
 bool aim_gun_until_threshold( Character &you, const item &weapon,

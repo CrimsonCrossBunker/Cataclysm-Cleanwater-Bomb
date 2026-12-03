@@ -632,7 +632,7 @@ void install_native_events( sol::state &lua, sol::table &services,
         if( event.type() == event_type::num_event_types ) {
             return false;
         }
-        get_event_bus().send( event );
+        ( *g->runtime().events() ).send( event );
         return true;
     } );
     services["native_events"] = std::move( native_events );

@@ -669,7 +669,8 @@ static void plan_monster_reachable_and_swarm( monster &mon, map &here,
     const float rate_limiting_factor =
         1.0 - logarithmic_range( 0, max_turns_for_rate_limiting, turns_since_target );
     const int turns_to_skip = max_turns_to_skip * rate_limiting_factor;
-    creature_tracker &tracker = get_creature_tracker();
+    creature_tracker &tracker = ( *( mon.world() != nullptr ? *mon.world() :
+                                     g->runtime() ).creatures() );
     if( mon.friendly == 0 && ( turns_to_skip == 0 || turns_since_target % turns_to_skip == 0 ) ) {
         tracker.for_each_reachable( mon, [&mon]( const mfaction_id & other ) {
             const mf_attitude faction_att = mon.faction->attitude( other );
@@ -895,7 +896,7 @@ void monster::plan()
             }
         };
         std::vector<shared_ptr_fast<monster>> candidates;
-        if( get_creature_tracker().nearby_monster_targets(
+        if( ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).nearby_monster_targets(
                 here.get_abs( ccb::domains::maps::observer_position( here, *this ) ), candidates ) ) {
             for( const auto &candidate : candidates ) {
                 if( !candidate->is_dead() ) {
@@ -1343,11 +1344,11 @@ void monster::move()
         return;
     }
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() );
     tripoint_bub_ms destination;
     bool pathed = false;
     bool moved = resolve_monster_move_destination(
-                     *this, here, creatures, path, [this]() {
+    *this, here, creatures, path, [this]() {
         return can_pathfind();
     }, [this]() {
         reset_pathfinding_cd();
@@ -1423,7 +1424,7 @@ void monster::nursebot_operate( Character *dragged_foe )
         return;
     }
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() );
     map &here = target_map( *this );
     if( rl_dist( pos_abs(), get_dest() ) == 1 &&
         !here.has_flag_furn( ter_furn_flag::TFLAG_AUTODOC_COUCH, here.get_bub( get_dest() ) ) &&
@@ -1538,7 +1539,7 @@ tripoint_bub_ms monster::scent_move()
     if( std::abs( posz() - here.get_abs_sub().z() ) > SCENT_MAP_Z_REACH ) {
         return { -1, -1, INT_MIN };
     }
-    scent_map &scents = get_scent();
+    scent_map &scents = ( *( world() != nullptr ? *world() : g->runtime() ).scent() );
     bool in_range = scents.inbounds( pos_bub() );
     if( !in_range ) {
         return { -1, -1, INT_MIN };
@@ -1775,7 +1776,8 @@ int monster::calc_movecost( const map &here, const tripoint_bub_ms &from,
     }
     int movecost = std::max( tilecosts[from] + tilecosts[to], 1 ) * 25;
     if( !has_flag( json_flag_FLIES ) && !has_flag( json_flag_SNOWWALKING ) ) {
-        movecost += snow_move_penalty( get_weather().get_snow_cover( here, to ) );
+        movecost += snow_move_penalty( ( *( world() != nullptr ? *world() :
+                                            g->runtime() ).weather() ).get_snow_cover( here, to ) );
     }
     return movecost;
 }
@@ -1827,7 +1829,8 @@ bool monster::bash_at( const tripoint_bub_ms &p )
     }
 
     // Don't bash if a friendly monster is standing there
-    monster *target = get_creature_tracker().creature_at<monster>( p );
+    monster *target = ( *( world() != nullptr ? *world() :
+                           g->runtime() ).creatures() ).creature_at<monster>( p );
     if( target != nullptr && attitude_to( *target ) == Attitude::FRIENDLY ) {
         return false;
     }
@@ -1900,7 +1903,7 @@ std::map<damage_type_id, int> monster::group_bash_skill( const tripoint_bub_ms &
     const int max_helper_depth = 5;
     const std::vector<tripoint_bub_ms> bzone = get_bashing_zone( target, pos_bub(), max_helper_depth );
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() );
     monster_local_cache < monster *, max_helper_depth + 1, 0 > helper_cache;
     const tripoint_bub_ms origin = pos_bub();
     for( const tripoint_bub_ms &candidate : bzone ) {
@@ -1937,7 +1940,7 @@ bool monster::attack_at( const tripoint_bub_ms &p )
     // through the surface above them, except they may attack other monsters
     // that are also underwater (fish fighting under the ice).
     if( is_underwater() && here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, pos_bub() ) ) {
-        creature_tracker &creatures = get_creature_tracker();
+        creature_tracker &creatures = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() );
         monster *target_mon = creatures.creature_at<monster>( p );
         if( !( target_mon != nullptr && target_mon->is_underwater() ) ) {
             return false;
@@ -1961,7 +1964,7 @@ bool monster::attack_at( const tripoint_bub_ms &p )
         }
     }
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() );
     if( monster *mon_ = creatures.creature_at<monster>( p, is_hallucination() ) ) {
         monster &mon = *mon_;
 
@@ -2128,7 +2131,8 @@ bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critte
             { "force", force }
         };
         if( !cata::lua_platform::dispatch_native_hook( "on_monster_try_move", payload ) ||
-            context.get() != &here || !get_creature_tracker().is_present( this ) ) {
+            context.get() != &here ||
+            !( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).is_present( this ) ) {
             return false;
         }
     }
@@ -2143,7 +2147,8 @@ bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critte
         destination = find_closest_stair( here, tripoint_bub_ms( p ), ter_furn_flag::TFLAG_GOES_UP );
     }
 
-    Creature *critter = get_creature_tracker().creature_at( destination, is_hallucination() );
+    Creature *critter = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).creature_at(
+                            destination, is_hallucination() );
     if( !force && ( !can_move_to( destination ) || ( critter != nullptr && !step_on_critter ) ) ) {
         return false;
     }
@@ -2236,7 +2241,7 @@ bool monster::push_to( const tripoint_bub_ms &p, const int boost, const size_t d
         return false;
     }
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() );
     // TODO: Generalize this to Creature
     monster *const critter = creatures.creature_at<monster>( p );
     if( critter == nullptr || critter == this ||
@@ -2435,7 +2440,7 @@ void monster::stumble_base( const bool is_voluntary )
         }
     }
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() );
     while( !valid_stumbles.empty() && !is_dead() ) {
         const tripoint_bub_ms dest = random_entry_removed( valid_stumbles );
 
@@ -2479,7 +2484,7 @@ void monster::knock_back_to( const tripoint_bub_ms &to )
                                   world()->player_view() != nullptr ) ? *world()->player_view() : *g->runtime().player_view();
     bool u_see = player_view.sees( here, to );
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() );
     // First, see if we hit another monster
     if( monster *const z = creatures.creature_at<monster>( to ) ) {
         apply_damage( z, bodypart_id( "torso" ), static_cast<float>( z->type->size ) );
@@ -2567,13 +2572,16 @@ bool monster::will_reach( const point_bub_ms &p )
         return false;
     }
 
-    const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( here,  *this, pathfinding_target::point( t ) );
+    const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( here,  *this,
+        pathfinding_target::point( t ) );
     if( path.empty() ) {
         return false;
     }
 
-    if( has_flag( mon_flag_SMELLS ) && get_scent().get( pos_bub() ) > 0 &&
-        get_scent().get( { p, posz() } ) > get_scent().get( pos_bub() ) ) {
+    if( has_flag( mon_flag_SMELLS ) &&
+        ( *( world() != nullptr ? *world() : g->runtime() ).scent() ).get( pos_bub() ) > 0 &&
+        ( *( world() != nullptr ? *world() : g->runtime() ).scent() ).get( { p, posz() } ) > ( *
+                ( world() != nullptr ? *world() : g->runtime() ).scent() ).get( pos_bub() ) ) {
         return true;
     }
 

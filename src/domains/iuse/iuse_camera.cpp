@@ -178,7 +178,7 @@ static void collect_camera_figures_and_env(
 {
     const int dist = rl_dist( camera_pos, aim_point );
     const tripoint_range<tripoint_bub_ms> bounds = here.points_in_radius( aim_point, 2 );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *g->runtime().creatures() );
 
     for( const tripoint_bub_ms &current : bounds ) {
         if( !here.sees( camera_pos, current, dist + 3 ) ) {
@@ -323,8 +323,9 @@ static void append_photo_background_and_meta(
         } else {
             photo_text += _( "It is day. " );
         }
-        photo_text += string_format( _( "The weather is %s." ), colorize( get_weather().weather_id->name,
-                                     get_weather().weather_id->color ) );
+        photo_text += string_format( _( "The weather is %s." ),
+                                     colorize( ( *g->runtime().weather() ).weather_id->name,
+                                               ( *g->runtime().weather() ).weather_id->color ) );
     }
 
     for( const auto &figure : description_figures_appearance ) {
@@ -567,7 +568,8 @@ static std::optional<int> take_camera_photo( Character *p, item *it, item *edevi
     }
 
     map &here = target_map( p );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( p->world() != nullptr &&
+                                       p->world()->creatures() != nullptr ? p->world()->creatures() : g->runtime().creatures() ) );
     tripoint_bub_ms aim_point = here.get_bub( tripoint_abs_ms(
                                     aim_ans->target_coord->x, aim_ans->target_coord->y, aim_ans->target_coord->z ) );
     bool incorrect_focus = false;

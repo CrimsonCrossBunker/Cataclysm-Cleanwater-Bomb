@@ -4,6 +4,7 @@
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
 #include "game.h"
+#include "mission.h"
 
 static const activity_id ACT_GENERIC_GAME( "ACT_GENERIC_GAME" );
 static const activity_id ACT_TARGET_PRACTICE( "ACT_TARGET_PRACTICE" );
@@ -478,13 +479,15 @@ talk_effect_fun_t::func f_give_achievment( const JsonObject &jo, std::string_vie
     return [achieve]( dialogue const & d ) {
         const achievement_id achievement_to_give( achieve.evaluate( d ) );
         // make sure the achievement is being tracked and that it is currently pending
-        std::vector < const achievement * > all_achievements = get_achievements().valid_achievements();
+        achievements_tracker &achievements = *( d.world() != nullptr ? d.world() :
+                                                &g->runtime() )->achievements();
+        std::vector < const achievement * > all_achievements = achievements.valid_achievements();
         if( std::find_if( all_achievements.begin(),
         all_achievements.end(), [&achievement_to_give]( const achievement * ach ) {
         return ach->id == achievement_to_give;
     } ) != all_achievements.end() ) {
-            if( get_achievements().is_completed( achievement_to_give ) == achievement_completion::pending ) {
-                get_achievements().report_achievement( &achievement_to_give.obj(),
+            if( achievements.is_completed( achievement_to_give ) == achievement_completion::pending ) {
+                achievements.report_achievement( &achievement_to_give.obj(),
                                                        achievement_completion::completed );
             }
         }
@@ -564,7 +567,8 @@ talk_effect_fun_t::func f_offer_mission( const JsonObject &jo, std::string_view 
 
         if( p ) {
             for( const std::string &mission_name : mission_names ) {
-                p->add_new_mission( mission::reserve_new( mission_type_id( mission_name ), p->getID() ) );
+                p->add_new_mission( ( p->world() != nullptr ? p->world() : &g->runtime() )->missions()->reserve_new(
+                                        mission_type_id( mission_name ), p->getID() ) );
             }
         }
     };

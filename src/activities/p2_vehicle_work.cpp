@@ -373,7 +373,8 @@ void complete_vehicle_install( Character &you, map &here, vehicle &veh,
 
     const tripoint_bub_ms vehp = veh.bub_part_pos( here, partnum );
     // TODO: allow boarding for non-players as well.
-    Character *const pl = get_creature_tracker().creature_at<Character>( vehp );
+    Character *const pl = ( *( you.world() != nullptr ? *you.world() :
+                               g->runtime() ).creatures() ).creature_at<Character>( vehp );
     if( vpinfo.has_flag( VPFLAG_BOARDABLE ) && pl ) {
         ccb::domains::maps::board_vehicle( here, vehp, pl );
     }

@@ -554,7 +554,9 @@ bool execute_single_gun_shot( Character &char_self, map &here, item &gun, item_l
         }
     }
     if( shot.headshot ) {
-        get_event_bus().send<event_type::character_gets_headshot>( char_self.getID() );
+        ( *( here.world() != nullptr &&
+             here.world()->events() != nullptr ? here.world()->events() :
+             g->runtime().events() ) ).send<event_type::character_gets_headshot>( char_self.getID() );
     }
     curshot++;
     if( !gun.is_gun() ) {
@@ -743,8 +745,10 @@ void monster::emit_ranged_attack_event( const Character &attacker, const itype_i
 {
     const cata::event e = cata::event::make<event_type::character_ranged_attacks_monster>(
                               attacker.getID(), weapon_id, ammo_id, is_thrown, type->id );
-    get_event_bus().send_with_talker( const_cast<Character *>( &attacker ),
-                                      const_cast<monster *>( this ), e );
+    ( *( world() != nullptr &&
+         world()->events() != nullptr ? world()->events() : g->runtime().events() ) ).send_with_talker(
+             const_cast<Character *>( &attacker ),
+             const_cast<monster *>( this ), e );
 }
 
 void Character::emit_ranged_attack_event( const Character &attacker, const itype_id &weapon_id,
@@ -752,8 +756,10 @@ void Character::emit_ranged_attack_event( const Character &attacker, const itype
 {
     const cata::event e = cata::event::make<event_type::character_ranged_attacks_character>(
                               attacker.getID(), weapon_id, ammo_id, is_thrown, getID(), get_name() );
-    get_event_bus().send_with_talker( const_cast<Character *>( &attacker ),
-                                      const_cast<Character *>( this ), e );
+    ( *( world() != nullptr &&
+         world()->events() != nullptr ? world()->events() : g->runtime().events() ) ).send_with_talker(
+             const_cast<Character *>( &attacker ),
+             const_cast<Character *>( this ), e );
 }
 
 void send_ranged_attack_event( Character &attacker, Creature &target,

@@ -294,7 +294,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
         ctxt.register_action( "CHANGE_FACTION" );
     }
 
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = get_zone_manager();
     int start_index = 0;
     int active_index = 0;
     bool blink = false;
@@ -356,7 +356,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
             mvwprintz( w_zones_options, point( 1, 0 ), c_white, mgr.get_name_from_type( zone.get_type() ) );
 
             if( zone.has_options() ) {
-                const auto &descriptions = zone.get_options().get_descriptions();
+                const auto &descriptions = zone.options().get_descriptions();
 
                 // NOLINTNEXTLINE(cata-use-named-point-constants)
                 mvwprintz( w_zones_options, point( 1, 1 ), c_white, _( "Options" ) );
@@ -747,7 +747,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                 as_m.text = _( "What do you want to change:" );
                 as_m.entries.emplace_back( 1, true, '1', _( "Edit name" ) );
                 as_m.entries.emplace_back( 2, true, '2', _( "Edit type" ) );
-                as_m.entries.emplace_back( 3, zone.get_options().has_options(), '3',
+                as_m.entries.emplace_back( 3, zone.options().has_options(), '3',
                                            zone.get_type() == zone_type_LOOT_CUSTOM ? _( "Edit filter" ) : _( "Edit options" ) );
                 as_m.entries.emplace_back( 4, !zone.get_is_vehicle(), '4', _( "Edit position" ) );
                 as_m.entries.emplace_back( 5, !zone.get_is_vehicle(), '5', _( "Move position" ) );
@@ -765,7 +765,7 @@ void zone_manager_ui::display_zone_manager( const std::shared_ptr<zone_edit_sess
                         }
                         break;
                     case 3:
-                        if( zone.get_options().query() ) {
+                        if( zone.options().query() ) {
                             stuff_changed = true;
                         }
                         break;
@@ -982,7 +982,7 @@ void zone_manager_ui::display_zone_actions( const std::shared_ptr<zone_edit_sess
 
     Character &player_character = get_player_character();
     int flags = 0;
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = get_zone_manager();
 
     if( cata_mp::is_client_mode() && !server_draft ) {
         cata_mp::client_query_zones( true );

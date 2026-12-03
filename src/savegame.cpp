@@ -1788,11 +1788,12 @@ void mongroup::deserialize_legacy( const JsonObject &jo )
 ///////////////////////////////////////////////////////////////////////////////////////
 ///// SAVE_MASTER (i.e. master.gsav)
 
-void mission::unserialize_all( const JsonArray &ja )
+void mission_store::unserialize_all( const JsonArray &ja )
 {
     for( JsonObject jo : ja ) {
         mission mis;
         mis.deserialize( jo );
+        mis.bind_world( world() );
         add_existing( mis );
     }
 }
@@ -1813,7 +1814,7 @@ void game::unserialize_master( const JsonValue &jv )
 {
     // Reset state that has no clear-on-load hook of its own; otherwise a
     // save without the field inherits the previous game's queue.
-    get_item_wakeups().clear();
+    runtime().item_wakeups()->clear();
     sim_world().north_america_world = false;
     JsonObject game_json = jv;
     for( JsonMember jsin : game_json ) {
@@ -1831,7 +1832,7 @@ void game::unserialize_master( const JsonValue &jv )
         } else if( name == "next_construction_uid" ) {
             jsin.read( sim_world().next_construction_uid );
         } else if( name == "active_missions" ) {
-            mission::unserialize_all( jsin );
+            runtime().missions()->unserialize_all( jsin );
         } else if( name == "factions" ) {
             jsin.read( *sim_world().faction_manager_ptr );
         } else if( name == "seed" ) {
@@ -1845,7 +1846,7 @@ void game::unserialize_master( const JsonValue &jv )
         } else if( name == "timed_events" ) {
             timed_event_manager::unserialize_all( jsin );
         } else if( name == "item_wakeups" ) {
-            get_item_wakeups().deserialize( jsin );
+            runtime().item_wakeups()->deserialize( jsin );
         } else if( name == "overmapbuffer" ) {
             runtime().overmaps()->global_state.deserialize( jsin );
         } else if( name == "placed_unique_specials" ) {
@@ -1884,10 +1885,10 @@ void game::unserialize_dimension_data( const JsonValue &jv )
     }
 }
 
-void mission::serialize_all( JsonOut &json )
+void mission_store::serialize_all( JsonOut &json ) const
 {
     json.start_array();
-    for( mission *&e : get_all_active() ) {
+    for( mission *e : const_cast<mission_store *>( this )->get_all_active() ) {
         e->serialize( json );
     }
     json.end_array();
@@ -1895,7 +1896,7 @@ void mission::serialize_all( JsonOut &json )
 
 void weather_manager::serialize_all( JsonOut &json )
 {
-    weather_manager &weather = get_weather();
+    weather_manager &weather = *g->runtime().weather();
     json.start_object();
     json.member( "lightning", weather.lightning_active );
     json.member( "weather_id", weather.weather_id );
@@ -1930,24 +1931,25 @@ void weather_manager::serialize_all( JsonOut &json )
 
 void weather_manager::unserialize_all( const JsonObject &w )
 {
-    w.read( "lightning", get_weather().lightning_active );
-    w.read( "weather_id", get_weather().weather_id );
-    w.read( "next_weather", get_weather().nextweather );
+    weather_manager &weather = *g->runtime().weather();
+    w.read( "lightning", weather.lightning_active );
+    w.read( "weather_id", weather.weather_id );
+    w.read( "next_weather", weather.nextweather );
     float read_temperature;
     w.read( "temperature", read_temperature );
-    get_weather().temperature = units::from_fahrenheit( read_temperature );
-    w.read( "winddirection", get_weather().winddirection );
-    w.read( "windspeed", get_weather().windspeed );
-    get_weather().climate_precipitation_mm_per_hour.reset();
-    w.read( "climate_precipitation_mm_per_hour", get_weather().climate_precipitation_mm_per_hour );
+    weather.temperature = units::from_fahrenheit( read_temperature );
+    w.read( "winddirection", weather.winddirection );
+    w.read( "windspeed", weather.windspeed );
+    weather.climate_precipitation_mm_per_hour.reset();
+    w.read( "climate_precipitation_mm_per_hour", weather.climate_precipitation_mm_per_hour );
     if( w.has_member( "forced_temperature" ) ) {
         float read_forced_temp;
         w.read( "forced_temperature", read_forced_temp );
-        get_weather().forced_temperature = units::from_fahrenheit( read_forced_temp );
+        weather.forced_temperature = units::from_fahrenheit( read_forced_temp );
     } else {
-        get_weather().forced_temperature.reset();
+        weather.forced_temperature.reset();
     }
-    get_weather().snow_depth_map.clear();
+    weather.snow_depth_map.clear();
     if( w.has_array( "snow_depth" ) ) {
         for( JsonObject entry : w.get_array( "snow_depth" ) ) {
             // Coalesce old per-tile entries into surface weather cells.
@@ -1962,9 +1964,9 @@ void weather_manager::unserialize_all( const JsonObject &w )
             entry.read( "water_mm", state.water_mm );
             entry.read( "last_update", state.last_update );
             // Keep the deeper observation when several old entries share a cell.
-            auto it = get_weather().snow_depth_map.find( pos );
-            if( it == get_weather().snow_depth_map.end() || state.depth_mm > it->second.depth_mm ) {
-                get_weather().snow_depth_map[pos] = state;
+            auto it = weather.snow_depth_map.find( pos );
+            if( it == weather.snow_depth_map.end() || state.depth_mm > it->second.depth_mm ) {
+                weather.snow_depth_map[pos] = state;
             }
         }
     }
@@ -2042,9 +2044,10 @@ void timed_event_manager::unserialize_all( const JsonArray &ja )
         if( jo.has_member( "revert_cosmetics" ) ) {
             revert.load( jo.get_member( "revert_cosmetics" ), "cosmetics", savegame_loading_version );
         }
-        get_timed_events().add( static_cast < timed_event_type >( type ), when, faction_id, map_square,
-                                strength,
-                                string_id, std::move( revert ), key );
+        g->runtime().timed_events()->add( static_cast < timed_event_type >( type ), when, faction_id,
+                                          map_square,
+                                          strength,
+                                          string_id, std::move( revert ), key );
     }
 }
 
@@ -2063,13 +2066,13 @@ void game::serialize_master( std::ostream &fout )
         json.member( "next_construction_uid", sim_world().next_construction_uid );
 
         json.member( "active_missions" );
-        mission::serialize_all( json );
+        runtime().missions()->serialize_all( json );
 
         json.member( "timed_events" );
         timed_event_manager::serialize_all( json );
 
         json.member( "item_wakeups" );
-        get_item_wakeups().serialize( json );
+        runtime().item_wakeups()->serialize( json );
 
         json.member( "factions", *sim_world().faction_manager_ptr );
         json.member( "seed", sim_world().seed );
@@ -2129,20 +2132,20 @@ void global_variables::load_migrations( const JsonObject &jo, std::string_view )
     const std::string to = jo.has_string( "to" )
                            ? jo.get_string( "to" )
                            : "NULL_VALUE";
-    get_globals().migrations[ from ] = to;
+    g->runtime().global_vars()->migrations[ from ] = to;
 }
 
 void cata::lua_platform::detail::insert_platform_var_migration(
     const platform_migration_data &value )
 {
-    get_globals().migrations[ value.from_id ] =
+    g->runtime().global_vars()->migrations[ value.from_id ] =
         value.to_id.empty() ? "NULL_VALUE" : value.to_id;
 }
 
 void cata::lua_platform::detail::erase_platform_var_migration(
     const platform_migration_data &value )
 {
-    get_globals().migrations.erase( value.from_id );
+    g->runtime().global_vars()->migrations.erase( value.from_id );
 }
 
 std::vector < std::pair < std::string, std::string>>
@@ -2150,7 +2153,7 @@ cata::lua_platform::detail::var_migration_snapshot()
 {
     std::vector < std::pair < std::string, std::string>> result;
     const std::map < std::string, std::string > &migrations =
-        get_globals().migrations;
+        g->runtime().global_vars()->migrations;
     result.reserve( migrations.size() );
     for( const auto &[from_id, to_id] : migrations ) {
         result.emplace_back( from_id, to_id );
@@ -2162,7 +2165,7 @@ cata::lua_platform::detail::var_migration_snapshot()
 void timed_event_manager::serialize_all( JsonOut &jsout )
 {
     jsout.start_array();
-    for( const timed_event &elem : get_timed_events().events ) {
+    for( const timed_event &elem : g->runtime().timed_events()->events ) {
         jsout.start_object();
         jsout.member( "faction", elem.faction_id );
         jsout.member( "map_point", elem.map_point );

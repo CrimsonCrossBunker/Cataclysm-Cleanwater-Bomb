@@ -2,6 +2,7 @@
 #include "item_reload.h"
 #include "ranged.h"
 #include "sim/world/world_runtime.h"
+#include "game.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -592,11 +593,12 @@ sol::table explosion_character(
                         static_cast<float>( options.fragment_mass ),
                         options.recovery, drop );
     explosion_handler::explosion( character, target, data );
+    ccb::sim::WorldRuntime &rt = character->world() != nullptr ? *character->world() : g->runtime();
     if( options.emp_blast ) {
-        explosion_handler::emp_blast( target );
+        explosion_handler::emp_blast( rt, target );
     }
     if( options.scrambler_blast ) {
-        explosion_handler::scrambler_blast( target );
+        explosion_handler::scrambler_blast( rt, target );
     }
     if( options.flashbang ) {
         explosion_handler::flashbang(

@@ -549,10 +549,11 @@ void ccb::domains::character::echo_pulse( Character &char_self )
         if( !ccb::domains::character::knows_trap( char_self,  origin ) && tr.detected_by_echolocation() ) {
             const std::string direction = direction_name( direction_from( char_self.pos_bub(), origin ) );
             char_self.add_msg_if_player( m_warning, _( "You detect a %1$s to the %2$s!" ),
-                               tr.name(), direction );
+                                         tr.name(), direction );
             ccb::domains::character::add_known_trap( char_self,  origin, tr );
         }
-        Creature *critter = get_creature_tracker().creature_at( origin, true );
+        Creature *critter = ( *( char_self.world() != nullptr ? *char_self.world() :
+                                 g->runtime() ).creatures() ).creature_at( origin, true );
         if( critter && here.sees( char_self.pos_bub(), origin, pulse_range, false ) ) {
             switch( critter->get_size() ) {
                 case creature_size::tiny:

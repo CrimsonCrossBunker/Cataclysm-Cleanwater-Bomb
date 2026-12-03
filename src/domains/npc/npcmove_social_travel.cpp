@@ -6,6 +6,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
+#include "clzones.h"
 
 static const activity_id ACT_MOVE_LOOT( "ACT_MOVE_LOOT" );
 static const activity_id ACT_MULTIPLE_BUTCHER( "ACT_MULTIPLE_BUTCHER" );
@@ -30,7 +31,8 @@ void npc::set_guard_pos( const tripoint_abs_ms &p )
 
 bool npc::is_no_go_position( const tripoint_abs_ms &p ) const
 {
-    return zone_manager::get_manager().has( zone_type_NPC_NO_GO, p, identity_.fac_id );
+    return ( world() != nullptr ? world() : &g->runtime() )->zones()->has( zone_type_NPC_NO_GO, p,
+            identity_.fac_id );
 }
 
 bool npc::is_valid_sleep_candidate( const tripoint_bub_ms &p ) const
@@ -142,7 +144,7 @@ void npc::worker_downtime()
     map &here = ( world() != nullptr &&
                   world()->active_map_context() != nullptr ) ? world()->current_map() :
                 g->runtime().current_map();
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *( world() != nullptr ? world() : &g->runtime() )->creatures();
     // are we already in a chair
     if( here.has_flag_furn( ter_furn_flag::TFLAG_CAN_SIT, pos_bub() ) ) {
         // just chill here

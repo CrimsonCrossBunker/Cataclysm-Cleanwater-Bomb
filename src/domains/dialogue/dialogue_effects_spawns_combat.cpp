@@ -2,6 +2,7 @@
 #include "recipe_categories.h"
 #include "domains/items/item_firearm_ops.h"
 #include "sim/world/world_runtime.h"
+#include "game.h"
 
 namespace
 {
@@ -478,7 +479,8 @@ void execute_spawn_monster_effect( const spawn_monster_spec &spec, const map &he
                 lifespan.reset();
             }
             if( g->spawn_hallucination( spawn_point, target_mtype, lifespan ) ) {
-                if( Creature *critter = get_creature_tracker().creature_at( spawn_point ) ) {
+                if( Creature *critter = ( d.world() != nullptr ? d.world() :
+                                          &g->runtime() )->creatures()->creature_at( spawn_point ) ) {
                     if( spec.friendly ) {
                         critter->make_friendly_to_player();
                     }
@@ -643,7 +645,8 @@ talk_effect_fun_t::func f_spawn_npc( const JsonObject &jo, std::string_view memb
                     lifespan.reset();
                 }
                 if( g->spawn_npc( spawn_point, cur_npc_class, cur_unique_id, cur_traits, lifespan ) ) {
-                    Creature *guy = get_creature_tracker().creature_at( spawn_point );
+                    Creature *guy = ( d.world() != nullptr ? d.world() : &g->runtime() )->creatures()->creature_at(
+                                        spawn_point );
                     if( guy ) {
                         spawns++;
                         if( player_character.sees( here, *guy ) ) {
@@ -664,7 +667,8 @@ talk_effect_fun_t::func f_spawn_npc( const JsonObject &jo, std::string_view memb
                 }
                 std::string empty;
                 if( g->spawn_npc( spawn_point, cur_npc_class, empty, cur_traits, lifespan ) ) {
-                    Creature *guy = get_creature_tracker().creature_at( spawn_point );
+                    Creature *guy = ( d.world() != nullptr ? d.world() : &g->runtime() )->creatures()->creature_at(
+                                        spawn_point );
                     if( guy ) {
                         spawns++;
                         if( player_character.sees( here, *guy ) ) {
@@ -709,7 +713,8 @@ talk_effect_fun_t::func f_trigger_event( const JsonObject &jo, std::string_view 
         std::back_inserter( args_str ), [&d]( diag_value_or_var const & sov ) {
             return sov.evaluate( d ).to_string();
         } );
-        get_event_bus().send( cata::event::make_dyn( type, args_str ) );
+        ( d.world() != nullptr ? d.world() : &g->runtime() )->events()->send( cata::event::make_dyn( type,
+                args_str ) );
     };
 }
 

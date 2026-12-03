@@ -917,7 +917,9 @@ bool trapfunc::temple_flood( const tripoint_bub_ms &p, Creature *c, item * )
                 }
             }
         }
-        get_timed_events().add( timed_event_type::TEMPLE_FLOOD, calendar::turn + 3_turns );
+        ( *( c->world() != nullptr &&
+             c->world()->timed_events() != nullptr ? c->world()->timed_events() :
+             g->runtime().timed_events() ) ).add( timed_event_type::TEMPLE_FLOOD, calendar::turn + 3_turns );
         return true;
     }
     return false;
@@ -1829,7 +1831,7 @@ bool Character::on_map_regen_trap( map &here, const tripoint_bub_ms &p )
                            has_colliding_vehicle.str() ) );
         return false;
     }
-    set_queued_points();
+    set_queued_points( here.world() != nullptr ? *here.world() : g->runtime() );
     here.set_seen_cache_dirty( p );
     here.set_transparency_cache_dirty( p.z() );
     return true;

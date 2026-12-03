@@ -225,7 +225,7 @@ void zone_activity_actor::finish( player_activity &, Character & )
 void zone_activity_actor::update_vehicle_zone_cache()
 {
     map &here = g->runtime().current_map();
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = *( here.world() != nullptr ? *here.world() : g->runtime() ).zones();
 
     if( ccb::domains::maps::check_vehicle_zones( here,  here.get_abs_sub().z() ) ) {
         mgr.cache_vzones();
@@ -245,7 +245,7 @@ void unload_loot_activity_actor::stage_init( player_activity &, Character &you )
 
     ensure_zone_origin( you );
     const zone_query_context query = query_for( you );
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = ( *( you.world() != nullptr ? *you.world() : g->runtime() ).zones() );
     const faction_id fac_id = you.get_faction_id();
     const tripoint_abs_ms abspos = you.pos_abs();
 
@@ -269,7 +269,7 @@ bool unload_loot_activity_actor::stage_think( player_activity &act, Character &y
 
     ensure_zone_origin( you );
     const zone_query_context query = query_for( you );
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = ( *( you.world() != nullptr ? *you.world() : g->runtime() ).zones() );
     map &here = target_map( you );
     const faction_id fac_id = you.get_faction_id();
     const tripoint_abs_ms abspos = you.pos_abs();
@@ -336,7 +336,7 @@ void unload_loot_activity_actor::stage_do( player_activity &, Character &you )
 
     ensure_zone_origin( you );
     const zone_query_context query = query_for( you );
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = ( *( you.world() != nullptr ? *you.world() : g->runtime() ).zones() );
     const map &here = target_map( you );
     const tripoint_abs_ms src( placement );
     const tripoint_bub_ms src_bub = here.get_bub( src );

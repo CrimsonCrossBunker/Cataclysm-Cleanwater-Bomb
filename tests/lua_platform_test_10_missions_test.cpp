@@ -154,18 +154,18 @@ TEST_CASE( "lua_platform_active_mission_pages_preserve_native_order_and_tokens",
     owner.normalize();
     ccb::domains::character::setID( owner,  character_id( 7301 ), true );
     ccb::domains::character::reset_all_missions( owner );
-    mission::clear_all();
+    get_missions().clear_all();
     struct mission_test_cleanup {
         avatar &owner;
         ~mission_test_cleanup() {
             ccb::domains::character::reset_all_missions( owner );
-            mission::clear_all();
+            get_missions().clear_all();
         }
     } cleanup{ owner };
 
-    mission *first_uid = mission::reserve_new(
+    mission *first_uid = get_missions().reserve_new(
                              mission_TEST_MISSION_GOAL_CONDITION1, character_id() );
-    mission *second_uid = mission::reserve_new(
+    mission *second_uid = get_missions().reserve_new(
                               mission_TEST_MISSION_GOAL_CONDITION1, character_id() );
     REQUIRE( first_uid != nullptr );
     REQUIRE( second_uid != nullptr );
@@ -280,24 +280,24 @@ TEST_CASE( "lua_platform_mission_abandon_matches_native_remove_first_match",
     ccb::domains::character::setID( native_owner,  character_id( 7311 ), true );
     ccb::domains::character::reset_all_missions( platform_owner );
     ccb::domains::character::reset_all_missions( native_owner );
-    mission::clear_all();
+    get_missions().clear_all();
     struct mission_test_cleanup {
         avatar &platform_owner;
         avatar &native_owner;
         ~mission_test_cleanup() {
             ccb::domains::character::reset_all_missions( platform_owner );
             ccb::domains::character::reset_all_missions( native_owner );
-            mission::clear_all();
+            get_missions().clear_all();
         }
     } cleanup{ platform_owner, native_owner };
 
-    mission *platform_first = mission::reserve_new(
+    mission *platform_first = get_missions().reserve_new(
                                   mission_TEST_MISSION_GOAL_CONDITION1, character_id() );
-    mission *platform_second = mission::reserve_new(
+    mission *platform_second = get_missions().reserve_new(
                                    mission_TEST_MISSION_GOAL_CONDITION1, character_id() );
-    mission *native_first = mission::reserve_new(
+    mission *native_first = get_missions().reserve_new(
                                 mission_TEST_MISSION_GOAL_CONDITION1, character_id() );
-    mission *native_second = mission::reserve_new(
+    mission *native_second = get_missions().reserve_new(
                                  mission_TEST_MISSION_GOAL_CONDITION1, character_id() );
     REQUIRE( platform_first != nullptr );
     REQUIRE( platform_second != nullptr );
@@ -425,9 +425,9 @@ TEST_CASE( "lua_platform_mission_abandon_matches_native_remove_first_match",
     CHECK( abandon_completed["error"].get<sol::table>()
            ["code"].get<std::string>() == "not_active" );
 
-    mission *platform_failed = mission::reserve_new(
+    mission *platform_failed = get_missions().reserve_new(
                                    mission_TEST_MISSION_GOAL_CONDITION1, character_id() );
-    mission *native_failed = mission::reserve_new(
+    mission *native_failed = get_missions().reserve_new(
                                  mission_TEST_MISSION_GOAL_CONDITION1, character_id() );
     REQUIRE( platform_failed != nullptr );
     REQUIRE( native_failed != nullptr );
@@ -699,9 +699,9 @@ TEST_CASE( "lua_npc_services_use_the_owned_dialogue_selection",
                              player_id( std::string( 32, 'a' ) ), remote );
     REQUIRE( control.get() == &remote );
     REQUIRE( remote.has_native_player_control() );
-    mission *remote_mission = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD,
+    mission *remote_mission = get_missions().reserve_new( mission_TEST_MISSION_GENERIC_REWARD,
                               provider.getID() );
-    mission *host_selection = mission::reserve_new( mission_TEST_MISSION_GOAL_CONDITION1,
+    mission *host_selection = get_missions().reserve_new( mission_TEST_MISSION_GOAL_CONDITION1,
                               provider.getID() );
     REQUIRE( remote_mission );
     REQUIRE( host_selection );
@@ -787,13 +787,13 @@ TEST_CASE( "lua_platform_npc_mission_provider_lifecycle_is_generation_safe",
     ccb::domains::character::setID( owner,  character_id( 7303 ), true );
     clear_npcs();
     ccb::domains::character::reset_all_missions( owner );
-    mission::clear_all();
+    get_missions().clear_all();
     struct mission_test_cleanup {
         avatar &owner;
         ~mission_test_cleanup() {
             ccb::domains::character::reset_all_missions( owner );
             clear_npcs();
-            mission::clear_all();
+            get_missions().clear_all();
         }
     } cleanup{ owner };
 
@@ -1094,9 +1094,9 @@ TEST_CASE( "lua_platform_npc_mission_provider_lifecycle_is_generation_safe",
     provider->chatbin.missions.clear();
     provider->chatbin.missions_assigned.clear();
     provider->chatbin.mission_selected = nullptr;
-    mission::clear_all();
-    mission::add_existing( loaded_mission );
-    mission *reloaded_mission = mission::find(
+    get_missions().clear_all();
+    get_missions().add_existing( loaded_mission );
+    mission *reloaded_mission = get_missions().find(
                                     loaded_mission.get_id(), true );
     REQUIRE( reloaded_mission != nullptr );
     provider->chatbin.missions_assigned.push_back( reloaded_mission );
@@ -1159,17 +1159,17 @@ TEST_CASE( "lua_platform_npc_mission_provider_lifecycle_is_generation_safe",
     value_from( clear_selected( provider_handle, owner_handle ) );
     CHECK( provider->chatbin.missions_assigned.empty() );
 
-    mission *owned_for_dialogue = mission::reserve_new(
+    mission *owned_for_dialogue = get_missions().reserve_new(
                                       mission_TEST_MISSION_GOAL_CONDITION1,
                                       provider->getID() );
     REQUIRE( owned_for_dialogue != nullptr );
     owned_for_dialogue->set_assigned_player_id( owner.getID() );
-    mission *second_owned_for_dialogue = mission::reserve_new(
+    mission *second_owned_for_dialogue = get_missions().reserve_new(
             mission_TEST_MISSION_GOAL_CONDITION1,
             provider->getID() );
     REQUIRE( second_owned_for_dialogue != nullptr );
     second_owned_for_dialogue->set_assigned_player_id( owner.getID() );
-    mission *owned_by_other = mission::reserve_new(
+    mission *owned_by_other = get_missions().reserve_new(
                                   mission_TEST_MISSION_GOAL_CONDITION1,
                                   provider->getID() );
     REQUIRE( owned_by_other != nullptr );
@@ -1187,9 +1187,9 @@ TEST_CASE( "lua_platform_npc_mission_provider_lifecycle_is_generation_safe",
     CHECK( value_from( assigned_for_owner( provider_handle, wrong_owner_handle ) )
            ["total"].get<int>() == 1 );
 
-    mission *available_for_dialogue = mission::reserve_new(
+    mission *available_for_dialogue = get_missions().reserve_new(
                                           mission_TEST_MISSION_GOAL_CONDITION1, provider->getID() );
-    mission *second_available_for_dialogue = mission::reserve_new(
+    mission *second_available_for_dialogue = get_missions().reserve_new(
                 mission_TEST_MISSION_GOAL_CONDITION1, provider->getID() );
     dialogue mission_dialogue(
         get_talker_for( owner ), get_talker_for( *provider ) );
@@ -1330,7 +1330,7 @@ TEST_CASE( "lua_platform_npc_mission_provider_lifecycle_is_generation_safe",
     // Compare the native status selectors after lifecycle transitions as
     // well as while the beta's selected mission is still reserved.
     const auto make_selected_for_owner = [&]( const mission_type_id & type ) {
-        mission *selected = mission::reserve_new( type, provider->getID() );
+        mission *selected = get_missions().reserve_new( type, provider->getID() );
         REQUIRE( selected != nullptr );
         selected->set_assigned_player_id( character_id() );
         if( selected->get_assigned_player_id() == current_avatar.getID() ) {
@@ -1423,14 +1423,14 @@ TEST_CASE( "lua_platform_npc_mission_provider_lifecycle_is_generation_safe",
     provider->chatbin.mission_selected = nullptr;
     provider->chatbin.missions_assigned.clear();
 
-    mission *retired = mission::reserve_new(
+    mission *retired = get_missions().reserve_new(
                            mission_TEST_MISSION_GOAL_CONDITION1,
                            provider->getID() );
     REQUIRE( retired != nullptr );
     const cata::lua_platform::mission_token retired_token(
         retired->get_id(), retired->identity_generation(), runtime,
         active_world );
-    REQUIRE( mission::remove_unassigned( retired->get_id() ) );
+    REQUIRE( get_missions().remove_unassigned( retired->get_id() ) );
     CHECK( error_code( select( provider_handle, retired_token ) ) ==
            "missing_mission" );
     provider->chatbin.missions.push_back( retired );
@@ -1463,7 +1463,7 @@ TEST_CASE( "lua_platform_npc_mission_provider_lifecycle_is_generation_safe",
            "stale_mission" );
     provider->chatbin.mission_selected = nullptr;
 
-    mission *foreign = mission::reserve_new(
+    mission *foreign = get_missions().reserve_new(
                            mission_TEST_MISSION_GENERIC_REWARD,
                            wrong_provider.getID() );
     REQUIRE( foreign != nullptr );
@@ -1496,7 +1496,7 @@ TEST_CASE( "lua_platform_npc_mission_provider_lifecycle_is_generation_safe",
     CHECK( integer_from( available_count( provider_handle ) ) == 0 );
     provider->chatbin.missions.clear();
     provider->chatbin.mission_selected = nullptr;
-    REQUIRE( mission::remove_unassigned( foreign->get_id() ) );
+    REQUIRE( get_missions().remove_unassigned( foreign->get_id() ) );
 
     cata::lua_platform::retire_npc_handle_identity( *provider );
     CHECK( error_code( state( provider_handle ) ) == "stale_identity" );

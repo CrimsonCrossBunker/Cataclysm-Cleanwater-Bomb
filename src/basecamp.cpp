@@ -314,8 +314,9 @@ void basecamp::handle_takeover_by( faction_id new_owner, bool violent_takeover )
     nutrients captured_with_camp;
     bool captured_food = false;
     const bool transitioned = platform_transition_owner( new_owner, [&]() {
-        get_event_bus().send<event_type::camp_taken_over>( get_owner(), new_owner, name,
-            violent_takeover );
+        ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send<event_type::camp_taken_over>
+        ( get_owner(), new_owner, name,
+          violent_takeover );
         assigned_npcs.clear();
         camp_workers.clear();
         add_msg_debug( debugmode::DF_CAMPS,

@@ -486,7 +486,9 @@ void Character::perform_install( const bionic_id &bid, bionic_uid upbio_uid, int
     float cached_healthy_kcal = get_healthy_kcal();
 
     if( success > 0 ) {
-        get_event_bus().send<event_type::installs_cbm>( getID(), bid );
+        ( *( world() != nullptr &&
+             world()->events() != nullptr ? world()->events() :
+             g->runtime().events() ) ).send<event_type::installs_cbm>( getID(), bid );
         if( !character_reference ) {
             return;
         }
@@ -527,7 +529,9 @@ void Character::perform_install( const bionic_id &bid, bionic_uid upbio_uid, int
                            cached_healthy_kcal ) );
 
     } else {
-        get_event_bus().send<event_type::fails_to_install_cbm>( getID(), bid );
+        ( *( world() != nullptr &&
+             world()->events() != nullptr ? world()->events() :
+             g->runtime().events() ) ).send<event_type::fails_to_install_cbm>( getID(), bid );
         if( !character_reference ) {
             return;
         }
@@ -621,7 +625,9 @@ void ccb::domains::character::bionics_install_failure( Character &char_self,  co
                     if( !character_reference ) {
                         return;
                     }
-                    get_event_bus().send<event_type::installs_faulty_cbm>( char_self.getID(), id );
+                    ( *( char_self.world() != nullptr &&
+                         char_self.world()->events() != nullptr ? char_self.world()->events() :
+                         g->runtime().events() ) ).send<event_type::installs_faulty_cbm>( char_self.getID(), id );
                     if( !character_reference ) {
                         return;
                     }

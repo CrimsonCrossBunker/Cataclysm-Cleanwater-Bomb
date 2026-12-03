@@ -4,6 +4,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 
+#include "game.h"
 static const itype_id itype_maple_sap( "maple_sap" );
 static const ter_str_id ter_t_stump( "t_stump" );
 static const ter_str_id ter_t_tree_maple_tapped( "t_tree_maple_tapped" );
@@ -116,10 +117,12 @@ time_duration simulate_irrigated_plant_growth(
         const float base_mult = current_furn.plant ? current_furn.plant->growth_multiplier : 1.0f;
         const float consumption_mult = iexamine::get_plant_water_consumption_multiplier( current_furn );
         const int daily_consumption = std::max( 1, static_cast<int>( base_daily_consumption *
-                                                consumption_mult * crop_water_consumption ) );
+            consumption_mult * crop_water_consumption ) );
 
         if( !ccb::domains::maps::is_roofed( map_self, p ) ) {
-            const weather_type_id w = current_weather( map_self.get_abs( p ), last_check + day * 1_days );
+            const weather_type_id w = current_weather( *( map_self.world() != nullptr ? *map_self.world() :
+                g->runtime() ).weather(),
+                map_self.get_abs( p ), last_check + day * 1_days );
             const int rain_water = iexamine::rain_water_for_weather( w );
             if( rain_water > 0 ) {
                 current_water = std::min( max_water, current_water + rain_water );
@@ -442,7 +445,9 @@ void ccb::domains::maps::produce_sap( map &map_self,  const tripoint_bub_ms &p, 
 
     item sap( itype_maple_sap, calendar::turn );
 
-    ccb::domains::items::set_item_temperature( sap,  get_weather().get_temperature( p ) );
+    ccb::domains::items::set_item_temperature( sap,
+            ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).weather() ).get_temperature(
+                p ) );
     sap.charges = new_charges;
 
     // Is there a proper container?

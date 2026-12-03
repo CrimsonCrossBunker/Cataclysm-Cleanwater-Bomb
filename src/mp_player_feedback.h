@@ -12,6 +12,11 @@
 #include "player_identity.h"
 #include "sim/world/world_mutation_log.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class JsonObject;
 class npc;
 
@@ -63,7 +68,7 @@ void broadcast_observer_message( const ccb::sim::MessageSpec &spec,
                                  const std::string &subject_name = {},
                                  const std::string &target_name = {},
                                  const std::optional<player_id> &exclude = std::nullopt );
-void publish_mutation_log( const ccb::sim::WorldMutationLog &log );
+void publish_mutation_log( ccb::sim::WorldRuntime &rt, const ccb::sim::WorldMutationLog &log );
 std::string take_observer_messages( remote_player_session &recipient );
 void apply_observer_messages( const JsonObject &state );
 } // namespace cata_mp

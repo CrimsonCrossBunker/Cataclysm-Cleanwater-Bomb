@@ -124,7 +124,7 @@ monster *resolve_monster( const std::uint64_t raw_id, shared_ptr_fast<monster> &
         err = g ? "Invalid monster handle" : "Game instance unavailable";
         return nullptr;
     }
-    keep_mon = get_creature_tracker().find_by_uid( static_cast<std::int64_t>( raw_id ) );
+    keep_mon = ( *g->runtime().creatures() ).find_by_uid( static_cast<std::int64_t>( raw_id ) );
     return ( keep_mon &&
              !keep_mon->is_dead() ) ? keep_mon.get() : ( err = "Monster not found", nullptr );
 }
@@ -171,7 +171,7 @@ bool resolve_target_creature( const world_target &target, resolved_creature &out
     if( !coord || !resolve_tile( *coord, here, bub, err ) ) {
         return coord ? false : fail_b( err, "Invalid or empty world_target" );
     }
-    Creature *c = get_creature_tracker().creature_at( bub, true );
+    Creature *c = ( *g->runtime().creatures() ).creature_at( bub, true );
     if( !c || c->is_dead_state() ) {
         return fail_b( err, "No living creature at target coordinates" );
     }
@@ -221,7 +221,7 @@ npc *find_new_npc( const tripoint_bub_ms &spawn_pt, const tripoint_abs_ms &cente
     auto is_new = [&]( const npc & c ) {
         return c.getID().is_valid() && !c.is_dead() && existing_ids.count( c.getID().get_value() ) == 0;
     };
-    if( npc *at_tile = get_creature_tracker().creature_at<npc>( spawn_pt, true );
+    if( npc *at_tile = ( *g->runtime().creatures() ).creature_at<npc>( spawn_pt, true );
         at_tile && is_new( *at_tile ) ) {
         return at_tile;
     }
@@ -448,7 +448,7 @@ sim::zeus_spawn_result live_zeus_adapter::spawn_entity( const protocol::spawn_en
         for( int i = 0; i < count; ++i ) {
             tripoint_bub_ms pt = center;
             const bool direct = here->passable_ter_furn( center ) &&
-                                !get_creature_tracker().creature_at( center, true );
+                                !( *g->runtime().creatures() ).creature_at( center, true );
             if( !direct && ( radius <= 0 ||
                              !g->find_nearby_spawn_point( center, 0, radius, pt, false, false, false ) ) ) {
                 break;
@@ -534,7 +534,7 @@ core::status live_zeus_adapter::delete_entity( const world_target &target, const
     }
     const int r = std::clamp( radius, 0, 20 );
     std::vector<shared_ptr_fast<monster>> mons;
-    for( const shared_ptr_fast<monster> &mon : get_creature_tracker().get_monsters_list() ) {
+    for( const shared_ptr_fast<monster> &mon : ( *g->runtime().creatures() ).get_monsters_list() ) {
         if( mon && !mon->is_dead() && rl_dist( center, mon->pos_bub( *here ) ) <= r ) {
             mons.push_back( mon );
         }
@@ -584,7 +584,7 @@ core::status live_zeus_adapter::teleport_entity( const world_target &target,
     }
     const tripoint_abs_ms prev_abs = rc.creature->pos_abs();
     if( prev_abs != here->get_abs( dest_bub ) &&
-        get_creature_tracker().creature_at( dest_bub, true ) != nullptr ) {
+        ( *g->runtime().creatures() ).creature_at( dest_bub, true ) != nullptr ) {
         return fail_st( core::status_code::precondition_failed, "Destination tile is occupied" );
     }
     out_previous_pos = to_wc( prev_abs );
@@ -705,7 +705,7 @@ core::status live_zeus_adapter::set_environment( const protocol::set_environment
                              calendar::turn_zero, calendar::turn + time_duration::from_turns( *cmd.turn_delta ) );
     }
     if( !cmd.weather_id.empty() ) {
-        weather_manager &weather = get_weather();
+        weather_manager &weather = ( *g->runtime().weather() );
         weather.weather_override =
             ( cmd.weather_id == "auto" || cmd.weather_id == "clear_override" )
             ? WEATHER_NULL : weather_type_id( cmd.weather_id );
@@ -763,7 +763,7 @@ protocol::world_view_snapshot live_zeus_adapter::capture_world_view(
         } );
     }
 
-    for( const shared_ptr_fast<monster> &mon : get_creature_tracker().get_monsters_list() ) {
+    for( const shared_ptr_fast<monster> &mon : ( *g->runtime().creatures() ).get_monsters_list() ) {
         const world_coord mpos = ( mon && !mon->is_dead() ) ? to_wc( mon->pos_abs() ) : world_coord{};
         if( !mon || mon->is_dead() || mpos.z != snap.origin.z ||
             std::abs( mpos.x - snap.origin.x ) > r || std::abs( mpos.y - snap.origin.y ) > r ) {

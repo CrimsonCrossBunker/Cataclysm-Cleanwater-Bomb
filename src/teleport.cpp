@@ -94,7 +94,8 @@ static void HandlePassengers( vehicle &veh, map &here, const tripoint_abs_ms &dp
 
     // Move passengers and pets
     bool complete = false;
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( veh.world() != nullptr ? *veh.world() :
+                                       g->runtime() ).creatures() );
     // loop until everyone has moved or for each passenger
     for( size_t i = 0; !complete && i < riders.size(); i++ ) {
         complete = true;
@@ -237,8 +238,9 @@ bool resolve_solid_teleport_target( Creature &critter, Character *p, map &here, 
     }
     critter.apply_damage( nullptr, bodypart_id( "torso" ), 9999 );
     if( c_is_u ) {
-        get_event_bus().send<event_type::teleports_into_wall>( p->getID(),
-                ccb::domains::maps::obstacle_name( *( dest ), dest_target ) );
+        ( *( critter.world() != nullptr ? *critter.world() :
+             g->runtime() ).events() ).send<event_type::teleports_into_wall>( p->getID(),
+                     ccb::domains::maps::obstacle_name( *( dest ), dest_target ) );
         if( display_message ) {
             add_msg( m_bad, _( "You die after teleporting into a solid." ) );
         }
@@ -251,14 +253,18 @@ bool resolve_force_safe_collision( Character *p, map &here, const map *dest,
                                    tripoint_abs_ms &abs_ms, tripoint_bub_ms &target,
                                    bool c_is_u, bool display_message )
 {
-    if( get_creature_tracker().creature_at<Creature>( abs_ms ) == nullptr ) {
+    if( ( *( p != nullptr &&
+             p->world() != nullptr ? *p->world() : g->runtime() ).creatures() ).creature_at<Creature>
+        ( abs_ms ) == nullptr ) {
         return true;
     }
     std::vector<tripoint_abs_ms> nearest_points = closest_points_first( abs_ms, 5 );
     nearest_points.erase( nearest_points.begin() );
     for( const tripoint_abs_ms &pt : nearest_points ) {
         if( ( !dest->inbounds( here.get_bub( pt ) ) || dest->passable_through( here.get_bub( pt ) ) ) &&
-            get_creature_tracker().creature_at<Creature>( pt ) == nullptr ) {
+            ( *( p != nullptr &&
+                 p->world() != nullptr ? *p->world() : g->runtime() ).creatures() ).creature_at<Creature>
+            ( pt ) == nullptr ) {
             abs_ms = pt;
             target = here.get_bub( pt );
             return true;
@@ -278,7 +284,8 @@ bool resolve_telefrag_collisions( Creature &critter, Character *p, map &here,
                                   bool &collision, int &collision_angle )
 {
     int tfrag_attempts = 5;
-    while( Creature *const poor_soul = get_creature_tracker().creature_at<Creature>( abs_ms ) ) {
+    while( Creature *const poor_soul = ( *( critter.world() != nullptr ? *critter.world() :
+                                            g->runtime() ).creatures() ).creature_at<Creature>( abs_ms ) ) {
         // Fail if we run out of telefrag attempts
         if( tfrag_attempts-- < 1 ) {
             if( p && display_message ) {

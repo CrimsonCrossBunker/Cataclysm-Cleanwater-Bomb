@@ -342,7 +342,7 @@ std::vector<npc::scored_shelter> npc::find_nearby_shelters() const
     if( here.has_flag( ter_furn_flag::TFLAG_INDOORS, cur ) ) {
         return results;
     }
-    const creature_tracker &creatures = get_creature_tracker();
+    const creature_tracker &creatures = *( world() != nullptr ? world() : &g->runtime() )->creatures();
     for( const tripoint_bub_ms &p : closest_points_first( cur, 6 ) ) {
         if( p == cur ) {
             continue;

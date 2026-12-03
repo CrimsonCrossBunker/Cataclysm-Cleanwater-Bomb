@@ -33,7 +33,8 @@ bool view_action::visible_to( Character &who, map &here ) const
     const bool targets_creature = action == kind::fire || action == kind::rename;
     if( targets_creature && ( !subject || subject->is_dead_state() ||
                               subject->pos_abs() != target ||
-                              get_creature_tracker().creature_at( here.get_bub( target ), true ) != subject.get() ) ) {
+                              ( here.world() != nullptr ? here.world() : &g->runtime() )->creatures()->creature_at( here.get_bub(
+                                          target ), true ) != subject.get() ) ) {
         return false;
     }
     const auto visible = [&]() {

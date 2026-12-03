@@ -9,6 +9,11 @@
 
 #include "coordinates.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class Character;
 class JsonObject;
 class JsonOut;
@@ -36,7 +41,7 @@ class teleporter_list
 
         // calls the necessary functions to select translocator location
         // and teleports the target(s) there
-        void translocate( const std::set<tripoint_bub_ms> &targets );
+        void translocate( ccb::sim::WorldRuntime &rt, const std::set<tripoint_bub_ms> &targets );
 
         void serialize( JsonOut &json ) const;
         void deserialize( const JsonObject &data );

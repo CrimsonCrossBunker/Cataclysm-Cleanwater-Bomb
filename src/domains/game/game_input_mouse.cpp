@@ -328,7 +328,7 @@ bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_ta
 
     const bool is_adjacent = square_dist( mouse_target.xy(), sim_world().u.pos_bub().xy() ) <= 1;
     const bool is_self = square_dist( mouse_target.xy(), sim_world().u.pos_bub().xy() ) <= 0;
-    if( const monster *const mon = get_creature_tracker().creature_at<monster>( mouse_target ) ) {
+    if( const monster *const mon = runtime().creatures()->creature_at<monster>( mouse_target ) ) {
         if( !sim_world().u.sees( here, *mon ) ) {
             add_msg( _( "Nothing relevant here." ) );
             return false;

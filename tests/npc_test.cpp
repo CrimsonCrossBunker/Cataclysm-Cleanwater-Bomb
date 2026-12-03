@@ -2813,7 +2813,7 @@ TEST_CASE( "npc_no_go_zone_blocks_needs", "[npc][needs]" )
     // NPC_NO_GO zone covering tiles east of NPC (x >= npc_x + 1)
     const tripoint_abs_ms zone_start = guy.pos_abs() + tripoint( 1, -10, 0 );
     const tripoint_abs_ms zone_end = guy.pos_abs() + tripoint( 20, 10, 0 );
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = get_zone_manager();
     mgr.add( "test_no_go", zone_type_NPC_NO_GO, guy.get_fac_id(),
              false, true, zone_start, zone_end );
     mgr.cache_data();
@@ -2915,7 +2915,7 @@ TEST_CASE( "npc_is_no_go_position", "[npc][needs]" )
     const tripoint_abs_ms inside = guy.pos_abs() + tripoint( 3, 0, 0 );
     const tripoint_abs_ms outside = guy.pos_abs() + tripoint( -3, 0, 0 );
 
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = get_zone_manager();
     mgr.add( "test_no_go", zone_type_NPC_NO_GO, guy.get_fac_id(),
              false, true,
              guy.pos_abs() + tripoint( 1, -5, 0 ),
@@ -6359,7 +6359,7 @@ TEST_CASE( "npc_fire_executor_contract", "[npc][needs][warmth][fire]" )
         }
         // NPC_NO_GO zone covering the east tile.
         const tripoint_abs_ms east_abs = guy.pos_abs() + tripoint::east;
-        zone_manager &mgr = zone_manager::get_manager();
+        zone_manager &mgr = get_zone_manager();
         mgr.add( "test_no_go", zone_type_NPC_NO_GO, guy.get_fac_id(),
                  false, true, east_abs, east_abs );
         mgr.cache_data();

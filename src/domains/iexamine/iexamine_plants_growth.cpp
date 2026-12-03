@@ -314,9 +314,12 @@ void iexamine::water_plant( Character &you, const tripoint_bub_ms &examp )
         here.get_bub( plot.position ) );
     const std::string stage = stage_idx >= 0 ?
                               seed_type->seed->get_growth_stages()[stage_idx].first.str() : "";
-    you.add_msg_if_player( m_good, _( "You pour some water on the %s." ), ccb::domains::items::get_plant_name( *(watered) ) );
-    get_event_bus().send<event_type::character_waters_plant>(
-        you.getID(), plot.position.raw(), seed_type, plot.furniture, irrigation::WATER_PER_POUR );
+    you.add_msg_if_player( m_good, _( "You pour some water on the %s." ),
+                           ccb::domains::items::get_plant_name( *( watered ) ) );
+    ( *( you.world() != nullptr &&
+         you.world()->events() != nullptr ? you.world()->events() :
+         g->runtime().events() ) ).send<event_type::character_waters_plant>(
+             you.getID(), plot.position.raw(), seed_type, plot.furniture, irrigation::WATER_PER_POUR );
     if( !lifetime || !context || !plot.matches( here ) ) {
         return;
     }

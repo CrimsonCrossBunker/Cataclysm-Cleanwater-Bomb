@@ -5,6 +5,7 @@
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 static const damage_type_id damage_bash( "bash" );
 
 
@@ -267,7 +268,8 @@ std::vector<zone_data *> ccb::domains::maps::get_vehicle_zones( map &map_self,  
         }
     }
     if( rebuild ) {
-        zone_manager::get_manager().cache_vzones( (&map_self) );
+        ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).zones() ).cache_vzones( (
+                    &map_self ) );
     }
     return veh_zones;
 }
@@ -402,7 +404,8 @@ void displace_vehicle_riders( map &map_self, vehicle &veh, const Character &play
 
     // Move passengers and pets
     bool complete = false;
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( map_self.world() != nullptr ? *map_self.world() :
+                                       g->runtime() ).creatures() );
     // loop until everyone has moved or for each passenger
     for( size_t i = 0; !complete && i < riders.size(); i++ ) {
         complete = true;

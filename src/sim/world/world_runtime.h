@@ -78,6 +78,7 @@ struct WorldRuntimeServices {
     map *primary_map = nullptr;
     current_map *active_map = nullptr;
     scent_map *primary_scent = nullptr;
+    scent_map *( *scent_resolver )( const WorldRuntime & ) = nullptr;
     mapbuffer *submaps = nullptr;
     creature_tracker *creatures = nullptr;
     overmapbuffer *overmaps = nullptr;
@@ -90,6 +91,7 @@ struct WorldRuntimeServices {
     global_variables *globals = nullptr;
     item_wakeup_manager *item_wakeups = nullptr;
     zone_manager *zones = nullptr;
+    mission_store *missions = nullptr;
     player_control_registry *controls = nullptr;
     npc_lifetime_registry *npc_lifetimes = nullptr;
     avatar *primary_avatar = nullptr;
@@ -98,6 +100,7 @@ struct WorldRuntimeServices {
     const scenario *active_scenario = nullptr;
     worldfactory *worlds = nullptr;
     WORLD *current_world = nullptr;
+    void *command_exec_ctx = nullptr;
 };
 
 /**
@@ -174,10 +177,10 @@ class WorldRuntime
             return services_;
         }
 
-        void set_scenario( const scenario *active_scenario ) noexcept {
+        void set_scenario( const ::scenario *active_scenario ) noexcept {
             services_.active_scenario = active_scenario;
         }
-        const scenario *scenario_ptr() const noexcept {
+        const ::scenario *scenario_ptr() const noexcept {
             return services_.active_scenario;
         }
 
@@ -224,6 +227,9 @@ class WorldRuntime
         global_variables *globals() const noexcept {
             return services_.globals;
         }
+        global_variables *global_vars() const noexcept {
+            return services_.globals;
+        }
         item_wakeup_manager *item_wakeups() const noexcept {
             return services_.item_wakeups;
         }
@@ -233,8 +239,25 @@ class WorldRuntime
         void set_zones( zone_manager *zm ) noexcept {
             services_.zones = zm;
         }
+        mission_store *missions() const noexcept {
+            return services_.missions;
+        }
+        void set_missions( mission_store *m ) noexcept {
+            services_.missions = m;
+        }
+        using scenario_ptr_t = const ::scenario *;
+        scenario_ptr_t scenario() const noexcept {
+            return services_.active_scenario;
+        }
         scent_map *scent() const noexcept {
-            return services_.primary_scent;
+            return services_.scent_resolver != nullptr ? services_.scent_resolver( *this ) :
+                   services_.primary_scent;
+        }
+        void *command_exec_ctx() const noexcept {
+            return services_.command_exec_ctx;
+        }
+        void set_command_exec_ctx( void *ctx ) noexcept {
+            services_.command_exec_ctx = ctx;
         }
         player_control_registry *controls() const noexcept {
             return services_.controls;

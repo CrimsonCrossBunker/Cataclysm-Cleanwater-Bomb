@@ -132,8 +132,12 @@ bool ccb::domains::vehicles::fuel::do_environmental_effects( const vehicle &veh_
          * - The weather is any effect that would cause the player to be wet. */
         if( vp.part().blood > 0 && here.is_outside( vp.pos_bub( here ) ) ) {
             needed = true;
-            if( get_weather().weather_id->rains &&
-                get_weather().weather_id->precip != precip_class::very_light ) {
+            if( ( *( veh_self.world() != nullptr &&
+                     veh_self.world()->weather() != nullptr ? veh_self.world()->weather() :
+                     g->runtime().weather() ) ).weather_id->rains &&
+                ( *( veh_self.world() != nullptr &&
+                     veh_self.world()->weather() != nullptr ? veh_self.world()->weather() :
+                     g->runtime().weather() ) ).weather_id->precip != precip_class::very_light ) {
                 vp.part().blood--;
             }
         }
@@ -336,7 +340,8 @@ void ccb::domains::vehicles::kinematics::idle( vehicle &veh_self,  map &here, bo
     // TODO: move it to planter function that tries to plant, and maybe cache it there
     // (warm_enough_to_plant() is very expensive)
     if( !veh_self.planters.empty() && calendar::once_every( 5_minutes ) ) {
-        ret_val < void > can_plant = warm_enough_to_plant( player_character.pos_bub(),
+        ret_val < void > can_plant = warm_enough_to_plant( *( veh_self.world() != nullptr ? veh_self.world()
+            : &g->runtime() )->weather(), player_character.pos_bub(),
             itype_seed_buckwheat );
         if( !can_plant.success() ) {
             for( int i : veh_self.planters ) {
@@ -463,5 +468,7 @@ void ccb::domains::vehicles::kinematics::on_move( vehicle &veh_self,  map &here 
                         veh_self.is_flying_in_air(), veh_self.is_watercraft() && veh_self.can_float( here ), veh_self.can_use_rails( here ),
                         veh_self.is_falling, veh_self.is_in_water( true ) && !veh_self.can_float( here ),
                         veh_self.skidding, veh_self.velocity, veh_self.sm_pos.z() );
-    get_event_bus().send_with_talker( (&veh_self), vehicle_operator( veh_self, here ), e );
+    ( *( veh_self.world() != nullptr &&
+         veh_self.world()->events() != nullptr ? veh_self.world()->events() :
+         g->runtime().events() ) ).send_with_talker( ( &veh_self ), vehicle_operator( veh_self, here ), e );
 }

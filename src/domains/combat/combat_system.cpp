@@ -14,6 +14,7 @@
 #include "effect.h"
 #include "enums.h"
 #include "flag.h"
+#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "magic_enchantment.h"
@@ -24,6 +25,7 @@
 #include "translations.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/world_runtime.h"
 
 namespace ccb::domains::combat
 {
@@ -61,7 +63,9 @@ void record_combat_event( ccb::sim::WorldMutationLog *const log, const Character
 Creature *resolve_victim( const map &here, const tripoint_abs_ms &target )
 {
     return here.inbounds( target )
-           ? get_creature_tracker().creature_at( here.get_bub( target ), true )
+           ? ( *( here.world() != nullptr &&
+                  here.world()->creatures() != nullptr ? here.world()->creatures() :
+                  g->runtime().creatures() ) ).creature_at( here.get_bub( target ), true )
            : nullptr;
 }
 

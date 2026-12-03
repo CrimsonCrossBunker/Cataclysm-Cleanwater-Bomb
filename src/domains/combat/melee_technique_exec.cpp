@@ -294,7 +294,9 @@ bool ccb::domains::character::valid_aoe_technique( const Character &char_self,  
     int dx = std::max( -1, std::min( 1, t_pos.x() - pos.x() ) );
     int lookup = dy + 1 + 3 * ( dx + 1 );
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( char_self.world() != nullptr &&
+                                       char_self.world()->creatures() != nullptr ? char_self.world()->creatures() :
+                                       g->runtime().creatures() ) );
     //wide hits all targets adjacent to the attacker and the target
     if( technique.aoe == "wide" ) {
         //check if either (or both) of the squares next to our target contain a possible victim

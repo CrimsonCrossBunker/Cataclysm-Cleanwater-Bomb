@@ -281,7 +281,9 @@ std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bu
             /** @EFFECT_COMPUTER speeds up hacking preparation */
             const time_duration move_cost = time_duration::from_moves<int>( std::max( 100,
                 1000 - static_cast<int>( p->get_int() * 10 - p->get_skill_level( skill_computer ) * 10 ) ) );
-            const int monster_temp_id = get_creature_tracker().temporary_id( *z );
+            const int monster_temp_id = ( *( p->world() != nullptr &&
+                                             p->world()->creatures() != nullptr ? p->world()->creatures() :
+                                             g->runtime().creatures() ) ).temporary_id( *z );
             p->assign_activity( robot_control_activity_actor( move_cost, monster_temp_id ) );
 
             return 1;
@@ -361,7 +363,7 @@ bool ccb::domains::items::release_monster( item &item_self,  const tripoint_bub_
 // at target
 int ccb::domains::items::contain_monster( item &item_self,  const tripoint_bub_ms &target )
 {
-    const monster *const mon_ptr = get_creature_tracker().creature_at<monster>( target );
+    const monster *const mon_ptr = ( *g->runtime().creatures() ).creature_at<monster>( target );
     if( !mon_ptr ) {
         return 0;
     }
@@ -428,9 +430,11 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
                       it->tname(), capacity.c_str() );
             return std::nullopt;
         }
-        const std::function<bool( const tripoint_bub_ms & )> adjacent_capturable = [](
+        const std::function<bool( const tripoint_bub_ms & )> adjacent_capturable = [p](
         const tripoint_bub_ms & pnt ) {
-            const monster *mon_ptr = get_creature_tracker().creature_at<monster>( pnt );
+            const monster *mon_ptr = ( *( p->world() != nullptr &&
+                                          p->world()->creatures() != nullptr ? p->world()->creatures() :
+                                          g->runtime().creatures() ) ).creature_at<monster>( pnt );
             return mon_ptr != nullptr;
         };
         std::vector<ccb::protocol::ChoiceOption> cap_hints;
@@ -458,7 +462,9 @@ std::optional<int> iuse::capture_monster_act( Character *p, item *it, const trip
             cap_ans->target_coord->x, cap_ans->target_coord->y, cap_ans->target_coord->z ) );
 
         // Capture the thing, if it's on the target square.
-        if( const monster *const mon_ptr = get_creature_tracker().creature_at<monster>( target ) ) {
+        if( const monster *const mon_ptr = ( *( p->world() != nullptr &&
+                                                p->world()->creatures() != nullptr ? p->world()->creatures() :
+                                                g->runtime().creatures() ) ).creature_at<monster>( target ) ) {
             const monster &f = *mon_ptr;
 
             if( f.get_size() > Creature::size_map.find( capacity )->second ) {

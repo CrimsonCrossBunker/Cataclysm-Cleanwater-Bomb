@@ -461,7 +461,7 @@ static int get_signal_for_hordes( const centroid &centr )
 {
     //Volume in tiles. Signal for hordes in submaps
     //modify vol using weather vol.Weather can reduce monster hearing
-    const int vol = centr.volume - get_weather().weather_id->sound_attn;
+    const int vol = centr.volume - ( *g->runtime().weather() ).weather_id->sound_attn;
     const int min_vol_cap = 60; //Hordes can't hear volume lower than this
     const int underground_div = 2; //Coefficient for volume reduction underground
     const int hordes_sig_div = SEEX; //Divider coefficient for hordes
@@ -487,7 +487,9 @@ static void deliver_sound( const centroid &cluster, const tripoint_abs_ms &sourc
                            const std::vector<std::reference_wrapper<map>> &views,
                            const map_simulation_regions *regions )
 {
-    const int vol = cluster.volume - get_weather().weather_id->sound_attn;
+    const int vol = cluster.volume - ( *( primary.world() != nullptr &&
+                                          primary.world()->weather() != nullptr ? primary.world()->weather() :
+                                          g->runtime().weather() ) ).weather_id->sound_attn;
     if( const int signal = get_signal_for_hordes( cluster ); signal > 0 ) {
         overmapbuffer &omb = ( primary.world() && primary.world()->overmaps() ) ?
                              *primary.world()->overmaps() : *g->runtime().overmaps();
@@ -795,7 +797,7 @@ void sounds::process_sound_markers( Character *you )
 
     bool is_deaf = you->is_deaf();
     const float volume_multiplier = you->hearing_ability();
-    const int weather_vol = get_weather().weather_id->sound_attn;
+    const int weather_vol = ( *g->runtime().weather() ).weather_id->sound_attn;
     // NOLINTNEXTLINE(modernize-loop-convert)
     for( std::size_t i = 0; i < sounds_since_last_turn.size(); i++ ) {
         // copy values instead of making references here to fix use-after-free error
@@ -1377,7 +1379,7 @@ void sfx::do_ambient()
     const bool is_sheltered = g->is_sheltered( player_character.pos_bub() );
     const bool night = is_night( calendar::turn );
     const bool weather_changed =
-        get_weather().weather_id != previous_weather ||
+        ( *g->runtime().weather() ).weather_id != previous_weather ||
         !previous_is_night.has_value() || previous_is_night.value() != night;
     const season_type seas = season_of_year( calendar::turn );
     const std::string seas_str = season_str( seas );
@@ -1419,20 +1421,20 @@ void sfx::do_ambient()
     }
 
     // We are indoors and it is also raining
-    if( get_weather().weather_id->rains &&
-        get_weather().weather_id->precip != precip_class::very_light &&
+    if( ( *g->runtime().weather() ).weather_id->rains &&
+        ( *g->runtime().weather() ).weather_id->precip != precip_class::very_light &&
         !is_underground && is_sheltered && !is_channel_playing( channel::indoors_rain_env ) ) {
         play_ambient_variant_sound( "environment", "indoors_rain", seas_str, indoors,
                                     night, heard_volume, channel::indoors_rain_env, 1000 );
     }
     if( !is_sheltered && !is_deaf &&
-        get_weather().weather_id->sound_category != weather_sound_category::silent ) {
+        ( *g->runtime().weather() ).weather_id->sound_category != weather_sound_category::silent ) {
         if( weather_changed || active_outdoor_weather_channels( true ).empty() ) {
             fade_audio_group( group::weather, 1000 );
             for( const channel &ch : active_outdoor_weather_channels( false ) ) {
                 fade_audio_channel( ch, 1000 );
             }
-            play_outdoor_weather_ambient( get_weather().weather_id->sound_category, seas_str,
+            play_outdoor_weather_ambient( ( *g->runtime().weather() ).weather_id->sound_category, seas_str,
                                           indoors, night, heard_volume );
         }
     } else {
@@ -1444,7 +1446,7 @@ void sfx::do_ambient()
         }
     }
     // Keep track of weather to compare for next iteration
-    previous_weather = get_weather().weather_id;
+    previous_weather = ( *g->runtime().weather() ).weather_id;
     previous_is_night = night;
 }
 
@@ -1533,7 +1535,7 @@ void sfx::generate_melee_sound( const item &weapon, const tripoint_bub_ms &sourc
     }
     process_queued_sounds();
     const int heard_volume = get_heard_volume( source );
-    const npc *np = get_creature_tracker().creature_at<npc>( source );
+    const npc *np = ( *g->runtime().creatures() ).creature_at<npc>( source );
     const bool from_npc = np != nullptr;
     const int weapon_volume = weapon.is_null() ? 0 : weapon.volume() / 250_ml;
     const skill_id weapon_skill = weapon.is_null() ? skill_unarmed : ccb::domains::items::melee_skill( weapon );

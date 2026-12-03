@@ -86,7 +86,7 @@ TEST_CASE( "kill_mission_thresholds_and_progress_use_the_assigned_character",
     clear_map();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     npc &remote = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     clear_character( remote, true );
     remote.setpos( get_map(), tripoint_bub_ms( 25, 25, 0 ) );
@@ -95,7 +95,7 @@ TEST_CASE( "kill_mission_thresholds_and_progress_use_the_assigned_character",
         ccb::domains::character::reset_all_missions( host );
         ccb::domains::character::reset_all_missions( remote );
         ccb::domains::character::get_kill_statistics( host ).clear();
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
     } );
     mission_type &definition = const_cast<mission_type &>( test_mission.obj() );
@@ -109,8 +109,8 @@ TEST_CASE( "kill_mission_thresholds_and_progress_use_the_assigned_character",
     definition.monster_species = species_id( "ZOMBIE" );
     ccb::domains::character::get_kill_statistics( host ).reset( { { mon_zombie, 7 } }, {} );
     ccb::domains::character::get_kill_statistics( remote ).reset( { { mon_zombie, 1 } }, {} );
-    mission *host_task = mission::reserve_new( definition.id, character_id() );
-    mission *remote_task = mission::reserve_new( definition.id, character_id() );
+    mission *host_task = get_missions().reserve_new( definition.id, character_id() );
+    mission *remote_task = get_missions().reserve_new( definition.id, character_id() );
     host_task->assign( host );
     remote_task->assign( remote );
     kill_tracker collector;

@@ -1506,7 +1506,7 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
         return false;
     }
 
-    units::temperature temp = get_weather().get_temperature( pos );
+    units::temperature temp = g->runtime().weather()->get_temperature( pos );
 
     switch( flag ) {
         case temperature_flag::NORMAL:
@@ -1522,7 +1522,7 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
             temp = std::max( temp, temperatures::normal );
             break;
         case temperature_flag::ROOT_CELLAR:
-            temp = units::from_celsius( get_weather().get_cur_weather_gen().base_temperature );
+            temp = units::from_celsius( g->runtime().weather()->get_cur_weather_gen().base_temperature );
             break;
         default:
             debugmsg( "Temperature flag enum not valid.  Using current temperature." );
@@ -1546,7 +1546,7 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
     if( now - time > 1_hours ) {
         // This code is for items that were left out of reality bubble for long time
 
-        const weather_generator &wgen = get_weather().get_cur_weather_gen();
+        const weather_generator &wgen = g->runtime().weather()->get_cur_weather_gen();
         const unsigned int seed = g->get_seed();
 
         units::temperature_delta temp_mod;
@@ -1575,7 +1575,8 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
             if( pos.z() >= 0 && flag != temperature_flag::ROOT_CELLAR ) {
                 env_temperature = wgen.get_weather_temperature( here.get_abs( pos ), time, seed );
             } else {
-                env_temperature = units::from_celsius( get_weather().get_cur_weather_gen().base_temperature );
+                env_temperature = units::from_celsius(
+                                      g->runtime().weather()->get_cur_weather_gen().base_temperature );
             }
             env_temperature += temp_mod;
 
@@ -1593,7 +1594,8 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
                     env_temperature = std::max( env_temperature, temperatures::normal );
                     break;
                 case temperature_flag::ROOT_CELLAR:
-                    env_temperature =  units::from_celsius( get_weather().get_cur_weather_gen().base_temperature );
+                    env_temperature =  units::from_celsius(
+                                           g->runtime().weather()->get_cur_weather_gen().base_temperature );
                     break;
                 default:
                     debugmsg( "Temperature flag enum not valid.  Using normal temperature." );

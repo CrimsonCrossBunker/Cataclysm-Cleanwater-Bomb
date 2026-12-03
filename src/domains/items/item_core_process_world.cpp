@@ -104,6 +104,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/world/world_runtime.h"
 
 
 static const efftype_id effect_shakes( "shakes" );
@@ -579,9 +580,14 @@ bool ccb::domains::items::process_extinguish( item &item_self,  map &here, Chara
     bool precipitation = false;
     bool windtoostrong = false;
     bool in_veh = carrier != nullptr && carrier->body_state().in_vehicle;
-    w_point weatherPoint = *get_weather().weather_precise;
-    int windpower = get_weather().windspeed;
-    switch( get_weather().weather_id->precip ) {
+    w_point weatherPoint = *( *( here.world() != nullptr &&
+                                 here.world()->weather() != nullptr ? here.world()->weather() :
+                                 g->runtime().weather() ) ).weather_precise;
+    int windpower = ( *( here.world() != nullptr &&
+                         here.world()->weather() != nullptr ? here.world()->weather() : g->runtime().weather() ) ).windspeed;
+    switch( ( *( here.world() != nullptr &&
+                 here.world()->weather() != nullptr ? here.world()->weather() :
+                 g->runtime().weather() ) ).weather_id->precip ) {
         case precip_class::very_light:
             precipitation = one_in( 100 );
             break;

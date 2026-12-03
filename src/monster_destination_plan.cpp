@@ -7,6 +7,8 @@
 #include "point.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace
 {
@@ -105,7 +107,8 @@ bool monster_destination_plan::commit( const std::optional<tripoint_abs_ms> &pro
         return false;
     }
     monster *source = source_creature->as_monster();
-    creature_tracker &tracker = get_creature_tracker();
+    creature_tracker &tracker = *( source != nullptr &&
+                                   source->world() != nullptr ? source->world() : &g->runtime() )->creatures();
     if( !source || source->is_dead() || !tracker.is_present( source ) ||
         source->pos_abs() != view_.source ||
         current_goal( *source ) != previous_goal_ || source->type != source_type_ ||

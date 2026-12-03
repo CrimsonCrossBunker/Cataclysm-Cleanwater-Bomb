@@ -232,7 +232,8 @@ bool start_read( Character &who, map &here, const JsonObject &request )
     const bool identified = who.has_identified( book->typeId() );
     if( identified && book->typeId() == itype_guidebook ) {
         who.add_msg_if_player( m_info, get_hint() );
-        get_event_bus().send<event_type::reads_book>( who.getID(), book->typeId() );
+        ( who.world() != nullptr ? who.world() : &g->runtime() )->events()->send<event_type::reads_book>
+        ( who.getID(), book->typeId() );
         if( lifetime ) {
             who.mod_moves( -100 );
         }
@@ -279,7 +280,8 @@ bool start_firstaid( Character &who, map &here, const JsonObject &request )
         tripoint_abs_ms position;
         request.read( "target", position, true );
         patient = here.inbounds( position ) ?
-                  get_creature_tracker().creature_at<Character>( here.get_bub( position ) ) : nullptr;
+                  ( here.world() != nullptr ? here.world() : &g->runtime() )->creatures()->creature_at<Character>
+                  ( here.get_bub( position ) ) : nullptr;
         const std::string player = request.get_string( "target_player", "" );
         if( !patient || ( !player.empty() ? partner_identity( patient->getID() ).str() != player :
                           partner_identity( patient->getID() ).valid() ||
@@ -380,7 +382,8 @@ void start_movement( Character &who, map &here, const JsonObject &request, bool 
         ccb::domains::movement::default_movement_system().execute( world_cmd, who, here,
                 &action_log );
     }
-    publish_mutation_log( action_log );
+    publish_mutation_log( *( who.world() != nullptr ? who.world() : ( here.world() != nullptr ?
+            here.world() : &g->runtime() ) ), action_log );
     if( changed_tiles != nullptr ) {
         for( const ccb::protocol::world_coord &coord : action_log.dirty_tiles() ) {
             changed_tiles->emplace_back( coord.x, coord.y, coord.z );

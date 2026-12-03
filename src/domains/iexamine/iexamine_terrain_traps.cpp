@@ -525,7 +525,9 @@ void iexamine::pedestal_wyrm( Character &you, const tripoint_bub_ms &examp )
             you.i_add_or_drop( eye );
 
             // Send in a few wyrms to start things off.
-            get_event_bus().send<event_type::awakes_dark_wyrms>();
+            ( *( you.world() != nullptr &&
+                 you.world()->events() != nullptr ? you.world()->events() :
+                 g->runtime().events() ) ).send<event_type::awakes_dark_wyrms>();
             for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
                 if( here.ter( p ) == ter_t_orifice ) {
                     g->place_critter_around( mon_dark_wyrm, p, 1 );
@@ -536,8 +538,10 @@ void iexamine::pedestal_wyrm( Character &you, const tripoint_bub_ms &examp )
                            "misc", "stones_grinding" );
             add_msg( _( "The pedestal sinks into the ground…" ) );
             here.ter_set( examp, ter_t_rock_floor );
-            get_timed_events().add( timed_event_type::SPAWN_WYRMS,
-                                    calendar::turn + rng( 30_seconds, 60_seconds ) );
+            ( *( you.world() != nullptr &&
+                 you.world()->timed_events() != nullptr ? you.world()->timed_events() :
+                 g->runtime().timed_events() ) ).add( timed_event_type::SPAWN_WYRMS,
+                         calendar::turn + rng( 30_seconds, 60_seconds ) );
         } else {
             none( you, examp );
             add_msg( _( "You decided to leave the petrified eye on the pedestal…" ) );
@@ -557,7 +561,9 @@ void iexamine::pedestal_temple( Character &you, const tripoint_bub_ms &examp )
         add_msg( _( "The pedestal sinks into the ground…" ) );
         here.ter_set( examp, ter_t_dirt );
         here.i_clear( examp );
-        get_timed_events().add( timed_event_type::TEMPLE_OPEN, calendar::turn + 10_seconds );
+        ( *( you.world() != nullptr &&
+             you.world()->timed_events() != nullptr ? you.world()->timed_events() :
+             g->runtime().timed_events() ) ).add( timed_event_type::TEMPLE_OPEN, calendar::turn + 10_seconds );
     } else if( you.has_amount( itype_petrified_eye, 1 ) ) {
         const std::string prompt_msg = _( "Place your petrified eye on the pedestal?" );
         if( ccb::sim::prompts::confirm_iexamine_yn(
@@ -565,7 +571,9 @@ void iexamine::pedestal_temple( Character &you, const tripoint_bub_ms &examp )
             you.use_amount( itype_petrified_eye, 1 );
             add_msg( _( "The pedestal sinks into the ground…" ) );
             here.ter_set( examp, ter_t_dirt );
-            get_timed_events().add( timed_event_type::TEMPLE_OPEN, calendar::turn + 10_seconds );
+            ( *( you.world() != nullptr &&
+                 you.world()->timed_events() != nullptr ? you.world()->timed_events() :
+                 g->runtime().timed_events() ) ).add( timed_event_type::TEMPLE_OPEN, calendar::turn + 10_seconds );
             return;
         }
         add_msg( _( "This pedestal is engraved in eye-shaped diagrams, and has a "
@@ -677,5 +685,7 @@ void iexamine::fswitch( Character &you, const tripoint_bub_ms &examp )
         }
     }
     add_msg( m_warning, _( "You hear the rumble of rock shifting." ) );
-    get_timed_events().add( timed_event_type::TEMPLE_SPAWN, calendar::turn + 3_turns );
+    ( *( you.world() != nullptr &&
+         you.world()->timed_events() != nullptr ? you.world()->timed_events() :
+         g->runtime().timed_events() ) ).add( timed_event_type::TEMPLE_SPAWN, calendar::turn + 3_turns );
 }

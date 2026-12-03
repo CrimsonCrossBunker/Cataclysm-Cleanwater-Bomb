@@ -111,6 +111,7 @@
 #include "domains/crafting/crafting_internal.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "item_wakeup.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const activity_id ACT_CRAFT_WAIT( "ACT_CRAFT_WAIT" );
@@ -187,7 +188,7 @@ void craft_actualize_fail( item &craft, time_point now,
     }
     release_step_resources( craft );
     end_live_wait_for( loc );
-    get_item_wakeups().cancel_all( craft.uid().get_value() );
+    g->runtime().item_wakeups()->cancel_all( craft.uid().get_value() );
     item_location mut_loc = loc;
     mut_loc.remove_item();
 }
@@ -201,7 +202,7 @@ void finalize_passive_craft( item &craft, const item_location &loc )
                   ccb::domains::items::get_crafter_id( craft ).get_value(),
                   ccb::domains::items::get_making( craft ).ident().str() );
         release_step_resources( craft );
-        get_item_wakeups().cancel_all( craft.uid().get_value() );
+        g->runtime().item_wakeups()->cancel_all( craft.uid().get_value() );
         item_location mut_loc = loc;
         mut_loc.remove_item();
         return;
@@ -210,7 +211,7 @@ void finalize_passive_craft( item &craft, const item_location &loc )
     end_live_wait_for( loc );
     item craft_copy = craft;
     const std::optional < tripoint_bub_ms > finalize_loc = craft_loc_for_complete( loc );
-    get_item_wakeups().cancel_all( craft.uid().get_value() );
+    g->runtime().item_wakeups()->cancel_all( craft.uid().get_value() );
     item_location mut_loc = loc;
     mut_loc.remove_item();
     ccb::domains::character::complete_craft( *(crafter),  craft_copy, finalize_loc );
@@ -230,7 +231,7 @@ void craft_enter_env_pause( item &craft, time_point now, const item_location &lo
     }
     ccb::domains::items::set_ready_at( craft,  now + 1_minutes );
     ccb::domains::items::set_env_check_at( craft,  calendar::before_time_starts );
-    get_item_wakeups().rebuild_for_item( loc );
+    g->runtime().item_wakeups()->rebuild_for_item( loc );
 }
 
 // Shared env-pause / env-restore helper.  Owns env_check_at re-arm
@@ -284,7 +285,7 @@ env_check_result craft_check_env_step( item &craft, time_point now,
         } else {
             ccb::domains::items::set_env_check_at( craft,  calendar::before_time_starts );
         }
-        get_item_wakeups().rebuild_for_item( loc );
+        g->runtime().item_wakeups()->rebuild_for_item( loc );
         return env_check_result::restored;
     }
 
@@ -297,7 +298,7 @@ env_check_result craft_check_env_step( item &craft, time_point now,
     } else {
         ccb::domains::items::set_env_check_at( craft,  calendar::before_time_starts );
     }
-    get_item_wakeups().rebuild_for_item( loc );
+    g->runtime().item_wakeups()->rebuild_for_item( loc );
     return env_check_result::ok;
 }
 
@@ -309,7 +310,7 @@ void craft_actualize_env( item &craft, time_point now, const item_location &loc 
     if( ccb::domains::items::get_passive_started_at( craft ) == calendar::before_time_starts ) {
         // No unattended step in flight; clear the cursor and bail.
         ccb::domains::items::set_env_check_at( craft,  calendar::before_time_starts );
-        get_item_wakeups().rebuild_for_item( loc );
+        g->runtime().item_wakeups()->rebuild_for_item( loc );
         return;
     }
     // Overdue for failure: fail_check will handle it on its tick; do not

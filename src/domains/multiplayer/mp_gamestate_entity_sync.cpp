@@ -269,7 +269,7 @@ std::string build_monster_list( remote_player_session &recipient,
     int n_skipped = 0;     // in-radius but unchanged → omitted (the delta win)
     std::unordered_set<uint32_t> seen_nids;  // in-radius nids this call (for pruning)
     std::string excluded_near;  // in reality bubble but outside broadcast radius
-    for( const auto &mon_ptr : get_creature_tracker().get_monsters_list() ) {
+    for( const auto &mon_ptr : g->runtime().creatures()->get_monsters_list() ) {
         if( !mon_ptr ) {
             continue;
         }
@@ -352,7 +352,7 @@ std::string build_monster_list( remote_player_session &recipient,
     if( n_sent != mp_session().presentation.last_n_sent ) {
         mp_session().presentation.last_n_sent = n_sent;
         int n_tracker = 0;
-        for( const auto &t_ptr : get_creature_tracker().get_monsters_list() ) {
+        for( const auto &t_ptr : g->runtime().creatures()->get_monsters_list() ) {
             if( t_ptr && !t_ptr->is_dead() ) {
                 ++n_tracker;
             }

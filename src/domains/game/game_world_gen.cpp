@@ -245,10 +245,10 @@ void prepare_starting_map_and_player(
         }, atlas_start );
     };
     reveal_start( tripoint_abs_omt( world.u.pos_abs_omt().xy(), 0 ),
-                  get_scenario()->get_distance_initial_visibility() );
+                  gm.runtime().scenario()->get_distance_initial_visibility() );
 
     const int city_size = omb.get_settings( world.u.pos_abs_omt() ).get_settings_city().city_size;
-    if( get_scenario()->get_reveal_locale() && city_size > 0 ) {
+    if( gm.runtime().scenario()->get_reveal_locale() && city_size > 0 ) {
         city_reference nearest_city = omb.closest_city( here.get_abs_sub() );
         const tripoint_abs_omt city_center_omt = project_to<coords::omt>( nearest_city.abs_sm_pos );
         // Very necessary little hack: We look for roads around our start, and path from the closest. Because the most common start(evac shelter) cannot be pathed through...
@@ -281,7 +281,8 @@ void spawn_starting_monsters( game &gm, map &here, const start_location &start_l
     ccb::sim::SimWorld &world = gm.sim_world();
     // Spawn the monsters
     // Surrounded start ones
-    std::vector<std::pair<mongroup_id, float>> surround_groups = get_scenario()->surround_groups();
+    std::vector<std::pair<mongroup_id, float>> surround_groups =
+        gm.runtime().scenario()->surround_groups();
     const bool surrounded_start_scenario = !surround_groups.empty();
     const bool surrounded_start_options = get_option<bool>( "BLACK_ROAD" );
     if( surrounded_start_options && !surrounded_start_scenario ) {
@@ -393,16 +394,17 @@ void apply_starting_scenario_world_effects( game &gm, map &here, const start_loc
 
 void assign_starting_missions( avatar &u, const scenario &scen )
 {
+    mission_store *const missions = ( u.world() != nullptr ? u.world() : &g->runtime() )->missions();
     // Assign all of this scenario's missions to the player.
     for( const mission_type_id &m : scen.missions() ) {
-        mission *new_mission = mission::reserve_new( m, character_id() );
+        mission *new_mission = missions->reserve_new( m, character_id() );
         new_mission->assign( u );
     }
 
     // Same for profession missions
     if( !!u.identity().prof ) {
         for( const mission_type_id &m : u.identity().prof->missions() ) {
-            mission *new_mission = mission::reserve_new( m, character_id() );
+            mission *new_mission = missions->reserve_new( m, character_id() );
             new_mission->assign( u );
         }
     }
@@ -410,7 +412,7 @@ void assign_starting_missions( avatar &u, const scenario &scen )
     for( const profession *hby : u.identity().hobbies ) {
         if( !!hby ) {
             for( const mission_type_id &m : hby->missions() ) {
-                mission *new_mission = mission::reserve_new( m, character_id() );
+                mission *new_mission = missions->reserve_new( m, character_id() );
                 new_mission->assign( u );
             }
         }
@@ -424,14 +426,14 @@ void finalize_new_game_session( game &gm, overmapbuffer &omb )
     if( ccb::sim::scripting::domain_script_port().is_enabled() ) {
         ccb::sim::scripting::domain_script_port().on_world_ready( true );
     }
-    get_event_bus().send<event_type::game_start>( getVersionString() );
-    get_event_bus().send<event_type::game_avatar_new>( /*is_new_game=*/true, /*is_debug=*/false,
+    gm.runtime().events()->send<event_type::game_start>( getVersionString() );
+    gm.runtime().events()->send<event_type::game_avatar_new>( /*is_new_game=*/true, /*is_debug=*/false,
             world.u.getID(), world.u.identity().name, world.u.identity().custom_profession );
     world.time_played_at_last_load = std::chrono::seconds( 0 );
     world.time_of_last_load = std::chrono::steady_clock::now();
     tripoint_abs_omt abs_omt = world.u.pos_abs_omt();
     const oter_id &cur_ter = omb.ter( abs_omt );
-    get_event_bus().send<event_type::avatar_enters_omt>( abs_omt.raw(), cur_ter );
+    gm.runtime().events()->send<event_type::avatar_enters_omt>( abs_omt.raw(), cur_ter );
 
     ccb::domains::character::init_new_character( world.u );
     if( debug_menu::is_debug_character() ) {
@@ -495,7 +497,7 @@ bool game::start_game()
     prepare_starting_map_and_player( *this, start_loc, omtstart, associated_parameters, omb );
 
     // spawn the starting NPC, assuming it's not disallowed by the scenario
-    if( !get_scenario()->has_flag( "LONE_START" ) ) {
+    if( !runtime().scenario()->has_flag( "LONE_START" ) ) {
         create_starting_npcs();
     }
     //Load NPCs. Set nearby npcs to active.

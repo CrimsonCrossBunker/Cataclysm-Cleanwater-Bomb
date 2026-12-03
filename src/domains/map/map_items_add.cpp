@@ -4,6 +4,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 static const itype_id itype_salt_water( "salt_water" );
 static const itype_id itype_water( "water" );
 static const itype_id itype_water_clean( "water_clean" );
@@ -413,7 +414,8 @@ item &map::add_item_impl( const tripoint_bub_ms &p, item new_item, int copies,
 // NOLINTNEXTLINE(readability-make-member-function-const)
 item ccb::domains::maps::liquid_from( const map &map_self,  const tripoint_bub_ms &p )
 {
-    weather_manager &weather = get_weather();
+    weather_manager &weather = ( *( map_self.world() != nullptr ? *map_self.world() :
+                                    g->runtime() ).weather() );
     const tripoint_abs_ms abs_p = map_self.get_abs( p );
     const bool managed_source = finite_water::manages_liquid_source( abs_p );
     ter_t source_terrain = map_self.ter( p ).obj();

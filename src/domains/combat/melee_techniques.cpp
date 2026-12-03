@@ -407,7 +407,9 @@ static bool check_grapple_space_and_restraints( Character &attacker, Creature &t
             return false;
         }
         if( here.impassable( retreat ) || !ccb::domains::maps::has_floor_or_support( here, retreat ) ||
-            get_creature_tracker().creature_at( retreat, true ) ||
+            ( *( attacker.world() != nullptr &&
+                 attacker.world()->creatures() != nullptr ? attacker.world()->creatures() :
+                 g->runtime().creatures() ) ).creature_at( retreat, true ) ||
             !ccb::domains::maps::valid_move( here, attacker.pos_bub(), retreat, false, true ) ||
             here.veh_at( retreat ) || here.veh_at( attacker.pos_bub() ) ||
             here.veh_at( target.pos_bub() ) ||
@@ -516,7 +518,9 @@ static std::optional<ccb::sim::scripting::TechniquePositionPlan> prepare_positio
     const map &here, const Character &actor, const tripoint_bub_ms &position,
     const matec_id &technique, const std::string_view phase )
 {
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( actor.world() != nullptr &&
+                                       actor.world()->creatures() != nullptr ? actor.world()->creatures() :
+                                       g->runtime().creatures() ) );
     if( !technique.is_valid() || !technique->targets_position() ||
         !technique->can_activate() || !technique->activation_allowed( actor, "start" ) ||
         !technique->is_valid_character( actor ) ||
@@ -598,7 +602,9 @@ bool ccb::domains::character::use_active_technique( Character &char_self,  Creat
     std::vector<tripoint_bub_ms> path = line_to( char_self.pos_bub(), target.pos_bub() );
     path.pop_back();
     for( const tripoint_bub_ms &point : path ) {
-        if( get_creature_tracker().creature_at( point, true ) ||
+        if( ( *( char_self.world() != nullptr &&
+                 char_self.world()->creatures() != nullptr ? char_self.world()->creatures() :
+                 g->runtime().creatures() ) ).creature_at( point, true ) ||
             ( here.impassable( point ) && !( weapon && weapon->has_flag( flag_SPEAR ) &&
                                              here.has_flag( ter_furn_flag::TFLAG_THIN_OBSTACLE, point ) ) ) ) {
             return false;

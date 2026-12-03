@@ -517,7 +517,7 @@ void ccb::domains::character::forced_dismount( Character &char_self )
             // FIXME: Hardcoded damage type
             char_self.deal_damage( nullptr, hit, damage_instance( damage_bash, damage ) );
             if( &char_self == &( char_self.world() != nullptr ? char_self.world()->u() : g->runtime().u() ) ) {
-                get_memorial().add(
+                ( *( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).memorial() ).add(
                     pgettext( "memorial_male", "Fell off a mount." ),
                     pgettext( "memorial_female", "Fell off a mount." ) );
             }

@@ -851,7 +851,8 @@ bool can_enable_vehicle_part( const Character &who, map &here, const vehicle &ta
 
     if( pt.info().has_flag( "PLANTER" ) ) {
         // FIXME/HACK: Always checks buckwheat seeds!
-        const ret_val<void> can_plant = warm_enough_to_plant( who.pos_bub(), itype_seed_buckwheat );
+        const ret_val<void> can_plant = warm_enough_to_plant( *( who.world() != nullptr ? who.world() :
+            &g->runtime() )->weather(), who.pos_bub(), itype_seed_buckwheat );
         if( !can_plant.success() ) {
             if( alert ) {
                 who.add_msg_if_player( m_bad, can_plant.c_str() );

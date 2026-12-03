@@ -14,6 +14,7 @@
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 static const damage_type_id damage_bash( "bash" );
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_grass( "t_grass" );
@@ -159,12 +160,14 @@ void ccb::domains::maps::vehmove( map &map_self )
     power.finish_rebuild();
     resolved.clear();
     ccb::domains::maps::resolve_appliance_grid_power( map_self,  resolved );
-    zone_manager::get_manager().cache_vzones( (&map_self) );
+    ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).zones() ).cache_vzones( (
+                &map_self ) );
 }
 
 
-void ccb::domains::maps::vehmove( map &map_self,  const std::vector<std::reference_wrapper<map>> &views,
-                   const map_simulation_regions &regions )
+void ccb::domains::maps::vehmove( map &map_self,
+                                  const std::vector<std::reference_wrapper<map>> &views,
+                                  const map_simulation_regions &regions )
 {
     CATA_PROFILE_SCOPE();
     std::unordered_set<int64_t> advanced;
@@ -207,7 +210,8 @@ void ccb::domains::maps::vehmove( map &map_self,  const std::vector<std::referen
         const swap_map context( view );
         ccb::domains::maps::resolve_appliance_grid_power( view,  resolved );
     }
-    zone_manager::get_manager().cache_vzones( (&map_self) );
+    ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).zones() ).cache_vzones( (
+                &map_self ) );
 }
 
 
@@ -264,11 +268,12 @@ void ccb::domains::maps::move_vehicles( map &map_self,  std::unordered_set<int64
     for( int count = 0; count < 100; count++ ) {
         ccb::sim::WorldMutationLog step_log;
         if( !ccb::domains::maps::vehproceed( map_self,  vehicle_list, advanced ? &assigned : nullptr,
-                                            &step_log ) ) {
+                                             &step_log ) ) {
             break;
         }
         if( !step_log.empty() ) {
-            get_event_bus().publish_mutation_log( step_log );
+            ( *( map_self.world() != nullptr ? *map_self.world() :
+                 g->runtime() ).events() ).publish_mutation_log( step_log );
         }
 #ifdef MP_ENABLED
         cata_mp::host_broadcast_vehicle_step( step_log );

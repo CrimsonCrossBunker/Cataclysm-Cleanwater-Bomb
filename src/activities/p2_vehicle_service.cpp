@@ -251,7 +251,7 @@ void vehicle_part_install_service_activity_actor::settle_failed_order( Character
                     entry.reserved_part.set_owner( *mechanic );
                     bool returned_to_shop = false;
                     if( mechanic->is_shopkeeper() ) {
-                        zone_manager &zones = zone_manager::get_manager();
+                        zone_manager &zones = ( *( who.world() != nullptr ? *who.world() : g->runtime() ).zones() );
                         const std::unordered_set<tripoint_bub_ms> shop_tiles =
                             zones.get_point_set_loot( mechanic->pos_abs(), pickup_range,
                                                       mechanic->get_fac_id() );
@@ -508,7 +508,8 @@ void vehicle_part_remove_service_activity_actor::finish( player_activity &act, C
     const tripoint_bub_ms output_bub = here.get_bub( output_pos );
     const bool valid_output = mechanic != nullptr && here.inbounds( output_bub ) &&
                               here.furn( output_bub ) == furn_f_counter &&
-                              zone_manager::get_manager().has( zone_type_VEHICLE_SERVICE_OUTPUT,
+                              ( *( who.world() != nullptr ? *who.world() : g->runtime() ).zones() ).has(
+                                  zone_type_VEHICLE_SERVICE_OUTPUT,
                                   output_pos, mechanic_faction );
     if( !valid_part || !valid_output ) {
         settle_failed_order( who, "invalidated" );

@@ -3,6 +3,7 @@
 #include "regional_climate.h"
 #include "weather.h"
 #include "weather_gen.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 TEST_CASE( "regional_climate_uses_station_normals_and_interpolates_neighbours",
            "[regional_climate]" )

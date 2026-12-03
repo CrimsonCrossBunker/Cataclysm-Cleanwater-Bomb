@@ -189,7 +189,9 @@ std::optional<regional_climate::coordinates> weather_generator::climate_location
     if( !origin ) {
         return std::nullopt;
     }
-    const point_abs_ms anchor = get_weather_const().climate_origin.value_or( point_abs_ms::zero );
+    const point_abs_ms anchor = ( g != nullptr &&
+                                  g->runtime().weather() != nullptr ) ? g->runtime().weather()->climate_origin.value_or(
+                                    point_abs_ms::zero ) : point_abs_ms::zero;
     const double east = static_cast<double>( location.x() ) - anchor.x();
     const double north = static_cast<double>( anchor.y() ) - location.y();
     return regional_climate::offset_metres( *origin, east, north );
@@ -342,7 +344,7 @@ weather_type_id weather_generator::get_weather_conditions( const w_point &w ) co
     // but the dialogue condition system which drives that logic has no way for us to provide them
     // directly; it can only reference the current game state. Until it's overhauled, we'll just hack
     // the current game state while checking the conditions.
-    const weather_manager &game_weather = get_weather_const();
+    const weather_manager &game_weather = *g->runtime().weather();
     w_point original_weather_precise = *game_weather.weather_precise;
     *game_weather.weather_precise = w;
     weather_type_id current_conditions = WEATHER_CLEAR;

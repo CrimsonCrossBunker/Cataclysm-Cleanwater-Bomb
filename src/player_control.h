@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <memory>
 
+#include "core/world_services_fwd.h"
 #include "player_identity.h"
 #include "sim/control/player_control_modes.h"
 
@@ -102,12 +103,20 @@ class player_control_registry
         ccb::protocol::world_coord effective_view_center( const ccb::sim::sim_world_iface &world ) const;
         ccb::sim::prompt_queue &prompts() noexcept;
         const ccb::sim::prompt_queue &prompts() const noexcept;
+
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
     private:
         friend class player_control_reference;
         friend struct player_control_state;
         static bool observes_assignment( const Character &actor, const player_control_state *state );
         struct impl;
         std::unique_ptr<impl> impl_;
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
 
 #endif // CATA_SRC_PLAYER_CONTROL_H

@@ -805,7 +805,8 @@ bool vehicle::autodrive_controller::check_drivable( map &here, const tripoint_bu
 
     // check for creatures
     // TODO: padding around monsters
-    Creature *critter = get_creature_tracker().creature_at( pt, true );
+    Creature *critter = ( here.world() != nullptr ? here.world() :
+                          &g->runtime() )->creatures()->creature_at( pt, true );
     if( critter && driver.sees( here, *critter ) ) {
         return false;
     }

@@ -14,6 +14,11 @@
 #include "translation.h"
 #include "type_id.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class Character;
 class JsonObject;
 
@@ -90,7 +95,7 @@ class climbing_aid
         class fall_scan
         {
             public:
-                explicit fall_scan( const tripoint_bub_ms &examp );
+                explicit fall_scan( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &examp );
 
                 tripoint_bub_ms examp; // Initial position of scan (usually a ledge / open air tile)
                 int height; // Z-levels to "ground" based on here.valid_move

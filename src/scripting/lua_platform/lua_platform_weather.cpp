@@ -162,7 +162,7 @@ sol::table set_wind(
     require_active_game(
         "services.weather.set_wind" );
     weather_manager &weather =
-        get_weather();
+        ( *g->runtime().weather() );
     if( options.speed ) {
         weather.windspeed_override =
             options.speed;
@@ -187,7 +187,7 @@ sol::table clear_overrides(
     require_active_game(
         "services.weather.clear_overrides" );
     weather_manager &weather =
-        get_weather();
+        ( *g->runtime().weather() );
     weather.weather_override =
         WEATHER_NULL;
     weather.forced_temperature =
@@ -207,7 +207,7 @@ sol::table refresh_weather(
     require_active_game(
         "services.weather.refresh" );
     return refreshed_weather_result(
-               lua, get_weather() );
+               lua, ( *g->runtime().weather() ) );
 }
 
 sol::table activate_lightning(
@@ -216,7 +216,7 @@ sol::table activate_lightning(
     require_active_game(
         "services.weather.activate_lightning" );
     weather_manager &weather =
-        get_weather();
+        ( *g->runtime().weather() );
     // Preserve the legacy lightning EOC's altitude gate.  The effect only
     // arms lightning for an above-ground player; it never clears a pending
     // strike when the player is underground.
@@ -278,7 +278,7 @@ sol::table override_light(
     const time_point expires_at = time_point::from_turn(
                                       static_cast<int>( expires_at_turn ) );
     timed_event_manager &timed_events =
-        get_timed_events();
+        ( *g->runtime().timed_events() );
     bool replaced = false;
     if( !key.empty() ) {
         if( timed_event *event = timed_events.get(
@@ -355,7 +355,7 @@ sol::table append_light_event(
     // Match f_custom_light_level: every call appends an event, even when its
     // key matches an existing event.  Natural-light lookup consumes the first
     // queued event of this type, so keyed replacement would change behavior.
-    get_timed_events().add(
+    ( *g->runtime().timed_events() ).add(
         timed_event_type::CUSTOM_LIGHT_LEVEL,
         expires_at, -1, level, key );
 
@@ -547,7 +547,7 @@ void install_weather_event_writes(
     weather.set_function( "request_update", [require_write]() {
         require_write();
         require_active_game( "services.weather.request_update" );
-        get_weather().set_nextweather( calendar::turn );
+        ( *g->runtime().weather() ).set_nextweather( calendar::turn );
     } );
     weather.set_function(
         "activate_lightning",

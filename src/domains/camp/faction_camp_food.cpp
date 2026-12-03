@@ -484,7 +484,7 @@ bool basecamp::distribute_food( bool player_command )
 
     map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
                 world()->current_map() : g->runtime().current_map();
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = ( *( world() != nullptr ? *world() : g->runtime() ).zones() );
     if( ccb::domains::maps::check_vehicle_zones( here,  here.get_abs_sub().z() ) ) {
         mgr.cache_vzones();
     }

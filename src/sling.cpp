@@ -158,9 +158,11 @@ std::optional<dealt_projectile_attack> launch_sling( Character &who, item_locati
     const int stamina = ccb::domains::character::get_standard_stamina_cost( who,  &round );
     const float stamina_multiplier = ccb::domains::character::throw_stamina_multiplier( who,  round );
     const int dispersion = ccb::domains::character::throwing_dispersion( who,  round,
-                           get_creature_tracker().creature_at( *target ), false );
+        ( *( who.world() != nullptr ? *who.world() : g->runtime() ).creatures() ).creature_at( *target ),
+        false );
     projectile proj = ccb::domains::character::thrown_item_projectile( who,  round );
-    proj.impact = damage_instance( damage_bash, ccb::domains::character::thrown_item_total_damage_raw( who,  round ) );
+    proj.impact = damage_instance( damage_bash,
+                                   ccb::domains::character::thrown_item_total_damage_raw( who,  round ) );
     proj.range = rl_dist( who.pos_bub(), *target );
     proj.critical_multiplier += 0.15f * who.get_skill_level( skill_throw );
     if( who.get_dex() > 8 && who.get_per() > 8 ) {
@@ -216,7 +218,8 @@ std::optional<dealt_projectile_attack> launch_sling( Character &who, item_locati
         const float xp = range_factor * 5.0f * std::sqrt( proj.impact.total_damage() / 5.0f );
         who.practice( skill_throw, xp / ( 1.0f + result.missed_by ), MAX_SKILL );
         if( result.headshot ) {
-            get_event_bus().send<event_type::character_gets_headshot>( who.getID() );
+            ( *( who.world() != nullptr ? *who.world() :
+                 g->runtime() ).events() ).send<event_type::character_gets_headshot>( who.getID() );
         }
     } else {
         who.practice( skill_throw, 5, 2 );

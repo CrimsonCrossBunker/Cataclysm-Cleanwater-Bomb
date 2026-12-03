@@ -276,8 +276,10 @@ void spell::gain_exp( const Character &guy, int nxp )
                             guy.world()->controls()->controlled( guy ) :
                             guy.has_native_player_control();
     if( controlled && oldLevel != get_level() ) {
-        get_event_bus().send<event_type::player_levels_spell>( guy.getID(), id(), get_level(),
-                spell_class() );
+        ( *( guy.world() != nullptr &&
+             guy.world()->events() != nullptr ? guy.world()->events() :
+             g->runtime().events() ) ).send<event_type::player_levels_spell>( guy.getID(), id(), get_level(),
+                     spell_class() );
     }
 }
 
@@ -523,7 +525,9 @@ std::string spell::failed_target_condition_message() const
 bool spell::is_valid_target( const Creature &caster, const tripoint_bub_ms &p ) const
 {
     bool valid = false;
-    if( Creature *const cr = get_creature_tracker().creature_at<Creature>( p ) ) {
+    if( Creature *const cr = ( *( caster.world() != nullptr &&
+                                  caster.world()->creatures() != nullptr ? caster.world()->creatures() :
+                                  g->runtime().creatures() ) ).creature_at<Creature>( p ) ) {
         Creature::Attitude cr_att = cr->attitude_to( caster );
         valid = valid || ( cr_att != Creature::Attitude::FRIENDLY &&
                            is_valid_target( spell_target::hostile ) );
@@ -555,7 +559,7 @@ bool spell::target_by_monster_id( const tripoint_bub_ms &p ) const
         return true;
     }
     bool valid = false;
-    if( monster *const target = get_creature_tracker().creature_at<monster>( p ) ) {
+    if( monster *const target = ( *g->runtime().creatures() ).creature_at<monster>( p ) ) {
         if( type->targeted_monster_ids.find( target->type->id ) != type->targeted_monster_ids.end() ) {
             valid = true;
         }
@@ -569,7 +573,7 @@ bool spell::target_by_species_id( const tripoint_bub_ms &p ) const
         return true;
     }
     bool valid = false;
-    if( monster *const target = get_creature_tracker().creature_at<monster>( p ) ) {
+    if( monster *const target = ( *g->runtime().creatures() ).creature_at<monster>( p ) ) {
         for( const species_id &spid : type->targeted_species_ids ) {
             if( target->type->in_species( spid ) ) {
                 valid = true;
@@ -585,7 +589,7 @@ bool spell::ignore_by_species_id( const tripoint_bub_ms &p ) const
         return true;
     }
     bool valid = true;
-    if( monster *const target = get_creature_tracker().creature_at<monster>( p ) ) {
+    if( monster *const target = ( *g->runtime().creatures() ).creature_at<monster>( p ) ) {
         for( const species_id &spid : type->ignored_species_ids ) {
             if( target->type->in_species( spid ) ) {
                 valid = false;

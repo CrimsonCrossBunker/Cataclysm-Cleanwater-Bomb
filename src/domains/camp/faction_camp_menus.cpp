@@ -378,7 +378,9 @@ void add_farming_dir_missions( basecamp &camp, mission_data &mission_key,
             const tripoint_bub_ms target_pnt = here.get_bub( project_to<coords::ms>( target_omt ) );
             // FIXME/HACK: Always checks buckwheat seeds!
             mission_key.add_start( miss_id, camp.name_display_of( miss_id ), entry,
-                                   plots > 0 && warm_enough_to_plant( target_pnt, itype_seed_buckwheat ).success() );
+                                   plots > 0 &&
+                                   warm_enough_to_plant( *( camp.world() != nullptr ? camp.world() : ( here.world() != nullptr ?
+                                           here.world() : &g->runtime() ) )->weather(), target_pnt, itype_seed_buckwheat ).success() );
         }
         if( !npc_list.empty() ) {
             entry = action_of( miss_id.id );

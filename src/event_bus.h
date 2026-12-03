@@ -5,6 +5,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/world_services_fwd.h"
 #include "event.h"
 
 class Creature;
@@ -47,11 +48,16 @@ class event_bus
         void send( Args &&... args ) const {
             send( cata::event::make<Type>( std::forward<Args>( args )... ) );
         }
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
     private:
         std::vector<event_subscriber *> subscribers;
         std::vector<domain_event_subscriber *> domain_subscribers;
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
-
-event_bus &get_event_bus();
 
 #endif // CATA_SRC_EVENT_BUS_H

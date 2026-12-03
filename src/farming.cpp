@@ -239,8 +239,9 @@ void stage_vegetation_product( map &here, const tripoint_abs_ms &origin,
         std::optional<item> value;
         if( collect ) {
             value.emplace( type );
-            if( ccb::domains::items::has_temperature( *(value) ) ) {
-                ccb::domains::items::set_item_temperature( *(value),  get_weather().get_temperature( tile ) );
+            if( ccb::domains::items::has_temperature( *( value ) ) ) {
+                ccb::domains::items::set_item_temperature( *( value ),
+                        ( *( here.world() != nullptr ? *here.world() : g->runtime() ).weather() ).get_temperature( tile ) );
             }
         } else {
             value = here.prepare_spawn_item( tile, type, charges, calendar::turn );
@@ -357,8 +358,9 @@ bool harvest_flower( Character &who, map &here, const farming_command &command )
         if( resist < 10 ) {
             who.add_msg_if_player( m_warning, _( "This flower has a heady aroma." ) );
         }
-        const weather_sum recent = sum_conditions( calendar::turn - 10_minutes, calendar::turn,
-                                   origin );
+        const weather_sum recent = sum_conditions( *( who.world() != nullptr ? *who.world() :
+            g->runtime() ).weather(),
+            calendar::turn - 10_minutes, calendar::turn, origin );
         if( one_in( recent.rain_amount > 1 ? 6 : 3 ) && resist < 5 ) {
             who.add_msg_if_player( m_bad, _( "The flower's fragrance makes you extremely drowsy…" ) );
             who.fall_asleep( 2_hours );
@@ -387,9 +389,10 @@ bool harvest_flower( Character &who, map &here, const farming_command &command )
         }
         who.apply_damage( nullptr, bodypart_id( "arm_r" ), 4 );
     } else if( marloss ) {
-        get_event_bus().send<event_type::character_harvests_plant>( who.getID(),
-                command.target.position.raw(), itype_id( "marloss_seed" ),
-                command.target.furniture, 0, 0 );
+        ( *( who.world() != nullptr ? *who.world() :
+             g->runtime() ).events() ).send<event_type::character_harvests_plant>( who.getID(),
+                     command.target.position.raw(), itype_id( "marloss_seed" ),
+                     command.target.furniture, 0, 0 );
     }
     if( valid() ) {
         deliver_vegetation_products( who, here, origin, products );
@@ -604,7 +607,8 @@ bool execute_farming_command( Character &who, const farming_command &command )
             if( command.seed || !command.material.is_valid() || !command.material->seed ||
                 !here.i_at( tile ).empty() ||
                 !here.has_flag_ter_or_furn( command.material->seed->required_terrain_flag, tile ) ||
-                !warm_enough_to_plant( tile, command.material ).success() ) {
+                !warm_enough_to_plant( *( who.world() != nullptr ? *who.world() : g->runtime() ).weather(), tile,
+                                       command.material ).success() ) {
                 return false;
             }
             const bool available = command.material->count_by_charges() ?

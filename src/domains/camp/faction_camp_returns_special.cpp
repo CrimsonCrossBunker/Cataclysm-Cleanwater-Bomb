@@ -349,9 +349,10 @@ void basecamp::recruit_return( const mission_id &miss_id, int score )
     omb.insert_npc( recruit );
     recruit->form_opinion( player_character );
     recruit->mission = NPC_MISSION_NULL;
-    recruit->add_new_mission( mission::reserve_random( ORIGIN_ANY_NPC,
-            recruit->pos_abs_omt(),
-            recruit->getID() ) );
+    recruit->add_new_mission( ( world() != nullptr ? *world() :
+                                g->runtime() ).missions()->reserve_random( ORIGIN_ANY_NPC,
+                                        recruit->pos_abs_omt(),
+                                        recruit->getID() ) );
     talk_function::follow( *recruit );
     g->load_npcs();
 }

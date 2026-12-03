@@ -360,7 +360,7 @@ TEST_CASE( "mapgen_spawns_catch_up_with_world_time", "[monster][mapgen][spawn]" 
         clear_map_without_vision();
         calendar::turn = long_after_cataclysm;
         map &here = get_map();
-        mission *target_mission = mission::reserve_new(
+        mission *target_mission = get_missions().reserve_new(
                                       mission_TEST_MISSION_GOAL_CONDITION1, character_id() );
         REQUIRE( target_mission != nullptr );
         map_meddler::get_submap_at_grid( here, tripoint_rel_sm::zero )->spawns.emplace_back(

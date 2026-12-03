@@ -257,10 +257,13 @@ void vehicle_liquid_transfer_turn( player_activity &act, Character &who, const i
     }
     item portion = *liquid;
     portion.charges = std::min( liquid->charges,
-                                std::max( 1, ccb::domains::items::charges_per_volume( *(liquid),  250_ml ) ) );
-    if( ccb::domains::items::has_temperature( portion ) && units::to_joule_per_gram( portion.specific_energy ) < 0 ) {
-        ccb::domains::items::set_item_temperature( portion,  std::max( get_weather().get_temperature( who.pos_bub() ),
-                                                temperatures::cold ) );
+                                std::max( 1, ccb::domains::items::charges_per_volume( *( liquid ),  250_ml ) ) );
+    if( ccb::domains::items::has_temperature( portion ) &&
+        units::to_joule_per_gram( portion.specific_energy ) < 0 ) {
+        ccb::domains::items::set_item_temperature( portion,  std::max( ( *( who.world() != nullptr &&
+                who.world()->weather() != nullptr ? who.world()->weather() :
+                g->runtime().weather() ) ).get_temperature( who.pos_bub() ),
+                temperatures::cold ) );
     }
 
     const int available = portion.charges;

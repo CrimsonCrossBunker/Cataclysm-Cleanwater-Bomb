@@ -276,7 +276,8 @@ bool execute_vehicle_turret_control( Character &who, map &here, vehicle &target,
     const character_action_guard lifetime( who );
     if( aim ) {
         who.mind().last_target_pos = *choice.target;
-        Creature *victim = get_creature_tracker().creature_at( here.get_bub( *choice.target ), true );
+        Creature *victim = ( *( who.world() != nullptr ? *who.world() :
+                                g->runtime() ).creatures() ).creature_at( here.get_bub( *choice.target ), true );
         who.mind().last_target = victim ? g->shared_from( *victim ) : shared_ptr_fast<Creature>();
         mark_ranged_target( who, true );
         if( !lifetime ) {

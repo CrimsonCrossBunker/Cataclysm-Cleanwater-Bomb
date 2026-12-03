@@ -1,5 +1,7 @@
 #include "dialogue_internal.h"
 #include "sim/world/world_runtime.h"
+#include "game.h"
+#include "mission.h"
 
 namespace mission_dialogue
 {
@@ -52,7 +54,8 @@ class scoped_mission_operation_guard
 
 mission_selection_identity identify_mission( const mission *miss )
 {
-    const mission *live = mission::find_by_address( miss );
+    const mission *live = ( miss != nullptr &&
+                            miss->world() != nullptr ? miss->world() : &g->runtime() )->missions()->find_by_address( miss );
     return live ? mission_selection_identity{ live->get_id(), live->identity_generation() } :
            mission_selection_identity{};
 }
@@ -62,7 +65,7 @@ mission *resolve_live_mission( const mission_selection_identity &identity )
     if( !identity.is_set() ) {
         return nullptr;
     }
-    mission *live = mission::find( identity.uid, true );
+    mission *live = g->runtime().missions()->find( identity.uid, true );
     if( live == nullptr || live->identity_generation() != identity.generation ) {
         return nullptr;
     }
@@ -358,7 +361,8 @@ bool clear_mission_for_character( npc &p, Character &u, mission *miss, dialogue 
     if( !miss->has_failed() && miss->has_follow_up() ) {
         const mission_type_id follow_up_type = miss->get_follow_up();
         if( follow_up_type.is_valid() ) {
-            mission *follow_up = mission::reserve_new( follow_up_type, p.getID() );
+            mission *follow_up = ( p.world() != nullptr ? p.world() : &g->runtime() )->missions()->reserve_new(
+                                     follow_up_type, p.getID() );
             if( !u_guard || !p_guard ) {
                 return false;
             }
@@ -590,8 +594,9 @@ void talk_function::lead_to_safety( npc &p )
 
 void talk_function::lead_to_safety( npc &p, Character &u )
 {
-    mission *reach_safety_mission = mission::reserve_new( mission_type_id( "MISSION_REACH_SAFETY" ),
-        character_id() );
+    mission *reach_safety_mission = ( u.world() != nullptr ? u.world() :
+                                      &g->runtime() )->missions()->reserve_new( mission_type_id( "MISSION_REACH_SAFETY" ),
+                                          character_id() );
     reach_safety_mission->assign( u );
     p.goal = reach_safety_mission->get_target();
     p.set_attitude( NPCATT_LEAD );

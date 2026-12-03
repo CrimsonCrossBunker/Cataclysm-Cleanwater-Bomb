@@ -180,7 +180,7 @@ struct isolated_save_world {
         ccb::domains::character::recalc_sight_limits( get_avatar() );
         clear_npcs();
         get_creature_tracker().clear();
-        zone_manager::get_manager().clear();
+        get_zone_manager().clear();
 
         std::error_code ec;
         std::filesystem::remove_all( root, ec );
@@ -386,10 +386,10 @@ TEST_CASE( "basecamp_state_save_roundtrip_preserves_camp_zones_and_larder",
     faction *reloaded_fac = get_avatar().get_faction();
     REQUIRE( reloaded_fac != nullptr );
     CHECK( reloaded_fac->food_supply().kcal() == 250 );
-    CHECK( zone_manager::get_manager().has_near(
+    CHECK( get_zone_manager().has_near(
                zone_type_id( "CAMP_FOOD" ), dump_abs, MAX_VIEW_DISTANCE,
                faction_id( "your_followers" ) ) );
-    CHECK( zone_manager::get_manager().has_near(
+    CHECK( get_zone_manager().has_near(
                zone_type_id( "CAMP_STORAGE" ), dump_abs, MAX_VIEW_DISTANCE,
                faction_id( "your_followers" ) ) );
 }

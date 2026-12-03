@@ -71,7 +71,8 @@ void basecamp::choose_new_leader()
     time_point last_succession_time = time_point::from_turn(
                                           u.get_value( var_timer_time_of_last_succession ).dbl() );
     time_duration succession_cooldown = time_duration::from_turns(
-                                            get_globals().get_global_value( var_time_between_succession ).dbl() );
+                                            ( *( world() != nullptr ? *world() : g->runtime() ).global_vars() ).get_global_value(
+                                                    var_time_between_succession ).dbl() );
     time_point next_succession_chance = last_succession_time + succession_cooldown;
     int current_time_int = to_seconds<int>( calendar::turn - calendar::turn_zero );
     if( next_succession_chance >= calendar::turn ) {

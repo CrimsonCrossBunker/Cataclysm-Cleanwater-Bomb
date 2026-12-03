@@ -1256,8 +1256,10 @@ static void finish_butchery_splatter_and_report(
     }
     if( continuing() ) {
         you.body_state().recoil = MAX_RECOIL;
-        get_event_bus().send<event_type::character_butchered_corpse>( you.getID(),
-                corpse->id, "ACT_" + io::enum_to_string<butcher_type>( action ) );
+        ( *( you.world() != nullptr &&
+             you.world()->events() != nullptr ? you.world()->events() :
+             g->runtime().events() ) ).send<event_type::character_butchered_corpse>( you.getID(),
+                     corpse->id, "ACT_" + io::enum_to_string<butcher_type>( action ) );
     }
 }
 

@@ -21,6 +21,7 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata_mp
 {
@@ -106,7 +107,8 @@ bool execute_throw_intent( Character &who, map &here, const throw_intent &intent
         }
         const tripoint_bub_ms target = here.get_bub( *intent.target );
         who.mind().last_target_pos = *intent.target;
-        Creature *victim = get_creature_tracker().creature_at( target, true );
+        Creature *victim = ( here.world() != nullptr ? here.world() :
+                             &g->runtime() )->creatures()->creature_at( target, true );
         who.mind().last_target = victim ? g->shared_from( *victim ) : shared_ptr_fast<Creature>();
         const safe_reference<Creature> actor = who.get_safe_reference();
         mark_ranged_target( who, true );
@@ -179,7 +181,8 @@ bool execute_throw_intent( Character &who, map &here, const throw_intent &intent
     }
     const tripoint_bub_ms target = here.get_bub( *intent.target );
     who.mind().last_target_pos = *intent.target;
-    Creature *victim = get_creature_tracker().creature_at( target, true );
+    Creature *victim = ( here.world() != nullptr ? here.world() :
+                         &g->runtime() )->creatures()->creature_at( target, true );
     who.mind().last_target = victim ? g->shared_from( *victim ) : shared_ptr_fast<Creature>();
     mark_ranged_target( who, true );
     if( !actor || !weapon || ( keep_wielded && !source ) ) {

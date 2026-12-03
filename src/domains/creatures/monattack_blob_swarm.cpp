@@ -2,6 +2,7 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -169,7 +170,8 @@ bool mattack::formblob( monster *z )
 
     bool didit = false;
     std::vector<tripoint_bub_ms> pts = closest_points_first( z->pos_bub(), 1, 1 );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( z != nullptr &&
+                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
     for( const tripoint_bub_ms &dest : pts ) {
         Creature *critter = creatures.creature_at( dest );
         if( critter == nullptr ) {

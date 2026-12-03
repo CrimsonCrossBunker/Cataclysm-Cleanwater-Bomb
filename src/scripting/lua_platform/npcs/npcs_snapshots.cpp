@@ -2,6 +2,7 @@
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 #include "sim/world/world_runtime.h"
+#include "mission.h"
 
 namespace cata::lua_platform::npcs_detail
 {
@@ -14,7 +15,7 @@ bool live_mission_pointer( const mission *candidate )
     if( candidate == nullptr ) {
         return false;
     }
-    const std::vector<mission *> live = mission::get_all_active();
+    const std::vector<mission *> live = ( *g->runtime().missions() ).get_all_active();
     return std::find( live.begin(), live.end(), candidate ) != live.end();
 }
 

@@ -574,7 +574,9 @@ std::optional<int> iuse::multicooker_tick( Character *p, item *it, const tripoin
             ccb::domains::items::heat_up( meal );
         } else {
             ccb::domains::items::set_item_temperature( meal,  std::max( temperatures::cold,
-                                                 get_weather().get_temperature( pos ) ) );
+                    ( *( p->world() != nullptr &&
+                         p->world()->weather() != nullptr ? p->world()->weather() :
+                         g->runtime().weather() ) ).get_temperature( pos ) ) );
         }
 
         it->active = false;

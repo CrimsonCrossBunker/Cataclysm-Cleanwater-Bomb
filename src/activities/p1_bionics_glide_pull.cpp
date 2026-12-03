@@ -471,8 +471,9 @@ void glide_activity_actor::start( player_activity &act, Character &who )
     const tripoint_bub_ms current = who.pos_bub( here );
     const tripoint_bub_ms target = here.get_bub( entry );
     if( target.z() != current.z() || square_dist( target.xy(), current.xy() ) != 1 ||
-        !ccb::domains::maps::is_open_air( here,  target ) || !ccb::domains::maps::valid_move( here,  current, target, false, true ) ||
-        get_creature_tracker().creature_at( target ) ) {
+        !ccb::domains::maps::is_open_air( here,  target ) ||
+        !ccb::domains::maps::valid_move( here,  current, target, false, true ) ||
+        ( *( who.world() != nullptr ? *who.world() : g->runtime() ).creatures() ).creature_at( target ) ) {
         act.set_to_null();
         return;
     }
@@ -507,7 +508,7 @@ void glide_activity_actor::start( player_activity &act, Character &who )
     if( who.pos_abs() != origin || !here.inbounds( entry ) ||
         !ccb::domains::maps::is_open_air( here,  here.get_bub( entry ) ) ||
         !ccb::domains::maps::valid_move( here,  who.pos_bub( here ), here.get_bub( entry ), false, true ) ||
-        get_creature_tracker().creature_at( entry ) ) {
+        ( *( who.world() != nullptr ? *who.world() : g->runtime() ).creatures() ).creature_at( entry ) ) {
         finish_gliding( act, who );
         return;
     }
@@ -569,7 +570,8 @@ void glide_activity_actor::do_turn( player_activity &act, Character &who )
         finish_gliding( act, who );
         return;
     }
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( who.world() != nullptr ? *who.world() :
+                                       g->runtime() ).creatures() );
     Creature *ahead = creatures.creature_at( newpos );
     if( ahead && ahead->get_size() >= creature_size::medium &&
         who.get_size() >= creature_size::medium ) {

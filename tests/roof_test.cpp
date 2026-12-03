@@ -158,7 +158,7 @@ TEST_CASE( "weather_wetting_respects_roof", "[roof]" )
     auto run_weather = [&]( int iterations ) {
         for( int i = 0; i < iterations; ++i ) {
             calendar::turn += 6_seconds;
-            handle_weather_effects( weather_drizzle );
+            handle_weather_effects( get_weather(), weather_drizzle );
         }
     };
 

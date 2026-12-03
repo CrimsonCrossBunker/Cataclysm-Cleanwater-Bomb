@@ -17,6 +17,7 @@
 #include "cata_lazy.h"
 #include "character_id.h"
 #include "color.h"
+#include "core/world_services_fwd.h"
 #include "dialogue_helpers.h"
 #include "global_vars.h"
 #include "npc_opinion.h"
@@ -326,6 +327,13 @@ struct const_dialogue {
         void amend_callstack( const std::string &value );
         std::string get_callstack() const;
 
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
+
     private:
         std::unique_ptr<const_talker> alpha, beta;
 
@@ -333,6 +341,7 @@ struct const_dialogue {
         mutable std::string callstack;
 
         lazy<std::unordered_map<std::string, std::function<bool( const_dialogue const & )>>> conditionals;
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
 
 enum class dialogue_start_result {

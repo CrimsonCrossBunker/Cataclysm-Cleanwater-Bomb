@@ -203,7 +203,7 @@ TEST_CASE( "vehicle_deck_zones_follow_their_cargo", "[vehicle][decks][zones][sav
     clear_avatar();
     vehicle &veh = make_deck_vehicle();
     map &here = get_map();
-    zone_manager &zones = zone_manager::get_manager();
+    zone_manager &zones = get_zone_manager();
     zones.clear();
     veh.set_owner( get_avatar() );
     const int upper = ccb::domains::vehicles::topology::install_part( veh,  here, tripoint_rel_ms::above, vpart_id( "trunk" ) );

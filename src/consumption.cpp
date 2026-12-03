@@ -1310,7 +1310,9 @@ void apply_eat_post_effects( Character &you, const item &food, bool will_vomit )
         }
     }
 
-    get_event_bus().send<event_type::character_eats_item>( you.getID(), food.typeId() );
+    ( *( you.world() != nullptr &&
+         you.world()->events() != nullptr ? you.world()->events() :
+         g->runtime().events() ) ).send<event_type::character_eats_item>( you.getID(), food.typeId() );
 
     if( will_vomit ) {
         you.vomit();
@@ -2195,7 +2197,10 @@ trinary ccb::domains::character::consume( Character &char_self,  item &target, b
         trinary result = !target_lifetime || !target.count_by_charges() || target.charges <= 0 ?
                          trinary::ALL : trinary::SOME;
         if( lifetime && target_lifetime ) {
-            get_event_bus().send<event_type::character_consumes_item>( char_self.getID(), target.typeId() );
+            ( *( char_self.world() != nullptr &&
+                 char_self.world()->events() != nullptr ? char_self.world()->events() :
+                 g->runtime().events() ) ).send<event_type::character_consumes_item>( char_self.getID(),
+                         target.typeId() );
         }
         if( lifetime && target_lifetime ) {
             char_self.invalidate_weight_carried_cache();

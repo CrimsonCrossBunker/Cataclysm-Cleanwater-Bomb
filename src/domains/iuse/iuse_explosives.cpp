@@ -204,7 +204,9 @@ std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bu
     here.add_field( dest, fd_extinguisher, 3, 10_turns );
 
     // Also spray monsters in that tile.
-    if( monster *const mon_ptr = get_creature_tracker().creature_at<monster>( dest, true ) ) {
+    if( monster *const mon_ptr = ( *( p->world() != nullptr &&
+                                      p->world()->creatures() != nullptr ? p->world()->creatures() :
+                                      g->runtime().creatures() ) ).creature_at<monster>( dest, true ) ) {
         monster &critter = *mon_ptr;
         critter.mod_moves( -to_moves<int>( 2_seconds ) );
         bool blind = false;
@@ -268,7 +270,9 @@ std::optional<int> iuse::mace( Character *p, item *it, const tripoint_bub_ms & )
     here.add_field( dest, fd_tear_gas, 2, 3_turns );
 
     // Also spray monsters in that tile.
-    if( monster *const mon_ptr = get_creature_tracker().creature_at<monster>( dest, true ) ) {
+    if( monster *const mon_ptr = ( *( p->world() != nullptr &&
+                                      p->world()->creatures() != nullptr ? p->world()->creatures() :
+                                      g->runtime().creatures() ) ).creature_at<monster>( dest, true ) ) {
         monster &critter = *mon_ptr;
         critter.mod_moves( -to_moves<int>( 2_seconds ) );
         bool blind = false;
@@ -332,7 +336,8 @@ std::optional<int> iuse::can_goo( Character *p, item *it, const tripoint_bub_ms 
     if( tries == 10 ) {
         return std::nullopt;
     }
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( p->world() != nullptr &&
+                                       p->world()->creatures() != nullptr ? p->world()->creatures() : g->runtime().creatures() ) );
     if( monster *const mon_ptr = creatures.creature_at<monster>( goop ) ) {
         monster &critter = *mon_ptr;
         add_msg_if_player_sees( goop, _( "Black goo emerges from the canister and envelopes the %s!" ),
@@ -374,7 +379,8 @@ std::optional<int> iuse::granade_act( Character *p, item *it, const tripoint_bub
     }
 
     map &here = target_map( p );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( p->world() != nullptr &&
+                                       p->world()->creatures() != nullptr ? p->world()->creatures() : g->runtime().creatures() ) );
 
     int explosion_radius = 3;
     int effect_roll = rng( 1, 4 );
@@ -598,7 +604,9 @@ std::optional<int> iuse::mininuke( Character *p, item *it, const tripoint_bub_ms
     time = *timer_ans->int_value;
     p->add_msg_if_player( _( "You set the timer to %s." ),
                           to_string( time_duration::from_turns( time ) ) );
-    get_event_bus().send<event_type::activates_mininuke>( p->getID() );
+    ( *( p->world() != nullptr &&
+         p->world()->events() != nullptr ? p->world()->events() :
+         g->runtime().events() ) ).send<event_type::activates_mininuke>( p->getID() );
     it->convert( itype_mininuke_act, p );
     it->countdown_point = calendar::turn + time_duration::from_seconds( time );
     it->active = true;
@@ -643,7 +651,9 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
         return std::nullopt;
     }
 
-    Creature *target = get_creature_tracker().creature_at( pnt, true );
+    Creature *target = ( *( p->world() != nullptr &&
+                            p->world()->creatures() != nullptr ? p->world()->creatures() :
+                            g->runtime().creatures() ) ).creature_at( pnt, true );
     if( target == nullptr ) {
         p->add_msg_if_player( _( "There's nothing to zap there!" ) );
         return std::nullopt;

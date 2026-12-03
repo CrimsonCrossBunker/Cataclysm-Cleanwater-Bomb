@@ -567,7 +567,8 @@ void write_snapshot_creatures( JsonOut &js, const avatar &you, map &here, int ra
         js.start_array();
         int mon_count = 0;
         const tripoint_bub_ms center = you.pos_bub();
-        for( const shared_ptr_fast<monster> &mon : get_creature_tracker().get_monsters_list() ) {
+        for( const shared_ptr_fast<monster> &mon : ( *( you.world() != nullptr ? *you.world() :
+                g->runtime() ).creatures() ).get_monsters_list() ) {
             if( !mon || mon->is_dead() ) {
                 continue;
             }
@@ -795,7 +796,8 @@ void handle_debug_spawn_npc( const JsonObject &params, avatar &you, map &here, J
     if( !g->spawn_npc( spawn_point, tid, unique_id, traits, std::nullopt ) ) {
         throw std::runtime_error( "Failed to spawn NPC: " + npc_id_str );
     }
-    npc *placed = get_creature_tracker().creature_at<npc>( spawn_point, true );
+    npc *placed = ( *( you.world() != nullptr ? *you.world() :
+                       g->runtime() ).creatures() ).creature_at<npc>( spawn_point, true );
     if( placed == nullptr ) {
         for( npc &cand : g->all_npcs() ) {
             if( cand.getID().is_valid() && !cand.is_dead() &&
@@ -871,7 +873,8 @@ std::string handle_debug_action( const JsonObject &params )
         const int radius = std::clamp( params.get_int( "radius", 20 ), 1, 120 );
         const tripoint_bub_ms center = you.pos_bub();
         std::vector<shared_ptr_fast<monster>> to_remove;
-        for( const shared_ptr_fast<monster> &mon : get_creature_tracker().get_monsters_list() ) {
+        for( const shared_ptr_fast<monster> &mon : ( you.world() != nullptr ? *you.world() :
+                g->runtime() ).creatures()->get_monsters_list() ) {
             if( mon && !mon->is_dead() && rl_dist( center, mon->pos_bub( here ) ) <= radius ) {
                 to_remove.push_back( mon );
             }

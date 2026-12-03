@@ -29,6 +29,7 @@ class talker_vehicle_const: public const_talker_cloner<talker_vehicle_const>
         vehicle const *get_const_vehicle() const override {
             return me_veh_const;
         }
+        ccb::sim::WorldRuntime *world() const noexcept override;
 
         // identity and location
         std::string disp_name() const override;

@@ -4,6 +4,7 @@
 #include "domains/items/item_crafting_ops.h"
 
 
+#include "game.h"
 // Map stack methods.
 map_stack::iterator map_stack::erase( map_stack::const_iterator it )
 {
@@ -180,7 +181,7 @@ void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
 
 void map::reconcile_loaded_items( const reconcile_scope scope )
 {
-    item_wakeup_manager &wakeups = get_item_wakeups();
+    item_wakeup_manager &wakeups = ( *( world() != nullptr ? *world() : g->runtime() ).item_wakeups() );
     craft_reservation_index &index = get_craft_reservations();
     if( scope == reconcile_scope::full_rebuild ) {
         index.clear();
@@ -446,7 +447,8 @@ void map::loadn( const point_bub_sm &grid, bool update_vehicles,
         }
         // When a submap is loaded into the reality bubble, apply
         // temperature-based phase changes
-        const weather_generator &wgen = get_weather().get_cur_weather_gen();
+        const weather_generator &wgen = ( *( world() != nullptr ? *world() :
+                                             g->runtime() ).weather() ).get_cur_weather_gen();
         const tripoint_abs_sm pos_sm = { grid_abs_sub.xy(), z };
         const tripoint_abs_ms sm_abs_ms = project_to<coords::ms>( pos_sm );
         const tripoint_bub_ms sm_origin = get_bub( sm_abs_ms );

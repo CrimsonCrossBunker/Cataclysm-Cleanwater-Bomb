@@ -121,7 +121,7 @@ static light_color_rgb cached_weather_color()
     }
     cached_turn = calendar::turn;
 
-    const weather_type_id &wid = get_weather().weather_id;
+    const weather_type_id &wid = g->runtime().weather()->weather_id;
     if( !wid->tint_color.is_colored() || wid->tint_strength <= 0.0f ) {
         cached_color = {};
         return cached_color;
@@ -193,7 +193,8 @@ bool ccb::domains::maps::build_transparency_cache( map &map_self,  const int zle
         }
     }
 
-    const float sight_penalty = get_weather().weather_id->sight_penalty;
+    const float sight_penalty = ( map_self.world() != nullptr ? map_self.world() :
+                                  &g->runtime() )->weather()->weather_id->sight_penalty;
 
     // Traverse the submaps in order
     for( int smx = 0; smx < map_self.getmapsize(); ++smx ) {
@@ -474,7 +475,8 @@ void ccb::domains::maps::build_sunlight_cache( map &map_self,  int pzlev )
         const auto &prev_transparency_cache = prev_map_cache.transparency_cache;
         const auto &prev_floor_cache = prev_map_cache.floor_cache;
         const auto &outside_cache = map_cache.outside_cache;
-        const float sight_penalty = get_weather().weather_id->sight_penalty;
+        const float sight_penalty = ( map_self.world() != nullptr ? map_self.world() :
+                                      &g->runtime() )->weather()->weather_id->sight_penalty;
         // TODO: Replace these with a lookup inside the four_quadrants class.
         constexpr std::array<point, 5> cardinals = {
             { point::zero, point::north, point::west, point::east, point::south }

@@ -106,7 +106,7 @@ std::string build_removed_monsters_json( remote_player_session &recipient )
     // still alive, never removes it on the client. Replaces the client's old
     // cull-by-absence, which killed live monsters (the woodpecker bug).
     std::unordered_set<uint32_t> mon_alive_now;
-    for( const auto &mon_ptr : get_creature_tracker().get_monsters_list() ) {
+    for( const auto &mon_ptr : g->runtime().creatures()->get_monsters_list() ) {
         if( mon_ptr && !mon_ptr->is_dead() ) {
             if( const uint32_t nid = mp_session().replication.entity_ids.known_id( *mon_ptr ) ) {
                 mon_alive_now.insert( nid );

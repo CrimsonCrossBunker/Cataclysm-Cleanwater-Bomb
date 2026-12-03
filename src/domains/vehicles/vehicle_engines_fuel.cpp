@@ -119,6 +119,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -263,7 +265,8 @@ units::power ccb::domains::vehicles::fuel::part_vpower_w( const vehicle &veh_sel
             }
         } else if( vpi.fuel_type == fuel_type_wind ) {
             /// wind-powered vehicles have differing power depending on wind direction
-            const weather_manager &weather = get_weather();
+            const weather_manager &weather = ( *( veh_self.world() != nullptr &&
+                                                  veh_self.world()->weather() != nullptr ? veh_self.world()->weather() : g->runtime().weather() ) );
             const double raddir = ( ( weather.winddirection + 180 ) % 360 ) * ( M_PI / 180 );
             const rl_vec2d windvec( std::sin( raddir ), -std::cos( raddir ) );
             const double dot = windvec.dot_product( ccb::domains::vehicles::kinematics::face_vec( veh_self ) );

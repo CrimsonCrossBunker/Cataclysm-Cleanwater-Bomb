@@ -345,8 +345,12 @@ std::optional<bool> activate_body_and_env_bionic( const bionic_activation_ctx &c
             return false;
         }
         ctx.add_msg_activate( bio );
-        const w_point weatherPoint = *get_weather().weather_precise;
-        int humidity = get_local_humidity( weatherPoint.humidity, get_weather().weather_id, g->is_sheltered( ch.pos_bub() ) );
+        const w_point weatherPoint = *( *( ch.world() != nullptr &&
+                                           ch.world()->weather() != nullptr ? ch.world()->weather() :
+                                           g->runtime().weather() ) ).weather_precise;
+        int humidity = get_local_humidity( weatherPoint.humidity, ( *( ch.world() != nullptr &&
+            ch.world()->weather() != nullptr ? ch.world()->weather() : g->runtime().weather() ) ).weather_id,
+                                           g->is_sheltered( ch.pos_bub() ) );
         // thirst units = 5 mL
         int water_available = std::lround( humidity * 3.0 / 100.0 );
         if( water_available == 0 ) {
@@ -457,7 +461,7 @@ std::optional<bool> activate_targeted_and_world_bionic( const bionic_activation_
         }
         if( pnt ) {
             ctx.add_msg_activate( bio );
-            explosion_handler::emp_blast( *pnt );
+            explosion_handler::emp_blast( here.world() != nullptr ? *here.world() : g->runtime(), *pnt );
             if( !ctx.lifetime ) {
                 return false;
             }
@@ -539,16 +543,21 @@ bool activate_remote_and_other_bionic( const bionic_activation_ctx &ctx, bionic 
                              *g->runtime().overmaps();
         const oter_id &cur_om_ter = omb.ter( ch.pos_abs_omt() );
         /* cache g->get_temperature( player location ) since it is used twice. No reason to recalc */
-        weather_manager &weather = get_weather();
+        weather_manager &weather = ( *( ch.world() != nullptr &&
+                                        ch.world()->weather() != nullptr ? ch.world()->weather() : g->runtime().weather() ) );
         const units::temperature player_local_temp = weather.get_temperature( ch.pos_bub() );
         const int windpower = get_local_windpower( weather.windspeed + vehwindspeed, cur_om_ter, ch.pos_abs(),
                               weather.winddirection, g->is_sheltered( ch.pos_bub() ) );
         ch.add_msg_if_player( m_info, _( "Temperature: %s." ), print_temperature( player_local_temp ) );
         const w_point weatherPoint = *weather.weather_precise;
         ch.add_msg_if_player( m_info, _( "Relative Humidity: %s." ), print_humidity(
-                                  get_local_humidity( weatherPoint.humidity, get_weather().weather_id, g->is_sheltered( ch.pos_bub() ) ) ) );
-        ch.add_msg_if_player( m_info, _( "Pressure: %s." ), print_pressure( static_cast<int>( weatherPoint.pressure ) ) );
-        ch.add_msg_if_player( m_info, _( "Wind Speed: %.1f %s." ), convert_velocity( windpower * 100, VU_WIND ),
+                                  get_local_humidity( weatherPoint.humidity, ( *( ch.world() != nullptr &&
+                                          ch.world()->weather() != nullptr ? ch.world()->weather() : g->runtime().weather() ) ).weather_id,
+                                          g->is_sheltered( ch.pos_bub() ) ) ) );
+        ch.add_msg_if_player( m_info, _( "Pressure: %s." ),
+                              print_pressure( static_cast<int>( weatherPoint.pressure ) ) );
+        ch.add_msg_if_player( m_info, _( "Wind Speed: %.1f %s." ), convert_velocity( windpower * 100,
+                VU_WIND ),
                               velocity_units( VU_WIND ) );
         ch.add_msg_if_player( m_info, _( "Feels Like: %s." ), print_temperature( player_local_temp +
                               get_local_windchill( weatherPoint.temperature, weatherPoint.humidity, windpower ) ) );

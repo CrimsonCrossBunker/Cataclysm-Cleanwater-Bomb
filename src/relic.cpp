@@ -607,7 +607,9 @@ void relic::try_recharge( item &parent, Character *carrier, const tripoint_bub_m
         }
         case relic_recharge_type::SOLAR_SUNNY: {
             if( can_recharge_solar( parent, carrier, pos ) &&
-                get_weather().weather_id->light_modifier >= 0 ) {
+                ( carrier != nullptr &&
+                  carrier->world() != nullptr ? carrier->world() :
+                  &g->runtime() )->weather()->weather_id->light_modifier >= 0 ) {
                 charge.accumulate_charge( parent );
             }
             return;
@@ -636,7 +638,9 @@ void relic::try_recharge( item &parent, Character *carrier, const tripoint_bub_m
         }
         case relic_recharge_type::SOLAR_CLOUDY: {
             if( can_recharge_solar( parent, carrier, pos ) &&
-                get_weather().weather_id->light_modifier < 0 ) {
+                ( carrier != nullptr &&
+                  carrier->world() != nullptr ? carrier->world() :
+                  &g->runtime() )->weather()->weather_id->light_modifier < 0 ) {
                 charge.accumulate_charge( parent );
             }
             return;

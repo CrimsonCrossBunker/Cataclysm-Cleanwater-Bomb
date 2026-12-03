@@ -23,6 +23,8 @@ extern "C" {
 #include "lua_platform_handle.h"
 
 #include "scripting/lua_platform/achievements/achievements_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::achievements_detail
 {
@@ -342,7 +344,7 @@ matching_achievements(
             }
             if( options.completion &&
                 io::enum_to_string(
-                    get_achievements().
+                    ( *g->runtime().achievements() ).
                     is_completed(
                         entry.id ) ) !=
                 *options.completion ) {

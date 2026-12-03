@@ -534,7 +534,7 @@ sol::table creature_at(
         return make_game_error_result(
                    state, { "unavailable", "No active game is available" } );
     }
-    Creature *creature = get_creature_tracker().creature_at<Creature>(
+    Creature *creature = ( *g->runtime().creatures() ).creature_at<Creature>(
                              tripoint_abs_ms( position.to_native() ), allow_hallucination );
     if( creature == nullptr || creature->is_dead_state() ) {
         return make_game_error_result(

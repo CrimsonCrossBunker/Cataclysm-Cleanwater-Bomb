@@ -50,6 +50,7 @@
 #include "type_id.h"
 #include "vehicle.h"
 #include "vpart_position.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 namespace ccb::legacy_frontends::input
 {

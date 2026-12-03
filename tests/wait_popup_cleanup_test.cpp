@@ -85,7 +85,7 @@ TEST_CASE( "session_cleanup_removes_wait_popup_and_restarts_progress_ui",
     on_out_of_scope restore_driving_offset( [&]() {
         g->set_driving_view_offset( driving_offset );
     } );
-    restore_on_out_of_scope restore_zones( zone_manager::get_manager() );
+    restore_on_out_of_scope restore_zones( get_zone_manager() );
     on_out_of_scope restore_progress_ui( [&]() {
         u.remove_effect( effect_sleep );
         u.mind().activity = player_activity();

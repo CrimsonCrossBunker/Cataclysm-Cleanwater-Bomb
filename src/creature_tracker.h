@@ -245,8 +245,6 @@ class creature_tracker
         friend class game_npc_range;
 };
 
-creature_tracker &get_creature_tracker();
-
 // Implementation Details
 
 template <typename PredicateFn>

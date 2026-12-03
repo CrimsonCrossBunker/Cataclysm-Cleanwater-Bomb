@@ -73,14 +73,15 @@ bool teleporter_list::place_avatar_overmap( Character &you, const tripoint_abs_o
         return false;
     }
     tripoint_omt_ms local_dest = omt_dest.get_omt( *global_dest ) + point( 60,
-                                 60 );
+        60 );
     you.add_effect( effect_ignore_fall_damage, 1_seconds, false, 0, true );
     g->place_player_overmap( omt_pt );
     g->place_player( rebase_bub( local_dest ) );
     return true;
 }
 
-void teleporter_list::translocate( const std::set<tripoint_bub_ms> &targets )
+void teleporter_list::translocate( ccb::sim::WorldRuntime &rt,
+                                   const std::set<tripoint_bub_ms> &targets )
 {
     if( known_teleporters.empty() ) {
         // we can't go somewhere if we don't know how to get there!
@@ -105,7 +106,7 @@ void teleporter_list::translocate( const std::set<tripoint_bub_ms> &targets )
 
     bool valid_targets = false;
     for( const tripoint_bub_ms &pt : targets ) {
-        Character *you = get_creature_tracker().creature_at<Character>( pt );
+        Character *you = rt.creatures()->creature_at<Character>( pt );
 
         if( you && you == &( you->world() != nullptr ? you->world()->u() : g->runtime().u() ) ) {
             valid_targets = true;

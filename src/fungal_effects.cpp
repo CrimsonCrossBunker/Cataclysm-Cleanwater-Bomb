@@ -87,11 +87,11 @@ void fungal_effects::fungalize( const tripoint_bub_ms &p, Creature *origin, doub
     const auto context = here.get_context_reference();
     const safe_reference<Creature> origin_reference = origin ? origin->get_safe_reference() :
             safe_reference<Creature>();
-    Character *player = get_creature_tracker().creature_at<Character>( p );
+    Character *player = ( *g->runtime().creatures() ).creature_at<Character>( p );
     if( player && !fungal_player( *player ) ) {
         player = nullptr; // Preserve ordinary NPC handling until their fungal AI exists.
     }
-    if( monster *mon = get_creature_tracker().creature_at<monster>( p ) ) {
+    if( monster *mon = ( *g->runtime().creatures() ).creature_at<monster>( p ) ) {
         const auto monster_reference = mon->get_safe_reference();
         if( !mon->type->in_species( species_FUNGUS ) ) {
             add_msg_if_player_sees( p, _( "The %s is covered in tiny spores!" ), mon->name() );

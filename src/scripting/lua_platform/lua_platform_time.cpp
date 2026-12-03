@@ -17,6 +17,8 @@
 #include "lua_platform_bindings_values.h"
 #include "lua_platform_handle.h"
 #include "timed_event.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
 {
@@ -371,12 +373,12 @@ sol::table reschedule_events(
             "services.time.reschedule duration must be within +/-31536000 turns" );
     }
     const std::size_t matched = static_cast<std::size_t>( std::count_if(
-            get_timed_events().get_all().begin(),
-            get_timed_events().get_all().end(),
+            ( *g->runtime().timed_events() ).get_all().begin(),
+            ( *g->runtime().timed_events() ).get_all().end(),
     [&key]( const timed_event & event ) {
         return event.key == key;
     } ) );
-    get_timed_events().set_all( key, duration.to_native() );
+    ( *g->runtime().timed_events() ).set_all( key, duration.to_native() );
 
     sol::state_view state( lua );
     sol::table value = state.create_table();

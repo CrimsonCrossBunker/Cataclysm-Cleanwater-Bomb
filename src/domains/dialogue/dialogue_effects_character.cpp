@@ -579,7 +579,8 @@ talk_effect_fun_t::func f_add_memorial( const JsonObject &jo, std::string_view m
         Character *target = d.actor( is_npc )->get_character();
         if( target &&
             target == &( target->world() != nullptr ? *target->world() : g->runtime() ).player() ) {
-            get_memorial().add( male.evaluate( d ).translated(), female.evaluate( d ).translated() );
+            ( target->world() != nullptr ? target->world() : &g->runtime() )->memorial()->add( male.evaluate(
+                        d ).translated(), female.evaluate( d ).translated() );
         }
     };
 }

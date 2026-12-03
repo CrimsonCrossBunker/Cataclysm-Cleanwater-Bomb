@@ -266,7 +266,7 @@ void game::reset_game_state()
     sim_world().critter_tracker->clear_npcs();
     sim_world().faction_manager_ptr->clear();
     sim_world().power_networks_ptr->clear();
-    mission::clear_all();
+    runtime().missions()->clear_all();
     Messages::clear_messages();
     sim_world().timed_events = timed_event_manager();
 
@@ -280,10 +280,10 @@ void game::reset_game_state()
     sim_world().scent.reset();
     ccb::domains::character::clear_turn_tasks( sim_world().u );
     sim_world().u.character_mood_face( true );
-    global_variables &globvars = get_globals();
+    global_variables &globvars = *runtime().global_vars();
     globvars.clear_global_values();
     sim_world().unique_npcs.clear();
-    get_weather().weather_override = WEATHER_NULL;
+    runtime().weather()->weather_override = WEATHER_NULL;
 }
 
 bool game::reload_active_save( const save_t &save_file )
@@ -308,7 +308,7 @@ bool game::reload_active_save( const save_t &save_file )
     sfx::fade_audio_group( sfx::group::context_themes, 300 );
     sfx::fade_audio_group( sfx::group::low_stamina, 300 );
 
-    zone_manager::get_manager().clear();
+    runtime().zones()->clear();
 
     // These are world-level and not reset by reset_game_state(); the full
     // main-menu reload clears them via teardown, so do it here too.
@@ -447,7 +447,8 @@ void game::bury_screen() const
     const std::string last_words =
         ccb::sim::prompts::show_end_screen_ui( new_instance, true );
     const bool is_suicide = sim_world().uquit == QUIT_SUICIDE;
-    get_event_bus().send<event_type::game_avatar_death>( sim_world().u.getID(), sim_world().u.identity().name, is_suicide,
+    runtime().events()->send<event_type::game_avatar_death>( sim_world().u.getID(),
+            sim_world().u.identity().name, is_suicide,
             last_words );
 
     sfx::do_player_death_hurt( sim_world().u, true );

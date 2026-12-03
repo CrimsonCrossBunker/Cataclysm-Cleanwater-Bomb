@@ -284,7 +284,8 @@ void try_sleep_activity_actor::start( player_activity &act, Character &who )
     act.moves_left = act.moves_total;
     const character_action_guard lifetime( who );
     const auto identity = act.identity_generation();
-    get_event_bus().send<event_type::character_attempt_to_fall_asleep>( who.getID() );
+    ( *( who.world() != nullptr ? *who.world() :
+         g->runtime() ).events() ).send<event_type::character_attempt_to_fall_asleep>( who.getID() );
     if( !lifetime || act.identity_generation() != identity ) {
         return;
     }

@@ -9,6 +9,7 @@
 #include "player_control.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 static const bionic_id bio_shock_absorber( "bio_shock_absorber" );
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_psi_stunned( "psi_stunned" );
@@ -136,7 +137,8 @@ void ccb::domains::maps::drop_furniture( map &map_self,  const tripoint_bub_ms &
             }
         }
 
-        if( get_creature_tracker().creature_at( below_dest ) != nullptr ) {
+        if( ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).creatures() ).creature_at(
+                below_dest ) != nullptr ) {
             // Smash a critter
             return SS_CREATURE;
         }
@@ -205,7 +207,8 @@ void ccb::domains::maps::drop_furniture( map &map_self,  const tripoint_bub_ms &
         const std::string &furn_name = frn_obj.name();
         ccb::domains::maps::bash( map_self,  current, dmg, false, false, false );
         tripoint_bub_ms below{ current + tripoint::below };
-        Creature *critter = get_creature_tracker().creature_at( below );
+        Creature *critter = ( *( map_self.world() != nullptr ? *map_self.world() :
+                                 g->runtime() ).creatures() ).creature_at( below );
         if( critter == nullptr ) {
             debugmsg( "drop_furniture couldn't find creature at %d,%d,%d",
                       below.x(), below.y(), below.z() );
@@ -270,7 +273,8 @@ void ccb::domains::maps::drop_items( map &map_self,  const tripoint_bub_ms &p )
             debugmsg( "Tried to calculate damage for falling item, but item somehow fell less than one z-level!" );
             max_height_fallen = 1;
         }
-        Creature *creature_below = get_creature_tracker().creature_at( below );
+        Creature *creature_below = ( *( map_self.world() != nullptr ? *map_self.world() :
+                                        g->runtime() ).creatures() ).creature_at( below );
         double height_fallen = max_height_fallen;
         if( creature_below ) {
             // Discount most of the first z-level's falling distance, depending on how big the creature is
@@ -389,16 +393,18 @@ void ccb::domains::maps::drop_fields( map &map_self,  const tripoint_bub_ms &p )
 
 void ccb::domains::maps::drop_creature( map &map_self,  const tripoint_bub_ms &p )
 {
-    monster *mon_at_p = get_creature_tracker().creature_at<monster>( p );
+    monster *mon_at_p = ( *( map_self.world() != nullptr ? *map_self.world() :
+                             g->runtime() ).creatures() ).creature_at<monster>( p );
     if( mon_at_p ) {
-        mon_at_p->gravity_check( (&map_self) );
+        mon_at_p->gravity_check( ( &map_self ) );
         // Handle character potentially standing on monster ("zed walking")
         ccb::domains::maps::drop_creature( map_self,  p + tripoint_rel_ms::above );
         return;
     }
-    Character *char_at_p = get_creature_tracker().creature_at<Character>( p );
+    Character *char_at_p = ( *( map_self.world() != nullptr ? *map_self.world() :
+                                g->runtime() ).creatures() ).creature_at<Character>( p );
     if( char_at_p ) {
-        char_at_p->gravity_check( (&map_self) );
+        char_at_p->gravity_check( ( &map_self ) );
     }
 }
 
@@ -599,10 +605,12 @@ bool ccb::domains::maps::try_fall( map &map_self, const tripoint_bub_ms &p, Crea
     int height = 0;
     tripoint_bub_ms where( p );
     tripoint_bub_ms below( where + tripoint_rel_ms::below );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( map_self.world() != nullptr ? *map_self.world() :
+                                       g->runtime() ).creatures() );
     while( ccb::domains::maps::valid_move( map_self, where, below, false, true ) ) {
         where.z()--;
-        if( get_creature_tracker().creature_at( where ) != nullptr ) {
+        if( ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).creatures() ).creature_at(
+                where ) != nullptr ) {
             where.z()++;
             break;
         }

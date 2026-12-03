@@ -318,7 +318,7 @@ bool multi_farm_activity_actor::multi_activity_do( Character &you,
 
     map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
                 you.world()->current_map() : g->runtime().current_map();
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
     const do_activity_reason &reason = act_info.reason;
 
     // Synchronize furniture flag with effective growth time before acting.
@@ -344,7 +344,7 @@ bool multi_farm_activity_actor::multi_activity_do( Character &you,
             ccb::internal::crafting_split::act_item_fac_id( you ), &query );
         for( const zone_data &zone : zones ) {
             const itype_id seed =
-                zone.get_options().get_plot_seed();
+                zone.options().get_plot_seed();
             std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( you,  "is_seed", itype_id( seed ), {},
                 &item::is_seed );
             seed_inv.erase( std::remove_if( seed_inv.begin(), seed_inv.end(),
@@ -443,7 +443,7 @@ bool multi_build_construction_activity_actor::multi_activity_do( Character &you,
     map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
                 you.world()->current_map() : g->runtime().current_map();
     const do_activity_reason &reason = act_info.reason;
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
     const zone_data *zone =
         mgr.get_zone_at( src, multi_activity_actor::get_zone_for_act( src_loc, mgr,
             ACT_MULTIPLE_CONSTRUCTION, ccb::internal::crafting_split::act_item_fac_id( you ), &query ),

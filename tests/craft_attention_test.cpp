@@ -7502,7 +7502,7 @@ TEST_CASE( "reservation_keeps_zone_planning_off_a_bound_tool",
 {
     clear_avatar();
     clear_map();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
     avatar &u = get_avatar();
     map &here = get_map();
     const tripoint_bub_ms origin( 60, 60, 0 );
@@ -7525,7 +7525,7 @@ TEST_CASE( "reservation_keeps_zone_planning_off_a_bound_tool",
         std::ostringstream ss;
         ss << R"({"mark":")" << seed << R"(","seed":")" << seed << R"(","fertilizer":""})";
         options->deserialize( json_loader::from_string( ss.str() ).get_object() );
-        zone_manager::get_manager().add( "test farm", zone_type_FARM_PLOT, u.get_faction()->id,
+        get_zone_manager().add( "test farm", zone_type_FARM_PLOT, u.get_faction()->id,
                                          false, true, here.get_abs( work_pos ),
                                          here.get_abs( work_pos ), options );
     };

@@ -36,6 +36,7 @@
 #include "translations.h"
 #include "uistate.h"
 #include "units.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 class Character;
 class JsonObject;

@@ -48,7 +48,7 @@ zone_edit_definition zone_edit_definition::capture( const zone_data &zone )
     std::ostringstream stream;
     JsonOut out( stream );
     out.start_object();
-    zone.get_options().serialize( out );
+    zone.options().serialize( out );
     out.end_object();
     result.options = stream.str();
     if( zone.get_is_vehicle() ) {
@@ -658,7 +658,7 @@ bool zone_edit_session::apply( Character &who, zone_manager &manager, const zone
         }
         const zone_edit_definition &definition = *change.after;
         const auto options = change.before && definition.type == change.before->type &&
-                             definition.options == change.before->options ? found_zone->options :
+                             definition.options == change.before->options ? found_zone->options_ :
                              read_edit_options( definition );
         if( !options ) {
             return false;

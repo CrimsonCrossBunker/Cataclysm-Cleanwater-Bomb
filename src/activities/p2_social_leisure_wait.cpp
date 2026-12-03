@@ -336,7 +336,9 @@ void training_activity_actor::train_skill( Character &who, skill_id trained_skil
     if( old_skill_level != new_skill_level ) {
         who.add_msg_if_player( m_good, _( "You finish training %s to level %d." ),
                                skill_name, new_skill_level );
-        get_event_bus().send<event_type::gains_skill_level>( who.getID(), trained_skill, new_skill_level );
+        ( *( who.world() != nullptr ? *who.world() :
+             g->runtime() ).events() ).send<event_type::gains_skill_level>( who.getID(), trained_skill,
+                     new_skill_level );
     } else {
         who.add_msg_if_player( m_good, _( "You get some training in %s." ), skill_name );
     }
@@ -351,7 +353,8 @@ void training_activity_actor::train_proficiency( Character &who,
 
 void training_activity_actor::train_martial_art( Character &who, matype_id trained_martial_art )
 {
-    get_event_bus().send<event_type::learns_martial_art>( who.getID(), trained_martial_art );
+    ( *( who.world() != nullptr ? *who.world() :
+         g->runtime() ).events() ).send<event_type::learns_martial_art>( who.getID(), trained_martial_art );
     who.progression().martial_arts_data->learn_style(
            trained_martial_art,
            who.world() != nullptr ? &who == &who.world()->player() :
@@ -702,7 +705,7 @@ std::unique_ptr<activity_actor> wait_stamina_activity_actor::deserialize( JsonVa
 
 void wait_weather_activity_actor::do_turn( player_activity &act, Character &who )
 {
-    if( get_weather().weather_changed ) {
+    if( ( *( who.world() != nullptr ? *who.world() : g->runtime() ).weather() ).weather_changed ) {
         finish( act, who );
     }
 }
@@ -710,7 +713,7 @@ void wait_weather_activity_actor::do_turn( player_activity &act, Character &who 
 void wait_weather_activity_actor::finish( player_activity &act, Character &who )
 {
     who.add_msg_if_player( string_format( _( "The weather changed to %s!" ),
-                                          get_weather().weather_id->name ) );
+                                          ( *( who.world() != nullptr ? *who.world() : g->runtime() ).weather() ).weather_id->name ) );
     wait_activity_actor::finish( act, who );
 }
 

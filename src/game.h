@@ -35,6 +35,7 @@
 class mapbuffer;
 class overmapbuffer;
 class worldfactory;
+class zone_manager;
 extern std::unique_ptr<game> g;
 extern const int savegame_version;
 extern int savegame_loading_version;
@@ -67,7 +68,7 @@ class game
         using Creature_range = game_creature_range;
 
         explicit game( mapbuffer *submaps = nullptr, overmapbuffer *overmaps = nullptr,
-                       worldfactory *worlds = nullptr );
+                       worldfactory *worlds = nullptr, zone_manager *zones = nullptr );
         ~game();
 
         ccb::sim::WorldRuntime &runtime();

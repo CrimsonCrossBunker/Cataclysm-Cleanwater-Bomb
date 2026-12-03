@@ -166,7 +166,8 @@ void actualize_robot_attack( const timed_event &ev, avatar &player_character )
         const mtype_id &robot_type = one_in( 2 ) ? ( mod_load_type == 1 ? mon_afs_copbot : mon_fcl_copbot )
                                      : ( mod_load_type == 1 ? mon_afs_riotbot : mon_fcl_riotbot );
 
-        get_event_bus().send<event_type::becomes_wanted>( player_character.getID() );
+        ( rt != nullptr ? rt : &g->runtime() )->events()->send<event_type::becomes_wanted>
+        ( player_character.getID() );
         point rob( u_pos.x() > ev.map_point.x() ? 0 - SEEX * 2 : SEEX * 4,
                    u_pos.y() > ev.map_point.y() ? 0 - SEEY * 2 : SEEY * 4 );
         tripoint_bub_ms rob_final( tripoint( rob, u_pos.z() ) );
@@ -180,7 +181,7 @@ void actualize_spawn_wyrms( avatar &player_character, map &here, const tripoint_
     if( here.get_abs_sub().z() >= 0 ) {
         return;
     }
-    get_memorial().add(
+    ( here.world() != nullptr ? here.world() : &g->runtime() )->memorial()->add(
         pgettext( "memorial_male", "Drew the attention of more dark wyrms!" ),
         pgettext( "memorial_female", "Drew the attention of more dark wyrms!" ) );
 
@@ -207,7 +208,8 @@ void actualize_spawn_wyrms( avatar &player_character, map &here, const tripoint_
 
 void actualize_amigara( map &here, const tripoint_bub_ms &pos )
 {
-    get_event_bus().send<event_type::angers_amigara_horrors>();
+    ( here.world() != nullptr ? here.world() :
+      &g->runtime() )->events()->send<event_type::angers_amigara_horrors>();
     int num_horrors = rng( 3, 5 );
     std::optional<tripoint_bub_ms> fault_point;
     bool horizontal = false;
@@ -289,13 +291,13 @@ void actualize_temple_flood( avatar &player_character, map &here, const tripoint
     if( flood_buf[pos.x()][pos.y()] != here.ter( pos ) ) {
         if( flood_buf[pos.x()][pos.y()] == ter_t_water_sh ) {
             add_msg( m_warning, _( "Water quickly floods up to your knees." ) );
-            get_memorial().add(
+            ( here.world() != nullptr ? here.world() : &g->runtime() )->memorial()->add(
                 pgettext( "memorial_male", "Water level reached knees." ),
                 pgettext( "memorial_female", "Water level reached knees." ) );
         } else {
             // Must be deep water!
             add_msg( m_warning, _( "Water fills nearly to the ceiling!" ) );
-            get_memorial().add(
+            ( here.world() != nullptr ? here.world() : &g->runtime() )->memorial()->add(
                 pgettext( "memorial_male", "Water level reached the ceiling." ),
                 pgettext( "memorial_female", "Water level reached the ceiling." ) );
             avatar_action::swim( here, player_character, pos );
@@ -305,8 +307,9 @@ void actualize_temple_flood( avatar &player_character, map &here, const tripoint
     for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
         here.ter_set( p, flood_buf[p.x()][p.y()] );
     }
-    get_timed_events().add( timed_event_type::TEMPLE_FLOOD,
-                            calendar::turn + rng( 2_turns, 3_turns ) );
+    ( here.world() != nullptr ? here.world() : &g->runtime() )->timed_events()->add(
+        timed_event_type::TEMPLE_FLOOD,
+        calendar::turn + rng( 2_turns, 3_turns ) );
 }
 
 void actualize_dsa_alrp_summon( const timed_event &ev, avatar &player_character, map &here )
@@ -362,7 +365,8 @@ void timed_event::actualize()
             break;
 
         case timed_event_type::ROOTS_DIE:
-            get_event_bus().send<event_type::destroys_triffid_grove>();
+            ( here.world() != nullptr ? here.world() :
+              &g->runtime() )->events()->send<event_type::destroys_triffid_grove>();
             for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
                 if( here.ter( p ) == ter_t_root_wall && one_in( 3 ) ) {
                     here.ter_set( p, ter_t_underbrush );
@@ -371,7 +375,8 @@ void timed_event::actualize()
             break;
 
         case timed_event_type::TEMPLE_OPEN: {
-            get_event_bus().send<event_type::opens_temple>();
+            ( here.world() != nullptr ? here.world() :
+              &g->runtime() )->events()->send<event_type::opens_temple>();
             bool saw_grate = false;
             for( const tripoint_bub_ms &p : here.points_on_zlevel() ) {
                 if( here.ter( p ) == ter_t_grate ) {
@@ -422,7 +427,7 @@ void timed_event::actualize()
         case timed_event_type::UPDATE_MAPGEN:
             run_mapgen_update_func(
                 update_mapgen_id( string_id ), project_to<coords::omt>( map_point ), {}, nullptr );
-            set_queued_points();
+            set_queued_points( rt != nullptr ? *rt : g->runtime() );
             if( bubble != nullptr ) {
                 bubble->invalidate_map_cache( map_point.z() );
             }
@@ -592,5 +597,6 @@ void timed_event_manager::set_all( const std::string &key, time_duration time_in
 
 bool you_know_where_you_are()
 {
-    return !get_timed_events().get( timed_event_type::OVERRIDE_PLACE );
+    return g == nullptr || g->runtime().timed_events() == nullptr ||
+           !g->runtime().timed_events()->get( timed_event_type::OVERRIDE_PLACE );
 }

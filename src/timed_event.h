@@ -7,6 +7,7 @@
 
 #include "calendar.h"
 #include "coordinates.h"
+#include "core/world_services_fwd.h"
 #include "explosion.h"
 #include "point.h"
 #include "submap.h"
@@ -123,9 +124,18 @@ class timed_event_manager
         void process();
         static void serialize_all( JsonOut &jsout );
         static void unserialize_all( const JsonArray &ja );
+
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
+
+    private:
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
 
-timed_event_manager &get_timed_events();
 bool you_know_where_you_are();
 
 #endif // CATA_SRC_TIMED_EVENT_H

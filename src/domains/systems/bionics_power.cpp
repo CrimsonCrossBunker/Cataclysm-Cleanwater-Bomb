@@ -246,7 +246,8 @@ bool burn_ambient_or_metabolic_fuel( Character &ch, map &here, const bionic &cur
                                  current_bio.id->fuel_opts.front() == fuel_type_sun_light ) ||
                                !connected_solar.empty();
     if( energy_gain == 0_J && solar_powered && !g->is_sheltered( ch.pos_bub() ) ) {
-        const weather_type_id &wtype = current_weather( ch.pos_abs() );
+        const weather_type_id &wtype = current_weather( *( ch.world() != nullptr &&
+            ch.world()->weather() != nullptr ? ch.world()->weather() : g->runtime().weather() ), ch.pos_abs() );
         float intensity = incident_sun_irradiance( wtype, calendar::turn ); // W/m2
         if( !connected_solar.empty() ) {
             intensity *= connected_solar.front()->type->solar_efficiency;
@@ -275,7 +276,8 @@ bool burn_ambient_or_metabolic_fuel( Character &ch, map &here, const bionic &cur
         if( vp ) {
             vehwindspeed = std::abs( vp->vehicle().velocity / 100 );
         }
-        weather_manager &weather = get_weather();
+        weather_manager &weather = ( *( ch.world() != nullptr &&
+                                        ch.world()->weather() != nullptr ? ch.world()->weather() : g->runtime().weather() ) );
         overmapbuffer &omb = ( ch.world() && ch.world()->overmaps() ) ? *ch.world()->overmaps() :
                              *g->runtime().overmaps();
         const int windpower = get_local_windpower( weather.windspeed + vehwindspeed,
@@ -514,9 +516,12 @@ void process_bionic_evaporator( Character &ch, const safe_reference<Creature> &c
     }
 
     if( calendar::once_every( 5_minutes ) ) {
-        const w_point weatherPoint = *get_weather().weather_precise;
-        const int humidity = get_local_humidity( weatherPoint.humidity, get_weather().weather_id,
-                             g->is_sheltered( ch.pos_bub() ) );
+        const w_point weatherPoint = *( *( ch.world() != nullptr &&
+                                           ch.world()->weather() != nullptr ? ch.world()->weather() :
+                                           g->runtime().weather() ) ).weather_precise;
+        const int humidity = get_local_humidity( weatherPoint.humidity, ( *( ch.world() != nullptr &&
+            ch.world()->weather() != nullptr ? ch.world()->weather() : g->runtime().weather() ) ).weather_id,
+            g->is_sheltered( ch.pos_bub() ) );
         const int water_available = std::lround( humidity * 3.0 / 100.0 );
         if( water_available == 0 ) {
             ch.add_msg_if_player( m_bad,

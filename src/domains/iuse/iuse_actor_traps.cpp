@@ -381,7 +381,8 @@ std::optional<int> deploy_tent_actor::use( Character *p, item &it, map *here,
     // First check there's enough room.
     const tripoint_bub_ms center = p->pos_bub( *here ) + point_rel_ms( ( radius + 1 ) * direction.x(),
         ( radius + 1 ) * direction.y() );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( p->world() != nullptr &&
+                                       p->world()->creatures() != nullptr ? p->world()->creatures() : g->runtime().creatures() ) );
     for( const tripoint_bub_ms &dest : here->points_in_radius( center, radius ) ) {
         if( const optional_vpart_position vp = here->veh_at( dest ) ) {
             add_msg( m_info, _( "The %s is in the way." ), vp->vehicle().name );

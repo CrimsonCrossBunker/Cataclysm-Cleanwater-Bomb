@@ -195,7 +195,8 @@ firestarter_actor::start_type firestarter_actor::prep_firestarter_use( Character
     if( here->tr_at( pos ).id == tr_firewood_source ) {
         target_is_firewood = true;
     } else {
-        zone_manager &mgr = zone_manager::get_manager();
+        zone_manager &mgr = ( *( p.world() != nullptr &&
+                                 p.world()->zones() != nullptr ? p.world()->zones() : g->runtime().zones() ) );
         auto zones = mgr.get_zones( zone_type_SOURCE_FIREWOOD, here->get_abs( pos ) );
         if( !zones.empty() ) {
             target_is_firewood = true;
@@ -353,7 +354,9 @@ float firestarter_actor::light_mod( map *here, const tripoint_bub_ms &pos ) cons
         return 0.0f;
     }
 
-    if( incident_sun_irradiance( get_weather().weather_id, calendar::turn ) > irradiance::moderate ) {
+    if( incident_sun_irradiance( ( *( here->world() != nullptr &&
+                                      here->world()->weather() != nullptr ? here->world()->weather() :
+                                      g->runtime().weather() ) ).weather_id, calendar::turn ) > irradiance::moderate ) {
         return std::pow( g->natural_light_level( pos.z() ) / 80.0f, 8 );
     }
 

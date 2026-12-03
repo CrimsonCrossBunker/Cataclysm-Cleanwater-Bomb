@@ -12,6 +12,11 @@
 #include "safe_reference.h"
 #include "type_id.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class Creature;
 class JsonObject;
 class map;
@@ -104,9 +109,9 @@ void flashbang( const tripoint_bub_ms &p, const Creature *immune = nullptr, int 
 /** Triggers a resonance cascade at p. */
 void resonance_cascade( const tripoint_bub_ms &p );
 /** Triggers a scrambler blast at p. */
-void scrambler_blast( const tripoint_bub_ms &p );
+void scrambler_blast( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p );
 /** Triggers an EMP blast at p. */
-void emp_blast( const tripoint_bub_ms &p );
+void emp_blast( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p );
 // shockwave applies knockback to all targets within radius of p
 // parameters force, stun, and dam_mult are passed to knockback()
 // immune identifies the protected activator, independently of the local view.

@@ -94,7 +94,7 @@ void handle_remote_firearm_cancel( remote_player_session &recipient, npc *&remot
         ccb::domains::game::WorldCommandExecContext ctx;
         ctx.actor_override = remote;
         ctx.firearm_state = &recipient.firearm;
-        const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &ctx );
+        const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
         ccb::protocol::FirearmActionCmd cancel_payload;
         cancel_payload.action = "cancel";
         cancel_payload.weapon = source;
@@ -108,7 +108,7 @@ void handle_remote_firearm_cancel( remote_player_session &recipient, npc *&remot
             std::move( cancel_payload )
         };
         commands.dispatch( rt, action_log, cancel_cmd );
-        publish_mutation_log( action_log );
+        publish_mutation_log( rt, action_log );
         remote = mp_remote_actor( recipient );
         if( !remote ) {
             return;
@@ -141,7 +141,7 @@ void handle_remote_pickup( remote_player_session &recipient, npc *remote, const 
         ccb::domains::game::WorldCommandExecContext ctx;
         ctx.actor_override = remote;
         ctx.pickup_state = &recipient.pickup;
-        const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &ctx );
+        const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
         ccb::protocol::PickupCmd pickup_payload;
         pickup_payload.raw_request_json = jo.str();
         const ccb::protocol::WorldCommand pickup_cmd{
@@ -151,7 +151,7 @@ void handle_remote_pickup( remote_player_session &recipient, npc *remote, const 
             std::move( pickup_payload )
         };
         rt.commands().dispatch( rt, action_log, pickup_cmd );
-        publish_mutation_log( action_log );
+        publish_mutation_log( rt, action_log );
         if( const auto srv = get_active_server() ) {
             srv->post_send( recipient.admission, ctx.raw_response );
         }
@@ -183,7 +183,7 @@ void handle_remote_give_item( remote_player_session &recipient, npc *remote, con
         ctx.actor_override = remote;
         ctx.pickup_state = &recipient.pickup;
         ctx.partner_target = target;
-        const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &ctx );
+        const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
         ccb::protocol::PartnerActionCmd give_payload;
         give_payload.operation = "give_item";
         give_payload.raw_request_json = jo.str();
@@ -194,7 +194,7 @@ void handle_remote_give_item( remote_player_session &recipient, npc *remote, con
             std::move( give_payload )
         };
         rt.commands().dispatch( rt, action_log, give_cmd );
-        publish_mutation_log( action_log );
+        publish_mutation_log( rt, action_log );
         if( ctx.partner_transferred && other ) {
             publish_inventory_update( *other );
         }
@@ -230,14 +230,14 @@ void handle_remote_equipment( remote_player_session &recipient, npc *&remote, co
             };
             ccb::domains::game::WorldCommandExecContext ctx;
             ctx.actor_override = remote;
-            const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &ctx );
             ccb::sim::WorldRuntime &rt = g->runtime();
+            const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
             rt.commands().dispatch( rt, action_log, eq_cmd );
         }
     } catch( const JsonError &error ) {
         mp_log( std::string( "[ccb-mp] rejected equipment intent: " ) + error.what() );
     }
-    publish_mutation_log( action_log );
+    publish_mutation_log( g->runtime(), action_log );
     remote = mp_remote_actor( recipient );
     if( !remote ) {
         return;
@@ -296,8 +296,8 @@ void handle_remote_throw( remote_player_session &recipient, npc *&remote, const 
                 ccb::domains::game::WorldCommandExecContext ctx;
                 ctx.actor_override = remote;
                 ctx.peek = paid_peek ? &*paid_peek : nullptr;
-                const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &ctx );
                 ccb::sim::WorldRuntime &rt = g->runtime();
+                const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
                 if( rt.commands().dispatch( rt, action_log, throw_cmd ).status ==
                     ccb::protocol::CommandStatus::applied &&
                     intent.method == throw_method::sling ) {
@@ -310,7 +310,7 @@ void handle_remote_throw( remote_player_session &recipient, npc *&remote, const 
     } catch( const JsonError &error ) {
         mp_log( std::string( "[ccb-mp] rejected throw intent: " ) + error.what() );
     }
-    publish_mutation_log( action_log );
+    publish_mutation_log( g->runtime(), action_log );
     std::vector<tripoint_abs_ms> dirty_tiles;
     dirty_tiles.reserve( action_log.dirty_tiles().size() );
     for( const ccb::protocol::world_coord &coord : action_log.dirty_tiles() ) {
@@ -362,15 +362,15 @@ void handle_remote_firearm( remote_player_session &recipient, npc *&remote, cons
             ccb::domains::game::WorldCommandExecContext ctx;
             ctx.actor_override = remote;
             ctx.firearm_state = &recipient.firearm;
-            const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &ctx );
             ccb::sim::WorldRuntime &rt = g->runtime();
+            const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
             rt.commands().dispatch( rt, action_log, fire_cmd );
             outcome = ctx.firearm_result;
         }
     } catch( const JsonError &error ) {
         mp_log( std::string( "[ccb-mp] rejected firearm intent: " ) + error.what() );
     }
-    publish_mutation_log( action_log );
+    publish_mutation_log( g->runtime(), action_log );
     std::vector<tripoint_abs_ms> dirty_tiles;
     dirty_tiles.reserve( action_log.dirty_tiles().size() );
     for( const ccb::protocol::world_coord &coord : action_log.dirty_tiles() ) {
@@ -440,7 +440,8 @@ void handle_remote_melee( remote_player_session &recipient, npc *remote, const J
         map &here = ( remote != nullptr && remote->world() != nullptr &&
                       remote->world()->active_map_context() != nullptr ) ? remote->world()->current_map() :
                     g->runtime().current_map();
-        creature_tracker &tracker = get_creature_tracker();
+        creature_tracker &tracker = *( ( remote != nullptr && remote->world() != nullptr ) ?
+                                       remote->world()->creatures() : g->runtime().creatures() );
         Creature *target = here.inbounds( intent.target ) ?
                            tracker.creature_at( here.get_bub( intent.target ), true ) : nullptr;
         const std::string player = jo.get_string( "target_player", "" );
@@ -473,14 +474,14 @@ void handle_remote_melee( remote_player_session &recipient, npc *remote, const J
             };
             ccb::domains::game::WorldCommandExecContext ctx;
             ctx.actor_override = remote;
-            const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &ctx );
             ccb::sim::WorldRuntime &rt = g->runtime();
+            const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
             rt.commands().dispatch( rt, action_log, melee_cmd );
         }
     } catch( const JsonError &error ) {
         mp_log( std::string( "[ccb-mp] rejected melee intent: " ) + error.what() );
     }
-    publish_mutation_log( action_log );
+    publish_mutation_log( g->runtime(), action_log );
     std::vector<tripoint_abs_ms> dirty_tiles;
     dirty_tiles.reserve( action_log.dirty_tiles().size() );
     for( const ccb::protocol::world_coord &coord : action_log.dirty_tiles() ) {

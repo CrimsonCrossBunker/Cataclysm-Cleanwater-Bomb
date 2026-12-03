@@ -823,7 +823,8 @@ void talker_npc::add_mission( const mission_type_id &mission_id )
     if( !interlocutor_guard || !npc_guard ) {
         return;
     }
-    mission *miss = mission::reserve_new( mission_id, me_npc->getID() );
+    mission *miss = ( world() != nullptr ? *world() : g->runtime() ).missions()->reserve_new(
+                        mission_id, me_npc->getID() );
     if( miss == nullptr ) {
         return;
     }

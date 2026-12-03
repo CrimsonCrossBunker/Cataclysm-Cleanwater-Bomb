@@ -221,7 +221,7 @@ static sol::table spawn_npc(
             "Native NPC spawning rejected the request"
         } );
     }
-    npc *spawned = get_creature_tracker().creature_at<npc>(
+    npc *spawned = ( *g->runtime().creatures() ).creature_at<npc>(
                        spawn_point, true );
     if( spawned == nullptr ) {
         return make_game_error_result( state, {
@@ -238,7 +238,7 @@ static sol::table spawn_npc(
     value["unique_id"] = spawned->get_unique_id();
     value["position"] = absolute_position( *spawned );
     value["hallucination"] = spawned->is_hallucination();
-    const Creature *tracked = get_creature_tracker().creature_at( spawn_point );
+    const Creature *tracked = ( *g->runtime().creatures() ).creature_at( spawn_point );
     value["tracked"] = tracked != nullptr;
     value["visible"] = tracked &&
                        ( here.world() != nullptr ? here.world()->u() : g->runtime().u() ).sees( here, *tracked );
@@ -329,7 +329,7 @@ static sol::table spawn_hallucination(
                             here.get_abs( position ).raw() );
     if( spawned ) {
         Creature *creature =
-            get_creature_tracker().creature_at<Creature>(
+            ( *g->runtime().creatures() ).creature_at<Creature>(
                 position, true );
         if( creature != nullptr ) {
             value["handle"] = make_creature_handle(

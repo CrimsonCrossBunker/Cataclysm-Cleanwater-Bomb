@@ -264,7 +264,9 @@ void iexamine::dirtmound( Character &you, const tripoint_bub_ms &examp )
     }
     const itype_id &seed_id = std::get<0>( seed_entries[seed_index] );
 
-    ret_val<void>can_plant = warm_enough_to_plant( examp, seed_id );
+    ret_val<void>can_plant = warm_enough_to_plant( *( here.world() != nullptr &&
+        here.world()->weather() != nullptr ? here.world()->weather() : g->runtime().weather() ), examp,
+        seed_id );
     if( !can_plant.success() ) {
         you.add_msg_if_player( m_info, can_plant.c_str() );
         return;
@@ -412,8 +414,10 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
         here.furn_set( examp, furn_str_id::NULL_ID() );
         you.mod_moves( -to_moves<int>( 1_seconds ) * 0.5 );
         you.add_msg_if_player( _( "The %s crumbles into spores!" ), name );
-        get_event_bus().send<event_type::character_harvests_plant>(
-            you.getID(), plot.raw(), seed_type, furniture, 0, 0 );
+        ( *( you.world() != nullptr &&
+             you.world()->events() != nullptr ? you.world()->events() :
+             g->runtime().events() ) ).send<event_type::character_harvests_plant>(
+                 you.getID(), plot.raw(), seed_type, furniture, 0, 0 );
         if( !lifetime || !context ) {
             return;
         }
@@ -486,8 +490,10 @@ void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool
     }
     const auto generation = you.mind().activity.identity_generation();
     you.add_msg_if_player( m_neutral, _( "You harvest the plant." ) );
-    get_event_bus().send<event_type::character_harvests_plant>(
-        you.getID(), plot.raw(), seed_type, furniture, plant_count, seed_count );
+    ( *( you.world() != nullptr &&
+         you.world()->events() != nullptr ? you.world()->events() :
+         g->runtime().events() ) ).send<event_type::character_harvests_plant>(
+             you.getID(), plot.raw(), seed_type, furniture, plant_count, seed_count );
     if( !lifetime || !context ) {
         return;
     }

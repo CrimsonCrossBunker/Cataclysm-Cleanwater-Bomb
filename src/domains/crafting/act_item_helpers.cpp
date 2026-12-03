@@ -178,12 +178,13 @@ item_location find_study_book( const tripoint_abs_ms &zone_pos, Character &you )
     const auto query = active_zone_query( you );
     map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
                 you.world()->current_map() : g->runtime().current_map();
-    const zone_data *zone = zone_manager::get_manager().get_zone_at(
+    const zone_data *zone = ( you.world() != nullptr ? you.world() :
+                              &g->runtime() )->zones()->get_zone_at(
                                 zone_pos, zone_type_STUDY_ZONE, act_item_fac_id( you ), &query );
     if( !zone || !zone->get_enabled() || !here.inbounds( zone_pos ) ) {
         return {};
     }
-    const std::set<skill_id> *skill_prefs = zone->get_options().get_skill_preferences( you );
+    const std::set<skill_id> *skill_prefs = zone->options().get_skill_preferences( you );
     const tripoint_bub_ms zone_loc = here.get_bub( zone_pos );
     for( item &root : here.i_at( zone_loc ) ) {
         if( item_location found = find_study_book_in( item_location( map_cursor( zone_loc ), &root ), you,
@@ -221,12 +222,12 @@ bool start_automatic_reading( Character &you, item_location book )
 itype_id get_first_fertilizer_itype( Character &you, const tripoint_abs_ms &src )
 {
     const auto query = active_zone_query( you );
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
     std::vector<zone_data> zones = mgr.get_zones( zone_type_FARM_PLOT, src,
         act_item_fac_id( you ), &query );
     for( const zone_data &zone : zones ) {
         const itype_id fertilizer =
-            zone.get_options().get_plot_fertilizer();
+            zone.options().get_plot_fertilizer();
         if( fertilizer.is_valid() ) {
             std::vector<item_location> fertilizer_inv = ccb::domains::character::cache_get_items_with( you,  fertilizer );
             fertilizer_inv.erase( std::remove_if( fertilizer_inv.begin(), fertilizer_inv.end(),

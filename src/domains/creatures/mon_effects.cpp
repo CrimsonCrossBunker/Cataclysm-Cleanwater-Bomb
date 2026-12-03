@@ -3,6 +3,7 @@
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -100,7 +101,8 @@ static void monster_try_escape_tied( monster &mon, map &here, const bool u_see_m
 
 static bool monster_try_escape_grabs( monster &mon, map &here, const bool u_see_me )
 {
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( mon.world() != nullptr ? *mon.world() :
+                                       g->runtime() ).creatures() );
     const tripoint_range<tripoint_bub_ms> &surrounding = here.points_in_radius( mon.pos_bub(), 1, 0 );
     for( const effect &grab : mon.get_effects_with_flag( json_flag_GRAB ) ) {
         monster *grabber = nullptr;
@@ -454,7 +456,8 @@ static void monster_apply_morale_and_cornered( monster &mon, map &here,
             mon.anger = mon.type->agro;
         }
     };
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( mon.world() != nullptr ? *mon.world() :
+                                       g->runtime() ).creatures() );
     for( const tripoint_bub_ms &p : here.points_in_radius( mon.pos_bub(), 2 ) ) {
         const monster *const other = creatures.creature_at<monster>( p );
         const Character *const guy = creatures.creature_at<Character>( p );

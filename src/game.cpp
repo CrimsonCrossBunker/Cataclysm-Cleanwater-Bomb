@@ -52,6 +52,7 @@
 #include "mapbuffer.h"
 #include "memorial_logger.h"
 #include "messages.h"
+#include "mission.h"
 #include "mp_world_session.h"
 #include "npc_lifetime.h"
 #include "options.h"
@@ -92,6 +93,17 @@ namespace
 
 const dimension_id dimension_world_default( "default" );
 
+scent_map *resolve_world_scent( const ccb::sim::WorldRuntime &rt ) noexcept
+{
+    const ccb::sim::SimWorld *const sw = rt.sim_world();
+    if( sw != nullptr && sw->multiplayer_session_ptr->has_regions() ) {
+        if( scent_map *const regional = sw->multiplayer_session_ptr->scent_for( rt.current_map() ) ) {
+            return regional;
+        }
+    }
+    return rt.services().primary_scent;
+}
+
 void achievement_attained( const achievement *a, bool achievements_enabled )
 {
     if( achievements_enabled ) {
@@ -113,7 +125,9 @@ void achievement_attained( const achievement *a, bool achievements_enabled )
         if( show_popup ) {
             std::string message = colorize( _( "Achievement completed!" ), c_light_green );
             message += "\n\n";
-            message += get_achievements().ui_text_for( a );
+            if( g != nullptr && g->runtime().achievements() != nullptr ) {
+                message += g->runtime().achievements()->ui_text_for( a );
+            }
             message += "\n";
             message += colorize( _( "Achievement completion popups can be\nconfigured via the "
                                     "Interface options" ), c_dark_gray );
@@ -121,7 +135,9 @@ void achievement_attained( const achievement *a, bool achievements_enabled )
                     message );
         }
     }
-    get_event_bus().send<event_type::player_gets_achievement>( a->id, achievements_enabled );
+    if( g != nullptr && g->runtime().events() != nullptr ) {
+        g->runtime().events()->send<event_type::player_gets_achievement>( a->id, achievements_enabled );
+    }
 }
 
 void achievement_failed( const achievement *a, bool achievements_enabled )
@@ -132,7 +148,9 @@ void achievement_failed( const achievement *a, bool achievements_enabled )
     if( achievements_enabled ) {
         add_msg( m_bad, _( "You lost the conduct \"%s\"." ), a->name() );
     }
-    get_event_bus().send<event_type::player_fails_conduct>( a->id, achievements_enabled );
+    if( g != nullptr && g->runtime().events() != nullptr ) {
+        g->runtime().events()->send<event_type::player_fails_conduct>( a->id, achievements_enabled );
+    }
 }
 
 } // namespace
@@ -169,7 +187,8 @@ SimWorld::~SimWorld() = default;
 
 } // namespace ccb::sim
 
-game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds ) :
+game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds,
+            zone_manager *zones ) :
     last_mouse_edge_scroll( std::chrono::steady_clock::now() ),
     frontend_windows_( nullptr, []( game_frontend_windows * ) {} )
 {
@@ -188,8 +207,10 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds ) 
         sw.owned_worlds_ptr = std::make_unique<worldfactory>();
         worlds = sw.owned_worlds_ptr.get();
     }
-
-    zone_manager &zones = zone_manager::get_manager();
+    if( zones == nullptr ) {
+        sw.owned_zones_ptr = std::make_unique<zone_manager>();
+        zones = sw.owned_zones_ptr.get();
+    }
 
     ccb::sim::WorldRuntimeServices services;
     services.content = sw.content_db_ptr.get();
@@ -197,6 +218,7 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds ) 
     services.primary_map = &sw.m;
     services.active_map = &sw.current_map;
     services.primary_scent = &sw.scent;
+    services.scent_resolver = &resolve_world_scent;
     services.submaps = submaps;
     services.creatures = &*sw.critter_tracker;
     services.overmaps = overmaps;
@@ -208,7 +230,8 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds ) 
     services.memorial = &*sw.memorial_logger_ptr;
     services.globals = &sw.global_variables_instance;
     services.item_wakeups = &*sw.item_wakeup_manager_ptr;
-    services.zones = &zones;
+    services.zones = zones;
+    services.missions = &*sw.missions_ptr;
     services.controls = &*sw.player_controls_ptr;
     services.npc_lifetimes = &*sw.npc_lifetimes_ptr;
     services.primary_avatar = &sw.u;
@@ -231,8 +254,20 @@ game::game( mapbuffer *submaps, overmapbuffer *overmaps, worldfactory *worlds ) 
     sw.weather.bind_world( rt );
     submaps->bind_world( rt );
     overmaps->bind_world( rt );
-    zones.bind_world( rt );
+    zones->bind_world( rt );
     worlds->bind_world( rt );
+    sw.missions_ptr->bind_world( rt );
+    sw.event_bus_ptr->bind_world( rt );
+    sw.timed_events.bind_world( rt );
+    sw.scent.bind_world( rt );
+    sw.item_wakeup_manager_ptr->bind_world( rt );
+    sw.stats_tracker_ptr->bind_world( rt );
+    sw.achievements_tracker_ptr->bind_world( rt );
+    sw.memorial_logger_ptr->bind_world( rt );
+    sw.global_variables_instance.bind_world( rt );
+    sw.player_controls_ptr->bind_world( rt );
+    sw.faction_manager_ptr->bind_world( rt );
+    sw.multiplayer_session_ptr->bind_world( rt );
 
     ccb::domains::game::register_default_world_commands( *world_runtime_ptr );
 

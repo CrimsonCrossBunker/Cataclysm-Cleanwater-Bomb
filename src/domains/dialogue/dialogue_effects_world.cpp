@@ -1,5 +1,6 @@
 #include "dialogue_internal.h"
 #include "sim/world/world_runtime.h"
+#include "game.h"
 
 static const efftype_id effect_sleep( "sleep" );
 
@@ -70,10 +71,11 @@ talk_effect_fun_t::func f_transform_radius( const JsonObject &jo, std::string_vi
         int radius = dov.evaluate( d );
         time_duration future = dov_time_in_future.evaluate( d );
         if( future > 0_seconds ) {
-            get_timed_events().add( timed_event_type::TRANSFORM_RADIUS,
-                                    calendar::turn + future + 1_seconds,
-                                    //Timed events happen before the player turn and eocs are during so we add a second here to sync them up using the same variable
-                                    -1, target_pos, radius, transform.evaluate( d ), key.evaluate( d ) );
+            ( d.world() != nullptr ? d.world() : &g->runtime() )->timed_events()->add(
+                timed_event_type::TRANSFORM_RADIUS,
+                calendar::turn + future + 1_seconds,
+                //Timed events happen before the player turn and eocs are during so we add a second here to sync them up using the same variable
+                -1, target_pos, radius, transform.evaluate( d ), key.evaluate( d ) );
         } else {
             ccb::sim::WorldRuntime *rt = dialogue_runtime( d, is_npc );
             map *primary = dialogue_bubble_map( d, is_npc, rt );
@@ -153,11 +155,13 @@ talk_effect_fun_t::func f_explosion( const JsonObject &jo, std::string_view memb
 
         explosion_handler::explosion( &guy, target_pos, expl_data );
 
+        ccb::sim::WorldRuntime &rt = d.world() != nullptr ? *d.world() : ( guy.world() != nullptr ?
+            *guy.world() : g->runtime() );
         if( emp_blast ) {
-            explosion_handler::emp_blast( target_pos );
+            explosion_handler::emp_blast( rt, target_pos );
         }
         if( scrambler_blast ) {
-            explosion_handler::scrambler_blast( target_pos );
+            explosion_handler::scrambler_blast( rt, target_pos );
         }
         if( flashbang ) {
             explosion_handler::flashbang( target_pos,
@@ -196,10 +200,11 @@ talk_effect_fun_t::func f_place_override( const JsonObject &jo, std::string_view
     optional( jo, false, "key", key );
 
     return [new_place, dov_length, key]( dialogue & d ) {
-        get_timed_events().add( timed_event_type::OVERRIDE_PLACE,
-                                timed_event_due_time( dov_length.evaluate( d ), 1_seconds ),
-                                //Timed events happen before the player turn and eocs are during so we add a second here to sync them up using the same variable
-                                -1, tripoint_abs_ms::zero, -1, new_place.evaluate( d ).translated(), key.evaluate( d ) );
+        ( d.world() != nullptr ? d.world() : &g->runtime() )->timed_events()->add(
+            timed_event_type::OVERRIDE_PLACE,
+            timed_event_due_time( dov_length.evaluate( d ), 1_seconds ),
+            //Timed events happen before the player turn and eocs are during so we add a second here to sync them up using the same variable
+            -1, tripoint_abs_ms::zero, -1, new_place.evaluate( d ).translated(), key.evaluate( d ) );
     };
 }
 
@@ -253,7 +258,8 @@ talk_effect_fun_t::func f_alter_timed_events( const JsonObject &jo, std::string_
     duration_or_var time_in_future = get_duration_or_var( jo, "time_in_future", false,
         0_seconds );
     return [key, time_in_future]( dialogue & d ) {
-        get_timed_events().set_all( key.evaluate( d ), time_in_future.evaluate( d ) );
+        ( d.world() != nullptr ? d.world() : &g->runtime() )->timed_events()->set_all( key.evaluate( d ),
+                time_in_future.evaluate( d ) );
     };
 }
 
@@ -286,9 +292,10 @@ talk_effect_fun_t::func f_revert_location( const JsonObject &jo, std::string_vie
             for( int y = 0; y < 2; y++ ) {
                 const tripoint_abs_sm revert_sm = revert_sm_base + point( x, y );
                 submap *sm = submaps.lookup_submap( revert_sm );
-                get_timed_events().add( timed_event_type::REVERT_SUBMAP, tif, -1,
-                                        project_to < coords::ms > ( revert_sm ), 0, "",
-                                        sm->get_revert_submap(), key.evaluate( d ) );
+                ( d.world() != nullptr ? d.world() : &g->runtime() )->timed_events()->add(
+                    timed_event_type::REVERT_SUBMAP, tif, -1,
+                    project_to < coords::ms > ( revert_sm ), 0, "",
+                    sm->get_revert_submap(), key.evaluate( d ) );
             }
         }
 
@@ -336,9 +343,10 @@ talk_effect_fun_t::func f_copy_location( const JsonObject &jo, std::string_view 
                 submap *sm = submaps.lookup_submap( revert_sm );
                 submap copied_submap = sm->get_revert_submap();
                 translate_submap_linked_items( copied_submap, copy_offset );
-                get_timed_events().add( timed_event_type::REVERT_SUBMAP, tif, -1,
-                                        project_to < coords::ms > ( new_sm ), 0, "",
-                                        std::move( copied_submap ), key.evaluate( d ) );
+                ( d.world() != nullptr ? d.world() : &g->runtime() )->timed_events()->add(
+                    timed_event_type::REVERT_SUBMAP, tif, -1,
+                    project_to < coords::ms > ( new_sm ), 0, "",
+                    std::move( copied_submap ), key.evaluate( d ) );
             }
         }
         // We need to copy the translocator to target omt pos if it exists
@@ -399,17 +407,18 @@ talk_effect_fun_t::func f_signal_hordes( const JsonObject &jo, std::string_view 
 
 talk_effect_fun_t::func f_lightning()
 {
-    return []( dialogue const &/* d */ ) {
-        if( g->runtime().player().posz() >= 0 ) {
-            get_weather().lightning_active = true;
+    return []( dialogue const & d ) {
+        const ccb::sim::WorldRuntime *const rt = d.world() != nullptr ? d.world() : &g->runtime();
+        if( rt->player().posz() >= 0 ) {
+            rt->weather()->lightning_active = true;
         }
     };
 }
 
 talk_effect_fun_t::func f_next_weather()
 {
-    return []( dialogue const &/* d */ ) {
-        get_weather().set_nextweather( calendar::turn );
+    return []( dialogue const & d ) {
+        ( d.world() != nullptr ? d.world() : &g->runtime() )->weather()->set_nextweather( calendar::turn );
     };
 }
 
@@ -503,10 +512,11 @@ talk_effect_fun_t::func f_custom_light_level( const JsonObject &jo,
     optional( jo, false, "key", key );
 
     return [dov_length, dov, key]( dialogue & d ) {
-        get_timed_events().add( timed_event_type::CUSTOM_LIGHT_LEVEL,
-                                calendar::turn + dov_length.evaluate( d ) +
-                                1_seconds/*We add a second here because this will get ticked on the turn its applied before it has an effect*/,
-                                -1, dov.evaluate( d ), key.evaluate( d ) );
+        ( d.world() != nullptr ? d.world() : &g->runtime() )->timed_events()->add(
+            timed_event_type::CUSTOM_LIGHT_LEVEL,
+            calendar::turn + dov_length.evaluate( d ) +
+            1_seconds/*We add a second here because this will get ticked on the turn its applied before it has an effect*/,
+            -1, dov.evaluate( d ), key.evaluate( d ) );
     };
 }
 

@@ -2,6 +2,7 @@
 #include "sim/world/choice_session.h"
 #include "sim/world/world_runtime.h"
 #include "game.h"
+#include "clzones.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {
@@ -75,7 +76,8 @@ bool search_location_variable_target( map &here, const tripoint_abs_ms &abs_ms,
                 break;
             }
         } else if( search_type_val == "monster" ) {
-            Creature *tmp_critter = get_creature_tracker().creature_at( here.get_abs( search_loc ) );
+            Creature *tmp_critter = ( here.world() != nullptr ? here.world() :
+                                      &g->runtime() )->creatures()->creature_at( here.get_abs( search_loc ) );
             if( const std::optional<mtype_id> mon_type =
                     tmp_critter ? tmp_critter->monster_type_id() : std::nullopt;
                 mon_type && ( mon_type->c_str() == cur_search_target ||
@@ -86,7 +88,8 @@ bool search_location_variable_target( map &here, const tripoint_abs_ms &abs_ms,
                 break;
             }
         } else if( search_type_val == "species" ) {
-            Creature *tmp_critter = get_creature_tracker().creature_at( here.get_abs( search_loc ) );
+            Creature *tmp_critter = ( here.world() != nullptr ? here.world() :
+                                      &g->runtime() )->creatures()->creature_at( here.get_abs( search_loc ) );
             const species_id species_target( cur_search_target );
             if( tmp_critter != nullptr && tmp_critter->is_monster_of_species( species_target ) ) {
                 target_pos = here.get_abs( search_loc );
@@ -110,7 +113,8 @@ bool search_location_variable_target( map &here, const tripoint_abs_ms &abs_ms,
                 }
             }
         } else if( search_type_val == "zone" ) {
-            if( zone_manager::get_manager().get_zone_at( here.get_abs( search_loc ),
+            if( ( here.world() != nullptr ? here.world() : &g->runtime() )->zones()->get_zone_at( here.get_abs(
+                        search_loc ),
                     zone_type_id( cur_search_target ) ) ) {
                 target_pos = here.get_abs( search_loc );
                 found = true;

@@ -309,7 +309,7 @@ sol::table snapshot_current_weather(
     require_active_game(
         "services.weather.current" );
     const weather_manager &weather =
-        get_weather_const();
+        ( *g->runtime().weather() );
     sol::state_view state( lua );
     sol::table result =
         state.create_table();
@@ -390,7 +390,7 @@ sol::table snapshot_generator(
     require_active_game(
         "services.weather.generator" );
     const weather_generator &generator =
-        get_weather_const().
+        ( *g->runtime().weather() ).
         get_cur_weather_gen();
     sol::state_view state( lua );
     sol::table result =
@@ -474,7 +474,7 @@ sol::table forecast_weather(
         read_forecast_options(
             requested );
     const weather_manager &manager =
-        get_weather_const();
+        ( *g->runtime().weather() );
     const weather_generator &generator =
         manager.get_cur_weather_gen();
     const unsigned seed =
@@ -560,7 +560,7 @@ sol::table set_weather_override(
     require_active_game(
         "services.weather.set_override" );
     weather_manager &weather =
-        get_weather();
+        ( *g->runtime().weather() );
     weather.weather_override =
         entry.id;
     return refreshed_weather_result(
@@ -573,7 +573,7 @@ sol::table clear_weather_override(
     require_active_game(
         "services.weather.clear_override" );
     weather_manager &weather =
-        get_weather();
+        ( *g->runtime().weather() );
     weather.weather_override =
         WEATHER_NULL;
     return refreshed_weather_result(
@@ -585,7 +585,7 @@ sol::table set_current_temperature( sol::this_state lua, const script_unit_value
     constexpr std::string_view api = "services.weather.set_current_temperature";
     const units::temperature value = read_weather_temperature( temperature, api );
     require_active_game( api );
-    weather_manager &weather = get_weather();
+    weather_manager &weather = ( *g->runtime().weather() );
     weather.weather_precise->temperature = value;
     weather.temperature = value;
     weather.clear_temp_cache();
@@ -601,7 +601,7 @@ sol::table set_humidity( sol::this_state lua, const double humidity )
                                      " humidity must be finite and within -1000..1000" );
     }
     require_active_game( api );
-    weather_manager &weather = get_weather();
+    weather_manager &weather = ( *g->runtime().weather() );
     weather.weather_precise->humidity = humidity;
     weather.clear_temp_cache();
     sol::state_view state( lua );
@@ -616,7 +616,7 @@ sol::table set_pressure( sol::this_state lua, const double pressure )
                                      " pressure must be finite and within -10000..100000" );
     }
     require_active_game( api );
-    weather_manager &weather = get_weather();
+    weather_manager &weather = ( *g->runtime().weather() );
     weather.weather_precise->pressure = pressure;
     weather.clear_temp_cache();
     sol::state_view state( lua );
@@ -631,7 +631,7 @@ sol::table set_windpower( sol::this_state lua, const double windpower )
                                      " windpower must be finite and within -1000..1000" );
     }
     require_active_game( api );
-    weather_manager &weather = get_weather();
+    weather_manager &weather = ( *g->runtime().weather() );
     weather.weather_precise->windpower = windpower;
     weather.clear_temp_cache();
     sol::state_view state( lua );
@@ -645,7 +645,7 @@ sol::table set_temperature_override(
     constexpr std::string_view api = "services.weather.set_temperature_override";
     const units::temperature value = read_weather_temperature( temperature, api );
     require_active_game( api );
-    weather_manager &weather = get_weather();
+    weather_manager &weather = ( *g->runtime().weather() );
     weather.forced_temperature = value;
     weather.clear_temp_cache();
     sol::state_view state( lua );
@@ -663,7 +663,7 @@ sol::table clear_temperature_override(
     require_active_game(
         "services.weather.clear_temperature_override" );
     weather_manager &weather =
-        get_weather();
+        ( *g->runtime().weather() );
     weather.forced_temperature =
         std::nullopt;
     weather.clear_temp_cache();

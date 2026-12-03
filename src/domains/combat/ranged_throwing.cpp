@@ -212,7 +212,9 @@ double calculate_aim_cap( const Character &you, const tripoint_bub_ms &target )
                       ? you.world()->current_map()
                       : g->runtime().current_map();
 
-    const Creature *victim = get_creature_tracker().creature_at( target, true );
+    const Creature *victim = ( *( you.world() != nullptr &&
+                                  you.world()->creatures() != nullptr ? you.world()->creatures() :
+                                  g->runtime().creatures() ) ).creature_at( target, true );
     // nothing here, nothing to aim
     if( victim == nullptr ) {
         return calculate_aim_cap_without_target( you, target );
@@ -526,7 +528,9 @@ static void award_throw_practice( Character &thrower, Creature *critter,
                               !critter->has_flag( json_flag_CANNOT_MOVE );
     if( valid_target && dealt_attack.headshot ) {
         thrower.practice( skill_throw, final_xp_mult, MAX_SKILL );
-        get_event_bus().send<event_type::character_gets_headshot>( thrower.getID() );
+        ( *( thrower.world() != nullptr &&
+             thrower.world()->events() != nullptr ? thrower.world()->events() :
+             g->runtime().events() ) ).send<event_type::character_gets_headshot>( thrower.getID() );
     } else if( valid_target && missed_by > 0.0f ) {
         thrower.practice( skill_throw, final_xp_mult / ( 1.0f + missed_by ), MAX_SKILL );
     } else {
@@ -565,8 +569,11 @@ dealt_projectile_attack Character::throw_item( const tripoint_bub_ms &target, co
     configure_thrown_projectile( *this, *enchantment_cache, thrown, volume, weight, skill_level,
                                  fcl_railgun_throw, proj );
 
-    Creature *critter = get_creature_tracker().creature_at( target, true );
-    const dispersion_sources dispersion( ccb::domains::character::throwing_dispersion( *this, thrown, critter,
+    Creature *critter = ( *( world() != nullptr &&
+                             world()->creatures() != nullptr ? world()->creatures() : g->runtime().creatures() ) ).creature_at(
+                            target, true );
+    const dispersion_sources dispersion( ccb::domains::character::throwing_dispersion( *this, thrown,
+            critter,
             blind_throw_from_pos.has_value() ) );
     const itype *thrown_type = thrown.type;
 

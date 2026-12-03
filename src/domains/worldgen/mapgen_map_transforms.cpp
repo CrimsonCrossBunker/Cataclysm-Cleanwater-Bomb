@@ -79,7 +79,7 @@ void ccb::domains::maps::rotate( map &map_self,  int turns )
 
     ccb::domains::maps::clear_vehicle_level_caches( map_self );
 
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).zones() );
     mgr.rotate_zones( map_self, turns );
 
     const int bottom_level = map_self.supports_zlevels() ? -OVERMAP_DEPTH : abs_sub.z();

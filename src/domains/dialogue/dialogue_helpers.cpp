@@ -2,6 +2,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
+#include "game.h"
 
 static const std::string EOC_CABLE_RELOCATION_TURN_VAR( "eoc_cable_relocation_turn" );
 
@@ -466,7 +467,8 @@ std::unique_ptr < talker > get_talker( dialogue const &d, std::optional < str_or
         }
 
     } else if( loc ) {
-        crit = get_creature_tracker().creature_at( read_var_value( *loc, d ).tripoint() );
+        crit = ( d.world() != nullptr ? d.world() : &g->runtime() )->creatures()->creature_at(
+                   read_var_value( *loc, d ).tripoint() );
     }
 
     if( crit != nullptr ) {

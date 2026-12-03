@@ -156,7 +156,8 @@ double event_statistic_eval( const_dialogue const &d, char /* scope */,
     if( !stat_id.is_valid() ) {
         throw math::runtime_error( R"(Unknown event_statistic "%s")", stat_id.str() );
     }
-    cata_variant val = get_stats().value_of( stat_id );
+    cata_variant val = ( *( d.world() != nullptr ? *d.world() : g->runtime() ).stats() ).value_of(
+                           stat_id );
     return diag_value( val ).dbl( d );
 }
 
@@ -2100,19 +2101,24 @@ double weather_eval( const_dialogue const & d, char /* scope */,
 {
     std::string const &aspect = params[0].str( d );
     if( aspect == "temperature" ) {
-        return units::to_kelvin( get_weather().weather_precise->temperature );
+        return units::to_kelvin( ( *( d.world() != nullptr ? *d.world() :
+                                      g->runtime() ).weather() ).weather_precise->temperature );
     }
     if( aspect == "windpower" ) {
-        return get_weather().weather_precise->windpower;
+        return ( *( d.world() != nullptr ? *d.world() :
+                    g->runtime() ).weather() ).weather_precise->windpower;
     }
     if( aspect == "humidity" ) {
-        return get_weather().weather_precise->humidity;
+        return ( *( d.world() != nullptr ? *d.world() :
+                    g->runtime() ).weather() ).weather_precise->humidity;
     }
     if( aspect == "pressure" ) {
-        return get_weather().weather_precise->pressure;
+        return ( *( d.world() != nullptr ? *d.world() :
+                    g->runtime() ).weather() ).weather_precise->pressure;
     }
     if( aspect == "precipitation" ) {
-        return precip_mm_per_hour( get_weather().weather_id->precip );
+        return precip_mm_per_hour( ( *( d.world() != nullptr ? *d.world() :
+                                        g->runtime() ).weather() ).weather_id->precip );
     }
     throw math::syntax_error( "Unknown weather aspect %s", aspect );
 }
@@ -2123,19 +2129,22 @@ void weather_ass( double val, dialogue & d, char /* scope */,
 {
     std::string const &aspect = params[0].str( d );
     if( aspect == "temperature" ) {
-        get_weather().weather_precise->temperature = units::from_kelvin( val );
-        get_weather().temperature = units::from_kelvin( val );
+        ( *( d.world() != nullptr ? *d.world() : g->runtime() ).weather() ).weather_precise->temperature =
+            units::from_kelvin( val );
+        ( *( d.world() != nullptr ? *d.world() : g->runtime() ).weather() ).temperature =
+            units::from_kelvin( val );
     } else if( aspect == "windpower" ) {
-        get_weather().weather_precise->windpower = val;
+        ( *( d.world() != nullptr ? *d.world() : g->runtime() ).weather() ).weather_precise->windpower =
+            val;
     } else if( aspect == "humidity" ) {
-        get_weather().weather_precise->humidity = val;
+        ( *( d.world() != nullptr ? *d.world() : g->runtime() ).weather() ).weather_precise->humidity = val;
     } else if( aspect == "pressure" ) {
-        get_weather().weather_precise->pressure = val;
+        ( *( d.world() != nullptr ? *d.world() : g->runtime() ).weather() ).weather_precise->pressure = val;
     } else {
         throw math::syntax_error( "Unknown weather aspect %s", params[0].str( d ) );
     }
 
-    get_weather().clear_temp_cache();
+    ( *( d.world() != nullptr ? *d.world() : g->runtime() ).weather() ).clear_temp_cache();
 }
 
 double climate_control_str_heat_eval( const_dialogue const & d, char scope,

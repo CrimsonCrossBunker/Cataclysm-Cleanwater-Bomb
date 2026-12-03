@@ -195,12 +195,13 @@ void notify_fertilized_plant( map &here, Character &who, const tool_activity_tar
     const furn_str_id furniture = here.furn( fertilized_position ).id();
     const itype_id seed_id = fertilized_seed->typeId();
     const int stage_idx = iexamine::get_plant_current_stage_idx_from_effective( here,
-                          fertilized_position );
+        fertilized_position );
     const std::string stage = stage_idx >= 0 ?
                               fertilized_seed->type->seed->get_growth_stages()[stage_idx].first.str() : "";
-    get_event_bus().send<event_type::character_fertilizes_plant>(
-        who.getID(), expected.position.raw(), seed_id, furniture,
-        fertilizer, to_turns<int>( reduction ) );
+    ( *( here.world() != nullptr ? *here.world() :
+         g->runtime() ).events() ).send<event_type::character_fertilizes_plant>(
+             who.getID(), expected.position.raw(), seed_id, furniture,
+             fertilizer, to_turns<int>( reduction ) );
     if( !lifetime || !context ) {
         return;
     }

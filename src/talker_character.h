@@ -42,6 +42,7 @@ class talker_character_const: virtual public const_talker
         Creature const *get_const_creature() const override {
             return is_valid() ? me_chr_const : nullptr;
         }
+        ccb::sim::WorldRuntime *world() const noexcept override;
 
         // identity and location
         std::string disp_name() const override;

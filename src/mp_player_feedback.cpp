@@ -216,9 +216,9 @@ void broadcast_observer_message( const ccb::sim::MessageSpec &spec,
     }
 }
 
-void publish_mutation_log( const ccb::sim::WorldMutationLog &log )
+void publish_mutation_log( ccb::sim::WorldRuntime &rt, const ccb::sim::WorldMutationLog &log )
 {
-    get_event_bus().publish_mutation_log( log );
+    rt.events()->publish_mutation_log( log );
     if( log.messages().empty() ) {
         return;
     }

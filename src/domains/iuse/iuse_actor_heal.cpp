@@ -188,7 +188,9 @@ static Character &get_patient( Character &healer, map *here, const tripoint_bub_
         return healer;
     }
 
-    Character *const person = get_creature_tracker().creature_at<Character>( here->get_abs( pos ) );
+    Character *const person = ( *( healer.world() != nullptr &&
+                                   healer.world()->creatures() != nullptr ? healer.world()->creatures() :
+                                   g->runtime().creatures() ) ).creature_at<Character>( here->get_abs( pos ) );
     if( !person ) {
         // Default to heal self on failure not to break old functionality
         add_msg_debug( debugmode::DF_IUSE, "No heal target at position %d,%d,%d", pos.x(), pos.y(),

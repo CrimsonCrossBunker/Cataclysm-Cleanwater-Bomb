@@ -239,7 +239,7 @@ std::list<item> basecamp::use_charges( const itype_id &fake_id, int &quantity )
 
 void basecamp::form_storage_zones( map &here, const tripoint_abs_ms &abspos )
 {
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = ( *( world() != nullptr ? *world() : g->runtime() ).zones() );
     if( ccb::domains::maps::check_vehicle_zones( here,  here.get_abs_sub().z() ) ) {
         mgr.cache_vzones();
     }
@@ -280,7 +280,7 @@ void basecamp::form_storage_zones( map &here, const tripoint_abs_ms &abspos )
 void basecamp::form_crafting_inventory( map &target_map )
 {
     _inv.clear();
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = ( *( world() != nullptr ? *world() : g->runtime() ).zones() );
     map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
                 world()->current_map() : g->runtime().current_map();
     if( ccb::domains::maps::check_vehicle_zones( here,  here.get_abs_sub().z() ) ) {

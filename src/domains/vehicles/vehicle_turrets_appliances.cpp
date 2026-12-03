@@ -347,7 +347,8 @@ void ccb::domains::vehicles::power_grid::update_time( vehicle &veh_self,  map &h
     // TODO: Have it wash cars from blood?
     if( !veh_self.funnels.empty() || !veh_self.solar_panels.empty() || !veh_self.wind_turbines.empty() || !veh_self.water_wheels.empty() ) {
         // Get one weather data set per vehicle, they don't differ much across vehicle area
-        const weather_sum accum_weather = sum_conditions( update_from, update_to,
+        const weather_sum accum_weather = sum_conditions( *( veh_self.world() != nullptr ? veh_self.world()
+            : &g->runtime() )->weather(), update_from, update_to,
             veh_self.pos_abs() );
         // make some reference objects to use to check for reload
         const item water( itype_water );
@@ -463,7 +464,8 @@ int ccb::domains::vehicles::power_grid::catchup_off_map_renewables( vehicle &veh
     veh_self.last_update = now;
 
     int total_energy = 0;
-    const weather_sum accum_weather = sum_conditions( update_from, now, veh_self.pos_abs() );
+    const weather_sum accum_weather = sum_conditions( *( veh_self.world() != nullptr ? veh_self.world()
+        : &g->runtime() )->weather(), update_from, now, veh_self.pos_abs() );
 
     if( !veh_self.solar_panels.empty() ) {
         units::power epower = 0_W;
@@ -489,7 +491,8 @@ int ccb::domains::vehicles::power_grid::catchup_off_map_renewables( vehicle &veh
         overmapbuffer &omb = ( veh_self.world() != nullptr && veh_self.world()->overmaps() != nullptr ) ?
                              *veh_self.world()->overmaps() : *g->runtime().overmaps();
         const oter_id &cur_om_ter = omb.ter( veh_self.pos_abs_omt() );
-        weather_manager &weather = get_weather();
+        weather_manager &weather = ( *( veh_self.world() != nullptr &&
+                                        veh_self.world()->weather() != nullptr ? veh_self.world()->weather() : g->runtime().weather() ) );
         units::power epower = 0_W;
         for( const int p : veh_self.wind_turbines ) {
             const vehicle_part &vp = veh_self.parts[p];

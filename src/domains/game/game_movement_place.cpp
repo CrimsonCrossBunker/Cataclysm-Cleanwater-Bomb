@@ -375,7 +375,7 @@ bool apply_destination_markings_and_hazards( map &here, Character &who,
 
 bool displace_monster_at_dest( game &gm, map &here, Character &who, const tripoint_bub_ms &dest_loc )
 {
-    const auto mon_ptr = get_creature_tracker().find( here.get_abs( dest_loc ) );
+    const auto mon_ptr = gm.runtime().creatures()->find( here.get_abs( dest_loc ) );
     if( !mon_ptr ) {
         return true;
     }
@@ -588,7 +588,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
     if( !here.inbounds( dest_loc ) || !lifetime ) {
         return point_rel_sm::zero;
     }
-    if( const Character *occupant = get_creature_tracker().creature_at<Character>( dest_loc ) ) {
+    if( const Character *occupant = runtime().creatures()->creature_at<Character>( dest_loc ) ) {
         if( occupant != &who ) {
             return point_rel_sm::zero;
         }

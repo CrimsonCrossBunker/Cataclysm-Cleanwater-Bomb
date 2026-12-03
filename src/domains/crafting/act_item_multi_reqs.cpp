@@ -136,7 +136,7 @@ bool are_requirements_nearby(
     const tripoint_bub_ms &src_loc )
 {
     const auto query = active_zone_query( you );
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
     temp_crafting_inventory temp_inv;
     units::volume volume_allowed;
     units::mass weight_allowed;
@@ -505,7 +505,7 @@ std::optional<requirement_id> multi_farm_activity_actor::multi_activity_requirem
     } else if( reason == do_activity_reason::NEEDS_PLANTING ) {
         // we can't hardcode individual seed types in JSON, so make a custom requirement
         requirement_data::alter_item_comp_vector requirement_comp_vector = { {
-                item_comp( itype_id( zone->get_options().get_plot_seed() ), 1 )
+                item_comp( itype_id( zone->options().get_plot_seed() ), 1 )
             }
         };
         requirement_data::alter_quali_req_vector quality_comp_vector; //no qualities required

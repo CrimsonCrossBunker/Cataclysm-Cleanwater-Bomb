@@ -40,6 +40,8 @@
 #include "vehicle_group.h"
 #include "weighted_list.h"
 #include "domains/map/map_world_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 class Creature;
 
@@ -1655,7 +1657,8 @@ void mremove_trap( map *m, const tripoint_bub_ms &p, trap_id type )
 void mtrap_set( map *m, const tripoint_bub_ms &p, trap_id type, bool avoid_creatures )
 {
     if( avoid_creatures ) {
-        Creature *c = get_creature_tracker().creature_at( m->get_abs( p ), true );
+        Creature *c = ( m->world() != nullptr ? m->world() : &g->runtime() )->creatures()->creature_at(
+                          m->get_abs( p ), true );
         if( c ) {
             return;
         }
@@ -1666,8 +1669,9 @@ void mtrap_set( map *m, const tripoint_bub_ms &p, trap_id type, bool avoid_creat
 void mtrap_set( tinymap *m, const point_omt_ms &p, trap_id type, bool avoid_creatures )
 {
     if( avoid_creatures ) {
-        Creature *c = get_creature_tracker().creature_at( m->get_abs( tripoint_omt_ms( p,
-                      m->get_abs_sub().z() ) ), true );
+        Creature *c = ( m->world() != nullptr ? m->world() : &g->runtime() )->creatures()->creature_at(
+                          m->get_abs( tripoint_omt_ms( p,
+                              m->get_abs_sub().z() ) ), true );
         if( c ) {
             return;
         }

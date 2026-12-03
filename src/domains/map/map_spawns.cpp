@@ -1,6 +1,7 @@
 #include "map_internal.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 static const efftype_id effect_fake_common_cold( "fake_common_cold" );
 static const efftype_id effect_fake_flu( "fake_flu" );
 static const species_id species_FERAL( "FERAL" );
@@ -63,7 +64,8 @@ void ccb::domains::maps::spawn_monsters_submap_group( map &map_self,  const trip
         ignore_inside_checks = true;
     }
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( map_self.world() != nullptr ? *map_self.world() :
+                                       g->runtime() ).creatures() );
     for( int x = 0; x < SEEX; ++x ) {
         for( int y = 0; y < SEEY; ++y ) {
             point_bub_ms f( x + SEEX * gp.x(), y + SEEY * gp.y() );
@@ -210,7 +212,8 @@ void ccb::domains::maps::spawn_monsters_submap( map &map_self,  const tripoint_r
             }
 
             if( i.mission_id > 0 ) {
-                mission *found_mission = mission::find( i.mission_id );
+                mission *found_mission = ( map_self.world() != nullptr ? *map_self.world() :
+                                           g->runtime() ).missions()->find( i.mission_id );
                 if( found_mission != nullptr ) {
                     tmp.mission_ids = { i.mission_id };
                     if( found_mission->get_type().goal == MGOAL_KILL_MONSTERS ) {

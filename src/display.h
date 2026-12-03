@@ -15,6 +15,11 @@
 #include "point.h"
 #include "type_id.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class Character;
 class Creature;
 class avatar;
@@ -207,7 +212,7 @@ std::string colorized_overmap_text( const avatar &u, int width, int height );
 // Current overmap position (coordinates)
 std::string overmap_position_text( const tripoint_abs_omt &loc );
 
-std::string current_position_text( const tripoint_abs_omt &loc );
+std::string current_position_text( const tripoint_abs_omt &loc, const ccb::sim::WorldRuntime &rt );
 
 // Functions returning colorized string
 // gets the string that describes your weight

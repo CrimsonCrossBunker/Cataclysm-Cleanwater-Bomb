@@ -397,7 +397,8 @@ void npc::die( map *here, Creature *nkiller )
     if( continue_death && !*continue_death ) {
         return;
     }
-    get_event_bus().send<event_type::character_dies>( getID() );
+    ( world() != nullptr ? world() : &g->runtime() )->events()->send<event_type::character_dies>
+    ( getID() );
     // Check if npc doesn't die due to EoC as a result
     if( prevent_death_reminder ) {
         prevent_death_reminder = false;
@@ -462,8 +463,10 @@ void npc::die( map *here, Creature *nkiller )
 
     if( const std::optional<int> killer_id = killer != nullptr ? killer->character_stable_id() :
         std::nullopt ) {
-        get_event_bus().send<event_type::character_kills_character>( character_id( *killer_id ), getID(),
-            get_name(), myclass.c_str() );
+        ( world() != nullptr ? world() :
+          &g->runtime() )->events()->send<event_type::character_kills_character>( character_id( *killer_id ),
+              getID(),
+              get_name(), myclass.c_str() );
     }
     Character &player_character = world() != nullptr ? world()->player() : g->runtime().player();
     if( killer == &player_character ) {
@@ -501,7 +504,8 @@ void npc::update_bodytemp_and_wetness()
 {
     if( ccb::domains::character::needs_food( *this ) ) {
         ccb::domains::character::update_bodytemp( *this );
-        ccb::domains::character::update_body_wetness( *this,  *get_weather().weather_precise );
+        ccb::domains::character::update_body_wetness( *this,
+                *( world() != nullptr ? world() : &g->runtime() )->weather()->weather_precise );
     }
 }
 
@@ -530,7 +534,8 @@ static void reconcile_npc_load_position_and_camp( npc &who, map *here )
         ccb::domains::maps::board_vehicle( *( here ), who.pos_bub( *here ), &who );
     }
     if( who.has_effect( effect_riding ) && !who.body_state().mounted_creature ) {
-        if( const monster *const mon = get_creature_tracker().creature_at<monster>( who.pos_abs() ) ) {
+        if( const monster *const mon = ( who.world() != nullptr ? who.world() :
+                                         &g->runtime() )->creatures()->creature_at<monster>( who.pos_abs() ) ) {
             who.body_state().mounted_creature = g->shared_from( *mon );
         } else {
             add_msg_debug( debugmode::DF_NPC,

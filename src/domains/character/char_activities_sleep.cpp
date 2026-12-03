@@ -462,8 +462,9 @@ void Character::fall_asleep()
     if( has_active_mutation( trait_HIBERNATE ) &&
         get_kcal_percent() > 0.8f ) {
         if( this == &( world() != nullptr ? world()->u() : g->runtime().u() ) ) {
-            get_memorial().add( pgettext( "memorial_male", "Entered hibernation." ),
-                                pgettext( "memorial_female", "Entered hibernation." ) );
+            ( *( world() != nullptr ? *world() : g->runtime() ).memorial() ).add( pgettext( "memorial_male",
+                    "Entered hibernation." ),
+                    pgettext( "memorial_female", "Entered hibernation." ) );
         }
         // some days worth of round-the-clock Snooze.  Cata seasons default to 91 days.
         fall_asleep( 10_days );
@@ -515,13 +516,15 @@ void Character::fall_asleep( const time_duration &duration )
             if( !has_effect( effect_sleep ) && has_effect( effect_melatonin_sleep ) ) {
                 get_effect( effect_melatonin_sleep ).set_duration( 0_turns );
             }
-            get_event_bus().send < event_type::character_falls_asleep > ( getID(),
+            ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send
+            < event_type::character_falls_asleep > ( getID(),
                     to_seconds < int > ( duration ) );
         }
     }
 }
 
-std::map < bodypart_id, int > ccb::domains::character::bonus_item_warmth( const Character &char_self )
+std::map < bodypart_id, int > ccb::domains::character::bonus_item_warmth(
+    const Character &char_self )
 {
     const int pocket_warmth = char_self.inventory_state().worn.pocket_warmth();
     const int hood_warmth = char_self.inventory_state().worn.hood_warmth();

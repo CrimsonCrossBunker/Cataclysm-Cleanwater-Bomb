@@ -5,6 +5,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "player_control.h"
 #include "game.h"
+#include "clzones.h"
 
 static const zone_type_id zone_type_NPC_INVESTIGATE_ONLY( "NPC_INVESTIGATE_ONLY" );
 static const zone_type_id zone_type_NPC_NO_INVESTIGATE( "NPC_NO_INVESTIGATE" );
@@ -27,7 +28,8 @@ void npc::handle_sound( const sounds::sound_t spriority, const std::string &desc
 
     Character &player_character = ( world() != nullptr ? world()->player() : g->runtime().player() );
     bool player_ally = player_character.pos_bub() == spos && is_player_ally();
-    Character *const sound_source = get_creature_tracker().creature_at < Character > ( spos );
+    Character *const sound_source = ( world() != nullptr ? world() :
+                                      &g->runtime() )->creatures()->creature_at < Character > ( spos );
     bool npc_ally = sound_source && !( sound_source->world() != nullptr &&
                                        sound_source->world()->controls() != nullptr ? sound_source->world()->controls()->controlled(
                                            *sound_source ) : sound_source->has_native_player_control() ) && is_ally( *sound_source );
@@ -87,7 +89,7 @@ void npc::handle_sound( const sounds::sound_t spriority, const std::string &desc
             }
             bool should_check = rl_dist( pos_bub(), spos ) < investigate_dist;
             if( should_check ) {
-                const zone_manager &mgr = zone_manager::get_manager();
+                const zone_manager &mgr = *( world() != nullptr ? world() : &g->runtime() )->zones();
                 // NOLINTNEXTLINE(bugprone-branch-clone)
                 if( mgr.has( zone_type_NPC_NO_INVESTIGATE, s_abs_pos, identity_.fac_id ) ) {
                     should_check = false;
@@ -250,7 +252,8 @@ std::optional<std::string> resolve_parameterized_dialogue_tag(
         return me.get_value( extract_nested() ).to_string();
     }
     if( tag.find( "<global_val:" ) == 0 ) {
-        return get_globals().get_global_value( extract_nested() ).to_string();
+        return ( me.world() != nullptr ? me.world() : &g->runtime() )->global_vars()->get_global_value(
+                   extract_nested() ).to_string();
     }
     if( tag.find( "<context_val:" ) == 0 ) {
         return d.get_value( extract_nested() ).to_string();

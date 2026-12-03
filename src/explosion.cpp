@@ -378,11 +378,12 @@ static void do_blast( map *m, const Creature *source, const tripoint_bub_ms &p, 
     propagate_blast_wave( m, p, power, distance_factor, fire, closed, bashed, dist_map );
     render_blast_visuals( m, p, power, distance_factor, closed, dist_map, light_effect );
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( m != nullptr &&
+                                       m->world() != nullptr ? *m->world() : g->runtime() ).creatures() );
     Creature *mutable_source = source == nullptr ? nullptr : creatures.creature_at( source->pos_abs() );
     for( const tripoint_bub_ms &pt : closed ) {
         const float force = ccb::sim::combat::DamagePlan::blast_force( power, distance_factor,
-                            dist_map.at( pt ) );
+            dist_map.at( pt ) );
         if( force < 1.0f ) {
             continue;
         }
@@ -475,7 +476,8 @@ static std::vector<tripoint_bub_ms> shrapnel( map *m, const Creature *source,
                  update_fragment_cloud, accumulate_fragment_cloud>
                  ( visited_cache, obstacle_cache, src.xy(), 0, initial_cloud );
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( m != nullptr &&
+                                       m->world() != nullptr ? *m->world() : g->runtime() ).creatures() );
     Creature *mutable_source = source == nullptr ? nullptr : creatures.creature_at( source->pos_abs() );
     // Now visited_caches are populated with density and velocity of fragments.
     for( const tripoint_bub_ms &target : area ) {
@@ -792,9 +794,9 @@ void shockwave( const tripoint_bub_ms &p, int radius, int force, int stun, int d
     }
 }
 
-void scrambler_blast( const tripoint_bub_ms &p )
+void scrambler_blast( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p )
 {
-    if( monster *const mon_ptr = get_creature_tracker().creature_at<monster>( p ) ) {
+    if( monster *const mon_ptr = rt.creatures()->creature_at<monster>( p ) ) {
         monster &critter = *mon_ptr;
         if( critter.has_flag( mon_flag_ELECTRONIC ) ) {
             critter.make_friendly();
@@ -907,7 +909,7 @@ static void emp_affect_character( Character &affected )
     }
 }
 
-void emp_blast( const tripoint_bub_ms &p )
+void emp_blast( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &p )
 {
     map &here = g->runtime().current_map();
     Character &player_character = g->runtime().player();
@@ -942,10 +944,10 @@ void emp_blast( const tripoint_bub_ms &p )
             add_msg( _( "Nothing happens." ) );
         }
     }
-    if( monster *const mon_ptr = get_creature_tracker().creature_at<monster>( p ) ) {
+    if( monster *const mon_ptr = rt.creatures()->creature_at<monster>( p ) ) {
         emp_affect_monster( here, p, *mon_ptr, sight );
     }
-    if( Character *affected = get_creature_tracker().creature_at<Character>( p ) ) {
+    if( Character *affected = rt.creatures()->creature_at<Character>( p ) ) {
         emp_affect_character( *affected );
     }
     for( item &it : here.i_at( p ) ) {
@@ -994,7 +996,7 @@ void resonance_cascade( const tripoint_bub_ms &p )
             switch( rng( 1, 80 ) ) {
                 case 1:
                 case 2:
-                    emp_blast( dest );
+                    emp_blast( here.world() != nullptr ? *here.world() : g->runtime(), dest );
                     break;
                 case 3:
                 case 4:

@@ -139,7 +139,8 @@ monster_movement_result MovementSystem::execute_monster_step( monster &mon, map 
     if( result == monster_movement_result::blocked ) {
         mon.mod_moves( -mon.get_speed() );
     }
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( here.world() != nullptr &&
+                                       here.world()->creatures() != nullptr ? here.world()->creatures() : g->runtime().creatures() ) );
     if( mon.has_effect( effect_dragging ) && dragged_foe != nullptr ) {
         if( !dragged_foe->has_effect( effect_grabbed ) ) {
             mon.remove_effect( effect_dragging );

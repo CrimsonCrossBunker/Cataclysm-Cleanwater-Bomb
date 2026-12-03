@@ -2291,7 +2291,7 @@ static void character_edit_menu()
 
             types.query();
             if( types.ret >= 0 && types.ret < static_cast<int>( mts.size() ) ) {
-                np->add_new_mission( mission::reserve_new( mts[types.ret]->id, np->getID() ) );
+                np->add_new_mission( get_missions().reserve_new( mts[types.ret]->id, np->getID() ) );
             }
         }
         break;
@@ -3534,7 +3534,7 @@ static void spawn_npc()
     overmap_buffer.insert_npc( temp );
     temp->form_opinion( player_character );
     temp->mission = NPC_MISSION_NULL;
-    temp->add_new_mission( mission::reserve_random( ORIGIN_ANY_NPC, temp->pos_abs_omt(),
+    temp->add_new_mission( get_missions().reserve_random( ORIGIN_ANY_NPC, temp->pos_abs_omt(),
             temp->getID() ) );
     std::string new_fac_id = "solo_";
     new_fac_id += temp->identity().name;
@@ -3560,7 +3560,7 @@ static void spawn_npc_follower()
     temp->set_fac( faction_your_followers );
     g->add_npc_follower( temp->getID() );
     temp->mission = NPC_MISSION_NULL;
-    temp->add_new_mission( mission::reserve_random( ORIGIN_ANY_NPC, temp->pos_abs_omt(),
+    temp->add_new_mission( get_missions().reserve_random( ORIGIN_ANY_NPC, temp->pos_abs_omt(),
             temp->getID() ) );
     g->load_npcs();
     cata::lua_platform::dispatch_native_npc_spawn(

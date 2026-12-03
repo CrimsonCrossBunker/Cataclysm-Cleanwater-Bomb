@@ -377,7 +377,9 @@ void Character::die( map *, Creature *nkiller )
     if( has_killer ) {
         killer_ref = nkiller->get_safe_reference();
     }
-    mission::on_creature_death( *this );
+    ( *( world() != nullptr &&
+         world()->missions() != nullptr ? world()->missions() :
+         g->runtime().missions() ) ).on_creature_death( *this );
     if( !self_ref ) {
         return;
     }

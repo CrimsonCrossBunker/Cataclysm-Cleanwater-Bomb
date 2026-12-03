@@ -27,6 +27,7 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 
+#include "sim/world/world_runtime.h"
 namespace cata_mp
 {
 namespace
@@ -143,8 +144,9 @@ bool prepare_firearm_session( Character &who, const character_action_guard &acto
     }
     state.weapon = intent.weapon;
     state.activity_started = true;
-    get_event_bus().send<event_type::character_starts_activity>(
-        who.getID(), activity_id( "ACT_AIM" ), false );
+    ( *( who.world() != nullptr ? *who.world() :
+         g->runtime() ).events() ).send<event_type::character_starts_activity>(
+             who.getID(), activity_id( "ACT_AIM" ), false );
     if( !actor || who.mind().activity ) {
         reset_firearm_state( state );
         return false;
@@ -171,7 +173,8 @@ firearm_outcome execute_firearm_aim_or_fire(
         who.body_state().recoil = aim_turning_recoil( who, who.pos_bub(), previous, target );
     }
     who.mind().last_target_pos = intent.target;
-    Creature *victim = get_creature_tracker().creature_at( target, true );
+    Creature *victim = ( *( who.world() != nullptr ? *who.world() :
+                            g->runtime() ).creatures() ).creature_at( target, true );
     who.mind().last_target = victim ? g->shared_from( *victim ) : shared_ptr_fast<Creature>();
     if( aim ) {
         aim_gun_for_moves( who, *weapon, target, 10 );
@@ -238,14 +241,15 @@ void finish_firearm_activity( Character &who, firearm_state &state, bool cancele
                            who.get_wielded_item();
     if( actor && unload_ras && weapon &&
         ( virtual_weapon ? bionic_weapon_source : weapon->uid().get_value() ) == weapon_id ) {
-        gun_mode mode = ccb::domains::items::gun_current_mode( *(weapon) );
+        gun_mode mode = ccb::domains::items::gun_current_mode( *( weapon ) );
         if( mode ) {
             unload_ready_ranged_ammo( who, *mode );
         }
     }
     if( actor && started ) {
-        get_event_bus().send<event_type::character_finished_activity>(
-            who.getID(), activity_id( "ACT_AIM" ), canceled );
+        ( *( who.world() != nullptr ? *who.world() :
+             g->runtime() ).events() ).send<event_type::character_finished_activity>(
+                 who.getID(), activity_id( "ACT_AIM" ), canceled );
     }
 }
 

@@ -67,7 +67,9 @@ bool valid_vehicle_harness( Character &who, map &here, vehicle &target,
         return false;
     }
     const vehicle_part *part = find_harness( target, position, choice.part );
-    const auto animal = get_creature_tracker().find_by_uid( choice.animal );
+    const auto animal = ( *( who.world() != nullptr &&
+                             who.world()->creatures() != nullptr ? who.world()->creatures() :
+                             g->runtime().creatures() ) ).find_by_uid( choice.animal );
     return part && animal && !animal->is_dead_state() &&
            animal->pos_abs() == choice.animal_position && animal->friendly != 0 &&
            !animal->has_effect( efftype_id( "harnessed" ) ) &&
@@ -83,14 +85,18 @@ bool execute_vehicle_harness( Character &who, map &here, vehicle &target,
         return false;
     }
     const character_action_guard lifetime( who );
-    const auto animal = get_creature_tracker().find_by_uid( choice.animal );
+    const auto animal = ( *( who.world() != nullptr &&
+                             who.world()->creatures() != nullptr ? who.world()->creatures() :
+                             g->runtime().creatures() ) ).find_by_uid( choice.animal );
     const int64_t vehicle_id = target.uid().get_value();
     const std::string vehicle_name = target.disp_name();
     const std::string animal_name = animal->get_name();
     animal->add_effect( efftype_id( "harnessed" ), 1_turns, true );
     vehicle *live = vehicle::find_vehicle_by_uid( here, vehicle_id );
     if( !lifetime || animal->is_dead_state() ||
-        get_creature_tracker().find_by_uid( choice.animal ) != animal ||
+        ( *( who.world() != nullptr &&
+             who.world()->creatures() != nullptr ? who.world()->creatures() :
+             g->runtime().creatures() ) ).find_by_uid( choice.animal ) != animal ||
         !live || !find_harness( *live, position, choice.part ) ||
         animal->pos_abs() != choice.animal_position || !g->is_empty( &here, position ) ) {
         animal->remove_effect( efftype_id( "harnessed" ) );
@@ -144,7 +150,9 @@ std::optional<vehicle_control_selection> query_vehicle_harness( Character &who, 
     if( !selected || !lifetime || !live ) {
         return std::nullopt;
     }
-    const auto animal = get_creature_tracker().find( here.get_abs( tripoint_bub_ms( selected->x, selected->y, selected->z ) ) );
+    const auto animal = ( *( who.world() != nullptr &&
+                             who.world()->creatures() != nullptr ? who.world()->creatures() : g->runtime().creatures() ) ).find(
+                            here.get_abs( tripoint_bub_ms( selected->x, selected->y, selected->z ) ) );
     if( !animal ) {
         who.add_msg_if_player( m_info, _( "No creature there." ) );
         return std::nullopt;

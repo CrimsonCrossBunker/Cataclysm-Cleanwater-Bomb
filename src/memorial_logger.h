@@ -8,6 +8,8 @@
 #include <string_view>
 #include <vector>
 
+#include "core/world_services_fwd.h"
+
 #include "calendar.h"
 #include "event_subscriber.h"
 #include "string_formatter.h"
@@ -69,10 +71,16 @@ class memorial_logger : public event_subscriber
 
         using event_subscriber::notify;
         void notify( const cata::event & ) override;
+
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
     private:
         std::vector<memorial_log_entry> log;
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
-
-memorial_logger &get_memorial();
 
 #endif // CATA_SRC_MEMORIAL_LOGGER_H

@@ -74,6 +74,7 @@
 #include "weather.h"
 #include "widget.h"
 #include "worldfactory.h"
+#include "sim/world/world_runtime.h"
 
 
 namespace
@@ -238,7 +239,8 @@ template<typename T>
 void _write_var_value( var_type type, const std::string &name, dialogue *d,
                        T const &value )
 {
-    global_variables &globvars = get_globals();
+    global_variables &globvars = ( *( d != nullptr && d->world() != nullptr &&
+                                      d->world()->global_vars() != nullptr ? d->world()->global_vars() : g->runtime().global_vars() ) );
     std::string ret;
     var_info vinfo( var_type::global, "" );
     switch( type ) {

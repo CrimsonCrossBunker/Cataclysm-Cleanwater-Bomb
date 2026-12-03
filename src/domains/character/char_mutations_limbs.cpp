@@ -147,6 +147,8 @@
 #include "domains/items/item_crafting_ops.h"
 
 
+#include "sim/world/world_runtime.h"
+#include "game.h"
 static const efftype_id effect_masked_scent( "masked_scent" );
 static const json_character_flag json_flag_BIONIC_TOGGLED( "BIONIC_TOGGLED" );
 static const json_character_flag json_flag_NON_THRESH( "NON_THRESH" );
@@ -570,18 +572,19 @@ void ccb::domains::character::update_type_of_scent( Character &char_self,  bool 
     }
 
     if( !init && new_scent != ccb::domains::character::get_type_of_scent( char_self ) ) {
-        get_scent().reset();
+        ( *( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).scent() ).reset();
     }
     ccb::domains::character::set_type_of_scent( char_self,  new_scent );
 }
 
-void ccb::domains::character::update_type_of_scent( Character &char_self,  const trait_id &mut, bool gain )
+void ccb::domains::character::update_type_of_scent( Character &char_self,  const trait_id &mut,
+        bool gain )
 {
     const std::optional < scenttype_id > &mut_scent = mut->scent_typeid;
     if( mut_scent ) {
         if( gain && mut_scent.value() != ccb::domains::character::get_type_of_scent( char_self ) ) {
             ccb::domains::character::set_type_of_scent( char_self,  mut_scent.value() );
-            get_scent().reset();
+            ( *( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).scent() ).reset();
         } else {
             ccb::domains::character::update_type_of_scent( char_self );
         }

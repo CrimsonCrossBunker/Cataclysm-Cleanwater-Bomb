@@ -251,8 +251,10 @@ Character::smash_result ccb::domains::character::smash( Character &char_self,  m
         smash_floor = true;
     }
 
-    get_event_bus().send<event_type::character_smashes_tile>(
-        char_self.getID(), here.ter( smashp ).id(), here.furn( smashp ).id() );
+    ( *( here.world() != nullptr &&
+         here.world()->events() != nullptr ? here.world()->events() :
+         g->runtime().events() ) ).send<event_type::character_smashes_tile>(
+             char_self.getID(), here.ter( smashp ).id(), here.furn( smashp ).id() );
     if( !actor || !context || char_self.pos_abs() != origin || char_self.is_dead_state() ) {
         return ret;
     }
@@ -397,7 +399,9 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
     // Fighting is hard work
     ccb::domains::character::set_activity_level( char_self,  EXTRA_EXERCISE );
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( char_self.world() != nullptr &&
+                                       char_self.world()->creatures() != nullptr ? char_self.world()->creatures() :
+                                       g->runtime().creatures() ) );
     Creature *critter = creatures.creature_at( p );
     // Original target size, used when there are monsters in front of our target
     const int target_size = critter != nullptr ? static_cast<int>( critter->get_size() ) : 2;

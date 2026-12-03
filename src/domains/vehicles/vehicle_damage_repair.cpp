@@ -113,6 +113,8 @@
 #include "domains/vehicles/vehicle_internal.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::vehicle_split;
 
@@ -483,7 +485,9 @@ bool ccb::domains::vehicles::collision::explode_fuel( vehicle &veh_self,  map &h
     int explosion_chance = type == damage_heat ? data.explosion_chance_hot :
                            data.explosion_chance_cold;
     if( one_in( explosion_chance ) ) {
-        get_event_bus().send < event_type::fuel_tank_explodes > ( veh_self.name );
+        ( *( veh_self.world() != nullptr &&
+             veh_self.world()->events() != nullptr ? veh_self.world()->events() : g->runtime().events() ) ).send
+        < event_type::fuel_tank_explodes > ( veh_self.name );
         const int pow = 120 * ( 1 - std::exp( data.explosion_factor / -5000 *
                                               ( vp.ammo_remaining( ) * data.fuel_size_factor ) ) );
         explosion_handler::explosion( nullptr, veh_self.bub_part_pos( here, vp ), pow, 0.7, data.fiery_explosion );

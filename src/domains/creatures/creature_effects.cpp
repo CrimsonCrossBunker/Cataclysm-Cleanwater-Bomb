@@ -517,14 +517,17 @@ void Character::on_effect_added_events( const efftype_id &eff_id, const bodypart
                                         const int intensity, const bool is_new ) const
 {
     if( is_new ) {
-        get_event_bus().send<event_type::character_gains_effect>( getID(), bp.id(), eff_id, intensity );
+        ( *( world() != nullptr ? *world() :
+             g->runtime() ).events() ).send<event_type::character_gains_effect>( getID(), bp.id(), eff_id,
+                     intensity );
         if( g != nullptr &&
             this == &( world() != nullptr ? world() : &g->runtime() )->u() ) {
             eff_id->add_apply_msg( get_effect( eff_id, bp.id() ).get_intensity() );
         }
     } else {
-        get_event_bus().send<event_type::character_effect_intensity_changed>(
-            getID(), bp.id(), eff_id, intensity );
+        ( *( world() != nullptr ? *world() :
+             g->runtime() ).events() ).send<event_type::character_effect_intensity_changed>(
+                 getID(), bp.id(), eff_id, intensity );
     }
 }
 
@@ -538,7 +541,8 @@ void Character::on_effect_removed_events( const efftype_id &eff_id, const bodypa
                      type.get_remove_message() );
         }
     }
-    get_event_bus().send<event_type::character_loses_effect>( getID(), bp.id(), eff_id );
+    ( *( world() != nullptr ? *world() :
+         g->runtime() ).events() ).send<event_type::character_loses_effect>( getID(), bp.id(), eff_id );
 }
 
 bool Character::has_effect_removed_lua_hook() const
@@ -588,5 +592,5 @@ void Character::send_effect_death_event( const event_type event ) const
     std::map<std::string, cata_variant> event_data;
     event_data.emplace( "character", cata_variant::make<cata_variant_type::character_id>( getID() ) );
     cata::event sent( event, calendar::turn, std::move( event_data ) );
-    get_event_bus().send( sent );
+    ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send( sent );
 }

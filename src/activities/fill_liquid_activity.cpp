@@ -182,7 +182,8 @@ bool gather_liquid_source( map &here, player_activity &act, liquid_source_type s
             src.liquid = *src.on_ground;
             break;
         case liquid_source_type::MONSTER: {
-            Creature *c = get_creature_tracker().creature_at( src_bub );
+            Creature *c = ( *( here.world() != nullptr ? *here.world() :
+                               g->runtime() ).creatures() ).creature_at( src_bub );
             src.source_mon = dynamic_cast<monster *>( c );
             if( src.source_mon == nullptr ) {
                 debugmsg( "could not find source creature for liquid transfer" );
@@ -348,13 +349,14 @@ void fill_liquid_activity_actor::do_turn( player_activity &act, Character &who )
                                                 ? units::from_liter( 0.25F )
                                                 : units::from_liter( 4.0F / 6.0F );
         const int charges_per_second = std::max( 1, ccb::domains::items::charges_per_volume(
-                                                     src.liquid, volume_per_second ) );
+                src.liquid, volume_per_second ) );
         src.liquid.charges = std::min( charges_per_second, src.liquid.charges );
         const int original_charges = src.liquid.charges;
         if( ccb::domains::items::has_temperature( src.liquid ) &&
             units::to_joule_per_gram( src.liquid.specific_energy ) < 0 ) {
             ccb::domains::items::set_item_temperature( src.liquid,
-                std::max( get_weather().get_temperature( who.pos_bub() ), temperatures::cold ) );
+                    std::max( ( *( who.world() != nullptr ? *who.world() : g->runtime() ).weather() ).get_temperature(
+                                  who.pos_bub() ), temperatures::cold ) );
         }
 
         const vehicle *target_veh = nullptr;

@@ -1,20 +1,33 @@
 #include "legacy_frontends/legacy_world_globals.h"
 
+#include "achievement.h"
 #include "avatar.h"
 #include "character.h"
 #include "clzones.h"
 #include "computer.h"
 #include "creature.h"
+#include "creature_tracker.h"
+#include "domains/game/sim_world.h"
+#include "event_bus.h"
 #include "game.h"
+#include "global_vars.h"
 #include "item_location.h"
+#include "item_wakeup.h"
 #include "map.h"
 #include "mapbuffer.h"
+#include "memorial_logger.h"
+#include "mission.h"
 #include "npc.h"
 #include "overmapbuffer.h"
+#include "scenario.h"
+#include "scent_map.h"
 #include "sim/world/world_runtime.h"
+#include "stats_tracker.h"
 #include "talker.h"
+#include "timed_event.h"
 #include "vehicle.h"
 #include "viewer.h"
+#include "weather.h"
 #include "worldfactory.h"
 
 mapbuffer MAPBUFFER;
@@ -44,6 +57,90 @@ avatar &get_avatar()
 Character &get_player_character()
 {
     return g->runtime().player();
+}
+
+achievements_tracker &get_achievements()
+{
+    return *g->runtime().achievements();
+}
+
+creature_tracker &get_creature_tracker()
+{
+    return *g->runtime().creatures();
+}
+
+event_bus &get_event_bus()
+{
+    return *g->runtime().events();
+}
+
+memorial_logger &get_memorial()
+{
+    return *g->runtime().memorial();
+}
+
+const scenario *get_scenario()
+{
+    return g->runtime().scenario_ptr();
+}
+
+void set_scenario( const scenario *new_scenario )
+{
+    g->sim_world().scen = new_scenario;
+    g->runtime().set_scenario( new_scenario );
+}
+
+scent_map &get_scent()
+{
+    return *g->runtime().scent();
+}
+
+stats_tracker &get_stats()
+{
+    return *g->runtime().stats();
+}
+
+timed_event_manager &get_timed_events()
+{
+    return *g->runtime().timed_events();
+}
+
+item_wakeup_manager &get_item_wakeups()
+{
+    return *g->runtime().item_wakeups();
+}
+
+weather_manager &get_weather()
+{
+    return *g->runtime().weather();
+}
+
+const weather_manager &get_weather_const()
+{
+    return *g->runtime().weather();
+}
+
+global_variables &get_globals()
+{
+    return *g->runtime().globals();
+}
+
+zone_manager &get_zone_manager()
+{
+    if( g != nullptr && g->runtime().zones() != nullptr ) {
+        return *g->runtime().zones();
+    }
+    static zone_manager legacy_zones;
+    return legacy_zones;
+}
+
+mission_store &get_missions()
+{
+    if( g != nullptr && g->runtime().missions() != nullptr ) {
+        return *g->runtime().missions();
+    }
+    static mission_store legacy_missions;
+    return legacy_missions;
 }
 
 std::unique_ptr<talker> get_talker_for( Creature &me )

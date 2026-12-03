@@ -226,7 +226,7 @@ fetch_required_activity_actor::requirements_map( Character &you,
     std::vector<std::vector<item_comp>> req_comps = things_to_fetch.get_components();
     std::vector<std::vector<tool_comp>> tool_comps = things_to_fetch.get_tools();
     std::vector<std::vector<quality_requirement>> quality_comps = things_to_fetch.get_qualities();
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
     const bool pickup_task = activity_to_restore->fetch_items_to_zone();
 
     std::vector<fetch_entry> final_map;

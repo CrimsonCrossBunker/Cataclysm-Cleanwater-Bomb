@@ -183,7 +183,8 @@ std::vector<int> vehicle::boarded_parts() const
 std::vector<rider_data> vehicle::get_riders() const
 {
     std::vector<rider_data> res;
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( world() != nullptr &&
+                                       world()->creatures() != nullptr ? world()->creatures() : g->runtime().creatures() ) );
     for( const vpart_reference &vp : get_avail_parts( VPFLAG_BOARDABLE ) ) {
         Creature *rider = creatures.creature_at( vp.pos_abs() );
         if( rider ) {
@@ -240,7 +241,9 @@ Character *vehicle::get_driver( map &here ) const
              "CONTROLS", "CONTROL_ANIMAL"
          } ) {
         for( const vpart_reference &control : get_avail_parts( feature ) ) {
-            Character *occupant = get_creature_tracker().creature_at<Character>( control.pos_bub( here ) );
+            Character *occupant = ( *( world() != nullptr &&
+                                       world()->creatures() != nullptr ? world()->creatures() :
+                                       g->runtime().creatures() ) ).creature_at<Character>( control.pos_bub( here ) );
             if( occupant && occupant->body_state().controlling_vehicle && !occupant->is_dead_state() &&
                 player_in_control( here, *occupant ) ) {
                 return occupant;
@@ -254,7 +257,9 @@ monster *vehicle::get_monster( const map &here, int p ) const
 {
     p = part_with_feature( p, VPFLAG_BOARDABLE, false );
     if( p >= 0 ) {
-        return get_creature_tracker().creature_at<monster>( bub_part_pos( here, p ), true );
+        return ( *( world() != nullptr &&
+                    world()->creatures() != nullptr ? world()->creatures() :
+                    g->runtime().creatures() ) ).creature_at<monster>( bub_part_pos( here, p ), true );
     }
     return nullptr;
 }

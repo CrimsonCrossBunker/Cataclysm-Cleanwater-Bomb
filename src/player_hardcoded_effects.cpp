@@ -671,7 +671,8 @@ static void eff_fun_teleglow( Character &u, effect &it )
         if( one_in( 6000 - ( ( dur - 600_minutes ) / 1_minutes ) ) ) {
             u.add_msg_if_player( _( "Glowing lights surround you, and you teleport." ) );
             teleport::teleport_creature( u );
-            get_event_bus().send<event_type::teleglow_teleports>( u.getID() );
+            ( u.world() != nullptr ? u.world() :
+              &g->runtime() )->events()->send<event_type::teleglow_teleports>( u.getID() );
             if( one_in( 10 ) ) {
                 // Set ourselves up for removal
                 it.set_duration( 0_turns );
@@ -698,7 +699,7 @@ static void eff_fun_teleglow( Character &u, effect &it )
     if( dur > 6_hours ) {
         // 12 teleports
         if( one_in( 24000 - ( dur - 360_minutes ) / 4_turns ) ) {
-            creature_tracker &creatures = get_creature_tracker();
+            creature_tracker &creatures = *( u.world() != nullptr ? u.world() : &g->runtime() )->creatures();
             tripoint_bub_ms dest( 0, 0, pos.z() );
             int &x = dest.x();
             int &y = dest.y();
@@ -849,7 +850,8 @@ static void eff_fun_datura( Character &u, effect &it )
             u.add_msg_if_player(
                 _( "You dissolve into beautiful paroxysms of energy.  Life fades from your nebulae and you are no more." ) );
         }
-        get_event_bus().send<event_type::dies_from_drug_overdose>( u.getID(), it.get_id() );
+        ( u.world() != nullptr ? u.world() :
+          &g->runtime() )->events()->send<event_type::dies_from_drug_overdose>( u.getID(), it.get_id() );
         u.set_part_hp_cur( bodypart_id( "torso" ), 0 );
     }
 }
@@ -867,17 +869,19 @@ static void eff_fun_hypovolemia( Character &u, effect &it )
     // bleed out lambda
     auto bleed_out = [&] {
         if( u.has_effect( effect_bleed ) )
-        {
-            u.add_msg_player_or_npc( m_bad,
-                                     _( "You bleed to death!" ),
-                                     _( "<npcname> bleeds to death!" ) );
-            get_event_bus().send<event_type::dies_from_bleeding>( u.getID() );
+    {
+        u.add_msg_player_or_npc( m_bad,
+                                 _( "You bleed to death!" ),
+                                 _( "<npcname> bleeds to death!" ) );
+            ( u.world() != nullptr ? u.world() :
+              &g->runtime() )->events()->send<event_type::dies_from_bleeding>( u.getID() );
         } else
         {
             u.add_msg_player_or_npc( m_bad,
                                      _( "Your heart can't keep up the pace and fails!" ),
                                      _( "<npcname> has a sudden heart attack!" ) );
-            get_event_bus().send<event_type::dies_from_hypovolemia>( u.getID() );
+            ( u.world() != nullptr ? u.world() :
+              &g->runtime() )->events()->send<event_type::dies_from_hypovolemia>( u.getID() );
         }
         u.set_part_hp_cur( bodypart_id( "torso" ), 0 );
     };
@@ -979,7 +983,8 @@ static void eff_fun_redcells_anemia( Character &u, effect &it )
         u.add_msg_player_or_npc( m_bad,
                                  _( "You cannot breathe and your body gives out!" ),
                                  _( "<npcname> gasps for air and dies!" ) );
-        get_event_bus().send<event_type::dies_from_redcells_loss>( u.getID() );
+        ( u.world() != nullptr ? u.world() :
+          &g->runtime() )->events()->send<event_type::dies_from_redcells_loss>( u.getID() );
         u.set_part_hp_cur( bodypart_id( "torso" ), 0 );
     }
     if( one_in( 900 / intense ) && !u.in_sleep_state() ) {
@@ -1092,7 +1097,8 @@ static void sleep_outdoor_trait_effects( Character &u, map &here )
         return;
     }
     if( u.has_trait( trait_CHLOROMORPH ) ) {
-        if( incident_sun_irradiance( get_weather().weather_id, calendar::turn ) > irradiance::low ) {
+        if( incident_sun_irradiance( ( u.world() != nullptr ? u.world() :
+                                       &g->runtime() )->weather()->weather_id, calendar::turn ) > irradiance::low ) {
             if( u.has_active_mutation( trait_CHLOROMORPH ) && u.get_sleepiness() <= 25 ) {
                 u.set_sleepiness( 25 );
             }
@@ -1331,7 +1337,8 @@ void eff_fun_attention( Character &char_self, effect &it )
                   char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
                 g->runtime().current_map();
     const tripoint_bub_ms pos = char_self.pos_bub( here );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *( char_self.world() != nullptr ? char_self.world() :
+                                     &g->runtime() )->creatures();
     tripoint_bub_ms dest( 0, 0, pos.z() );
     int tries = 0;
     do {
@@ -1409,7 +1416,8 @@ void eff_fun_asthma( Character &char_self, effect &it )
         it.set_duration( 0_turns );
     } else if( dur > 2_hours ) {
         char_self.add_msg_if_player( m_bad, _( "Your asthma overcomes you.\nYou asphyxiate." ) );
-        get_event_bus().send<event_type::dies_from_asthma_attack>( char_self.getID() );
+        ( char_self.world() != nullptr ? char_self.world() :
+          &g->runtime() )->events()->send<event_type::dies_from_asthma_attack>( char_self.getID() );
         char_self.hurtall( 500, nullptr );
     } else if( dur > 70_minutes && one_in( 120 ) ) {
         char_self.add_msg_if_player( m_bad, _( "You wheeze and gasp for air." ) );
@@ -1576,7 +1584,8 @@ void eff_fun_infected( Character &char_self, effect &it )
         }
     } else if( dur > 1_days ) {
         char_self.add_msg_if_player( m_bad, _( "You succumb to the infection." ) );
-        get_event_bus().send<event_type::dies_of_infection>( char_self.getID() );
+        ( char_self.world() != nullptr ? char_self.world() :
+          &g->runtime() )->events()->send<event_type::dies_of_infection>( char_self.getID() );
         char_self.set_all_parts_hp_cur( 0 );
     } else {
         advance_antibiotic_duration( char_self, it );

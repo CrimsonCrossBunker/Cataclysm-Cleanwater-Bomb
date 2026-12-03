@@ -12,6 +12,7 @@
 #include "coordinates.h"
 #include "debug.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "json.h"
 #include "map.h"
 #include "map_scale_constants.h"
@@ -23,6 +24,7 @@
 #include "type_id.h"
 #include "domains/map/map_world_ops.h"
 
+#include "sim/world/world_runtime.h"
 size_t mapgen_function_json_base::calc_index( const point_rel_ms &p ) const
 {
     if( p.x() >= mapgensize.x() ) {
@@ -582,7 +584,7 @@ void mapgen_function_json::generate( mapgendata &md )
     if( ter.is_rotatable() || ter.is_linear() ) {
         ccb::domains::maps::rotate( *(m),  ter.get_rotation() );
     }
-    set_queued_points();
+    set_queued_points( m->world() != nullptr ? *m->world() : g->runtime() );
 }
 
 bool mapgen_function_json::expects_predecessor() const

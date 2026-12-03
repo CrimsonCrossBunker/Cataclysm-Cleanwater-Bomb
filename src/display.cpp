@@ -159,7 +159,8 @@ std::string display::get_temp( const Character &u )
     std::string temp;
     if( u.cache_has_item_with( json_flag_THERMOMETER ) ||
         u.has_flag( json_flag_THERMOMETER ) ) {
-        temp = print_temperature( get_weather().get_temperature( u.pos_bub() ) );
+        temp = print_temperature( ( *( u.world() != nullptr ? *u.world() :
+                                       g->runtime() ).weather() ).get_temperature( u.pos_bub() ) );
     }
     if( temp.empty() ) {
         return "-";
@@ -294,7 +295,7 @@ std::string display::sundial_text_color( const Character &u, int width )
     const int sun_pos_idx = static_cast<int>( std::round( azm_sun / scale ) );
     const int moon_pos_idx = static_cast<int>( std::round( azm_moon / scale ) );
 
-    weather_manager &weather = get_weather();
+    weather_manager &weather = ( *( u.world() != nullptr ? *u.world() : g->runtime() ).weather() );
 
     // Sunlight that makes it through the weather is highlighted blue in proportion to sight_range
     const float incident_sun_light = incident_sunlight( weather.weather_id, calendar::turn );
@@ -1355,9 +1356,10 @@ std::string display::overmap_position_text( const tripoint_abs_omt &loc )
     return loc.to_string();
 }
 
-std::string display::current_position_text( const tripoint_abs_omt &loc )
+std::string display::current_position_text( const tripoint_abs_omt &loc,
+        const ccb::sim::WorldRuntime &rt )
 {
-    if( const timed_event *e = get_timed_events().get( timed_event_type::OVERRIDE_PLACE ) ) {
+    if( const timed_event *e = rt.timed_events()->get( timed_event_type::OVERRIDE_PLACE ) ) {
         return e->string_id;
     }
     overmapbuffer *omb = g ? g->runtime().overmaps() : nullptr;
@@ -1635,7 +1637,8 @@ std::pair<std::string, nc_color> display::snow_depth_text_color( const Character
 {
     const map &here = ( u.world() != nullptr && u.world()->active_map_context() != nullptr ) ?
                       u.world()->current_map() : g->runtime().current_map();
-    switch( get_weather().get_snow_cover( here, u.pos_bub() ) ) {
+    switch( ( *( u.world() != nullptr ? *u.world() : g->runtime() ).weather() ).get_snow_cover( here,
+            u.pos_bub() ) ) {
         case snow_cover::light:
             return { _( "Light snow" ), c_light_cyan };
         case snow_cover::medium:
@@ -1653,7 +1656,7 @@ std::pair<std::string, nc_color> display::weather_text_color( const Character &u
     if( u.posz() < 0 ) {
         return std::make_pair( _( "Underground" ), c_light_gray );
     } else {
-        weather_manager &weather = get_weather();
+        weather_manager &weather = ( *( u.world() != nullptr ? *u.world() : g->runtime() ).weather() );
         std::string weather_text = weather.weather_id->name.translated();
         nc_color weather_color = weather.weather_id->color;
         return std::make_pair( weather_text, weather_color );
@@ -1665,7 +1668,7 @@ std::pair<std::string, nc_color> display::wind_text_color( const Character &u )
     overmapbuffer &omb = ( u.world() && u.world()->overmaps() ) ? *u.world()->overmaps() :
                          *g->runtime().overmaps();
     const oter_id &cur_om_ter = omb.ter( u.pos_abs_omt() );
-    weather_manager &weather = get_weather();
+    weather_manager &weather = ( *( u.world() != nullptr ? *u.world() : g->runtime() ).weather() );
     double windpower = get_local_windpower( weather.windspeed, cur_om_ter,
                                             u.pos_abs(), weather.winddirection, g->is_sheltered( u.pos_bub() ) );
 

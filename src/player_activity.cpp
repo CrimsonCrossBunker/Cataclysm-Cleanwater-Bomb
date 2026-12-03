@@ -257,7 +257,9 @@ void player_activity::start_or_resume( Character &who, bool resuming )
     // last, as start function may have changed the type
     synchronize_type_with_actor();
     if( !client_firearm_view( who, type ) ) {
-        get_event_bus().send<event_type::character_starts_activity>( who.getID(), type, resuming );
+        ( who.world() != nullptr ? who.world() :
+          &g->runtime() )->events()->send<event_type::character_starts_activity>( who.getID(), type,
+                  resuming );
     }
 }
 
@@ -427,7 +429,9 @@ bool finish_completed_activity( player_activity &act, Character &you,
                        act.id().c_str(), you.identity().name );
         const std::uint64_t finished_identity = act.identity_generation();
         if( !client_firearm_view( you, act.id() ) ) {
-            get_event_bus().send<event_type::character_finished_activity>( you.getID(), act.id(), false );
+            ( you.world() != nullptr ? you.world() :
+              &g->runtime() )->events()->send<event_type::character_finished_activity>( you.getID(), act.id(),
+                      false );
         }
         if( !character_reference ||
             ( act && act.identity_generation() != finished_identity ) ) {
@@ -584,7 +588,8 @@ void player_activity::canceled( Character &who )
     }
     activity_helpers::clean_may_activity_occupancy_items_var( who );
     if( !view_only ) {
-        get_event_bus().send<event_type::character_finished_activity>( who.getID(), type, true );
+        ( who.world() != nullptr ? who.world() :
+          &g->runtime() )->events()->send<event_type::character_finished_activity>( who.getID(), type, true );
         if( !lifetime || ( *this && identity_generation() != identity ) ) {
             return;
         }

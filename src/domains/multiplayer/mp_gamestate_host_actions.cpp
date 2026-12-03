@@ -94,7 +94,8 @@ void handle_monster_name_action( remote_player_session &recipient, npc *remote, 
     try {
         const int nid = jo.get_int( "subject" );
         monster *subject = nid > 0 ? mp_session().replication.entity_ids.find_monster(
-                               nid, get_creature_tracker() ) : nullptr;
+                               nid, *( ( remote != nullptr && remote->world() != nullptr ) ?
+                                       remote->world()->creatures() : g->runtime().creatures() ) ) : nullptr;
         if( !subject ) {
             return;
         }
@@ -200,7 +201,7 @@ void handle_inventory_activity_action( remote_player_session &recipient, npc *re
         ctx.inventory_activity_state = &recipient.inventory_activity;
         ctx.pickup_state = &recipient.pickup;
         ctx.authorized = cancel || ( step && recipient.firearm.weapon == 0 );
-        const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &ctx );
+        const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
         ccb::protocol::InventoryActivityCmd inv_payload;
         inv_payload.operation = jo.get_string( "operation" );
         inv_payload.request_seq = jo.get_int64( "request" );
@@ -213,7 +214,7 @@ void handle_inventory_activity_action( remote_player_session &recipient, npc *re
             std::move( inv_payload )
         };
         commands.dispatch( rt, action_log, inv_cmd );
-        publish_mutation_log( action_log );
+        publish_mutation_log( rt, action_log );
         result = std::move( ctx.raw_response );
     } catch( const JsonError &error ) {
         if( const auto server = get_active_server() ) {
@@ -280,10 +281,10 @@ void handle_driving_action( remote_player_session &recipient, npc *remote,
             };
             ccb::domains::game::WorldCommandExecContext ctx;
             ctx.actor_override = remote;
-            const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &ctx );
+            const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
             const ccb::protocol::CommandResult drv_res =
                 rt.commands().dispatch( rt, action_log, drv_cmd );
-            publish_mutation_log( action_log );
+            publish_mutation_log( rt, action_log );
             if( action == "pldrive" && drv_res.status == ccb::protocol::CommandStatus::applied ) {
                 remote = mp_remote_actor( recipient );
                 if( !remote ) {
@@ -335,11 +336,11 @@ void handle_door_action( remote_player_session &recipient, npc *remote,
         };
         ccb::domains::game::WorldCommandExecContext ctx;
         ctx.actor_override = remote;
-        const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &ctx );
         ccb::sim::WorldRuntime &rt = g->runtime();
+        const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
         ccb::sim::WorldMutationLog action_log;
         rt.commands().dispatch( rt, action_log, door_cmd );
-        publish_mutation_log( action_log );
+        publish_mutation_log( rt, action_log );
     } catch( const JsonError &e ) {
         mp_log( std::string( "[cdda-mp] door parse error: " ) + e.what() );
     }
@@ -361,7 +362,8 @@ void handle_partner_action( remote_player_session &recipient, npc *remote,
             ctx.tap_partner = []( Character & a, Character & b ) {
                 tap_waiting_partner( a, b );
             };
-            const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &ctx );
+            ccb::sim::WorldRuntime &rt = g->runtime();
+            const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
             ccb::protocol::PartnerActionCmd partner_payload;
             partner_payload.operation = action;
             const ccb::protocol::WorldCommand partner_cmd{
@@ -370,11 +372,10 @@ void handle_partner_action( remote_player_session &recipient, npc *remote,
                 ccb::protocol::command_authority::player,
                 std::move( partner_payload )
             };
-            ccb::sim::WorldRuntime &rt = g->runtime();
             ccb::sim::WorldMutationLog action_log;
             const ccb::protocol::CommandResult res =
                 rt.commands().dispatch( rt, action_log, partner_cmd );
-            publish_mutation_log( action_log );
+            publish_mutation_log( rt, action_log );
             if( res.status == ccb::protocol::CommandStatus::applied && ctx.partner_moved ) {
                 if( action == "swap_with_partner" ) {
                     if( other ) {
@@ -528,8 +529,8 @@ void handle_wait_action( remote_player_session &recipient, npc *remote )
             " g_remote_moves=" + std::to_string( recipient.turn.remote_moves ) );
     ccb::domains::game::WorldCommandExecContext ctx;
     ctx.actor_override = remote;
-    const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( &ctx );
     ccb::sim::WorldRuntime &rt = g->runtime();
+    const ccb::domains::game::ScopedWorldCommandExecContext bind_ctx( rt, &ctx );
     ccb::sim::WorldMutationLog action_log;
     const ccb::protocol::WorldCommand wait_cmd{
         0,
@@ -538,7 +539,7 @@ void handle_wait_action( remote_player_session &recipient, npc *remote )
         ccb::protocol::WaitCmd{ 0 }
     };
     rt.commands().dispatch( rt, action_log, wait_cmd );
-    publish_mutation_log( action_log );
+    publish_mutation_log( rt, action_log );
     finish_remote_grant( recipient, "wait" );
     if( const auto srv = get_active_server() ) {
         send_post_action_state( *srv, recipient );

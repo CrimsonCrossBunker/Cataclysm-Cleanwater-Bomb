@@ -292,7 +292,8 @@ bool multi_zone_activity_actor::simulate_turn( player_activity &act, Character &
 
     const auto cache = progress;
     const bool use_cache = !check_only && current_activity != ACT_FETCH_REQUIRED;
-    const uint64_t revision = zone_manager::get_manager().revision();
+    const uint64_t revision = ( *( you.world() != nullptr ? *you.world() :
+                                   g->runtime() ).zones() ).revision();
     const bool cache_hit = use_cache && cache->act_type == current_activity &&
                            cache->scan_origin == abspos && cache->owner == you.getID() &&
                            cache->zone_revision == revision &&
@@ -310,7 +311,8 @@ bool multi_zone_activity_actor::simulate_turn( player_activity &act, Character &
             cache->sources = src_set;
             cache->act_type = current_activity;
             cache->scan_origin = abspos;
-            cache->zone_revision = zone_manager::get_manager().revision();
+            cache->zone_revision = ( *( you.world() != nullptr ? *you.world() :
+                                        g->runtime() ).zones() ).revision();
         }
     }
 
@@ -364,7 +366,7 @@ requirement_check_result multi_zone_activity_actor::check_requirements( Characte
 {
     const zone_query_context query = query_for( you );
     map &here = target_map( you );
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = ( *( you.world() != nullptr ? *you.world() : g->runtime() ).zones() );
     const activity_id act_id = get_type();
 
     bool &can_do_it = act_info.can_do;

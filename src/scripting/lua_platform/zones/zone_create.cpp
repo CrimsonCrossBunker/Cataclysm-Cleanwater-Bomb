@@ -23,6 +23,8 @@
 #include "lua_platform_handle.h"
 
 #include "scripting/lua_platform/zones/zones_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 namespace cata::lua_platform::zones_detail
 {
 bool require_boolean_option(
@@ -193,7 +195,7 @@ sol::table snapshot_option_descriptions(
 {
     const std::vector <
     std::pair<std::string, std::string >> descriptions =
-                                           entry.get_options().get_descriptions();
+                                           entry.options().get_descriptions();
     const std::size_t returned =
         std::min<std::size_t>(
             descriptions.size(),
@@ -241,7 +243,7 @@ sol::table snapshot_zone(
         script_game_id(
             "zone", entry.get_type().str() );
     result["type_name"] =
-        zone_manager::get_manager().
+        ( *g->runtime().zones() ).
         get_name_from_type(
             entry.get_type() );
     result["faction"] =
@@ -369,7 +371,7 @@ sol::table create_zone(
     }
 
     zone_manager &manager =
-        zone_manager::get_manager();
+        ( *g->runtime().zones() );
     for( zone_data &entry :
          manager.get_zones(
              options.faction ) ) {
@@ -450,7 +452,7 @@ bool duplicate_zone_exists(
     const zone_data *excluded )
 {
     for( zone_data &candidate :
-         zone_manager::get_manager().get_zones(
+         ( *g->runtime().zones() ).get_zones(
              faction_id(
                  identity.faction ) ) ) {
         if( &candidate != excluded &&
@@ -466,7 +468,7 @@ void recache_zone_state(
     const bool vehicle )
 {
     zone_manager &manager =
-        zone_manager::get_manager();
+        ( *g->runtime().zones() );
     if( vehicle ) {
         manager.cache_vzones();
     } else {

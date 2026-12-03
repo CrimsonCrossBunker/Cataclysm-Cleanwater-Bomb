@@ -844,7 +844,9 @@ bool mongroup::nemesis_targets( const character_id who ) const
     if( nemesis_mission_id < 0 ) {
         return who == g->runtime().u().getID();
     }
-    const mission *task = mission::find( nemesis_mission_id, true );
+    const auto *missions = g->runtime().missions();
+    const mission *task = missions != nullptr ? g->runtime().missions()->find( nemesis_mission_id,
+        true ) : nullptr;
     return task && task->get_type().goal == MGOAL_KILL_NEMESIS &&
            task->get_assigned_player_id() == who;
 }
@@ -854,6 +856,8 @@ bool mongroup::nemesis_orphaned() const
     if( behaviour != horde_behaviour::nemesis || nemesis_mission_id < 0 ) {
         return false;
     }
-    const mission *task = mission::find( nemesis_mission_id, true );
+    const auto *missions = g->runtime().missions();
+    const mission *task = missions != nullptr ? g->runtime().missions()->find( nemesis_mission_id,
+        true ) : nullptr;
     return !task || task->get_type().goal != MGOAL_KILL_NEMESIS || !task->is_assigned();
 }

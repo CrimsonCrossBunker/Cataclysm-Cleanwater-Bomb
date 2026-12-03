@@ -214,7 +214,8 @@ disassembly_roll_output roll_disassembly_recovery(
 
             item act_item = newit;
             if( ccb::domains::items::has_temperature( act_item ) ) {
-                ccb::domains::items::set_item_temperature( act_item, get_weather().get_temperature( loc ) );
+                ccb::domains::items::set_item_temperature( act_item,
+                        g->runtime().weather()->get_temperature( loc ) );
             }
             if( dis_item.has_flag( flag_FIT ) && act_item.has_flag( flag_VARSIZE ) ) {
                 act_item.set_flag( flag_FIT );

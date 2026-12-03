@@ -23,6 +23,8 @@ extern "C" {
 #include "lua_platform_handle.h"
 
 #include "scripting/lua_platform/achievements/achievements_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
 {
@@ -36,7 +38,7 @@ valid_achievement_ids()
 {
     std::unordered_set<achievement_id> result;
     for( const achievement *entry :
-         get_achievements().
+         ( *g->runtime().achievements() ).
          valid_achievements() ) {
         if( entry != nullptr ) {
             result.insert( entry->id );
@@ -55,7 +57,7 @@ sol::table snapshot_achievement_state(
         snapshot_achievement_definition(
             lua, entry );
     achievements_tracker &tracker =
-        get_achievements();
+        ( *g->runtime().achievements() );
     const bool valid =
         valid_ids.count( entry.id ) != 0;
     const achievement_completion completion =
@@ -138,7 +140,7 @@ sol::table list_achievement_states(
     value["has_more"] =
         last < matches.size();
     value["enabled"] =
-        get_achievements().
+        ( *g->runtime().achievements() ).
         is_enabled();
     return make_game_value_result(
                state, sol::make_object(
@@ -171,7 +173,7 @@ sol::table set_achievements_enabled(
     const bool enabled )
 {
     achievements_tracker &tracker =
-        get_achievements();
+        ( *g->runtime().achievements() );
     const bool before =
         tracker.is_enabled();
     tracker.set_enabled( enabled );
@@ -238,7 +240,7 @@ sol::table report_manual_achievement(
         } );
     }
     achievements_tracker &tracker =
-        get_achievements();
+        ( *g->runtime().achievements() );
     if( tracker.is_completed(
             entry.id ) !=
         achievement_completion::pending ) {
@@ -281,10 +283,10 @@ sol::table reset_manual_achievement(
         } );
     }
     const achievement_completion before =
-        get_achievements().
+        ( *g->runtime().achievements() ).
         is_completed(
             entry.id );
-    if( !get_achievements().
+    if( !( *g->runtime().achievements() ).
         reset_manual_achievement(
             entry ) ) {
         return make_game_error_result(
@@ -303,12 +305,12 @@ sol::table reset_manual_achievement(
             before );
     value["after"] =
         io::enum_to_string(
-            get_achievements().
+            ( *g->runtime().achievements() ).
             is_completed(
                 entry.id ) );
     value["changed"] =
         before !=
-        get_achievements().
+        ( *g->runtime().achievements() ).
         is_completed(
             entry.id );
     value["achievement"] =

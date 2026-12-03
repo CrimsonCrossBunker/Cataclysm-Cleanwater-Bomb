@@ -150,6 +150,8 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 
 
+#include "sim/world/world_runtime.h"
+#include "game.h"
 static const character_modifier_id character_modifier_swim_mod( "swim_mod" );
 static const efftype_id effect_depressants( "depressants" );
 static const efftype_id effect_downed( "downed" );
@@ -195,7 +197,8 @@ int ccb::domains::character::count_queued_effects( const Character &char_self,  
 
 void ccb::domains::character::init_new_character( Character &char_self )
 {
-    const scenario *scen = get_scenario();
+    const scenario *scen = ( char_self.world() != nullptr ? *char_self.world() :
+                             g->runtime() ).scenario();
     if( scen && scen->has_platform_start_handler() ) {
         ccb::sim::scripting::domain_script_port().invoke_character_start_handler(
             "scenario", scen->ident().str(), scen->platform_start_mod(),

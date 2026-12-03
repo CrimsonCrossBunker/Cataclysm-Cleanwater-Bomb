@@ -184,7 +184,8 @@ tripoint_bub_ms ccb::domains::character::adjacent_tile( const Character &char_se
     map &here = ( char_self.world() != nullptr &&
                   char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
                 g->runtime().current_map();
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( char_self.world() != nullptr ? *char_self.world() :
+                                       g->runtime() ).creatures() );
     for( const tripoint_bub_ms &p : here.points_in_radius( char_self.pos_bub(), 1 ) ) {
         if( p == char_self.pos_bub() ) {
             // Don't consider player position
@@ -230,7 +231,8 @@ std::function < bool( const tripoint_bub_ms & ) > Character::get_path_avoid() co
     // TODO: Add known traps in a way that doesn't destroy performance
 
     return [this, &here]( const tripoint_bub_ms & p ) {
-        Creature *critter = get_creature_tracker().creature_at( p, true );
+        Creature *critter = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).creature_at(
+                                p, true );
         return critter && critter->blocks_player_automove_npc() && this->sees( here, *critter );
     };
 }
@@ -300,7 +302,8 @@ void ccb::domains::character::stagger( Character &char_self )
     if( ccb::domains::maps::valid_move( here,  char_self.pos_bub(), below, false, true ) ) {
         valid_stumbles.push_back( below );
     }
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( char_self.world() != nullptr ? *char_self.world() :
+                                       g->runtime() ).creatures() );
     while( !valid_stumbles.empty() ) {
         bool blocked = false;
         const tripoint_bub_ms dest = random_entry_removed( valid_stumbles );
@@ -561,7 +564,8 @@ impact_surface_profile compute_impact_surface_profile( const Character &guy, map
 {
     impact_surface_profile out;
     out.effective_force = force;
-    Creature *critter = get_creature_tracker().creature_at( p );
+    Creature *critter = ( *( guy.world() != nullptr ? *guy.world() :
+                             g->runtime() ).creatures() ).creature_at( p );
     if( critter != &guy && critter != nullptr ) {
         out.target_name = critter->disp_name();
         // Slamming into creatures and NPCs
@@ -737,7 +741,7 @@ void Character::knock_back_to( const tripoint_bub_ms &to )
         return;
     }
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() );
     // First, see if we hit a monster
     if( monster *const critter = creatures.creature_at < monster > ( to ) ) {
         deal_damage( critter, bodypart_id( "torso" ), damage_instance( damage_bash,

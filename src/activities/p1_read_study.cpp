@@ -284,8 +284,9 @@ bool apply_learner_book_skill_and_proficiencies(
 
         // levels up the skill
         if( newSkillLevel != originalSkillLevel ) {
-            get_event_bus().send<event_type::gains_skill_level>(
-                learner.getID(), skill, skill_level.knowledgeLevel() );
+            ( *( you.world() != nullptr ? *you.world() :
+                 g->runtime() ).events() ).send<event_type::gains_skill_level>(
+                     learner.getID(), skill, skill_level.knowledgeLevel() );
             if( !activity_current() ) {
                 return true;
             }
@@ -564,8 +565,9 @@ bool read_activity_actor::npc_read( npc &learner )
 
         const int newSkillLevel = skill_level.knowledgeLevel();
         if( newSkillLevel != originalSkillLevel ) {
-            get_event_bus().send<event_type::gains_skill_level>(
-                learner.getID(), skill, skill_level.knowledgeLevel() );
+            ( *( learner.world() != nullptr ? *learner.world() :
+                 g->runtime() ).events() ).send<event_type::gains_skill_level>(
+                     learner.getID(), skill, skill_level.knowledgeLevel() );
 
             if( display_messages ) {
                 add_msg( m_good, _( "%s increases their %s level." ), learner.disp_name(),
@@ -613,7 +615,8 @@ void read_activity_actor::finish( player_activity &act, Character &who )
                                who.world()->controls()->controlled( who ) : who.has_native_player_control();
     const bool is_mabook = book->type->use_methods.count( "MA_MANUAL" ) != 0;
     if( player_reader ) {
-        get_event_bus().send<event_type::reads_book>( who.getID(), book->typeId() );
+        ( *( who.world() != nullptr ? *who.world() : g->runtime() ).events() ).send<event_type::reads_book>
+        ( who.getID(), book->typeId() );
         if( !activity_current() || cancel_if_invalid( act, who ) ) {
             return;
         }

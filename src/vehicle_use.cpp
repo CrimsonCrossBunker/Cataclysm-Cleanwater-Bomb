@@ -343,14 +343,16 @@ void ccb::domains::vehicles::topology::connect( vehicle &/*veh_self*/,  map *her
     }
 }
 
-double ccb::domains::vehicles::fuel::engine_cold_factor( const vehicle &veh_self,  map &here, const vehicle_part &vp )
+double ccb::domains::vehicles::fuel::engine_cold_factor( const vehicle &veh_self,  map &here,
+        const vehicle_part &vp )
 {
     if( !vp.info().has_flag( "E_COLD_START" ) ) {
         return 0.0;
     }
 
     const tripoint_bub_ms pos = veh_self.bub_part_pos( here, vp );
-    double eff_temp = units::to_fahrenheit( get_weather().get_temperature( pos ) );
+    double eff_temp = units::to_fahrenheit( ( *( veh_self.world() != nullptr ? *veh_self.world() :
+        g->runtime() ).weather() ).get_temperature( pos ) );
     if( !vp.has_fault_flag( "BAD_COLD_START" ) ) {
         eff_temp = std::min( eff_temp, 20.0 );
     }
@@ -942,9 +944,10 @@ void ccb::domains::vehicles::interaction::operate_reaper( vehicle &veh_self,  ma
         // The old crop and its complete yield are settled before any hook.
         // An unattended vehicle has no character to receive these effects.
         if( Character *who = operation.actor() ) {
-            get_event_bus().send<event_type::character_harvests_plant>(
-                who->getID(), tool.position.raw(), seed_snapshot.typeId(), furniture,
-                plant_count, seed_count );
+            ( *( veh_self.world() != nullptr ? *veh_self.world() :
+                 g->runtime() ).events() ).send<event_type::character_harvests_plant>(
+                     who->getID(), tool.position.raw(), seed_snapshot.typeId(), furniture,
+                     plant_count, seed_count );
             if( !operation.valid() ) {
                 return;
             }
@@ -1084,8 +1087,9 @@ void ccb::domains::vehicles::interaction::operate_planter( vehicle &veh_self,  m
             continue;
         }
         const itype_id seed_type = planted_seed->typeId();
-        get_event_bus().send<event_type::character_plants_seed>(
-            who->getID(), tool.position.raw(), seed_type, furn_f_plant_seed );
+        ( *( veh_self.world() != nullptr ? *veh_self.world() :
+             g->runtime() ).events() ).send<event_type::character_plants_seed>(
+                 who->getID(), tool.position.raw(), seed_type, furn_f_plant_seed );
         if( !operation.valid() ) {
             return;
         }

@@ -2,6 +2,7 @@
 #include "domains/vehicles/vehicle_collision.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 static const ammo_effect_str_id ammo_effect_IGNITE( "IGNITE" );
 static const ammo_effect_str_id ammo_effect_INCENDIARY( "INCENDIARY" );
 static const ammo_effect_str_id ammo_effect_LASER( "LASER" );
@@ -94,7 +95,8 @@ void ccb::domains::maps::batter( map &map_self,  const tripoint_bub_ms &p, int p
 
 void ccb::domains::maps::crush( map &map_self,  const tripoint_bub_ms &p )
 {
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( map_self.world() != nullptr ? *map_self.world() :
+                                       g->runtime() ).creatures() );
     Character *crushed_player = creatures.creature_at<Character>( map_self.get_abs( p ) );
 
     if( crushed_player != nullptr ) {

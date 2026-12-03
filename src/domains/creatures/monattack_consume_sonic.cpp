@@ -7,6 +7,7 @@
 #include "domains/map/map_world_ops.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -373,7 +374,8 @@ bool mattack::shriek_stun( monster *z )
 
     units::angle target_angle = coord_to_angle( z->pos_bub(), target->pos_bub() );
     units::angle cone_angle = 20_degrees;
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( z != nullptr &&
+                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
     for( const tripoint_bub_ms &cone : here.points_in_radius( z->pos_bub(), 4 ) ) {
         units::angle tile_angle = coord_to_angle( z->pos_bub().raw(), cone.raw() );
         units::angle diff = units::abs( target_angle - tile_angle );
@@ -523,7 +525,9 @@ bool mattack::parrot_at_danger( monster *parrot )
 {
     const map &here = target_map( parrot );
 
-    Creature *other = get_creature_tracker().find_reachable( *parrot, [parrot,
+    Creature *other = ( *( parrot != nullptr &&
+                           parrot->world() != nullptr ? *parrot->world() : g->runtime() ).creatures() ).find_reachable(
+                          *parrot, [parrot,
     &here]( Creature * creature ) {
         if( !creature->is_hallucination() && one_in( 20 ) ) {
             if( creature->has_multi_part_anatomy() ) {
@@ -560,7 +564,8 @@ bool mattack::eat_clone( monster *z )
     monster *nearest_clone = nullptr;
     int nearest_distance = search_range + 1;
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( z != nullptr &&
+                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), search_range ) ) {
         monster *critter = creatures.creature_at<monster>( p );
         if( critter != nullptr && critter->type->id == mon_devourer_daitya_clone ) {

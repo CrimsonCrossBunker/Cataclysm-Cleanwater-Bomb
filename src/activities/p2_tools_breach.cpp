@@ -516,7 +516,8 @@ void prying_activity_actor::handle_prying( Character &who )
     }
 
     if( pdata.alarm ) {
-        get_event_bus().send<event_type::triggers_alarm>( who.getID() );
+        ( *( who.world() != nullptr ? *who.world() :
+             g->runtime() ).events() ).send<event_type::triggers_alarm>( who.getID() );
         sounds::sound( who.pos_bub(), 40, sounds::sound_t::alarm, _( "an alarm sound!" ), true,
                        "environment",
                        "alarm" );

@@ -268,9 +268,11 @@ std::optional<int> place_npc_iuse::use( Character *p, item &, map *here,
     const tripoint_range<tripoint_bub_ms> target_range = points_in_radius( npc_origin, place_randomly ? radius : 0 );
 
     const std::optional<tripoint_bub_ms> target_pos =
-    random_point( target_range, [here]( const tripoint_bub_ms & t ) {
+    random_point( target_range, [here, p]( const tripoint_bub_ms & t ) {
         return here->passable_through( t ) &&
-               !get_creature_tracker().creature_at( t );
+               !( *( p->world() != nullptr &&
+                     p->world()->creatures() != nullptr ? p->world()->creatures() :
+                     g->runtime().creatures() ) ).creature_at( t );
     } );
 
     if( !target_pos.has_value() ) {

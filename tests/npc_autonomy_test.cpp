@@ -950,7 +950,7 @@ TEST_CASE( "npc_autonomy_disabling_sharing_does_not_disable_authorized_surplus_d
     const item medicine( itype_id( "bandages" ), calendar::turn, 12 );
     REQUIRE( guy.i_add( medicine ) );
     guy.rules.clear_flag( ally_rule::share_supplies );
-    zone_manager &zones = zone_manager::get_manager();
+    zone_manager &zones = get_zone_manager();
     zones.clear();
     const on_out_of_scope cleanup( [&zones]() {
         zones.clear();

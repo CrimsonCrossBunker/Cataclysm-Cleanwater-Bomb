@@ -3,6 +3,7 @@
 #include "domains/map/map_items_ops.h"
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
+#include "clzones.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_bullet( "bullet" );
@@ -49,7 +50,7 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
                        "%s doesn't already have an escape path.  Checking for retreat zone.", identity_.name );
         zone_type_id retreat_zone = zone_type_NPC_RETREAT;
         const tripoint_abs_ms abs_pos = pos_abs();
-        const zone_manager &mgr = zone_manager::get_manager();
+        const zone_manager &mgr = *( world() != nullptr ? world() : &g->runtime() )->zones();
         std::optional<tripoint_abs_ms> retreat_target = mgr.get_nearest( retreat_zone, abs_pos,
             MAX_VIEW_DISTANCE, identity_.fac_id );
         // if there is a retreat zone in range, go there
@@ -490,7 +491,7 @@ void npc::regen_ai_cache()
                   world()->active_map_context() != nullptr ) ? world()->current_map() :
                 g->runtime().current_map();
     auto i = std::begin( ai_cache.sound_alerts );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *( world() != nullptr ? world() : &g->runtime() )->creatures();
     if( has_trait( trait_RETURN_TO_START_POS ) &&
         mission != NPC_MISSION_CAMP_RESIDENT ) {
         if( !guard_pos ) {

@@ -134,7 +134,7 @@ void clear_items( const int zlevel )
 
 void clear_zones()
 {
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = ( *g->runtime().zones() );
     zm.clear();
 }
 
@@ -179,7 +179,7 @@ void clear_map_with_vision( int zmin, int zmax, bool with_vision )
     }
     ccb::domains::maps::process_items( here );
     clear_basecamps();
-    get_weather().snow_depth_map.clear();
+    ( *g->runtime().weather() ).snow_depth_map.clear();
     // Set a chunk of overmap passability cache to all passable.
     const tripoint_abs_sm &abs_sub = here.get_abs_sub();
     const tripoint_abs_omt abs_omt = project_to<coords::omt>( abs_sub );

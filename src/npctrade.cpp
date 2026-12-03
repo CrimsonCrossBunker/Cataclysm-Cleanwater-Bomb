@@ -762,7 +762,8 @@ trade_item_locations npc_trading::get_trade_item_locations( Character &you, npc 
     }
     if( trader.is_shopkeeper() ) {
         add_fallback_zone( trader );
-        zone_manager &zmgr = zone_manager::get_manager();
+        zone_manager &zmgr = ( *( you.world() != nullptr &&
+                                  you.world()->zones() != nullptr ? you.world()->zones() : g->runtime().zones() ) );
         const std::unordered_set<tripoint_bub_ms> src =
             zmgr.get_point_set_loot( trader.pos_abs(), pickup_range, trader.get_fac_id() );
         for( const tripoint_bub_ms &pt : src ) {

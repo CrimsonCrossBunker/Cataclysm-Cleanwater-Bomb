@@ -1052,7 +1052,8 @@ void push_swimmable_critter_aside( vehicle &veh, map &here, int part, int coll_v
     const std::set<tripoint_abs_ms> &cur_points = veh.get_points( true );
     // push the animal out of way until it's no longer in our vehicle and not in
     // anyone else's position
-    while( get_creature_tracker().creature_at( end_pos, true ) ||
+    while( ( here.world() != nullptr ? here.world() : &g->runtime() )->creatures()->creature_at(
+               end_pos, true ) ||
            cur_points.find( end_pos ) != cur_points.end() ||
            projected_points.find( end_pos ) != projected_points.end() ) {
         start_pos = end_pos;
@@ -1393,7 +1394,8 @@ veh_collision vehicle::part_collision( map &here, int part, const tripoint_abs_m
     // Vertical collisions need to be handled differently
     // All collisions have to be either fully vertical or fully horizontal for now
     const bool vert_coll = bash_floor || p.z() != abs_part_pos( part ).z();
-    Creature *critter = get_creature_tracker().creature_at( p, true );
+    Creature *critter = ( here.world() != nullptr ? here.world() :
+                          &g->runtime() )->creatures()->creature_at( p, true );
     Character *ph = dynamic_cast<Character *>( critter );
 
     Character *driver = get_driver( here );
@@ -1767,7 +1769,8 @@ bool ccb::domains::vehicles::kinematics::check_heli_descend( const vehicle &veh_
     }
     int count = 0;
     int air_count = 0;
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *( here.world() != nullptr ? here.world() :
+                                     &g->runtime() )->creatures();
     for( const tripoint_abs_ms &pt : veh_self.get_points( true ) ) {
         const tripoint_bub_ms pos = here.get_bub( pt );
         tripoint_bub_ms below( pos + tripoint::below );
@@ -1807,7 +1810,8 @@ bool ccb::domains::vehicles::kinematics::check_heli_ascend( const vehicle &veh_s
     if( veh_self.sm_pos.z() + 1 >= OVERMAP_HEIGHT ) {
         return false; // don't allow trying to ascend to max zlevel
     }
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *( here.world() != nullptr ? here.world() :
+                                     &g->runtime() )->creatures();
     for( const tripoint_abs_ms &pt : veh_self.get_points( true ) ) {
         const tripoint_bub_ms pos = here.get_bub( pt );
         const tripoint_bub_ms above( pos + tripoint::above );

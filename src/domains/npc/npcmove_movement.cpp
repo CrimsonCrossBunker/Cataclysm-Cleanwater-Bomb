@@ -217,7 +217,7 @@ void npc::move_to( const tripoint_bub_ms &pt, bool no_bashing, std::set<tripoint
         move_pause();
     }
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *( world() != nullptr ? world() : &g->runtime() )->creatures();
     const bool attacking = creatures.creature_at<monster>( p ) != nullptr;
     if( !move_effects( attacking ) ) {
         mod_moves( -get_speed() );

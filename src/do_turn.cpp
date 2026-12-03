@@ -276,12 +276,12 @@ bool cleanup_at_end()
             : std::chrono::duration_cast<std::chrono::seconds>(
                 std::chrono::steady_clock::now() - g->sim_world().time_of_last_load );
         std::chrono::seconds total_time_played = g->sim_world().time_played_at_last_load + time_since_load;
-        get_event_bus().send<event_type::game_over>( total_time_played );
+        g->runtime().events()->send<event_type::game_over>( total_time_played );
         // Struck the save_player_data here to forestall Weirdness
         g->move_save_to_graveyard();
         g->write_memorial_file( g->stats().value_of( event_statistic_last_words )
                                 .get<cata_variant_type::string>() );
-        get_memorial().clear();
+        g->runtime().memorial()->clear();
         handle_world_end_after_death( u );
         if( g->sim_world().gamemode ) {
             g->sim_world().gamemode = std::make_unique<special_game>(); // null gamemode or something..
@@ -298,7 +298,7 @@ bool cleanup_at_end()
     sfx::fade_audio_group( sfx::group::context_themes, 300 );
     sfx::fade_audio_group( sfx::group::low_stamina, 300 );
 
-    zone_manager::get_manager().clear();
+    g->runtime().zones()->clear();
 
     // Stop/join producers and invalidate session state before releasing maps.
     cata_mp::mp_on_world_exit();
@@ -379,7 +379,7 @@ void update_character_environment( Character &u )
 {
     ccb::domains::character::update_bodytemp( u );
     {
-        weather_manager &weather = get_weather();
+        weather_manager &weather = *( u.world() != nullptr ? u.world() : &g->runtime() )->weather();
         ccb::domains::character::update_body_wetness( u,  *weather.weather_precise );
         ccb::domains::character::apply_wetness_morale( u,  weather.temperature );
     }
@@ -501,8 +501,10 @@ static void process_single_monster_turn( game &g_inst, avatar &u, map &m, monste
         critter.try_biosignature();
         critter.try_reproduce();
     }
+    creature_tracker &creatures = *( critter.world() != nullptr ? critter.world() :
+                                     &g->runtime() )->creatures();
     while( critter.get_moves() > 0 && !critter.is_dead() &&
-           get_creature_tracker().is_present( &critter ) && !critter.has_effect( effect_ridden ) ) {
+           creatures.is_present( &critter ) && !critter.has_effect( effect_ridden ) ) {
         critter.made_footstep = false;
         // Controlled critters don't make their own plans
         if( !critter.has_effect( effect_controlled ) ) {
@@ -512,11 +514,11 @@ static void process_single_monster_turn( game &g_inst, avatar &u, map &m, monste
             critter.set_moves( 0 );
             break;
         }
-        if( !critter.is_dead() && !get_creature_tracker().is_present( &critter ) ) {
+        if( !critter.is_dead() && !creatures.is_present( &critter ) ) {
             break;
         }
         critter.move(); // Move one square, possibly hit u
-        if( !critter.is_dead() && !get_creature_tracker().is_present( &critter ) ) {
+        if( !critter.is_dead() && !creatures.is_present( &critter ) ) {
             break;
         }
         critter.process_triggers();
@@ -890,10 +892,10 @@ bool game::do_turn()
         if( advance_view ) {
             if( sim_world().new_game ) {
                 sim_world().new_game = false;
-                get_weather().on_game_start();
+                runtime().weather()->on_game_start();
             }
-            get_weather().temperature_cache.clear();
-            get_weather().update_weather();
+            runtime().weather()->temperature_cache.clear();
+            runtime().weather()->update_weather();
             reset_light_level();
             for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; ++z ) {
                 ccb::domains::maps::set_lightmap_cache_dirty( here,  z );
@@ -979,7 +981,7 @@ bool game::step_headless_turn( bool process_avatar_activities )
 void game::simulate_turn_prefix()
 {
     CATA_PROFILE_SCOPE();
-    weather_manager &weather = get_weather();
+    weather_manager &weather = *runtime().weather();
 
     // Increment game turn
     if( sim_world().new_game ) {
@@ -1008,13 +1010,13 @@ void game::simulate_turn_prefix()
         load_npcs();
     }
 
-    timed_event_manager &timed_events = get_timed_events();
+    timed_event_manager &timed_events = *runtime().timed_events();
     timed_events.process();
-    get_item_wakeups().process( calendar::turn );
+    runtime().item_wakeups()->process( calendar::turn );
     if( calendar::once_every( 1_hours ) ) {
         get_craft_reservations().sweep_expired_records();
     }
-    mission::process_all();
+    runtime().missions()->process_all();
     map &m = runtime().current_map();
     if( calendar::once_every( 1_days ) && !sim_world().u.in_sleep_state() ) {
         ccb::domains::character::maybe_gain_insensitivity( sim_world().u );
@@ -1280,7 +1282,7 @@ void game::simulate_turn_suffix()
         calc_driving_offset( veh );
     }
 
-    scent_map &scent = get_scent();
+    scent_map &scent = *runtime().scent();
     overmapbuffer &omb = *runtime().overmaps();
     // No-scent debug mutation has to be processed here or else it takes time to start working
     if( !sim_world().u.has_flag( json_flag_NO_SCENT ) ) {
@@ -1340,7 +1342,7 @@ void game::simulate_turn_suffix()
 
     // Compute zones in original creature order. Optional workers prepare only
     // owned geometry values; no worker reads or mutates a live creature.
-    get_creature_tracker().precompute_all_zones();
+    runtime().creatures()->precompute_all_zones();
 
     // Host waiting and sleep still advance every monster turn. Fast-forward
     // changes presentation cadence, never simulation or acknowledgements.
@@ -1373,7 +1375,7 @@ void game::simulate_turn_suffix()
     // Moving them here keeps simulation advancing every tick regardless of
     // whether the renderer is gated.
     if( session.has_regions() || ( levz >= 0 && !sim_world().u.is_underwater() ) ) {
-        handle_weather_effects( get_weather().weather_id );
+        handle_weather_effects( *runtime().weather(), runtime().weather()->weather_id );
     }
 
     m.invalidate_visibility_cache();

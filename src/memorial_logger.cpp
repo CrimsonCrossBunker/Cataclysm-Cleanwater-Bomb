@@ -431,8 +431,10 @@ void memorial_logger::write_text_memorial( std::ostream &file,
     //Lifetime stats
     file << _( "Lifetime Stats and Scores" ) << eol;
 
-    for( const score *scr : get_stats().valid_scores() ) {
-        file << indent << scr->description( get_stats() ) << eol;
+    for( const score *scr : ( *( world() != nullptr &&
+                                 world()->stats() != nullptr ? world()->stats() : g->runtime().stats() ) ).valid_scores() ) {
+        file << indent << scr->description( ( *( world() != nullptr &&
+                world()->stats() != nullptr ? world()->stats() : g->runtime().stats() ) ) ) << eol;
     }
     file << eol;
 
@@ -447,12 +449,16 @@ void memorial_logger::write_json_memorial( std::ostream &memorial_file ) const
     jsout.start_object();
     jsout.member( "memorial_version", 1 );
     jsout.member( "log", log );
-    jsout.member( "achievements", get_achievements() );
-    jsout.member( "stats", get_stats() );
+    jsout.member( "achievements", ( *( world() != nullptr &&
+                                       world()->achievements() != nullptr ? world()->achievements() : g->runtime().achievements() ) ) );
+    jsout.member( "stats", ( *( world() != nullptr &&
+                                world()->stats() != nullptr ? world()->stats() : g->runtime().stats() ) ) );
 
     std::map<string_id<score>, cata_variant> scores;
-    for( const score *scr : get_stats().valid_scores() ) {
-        scores.emplace( scr->id, scr->value( get_stats() ) );
+    for( const score *scr : ( *( world() != nullptr &&
+                                 world()->stats() != nullptr ? world()->stats() : g->runtime().stats() ) ).valid_scores() ) {
+        scores.emplace( scr->id, scr->value( ( *( world() != nullptr &&
+                world()->stats() != nullptr ? world()->stats() : g->runtime().stats() ) ) ) );
     }
     jsout.member( "scores", scores );
 

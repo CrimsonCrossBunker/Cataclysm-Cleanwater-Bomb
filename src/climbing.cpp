@@ -356,7 +356,7 @@ climbing_aid::condition_list climbing_aid::detect_conditions( Character &you,
     map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
                 you.world()->current_map() : g->runtime().current_map();
 
-    fall_scan fall( examp );
+    fall_scan fall( you.world() != nullptr ? *you.world() : g->runtime(), examp );
 
     auto detect_you_character_flag = [&you]( condition & cond ) {
         return you.has_flag( json_character_flag( cond.flag ) );
@@ -405,10 +405,10 @@ climbing_aid::condition_list climbing_aid::detect_conditions( Character &you,
     return list;
 }
 
-climbing_aid::fall_scan::fall_scan( const tripoint_bub_ms &examp )
+climbing_aid::fall_scan::fall_scan( ccb::sim::WorldRuntime &rt, const tripoint_bub_ms &examp )
 {
-    map &here = g->runtime().current_map();
-    creature_tracker &creatures = get_creature_tracker();
+    map &here = rt.current_map();
+    creature_tracker &creatures = *rt.creatures();
 
     this->examp = examp;
     height = 0;

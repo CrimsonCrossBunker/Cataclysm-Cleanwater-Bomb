@@ -238,7 +238,7 @@ static diary_entry_opt mission_change( const int &elem, diary_page *const prevpa
     if( !prevpage ||
         std::find( prevpage->mission_active.begin(), prevpage->mission_active.end(),
                    elem ) != prevpage->mission_active.end() ) {
-        const mission *miss = mission::find( elem );
+        const mission *miss = ( *g->runtime().missions() ).find( elem );
         if( miss != nullptr ) {
             return { { miss->name(), miss->get_description() } };
         }

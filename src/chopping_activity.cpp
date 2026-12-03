@@ -164,7 +164,7 @@ tripoint_rel_ms automatic_fall_direction( const Character &who, const tripoint_b
     for( const point &candidate : candidates ) {
         bool occupied = false;
         for( const auto &tile : line_to( position, position + 3 * candidate ) ) {
-            if( get_creature_tracker().creature_at( tile ) ) {
+            if( g->runtime().creatures()->creature_at( tile ) ) {
                 occupied = true;
                 break;
             }
@@ -347,7 +347,8 @@ void chop_tree_activity_actor::finish( player_activity &act, Character &who )
     if( lifetime ) {
         who.add_msg_if_player( m_good, _( "You finish chopping down a tree." ) );
     }
-    get_event_bus().send<event_type::cuts_tree>( operator_id );
+    ( who.world() != nullptr ? who.world() : &g->runtime() )->events()->send<event_type::cuts_tree>
+    ( operator_id );
 }
 
 void chop_tree_activity_actor::serialize( JsonOut &out ) const

@@ -1,4 +1,6 @@
 #include "npc_internal.h"
+#include "sim/world/world_runtime.h"
+#include "mission.h"
 
 static std::map<string_id<npc_template>, npc_template> npc_templates;
 
@@ -308,7 +310,8 @@ void npc::load_npc_template( const string_id<npc_template> &ident )
     chatbin.talk_mission_describe_urgent = tguy.chatbin.talk_mission_describe_urgent;
 
     for( const mission_type_id &miss_id : tguy.miss_ids ) {
-        add_new_mission( mission::reserve_new( miss_id, getID() ) );
+        add_new_mission( ( world() != nullptr ? world() : &g->runtime() )->missions()->reserve_new( miss_id,
+                getID() ) );
     }
     identity_.death_eocs = tguy.identity().death_eocs;
     identity_.lua_platform_death_mod = tguy.identity().lua_platform_death_mod;

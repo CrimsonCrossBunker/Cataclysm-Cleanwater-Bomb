@@ -4,6 +4,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_grass( "t_grass" );
 static const ter_str_id ter_t_tree_birch( "t_tree_birch" );
@@ -59,8 +60,10 @@ void ccb::domains::maps::handle_decayed_corpse( map &map_self,  const item &it, 
         anything_left = roll > 0;
         for( int i = 0; i < roll; i++ ) {
             if( ccb::domains::items::has_temperature( harvest ) ) {
-                ccb::domains::items::set_item_temperature( harvest,  get_weather().get_area_temperature( project_to<coords::omt>
-                    ( pnt ) ) );
+                ccb::domains::items::set_item_temperature( harvest,
+                    ( *( map_self.world() != nullptr ? *map_self.world() :
+                         g->runtime() ).weather() ).get_area_temperature( project_to<coords::omt>
+                             ( pnt ) ) );
             }
             map_self.add_item_or_charges( map_self.get_bub( pnt ), harvest, false );
             if( anything_left && notify_player ) {
@@ -73,9 +76,11 @@ void ccb::domains::maps::handle_decayed_corpse( map &map_self,  const item &it, 
 }
 
 
-void ccb::domains::maps::rotten_item_spawn( map &map_self,  const item &item, const tripoint_bub_ms &pnt )
+void ccb::domains::maps::rotten_item_spawn( map &map_self,  const item &item,
+        const tripoint_bub_ms &pnt )
 {
-    if( get_creature_tracker().creature_at( pnt ) != nullptr ) {
+    if( ( *( map_self.world() != nullptr ? *map_self.world() : g->runtime() ).creatures() ).creature_at(
+            pnt ) != nullptr ) {
         return;
     }
     const auto &comest = item.get_comestible();
@@ -124,17 +129,20 @@ void ccb::domains::maps::fill_funnels( map &map_self,  const tripoint_bub_ms &p,
     units::volume maxvolume = 0_ml;
     auto biggest_container = items.end();
     for( auto candidate = items.begin(); candidate != items.end(); ++candidate ) {
-        if( ccb::domains::items::is_funnel_container( *(candidate),  maxvolume ) ) {
+        if( ccb::domains::items::is_funnel_container( *( candidate ),  maxvolume ) ) {
             biggest_container = candidate;
         }
     }
     if( biggest_container != items.end() ) {
-        retroactively_fill_from_funnel( *biggest_container, tr, since, calendar::turn, map_self.get_abs( p ) );
+        retroactively_fill_from_funnel( *( map_self.world() != nullptr ? *map_self.world() :
+                                           g->runtime() ).weather(),
+                                        *biggest_container, tr, since, calendar::turn, map_self.get_abs( p ) );
     }
 }
 
 
-void ccb::domains::maps::rad_scorch( map &map_self,  const tripoint_bub_ms &p, const time_duration &time_since_last_actualize )
+void ccb::domains::maps::rad_scorch( map &map_self,  const tripoint_bub_ms &p,
+                                     const time_duration &time_since_last_actualize )
 {
     const int rads = ccb::domains::maps::get_radiation( map_self,  p );
     if( rads == 0 ) {

@@ -3,6 +3,7 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -49,7 +50,8 @@ static const trait_id trait_THRESH_MYCUS( "THRESH_MYCUS" );
 bool mattack::growplants( monster *z )
 {
     map &here = target_map( z );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( z != nullptr &&
+                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 3 ) ) {
 
         // Only affect natural, dirtlike terrain or trees.
@@ -169,7 +171,9 @@ static bool has_vine_parent( monster *z )
     if( !z->has_dest() || !target_map( z ).inbounds( z->get_dest() ) ) {
         return false;
     }
-    const monster *parent = get_creature_tracker().creature_at<monster>( z->get_dest() );
+    const monster *parent = ( *( z != nullptr &&
+                                 z->world() != nullptr ? *z->world() : g->runtime() ).creatures() ).creature_at<monster>
+                            ( z->get_dest() );
     return parent != nullptr && parent->type->id == mon_creeper_hub;
 }
 
@@ -181,7 +185,8 @@ bool mattack::vine( monster *z )
     }
     int vine_neighbors = 0;
     map &here = target_map( z );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( z != nullptr &&
+                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
     z->mod_moves( -to_moves<int>( 1_seconds ) );
     for( const tripoint_bub_ms &dest : here.points_in_radius( z->pos_bub(), 1 ) ) {
         Creature *critter = creatures.creature_at( dest );
@@ -275,7 +280,8 @@ bool mattack::triffid_heartbeat( monster *z )
     const tripoint_bub_ms pos = player_character.pos_bub( here );
     const tripoint_bub_ms z_pos = z->pos_bub( here );
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( z != nullptr &&
+                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
     static pathfinding_settings root_pathfind( {{damage_bash, 10}}, 20, 50, 0, false, false, false,
     false, false, false );
     const pathfinding_target pf_t = pathfinding_target::point( z_pos );

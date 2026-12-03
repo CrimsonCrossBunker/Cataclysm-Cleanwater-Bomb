@@ -348,7 +348,7 @@ bool game::can_climb_down_using( Character &who, const tripoint_bub_ms &examp,
 } ) ) {
         return false;
     }
-    const climbing_aid::fall_scan fall( examp );
+    const climbing_aid::fall_scan fall( runtime(), examp );
     const int height = ccb::internal::game_split::effective_vehicle_ladder_climb_height( aid,
         conditions, aid.down.max_height );
     return fall.height > 0 && height > 0 &&
@@ -366,7 +366,7 @@ std::optional<std::string> game::climb_down_prompt( Character &you,
     }
     const climbing_aid &aid = aid_id.obj();
     map &here = runtime().current_map();
-    const climbing_aid::fall_scan fall( examp );
+    const climbing_aid::fall_scan fall( runtime(), examp );
     const climbing_aid::condition_list conditions = climbing_aid::detect_conditions( you, examp );
     const int effective_max_height = ccb::internal::game_split::effective_vehicle_ladder_climb_height(
                                          aid, conditions,
@@ -629,7 +629,7 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
     }
 
     // Scan the height of the drop and what's in the way.
-    const climbing_aid::fall_scan fall( examp );
+    const climbing_aid::fall_scan fall( runtime(), examp );
     const climbing_aid::condition_list conditions = climbing_aid::detect_conditions( you, examp );
     const int effective_max_height = ccb::internal::game_split::effective_vehicle_ladder_climb_height(
                                          aid, conditions,

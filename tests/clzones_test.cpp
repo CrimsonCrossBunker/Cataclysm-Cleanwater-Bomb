@@ -130,7 +130,7 @@ int count_items_or_charges( const tripoint_bub_ms src, const itype_id &id,
 void create_tile_zone( const std::string &name, const zone_type_id &zone_type, tripoint_abs_ms pos,
                        bool veh = false )
 {
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.add( name, zone_type, faction_your_followers, false, true, pos, pos, nullptr, veh );
 }
 
@@ -144,7 +144,7 @@ TEST_CASE( "zone_manager_remove_invalidates_area_cache", "[zones]" )
     clear_avatar();
     clear_map_without_vision();
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     const tripoint_bub_ms zone_pos( 60, 60, 0 );
@@ -183,7 +183,7 @@ TEST_CASE( "zone_manager_personal_zone_count_resets_on_reload", "[zones]" )
     clear_avatar();
     clear_map_without_vision();
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     dummy.setpos( here, tripoint_bub_ms( 60, 60, 0 ) );
@@ -223,7 +223,7 @@ TEST_CASE( "vehicle_zone_identity_distinguishes_same_mount_and_refresh_return",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     const tripoint_bub_ms vehicle_pos( 60, 60, 0 );
@@ -275,7 +275,7 @@ TEST_CASE( "vehicle_zone_identity_survives_shift_and_refresh", "[zones][vehicle]
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     const tripoint_bub_ms vehicle_pos( 60, 60, 0 );
@@ -339,7 +339,7 @@ TEST_CASE( "vehicle_zone_remove_uses_non_global_map_context", "[zones][vehicle]"
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     tinymap other_map( &g->runtime() );
@@ -373,7 +373,7 @@ TEST_CASE( "vehicle_zone_edit_snapshot_failure_is_fail_closed", "[zones][vehicle
 {
     clear_avatar();
     clear_map_without_vision();
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     zone_data detached_zone( "Detached", zone_type_LOOT_FOOD, faction_your_followers,
@@ -446,7 +446,7 @@ TEST_CASE( "zone_unloading_ammo_belts", "[zones][items][ammo_belt][activities][u
 TEST_CASE( "zone_sorting_comestibles_", "[zones][items][food][activities]" )
 {
     clear_map_without_vision();
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
 
     const tripoint_abs_ms origin_pos;
     create_tile_zone( "Food", zone_type_LOOT_FOOD, tripoint_abs_ms::zero + tripoint::east );
@@ -685,7 +685,7 @@ TEST_CASE( "zone_sorting_skips_items_with_unreachable_destinations",
 
     // Verify the destination is recognized for sorting
     item test_food( itype_test_apple );
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     REQUIRE( zm.get_near_zone_type_for_item( test_food, start_abs ) == zone_type_LOOT_FOOD );
 
     // Run the sort activity
@@ -709,7 +709,7 @@ TEST_CASE( "zone_sorting_skips_source_when_all_destinations_count_full",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -747,7 +747,7 @@ TEST_CASE( "zone_sorting_skips_source_when_all_destinations_count_full",
         REQUIRE( inserted >= cargo_fill_target - 1 );
 
         create_tile_zone( "Food", zone_type_LOOT_FOOD, dest_abs, /*veh=*/true );
-        REQUIRE( zone_manager::get_manager().has_vehicle( zone_type_LOOT_FOOD, dest_abs ) );
+        REQUIRE( get_zone_manager().has_vehicle( zone_type_LOOT_FOOD, dest_abs ) );
     }
 
     SECTION( "ground destination at max_item_in_square" ) {
@@ -772,7 +772,7 @@ TEST_CASE( "zone_sorting_skips_source_when_all_destinations_count_full",
     here.invalidate_map_cache( 0 );
     ccb::domains::maps::build_map_cache( here,  0, true );
 
-    REQUIRE( zone_manager::get_manager().get_near_zone_type_for_item(
+    REQUIRE( get_zone_manager().get_near_zone_type_for_item(
                  item( itype_test_apple ), src_abs ) == zone_type_LOOT_FOOD );
 
     bool pickup_failure = false;
@@ -794,7 +794,7 @@ TEST_CASE( "zone_sorting_activity_terminates_with_count_full_vehicle_destination
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -862,7 +862,7 @@ TEST_CASE( "zone_sorting_with_grabbed_single_tile_vehicle",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     // Player at source tile - no routing needed to reach source
     const tripoint_bub_ms start_pos( 60, 60, 0 );
@@ -895,7 +895,7 @@ TEST_CASE( "zone_sorting_with_grabbed_single_tile_vehicle",
     here.invalidate_map_cache( 0 );
     ccb::domains::maps::build_map_cache( here,  0, true );
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     item test_food( itype_test_apple );
     REQUIRE( zm.get_near_zone_type_for_item( test_food, start_abs ) == zone_type_LOOT_FOOD );
 
@@ -920,7 +920,7 @@ TEST_CASE( "zone_sorting_with_grabbed_multi_tile_vehicle",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     // Player at source tile
     const tripoint_bub_ms start_pos( 60, 60, 0 );
@@ -952,7 +952,7 @@ TEST_CASE( "zone_sorting_with_grabbed_multi_tile_vehicle",
     here.invalidate_map_cache( 0 );
     ccb::domains::maps::build_map_cache( here,  0, true );
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     item test_food( itype_test_apple );
     REQUIRE( zm.get_near_zone_type_for_item( test_food, start_abs ) == zone_type_LOOT_FOOD );
 
@@ -977,7 +977,7 @@ TEST_CASE( "zone_sorting_cart_on_source_full_inventory",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -1018,7 +1018,7 @@ TEST_CASE( "zone_sorting_cart_on_source_full_inventory",
     here.invalidate_map_cache( 0 );
     ccb::domains::maps::build_map_cache( here,  0, true );
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     item test_food( itype_test_apple );
     REQUIRE( zm.get_near_zone_type_for_item( test_food,
             here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
@@ -1045,7 +1045,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_from_cart",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -1065,7 +1065,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_from_cart",
     // Zones: vehicle UNSORTED at source (items in cart cargo need vehicle zone),
     // LOOT_FOOD adjacent (east of player)
     create_tile_zone( "Unsorted", zone_type_LOOT_UNSORTED, src_abs, true );
-    REQUIRE( zone_manager::get_manager().has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
+    REQUIRE( get_zone_manager().has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
     const tripoint_bub_ms dest_pos = start_pos + tripoint::east;
     const tripoint_abs_ms dest_abs = here.get_abs( dest_pos );
     here.ter_set( dest_pos, ter_t_floor );
@@ -1080,7 +1080,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_from_cart",
     here.invalidate_map_cache( 0 );
     ccb::domains::maps::build_map_cache( here,  0, true );
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     item test_food( itype_test_apple );
     REQUIRE( zm.get_near_zone_type_for_item( test_food,
             here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
@@ -1103,7 +1103,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_full_inventory",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -1122,7 +1122,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_full_inventory",
 
     // Vehicle UNSORTED zone (items in cart cargo need vehicle zone)
     create_tile_zone( "Unsorted", zone_type_LOOT_UNSORTED, src_abs, true );
-    REQUIRE( zone_manager::get_manager().has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
+    REQUIRE( get_zone_manager().has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
     const tripoint_bub_ms dest_pos = start_pos + tripoint::east;
     const tripoint_abs_ms dest_abs = here.get_abs( dest_pos );
     here.ter_set( dest_pos, ter_t_floor );
@@ -1143,7 +1143,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_full_inventory",
     here.invalidate_map_cache( 0 );
     ccb::domains::maps::build_map_cache( here,  0, true );
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     item test_food( itype_test_apple );
     REQUIRE( zm.get_near_zone_type_for_item( test_food,
             here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
@@ -1167,7 +1167,7 @@ TEST_CASE( "zone_sorting_direct_delivery_to_cart",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -1199,7 +1199,7 @@ TEST_CASE( "zone_sorting_direct_delivery_to_cart",
     here.invalidate_map_cache( 0 );
     ccb::domains::maps::build_map_cache( here,  0, true );
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     item test_food( itype_test_apple );
     REQUIRE( zm.get_near_zone_type_for_item( test_food,
             here.get_abs( start_pos ) ) == zone_type_LOOT_FOOD );
@@ -1225,7 +1225,7 @@ TEST_CASE( "zone_sorting_cart_source_with_dest_zone",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -1273,7 +1273,7 @@ TEST_CASE( "zone_sorting_direct_delivery_cart_full",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -1337,7 +1337,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_adjacent_dest",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -1356,7 +1356,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_adjacent_dest",
 
     // Vehicle UNSORTED zone (items in cart cargo need vehicle zone)
     create_tile_zone( "Unsorted", zone_type_LOOT_UNSORTED, src_abs, true );
-    REQUIRE( zone_manager::get_manager().has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
+    REQUIRE( get_zone_manager().has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
     const tripoint_bub_ms dest_pos = start_pos + tripoint::east;
     const tripoint_abs_ms dest_abs = here.get_abs( dest_pos );
     here.ter_set( dest_pos, ter_t_floor );
@@ -1393,7 +1393,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_walled_dest_preserves_item",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -1412,7 +1412,7 @@ TEST_CASE( "zone_sorting_virtual_pickup_walled_dest_preserves_item",
 
     // Vehicle UNSORTED zone (items in cart cargo need vehicle zone)
     create_tile_zone( "Unsorted", zone_type_LOOT_UNSORTED, src_abs, true );
-    REQUIRE( zone_manager::get_manager().has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
+    REQUIRE( get_zone_manager().has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
 
     // Destination walled off: LOOT_FOOD zone surrounded by walls
     const tripoint_bub_ms dest_pos = start_pos + tripoint( 5, 0, 0 );
@@ -1457,7 +1457,7 @@ TEST_CASE( "zone_sorting_adjacent_ground_delivery",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -1504,7 +1504,7 @@ TEST_CASE( "zone_sorting_vehicle_on_terrain_unsorted_both_items",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -1525,7 +1525,7 @@ TEST_CASE( "zone_sorting_vehicle_on_terrain_unsorted_both_items",
     cart->set_owner( dummy );
     dummy.grab( object_type::VEHICLE, tripoint_rel_ms::south );
 
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = get_zone_manager();
     mgr.cache_vzones();
     REQUIRE( mgr.has_terrain( zone_type_LOOT_UNSORTED, src_abs ) );
     REQUIRE( !mgr.has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
@@ -1568,7 +1568,7 @@ TEST_CASE( "zone_sorting_vehicle_unsorted_zone_ground_items_ignored",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -1589,7 +1589,7 @@ TEST_CASE( "zone_sorting_vehicle_unsorted_zone_ground_items_ignored",
     // Create vehicle UNSORTED zone
     create_tile_zone( "Unsorted", zone_type_LOOT_UNSORTED, src_abs, true );
 
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = get_zone_manager();
     REQUIRE( !mgr.has_terrain( zone_type_LOOT_UNSORTED, src_abs ) );
     REQUIRE( mgr.has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
 
@@ -1631,7 +1631,7 @@ TEST_CASE( "zone_sorting_both_zones_at_same_position",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -1655,7 +1655,7 @@ TEST_CASE( "zone_sorting_both_zones_at_same_position",
     // Create vehicle UNSORTED zone
     create_tile_zone( "Unsorted Vehicle", zone_type_LOOT_UNSORTED, src_abs, true );
 
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = get_zone_manager();
     mgr.cache_vzones();
     REQUIRE( mgr.has_terrain( zone_type_LOOT_UNSORTED, src_abs ) );
     REQUIRE( mgr.has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
@@ -1695,7 +1695,7 @@ TEST_CASE( "zone_sorting_terrain_zone_sorts_non_grabbed_vehicle_cargo",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -1716,7 +1716,7 @@ TEST_CASE( "zone_sorting_terrain_zone_sorts_non_grabbed_vehicle_cargo",
     van->set_owner( dummy );
     // No grab - this is a parked vehicle
 
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = get_zone_manager();
     mgr.cache_vzones();
     REQUIRE( mgr.has_terrain( zone_type_LOOT_UNSORTED, src_abs ) );
     REQUIRE( !mgr.has_vehicle( zone_type_LOOT_UNSORTED, src_abs ) );
@@ -1757,7 +1757,7 @@ TEST_CASE( "zone_sorting_has_terrain_has_vehicle_helpers",
     map &here = get_map();
 
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms pos_a_bub( 60, 60, 0 );
     const tripoint_abs_ms pos_a = here.get_abs( pos_a_bub );
@@ -1782,7 +1782,7 @@ TEST_CASE( "zone_sorting_has_terrain_has_vehicle_helpers",
     // Create terrain-only zone at pos_b (no vehicle there)
     create_tile_zone( "Food Ground B", zone_type_LOOT_FOOD, pos_b );
 
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = get_zone_manager();
     mgr.cache_vzones();
 
     // pos_a: both terrain and vehicle zones
@@ -1810,7 +1810,7 @@ TEST_CASE( "zone_sorting_fast_delivers_nearby_sources",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms s1_pos( 60, 60, 0 );
     dummy.setpos( here, s1_pos );
@@ -1873,7 +1873,7 @@ TEST_CASE( "zone_sorting_fast_delivers_with_grabbed_vehicle",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms s1_pos( 60, 60, 0 );
     dummy.setpos( here, s1_pos );
@@ -1938,7 +1938,7 @@ TEST_CASE( "zone_sorting_adjacent_dest_both_full",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -2019,7 +2019,7 @@ TEST_CASE( "zone_sorting_adjacent_ground_dest_full",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -2082,7 +2082,7 @@ TEST_CASE( "zone_sorting_vehicle_dest_cargo_full_ground_fallback",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -2148,7 +2148,7 @@ TEST_CASE( "zone_sorting_terrain_zone_vehicle_cargo_no_loop",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -2216,7 +2216,7 @@ TEST_CASE( "zone_sorting_multi_dest_processes_all_items",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     // Layout: dest1 is 1 tile north of source, player 1 tile south.
     // When the sort picks up the first item (apple, destined for PFOOD
@@ -2306,7 +2306,7 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -2375,7 +2375,7 @@ TEST_CASE( "zone_sorting_fast_delivery_preserves_heavy_items_with_cart",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     // Low strength so the drag gate triggers at reasonable weights.
     // str 4 -> arm_str ~4, weight_capacity = 13+16 = 29 kg
@@ -2530,7 +2530,7 @@ TEST_CASE( "route_with_grab_strength_gating",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     const tripoint_bub_ms dest_pos( 60, 70, 0 );
@@ -2591,7 +2591,7 @@ TEST_CASE( "route_cache_invalidation_on_mass_change",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     const tripoint_bub_ms dest_pos( 60, 70, 0 );
@@ -2634,7 +2634,7 @@ TEST_CASE( "route_cache_invalidation_on_mass_change",
     CHECK( len_after == INT_MAX );
 
     dummy.grab( object_type::NONE );
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
     clear_map_without_vision();
 }
 
@@ -2695,7 +2695,7 @@ TEST_CASE( "zone_sort_think_prunes_empty_sources", "[zones][items][activities][s
     // 20x20 UNSORTED zone -- 400 tiles, mostly empty
     const tripoint_abs_ms zone_start = here.get_abs( start_pos - point( 10, 10 ) );
     const tripoint_abs_ms zone_end = here.get_abs( start_pos + point( 9, 9 ) );
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.add( "Unsorted", zone_type_LOOT_UNSORTED, faction_your_followers,
             false, true, zone_start, zone_end );
 
@@ -2791,7 +2791,7 @@ TEST_CASE( "multi_zone_vehicle_repair_large_zone_no_hang",
     dummy.mind().activity = player_activity();
     dummy.mind().backlog.clear();
     ccb::domains::character::clear_destination( dummy );
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     dummy.setpos( here, start_pos );
@@ -2811,7 +2811,7 @@ TEST_CASE( "multi_zone_vehicle_repair_large_zone_no_hang",
     // 20x20 VEHICLE_REPAIR zone -- 400 tiles, mostly empty
     const tripoint_abs_ms zone_start = here.get_abs( start_pos - point( 10, 10 ) );
     const tripoint_abs_ms zone_end = here.get_abs( start_pos + point( 9, 9 ) );
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.add( "Vehicle Repair", zone_type_VEHICLE_REPAIR, faction_your_followers,
             false, true, zone_start, zone_end );
 
@@ -2970,7 +2970,7 @@ TEST_CASE( "zone_sort_viewport_lifecycle", "[zones][viewport][activities]" )
 
     clear_avatar();
     clear_map();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     // Layout:
     //   source (UNSORTED) at (60,60)
@@ -3347,7 +3347,7 @@ TEST_CASE( "zone_sort_sealed_liquid_container_is_sorted_normally",
     REQUIRE( !ccb::domains::items::is_bucket_nonempty( container ) );
 
     // Verify zone classification recognizes this item
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = get_zone_manager();
     REQUIRE( mgr.get_near_zone_type_for_item( container, start_abs ) == zone_type_LOOT_DEFAULT );
 
     here.add_item_or_charges( start_pos, container );
@@ -3408,7 +3408,7 @@ TEST_CASE( "npc_zone_sorting_ignores_personal_zones", "[zones][items][activities
     clear_avatar();
     clear_map_without_vision();
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     // NPC camp area: source and destination are static zones
@@ -3467,7 +3467,7 @@ TEST_CASE( "npc_zone_sorting_works_when_personal_overlaps_static",
     clear_avatar();
     clear_map_without_vision();
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     // Camp source
@@ -3524,7 +3524,7 @@ TEST_CASE( "npc_zone_sorting_ignores_personal_unsorted_source",
     clear_avatar();
     clear_map_without_vision();
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     // Avatar with a personal UNSORTED zone at relative (0,0,0)
@@ -3571,7 +3571,7 @@ TEST_CASE( "npc_zone_sorting_from_vehicle_unsorted_source",
     clear_avatar();
     clear_map_without_vision();
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     // Avatar stands nearby with a personal FOOD zone so skip_personal is true.
@@ -3635,7 +3635,7 @@ TEST_CASE( "npc_zone_sorting_to_vehicle_destination",
     clear_avatar();
     clear_map_without_vision();
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     // Avatar stands nearby with a personal FOOD zone so skip_personal is true.
@@ -3696,7 +3696,7 @@ TEST_CASE( "vehicle_zone_refresh_preserves_personal_zone_positions",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
@@ -3772,7 +3772,7 @@ TEST_CASE( "avatar_zone_sorting_multi_tile_personal_zones",
     clear_avatar();
     clear_map_without_vision();
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     const tripoint_bub_ms player_pos( 60, 60, 0 );
@@ -3841,7 +3841,7 @@ TEST_CASE( "avatar_zone_sorting_non_adjacent_personal_zones",
     clear_avatar();
     clear_map_without_vision();
 
-    zone_manager &zm = zone_manager::get_manager();
+    zone_manager &zm = get_zone_manager();
     zm.clear();
 
     const tripoint_bub_ms player_pos( 60, 60, 0 );
@@ -3978,7 +3978,7 @@ TEST_CASE( "zone_sorting_adjacent_sources_do_not_oscillate",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     // low strength, grass everywhere except the tiles set below, so the cart's
     // drag limit is reachable with a handful of boulders
@@ -4033,7 +4033,7 @@ TEST_CASE( "zone_custom_filter_query_spans_the_whole_zone",
 {
     clear_map_without_vision();
     map &here = get_map();
-    zone_manager &zmgr = zone_manager::get_manager();
+    zone_manager &zmgr = get_zone_manager();
     zmgr.clear();
 
     const int zone_width = 4;
@@ -4130,7 +4130,7 @@ TEST_CASE( "zone_sorting_drag_refused_items_reach_the_inventory",
 
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     const tripoint_bub_ms start_pos( 60, 60, 0 );
     const tripoint_bub_ms src_pos = start_pos + tripoint::south;
@@ -4306,7 +4306,7 @@ TEST_CASE( "zone_activity_zero_move_passes_are_bounded",
     avatar &dummy = get_avatar();
     clear_avatar();
     clear_map_without_vision();
-    zone_manager::get_manager().clear();
+    get_zone_manager().clear();
 
     // budget with empty coord_set, matching zone_activity_actor
     const int budget = 8;
@@ -4539,7 +4539,7 @@ TEST_CASE( "zone_gunmod_removal_preserves_location_and_resumes_sorting",
     clear_map_without_vision();
     avatar &you = get_avatar();
     map &here = get_map();
-    zone_manager &zones = zone_manager::get_manager();
+    zone_manager &zones = get_zone_manager();
     zones.clear();
     on_out_of_scope cleanup( [&]() {
         you.cancel_activity();

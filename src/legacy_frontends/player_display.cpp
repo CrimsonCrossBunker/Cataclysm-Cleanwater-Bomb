@@ -67,6 +67,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_combat_ops.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 

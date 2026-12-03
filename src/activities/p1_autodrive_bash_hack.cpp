@@ -438,7 +438,8 @@ void hacking_activity_actor::finish( player_activity &act, Character &who )
         case hack_result::FAIL:
             // currently all things that can be hacked have equivalent alarm failure states.
             // this may not always be the case with new hackable things.
-            get_event_bus().send<event_type::triggers_alarm>( who.getID() );
+            ( *( who.world() != nullptr ? *who.world() :
+                 g->runtime() ).events() ).send<event_type::triggers_alarm>( who.getID() );
             sounds::sound( who.pos_bub(), MAX_VIEW_DISTANCE, sounds::sound_t::music, _( "an alarm sound!" ),
                            true,
                            "environment", "alarm" );

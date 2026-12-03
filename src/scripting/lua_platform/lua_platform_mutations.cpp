@@ -32,6 +32,8 @@ extern "C" {
 #include "units.h"
 
 #include "scripting/lua_platform/mutations/mutations_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
 {
@@ -157,7 +159,7 @@ sol::table grant_state(
             "The engine rejected mutation '" + id.str() + "'"
         } );
     }
-    get_event_bus().send<event_type::gains_mutation>(
+    ( *g->runtime().events() ).send<event_type::gains_mutation>(
         character->getID(), id );
     character = resolve_exact_character(
                     handle, runtime_generation,
@@ -245,7 +247,7 @@ sol::table remove_state(
         if( character->has_base_trait( id ) ) {
             character->toggle_trait( id, mutation_variant_id( *character, id, false ) );
         } else {
-            get_event_bus().send<event_type::loses_mutation>(
+            ( *g->runtime().events() ).send<event_type::loses_mutation>(
                 character->getID(), id );
             character = resolve_exact_character(
                             handle, runtime_generation,

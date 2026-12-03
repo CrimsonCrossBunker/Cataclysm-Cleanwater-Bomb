@@ -23,6 +23,8 @@
 #include "lua_platform_handle.h"
 
 #include "scripting/lua_platform/zones/zones_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 namespace cata::lua_platform::zones_detail
 {
 std::string zone_kind( const bool personal, const bool vehicle )
@@ -184,7 +186,7 @@ zone_data *resolve_zone(
         return nullptr;
     }
     std::vector<zone_manager::ref_zone_data> zones =
-        zone_manager::get_manager().get_zones(
+        ( *g->runtime().zones() ).get_zones(
             faction_id( token.faction ) );
     for( zone_data &entry : zones ) {
         if( !token_matches_zone(

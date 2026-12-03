@@ -45,7 +45,9 @@ monster_movement_plan::monster_movement_plan( monster &source, map &here,
     hallucination_( source.is_hallucination() ),
     effect_pacified_( source.has_effect( effect_pacified ) )
 {
-    Creature *occupant = get_creature_tracker().creature_at( proposal.step, hallucination_ );
+    Creature *occupant = ( *( here.world() != nullptr &&
+                              here.world()->creatures() != nullptr ? here.world()->creatures() :
+                              g->runtime().creatures() ) ).creature_at( proposal.step, hallucination_ );
     if( occupant ) {
         had_occupant_ = true;
         occupant_ = occupant->get_safe_reference();
@@ -76,7 +78,8 @@ monster_movement_result monster_movement_plan::commit( const monster_movement_pr
     }
     Creature *observed = source_.get();
     monster *source = observed ? observed->as_monster() : nullptr;
-    creature_tracker &tracker = get_creature_tracker();
+    creature_tracker &tracker = ( *( here.world() != nullptr &&
+                                     here.world()->creatures() != nullptr ? here.world()->creatures() : g->runtime().creatures() ) );
     // Pin only on the owner. A Lua hook may remove an actor during an action;
     // removed actors cannot continue the fall-through sequence.
     // find pins the live registered actor at the captured position. No owner

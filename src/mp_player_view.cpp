@@ -440,7 +440,8 @@ void write_mission_view( JsonOut &out, const Character &who )
     std::map<int, const mission *> records;
     const auto collect = [&]( const std::vector<mission *> &list ) {
         for( mission *candidate : list ) {
-            if( const mission *live = mission::find_by_address( candidate ) ) {
+            if( const mission *live = ( who.world() != nullptr ? *who.world() :
+                                        g->runtime() ).missions()->find_by_address( candidate ) ) {
                 records.emplace( live->get_id(), live );
             }
         }
@@ -448,7 +449,8 @@ void write_mission_view( JsonOut &out, const Character &who )
     collect( who.get_active_missions() );
     collect( who.get_completed_missions() );
     collect( who.get_failed_missions() );
-    for( const mission *live : mission::get_all_active() ) {
+    for( const mission *live : ( who.world() != nullptr ? *who.world() :
+                                 g->runtime() ).missions()->get_all_active() ) {
         if( live != nullptr && live->get_assigned_player_id() == who.getID() ) {
             records.emplace( live->get_id(), live );
         }
@@ -457,7 +459,8 @@ void write_mission_view( JsonOut &out, const Character &who )
         for( const npc &guy : g->all_npcs() ) {
             collect( guy.chatbin.missions );
             collect( guy.chatbin.missions_assigned );
-            if( const mission *selected = mission::find_by_address( guy.chatbin.mission_selected ) ) {
+            if( const mission *selected = ( who.world() != nullptr ? *who.world() :
+                                            g->runtime() ).missions()->find_by_address( guy.chatbin.mission_selected ) ) {
                 records.emplace( selected->get_id(), selected );
             }
         }
@@ -483,7 +486,7 @@ void apply_mission_view( const JsonObject &message, Character &who )
             mission synced;
             synced.deserialize( record );
             if( synced.get_id() > 0 ) {
-                mission::sync_replica( synced );
+                ( who.world() != nullptr ? *who.world() : g->runtime() ).missions()->sync_replica( synced );
             }
         }
     }

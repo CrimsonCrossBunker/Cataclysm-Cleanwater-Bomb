@@ -7,6 +7,7 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "sim/world/world_runtime.h"
+#include "memorial_logger.h"
 
 static const bionic_id bio_uncanny_dodge( "bio_uncanny_dodge" );
 static const damage_type_id damage_cut( "cut" );
@@ -67,9 +68,10 @@ bool mattack::fungus_fortify( monster *z )
                 player_character.set_mutation( trait_THRESH_MARLOSS );
                 here.ter_set( player_character.pos_bub(),
                               ter_t_marloss ); // We only show you the door.  You walk through it on your own.
-                get_memorial().add(
-                    pgettext( "memorial_male", "Was shown to the Marloss Gateway." ),
-                    pgettext( "memorial_female", "Was shown to the Marloss Gateway." ) );
+                ( *( z->world() != nullptr &&
+                     z->world()->memorial() != nullptr ? z->world()->memorial() : g->runtime().memorial() ) ).add(
+                         pgettext( "memorial_male", "Was shown to the Marloss Gateway." ),
+                         pgettext( "memorial_female", "Was shown to the Marloss Gateway." ) );
                 add_msg( m_good,
                          _( "You wake up in a Marloss bush.  Almost *cradled* in it, actually, as though it grew there for you." ) );
                 add_msg( m_good,

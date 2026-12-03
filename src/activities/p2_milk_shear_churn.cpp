@@ -52,7 +52,8 @@ void milk_activity_actor::do_turn( player_activity &act, Character &who )
 {
     map &here = target_map( who );
     const tripoint_bub_ms source_pos = here.get_bub( monster_coords );
-    monster *source_mon = get_creature_tracker().creature_at<monster>( source_pos );
+    monster *source_mon = ( *( who.world() != nullptr ? *who.world() :
+                               g->runtime() ).creatures() ).creature_at<monster>( source_pos );
     if( source_mon == nullptr ) {
         // We might end up here if the creature dies while being milked
         who.add_msg_if_player( m_bad, _( "The udders slip out of your hands." ) );
@@ -87,7 +88,8 @@ void milk_activity_actor::finish( player_activity &act, Character &who )
     act.set_to_null();
     map &here = target_map( who );
     const tripoint_bub_ms source_pos = here.get_bub( monster_coords );
-    monster *source_mon = get_creature_tracker().creature_at<monster>( source_pos );
+    monster *source_mon = ( *( who.world() != nullptr ? *who.world() :
+                               g->runtime() ).creatures() ).creature_at<monster>( source_pos );
     if( source_mon == nullptr ) {
         debugmsg( "could not find source creature for liquid transfer" );
         return;
@@ -125,7 +127,8 @@ void milk_activity_actor::canceled( player_activity &, Character &who )
         return;
     }
     const tripoint_bub_ms source_pos = target_map( who ).get_bub( monster_coords );
-    monster *source_mon = get_creature_tracker().creature_at<monster>( source_pos );
+    monster *source_mon = ( *( who.world() != nullptr ? *who.world() :
+                               g->runtime() ).creatures() ).creature_at<monster>( source_pos );
     if( source_mon ) {
         source_mon->remove_effect( effect_tied );
     }
@@ -208,7 +211,8 @@ std::unique_ptr<activity_actor> milk_activity_actor::deserialize( JsonValue &jsi
 
 void shearing_activity_actor::start( player_activity &act, Character &who )
 {
-    monster *mon = get_creature_tracker().creature_at<monster>( mon_coords );
+    monster *mon = ( *( who.world() != nullptr ? *who.world() :
+                        g->runtime() ).creatures() ).creature_at<monster>( mon_coords );
     if( !mon ) {
         debugmsg( "shearing lost monster when starting" );
         act.set_to_null();
@@ -283,7 +287,8 @@ void shearing_activity_actor::do_turn( player_activity &, Character &who )
 
 void shearing_activity_actor::finish( player_activity &act, Character &who )
 {
-    monster *mon = get_creature_tracker().creature_at<monster>( mon_coords );
+    monster *mon = ( *( who.world() != nullptr ? *who.world() :
+                        g->runtime() ).creatures() ).creature_at<monster>( mon_coords );
     if( !mon ) {
         debugmsg( "shearing monster at position disappeared" );
         act.set_to_null();
@@ -334,9 +339,10 @@ void shearing_activity_actor::finish( player_activity &act, Character &who )
     act.set_to_null();
 }
 
-void shearing_activity_actor::canceled( player_activity &, Character & )
+void shearing_activity_actor::canceled( player_activity &, Character &who )
 {
-    monster *mon = get_creature_tracker().creature_at<monster>( mon_coords );
+    monster *mon = ( who.world() != nullptr ? *who.world() :
+                     g->runtime() ).creatures()->creature_at<monster>( mon_coords );
     if( !mon ) {
         return;
     }

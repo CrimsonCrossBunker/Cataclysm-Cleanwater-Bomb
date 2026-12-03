@@ -316,7 +316,9 @@ bool tile_has_sufficient_sunlight( const map &m, const tripoint_bub_ms &p )
     if( !m.is_outside( p ) || p.z() < 0 ) {
         return false;
     }
-    const weather_type_id wtype = current_weather( m.get_abs( p ), calendar::turn );
+    const weather_type_id wtype = current_weather( *( m.world() != nullptr &&
+        m.world()->weather() != nullptr ? m.world()->weather() : g->runtime().weather() ), m.get_abs( p ),
+        calendar::turn );
     return incident_sun_irradiance( wtype, calendar::turn ) > irradiance::high;
 }
 

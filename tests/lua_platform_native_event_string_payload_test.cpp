@@ -24,6 +24,7 @@
 #include "lua_platform_runtime_internal.h"
 #include "lua_platform_sol.h"
 #include "talker.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 namespace
 {

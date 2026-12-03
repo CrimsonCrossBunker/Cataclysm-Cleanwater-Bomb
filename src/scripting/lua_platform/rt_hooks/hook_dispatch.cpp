@@ -5,6 +5,8 @@
 #include "event_bus.h"
 #include "event_subscriber.h"
 #include "lua_platform_loader.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::detail
 {
@@ -258,7 +260,7 @@ void start_runtime_event_bridge()
 {
     if( !event_bridge ) {
         event_bridge = std::make_unique<platform_event_bridge>();
-        get_event_bus().subscribe( event_bridge.get() );
+        ( *g->runtime().events() ).subscribe( event_bridge.get() );
     }
 }
 

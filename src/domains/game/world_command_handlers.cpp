@@ -54,8 +54,6 @@ namespace ccb::domains::game
 namespace
 {
 
-WorldCommandExecContext *g_exec_ctx = nullptr;
-
 protocol::world_coord to_wc( const tripoint_abs_ms &p ) noexcept
 {
     return protocol::world_coord{ p.x(), p.y(), p.z() };
@@ -84,9 +82,10 @@ Character *resolve_actor( sim::WorldRuntime &rt, const protocol::ActorRef &actor
     if( !cid.is_valid() ) {
         return nullptr;
     }
-    if( g_exec_ctx != nullptr && g_exec_ctx->actor_override != nullptr &&
-        g_exec_ctx->actor_override->getID() == cid ) {
-        return g_exec_ctx->actor_override->is_dead_state() ? nullptr : g_exec_ctx->actor_override;
+    WorldCommandExecContext *const ctx = active_world_command_exec_context( rt );
+    if( ctx != nullptr && ctx->actor_override != nullptr &&
+        ctx->actor_override->getID() == cid ) {
+        return ctx->actor_override->is_dead_state() ? nullptr : ctx->actor_override;
     }
     Character *primary = rt.services().primary_character;
     if( primary != nullptr && primary->getID() == cid ) {
@@ -260,7 +259,8 @@ protocol::CommandResult handle_throw( sim::WorldRuntime &rt, sim::WorldMutationL
         return protocol::CommandResult::rejected( "invalid_actor", "Actor or map unavailable" );
     }
     if( thr.item_id.empty() ) {
-        const cata_mp::peek_authorization *peek = g_exec_ctx != nullptr ? g_exec_ctx->peek : nullptr;
+        WorldCommandExecContext *const ctx = active_world_command_exec_context( rt );
+        const cata_mp::peek_authorization *peek = ctx != nullptr ? ctx->peek : nullptr;
         return combat::default_combat_system().execute( cmd, *who, *here, peek, &log );
     }
     if( !thr.target ) {
@@ -318,20 +318,21 @@ protocol::CommandResult handle_firearm( sim::WorldRuntime &rt, sim::WorldMutatio
                     who->pos_abs(), target_abs, spent, "firearm" );
         return protocol::CommandResult::applied( spent );
     }
-    if( fire.action == "cancel" && g_exec_ctx != nullptr && g_exec_ctx->firearm_state != nullptr ) {
-        cata_mp::finish_firearm_activity( *who, *g_exec_ctx->firearm_state, true,
+    WorldCommandExecContext *const ctx = active_world_command_exec_context( rt );
+    if( fire.action == "cancel" && ctx != nullptr && ctx->firearm_state != nullptr ) {
+        cata_mp::finish_firearm_activity( *who, *ctx->firearm_state, true,
                                           fire.burst_rounds != 0 );
         emit_event( log, sim::DomainEventKind::combat_hit, *who,
                     who->pos_abs(), who->pos_abs(), 0, "firearm_cancel" );
         return protocol::CommandResult::applied( 0 );
     }
-    if( g_exec_ctx != nullptr && g_exec_ctx->firearm_state != nullptr ) {
+    if( ctx != nullptr && ctx->firearm_state != nullptr ) {
         const int before_moves = who->get_moves();
         const cata_mp::firearm_intent intent = from_firearm_cmd( fire );
         const cata_mp::firearm_outcome outcome =
             combat::default_combat_system().execute_firearm(
-                *who, *here, *g_exec_ctx->firearm_state, intent, &log );
-        g_exec_ctx->firearm_result = outcome;
+                *who, *here, *ctx->firearm_state, intent, &log );
+        ctx->firearm_result = outcome;
         if( outcome == cata_mp::firearm_outcome::rejected ) {
             return protocol::CommandResult::rejected( "firearm_rejected", "Firearm intent rejected" );
         }
@@ -425,16 +426,17 @@ protocol::CommandResult handle_partner( sim::WorldRuntime &rt, sim::WorldMutatio
     if( who == nullptr || here == nullptr ) {
         return protocol::CommandResult::rejected( "invalid_actor", "Actor or map unavailable" );
     }
-    Character *target = g_exec_ctx != nullptr ? g_exec_ctx->partner_target : nullptr;
-    if( pa.operation == "give_item" && g_exec_ctx != nullptr &&
-        g_exec_ctx->pickup_state != nullptr && !pa.raw_request_json.empty() ) {
+    WorldCommandExecContext *const ctx = active_world_command_exec_context( rt );
+    Character *target = ctx != nullptr ? ctx->partner_target : nullptr;
+    if( pa.operation == "give_item" && ctx != nullptr &&
+        ctx->pickup_state != nullptr && !pa.raw_request_json.empty() ) {
         JsonValue jv = json_loader::from_string( pa.raw_request_json );
         JsonObject jo = jv.get_object();
         jo.allow_omitted_members();
         const cata_mp::give_result res =
-            cata_mp::execute_give_request( *who, target, jo, *g_exec_ctx->pickup_state );
-        g_exec_ctx->raw_response = res.response;
-        g_exec_ctx->partner_transferred = res.transferred;
+            cata_mp::execute_give_request( *who, target, jo, *ctx->pickup_state );
+        ctx->raw_response = res.response;
+        ctx->partner_transferred = res.transferred;
         if( res.transferred ) {
             emit_event( log, sim::DomainEventKind::item_transferred, *who,
                         who->pos_abs(), target ? target->pos_abs() : who->pos_abs(), 1, "give_item" );
@@ -445,12 +447,12 @@ protocol::CommandResult handle_partner( sim::WorldRuntime &rt, sim::WorldMutatio
         return protocol::CommandResult::rejected( "partner_missing", "Partner target not found" );
     }
     if( pa.operation == "swap_with_partner" ) {
-        if( who->is_mounted() || target->is_mounted() || g_exec_ctx == nullptr ||
-            !g_exec_ctx->swap_partner ) {
+        if( who->is_mounted() || target->is_mounted() || ctx == nullptr ||
+            !ctx->swap_partner ) {
             return protocol::CommandResult::rejected( "swap_rejected", "Cannot swap with partner" );
         }
-        g_exec_ctx->swap_partner( *target, *who );
-        g_exec_ctx->partner_moved = true;
+        ctx->swap_partner( *target, *who );
+        ctx->partner_moved = true;
         emit_event( log, sim::DomainEventKind::entity_moved, *who,
                     target->pos_abs(), who->pos_abs(), 0, "swap_with_partner" );
         return protocol::CommandResult::applied( 0 );
@@ -471,15 +473,15 @@ protocol::CommandResult handle_partner( sim::WorldRuntime &rt, sim::WorldMutatio
             return protocol::CommandResult::rejected( "push_blocked", "Push destination blocked" );
         }
         target->setpos( *here, dest );
-        if( g_exec_ctx != nullptr ) {
-            g_exec_ctx->partner_moved = true;
+        if( ctx != nullptr ) {
+            ctx->partner_moved = true;
         }
         emit_event( log, sim::DomainEventKind::entity_moved, *target,
                     here->get_abs( to ), here->get_abs( dest ), 0, "push_partner" );
         return protocol::CommandResult::applied( 0 );
     }
-    if( pa.operation == "tap_partner" && g_exec_ctx != nullptr && g_exec_ctx->tap_partner ) {
-        g_exec_ctx->tap_partner( *who, *target );
+    if( pa.operation == "tap_partner" && ctx != nullptr && ctx->tap_partner ) {
+        ctx->tap_partner( *who, *target );
         emit_event( log, sim::DomainEventKind::custom, *who,
                     who->pos_abs(), target->pos_abs(), 0, "tap_partner" );
         return protocol::CommandResult::applied( 0 );
@@ -513,8 +515,9 @@ protocol::CommandResult handle_inventory_activity( sim::WorldRuntime &rt,
     if( who == nullptr || here == nullptr ) {
         return protocol::CommandResult::rejected( "invalid_actor", "Actor or map unavailable" );
     }
-    if( g_exec_ctx == nullptr || g_exec_ctx->inventory_activity_state == nullptr ||
-        g_exec_ctx->pickup_state == nullptr || inv_act.raw_request_json.empty() ) {
+    WorldCommandExecContext *const ctx = active_world_command_exec_context( rt );
+    if( ctx == nullptr || ctx->inventory_activity_state == nullptr ||
+        ctx->pickup_state == nullptr || inv_act.raw_request_json.empty() ) {
         return protocol::CommandResult::rejected(
                    "missing_activity_context", "Inventory activity execution context missing" );
     }
@@ -525,9 +528,9 @@ protocol::CommandResult handle_inventory_activity( sim::WorldRuntime &rt,
     JsonValue jv = json_loader::from_string( inv_act.raw_request_json );
     JsonObject jo = jv.get_object();
     jo.allow_omitted_members();
-    g_exec_ctx->raw_response = cata_mp::execute_inventory_activity_request(
-                                   *who, *here, jo, *g_exec_ctx->inventory_activity_state,
-                                   *g_exec_ctx->pickup_state, g_exec_ctx->authorized );
+    ctx->raw_response = cata_mp::execute_inventory_activity_request(
+                            *who, *here, jo, *ctx->inventory_activity_state,
+                            *ctx->pickup_state, ctx->authorized );
     if( !lifetime ) {
         log.entity_changed( protocol::entity_ref::from_character( actor_id ) );
         log.tile_changed( to_wc( actor_pos ) );
@@ -544,19 +547,23 @@ protocol::CommandResult handle_inventory_activity( sim::WorldRuntime &rt,
 } // namespace
 
 ScopedWorldCommandExecContext::ScopedWorldCommandExecContext(
-    WorldCommandExecContext *const ctx ) noexcept : prev_( g_exec_ctx )
+    sim::WorldRuntime &rt, WorldCommandExecContext *const ctx ) noexcept :
+    rt_( &rt ),
+    prev_( active_world_command_exec_context( rt ) )
 {
-    g_exec_ctx = ctx;
+    rt_->set_command_exec_ctx( ctx );
 }
 
 ScopedWorldCommandExecContext::~ScopedWorldCommandExecContext() noexcept
 {
-    g_exec_ctx = prev_;
+    if( rt_ != nullptr ) {
+        rt_->set_command_exec_ctx( prev_ );
+    }
 }
 
-WorldCommandExecContext *active_world_command_exec_context() noexcept
+WorldCommandExecContext *active_world_command_exec_context( sim::WorldRuntime &rt ) noexcept
 {
-    return g_exec_ctx;
+    return static_cast<WorldCommandExecContext *>( rt.command_exec_ctx() );
 }
 
 void register_default_world_commands( sim::CommandDispatcher &dispatcher )

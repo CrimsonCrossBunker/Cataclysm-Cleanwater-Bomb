@@ -182,7 +182,9 @@ bool resolve_task_actor( runtime &owner, const persistent_task &task, const std:
         actor_handle = platform_item_handle( owner, actor_item, stored_hint );
     } else if( task.actor_monster_uid ) {
         const shared_ptr_fast<monster> actor_monster =
-            get_creature_tracker().find_by_uid( *task.actor_monster_uid );
+            ( *( owner.world_runtime != nullptr &&
+                 owner.world_runtime->creatures() != nullptr ? owner.world_runtime->creatures() :
+                 g->runtime().creatures() ) ).find_by_uid( *task.actor_monster_uid );
         if( !actor_monster ) {
             if( now > std::numeric_limits<std::int64_t>::max() -
                 persistent_monster_task_retry_turns ) {
@@ -255,7 +257,9 @@ bool resolve_task_participants( runtime &owner, persistent_task &dispatch_task,
             }
             case persistent_task_participant_kind::monster: {
                 const shared_ptr_fast<monster> value =
-                    get_creature_tracker().find_by_uid( participant.stable_id );
+                    ( *( owner.world_runtime != nullptr &&
+                         owner.world_runtime->creatures() != nullptr ? owner.world_runtime->creatures() :
+                         g->runtime().creatures() ) ).find_by_uid( participant.stable_id );
                 if( value ) {
                     participant_handle = platform_creature_handle( owner, *value );
                 }

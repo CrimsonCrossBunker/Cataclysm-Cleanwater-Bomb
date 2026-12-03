@@ -385,7 +385,7 @@ bool npc::alt_attack()
     map &here = ( world() != nullptr &&
                   world()->active_map_context() != nullptr ) ? world()->current_map() :
                 g->runtime().current_map();
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *( world() != nullptr ? world() : &g->runtime() )->creatures();
     // We need to throw this live (grenade, etc) NOW! Pick another target?
     for( int dist = 2; dist <= conf; dist++ ) {
         for( const tripoint_bub_ms &pt : here.points_in_radius( pos_bub(), dist ) ) {

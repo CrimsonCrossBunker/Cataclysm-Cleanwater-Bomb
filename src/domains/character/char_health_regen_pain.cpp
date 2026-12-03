@@ -450,7 +450,8 @@ void Character::heal( const bodypart_id &healed, int dam )
         mod_part_hp_cur( healed, effective_heal );
         add_msg_debug( debugmode::DF_CHAR_HEALTH, "Final healing of %s = %d", body_part_name( healed ),
                        dam );
-        get_event_bus().send<event_type::character_heals_damage>( getID(), effective_heal );
+        ( *( world() != nullptr ? *world() :
+             g->runtime() ).events() ).send<event_type::character_heals_damage>( getID(), effective_heal );
     }
 }
 

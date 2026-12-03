@@ -386,9 +386,12 @@ void harvest_activity_actor::finish( player_activity &act, Character &who )
         for( int i = 0; i < count; ++i ) {
             item value( itype_id( entry.drop ) );
             if( ccb::domains::items::has_temperature( value ) ) {
-                ccb::domains::items::set_item_temperature( value,  get_weather().get_temperature( here.get_bub( origin ) ) );
+                ccb::domains::items::set_item_temperature( value,
+                        ( *( who.world() != nullptr ? *who.world() : g->runtime() ).weather() ).get_temperature(
+                            here.get_bub( origin ) ) );
             }
-            item &stored = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( origin ), std::move( value ) );
+            item &stored = ccb::domains::maps::add_item_unprocessed( here,  here.get_bub( origin ),
+                std::move( value ) );
             if( !stored.is_null() ) {
                 products.emplace_back( map_cursor( origin ), &stored );
             }
@@ -531,8 +534,9 @@ void plant_seed_activity_actor::finish( player_activity &act, Character &who )
         here.get_abs( examp ) );
     who.add_msg_player_or_npc( _( "You plant some %s." ), _( "<npcname> plants some %s." ),
                                item::nname( seed_id ) );
-    get_event_bus().send<event_type::character_plants_seed>(
-        who.getID(), planted_plot.position.raw(), seed_id, planted_plot.furniture );
+    ( *( who.world() != nullptr ? *who.world() :
+         g->runtime() ).events() ).send<event_type::character_plants_seed>(
+             who.getID(), planted_plot.position.raw(), seed_id, planted_plot.furniture );
     if( !lifetime || !context || !planted_plot.matches( here ) ) {
         return;
     }
@@ -606,7 +610,8 @@ void stash_activity_actor::do_turn( player_activity &, Character &who )
 {
     const tripoint_bub_ms pos = placement + who.pos_bub();
 
-    monster *pet = get_creature_tracker().creature_at<monster>( pos );
+    monster *pet = ( *( who.world() != nullptr ? *who.world() :
+                        g->runtime() ).creatures() ).creature_at<monster>( pos );
     if( pet != nullptr && pet->has_effect( effect_pet ) ) {
         stash_on_pet( obtain_activity_items( items, handler, who, current_bulk_unload ),
                       *pet, who );

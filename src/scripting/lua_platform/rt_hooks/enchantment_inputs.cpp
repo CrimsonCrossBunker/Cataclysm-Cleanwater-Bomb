@@ -240,7 +240,9 @@ sol::table collect_enchantment_environment( runtime &owner, const const_talker &
         environment["season"] = seasons[season_of_year( calendar::turn )];
     }
     if( requested.weather ) {
-        environment["weather"] = get_weather().weather_id.str();
+        environment["weather"] = ( *( owner.world_runtime != nullptr &&
+                                      owner.world_runtime->weather() != nullptr ? owner.world_runtime->weather() :
+                                      g->runtime().weather() ) ).weather_id.str();
     }
     if( requested.dimension ) {
         environment["dimension"] = g->get_dimension_prefix().str();
@@ -252,11 +254,15 @@ sol::table collect_enchantment_environment( runtime &owner, const const_talker &
         environment["turns_since_midnight"] = to_turns<int>( time_past_midnight( calendar::turn ) );
     }
     if( requested.temperature_fahrenheit ) {
-        const double kelvin = units::to_kelvin( get_weather().weather_precise->temperature );
+        const double kelvin = units::to_kelvin( ( *( owner.world_runtime != nullptr &&
+            owner.world_runtime->weather() != nullptr ? owner.world_runtime->weather() :
+            g->runtime().weather() ) ).weather_precise->temperature );
         environment["temperature_fahrenheit"] = units::to_fahrenheit( units::from_kelvin( kelvin ) );
     }
     if( requested.temperature_kelvin ) {
-        environment["temperature_kelvin"] = units::to_kelvin( get_weather().weather_precise->temperature );
+        environment["temperature_kelvin"] = units::to_kelvin( ( *( owner.world_runtime != nullptr &&
+            owner.world_runtime->weather() != nullptr ? owner.world_runtime->weather() :
+            g->runtime().weather() ) ).weather_precise->temperature );
     }
     if( requested.outside ) {
         const Creature *creature = speaker.get_const_creature();

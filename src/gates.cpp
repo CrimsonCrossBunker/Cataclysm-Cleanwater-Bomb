@@ -415,7 +415,8 @@ void avatar::on_gate_hit_message( const std::string &door_name ) const
 
 bool doors::check_mon_blocking_door( const Creature &who, const tripoint_abs_ms &p )
 {
-    const Creature *const mon = get_creature_tracker().creature_at( p );
+    const Creature *const mon = ( who.world() != nullptr ? who.world() :
+                                  &g->runtime() )->creatures()->creature_at( p );
     if( mon ) {
         who.add_msg_if_player( m_info, mon->blocking_gate_message() );
         return true;
@@ -445,7 +446,7 @@ bool doors::forced_door_closing( const tripoint_bub_ms &p,
     //knockback trajectory requires the line be flipped
     const tripoint_bub_ms kbp( -displace.x() + x * 2, -displace.y() + y * 2, displace.z() );
     const bool can_see = u.sees( m, kbp );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *( m.world() != nullptr ? m.world() : &g->runtime() )->creatures();
     Character *npc_or_player = creatures.creature_at<Character>( p, false );
     if( npc_or_player != nullptr ) {
         if( bash_dmg <= 0 ) {

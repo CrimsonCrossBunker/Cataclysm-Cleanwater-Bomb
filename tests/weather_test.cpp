@@ -17,6 +17,7 @@
 #include "weather.h"
 #include "weather_gen.h"
 #include "weather_type.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 static double mean_abs_running_diff( std::vector<double> const &v )
 {

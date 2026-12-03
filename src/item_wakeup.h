@@ -7,6 +7,8 @@
 #include <optional>
 #include <utility>
 #include <variant>
+
+#include "core/world_services_fwd.h"
 #include <vector>
 
 #include "calendar.h"
@@ -125,11 +127,19 @@ class item_wakeup_manager
         // Pure cache, reconstructible from entries_ + by_key_ on load.
         std::vector<entry_iter> heap_; // NOLINT(cata-serialize)
         stats stats_; // NOLINT(cata-serialize)
+    public:
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
+
+    private:
         int stale_seen_uids_ = 0; // NOLINT(cata-serialize)
         bool stale_msg_emitted_ = false; // NOLINT(cata-serialize)
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
-
-item_wakeup_manager &get_item_wakeups();
 
 // Test handler registry.  Always compiled in; production cost is one
 // empty-map lookup per dispatch.

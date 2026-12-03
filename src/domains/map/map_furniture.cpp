@@ -3,6 +3,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 static const efftype_id effect_crushed( "crushed" );
 static const furn_str_id furn_f_clear( "f_clear" );
 static const furn_str_id furn_f_rubble( "f_rubble" );
@@ -40,7 +41,8 @@ bool map::furn_set( const tripoint_bub_ms &p, const furn_id &new_furniture, cons
         return false;
     }
     if( avoid_creatures ) {
-        Creature *c = get_creature_tracker().creature_at( get_abs( p ), true );
+        Creature *c = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).creature_at(
+                          get_abs( p ), true );
         if( c ) {
             return false;
         }
@@ -114,12 +116,13 @@ bool map::furn_set( const tripoint_bub_ms &p, const furn_id &new_furniture, cons
     }
     // If a creature was crushed under a rubble -> free it
     if( old_id == furn_f_rubble && new_target_furniture == furn_str_id::NULL_ID() ) {
-        Creature *c = get_creature_tracker().creature_at( p );
+        Creature *c = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).creature_at( p );
         if( c ) {
             c->remove_effect( effect_crushed );
         }
     }
-    ccb::internal::map_split::visit_tile_views( *this, p, [&]( map & view, const tripoint_bub_ms & local ) {
+    ccb::internal::map_split::visit_tile_views( *this, p, [&]( map & view,
+    const tripoint_bub_ms & local ) {
         ccb::domains::maps::refresh_furniture_cache( view,  local, old_f, new_f );
     } );
     avatar &player_character = world() != nullptr ? world()->u() : g->runtime().u();
@@ -129,7 +132,7 @@ bool map::furn_set( const tripoint_bub_ms &p, const furn_id &new_furniture, cons
     if( ( old_f.movecost < 0 ) != ( new_f.movecost < 0 ) ||
         old_f.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) !=
         new_f.has_flag( ter_furn_flag::TFLAG_NO_FLOOR ) ) {
-        get_creature_tracker().invalidate_reachability_cache();
+        ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).invalidate_reachability_cache();
     }
     ccb::domains::maps::support_dirty( *this,  p );
     ccb::domains::maps::support_dirty( *this,  p + tripoint::above );

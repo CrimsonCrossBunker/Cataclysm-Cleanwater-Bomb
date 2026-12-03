@@ -50,8 +50,8 @@ static const npc_template_id npc_template_test_talker( "test_talker" );
 TEST_CASE( "mission_generic_reward_claim_persists_across_copy_and_save",
            "[mission][serialization]" )
 {
-    mission::clear_all();
-    mission *original = mission::reserve_new(
+    get_missions().clear_all();
+    mission *original = get_missions().reserve_new(
                             mission_TEST_MISSION_GENERIC_REWARD, character_id() );
     REQUIRE( original != nullptr );
     CHECK_FALSE( original->generic_reward_claimed() );
@@ -76,7 +76,7 @@ TEST_CASE( "mission_generic_reward_claim_persists_across_copy_and_save",
 })" );
     loaded.deserialize( legacy );
     CHECK_FALSE( loaded.generic_reward_claimed() );
-    mission::clear_all();
+    get_missions().clear_all();
 }
 
 TEST_CASE( "mission_goal_condition_test", "[mission]" )
@@ -84,12 +84,12 @@ TEST_CASE( "mission_goal_condition_test", "[mission]" )
     avatar &u = get_avatar();
     clear_character( u, true );
     ccb::domains::character::reset_all_missions( u );
-    mission::clear_all();
+    get_missions().clear_all();
     clear_npcs();
 
     GIVEN( "no_npc" ) {
         WHEN( "mission_origin_start" ) {
-            mission *m = mission::reserve_new( mission_TEST_MISSION_GOAL_CONDITION1, character_id() );
+            mission *m = get_missions().reserve_new( mission_TEST_MISSION_GOAL_CONDITION1, character_id() );
             if( m->get_assigned_player_id() == u.getID() ) {
                 // Due to some bizarre optimization, test binaries compiled with
                 // RELEASE=1 and LTO=1 result in u.getID() == character_id( -1 ).
@@ -126,7 +126,7 @@ TEST_CASE( "mission_goal_condition_test", "[mission]" )
             }
         }
         WHEN( "mission_no_origin" ) {
-            mission *m = mission::reserve_new( mission_TEST_MISSION_GOAL_CONDITION2, character_id() );
+            mission *m = get_missions().reserve_new( mission_TEST_MISSION_GOAL_CONDITION2, character_id() );
             if( m->get_assigned_player_id() == u.getID() ) {
                 m->set_assigned_player_id( character_id( -2 ) );
             }
@@ -164,7 +164,7 @@ TEST_CASE( "mission_goal_condition_test", "[mission]" )
         const character_id guy_id = get_map().place_npc( point_bub_ms( 25, 25 ), npc_template_test_talker );
         g->load_npcs();
         WHEN( "mission_origin_start" ) {
-            mission *m = mission::reserve_new( mission_TEST_MISSION_GOAL_CONDITION1, guy_id );
+            mission *m = get_missions().reserve_new( mission_TEST_MISSION_GOAL_CONDITION1, guy_id );
             if( m->get_assigned_player_id() == u.getID() ) {
                 m->set_assigned_player_id( character_id( -2 ) );
             }
@@ -204,7 +204,7 @@ TEST_CASE( "mission_goal_condition_test", "[mission]" )
             }
         }
         WHEN( "mission_no_origin" ) {
-            mission *m = mission::reserve_new( mission_TEST_MISSION_GOAL_CONDITION2, guy_id );
+            mission *m = get_missions().reserve_new( mission_TEST_MISSION_GOAL_CONDITION2, guy_id );
             if( m->get_assigned_player_id() == u.getID() ) {
                 m->set_assigned_player_id( character_id( -2 ) );
             }
@@ -251,7 +251,7 @@ namespace
 
 mission *assign_test_find_item_mission( avatar &dude )
 {
-    mission *m = mission::reserve_new( mission_TEST_MISSION_FIND_ITEM, character_id() );
+    mission *m = get_missions().reserve_new( mission_TEST_MISSION_FIND_ITEM, character_id() );
     if( m->get_assigned_player_id() == dude.getID() ) {
         m->set_assigned_player_id( character_id( -2 ) );
     }
@@ -267,12 +267,12 @@ TEST_CASE( "automatic_find_item_mission_batch_processing", "[mission]" )
     map &here = get_map();
     clear_character( dude, true );
     ccb::domains::character::reset_all_missions( dude );
-    mission::clear_all();
+    get_missions().clear_all();
     clear_map();
 
     SECTION( "missing item does not complete the mission" ) {
         const mission *m = assign_test_find_item_mission( dude );
-        mission::process_all();
+        get_missions().process_all();
         CHECK( m->in_progress() );
     }
 
@@ -280,14 +280,14 @@ TEST_CASE( "automatic_find_item_mission_batch_processing", "[mission]" )
         const mission *m = assign_test_find_item_mission( dude );
         item rock( itype_test_rock );
         dude.wield( rock );
-        mission::process_all();
+        get_missions().process_all();
         CHECK_FALSE( m->in_progress() );
     }
 
     SECTION( "nearby item completes the mission" ) {
         const mission *m = assign_test_find_item_mission( dude );
         here.add_item( dude.pos_bub() + tripoint_rel_ms::east, item( itype_test_rock ) );
-        mission::process_all();
+        get_missions().process_all();
         CHECK_FALSE( m->in_progress() );
     }
 
@@ -296,7 +296,7 @@ TEST_CASE( "automatic_find_item_mission_batch_processing", "[mission]" )
         const mission *second = assign_test_find_item_mission( dude );
         item rock( itype_test_rock );
         dude.wield( rock );
-        mission::process_all();
+        get_missions().process_all();
         CHECK( first->in_progress() != second->in_progress() );
     }
 }
@@ -306,7 +306,7 @@ TEST_CASE( "automatic_find_item_mission_batch_performance", "[.][performance][mi
     avatar &dude = get_avatar();
     clear_character( dude, true );
     ccb::domains::character::reset_all_missions( dude );
-    mission::clear_all();
+    get_missions().clear_all();
     clear_map();
 
     for( int i = 0; i < 100; ++i ) {
@@ -314,7 +314,7 @@ TEST_CASE( "automatic_find_item_mission_batch_performance", "[.][performance][mi
     }
 
     BENCHMARK( "missing find-item mission" ) {
-        mission::process_all();
+        get_missions().process_all();
     };
 
     SUCCEED();
@@ -325,15 +325,17 @@ TEST_CASE( "npc_characters_keep_independent_mission_ledgers", "[mission][multipl
     clear_avatar();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     const on_out_of_scope cleanup( [&]() {
         ccb::domains::character::reset_all_missions( host );
-        mission::clear_all();
+        get_missions().clear_all();
     } );
     npc remote;
     ccb::domains::character::setID( remote,  character_id( 700010 ) );
-    mission *host_task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
-    mission *remote_task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
+    mission *host_task = get_missions().reserve_new(
+                             mission_TEST_MISSION_GENERIC_REWARD, character_id() );
+    mission *remote_task = get_missions().reserve_new(
+                               mission_TEST_MISSION_GENERIC_REWARD, character_id() );
     host_task->set_assigned_player_id( host.getID() );
     remote_task->set_assigned_player_id( remote.getID() );
     ccb::domains::character::on_mission_assignment( host,  *host_task );
@@ -362,14 +364,14 @@ TEST_CASE( "remote_character_missions_round_trip_without_replaying_effects",
     clear_avatar();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     const on_out_of_scope cleanup( [&]() {
         ccb::domains::character::reset_all_missions( host );
-        mission::clear_all();
+        get_missions().clear_all();
     } );
     npc remote;
     ccb::domains::character::setID( remote,  character_id( 700010 ) );
-    mission *task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
+    mission *task = get_missions().reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
     task->set_assigned_player_id( remote.getID() );
     ccb::domains::character::on_mission_assignment( remote,  *task );
     std::ostringstream saved;
@@ -401,15 +403,15 @@ TEST_CASE( "saved_character_reconciles_a_failed_mission_once", "[mission][save][
     clear_avatar();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     const on_out_of_scope cleanup( [&]() {
         ccb::domains::character::reset_all_missions( host );
-        mission::clear_all();
+        get_missions().clear_all();
     } );
     avatar owner;
     clear_character( owner, true );
     ccb::domains::character::setID( owner,  character_id( 700010 ), true );
-    mission *task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
+    mission *task = get_missions().reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
     task->assign( owner );
     npc stored_owner;
     ccb::domains::character::setID( stored_owner,  owner.getID() );
@@ -438,16 +440,18 @@ TEST_CASE( "portable_character_import_cannot_replace_world_mission_ownership",
     clear_avatar();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     const on_out_of_scope cleanup( [&]() {
         ccb::domains::character::reset_all_missions( host );
-        mission::clear_all();
+        get_missions().clear_all();
     } );
     npc remote;
     clear_character( remote, true );
     ccb::domains::character::setID( remote,  character_id( 700010 ) );
-    mission *host_task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
-    mission *remote_task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
+    mission *host_task = get_missions().reserve_new(
+                             mission_TEST_MISSION_GENERIC_REWARD, character_id() );
+    mission *remote_task = get_missions().reserve_new(
+                               mission_TEST_MISSION_GENERIC_REWARD, character_id() );
     host_task->set_assigned_player_id( host.getID() );
     remote_task->set_assigned_player_id( remote.getID() );
     ccb::domains::character::on_mission_assignment( host,  *host_task );
@@ -469,16 +473,16 @@ TEST_CASE( "mission_goal_and_completion_effects_use_the_assigned_character",
     clear_map();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     npc &remote = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
         ccb::domains::character::reset_all_missions( host );
         ccb::domains::character::reset_all_missions( remote );
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
     } );
-    mission *task = mission::reserve_new( mission_TEST_MISSION_GOAL_CONDITION1, character_id() );
+    mission *task = get_missions().reserve_new( mission_TEST_MISSION_GOAL_CONDITION1, character_id() );
     task->assign( remote );
     REQUIRE( task->get_assigned_player_id() == remote.getID() );
     remote.i_add( item( itype_test_rock ) );
@@ -511,13 +515,13 @@ TEST_CASE( "offline_mission_failure_runs_the_saved_owner_phase_once_after_return
     clear_map();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     npc &remote = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
         ccb::domains::character::reset_all_missions( host );
         ccb::domains::character::reset_all_missions( remote );
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
     } );
     mission_type &definition = const_cast<mission_type &>( mission_TEST_MISSION_GENERIC_REWARD.obj() );
@@ -528,7 +532,7 @@ TEST_CASE( "offline_mission_failure_runs_the_saved_owner_phase_once_after_return
                     "duration": "60 minutes", "decay_start": "60 minutes" }
     })" ).get_object();
     REQUIRE( definition.parse_funcs( phase, "test", "fail", definition.fail ) );
-    mission *task = mission::reserve_new( definition.id, character_id() );
+    mission *task = get_missions().reserve_new( definition.id, character_id() );
     task->assign( remote );
     const int id = task->get_id();
     const npc_lifetime retained = g->npc_lifetimes().track_active( remote );
@@ -546,19 +550,19 @@ TEST_CASE( "offline_mission_failure_runs_the_saved_owner_phase_once_after_return
     CHECK( pending.get_bool( "failure_effects_pending" ) );
     mission restored;
     restored.deserialize( json_loader::from_string( saved.str() ).get_object() );
-    mission::add_existing( restored );
-    task = mission::find( id );
+    get_missions().add_existing( restored );
+    task = get_missions().find( id );
     REQUIRE( task != nullptr );
     // Merely holding the unloaded native object must not authorize its effects.
-    mission::process_all();
+    get_missions().process_all();
     CHECK( remote.has_morale( morale_feeling_good ) == 0 );
     g->npc_lifetimes().activate( remote );
-    mission::process_all();
+    get_missions().process_all();
     CHECK( remote.has_morale( morale_feeling_good ) == -10 );
     CHECK( host.has_morale( morale_feeling_good ) == 0 );
     CHECK( remote.get_failed_missions() == std::vector<mission *> { task } );
     CHECK( host.get_failed_missions().empty() );
-    mission::process_all();
+    get_missions().process_all();
     task->fail( remote );
     CHECK( remote.has_morale( morale_feeling_good ) == -10 );
     CHECK( remote.get_failed_missions().size() == 1 );
@@ -576,21 +580,21 @@ TEST_CASE( "host_item_filter_does_not_hide_remote_mission_inputs", "[mission][mu
     clear_map();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     host.setpos( get_map(), tripoint_bub_ms( 60, 60, 0 ) );
     npc &remote = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
         ccb::domains::character::reset_all_missions( host );
         ccb::domains::character::reset_all_missions( remote );
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
     } );
     mission *host_task = assign_test_find_item_mission( host );
-    mission *remote_task = mission::reserve_new( mission_TEST_MISSION_FIND_ITEM, character_id() );
+    mission *remote_task = get_missions().reserve_new( mission_TEST_MISSION_FIND_ITEM, character_id() );
     remote_task->assign( remote );
     remote.i_add( item( itype_test_rock ) );
-    mission::process_all();
+    get_missions().process_all();
     CHECK( remote_task->has_succeeded() );
     CHECK( host_task->in_progress() );
     CHECK( remote.get_completed_missions() == std::vector<mission *> { remote_task } );
@@ -604,13 +608,13 @@ TEST_CASE( "reentrant_mission_start_does_not_revive_or_reuse_a_finished_task",
     clear_map();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     npc &remote = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
         ccb::domains::character::reset_all_missions( host );
         ccb::domains::character::reset_all_missions( remote );
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
     } );
     mission_type &definition = const_cast<mission_type &>( mission_TEST_MISSION_GENERIC_REWARD.obj() );
@@ -630,15 +634,15 @@ TEST_CASE( "reentrant_mission_start_does_not_revive_or_reuse_a_finished_task",
             task->wrap_up( who );
         }
     };
-    mission *task = mission::reserve_new( definition.id, character_id() );
+    mission *task = get_missions().reserve_new( definition.id, character_id() );
     const int id = task->get_id();
     task->assign( remote );
     CHECK( starts == 1 );
     CHECK( remote.get_active_missions().empty() );
     if( remove ) {
-        CHECK( mission::find( id, true ) == nullptr );
+        CHECK( get_missions().find( id, true ) == nullptr );
     } else {
-        REQUIRE( mission::find( id ) == task );
+        REQUIRE( get_missions().find( id ) == task );
         CHECK( task->has_succeeded() );
         CHECK( remote.has_morale( morale_feeling_good ) == 10 );
     }
@@ -669,7 +673,7 @@ TEST_CASE( "character_death_releases_only_its_own_active_missions", "[mission][m
     clear_map();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     npc &remote = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     clear_character( remote, true );
     const bool original_client = cata_mp::is_client_mode();
@@ -678,22 +682,25 @@ TEST_CASE( "character_death_releases_only_its_own_active_missions", "[mission][m
         cata_mp::set_client_mode( original_client );
         ccb::domains::character::reset_all_missions( host );
         ccb::domains::character::reset_all_missions( remote );
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
     } );
-    mission *host_task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
-    mission *remote_task = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
+    mission *host_task = get_missions().reserve_new(
+                             mission_TEST_MISSION_GENERIC_REWARD, character_id() );
+    mission *remote_task = get_missions().reserve_new(
+                               mission_TEST_MISSION_GENERIC_REWARD, character_id() );
     host_task->assign( host );
     remote_task->assign( remote );
     const bool remote_dies = GENERATE( false, true );
     Character &dying = remote_dies ? static_cast<Character &>( remote ) : host;
-    mission *finished = mission::reserve_new( mission_TEST_MISSION_GENERIC_REWARD, character_id() );
+    mission *finished = get_missions().reserve_new(
+                            mission_TEST_MISSION_GENERIC_REWARD, character_id() );
     finished->assign( dying );
     finished->wrap_up( dying );
     REQUIRE( finished->has_succeeded() );
     const bool replica = GENERATE( false, true );
     cata_mp::set_client_mode( replica );
-    mission::on_creature_death( dying );
+    get_missions().on_creature_death( dying );
     CHECK( host_task->is_assigned() == ( replica || remote_dies ) );
     CHECK( remote_task->is_assigned() == ( replica || !remote_dies ) );
     CHECK( finished->get_assigned_player_id() == dying.getID() );
@@ -708,11 +715,11 @@ TEST_CASE( "npc_death_callbacks_cannot_fail_replacement_missions", "[mission][mu
     clear_map();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     npc &giver = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     const on_out_of_scope cleanup( [&]() {
         ccb::domains::character::reset_all_missions( host );
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
     } );
     mission_type &definition = const_cast<mission_type &>( mission_TEST_MISSION_GENERIC_REWARD.obj() );
@@ -721,7 +728,7 @@ TEST_CASE( "npc_death_callbacks_cannot_fail_replacement_missions", "[mission][mu
     definition.goal = MGOAL_RECRUIT_NPC;
     std::vector<mission> replacements;
     for( int i = 0; i < 2; ++i ) {
-        mission *task = mission::reserve_new( definition.id, giver.getID() );
+        mission *task = get_missions().reserve_new( definition.id, giver.getID() );
         task->set_target_npc_id( giver.getID() );
         task->assign( host );
         replacements.push_back( *task );
@@ -731,17 +738,17 @@ TEST_CASE( "npc_death_callbacks_cannot_fail_replacement_missions", "[mission][mu
         CHECK( &who == &host );
         ++failures;
         ccb::domains::character::reset_all_missions( who );
-        mission::clear_all();
+        get_missions().clear_all();
         // Same IDs and potentially reused addresses are different incarnations.
         for( const mission &replacement : replacements ) {
-            mission::add_existing( replacement );
+            get_missions().add_existing( replacement );
         }
         clear_npcs();
     };
     giver.die( &get_map(), nullptr );
     CHECK( failures == 1 );
     for( const mission &replacement : replacements ) {
-        const mission *current = mission::find( replacement.get_id() );
+        const mission *current = get_missions().find( replacement.get_id() );
         REQUIRE( current );
         CHECK( current->identity_generation() != replacement.identity_generation() );
         CHECK( current->in_progress() );
@@ -754,10 +761,10 @@ TEST_CASE( "monster_mission_death_snapshot_survives_callback_removal", "[mission
     clear_map();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     const on_out_of_scope cleanup( [&]() {
         ccb::domains::character::reset_all_missions( host );
-        mission::clear_all();
+        get_missions().clear_all();
     } );
     mission_type &definition = const_cast<mission_type &>( mission_TEST_MISSION_GENERIC_REWARD.obj() );
     const restore_on_out_of_scope restore_failure( definition.fail );
@@ -766,7 +773,7 @@ TEST_CASE( "monster_mission_death_snapshot_survives_callback_removal", "[mission
     std::unique_ptr<monster> target = std::make_unique<monster>( mtype_id( "mon_zombie" ) );
     std::vector<mission> replacements;
     for( int i = 0; i < 2; ++i ) {
-        mission *task = mission::reserve_new( definition.id, character_id() );
+        mission *task = get_missions().reserve_new( definition.id, character_id() );
         task->assign( host );
         target->mission_ids.insert( task->get_id() );
         replacements.push_back( *task );
@@ -779,18 +786,18 @@ TEST_CASE( "monster_mission_death_snapshot_survives_callback_removal", "[mission
         CHECK( target->mission_ids.size() == 2 );
         target->mission_ids.clear();
         ccb::domains::character::reset_all_missions( who );
-        mission::clear_all();
+        get_missions().clear_all();
         for( const mission &replacement : replacements ) {
-            mission::add_existing( replacement );
+            get_missions().add_existing( replacement );
         }
         if( destroy_target ) {
             target.reset();
         }
     };
-    mission::on_creature_death( *target );
+    get_missions().on_creature_death( *target );
     CHECK( failures == 1 );
     for( const mission &replacement : replacements ) {
-        const mission *current = mission::find( replacement.get_id() );
+        const mission *current = get_missions().find( replacement.get_id() );
         REQUIRE( current );
         CHECK( current->identity_generation() != replacement.identity_generation() );
         CHECK( current->in_progress() );
@@ -804,19 +811,19 @@ TEST_CASE( "nemesis_hordes_persist_and_follow_their_own_quest_owner",
     clear_map();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     npc &remote = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     const on_out_of_scope cleanup( [&]() {
         ccb::domains::character::reset_all_missions( host );
         ccb::domains::character::reset_all_missions( remote );
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
     } );
     mission_type &definition = const_cast<mission_type &>( mission_TEST_MISSION_GENERIC_REWARD.obj() );
     const restore_on_out_of_scope restore_goal( definition.goal );
     definition.goal = MGOAL_KILL_NEMESIS;
-    mission *host_task = mission::reserve_new( definition.id, character_id() );
-    mission *remote_task = mission::reserve_new( definition.id, character_id() );
+    mission *host_task = get_missions().reserve_new( definition.id, character_id() );
+    mission *remote_task = get_missions().reserve_new( definition.id, character_id() );
     host_task->assign( host );
     remote_task->assign( remote );
     auto region = std::make_unique<overmap>( point_abs_om::zero );
@@ -886,13 +893,13 @@ TEST_CASE( "nemesis_materialization_and_death_keep_the_assigned_player", "[missi
     clear_map();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     npc &remote = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     const on_out_of_scope cleanup( [&]() {
         overmap_buffer.remove_nemesis( remote.getID() );
         ccb::domains::character::reset_all_missions( host );
         ccb::domains::character::reset_all_missions( remote );
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
         clear_map();
     } );
@@ -904,8 +911,8 @@ TEST_CASE( "nemesis_materialization_and_death_keep_the_assigned_player", "[missi
     const restore_on_out_of_scope restore_turn( calendar::turn );
     calendar::turn = calendar::turn_zero + 1_hours;
     definition.monster_kill_goal = recurring_offline ? 2 : 1;
-    mission *host_task = mission::reserve_new( definition.id, character_id() );
-    mission *remote_task = mission::reserve_new( definition.id, character_id() );
+    mission *host_task = get_missions().reserve_new( definition.id, character_id() );
+    mission *remote_task = get_missions().reserve_new( definition.id, character_id() );
     host_task->assign( host );
     remote_task->assign( remote );
     const int remote_id = remote_task->get_id();
@@ -942,7 +949,7 @@ TEST_CASE( "nemesis_materialization_and_death_keep_the_assigned_player", "[missi
     if( recurring_offline ) {
         g->npc_lifetimes().retire( remote );
     }
-    mission::on_creature_death( dead );
+    get_missions().on_creature_death( dead );
     CHECK_FALSE( host_task->is_complete( character_id(), host ) );
     if( recurring_offline ) {
         std::ostringstream saved;
@@ -952,10 +959,10 @@ TEST_CASE( "nemesis_materialization_and_death_keep_the_assigned_player", "[missi
         CHECK( object.get_bool( "nemesis_respawn_pending" ) );
         mission restored;
         restored.deserialize( object );
-        mission::add_existing( restored );
-        remote_task = mission::find( remote_id );
+        get_missions().add_existing( restored );
+        remote_task = get_missions().find( remote_id );
         REQUIRE( remote_task );
-        mission::process_all(); // The offline owner cannot spawn a host's pursuer.
+        get_missions().process_all(); // The offline owner cannot spawn a host's pursuer.
         CHECK( remote_task->in_progress() );
         remote_task->set_deadline( calendar::turn - 1_turns );
         remote_task->process();
@@ -969,7 +976,7 @@ TEST_CASE( "nemesis_materialization_and_death_keep_the_assigned_player", "[missi
         CHECK( remote_task->is_complete( character_id(), remote ) );
         // Only unbound old monsters use the legacy local mission association.
         monster legacy( mtype_id( "mon_zombie_nemesis" ) );
-        mission::on_creature_death( legacy );
+        get_missions().on_creature_death( legacy );
         CHECK( host_task->is_complete( character_id(), host ) );
     }
     remote_task->set_assigned_player_id( character_id() );
@@ -991,14 +998,14 @@ TEST_CASE( "dead_mission_giver_still_runs_the_surviving_owners_failure_phase",
     clear_map();
     avatar &host = get_avatar();
     ccb::domains::character::reset_all_missions( host );
-    mission::clear_all();
+    get_missions().clear_all();
     npc &remote = spawn_npc( point_bub_ms( 25, 25 ), "test_talker" );
     npc &giver = spawn_npc( point_bub_ms( 28, 25 ), "test_talker" );
     clear_character( remote, true );
     const on_out_of_scope cleanup( [&]() {
         ccb::domains::character::reset_all_missions( host );
         ccb::domains::character::reset_all_missions( remote );
-        mission::clear_all();
+        get_missions().clear_all();
         clear_npcs();
     } );
     mission_type &definition = const_cast<mission_type &>( mission_TEST_MISSION_GENERIC_REWARD.obj() );
@@ -1009,7 +1016,7 @@ TEST_CASE( "dead_mission_giver_still_runs_the_surviving_owners_failure_phase",
                     "duration": "60 minutes", "decay_start": "60 minutes" }
     })" ).get_object();
     REQUIRE( definition.parse_funcs( phase, "test", "fail", definition.fail ) );
-    mission *task = mission::reserve_new( definition.id, giver.getID() );
+    mission *task = get_missions().reserve_new( definition.id, giver.getID() );
     task->assign( remote );
     giver.set_all_parts_hp_cur( 0 );
     giver.die( &get_map(), nullptr );

@@ -285,7 +285,8 @@ std::optional<int> iuse::fungicide( Character *p, item *, const tripoint_bub_ms 
                                   _( "You feel a burning sensation slowly radiating throughout your skin." ) );
         }
     }
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( p->world() != nullptr &&
+                                       p->world()->creatures() != nullptr ? p->world()->creatures() : g->runtime().creatures() ) );
     if( has_spores && one_in( 2 ) ) {
         if( !p->has_effect( effect_fungus ) ) {
             p->add_msg_if_player( m_warning, _( "Your skin grows warm for a moment." ) );

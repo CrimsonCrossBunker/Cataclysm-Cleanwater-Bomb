@@ -637,7 +637,8 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
     map &here = ( who.world() != nullptr &&
                   who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
                 g->runtime().current_map();
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( who.world() != nullptr &&
+                                       who.world()->creatures() != nullptr ? who.world()->creatures() : g->runtime().creatures() ) );
     const auto map_context = here.get_context_reference();
     tripoint_bub_ms pos = who.pos_bub( here );
     const optional_vpart_position vehicle_here = here.veh_at( pos );

@@ -510,7 +510,8 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
         return _rotate_point_sm( { p.xy(), movez}, erot, sm_orig );
     } );
 
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( you.world() != nullptr &&
+                                       you.world()->creatures() != nullptr ? you.world()->creatures() : g->runtime().creatures() ) );
     // first find critters in the destination elevator and move them out of the way
     for( Creature &critter : g->all_creatures() ) {
         tripoint_bub_ms const cr_pos = critter.pos_bub();

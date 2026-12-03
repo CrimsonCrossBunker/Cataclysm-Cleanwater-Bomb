@@ -379,7 +379,7 @@ struct CataListener : Catch::TestEventListenerBase {
         // Reset lightweight global state that tests commonly modify without
         // restoring.  Expensive operations like clear_map() stay manual.
         ccb::domains::character::reset_all_missions( get_avatar() );
-        mission::clear_all();
+        get_missions().clear_all();
         calendar::turn = calendar::turn_zero;
         weather_manager &weather = get_weather();
         weather.weather_override = WEATHER_NULL; // NOLINT(cata-tests-must-restore-global-state)

@@ -274,7 +274,7 @@ static sol::table relocate_local(
         } );
     }
     Creature *occupant =
-        get_creature_tracker().creature_at<Creature>(
+        ( *g->runtime().creatures() ).creature_at<Creature>(
             destination, true );
     if( occupant != nullptr ) {
         return make_game_error_result(

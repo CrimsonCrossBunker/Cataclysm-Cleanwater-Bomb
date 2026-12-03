@@ -148,7 +148,7 @@ bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const 
     // tile is impassable
     int tunneldist = 0;
     const point_rel_ms d( sgn( dest.x() - pos.x() ), sgn( dest.y() - pos.y() ) );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *runtime().creatures();
     while( here.inbounds( dest ) && ( here.impassable( dest ) ||
                                       ( creatures.creature_at( dest ) != nullptr && tunneldist > 0 ) ) ) {
         //add 1 to tunnel distance for each impassable tile in the line
@@ -204,7 +204,7 @@ bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const 
         }
         ccb::domains::maps::creature_on_trap( here,  who );
         if( lifetime && &who == &sim_world().u ) {
-            get_event_bus().send<event_type::phase_move>( tunneldist, true );
+            runtime().events()->send<event_type::phase_move>( tunneldist, true );
         }
         return true;
     }
@@ -241,7 +241,7 @@ bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc
     tripoint_bub_ms dest = dest_loc;
     const tripoint_rel_ms d( sgn( dest.x() - pos.x() ), sgn( dest.y() - pos.y() ),
                              sgn( dest.z() - pos.z() ) );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *runtime().creatures();
 
     while( here.inbounds( dest ) && ( here.impassable( dest ) ||
                                       ( creatures.creature_at( dest ) != nullptr && tunneldist > 0 ) ) ) {
@@ -295,7 +295,7 @@ bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc
         ccb::domains::maps::creature_on_trap( here,  who );
 
         if( lifetime && &who == &sim_world().u ) {
-            get_event_bus().send<event_type::phase_move>( tunneldist, false );
+            runtime().events()->send<event_type::phase_move>( tunneldist, false );
         }
         return true;
     }
@@ -324,7 +324,7 @@ bool game::can_move_furniture( Character &who, tripoint_bub_ms fdest, const trip
 
     const bool pulling_furniture = dp.xy() == -who.body_state().grab_point.xy();
     const bool has_floor = ccb::domains::maps::has_floor_or_water( here,  fdest );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *runtime().creatures();
     bool is_ramp_or_road = here.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, fdest ) ||
                            here.has_flag( ter_furn_flag::TFLAG_RAMP_UP, fdest ) ||
                            here.has_flag( ter_furn_flag::TFLAG_ROAD, fdest );

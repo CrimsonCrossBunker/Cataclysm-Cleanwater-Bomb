@@ -225,13 +225,13 @@ void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
                 explosion_handler::flashbang( p );
             }
             if( ae.do_emp_blast ) {
-                explosion_handler::emp_blast( p );
+                explosion_handler::emp_blast( here.world() != nullptr ? *here.world() : g->runtime(), p );
             }
             if( ae.foamcrete_build ) {
                 foamcrete_build( p );
             }
 
-            Creature *const impact_target = get_creature_tracker().creature_at( p );
+            Creature *const impact_target = g->runtime().creatures()->creature_at( p );
             cata::lua_platform::invoke_ammo_effect_handler(
                 ae.id.str(), source, impact_target, p, dealt_damage );
 

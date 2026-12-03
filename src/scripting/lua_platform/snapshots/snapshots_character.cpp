@@ -41,6 +41,8 @@
 #include "weather_type.h"
 
 #include "scripting/lua_platform/snapshots/snapshots_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::snapshots_detail
 {
@@ -188,7 +190,7 @@ sol::table time_snapshot( sol::this_state lua )
 
 sol::table weather_snapshot( sol::this_state lua )
 {
-    const weather_manager &weather = get_weather_const();
+    const weather_manager &weather = ( *g->runtime().weather() );
     sol::state_view state( lua );
     sol::table result = state.create_table();
     result["id"] = weather.weather_id.str();

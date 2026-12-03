@@ -1,6 +1,7 @@
 #include "mon_internal.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 namespace
 {
 map &target_map( const Creature *who )
@@ -161,8 +162,9 @@ bool mattack::photograph( monster *z )
         return true;
     }
 
-    get_timed_events().add( timed_event_type::ROBOT_ATTACK, calendar::turn + rng( 15_turns, 30_turns ),
-                            0, player_character.pos_abs() );
+    ( *( here.world() != nullptr ? *here.world() : g->runtime() ).timed_events() ).add(
+        timed_event_type::ROBOT_ATTACK, calendar::turn + rng( 15_turns, 30_turns ),
+        0, player_character.pos_abs() );
     z->add_effect( effect_source::empty(), effect_eyebot_assisted, 6_hours );
     z->add_effect( effect_source::empty(), effect_eyebot_depleted, 1_minutes, true, 0 );
 
@@ -234,7 +236,8 @@ namespace
 void init_searchlight_lamps( monster *z, map &here, const tripoint_bub_ms &pos,
                              const point_bub_ms &zpos, const int max_lamp_count )
 {
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( z != nullptr &&
+                                       z->world() != nullptr ? *z->world() : g->runtime() ).creatures() );
     for( int i = 0; i < max_lamp_count; i++ ) {
         item settings( itype_processor, calendar::turn_zero );
         settings.set_var( "SL_PREFER_UP", "TRUE" );

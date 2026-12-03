@@ -179,8 +179,10 @@ void avatar::control_npc( npc &np, const bool debug )
     g->update_map( *this, z_level_changed );
     character_mood_face( true );
 
-    get_event_bus().send<event_type::game_avatar_new>( /*is_new_game=*/false, debug, getID(), identity_.name,
-            identity_.custom_profession );
+    ( world() != nullptr ? world() :
+      &g->runtime() )->events()->send<event_type::game_avatar_new>( /*is_new_game=*/false, debug, getID(),
+              identity_.name,
+              identity_.custom_profession );
 
     cata::lua_platform::dispatch_native_hook(
     "on_control_npc", {
@@ -1055,7 +1057,7 @@ std::unique_ptr<const_talker> avatar::make_const_talker() const
 
 void avatar::translocate( const std::set<tripoint_bub_ms> &targets )
 {
-    translocators.translocate( targets );
+    translocators.translocate( *( world() != nullptr ? world() : &g->runtime() ), targets );
 }
 
 std::unique_ptr<talker> talker::create( avatar &me )

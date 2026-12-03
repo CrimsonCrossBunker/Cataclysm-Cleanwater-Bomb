@@ -293,7 +293,7 @@ void game::set_safe_mode( safe_mode_type mode )
 
 bool game::disable_robot( const tripoint_bub_ms &p )
 {
-    monster *const mon_ptr = get_creature_tracker().creature_at<monster>( p );
+    monster *const mon_ptr = runtime().creatures()->creature_at<monster>( p );
     if( !mon_ptr ) {
         return false;
     }

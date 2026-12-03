@@ -2362,7 +2362,7 @@ void overmapbuffer::spawn_monster( const tripoint_abs_sm &p, bool spawn_nonlocal
             // A dimension departure saves these monsters to the overmap even
             // when the player later reloads an older character save. If that
             // save already restored this entity, consume the stale map copy.
-            if( get_creature_tracker().find_by_uid( stored.uid().get_value() ) ) {
+            if( ( *g->runtime().creatures() ).find_by_uid( stored.uid().get_value() ) ) {
                 continue;
             }
             const shared_ptr_fast<monster> restored(
@@ -2400,7 +2400,7 @@ void overmapbuffer::despawn_monster( const monster &critter )
         // must not turn back into an unbound pursuer for the local avatar.
         int quest_id = -1;
         for( const int id : critter.mission_ids ) {
-            const mission *task = mission::find( id, true );
+            const mission *task = ( *g->runtime().missions() ).find( id, true );
             if( task && task->get_type().goal == MGOAL_KILL_NEMESIS ) {
                 if( !task->is_assigned() ) {
                     return;

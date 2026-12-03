@@ -173,9 +173,10 @@ void farm_harvest_plot(
 
     // Send global event before per-seed/per-furniture hooks.
     const furn_str_id furn_id = farm_map.furn( pos ).id();
-    get_event_bus().send<event_type::character_harvests_plant>(
-        comp->getID(), farm_map.get_abs( pos ).raw(), seed_type.get_id(), furn_id,
-        plant_count, seed_cnt );
+    ( *( farm_map.world() != nullptr ? *farm_map.world() :
+         g->runtime() ).events() ).send<event_type::character_harvests_plant>(
+             comp->getID(), farm_map.get_abs( pos ).raw(), seed_type.get_id(), furn_id,
+             plant_count, seed_cnt );
 
     const int stage_idx = iexamine::get_plant_current_stage_idx_from_effective(
                               *farm_map_ptr, bub_pos );

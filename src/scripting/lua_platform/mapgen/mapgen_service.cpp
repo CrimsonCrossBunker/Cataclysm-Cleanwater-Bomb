@@ -356,7 +356,7 @@ sol::table apply_mapgen_update(
         std::nullopt, &report );
 
     if( report.state == platform_mapgen_transaction_state::committed ) {
-        set_queued_points();
+        set_queued_points( g->runtime() );
         invalidate_bubble_cache( target.native_position().z() );
         bump_map_mutation_epoch();
         notify_overmap_tile_mutation( target.native_position() );
@@ -553,7 +553,7 @@ sol::table run_mapgen_update(
                                   patch->run( target.native_position(), active_mission, cancel_on_collision ) :
                                   run_mapgen_update_func( update->native_id(), target.native_position(), {},
                                       active_mission, cancel_on_collision );
-    set_queued_points();
+    set_queued_points( g->runtime() );
     invalidate_bubble_cache( target.native_position().z() );
     // A native failure can still have changed map state before it returned.
     bump_map_mutation_epoch();
@@ -615,7 +615,7 @@ sol::table schedule_mapgen_update(
     // before the player turn, while the originating callbacks run during it.
     const time_point when = timed_event_due_time(
                                 requested_delay.to_native(), 1_seconds );
-    get_timed_events().add(
+    ( *g->runtime().timed_events() ).add(
         timed_event_type::UPDATE_MAPGEN, when, -1,
         event_position, 0,
         update.native_id().str(), key );

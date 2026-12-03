@@ -140,7 +140,7 @@ int Character::get_env_resist( bodypart_id bp ) const
 void destroyed_armor_msg( Character &who, const std::string &pre_damage_name )
 {
     if( &who == &( who.world() != nullptr ? who.world()->u() : g->runtime().u() ) ) {
-        get_memorial().add(
+        ( who.world() != nullptr ? who.world() : &g->runtime() )->memorial()->add(
             //~ %s is armor name
             pgettext( "memorial_male", "Worn %s was completely destroyed." ),
             pgettext( "memorial_female", "Worn %s was completely destroyed." ),

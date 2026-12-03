@@ -31,6 +31,8 @@ extern "C" {
 #include "stats_tracker.h"
 
 #include "scripting/lua_platform/statistics/statistics_internal.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
 {
@@ -335,7 +337,7 @@ sol::table get_transformation(
             requested,
             "services.statistics.transformation" );
     event_multiset events =
-        get_stats().get_events(
+        ( *g->runtime().stats() ).get_events(
             entry.id );
     sol::state_view state( lua );
     sol::table value =
@@ -410,7 +412,7 @@ sol::table snapshot_event_type(
     result["fields"] =
         std::move( field_items );
     result["count"] =
-        get_stats().get_events(
+        ( *g->runtime().stats() ).get_events(
             type ).count();
     return result;
 }
@@ -504,7 +506,7 @@ sol::table get_event_history(
     value["events"] =
         snapshot_event_multiset(
             state,
-            get_stats().get_events(
+            ( *g->runtime().stats() ).get_events(
                 type ),
             options );
     return make_game_value_result(
@@ -519,7 +521,7 @@ valid_score_ids()
     std::unordered_set <
     string_id<score >> result;
     for( const score *entry :
-         get_stats().valid_scores() ) {
+         ( *g->runtime().stats() ).valid_scores() ) {
         if( entry != nullptr ) {
             result.insert( entry->id );
         }
@@ -540,11 +542,11 @@ sol::table snapshot_score(
             "score", entry.id.str() );
     result["description"] =
         entry.description(
-            get_stats() );
+            ( *g->runtime().stats() ) );
     result["value"] =
         snapshot_variant(
             lua, entry.value(
-                get_stats() ) );
+                ( *g->runtime().stats() ) ) );
     result["valid"] =
         valid_ids.count(
             entry.id ) != 0;

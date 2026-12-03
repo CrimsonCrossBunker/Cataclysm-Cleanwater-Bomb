@@ -110,7 +110,8 @@ std::optional<creature_render_view> capture_creature_render_view( const map &her
 {
     if( critter && critter->is_underwater() &&
         here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, p ) && !you.is_underwater() ) {
-        critter = you.pos_bub() == p ? &you : get_creature_tracker().creature_at<npc>( p );
+        critter = you.pos_bub() == p ? &you : ( here.world() != nullptr ? here.world() :
+                                                ( you.world() != nullptr ? you.world() : &g->runtime() ) )->creatures()->creature_at<npc>( p );
     }
     creature_render_view view;
     if( !critter ) {

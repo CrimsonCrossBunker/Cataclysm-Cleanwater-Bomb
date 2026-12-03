@@ -42,6 +42,7 @@ map &target_map( const Character &who )
            : g->runtime().current_map();
 }
 } // namespace
+
 #include "item.h"
 #include "item_location.h"
 #include "itype.h"
@@ -1595,4 +1596,9 @@ bool talker_character::buy_monster( talker &seller, const mtype_id &mtype, int c
         }
     }
     return true;
+}
+
+ccb::sim::WorldRuntime *talker_character_const::world() const noexcept
+{
+    return me_chr_const != nullptr ? me_chr_const->world() : nullptr;
 }

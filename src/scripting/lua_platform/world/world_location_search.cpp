@@ -1,4 +1,5 @@
 #include "scripting/lua_platform/world/world_internal.h"
+#include "clzones.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -243,13 +244,13 @@ static bool location_matches_selector(
         }
         case location_selector_kind::monster: {
             const monster *entry =
-                get_creature_tracker().creature_at<monster>( absolute, true );
+                ( *g->runtime().creatures() ).creature_at<monster>( absolute, true );
             return entry != nullptr &&
                    ( !requested || entry->type->id.str() == *requested );
         }
         case location_selector_kind::species: {
             const monster *entry =
-                get_creature_tracker().creature_at<monster>( absolute, true );
+                ( *g->runtime().creatures() ).creature_at<monster>( absolute, true );
             return entry != nullptr &&
                    ( !requested || entry->in_species( species_id( *requested ) ) );
         }
@@ -261,7 +262,7 @@ static bool location_matches_selector(
                        ( !requested || entry->myclass.str() == *requested );
             } );
         case location_selector_kind::zone: {
-            const zone_manager &zones = zone_manager::get_manager();
+            const zone_manager &zones = ( *g->runtime().zones() );
             return requested ?
                    zones.get_zone_at(
                        absolute, zone_type_id( *requested ) ) != nullptr :

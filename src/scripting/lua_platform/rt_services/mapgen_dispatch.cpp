@@ -19,6 +19,8 @@
 #include "mapgen.h"
 #include "mapgen_functions.h"
 #include "mapgendata.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform::rt_services_detail
 {
@@ -84,7 +86,7 @@ void apply_platform_declarative_mapgen(
                 *owner, definition.after_generate.as<sol::protected_function>(), context );
         }
         transaction.commit();
-        set_queued_points();
+        set_queued_points( owner->world_runtime != nullptr ? *owner->world_runtime : g->runtime() );
         context->publish_deferred( report );
         context->invalidate();
     } catch( const std::exception &exception ) {
@@ -203,7 +205,7 @@ bool dispatch_platform_mapgen_phase( mapgendata &data, const bool primary )
                     continue;
                 }
                 transaction.commit();
-                set_queued_points();
+                set_queued_points( owner->world_runtime != nullptr ? *owner->world_runtime : g->runtime() );
                 context->publish_deferred( report );
                 context->invalidate();
                 matched = true;

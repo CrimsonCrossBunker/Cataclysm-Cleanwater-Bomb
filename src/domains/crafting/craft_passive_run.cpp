@@ -112,6 +112,7 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "item_wakeup.h"
 
 using ccb::internal::crafting_split::compose_unattend_message;
 using ccb::internal::crafting_split::craft_actualize_alarm;
@@ -188,7 +189,7 @@ static void park_craft_for_collection( item &craft )
     ccb::domains::items::set_saved_alarm_at( craft,  calendar::before_time_starts );
     ccb::domains::items::set_saved_fail_at( craft,  calendar::before_time_starts );
     ccb::domains::items::set_env_check_at( craft,  calendar::before_time_starts );
-    get_item_wakeups().cancel_all( craft.uid().get_value() );
+    g->runtime().item_wakeups()->cancel_all( craft.uid().get_value() );
 }
 
 void craft_actualize_ready( item &craft, time_point now, const item_location &loc )
@@ -222,7 +223,7 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
         ccb::domains::items::set_env_check_at( craft,  calendar::before_time_starts );
         ccb::domains::items::set_passive_start_counter( craft,  0 );
         ccb::domains::items::set_passive_end_counter( craft,  0 );
-        get_item_wakeups().rebuild_for_item( loc );
+        g->runtime().item_wakeups()->rebuild_for_item( loc );
         return;
     }
 
@@ -331,7 +332,7 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
         if( next_crafter == nullptr ) {
             // An NPC crafter outside the bubble: poll until they are reachable.
             ccb::domains::items::set_ready_at( craft,  now + 1_minutes );
-            get_item_wakeups().rebuild_for_item( loc );
+            g->runtime().item_wakeups()->rebuild_for_item( loc );
             return;
         }
     }
@@ -339,7 +340,7 @@ void craft_actualize_ready( item &craft, time_point now, const item_location &lo
     if( next_is_passive ) {
         craft_stamp_passive_entry( craft, *next_crafter, step_end, loc );
     } else {
-        get_item_wakeups().rebuild_for_item( loc );
+        g->runtime().item_wakeups()->rebuild_for_item( loc );
         fire_step_complete_distraction( completion_msg, flavor_msg, loc );
     }
 }
@@ -495,7 +496,7 @@ void craft_stamp_passive_entry( item &craft, const Character &crafter, time_poin
     if( reservation_result != acquire_outcome::ok ) {
         craft_note_reservation_pause( craft, reservation_result );
         craft_enter_env_pause( craft, now, loc );
-        get_item_wakeups().rebuild_for_item( loc );
+        g->runtime().item_wakeups()->rebuild_for_item( loc );
         return;
     }
     // Drain the entry (bucket 0) charges now so a passive step pays its entry
@@ -505,7 +506,7 @@ void craft_stamp_passive_entry( item &craft, const Character &crafter, time_poin
             craft_enter_env_pause( craft, now, loc );
         }
     }
-    get_item_wakeups().rebuild_for_item( loc );
+    g->runtime().item_wakeups()->rebuild_for_item( loc );
 }
 
 void craft_apply_resume_replan( item_location &loc )
@@ -546,7 +547,7 @@ void craft_apply_resume_replan( item_location &loc )
         ccb::domains::items::set_alarm_at( *(craft),  calendar::before_time_starts );
         ccb::domains::items::set_saved_alarm_at( *(craft),  calendar::before_time_starts );
     }
-    get_item_wakeups().rebuild_for_item( loc );
+    g->runtime().item_wakeups()->rebuild_for_item( loc );
 }
 
 void craft_actualize_scheduled( item &craft, item_wakeup_kind kind, time_point now,

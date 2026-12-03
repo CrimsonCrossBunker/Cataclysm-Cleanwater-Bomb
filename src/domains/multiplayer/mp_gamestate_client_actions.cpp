@@ -374,7 +374,7 @@ void client_request_melee( const tripoint_bub_ms &target, melee_action action,
             path.pop_back();
         }
         for( const tripoint_bub_ms &point : path ) {
-            const Creature *other = get_creature_tracker().creature_at( point, true );
+            const Creature *other = g->runtime().creatures()->creature_at( point, true );
             const npc *other_npc = other != nullptr ? other->as_npc() : nullptr;
             if( other && ( other->has_effect( efftype_id( "pet" ) ) ||
                            ( other_npc != nullptr && other_npc->is_friendly( who ) ) ) ) {
@@ -405,7 +405,7 @@ void client_request_melee( const tripoint_bub_ms &target, melee_action action,
     out.member( "allow_collateral", collateral );
     out.member( "grant_seq", mp_session().client_turn.client_last_grant_seq );
     out.member( "inventory_revision", mp_session().client_pickup.revision );
-    if( Creature *victim = get_creature_tracker().creature_at( target, true ) ) {
+    if( Creature *victim = g->runtime().creatures()->creature_at( target, true ) ) {
         if( monster *mon = victim->as_monster() ) {
             const uint32_t id = mp_session().replication.client.monsters.known_id( *mon );
             if( id == 0 ) {

@@ -369,7 +369,7 @@ std::optional<game_handle_error> execute_clear_mission_action(
     }
     mission *follow_up = nullptr;
     if( selected->has_follow_up() ) {
-        follow_up = mission::reserve_new(
+        follow_up = ( *g->runtime().missions() ).reserve_new(
                         selected->get_follow_up(), ctx.provider.getID() );
         if( follow_up == nullptr ) {
             return game_handle_error{
@@ -391,7 +391,7 @@ std::optional<game_handle_error> execute_clear_mission_action(
         }
     } catch( const std::exception & ) {
         const bool rolled_back = follow_up == nullptr ||
-                                 mission::remove_unassigned( follow_up->get_id() );
+                                 ( *g->runtime().missions() ).remove_unassigned( follow_up->get_id() );
         return game_handle_error{
             rolled_back ? "rejected" : "rollback_failed",
             rolled_back ? "The selected mission clear could not be staged" :
@@ -442,7 +442,7 @@ sol::table offer_npc_mission(
                             state, *provider,
                             runtime_generation,
                             world_generation );
-    mission *created = mission::reserve_new(
+    mission *created = ( *g->runtime().missions() ).reserve_new(
                            mission_type_id(
                                requested_mission.value() ),
                            provider->getID() );
@@ -457,7 +457,7 @@ sol::table offer_npc_mission(
     try {
         available_after.push_back( created );
     } catch( const std::exception & ) {
-        const bool rolled_back = mission::remove_unassigned( created->get_id() );
+        const bool rolled_back = ( *g->runtime().missions() ).remove_unassigned( created->get_id() );
         return make_game_error_result( state, {
             rolled_back ? "rejected" : "rollback_failed",
             rolled_back ? "The NPC mission offer could not be staged" :

@@ -172,7 +172,7 @@ void npc::starting_weapon( const npc_class_id &type )
         }
 
         cata::event e = cata::event::make<event_type::character_wields_item>( getID(), weapon->typeId() );
-        get_event_bus().send_with_talker( this, &weapon, e );
+        ( world() != nullptr ? world() : &g->runtime() )->events()->send_with_talker( this, &weapon, e );
 
         weapon->set_owner( get_faction()->id );
     }

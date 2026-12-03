@@ -283,11 +283,13 @@ static void process_vehicle_mws( vehicle &cur_veh, vehicle_part &vp, const vpart
     for( item &n : cur_veh.get_items( vp ) ) {
         const time_duration cycle_time = 60_minutes;
         const time_duration time_left = cycle_time - ccb::domains::items::age( n );
+        const weather_manager &w = *( cur_veh.world() != nullptr ? *cur_veh.world() :
+                                      g->runtime() ).weather();
         if( ( n.typeId() == itype_mws_weather_data_incomplete ) &&
-            ( ( current_weather( cur_veh.pos_abs() ).str() == "portal_storm" ) ||
-              ( current_weather( cur_veh.pos_abs() ).str() == "early_portal_storm" ) ||
-              ( current_weather( cur_veh.pos_abs() ).str() == "distant_portal_storm" ) ||
-              ( current_weather( cur_veh.pos_abs() ).str() == "close_portal_storm" ) ) ) {
+            ( ( current_weather( w, cur_veh.pos_abs() ).str() == "portal_storm" ) ||
+              ( current_weather( w, cur_veh.pos_abs() ).str() == "early_portal_storm" ) ||
+              ( current_weather( w, cur_veh.pos_abs() ).str() == "distant_portal_storm" ) ||
+              ( current_weather( w, cur_veh.pos_abs() ).str() == "close_portal_storm" ) ) ) {
             n.set_flag( flag_MWS_PORTAL_STORM_DATA );
         }
         if( time_left <= 0_turns ) {

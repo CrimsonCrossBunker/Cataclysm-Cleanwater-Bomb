@@ -256,7 +256,9 @@ void known_magic::learn_spell( const spell_type *sp, Character &guy, bool force 
     }
     if( force || can_learn_spell( guy, sp->id ) ) {
         spellbook.emplace( sp->id, temp_spell );
-        get_event_bus().send<event_type::character_learns_spell>( guy.getID(), sp->id );
+        ( *( guy.world() != nullptr &&
+             guy.world()->events() != nullptr ? guy.world()->events() :
+             g->runtime().events() ) ).send<event_type::character_learns_spell>( guy.getID(), sp->id );
         guy.add_msg_player_or_npc( m_good, _( "You learned %s!" ), _( "<npcname> learned %s!" ), sp->name );
     } else {
         guy.add_msg_player_or_npc( m_bad, _( "You can't learn this spell." ),
@@ -277,7 +279,8 @@ void known_magic::forget_spell( const spell_id &sp )
     }
     add_msg( m_bad, _( "All knowledge of %s leaves you." ), sp->name );
     // TODO: add parameter for owner of known_magic for this function
-    get_event_bus().send<event_type::character_forgets_spell>( g->runtime().player().getID(), sp->id );
+    ( *g->runtime().events() ).send<event_type::character_forgets_spell>( g->runtime().player().getID(),
+            sp->id );
     spellbook.erase( sp );
 }
 
@@ -288,14 +291,18 @@ void known_magic::set_spell_level( const spell_id &sp, int new_level, const Char
         if( new_level >= 0 ) {
             temp_spell.set_level( *guy, new_level );
             spellbook.emplace( sp->id, spell( temp_spell ) );
-            get_event_bus().send<event_type::character_learns_spell>( guy->getID(), sp->id );
+            ( *( guy->world() != nullptr &&
+                 guy->world()->events() != nullptr ? guy->world()->events() :
+                 g->runtime().events() ) ).send<event_type::character_learns_spell>( guy->getID(), sp->id );
         }
     } else {
         if( new_level >= 0 ) {
             spell &temp_sp = get_spell( sp );
             temp_sp.set_level( *guy, new_level );
         } else {
-            get_event_bus().send<event_type::character_forgets_spell>( guy->getID(), sp->id );
+            ( *( guy->world() != nullptr &&
+                 guy->world()->events() != nullptr ? guy->world()->events() :
+                 g->runtime().events() ) ).send<event_type::character_forgets_spell>( guy->getID(), sp->id );
             spellbook.erase( sp );
         }
     }
@@ -308,7 +315,9 @@ void known_magic::set_spell_exp( const spell_id &sp, int new_exp, const Characte
         if( new_exp >= 0 ) {
             temp_spell.set_exp( new_exp );
             spellbook.emplace( sp->id, spell( temp_spell ) );
-            get_event_bus().send<event_type::character_learns_spell>( guy->getID(), sp->id );
+            ( *( guy->world() != nullptr &&
+                 guy->world()->events() != nullptr ? guy->world()->events() :
+                 g->runtime().events() ) ).send<event_type::character_learns_spell>( guy->getID(), sp->id );
         }
     } else {
         if( new_exp >= 0 ) {
@@ -319,11 +328,16 @@ void known_magic::set_spell_exp( const spell_id &sp, int new_exp, const Characte
                                     guy->world()->controls()->controlled( *guy ) :
                                     guy->has_native_player_control();
             if( controlled && old_level != temp_sp.get_level() ) {
-                get_event_bus().send<event_type::player_levels_spell>( guy->getID(), sp->id, temp_sp.get_level(),
-                        sp->spell_class );
+                ( *( guy->world() != nullptr &&
+                     guy->world()->events() != nullptr ? guy->world()->events() :
+                     g->runtime().events() ) ).send<event_type::player_levels_spell>( guy->getID(), sp->id,
+                             temp_sp.get_level(),
+                             sp->spell_class );
             }
         } else {
-            get_event_bus().send<event_type::character_forgets_spell>( guy->getID(), sp->id );
+            ( *( guy->world() != nullptr &&
+                 guy->world()->events() != nullptr ? guy->world()->events() :
+                 g->runtime().events() ) ).send<event_type::character_forgets_spell>( guy->getID(), sp->id );
             spellbook.erase( sp );
         }
     }

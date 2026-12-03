@@ -2,6 +2,7 @@
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -353,9 +354,9 @@ void monster::apply_damage( Creature *source, bodypart_id /*bp*/, int dam,
 
     cata::event e = cata::event::make<event_type::monster_takes_damage>( dam, hp < 1 );
     if( source ) {
-        get_event_bus().send_with_talker( this, source, e );
+        ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send_with_talker( this, source, e );
     } else {
-        get_event_bus().send( e );
+        ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send( e );
     }
 
     if( hp < 1 ) {

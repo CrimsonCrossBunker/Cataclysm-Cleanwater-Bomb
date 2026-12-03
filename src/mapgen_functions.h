@@ -14,6 +14,11 @@
 #include "ret_val.h"
 #include "type_id.h"
 
+namespace ccb::sim
+{
+class WorldRuntime;
+} // namespace ccb::sim
+
 class map;
 class mapgendata;
 class mission;
@@ -138,7 +143,7 @@ ret_val<void> run_mapgen_update_func_transactional(
 // Return contains the name of a colliding "vehicle" on failure.
 ret_val<void> run_mapgen_update_func( const update_mapgen_id &, mapgendata &dat,
                                       bool cancel_on_collision = true );
-void set_queued_points();
+void set_queued_points( ccb::sim::WorldRuntime &rt );
 void queue_mapgen_point( const std::string &name, const tripoint_abs_ms &point );
 bool run_mapgen_func( const std::string &mapgen_id, mapgendata &dat );
 bool apply_construction_marker( const update_mapgen_id &update_mapgen_id,

@@ -256,7 +256,7 @@ activity_reason_info multi_study_activity_actor::multi_activity_can_do( Characte
     const auto query = query_for( you );
     const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
                       you.world()->current_map() : g->runtime().current_map();
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
     const tripoint_abs_ms abspos = here.get_abs( src_loc );
     if( !mgr.has( zone_type_STUDY_ZONE, abspos, ccb::internal::crafting_split::act_item_fac_id( you ),
                   &query ) ) {
@@ -299,7 +299,7 @@ activity_reason_info multi_build_construction_activity_actor::multi_activity_can
 
     map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
                 you.world()->current_map() : g->runtime().current_map();
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
     std::vector<zone_data> zones;
 
     zones = mgr.get_zones( zone_type_CONSTRUCTION_BLUEPRINT,
@@ -321,7 +321,7 @@ activity_reason_info multi_build_construction_activity_actor::multi_activity_can
         nearest_src_loc = route.back();
     }
     if( !zones.empty() ) {
-        const construction_id index = zones.front().get_options().get_blueprint_index();
+        const construction_id index = zones.front().options().get_blueprint_index();
         return find_base_construction( you, nearest_src_loc, src_loc, part_con_idx,
                                        index );
     }
@@ -339,15 +339,17 @@ activity_reason_info multi_farm_activity_actor::multi_activity_can_do( Character
     // what this farm tile needs.
     ccb::domains::maps::grow_plant( here,  src_loc );
 
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
     std::vector<zone_data> zones;
 
     zones = mgr.get_zones( zone_type_FARM_PLOT, here.get_abs( src_loc ),
                            ccb::internal::crafting_split::act_item_fac_id( you ), &query );
     for( const zone_data &zone : zones ) {
-        const itype_id seed = zone.get_options().get_plot_seed();
+        const itype_id seed = zone.options().get_plot_seed();
         ret_val<void>can_plant = !seed.is_empty() ?
-                                 warm_enough_to_plant( src_loc, seed ) : ret_val<void>::make_success();
+                                 warm_enough_to_plant( *( here.world() != nullptr &&
+                                     here.world()->weather() != nullptr ? here.world()->weather() : g->runtime().weather() ), src_loc,
+                                     seed ) : ret_val<void>::make_success();
 
         if( iexamine::is_plant_overgrown( here, src_loc ) ) {
             return activity_reason_info::ok( do_activity_reason::NEEDS_CLEARING );

@@ -560,7 +560,8 @@ vproto_id spell::summon_vehicle_id() const
 
 int spell::heal( const tripoint_bub_ms &target, Creature &caster ) const
 {
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( caster.world() != nullptr &&
+                                       caster.world()->creatures() != nullptr ? caster.world()->creatures() : g->runtime().creatures() ) );
     monster *const mon = creatures.creature_at<monster>( target );
     if( mon ) {
         return mon->heal( -damage( caster ) );
@@ -580,7 +581,7 @@ void spell::cast_spell_effect( const tripoint_bub_ms &target ) const
     avatar fake_avatar;
     fake_avatar.setpos( here, target );
 
-    get_event_bus().send<event_type::character_casts_spell>( character_id( -1 ),
+    ( *g->runtime().events() ).send<event_type::character_casts_spell>( character_id( -1 ),
             this->id(), this->spell_class(),
             0, 0, 0, this->damage( fake_avatar ) );
 
@@ -589,9 +590,12 @@ void spell::cast_spell_effect( const tripoint_bub_ms &target ) const
 
 void Character::emit_spell_cast_event( const spell &sp ) const
 {
-    get_event_bus().send<event_type::character_casts_spell>( getID(), sp.id(), sp.spell_class(),
-            sp.get_difficulty( *this ), sp.energy_cost( *this ), sp.casting_time( *this ),
-            sp.damage( *this ) );
+    ( *( world() != nullptr &&
+         world()->events() != nullptr ? world()->events() :
+         g->runtime().events() ) ).send<event_type::character_casts_spell>( getID(), sp.id(),
+                 sp.spell_class(),
+                 sp.get_difficulty( *this ), sp.energy_cost( *this ), sp.casting_time( *this ),
+                 sp.damage( *this ) );
 }
 
 void spell::cast_spell_effect( Creature &source, const tripoint_bub_ms &target ) const
@@ -716,7 +720,8 @@ std::optional<tripoint_bub_ms> spell::random_valid_target( const Creature &caste
     spell_effect::override_parameters blast_params( *this, caster );
     // we want to pick a random target within range, not aoe
     blast_params.aoe_radius = range( caster );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( caster.world() != nullptr &&
+                                       caster.world()->creatures() != nullptr ? caster.world()->creatures() : g->runtime().creatures() ) );
     for( const tripoint_bub_ms &target : spell_effect::spell_effect_blast(
              blast_params, caster_pos, caster_pos ) ) {
         if( target != caster_pos && is_valid_target( caster, target ) &&

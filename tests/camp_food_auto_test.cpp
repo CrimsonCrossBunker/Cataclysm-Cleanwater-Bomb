@@ -70,7 +70,7 @@ TEST_CASE( "automatic_food_distribution_uses_an_accessible_camp", "[camp][npc]" 
     faction &owner = *g->sim_world().faction_manager_ptr->get( recipient );
     owner.empty_food_supply();
     trader.get_faction()->empty_food_supply();
-    zone_manager &zones = zone_manager::get_manager();
+    zone_manager &zones = get_zone_manager();
     const tripoint_abs_ms existing_zone = here.get_abs( location + tripoint::east );
     REQUIRE( zones.add( "existing camp food", zone_type_CAMP_FOOD, recipient, false, true,
                         existing_zone, existing_zone ) );

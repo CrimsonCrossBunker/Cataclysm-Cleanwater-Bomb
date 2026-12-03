@@ -70,6 +70,8 @@
 #include "vertical_movement.h"
 #include "line.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -232,7 +234,7 @@ bool dispatch_inventory_activity_operation( Character &who, map &here, const Jso
             for( const ccb::protocol::world_coord &coord : action_log.dirty_tiles() ) {
                 state.changed_tiles.emplace_back( coord.x, coord.y, coord.z );
             }
-            publish_mutation_log( action_log );
+            publish_mutation_log( *( who.world() != nullptr ? who.world() : &g->runtime() ), action_log );
         }
     }
     return true;
@@ -253,7 +255,8 @@ std::string serialize_inventory_activity_result( Character &who, map &here,
     if( zone_editor_requested ) {
         out.member( "zone_actions", zone_action_menu );
         out.member( "zone_editor" );
-        zone_edit_session( who, zone_manager::get_manager() ).write_view( out );
+        zone_edit_session( who, *( ( who.world() != nullptr ? who.world() :
+                                     &g->runtime() )->zones() ) ).write_view( out );
     }
     if( vertical_prompt ) {
         out.member( "vertical_prompt", *vertical_prompt );

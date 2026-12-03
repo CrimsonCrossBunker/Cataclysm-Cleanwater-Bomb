@@ -7,6 +7,8 @@
 #include <optional>
 #include <set>
 #include <type_traits>
+
+#include "core/world_services_fwd.h"
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -237,8 +239,15 @@ class stats_tracker : public event_subscriber
         std::unordered_set<string_id<score>> initial_scores;
         // Reconstructed from old saves and delivered to Lua once the world is ready.
         std::vector<cata::event> restored_avatar_events; // NOLINT(cata-serialize)
-};
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 
-stats_tracker &get_stats();
+    public:
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
+};
 
 #endif // CATA_SRC_STATS_TRACKER_H

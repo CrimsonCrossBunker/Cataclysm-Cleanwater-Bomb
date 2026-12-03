@@ -580,7 +580,7 @@ void start_location::place_player( avatar &you, const tripoint_abs_omt &omtstart
     bool found_good_spot = false;
 
     //Check if a start_point zone exists first
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = *g->runtime().zones();
     for( const auto &i : mgr.get_zones() ) {
         const zone_data &zone = i.get();
         if( zone.get_type() == zone_type_ZONE_START_POINT ) {

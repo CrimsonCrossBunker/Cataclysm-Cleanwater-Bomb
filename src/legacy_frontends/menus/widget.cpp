@@ -33,6 +33,7 @@
 #include "enum_conversions.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "generic_factory.h"
 #include "init.h"
 #include "lua_platform_content.h"
@@ -795,7 +796,8 @@ std::string widget::color_text_function_string( const avatar &ava, unsigned int 
             apply_color = false;
             break;
         case widget_var::place_text:
-            desc.first = display::current_position_text( ava.pos_abs_omt() );
+            desc.first = display::current_position_text(
+                             ava.pos_abs_omt(), ava.world() != nullptr ? *ava.world() : g->runtime() );
             break;
         case widget_var::power_text:
             desc = display::power_text_color( ava );

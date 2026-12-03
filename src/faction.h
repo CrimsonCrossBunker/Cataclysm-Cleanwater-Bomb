@@ -7,6 +7,8 @@
 #include <functional>
 #include <map>
 #include <optional>
+
+#include "core/world_services_fwd.h"
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -231,6 +233,16 @@ class faction_manager
         }
 
         faction *get( const faction_id &id, bool complain = true );
+
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
+
+    private:
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
 
 #endif // CATA_SRC_FACTION_H

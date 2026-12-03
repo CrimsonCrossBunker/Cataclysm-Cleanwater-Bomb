@@ -68,7 +68,7 @@ Character *resolve_actor( sim::WorldRuntime &rt, const protocol::ActorRef &actor
     if( !cid.is_valid() ) {
         return nullptr;
     }
-    WorldCommandExecContext *exec_ctx = active_world_command_exec_context();
+    WorldCommandExecContext *exec_ctx = active_world_command_exec_context( rt );
     if( exec_ctx != nullptr && exec_ctx->actor_override != nullptr &&
         exec_ctx->actor_override->getID() == cid ) {
         return exec_ctx->actor_override->is_dead_state() ? nullptr : exec_ctx->actor_override;
@@ -141,7 +141,7 @@ protocol::CommandResult handle_pickup( sim::WorldRuntime &rt, sim::WorldMutation
     if( who == nullptr || here == nullptr ) {
         return protocol::CommandResult::rejected( "invalid_actor", "Actor or map unavailable" );
     }
-    WorldCommandExecContext *exec_ctx = active_world_command_exec_context();
+    WorldCommandExecContext *exec_ctx = active_world_command_exec_context( rt );
     if( !pickup.raw_request_json.empty() && exec_ctx != nullptr &&
         exec_ctx->pickup_state != nullptr ) {
         const int before_moves = who->get_moves();

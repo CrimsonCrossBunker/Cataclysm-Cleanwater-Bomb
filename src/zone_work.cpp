@@ -9,6 +9,8 @@
 #include "mp_client_conn.h"
 #include "player_activity.h"
 
+#include "sim/world/world_runtime.h"
+#include "game.h"
 zone_query_context active_zone_query( const Character &who )
 {
     const auto query = [&]( const player_activity & activity ) -> std::optional<zone_query_context> {
@@ -76,7 +78,7 @@ bool start_owned_zone_work( Character &who, const std::string &action )
         return false;
     }
     const auto query = zone_query_context::for_character( who, who.pos_abs() );
-    zone_manager &manager = zone_manager::get_manager();
+    zone_manager &manager = ( *( who.world() != nullptr ? *who.world() : g->runtime() ).zones() );
     const faction_id faction = who.get_faction_id();
     if( !manager.has_near( type, who.pos_abs(), MAX_VIEW_DISTANCE, faction, &query ) &&
         !( action == "unload" && manager.has_near( zone_type_id( "STRIP_CORPSES" ), who.pos_abs(),

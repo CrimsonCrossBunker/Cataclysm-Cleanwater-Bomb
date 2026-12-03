@@ -16,6 +16,7 @@
 #include "options_helpers.h"
 #include "weather.h"
 #include "weather_gen.h"
+#include "legacy_frontends/legacy_world_globals.h"
 
 TEST_CASE( "north_america_sets_local_civic_flags_and_supplies", "[north_america][worldgen]" )
 {

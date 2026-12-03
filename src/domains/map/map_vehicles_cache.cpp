@@ -4,6 +4,7 @@
 #include "domains/vehicles/vehicle_topology_ops.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 static const ter_str_id ter_t_dirt( "t_dirt" );
 static const ter_str_id ter_t_water_sh( "t_water_sh" );
 
@@ -545,10 +546,13 @@ void ccb::domains::maps::unboard_vehicle( map &/*map_self*/, const vpart_referen
 }
 
 
-void ccb::domains::maps::unboard_vehicle( map &map_self,  const tripoint_bub_ms &p, bool dead_passenger )
+void ccb::domains::maps::unboard_vehicle( map &map_self,  const tripoint_bub_ms &p,
+        bool dead_passenger )
 {
-    const std::optional<vpart_reference> vp = map_self.veh_at( p ).part_with_feature( VPFLAG_BOARDABLE, false );
-    Character *occupant = get_creature_tracker().creature_at<Character>( p );
+    const std::optional<vpart_reference> vp = map_self.veh_at( p ).part_with_feature( VPFLAG_BOARDABLE,
+        false );
+    Character *occupant = ( *( map_self.world() != nullptr ? *map_self.world() :
+                               g->runtime() ).creatures() ).creature_at<Character>( p );
     if( !vp ) {
         if( occupant && occupant->body_state().in_vehicle ) {
             DebugLog( D_WARNING, D_MAP ) << "Clearing stale passenger state without a vehicle at " << p;

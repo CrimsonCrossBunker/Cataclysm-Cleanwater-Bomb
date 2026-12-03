@@ -133,7 +133,9 @@ item Character::remove_weapon()
     mind_.cached_info.erase( "weapon_value" );
     invalidate_weight_carried_cache();
     // Event handlers can retire this character. Finish owner bookkeeping first.
-    get_event_bus().send<event_type::character_wields_item>( getID(), inventory_.weapon.typeId() );
+    ( *( world() != nullptr ? *world() :
+         g->runtime() ).events() ).send<event_type::character_wields_item>( getID(),
+                 inventory_.weapon.typeId() );
     return tmp;
 }
 
@@ -470,17 +472,21 @@ bool ccb::domains::character::wield_impl( Character &char_self,  item &it, std::
     // if fists are wielded get_wielded_item returns item_location::nowhere, which is a nullptr
     if( wielded ) {
         char_self.inventory_state().last_item = wielded->typeId();
-        ccb::domains::items::on_wield( *(wielded),  char_self, combat );
+        ccb::domains::items::on_wield( *( wielded ),  char_self, combat );
         if( !lifetime || !wielded ) {
             return true;
         }
         char_self.inventory_state().inv->update_invlet( *wielded );
         char_self.inventory_state().inv->update_cache_with_item( *wielded );
-        cata::event e = cata::event::make<event_type::character_wields_item>( char_self.getID(), char_self.inventory_state().last_item );
-        get_event_bus().send_with_talker( (&char_self), &wielded, e );
+        cata::event e = cata::event::make<event_type::character_wields_item>( char_self.getID(),
+            char_self.inventory_state().last_item );
+        ( *( char_self.world() != nullptr ? *char_self.world() :
+             g->runtime() ).events() ).send_with_talker( ( &char_self ), &wielded, e );
     } else {
         char_self.inventory_state().last_item = to_wield.typeId();
-        get_event_bus().send<event_type::character_wields_item>( char_self.getID(), item().typeId() );
+        ( *( char_self.world() != nullptr ? *char_self.world() :
+             g->runtime() ).events() ).send<event_type::character_wields_item>( char_self.getID(),
+                     item().typeId() );
     }
     return true;
 }
@@ -604,8 +610,10 @@ bool ccb::domains::character::wield_contents( Character &char_self,  item &conta
     ccb::domains::items::on_wield( char_self.inventory_state().weapon,  char_self );
 
     item_location loc( char_self, &char_self.inventory_state().weapon );
-    cata::event e = cata::event::make<event_type::character_wields_item>( char_self.getID(), char_self.inventory_state().weapon.typeId() );
-    get_event_bus().send_with_talker( (&char_self), &loc, e );
+    cata::event e = cata::event::make<event_type::character_wields_item>( char_self.getID(),
+        char_self.inventory_state().weapon.typeId() );
+    ( *( char_self.world() != nullptr ? *char_self.world() :
+         g->runtime() ).events() ).send_with_talker( ( &char_self ), &loc, e );
 
     return true;
 }

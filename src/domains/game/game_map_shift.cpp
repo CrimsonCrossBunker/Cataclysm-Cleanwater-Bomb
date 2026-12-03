@@ -273,7 +273,7 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
     }
     game::mon_info_update();
     sim_world().dimension_checkpoint_pending = true;
-    get_event_bus().send<event_type::dimension_travel>( player.getID(), previous_dimension,
+    runtime().events()->send<event_type::dimension_travel>( player.getID(), previous_dimension,
             sim_world().dimension_prefix );
     return true;
 }

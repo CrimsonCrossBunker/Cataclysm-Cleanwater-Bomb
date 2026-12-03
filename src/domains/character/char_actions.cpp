@@ -355,7 +355,8 @@ bool read_book( Character &actor, item_location &book, item_location ereader )
         } else {
             actor.add_msg_if_player( m_info, get_hint() );
         }
-        get_event_bus().send<event_type::reads_book>( actor.getID(), book->typeId() );
+        ( *( actor.world() != nullptr ? *actor.world() :
+             g->runtime() ).events() ).send<event_type::reads_book>( actor.getID(), book->typeId() );
         actor.mod_moves( -100 );
         return false;
     }

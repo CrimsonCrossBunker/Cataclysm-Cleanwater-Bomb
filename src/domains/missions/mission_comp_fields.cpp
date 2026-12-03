@@ -87,7 +87,9 @@ void talk_function::field_plant( npc &p, const std::string &place )
     }
 
     const itype_id &seed_id = seed_types[seed_index];
-    ret_val<void>can_plant = warm_enough_to_plant( player_character.pos_bub(), seed_id );
+    ret_val<void>can_plant = warm_enough_to_plant( *( player_character.world() != nullptr ?
+        *player_character.world() : g->runtime() ).weather(),
+        player_character.pos_bub(), seed_id );
     if( !can_plant.success() ) {
         ccb::sim::prompts::notify_gameplay_popup( "talk_function::field_plant",
                 can_plant.str() );
@@ -246,9 +248,10 @@ void harvest_selected_crop_plots( npc &p, tinymap &bay, const itype_id &selected
 
                     // Send global event before per-seed/per-furniture hooks.
                     const furn_str_id furn_id = bay.furn( plot ).id();
-                    get_event_bus().send<event_type::character_harvests_plant>(
-                        p.getID(), bay.get_abs( plot ).raw(), seed->typeId(), furn_id,
-                        plant_count, seed_cnt );
+                    ( p.world() != nullptr ? p.world() :
+                      &g->runtime() )->events()->send<event_type::character_harvests_plant>(
+                          p.getID(), bay.get_abs( plot ).raw(), seed->typeId(), furn_id,
+                          plant_count, seed_cnt );
 
                     const int stage_idx = iexamine::get_plant_current_stage_idx_from_effective( *bay_map,
                                           bub_plot );

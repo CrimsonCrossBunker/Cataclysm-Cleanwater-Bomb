@@ -7,6 +7,7 @@
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -138,7 +139,7 @@ void monster::process_turn()
             local_attack_data.cooldown--;
         }
     }
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( world() != nullptr ? *world() : g->runtime() ).creatures() );
     // Persist grabs as long as there's an adjacent target.
     if( has_effect_with_flag( json_flag_GRAB_FILTER ) ) {
         bool remove = true;
@@ -166,7 +167,7 @@ void monster::process_turn()
                                "electric" );
             }
         } else {
-            weather_manager &weather = get_weather();
+            weather_manager &weather = ( *( world() != nullptr ? *world() : g->runtime() ).weather() );
             for( const tripoint_bub_ms &zap : here.points_in_radius( pos_bub(), 1 ) ) {
                 const map_stack items = here.i_at( zap );
                 for( const item &item : items ) {
@@ -177,7 +178,8 @@ void monster::process_turn()
                     }
                 }
                 if( zap != pos_bub() ) {
-                    explosion_handler::emp_blast( zap ); // Fries electronics due to the intensity of the field
+                    explosion_handler::emp_blast( ( world() != nullptr ? *world() : g->runtime() ),
+                                                  zap ); // Fries electronics due to the intensity of the field
                 }
                 const ter_id &t = here.ter( zap );
                 if( t == ter_t_gas_pump || t == ter_t_gas_pump_a ) {
@@ -222,7 +224,8 @@ static void release_dying_monster_grabs( monster &mon, map *here )
     if( !mon.has_effect_with_flag( json_flag_GRAB_FILTER ) ) {
         return;
     }
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = ( *( mon.world() != nullptr ? *mon.world() :
+                                       g->runtime() ).creatures() );
     for( const tripoint_bub_ms &player_pos : here->points_in_radius( mon.pos_bub( *here ), 1, 0 ) ) {
         Creature *you = creatures.creature_at( here->get_abs( player_pos ) );
         if( !you || !you->has_effect_with_flag( json_flag_GRAB ) ) {
@@ -371,7 +374,7 @@ void monster::die( map *here, Creature *nkiller )
             }
         }
     }
-    mission::on_creature_death( *this );
+    ( world() != nullptr ? *world() : g->runtime() ).missions()->on_creature_death( *this );
 
     if( is_hallucination() ) {
         mdeath::disappear( *this );
@@ -543,7 +546,7 @@ void Character::credit_monster_kill_event( monster &victim, const int kill_xp )
 {
     cata::event e = cata::event::make<event_type::character_kills_monster>(
                         getID(), victim.type->id, kill_xp );
-    get_event_bus().send_with_talker( this, &victim, e );
+    ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send_with_talker( this, &victim, e );
 }
 
 int Character::modify_overkill_damage( const int current_hp ) const

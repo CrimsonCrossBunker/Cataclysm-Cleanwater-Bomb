@@ -27,6 +27,11 @@ map &target_map( const vehicle &veh )
 }
 } // namespace
 
+ccb::sim::WorldRuntime *talker_vehicle_const::world() const noexcept
+{
+    return me_veh_const != nullptr ? me_veh_const->world() : nullptr;
+}
+
 std::string talker_vehicle_const::disp_name() const
 {
     return me_veh_const->disp_name();

@@ -97,9 +97,9 @@ crop_weather_cell &cell_at( const tripoint_abs_omt &cell, const weather_generato
     return sample;
 }
 
-crop_day sample_day( const tripoint_abs_ms &pos, time_point date )
+crop_day sample_day( const tripoint_abs_ms &pos, time_point date, const weather_manager &weather )
 {
-    const auto &weather = get_weather_const();
+    // Uses explicit weather_manager
     const auto &generator = weather.get_cur_weather_gen();
     const auto cell = snow_climate_cell( project_to<coords::omt>( pos ) );
     crop_weather_cell &cached = cell_at( cell, generator );
@@ -180,15 +180,16 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
     double temperature_offset = 0;
     const map &active = ( here.world() != nullptr && here.world()->active_map_context() != nullptr ) ?
                         here.world()->current_map() : g->runtime().current_map();
+    weather_manager &weather = ( *( here.world() != nullptr &&
+                                    here.world()->weather() != nullptr ? here.world()->weather() : g->runtime().weather() ) );
     if( &here == &active ) {
-        weather_manager &weather = get_weather();
         const units::temperature ambient = weather.forced_temperature.value_or( weather.temperature );
         // Historical weather has no heater state; use the current local temperature offset.
         temperature_offset = units::to_celsius( weather.get_temperature( p ) ) -
                              units::to_celsius( ambient );
     }
     for( ; start + 1_days <= calendar::turn; start += 1_days ) {
-        const crop_day day = sample_day( position, start );
+        const crop_day day = sample_day( position, start, weather );
         const double stage = std::clamp( effective / maturity, 0.0, 1.0 );
         const double need = average_need * ( 1.25 - 0.6 * std::abs( stage - climate.water_peak ) );
         const double rain = covered ? 0 : day.rain;
@@ -240,7 +241,7 @@ int fruit_model_day( time_point when )
 
 bool has_local_fruit_climate( const tripoint_abs_ms &pos )
 {
-    const auto &generator = get_weather_const().get_cur_weather_gen();
+    const auto &generator = ( *g->runtime().weather() ).get_cur_weather_gen();
     if( !generator.climate_location( pos ) ) {
         return false;
     }
@@ -252,7 +253,7 @@ std::optional<int> local_fruit_ripe_day( const fruit_climate_profile &fruit,
         const tripoint_abs_ms &pos )
 {
     const tripoint_abs_omt cell = snow_climate_cell( project_to<coords::omt>( pos ) );
-    const auto &generator = get_weather_const().get_cur_weather_gen();
+    const auto &generator = ( *g->runtime().weather() ).get_cur_weather_gen();
     crop_weather_cell &cached = cell_at( cell, generator );
     const auto previous = cached.ripening.find( fruit.harvest );
     if( previous != cached.ripening.end() ) {

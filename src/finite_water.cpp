@@ -1003,7 +1003,8 @@ item finite_liquid_from( const tripoint_abs_ms &p,
     tile_location loc;
     const units::temperature minimum = units::from_celsius( source_terrain.liquid_source_min_temp );
     ccb::domains::items::set_item_temperature( result,  locate_tile( here, p, loc ) && loc.in_bubble ?
-                                 std::max( get_weather().get_temperature( loc.bub ), minimum ) : minimum );
+            std::max( ( here.world() != nullptr ? here.world() : &g->runtime() )->weather()->get_temperature(
+                          loc.bub ), minimum ) : minimum );
     return result;
 }
 

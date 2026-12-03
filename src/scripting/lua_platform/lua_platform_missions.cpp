@@ -38,6 +38,7 @@ extern "C" {
 #include "type_id.h"
 
 #include "scripting/lua_platform/missions/missions_internal.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
 {
@@ -344,7 +345,7 @@ sol::table cancel_reserved_instance(
     }
 
     const bool removed =
-        mission::remove_unassigned( token.uid() );
+        ( *g->runtime().missions() ).remove_unassigned( token.uid() );
     if( removed && provider != nullptr ) {
         provider->chatbin.missions.swap( available_after );
         provider->chatbin.missions_assigned.swap( assigned_after );
@@ -396,7 +397,7 @@ sol::table abandon_instance(
     sol::table value = state.create_table();
     value["abandoned"] = std::move( before );
     value["removed"] =
-        mission::find( token.uid(), true ) == nullptr;
+        ( *g->runtime().missions() ).find( token.uid(), true ) == nullptr;
     return make_game_value_result(
                state,
                sol::make_object( state, std::move( value ) ) );
@@ -631,7 +632,7 @@ mission *resolve_mission(
     error = mission_token_error(
                 token, runtime_generation, world_generation );
     return error ? nullptr :
-           mission::find( token.uid(), true );
+           ( *g->runtime().missions() ).find( token.uid(), true );
 }
 
 mission_token::mission_token(

@@ -2,6 +2,7 @@
 #include "domains/map/map_destruction_ops.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 namespace
 {
 map &target_map( const Creature &who )
@@ -616,7 +617,8 @@ std::function<bool( const tripoint_bub_ms & )> monster::get_path_avoid() const
         } else {
             return false;
         }
-        if( rl_dist( p, pos_bub() ) <= radius && get_creature_tracker().creature_at( p ) ) {
+        if( rl_dist( p, pos_bub() ) <= radius &&
+            ( *( world() != nullptr ? *world() : g->runtime() ).creatures() ).creature_at( p ) ) {
             return true;
         }
         return false;

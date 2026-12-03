@@ -85,6 +85,8 @@
 #include "vertical_movement.h"
 #include "cata_scope_helpers.h"
 #include "domains/character/char_combat_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 // NOLINTBEGIN(cata-no-long,cata-static-string_id-constants,cata-xy,misc-use-internal-linkage,performance-inefficient-string-concatenation)
 
@@ -269,7 +271,8 @@ bool try_handle_world_interact_start(
     } else if( kind == "zone_edit" ) {
         zone_edit_batch batch;
         request.read( "zones", batch, true );
-        state.refresh_observers = zone_edit_session::apply( who, zone_manager::get_manager(), batch );
+        state.refresh_observers = zone_edit_session::apply( who,
+            *( ( who.world() != nullptr ? who.world() : &g->runtime() )->zones() ), batch );
         if( !state.refresh_observers ) {
             who.add_msg_if_player( m_warning,
                                    _( "The zones could not be changed.  "
@@ -474,7 +477,8 @@ bool try_handle_character_action_start(
         if( !who.mind().activity && who.get_moves() > 0 ) {
             state.refresh_observers = true;
             who.progression().magic->clear_opens_spellbook_data();
-            get_event_bus().send<event_type::opens_spellbook>( who.getID() );
+            ( who.world() != nullptr ? who.world() :
+              &g->runtime() )->events()->send<event_type::opens_spellbook>( who.getID() );
             if( lifetime && !who.mind().activity ) {
                 who.progression().magic->evaluate_opens_spellbook_data( who );
                 state.spellbook_ready = true;

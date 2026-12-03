@@ -112,6 +112,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "sim/items/inventory_transaction.h"
+#include "item_wakeup.h"
 
 namespace ccb::internal::crafting_split
 {
@@ -527,7 +528,7 @@ void craft_actualize_alarm( item &craft, time_point now, const item_location &lo
     if( ccb::domains::items::get_ready_at( craft ) != calendar::before_time_starts
         && now >= ccb::domains::items::get_ready_at( craft ) ) {
         ccb::domains::items::set_alarm_at( craft,  calendar::before_time_starts );
-        get_item_wakeups().rebuild_for_item( loc );
+        g->runtime().item_wakeups()->rebuild_for_item( loc );
         return;
     }
     ccb::domains::items::set_alarm_at( craft,  calendar::before_time_starts );
@@ -546,7 +547,7 @@ void craft_actualize_alarm( item &craft, time_point now, const item_location &lo
                        sounds::sound_t::alarm,
                        _( "beep-beep-beep!" ), false, "tool", "alarm_clock" );
         cata_mp::notify_craft_owner( ccb::domains::items::get_crafter_id( craft ), alarm_msg, true );
-        get_item_wakeups().rebuild_for_item( loc );
+        g->runtime().item_wakeups()->rebuild_for_item( loc );
         return;
     }
     sounds::sound( u.pos_bub(), 16, sounds::sound_t::alarm,
@@ -556,7 +557,7 @@ void craft_actualize_alarm( item &craft, time_point now, const item_location &lo
     } else if( !u.has_destination() ) {
         add_msg( m_info, alarm_msg );
     }
-    get_item_wakeups().rebuild_for_item( loc );
+    g->runtime().item_wakeups()->rebuild_for_item( loc );
 }
 
 } // namespace ccb::internal::crafting_split
@@ -596,7 +597,7 @@ void craft_relocated( const item_location &landed )
             ccb::domains::items::get_env_check_at( *(craft) ) == calendar::before_time_starts ) {
             ccb::domains::items::set_env_check_at( *(craft),  calendar::turn + 1_minutes );
         }
-        get_item_wakeups().rebuild_for_item( craft_loc );
+        g->runtime().item_wakeups()->rebuild_for_item( craft_loc );
         if( ccb::domains::items::peek_reservation_owner_token( *(craft) ) != 0 ) {
             get_craft_reservations().rebuild_for_craft( craft_loc );
         }

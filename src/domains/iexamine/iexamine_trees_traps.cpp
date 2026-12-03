@@ -423,7 +423,9 @@ void iexamine::shrub_wildveggies( Character &you, const tripoint_bub_ms &examp )
     // NPCs already chose to forage via address_needs; the local frontend owns prompts.
     if( &you == &( you.world() != nullptr ? *you.world() : g->runtime() ).player() &&
         ( !here.i_at( examp ).empty() || here.veh_at( examp ) ||
-          here.can_see_trap_at( examp, you ) || get_creature_tracker().creature_at( examp ) ) ) {
+          here.can_see_trap_at( examp, you ) || ( *( you.world() != nullptr &&
+                  you.world()->creatures() != nullptr ? you.world()->creatures() :
+                  g->runtime().creatures() ) ).creature_at( examp ) ) ) {
         const std::string prompt_msg = string_format( _( "Forage through %s?" ), here.tername( examp ) );
         if( !ccb::sim::prompts::confirm_iexamine_yn(
                 "iexamine::shrub_wildveggies", prompt_msg ) ) {

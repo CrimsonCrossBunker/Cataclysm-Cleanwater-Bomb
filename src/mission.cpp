@@ -91,138 +91,16 @@ std::string mission_type::tname() const
     return name.translated();
 }
 
-static std::unordered_map<int, mission> world_missions;
-// Reverse index of the same registry, used to validate legacy borrowed pointers
-// without dereferencing freed storage or scanning every mission on each query.
-static std::unordered_map<const mission *, int> mission_addresses;
-static std::size_t next_mission_identity_generation = 1;
-
-// Phase callbacks may erase or replace entries in world_missions. Keep only
-// identities across callbacks, including when a death affects several quests.
-static std::vector<std::pair<int, std::size_t>> snapshot_missions()
-{
-    std::vector<std::pair<int, std::size_t>> result;
-    result.reserve( world_missions.size() );
-    for( const auto &entry : world_missions ) {
-        result.emplace_back( entry.first, entry.second.identity_generation() );
-    }
-    return result;
-}
-
-static std::size_t issue_mission_identity_generation()
-{
-    const std::size_t result = next_mission_identity_generation;
-    ++next_mission_identity_generation;
-    if( next_mission_identity_generation == 0 ) {
-        next_mission_identity_generation = 1;
-    }
-    return result;
-}
-
-mission *mission::reserve_new( const mission_type_id &type, const character_id &npc_id )
-{
-    const mission tmp = mission_type::get( type )->create( npc_id );
-    // TODO: Warn about overwrite?
-    mission &miss = world_missions[tmp.uid] = tmp;
-    miss.identity_generation_ = issue_mission_identity_generation();
-    mission_addresses[&miss] = miss.uid;
-    return &miss;
-}
-
-mission *mission::find( int id, bool ok_missing )
-{
-    const auto iter = world_missions.find( id );
-    if( iter != world_missions.end() ) {
-        return &iter->second;
-    }
-    if( !ok_missing ) {
-        dbg( D_ERROR ) << "requested mission with uid " << id << " does not exist";
-        debugmsg( "requested mission with uid %d does not exist", id );
-    }
-    return nullptr;
-}
-
-mission *mission::find_by_address( const mission *candidate )
-{
-    const auto address = mission_addresses.find( candidate );
-    if( address == mission_addresses.end() ) {
-        return nullptr;
-    }
-    mission *live = find( address->second, true );
-    return live == candidate ? live : nullptr;
-}
-
-bool mission::remove_unassigned( const int id )
-{
-    const auto iter = world_missions.find( id );
-    if( iter == world_missions.end() ||
-        iter->second.is_assigned() ) {
-        return false;
-    }
-    mission_addresses.erase( &iter->second );
-    world_missions.erase( iter );
-    return true;
-}
-
-std::vector<mission *> mission::get_all_active()
-{
-    std::vector<mission *> ret;
-    ret.reserve( world_missions.size() );
-    for( auto &pr : world_missions ) {
-        ret.push_back( &pr.second );
-    }
-
-    return ret;
-}
-
-void mission::remove_active_world_mission( mission &cur_mission )
-{
-    for( auto iter = world_missions.begin(); iter != world_missions.end(); iter++ ) {
-        if( iter->second.get_id() == cur_mission.get_id() && iter->second.in_progress() ) {
-            mission_addresses.erase( &iter->second );
-            world_missions.erase( iter );
-            break;
-        }
-    }
-}
-
-void mission::add_existing( const mission &m )
-{
-    mission &stored = world_missions[m.uid] = m;
-    stored.identity_generation_ = issue_mission_identity_generation();
-    mission_addresses[&stored] = stored.uid;
-}
-
-void mission::sync_replica( const mission &m )
-{
-    auto iter = world_missions.find( m.uid );
-    if( iter == world_missions.end() ) {
-        add_existing( m );
-        return;
-    }
-    const std::size_t preserved_generation = iter->second.identity_generation_;
-    iter->second = m;
-    iter->second.identity_generation_ = preserved_generation;
-    mission_addresses[&iter->second] = iter->second.uid;
-}
-
 namespace
 {
 
-std::unordered_set<itype_id> find_item_mission_targets( const character_id owner )
+ccb::sim::WorldRuntime &mission_runtime( ccb::sim::WorldRuntime *w )
 {
-    std::unordered_set<itype_id> result;
-    for( const auto &e : world_missions ) {
-        const mission &miss = e.second;
-        if( miss.in_progress() && miss.get_assigned_player_id() == owner &&
-            !miss.get_npc_id().is_valid() && miss.get_type().goal == MGOAL_FIND_ITEM ) {
-            result.insert( miss.get_item_id() );
-        }
-    }
-    return result;
+    return w != nullptr ? *w : g->runtime();
 }
 
-std::unordered_set<itype_id> present_mission_items( const std::unordered_set<itype_id> &targets )
+std::unordered_set<itype_id> present_mission_items( ccb::sim::WorldRuntime &rt,
+        const std::unordered_set<itype_id> &targets )
 {
     std::unordered_set<itype_id> result;
     std::unordered_set<itype_id> software_targets;
@@ -232,7 +110,7 @@ std::unordered_set<itype_id> present_mission_items( const std::unordered_set<ity
         }
     }
 
-    avatar &player_character = g->runtime().u();
+    avatar &player_character = rt.u();
     player_character.visit_items( [&]( item * it, item * ) {
         if( targets.count( it->typeId() ) != 0 ) {
             result.insert( it->typeId() );
@@ -249,7 +127,7 @@ std::unordered_set<itype_id> present_mission_items( const std::unordered_set<ity
         return result;
     }
 
-    ccb::domains::maps::for_each_visible_item( g->runtime().current_map(),  player_character.pos_bub(),
+    ccb::domains::maps::for_each_visible_item( rt.current_map(), player_character.pos_bub(),
             5,
             &player_character,
     [&]( const item & it ) {
@@ -270,18 +148,51 @@ std::unordered_set<itype_id> present_mission_items( const std::unordered_set<ity
 
 } // namespace
 
-void mission::process_all()
+mission *mission_store::reserve_new( const mission_type_id &type, const character_id &npc_id )
+{
+    const mission tmp = mission_type::get( type )->create( npc_id );
+    // TODO: Warn about overwrite?
+    mission &miss = world_missions[tmp.uid] = tmp;
+    miss.bind_world( world() );
+    miss.identity_generation_ = issue_mission_identity_generation();
+    mission_addresses[&miss] = miss.uid;
+    return &miss;
+}
+
+mission *mission_store::find( int id, bool ok_missing )
+{
+    const auto iter = world_missions.find( id );
+    if( iter != world_missions.end() ) {
+        return &iter->second;
+    }
+    if( !ok_missing ) {
+        dbg( D_ERROR ) << "requested mission with uid " << id << " does not exist";
+        debugmsg( "requested mission with uid %d does not exist", id );
+    }
+    return nullptr;
+}
+
+void mission_store::process_all()
 {
     if( cata_mp::is_client_mode() ) {
         return;
     }
-    avatar &player_character = g->runtime().u();
-    const std::unordered_set<itype_id> targets = find_item_mission_targets( player_character.getID() );
+    ccb::sim::WorldRuntime &rt = mission_runtime( world() );
+    avatar &player_character = rt.u();
+    std::unordered_set<itype_id> targets;
+    for( const auto &e : world_missions ) {
+        const mission &miss = e.second;
+        if( miss.in_progress() && miss.get_assigned_player_id() == player_character.getID() &&
+            !miss.get_npc_id().is_valid() && miss.get_type().goal == MGOAL_FIND_ITEM ) {
+            targets.insert( miss.get_item_id() );
+        }
+    }
 
     // Activity blocks MGOAL_FIND_ITEM before it searches any items.
     const bool use_item_filter = !targets.empty() && !player_character.mind().activity;
-    const std::unordered_set<itype_id> present = use_item_filter ? present_mission_items( targets ) :
-            std::unordered_set<itype_id>();
+    const std::unordered_set<itype_id> present = use_item_filter ? present_mission_items( rt,
+        targets ) :
+        std::unordered_set<itype_id>();
     bool item_filter_valid = use_item_filter;
 
     // Preserve the current iteration order, but callbacks may insert, replace,
@@ -312,36 +223,6 @@ void mission::process_all()
     }
 }
 
-std::vector<mission *> mission::to_ptr_vector( const std::vector<int> &vec, bool ok_missing )
-{
-    std::vector<mission *> result;
-    for( const int &id : vec ) {
-        mission *miss = find( id, ok_missing );
-        if( miss != nullptr ) {
-            result.push_back( miss );
-        }
-    }
-    return result;
-}
-
-std::vector<int> mission::to_uid_vector( const std::vector<mission *> &vec )
-{
-    std::vector<int> result;
-    result.reserve( vec.size() );
-    for( const mission *miss : vec ) {
-        if( const mission *live = find_by_address( miss ) ) {
-            result.push_back( live->uid );
-        }
-    }
-    return result;
-}
-
-void mission::clear_all()
-{
-    mission_addresses.clear();
-    world_missions.clear();
-}
-
 static monster *find_mission_monster( const int uid )
 {
     for( Creature &critter : g->all_creatures() ) {
@@ -352,7 +233,7 @@ static monster *find_mission_monster( const int uid )
     return nullptr;
 }
 
-void mission::on_creature_death( Creature &poor_dead_dude )
+void mission_store::on_creature_death( Creature &poor_dead_dude )
 {
     if( cata_mp::is_client_mode() || poor_dead_dude.is_hallucination() ) {
         return;
@@ -362,12 +243,13 @@ void mission::on_creature_death( Creature &poor_dead_dude )
 
         std::set<int> quest_ids = mon->mission_ids;
         if( mon->is_nemesis() && quest_ids.empty() ) {
+            const ccb::sim::WorldRuntime &rt = mission_runtime( world() );
             // Old unbound nemeses predate quest identities on hordes. Only
             // those retain the original local-avatar association.
             for( const auto &entry : world_missions ) {
                 const mission &task = entry.second;
                 if( task.in_progress() && task.type->goal == MGOAL_KILL_NEMESIS &&
-                    task.player_id == g->runtime().u().getID() ) {
+                    task.player_id == rt.u().getID() ) {
                     quest_ids.insert( entry.first );
                     break;
                 }
@@ -450,7 +332,7 @@ void mission::on_creature_death( Creature &poor_dead_dude )
     }
 }
 
-bool mission::on_creature_fusion( Creature &fuser, Creature &fused )
+bool mission_store::on_creature_fusion( Creature &fuser, Creature &fused )
 {
     if( fuser.is_hallucination() || fused.is_hallucination() ) {
         return false;
@@ -468,7 +350,7 @@ bool mission::on_creature_fusion( Creature &fuser, Creature &fused )
     bool mission_transfered = false;
     std::vector<int> mission_ids_to_remove;
     for( const int mission_id : mon_fused->mission_ids ) {
-        const mission *const found_mission = mission::find( mission_id );
+        const mission *const found_mission = find( mission_id );
         if( !found_mission ) {
             debugmsg( "invalid mission id %d", mission_id );
             continue;
@@ -502,14 +384,14 @@ void mission::on_talk_with_npc( const character_id &npc_id )
     }
 }
 
-mission *mission::reserve_random( const mission_origin origin, const tripoint_abs_omt &p,
-                                  const character_id &npc_id )
+mission *mission_store::reserve_random( const mission_origin origin, const tripoint_abs_omt &p,
+                                        const character_id &npc_id )
 {
     const mission_type_id type = mission_type::get_random_id( origin, p );
     if( type.is_null() ) {
         return nullptr;
     }
-    return mission::reserve_new( type, npc_id );
+    return reserve_new( type, npc_id );
 }
 
 Character *mission::assigned_character() const
@@ -517,7 +399,8 @@ Character *mission::assigned_character() const
     if( !player_id.is_valid() ) {
         return nullptr;
     }
-    avatar &local = g->runtime().u();
+    ccb::sim::WorldRuntime &rt = world() != nullptr ? *world() : g->runtime();
+    avatar &local = rt.u();
     if( local.getID() == player_id ) {
         return local.is_dead_state() ? nullptr : &local;
     }
@@ -546,6 +429,9 @@ void mission::assign( Character &u )
     if( !owner ) {
         return;
     }
+    if( world() == nullptr && u.world() != nullptr ) {
+        bind_world( u.world() );
+    }
     player_id = u.getID();
     ccb::domains::character::on_mission_assignment( u,  *this );
     if( status != mission_status::yet_to_start ) {
@@ -553,8 +439,11 @@ void mission::assign( Character &u )
     }
     const int mission_id = uid;
     const std::size_t generation = identity_generation_;
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                                       ( u.world() != nullptr ? u.world() : &g->runtime() );
     const auto live = [&]() {
-        const mission *current = find( mission_id, true );
+        auto *const store = rt != nullptr ? rt->missions() : nullptr;
+        const mission *current = store != nullptr ? store->find( mission_id, true ) : nullptr;
         return owner && current == this && current->identity_generation() == generation;
     };
     const kill_statistics &kills = ccb::domains::character::get_kill_statistics( u );
@@ -630,7 +519,10 @@ void mission::finish_failure( Character &who )
     if( fail_phase ) {
         fail_phase( this, who );
     }
-    const mission *current = find( mission_id, true );
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                                       ( who.world() != nullptr ? who.world() : &g->runtime() );
+    auto *const store = rt != nullptr ? rt->missions() : nullptr;
+    const mission *current = store != nullptr ? store->find( mission_id, true ) : nullptr;
     if( !owner || current != this || current->identity_generation() != generation ) {
         return;
     }
@@ -690,8 +582,11 @@ void mission::wrap_up( Character &player_character )
     }
     const int mission_id = uid;
     const std::size_t generation = identity_generation_;
+    ccb::sim::WorldRuntime *const rt = world() != nullptr ? world() :
+                                       ( player_character.world() != nullptr ? player_character.world() : &g->runtime() );
     const auto live = [&]() {
-        const mission *current = find( mission_id, true );
+        auto *const store = rt != nullptr ? rt->missions() : nullptr;
+        const mission *current = store != nullptr ? store->find( mission_id, true ) : nullptr;
         return owner && current == this && current->identity_generation() == generation;
     };
 
@@ -817,7 +712,8 @@ bool mission::is_complete( const character_id &_npc_id ) const
     if( Character *owner = assigned_character() ) {
         return is_complete( _npc_id, *owner );
     }
-    return !is_assigned() && is_complete( _npc_id, g->runtime().u() );
+    ccb::sim::WorldRuntime &rt = world() != nullptr ? *world() : g->runtime();
+    return !is_assigned() && is_complete( _npc_id, rt.u() );
 }
 
 namespace
@@ -1320,4 +1216,16 @@ mission::mission_status mission::status_from_string( const std::string &s )
 std::string mission::status_to_string( mission::mission_status st )
 {
     return io::enum_to_string<mission::mission_status>( st );
+}
+
+std::vector<int> mission::to_uid_vector( const std::vector<mission *> &vec )
+{
+    std::vector<int> result;
+    result.reserve( vec.size() );
+    for( const mission *miss : vec ) {
+        if( miss != nullptr ) {
+            result.push_back( miss->uid );
+        }
+    }
+    return result;
 }

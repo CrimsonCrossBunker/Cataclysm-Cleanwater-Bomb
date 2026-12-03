@@ -242,7 +242,7 @@ TEST_CASE( "adjacent_auto_pickup_diverse_items_performance", "[.][performance][a
     avatar &dude = get_avatar();
     map &here = get_map();
     clear_everything();
-    zone_manager &zones = zone_manager::get_manager();
+    zone_manager &zones = get_zone_manager();
     zones.clear();
 
     override_option auto_pickup( "AUTO_PICKUP", "true" );

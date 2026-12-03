@@ -7,6 +7,8 @@
 #include <functional>
 #include <iosfwd>
 #include <memory>
+
+#include "core/world_services_fwd.h"
 #include <optional>
 #include <string>
 #include <string_view>
@@ -265,8 +267,15 @@ class achievements_tracker : public event_subscriber
         // (if it's pending) or a status (if it's completed or failed).
         std::unordered_map<achievement_id, achievement_tracker> trackers_; // NOLINT(cata-serialize)
         std::unordered_map<achievement_id, achievement_state> achievements_status_;
-};
+        ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 
-achievements_tracker &get_achievements();
+    public:
+        void bind_world( ccb::sim::WorldRuntime *w ) noexcept {
+            world_.bind( w );
+        }
+        ccb::sim::WorldRuntime *world() const noexcept {
+            return world_.get();
+        }
+};
 
 #endif // CATA_SRC_ACHIEVEMENT_H

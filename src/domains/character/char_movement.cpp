@@ -604,7 +604,8 @@ std::vector<run_cost_effect> ccb::domains::character::run_cost_effects( const Ch
         !( char_self.is_mounted() && char_self.body_state().mounted_creature &&
            char_self.body_state().mounted_creature->flies() ) ) {
         const int penalty = snow_move_penalty(
-                                get_weather().get_snow_cover( here, destination.value_or( char_self.pos_bub() ) ) );
+                                ( *( char_self.world() != nullptr ? *char_self.world() : g->runtime() ).weather() ).get_snow_cover(
+                                    here, destination.value_or( char_self.pos_bub() ) ) );
         if( penalty > 0 ) {
             add_run_cost_effect( movecost, effects, penalty, _( "Snow" ) );
         }

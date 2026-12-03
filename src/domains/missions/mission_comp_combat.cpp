@@ -413,7 +413,8 @@ std::set<item> talk_function::loot_building( const tripoint_abs_omt &site,
     bay.load( site, false );
     // Redundant as long as map operations aren't using get_map() in a transitive call chain. Added for future proofing.
     swap_map swap( *bay.cast_to_map() );
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *( bay.world() != nullptr ? bay.world() :
+                                     &g->runtime() )->creatures();
     std::set<item> return_items;
     for( const tripoint_omt_ms &p : bay.points_on_zlevel() ) {
         const ter_id &t = bay.ter( p );

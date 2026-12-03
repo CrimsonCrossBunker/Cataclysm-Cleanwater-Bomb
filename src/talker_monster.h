@@ -31,6 +31,9 @@ class talker_monster_const: public const_talker_cloner<talker_monster_const>
         Creature const *get_const_creature() const override {
             return me_mon_const;
         }
+        ccb::sim::WorldRuntime *world() const noexcept override {
+            return me_mon_const != nullptr ? me_mon_const->world() : nullptr;
+        }
 
         // identity and location
         std::string disp_name() const override;

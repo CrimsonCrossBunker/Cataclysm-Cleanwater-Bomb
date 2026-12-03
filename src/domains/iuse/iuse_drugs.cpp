@@ -268,7 +268,9 @@ std::optional<int> iuse::sewage( Character *p, item *, const tripoint_bub_ms & )
         return std::nullopt;
     }
 
-    get_event_bus().send<event_type::eats_sewage>();
+    ( *( p->world() != nullptr &&
+         p->world()->events() != nullptr ? p->world()->events() :
+         g->runtime().events() ) ).send<event_type::eats_sewage>();
     p->vomit();
     return 1;
 }
@@ -646,9 +648,12 @@ std::optional<int> iuse::purify_smart( Character *p, item *it, const tripoint_bu
 
     item syringe( itype_syringe, ccb::domains::items::birthday( *(it) ) );
     p->i_add( syringe );
-    ccb::domains::character::vitamins_mod( *(p),  default_character_compute_effective_nutrients( *it ).vitamins() );
-    get_event_bus().send<event_type::administers_mutagen>( p->getID(),
-            mutagen_technique::injected_smart_purifier );
+    ccb::domains::character::vitamins_mod( *( p ),
+                                           default_character_compute_effective_nutrients( *it ).vitamins() );
+    ( *( p->world() != nullptr &&
+         p->world()->events() != nullptr ? p->world()->events() :
+         g->runtime().events() ) ).send<event_type::administers_mutagen>( p->getID(),
+                 mutagen_technique::injected_smart_purifier );
     return 1;
 }
 

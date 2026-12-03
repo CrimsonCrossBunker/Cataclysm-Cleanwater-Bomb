@@ -1,6 +1,7 @@
 #include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 #include "game.h"
+#include "memorial_logger.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -458,7 +459,7 @@ void register_character_health_and_memorial(
         }
         const bool is_avatar = character->script_actor_kind() == "avatar";
         if( is_avatar ) {
-            get_memorial().add( male, female );
+            ( *g->runtime().memorial() ).add( male, female );
         }
         return make_game_value_result( state, sol::make_object( state, is_avatar ) );
     } );

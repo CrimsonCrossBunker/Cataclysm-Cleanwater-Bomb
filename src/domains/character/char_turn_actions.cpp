@@ -454,7 +454,8 @@ bool Character::practice( const skill_id &id, int amount, int cap, bool suppress
         int new_theoretical_level = get_knowledge_level( id );
         std::string skill_name = skill.name();
         if( new_practical_level > old_practical_level ) {
-            get_event_bus().send<event_type::gains_skill_level>( getID(), id, new_practical_level );
+            ( *( world() != nullptr ? *world() : g->runtime() ).events() ).send<event_type::gains_skill_level>
+            ( getID(), id, new_practical_level );
         }
         const bool controlled = world() != nullptr && world()->controls() != nullptr ?
                                 world()->controls()->controlled( *this ) : has_native_player_control();

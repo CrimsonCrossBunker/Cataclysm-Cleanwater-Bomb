@@ -418,7 +418,7 @@ void commit_autonomous_transfer_plan( npc &self, map &here, npc_autonomy_plan &p
         }
     } else if( plan.task == npc_autonomy_task::deposit ) {
         const tripoint_bub_ms p = here.get_bub( plan.destination );
-        zone_manager &zones = zone_manager::get_manager();
+        zone_manager &zones = ( *( self.world() != nullptr ? *self.world() : g->runtime() ).zones() );
         const faction_id &fac = self.identity().fac_id;
         const zone_type_id type = zones.get_near_zone_type_for_item( part, self.pos_abs(), 1, fac );
         const auto destinations = type.is_null() ? std::unordered_set<tripoint_abs_ms>() :
@@ -926,7 +926,7 @@ bool npc::autonomous_supply_step()
         if( part.count_by_charges() ) {
             part.charges = deposit_quantity;
         }
-        zone_manager &zones = zone_manager::get_manager();
+        zone_manager &zones = ( *( world() != nullptr ? *world() : g->runtime() ).zones() );
         const zone_type_id type = zones.get_near_zone_type_for_item( part, pos_abs(), 1, identity_.fac_id );
         if( type.is_null() ) {
             return VisitResponse::NEXT;

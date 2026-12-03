@@ -228,14 +228,14 @@ bool game::check_zone( const zone_type_id &type, const tripoint_bub_ms &where ) 
 {
     map &here = runtime().current_map();
 
-    return zone_manager::get_manager().has( type, here.get_abs( where ) );
+    return runtime().zones()->has( type, here.get_abs( where ) );
 }
 
 bool game::check_near_zone( const zone_type_id &type, const tripoint_bub_ms &where ) const
 {
     map &here = runtime().current_map();
 
-    return zone_manager::get_manager().has_near( type, here.get_abs( where ) );
+    return runtime().zones()->has_near( type, here.get_abs( where ) );
 }
 
 bool game::is_zones_manager_open() const
@@ -363,7 +363,8 @@ namespace
 bool confirm_stairs_blocker( Character &who, const tripoint_bub_ms &stairs_pos, bool peeking,
                              bool local_input, const vertical_move_choices *choices )
 {
-    creature_tracker &creatures = get_creature_tracker();
+    creature_tracker &creatures = *( who.world() != nullptr ? who.world() :
+                                     &g->runtime() )->creatures();
     Creature *blocking_creature = creatures.creature_at( stairs_pos );
     if( !blocking_creature ) {
         return true;

@@ -6,6 +6,7 @@
 #include "domains/vehicles/vehicle_collision.h"
 #include "sim/world/world_runtime.h"
 
+#include "game.h"
 static const furn_str_id furn_f_rubble( "f_rubble" );
 static const furn_str_id furn_f_rubble_rock( "f_rubble_rock" );
 static const furn_str_id furn_f_wreckage( "f_wreckage" );
@@ -328,7 +329,8 @@ void ccb::domains::maps::collapse_at( map &map_self,  const tripoint_bub_ms &p, 
                 // open air above us
                 map_self.furn_set( tz, furn_str_id::NULL_ID() );
                 map_self.ter_set( tz, ter_t_open_air );
-                Creature *critter = get_creature_tracker().creature_at( tz );
+                Creature *critter = ( *( map_self.world() != nullptr ? *map_self.world() :
+                                         g->runtime() ).creatures() ).creature_at( tz );
                 if( critter != nullptr ) {
                     ccb::domains::maps::creature_on_trap( map_self,  *critter );
                 }

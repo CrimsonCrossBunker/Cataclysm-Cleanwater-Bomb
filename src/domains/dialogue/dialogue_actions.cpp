@@ -2,6 +2,7 @@
 #include "sim/world/world_runtime.h"
 #include "player_control.h"
 #include "game.h"
+#include "mission.h"
 
 using namespace ccb::internal::dialogue_split;
 
@@ -56,7 +57,8 @@ talk_effect_fun_t::func dialogue_action::assign_mission( str_or_var mission_name
         if( !mission_type.is_valid() ) {
             return;
         }
-        mission *new_mission = mission::reserve_new( mission_type, character_id() );
+        mission *new_mission = ( d.world() != nullptr ? d.world() :
+                                 &g->runtime() )->missions()->reserve_new( mission_type, character_id() );
         if( new_mission == nullptr ) {
             return;
         }
@@ -290,16 +292,17 @@ talk_effect_fun_t::func apply_dialogue_map_update( mission_target_params target_
             time_point tif = calendar::turn + future + 1_seconds;
             //Timed events happen before the player turn and eocs are during so we add a second here to sync them up using the same variable
             for( const str_or_var &mapgen_update_id : update_ids ) {
-                get_timed_events().add( timed_event_type::UPDATE_MAPGEN, tif, -1,
-                                        project_to < coords::ms > ( omt_pos ),
-                                        0, mapgen_update_id.evaluate( d ), key.evaluate( d ) );
+                ( d.world() != nullptr ? d.world() : &g->runtime() )->timed_events()->add(
+                    timed_event_type::UPDATE_MAPGEN, tif, -1,
+                    project_to < coords::ms > ( omt_pos ),
+                    0, mapgen_update_id.evaluate( d ), key.evaluate( d ) );
             }
 
         } else {
             for( const str_or_var &mapgen_update_id : update_ids ) {
                 run_mapgen_update_func( update_mapgen_id( mapgen_update_id.evaluate( d ) ), omt_pos, {},
                                         d.actor( d.has_beta )->selected_mission() );
-                set_queued_points();
+                set_queued_points( d.world() != nullptr ? *d.world() : g->runtime() );
             }
             if( map *bubble = g ? g->runtime().primary_map() : nullptr ) {
                 bubble->invalidate_map_cache( omt_pos.z() );
@@ -332,7 +335,8 @@ talk_effect_fun_t::func dialogue_action::set_actor_value( bool is_npc, std::stri
     return [is_npc, key = std::move( key ), choices = std::move( choices )]( dialogue & d ) {
         const std::string &value = choices[rng( 0, choices.size() - 1 )];
         d.actor( is_npc )->set_value( key, value );
-        get_event_bus().send<event_type::u_var_changed>( key, value );
+        ( d.world() != nullptr ? d.world() : &g->runtime() )->events()->send<event_type::u_var_changed>
+        ( key, value );
     };
 }
 

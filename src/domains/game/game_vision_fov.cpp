@@ -112,8 +112,8 @@ float game::natural_light_level( const int zlev ) const
 
     // Sunlight/moonlight related stuff
     ret = sun_moon_light_at( calendar::turn );
-    ret *= get_weather().weather_id->light_multiplier;
-    ret += get_weather().weather_id->light_modifier;
+    ret *= runtime().weather()->weather_id->light_multiplier;
+    ret += runtime().weather()->weather_id->light_modifier;
 
     // Artifact light level changes here. Even though some of these only have an effect
     // aboveground it is cheaper performance wise to simply iterate through the entire
@@ -170,26 +170,28 @@ bool game::is_empty( const tripoint_bub_ms &p )
     map &here = runtime().current_map();
 
     return ( here.passable( p ) || here.has_flag( ter_furn_flag::TFLAG_LIQUID, p ) ) &&
-           get_creature_tracker().creature_at( p ) == nullptr;
+           runtime().creatures()->creature_at( p ) == nullptr;
 }
 
 bool game::is_empty( map *here, const tripoint_abs_ms &p )
 {
     const tripoint_bub_ms pos = here->get_bub( p );
     return ( here->passable( pos ) || here->has_flag( ter_furn_flag::TFLAG_LIQUID, pos ) ) &&
-           get_creature_tracker().creature_at( p ) == nullptr;
+           runtime().creatures()->creature_at( p ) == nullptr;
 }
 
 bool game::is_in_sunlight( const tripoint_bub_ms &p )
 {
     return !is_sheltered( p ) &&
-           incident_sun_irradiance( get_weather().weather_id, calendar::turn ) > irradiance::minimal;
+           incident_sun_irradiance( runtime().weather()->weather_id, calendar::turn ) > irradiance::minimal;
 }
 
 bool game::is_in_sunlight( map *here, const tripoint_bub_ms &p )
 {
     return !is_sheltered( here, p ) &&
-           incident_sun_irradiance( current_weather( here->get_abs( p ), calendar::turn ),
+           incident_sun_irradiance( current_weather( *( here != nullptr &&
+                   here->world() != nullptr ? here->world() : &runtime() )->weather(), here->get_abs( p ),
+                   calendar::turn ),
                                     calendar::turn ) > irradiance::minimal;
 }
 
@@ -346,7 +348,7 @@ void game::display_visibility()
                                        "game::display_visibility", _( "Display visibility" ),
                                        labels, loc_coords );
             if( chosen_ret >= 0 && static_cast<size_t>( chosen_ret ) < locations.size() ) {
-                Creature *creature = get_creature_tracker().creature_at<Creature>( locations[chosen_ret] );
+                Creature *creature = runtime().creatures()->creature_at<Creature>( locations[chosen_ret] );
                 displaying_visibility_creature = creature;
             }
         } else {

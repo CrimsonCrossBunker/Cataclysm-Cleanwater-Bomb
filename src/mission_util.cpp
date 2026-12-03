@@ -638,7 +638,11 @@ bool mission_type::parse_funcs( const JsonObject &jo, std::string_view src,
             giver.emplace( *beta_npc, beta_npc->is_dead() );
         }
         const auto live = [&]() {
-            return owner && ( !giver || *giver ) && mission::find( mission_id, true ) == miss &&
+            ccb::sim::WorldRuntime *const rt = miss->world() != nullptr ? miss->world() :
+                                               ( who.world() != nullptr ? who.world() : &g->runtime() );
+            auto *const missions = rt != nullptr ? rt->missions() : nullptr;
+            return owner && ( !giver || *giver ) && ( missions != nullptr &&
+                    missions->find( mission_id, true ) == miss ) &&
                    miss->identity_generation() == generation && miss->get_assigned_player_id() == assigned_owner &&
                    miss->in_progress() == was_active;
         };

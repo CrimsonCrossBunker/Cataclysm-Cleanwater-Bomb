@@ -4,8 +4,10 @@
 #include <vector>
 
 #include "debug.h"
+#include "game.h"
 #include "mission.h"
 #include "messages.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "domains/character/char_progression_social_ops.h"
 
@@ -108,7 +110,10 @@ void Character::remove_active_mission( mission &cur_mission )
     if( &cur_mission == identity_.active_mission ) {
         ccb::domains::character::update_active_mission( *this );
     }
-    cur_mission.remove_active_world_mission( cur_mission );
+    if( auto *const missions = ( world() != nullptr ? world()->missions() :
+                                 g->runtime().missions() ) ) {
+        missions->remove_active_world_mission( cur_mission );
+    }
 }
 
 void Character::set_active_mission( mission &cur_mission )

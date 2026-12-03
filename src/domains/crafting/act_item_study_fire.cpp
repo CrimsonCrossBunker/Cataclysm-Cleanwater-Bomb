@@ -148,7 +148,7 @@ static std::optional<tripoint_bub_ms> find_refuel_spot_zone( map &here,
         const tripoint_bub_ms &center,
         const faction_id &fac, const zone_query_context &query )
 {
-    const zone_manager &mgr = zone_manager::get_manager();
+    const zone_manager &mgr = *( here.world() != nullptr ? here.world() : &g->runtime() )->zones();
     const tripoint_abs_ms center_abs = here.get_abs( center );
 
     const std::unordered_set<tripoint_abs_ms> tiles_abs_unordered =
@@ -270,7 +270,7 @@ int get_auto_consume_moves( Character &you, const bool food )
     }
 
     const tripoint_bub_ms pos = you.pos_bub();
-    zone_manager &mgr = zone_manager::get_manager();
+    zone_manager &mgr = *( you.world() != nullptr ? you.world() : &g->runtime() )->zones();
     zone_type_id consume_type_zone( "" );
     if( food ) {
         consume_type_zone = zone_type_AUTO_EAT;

@@ -191,7 +191,7 @@ void apply_mapgen_post_process( map &m, const tripoint_abs_omt &p, const int gri
         }
     }
     cata::lua_platform::dispatch_mapgen_postprocess( dat );
-    set_queued_points();
+    set_queued_points( m.world() != nullptr ? *m.world() : g->runtime() );
 }
 
 } // namespace
@@ -287,7 +287,7 @@ void map::generate( const tripoint_abs_omt &p, const time_point &when, bool save
         }
     }
 
-    const weather_generator &wgen = get_weather().get_cur_weather_gen();
+    const weather_generator &wgen = ( *g->runtime().weather() ).get_cur_weather_gen();
     if( abs_sub.z() >= 0 ) {
         for( int i = 0; i < grid_view_.mapsize(); i++ ) {
             for( int j = 0; j < grid_view_.mapsize(); j++ ) {
