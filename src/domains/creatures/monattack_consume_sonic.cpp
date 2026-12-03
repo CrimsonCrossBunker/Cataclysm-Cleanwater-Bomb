@@ -5,6 +5,18 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const efftype_id effect_dazed( "dazed" );
 static const efftype_id effect_deaf( "deaf" );
@@ -22,7 +34,7 @@ bool mattack::eat_crop( monster *z )
 {
     std::optional<tripoint_bub_ms> target;
     int num_targets = 1;
-    map &here = get_map();
+    map &here = target_map( z );
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
         // Synchronize before deciding whether this crop is edible.
         ccb::domains::maps::grow_plant( here,  p );
@@ -88,7 +100,7 @@ bool mattack::split( monster *z )
 
 bool mattack::absorb_items( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     static const units::quantity<int, units::volume_in_milliliter_tag> ml_per_hp =
         units::from_milliliter( z->type->absorb_ml_per_hp );
@@ -177,7 +189,7 @@ bool mattack::absorb_items( monster *z )
 
 bool mattack::eat_food( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
         //Protect crop seeds from carnivores, give omnivores eat_crop special also
         if( here.has_flag( ter_furn_flag::TFLAG_PLANT, p ) ) {
@@ -213,7 +225,7 @@ bool mattack::eat_food( monster *z )
 
 bool mattack::eat_carrion( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
         // Don't snap up food RIGHT under the player's nose.
         if( rl_dist( get_player_character().pos_bub(), p ) <= 2 ) {
@@ -239,7 +251,7 @@ bool mattack::eat_carrion( monster *z )
 
 bool mattack::graze( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
     //Grazers eat grass and entire plants or bushes. Toxic/inedible plants can be blacklisted with GRAZER_INEDIBLE.
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
         //Don't eat grass right next to the player.
@@ -270,7 +282,7 @@ bool mattack::graze( monster *z )
 
 bool mattack::browse( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
     //Browsers eat fruit/nuts/etc off of seasonally harvestable plants and trees.
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
         // Don't forage for food if the player is right there.
@@ -292,7 +304,7 @@ bool mattack::browse( monster *z )
 
 bool mattack::shriek( monster *z )
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     Creature *target = z->attack_target();
     if( target == nullptr ||
@@ -310,7 +322,7 @@ bool mattack::shriek( monster *z )
 
 bool mattack::shriek_alert( monster *z )
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     if( !z->can_act() || z->has_effect( effect_shrieking ) ) {
         return false;
@@ -333,7 +345,7 @@ bool mattack::shriek_alert( monster *z )
 
 bool mattack::shriek_stun( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     if( !z->can_act() || !z->has_effect( effect_shrieking ) ) {
         return false;
@@ -382,7 +394,7 @@ bool mattack::shriek_stun( monster *z )
 
 bool mattack::rattle( monster *z )
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     // TODO: Let it rattle at non-player friendlies
     const int min_dist = z->friendly != 0 ? 1 : 4;
@@ -411,7 +423,7 @@ bool mattack::absorb_meat( monster *z )
     //For every milliliter of meat absorbed, heal this many HP
     const float meat_absorption_factor = 0.01f;
     Character &player_character = get_player_character();
-    map &here = get_map();
+    map &here = target_map( z );
     //Search surrounding tiles for meat
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 1 ) ) {
         map_stack items = here.i_at( p );
@@ -458,7 +470,7 @@ bool mattack::absorb_meat( monster *z )
 
 bool mattack::blow_whistle( monster *z )
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     if( z->friendly ) {
         // TODO: handle friendly monsters
@@ -502,7 +514,7 @@ bool mattack::parrot( monster *z )
 
 bool mattack::parrot_at_danger( monster *parrot )
 {
-    const map &here = get_map();
+    const map &here = target_map( parrot );
 
     Creature *other = get_creature_tracker().find_reachable( *parrot, [parrot,
     &here]( Creature * creature ) {
@@ -535,7 +547,7 @@ bool mattack::eat_clone( monster *z )
         return false;
     }
 
-    map &here = get_map();
+    map &here = target_map( z );
 
     const int search_range = 8;
     monster *nearest_clone = nullptr;
@@ -575,7 +587,7 @@ bool mattack::doot( monster *z )
     z->mod_moves( -to_moves<int>( 3_seconds ) );
     add_msg_if_player_sees( *z, _( "The %s doots its trumpet!" ), z->name() );
     int spooks = 0;
-    for( const tripoint_bub_ms &spookyscary : get_map().points_in_radius( z->pos_bub(), 2 ) ) {
+    for( const tripoint_bub_ms &spookyscary : target_map( z ).points_in_radius( z->pos_bub(), 2 ) ) {
         if( !g->is_empty( spookyscary ) ) {
             continue;
         }

@@ -33,6 +33,7 @@
 #include "flexbuffer_json.h"
 #include "json_loader.h"
 #include "item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_bindings_values.h"
 #include "lua_platform_handle.h"
 #include "lua_platform_martial_arts.h"

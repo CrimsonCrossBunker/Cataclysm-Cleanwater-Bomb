@@ -23,6 +23,7 @@
 #include "point.h"
 #include "value_ptr.h"
 #include "json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "map_helpers_tests.h"

@@ -43,6 +43,8 @@
 #include "event_bus.h"
 #include "faction.h"
 #include "fault.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "field.h"
 #include "field_type.h"
 #include "flag.h"
@@ -343,7 +345,7 @@ std::vector<std::string> game::get_dangerous_tile( const tripoint_bub_ms &dest_l
 bool game::prompt_dangerous_tile( Character &who, const tripoint_bub_ms &dest_loc,
                                   std::vector<std::string> *harmful_stuff ) const
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     if( who.has_effect( effect_stunned ) || who.has_effect( effect_psi_stunned ) ) {
         return true;
@@ -381,7 +383,7 @@ std::vector<std::string> game::get_dangerous_tile( const Character &who,
         const tripoint_bub_ms &dest_loc,
         const size_t max ) const
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     if( who.is_blind() ) {
         return {}; // blinded players don't see dangerous tiles
@@ -615,7 +617,7 @@ void game::start_hauling( const tripoint_bub_ms &pos )
 
 void game::start_hauling( Character &who, const tripoint_bub_ms &pos )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     std::vector<item_location> candidate_items = ccb::domains::maps::get_haulable_items( here,  pos );
     candidate_items.erase( std::remove_if( candidate_items.begin(), candidate_items.end(),

@@ -1,5 +1,6 @@
 #include "scripting/lua_platform/items/items_internal.h"
 #include "item_reload.h"
+#include "sim/world/world_runtime.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -167,7 +168,9 @@ sol::table activate_item(
                    state, sol::make_object( state, std::move( value ) ) );
     }
 
-    map &here = get_map();
+    map &here = ( character->world() != nullptr &&
+                  character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
+                g->runtime().current_map();
     if( !here.inbounds( *options.target ) ) {
         return make_game_error_result( state, {
             "target_out_of_bounds",

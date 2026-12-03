@@ -135,7 +135,7 @@ void install_world_tile_and_spatial_queries(
         require_write();
         static_cast<void>( require_absolute_ms( position, "services.world.remove_trap" ) );
         const script_tripoint_coord local = world_to_bubble( position );
-        get_map().remove_trap( tripoint_bub_ms( local.to_native() ) );
+        g->runtime().current_map().remove_trap( tripoint_bub_ms( local.to_native() ) );
     } );
     world.set_function(
         "bounds",

@@ -19,6 +19,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "iexamine.h"
@@ -27,6 +28,7 @@
 #include "itype.h"
 #include "json.h"
 #include "line.h"
+#include "map.h"
 #include "mapdata.h"
 #include "martialarts.h"
 #include "messages.h"
@@ -55,6 +57,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const itype_id itype_efile_junk( "efile_junk" );
 static const itype_id itype_efile_photos( "efile_photos" );
@@ -148,7 +151,8 @@ void efile_activity_actor::start( player_activity &act, Character &who )
 
 void efile_activity_actor::do_turn( player_activity &act, Character &who )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
 
     auto edevice_reduce_charge = [&]( item_location & edevice ) {
         if( calendar::once_every( charge_time( action_type ) ) ) {

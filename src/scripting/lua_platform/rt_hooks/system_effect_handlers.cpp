@@ -3,6 +3,7 @@
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
 #include "weather.h"
+#include "sim/world/world_runtime.h"
 #include "weather_gen.h"
 
 namespace cata::lua_platform
@@ -114,9 +115,12 @@ void invoke_ammo_effect_handler( const std::string_view ammo_effect_id,
         sol::table payload = owner->lua->create_table();
         payload["ammo_effect_id"] = std::string( ammo_effect_id );
         payload["dealt_damage"] = dealt_damage;
+        const map &here = ( owner->world_runtime != nullptr &&
+                            owner->world_runtime->active_map_context() != nullptr )
+                          ? owner->world_runtime->current_map() : g->runtime().current_map();
         payload["absolute_position"] = script_tripoint_coord::from_native(
                                            coords::origin::abs, coords::scale::map_square,
-                                           get_map().get_abs( position ).raw() );
+                                           here.get_abs( position ).raw() );
         payload["source"] = source ?
                             sol::make_object( *owner->lua,
                                               platform_creature_handle( *owner, *source ) ) :

@@ -26,6 +26,8 @@
 #include "translations.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/prompt_port_registry.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace ccb::internal::magic_split
 {
@@ -71,7 +73,10 @@ void blood_magic( Character *you, int cost )
 
 std::optional<tripoint_bub_ms> spell::select_target( Creature *source )
 {
-    const map &here = get_map();
+    const map &here = ( source != nullptr && source->world() != nullptr &&
+                        source->world()->active_map_context() != nullptr )
+                      ? source->world()->current_map()
+                      : g->runtime().current_map();
 
     tripoint_bub_ms target = source->pos_bub();
     bool target_is_valid = false;

@@ -28,6 +28,7 @@
 #include "legacy_frontends/input/input.h"
 #include "legacy_frontends/map_draw_ui.h"
 #include "legacy_frontends/menus/creature_ui.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "memory_fast.h"
 #include "monster.h"

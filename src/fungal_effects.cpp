@@ -30,6 +30,7 @@
 #include "mtype.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "type_id.h"
 
@@ -77,7 +78,9 @@ void fungal_effects::fungalize( const tripoint_bub_ms &p, Creature *origin, doub
     if( cata_mp::is_client_mode() ) {
         return;
     }
-    map &here = get_map();
+    map &here = ( origin != nullptr && origin->world() != nullptr &&
+                  origin->world()->active_map_context() != nullptr ) ?
+                origin->world()->current_map() : g->runtime().current_map();
     const auto context = here.get_context_reference();
     const safe_reference<Creature> origin_reference = origin ? origin->get_safe_reference() :
             safe_reference<Creature>();
@@ -148,7 +151,9 @@ void fungal_effects::create_spores( const tripoint_bub_ms &p, Creature *origin )
     if( cata_mp::is_client_mode() ) {
         return;
     }
-    map &here = get_map();
+    map &here = ( origin != nullptr && origin->world() != nullptr &&
+                  origin->world()->active_map_context() != nullptr ) ?
+                origin->world()->current_map() : g->runtime().current_map();
     const auto context = here.get_context_reference();
     const safe_reference<Creature> source = origin ? origin->get_safe_reference() :
                                             safe_reference<Creature>();
@@ -166,7 +171,7 @@ void fungal_effects::create_spores( const tripoint_bub_ms &p, Creature *origin )
 
 void fungal_effects::marlossify( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const ter_t &terrain = here.ter( p ).obj();
     if( one_in( 25 ) && terrain.movecost != 0 && !here.has_furn( p )
         && !terrain.has_flag( ter_furn_flag::TFLAG_DEEP_WATER )
@@ -185,7 +190,7 @@ void fungal_effects::marlossify( const tripoint_bub_ms &p )
 
 void fungal_effects::spread_fungus_one_tile( const tripoint_bub_ms &p, const int growth )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     bool converted = false;
     // Terrain conversion
     if( here.has_flag_ter( ter_furn_flag::TFLAG_DIGGABLE, p ) ) {
@@ -292,7 +297,7 @@ void fungal_effects::spread_fungus_one_tile( const tripoint_bub_ms &p, const int
 void fungal_effects::spread_fungus( const tripoint_bub_ms &p )
 {
     int growth = 1;
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     for( const tripoint_bub_ms &tmp : here.points_in_radius( p, 1 ) ) {
         if( tmp == p ) {
             continue;

@@ -652,7 +652,8 @@ std::string handle_snapshot( const JsonObject &params )
     }
 
     const avatar &you = get_avatar();
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
 
     std::ostringstream os;
     JsonOut js( os );
@@ -833,7 +834,8 @@ std::string handle_debug_action( const JsonObject &params )
         throw std::runtime_error( "debug_action requires non-empty 'action'" );
     }
     avatar &you = get_avatar();
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
 
     std::ostringstream os;
     JsonOut js( os );

@@ -180,7 +180,7 @@ monster *game::place_critter_around( const shared_ptr_fast<monster> &mon,
                                      const int radius,
                                      bool forced )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     std::optional<tripoint_bub_ms> where;
     if( forced || can_place_monster( *mon, center ) ) {
@@ -286,7 +286,7 @@ bool game::find_nearby_spawn_point( const tripoint_bub_ms &target, const mtype_i
                                     int min_radius,
                                     int max_radius, tripoint_bub_ms &point, bool outdoor_only, bool indoor_only, bool open_air_allowed )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     tripoint_bub_ms target_point;
     //find a legal outdoor place to spawn based on the specified radius,
@@ -309,7 +309,7 @@ bool game::find_nearby_spawn_point( const tripoint_bub_ms &target, const mtype_i
 bool game::find_nearby_spawn_point( const tripoint_bub_ms &target, int min_radius,
                                     int max_radius, tripoint_bub_ms &point, bool outdoor_only, bool indoor_only, bool open_air_allowed )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     tripoint_bub_ms target_point;
     //find a legal outdoor place to spawn based on the specified radius,
@@ -337,7 +337,7 @@ bool game::find_nearby_spawn_point( const tripoint_bub_ms &target, int min_radiu
  */
 bool game::spawn_hallucination( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     overmapbuffer &omb = *runtime().overmaps();
 
     //Don't spawn hallucinations on open air
@@ -384,7 +384,7 @@ bool game::spawn_hallucination( const tripoint_bub_ms &p, const mtype_id &mt,
                                 std::optional<time_duration> lifespan )
 {
     //Don't spawn hallucinations on open air
-    if( get_map().has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p ) ) {
+    if( runtime().current_map().has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p ) ) {
         return false;
     }
 
@@ -422,7 +422,7 @@ void game::despawn_monster( monster &critter )
 
 void game::despawn_nonlocal_monsters()
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     const cata_mp::world_session &session = multiplayer_session();
 
     for( monster &critter : all_monsters() ) {

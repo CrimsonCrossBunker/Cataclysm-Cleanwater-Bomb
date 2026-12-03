@@ -28,6 +28,7 @@
 #include "construction_group.h"
 #include "coordinates.h"
 #include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
 #include "craft_reservation.h"
 #include "crafting.h"
 #include "creature.h"
@@ -38,6 +39,7 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "item_group.h"
@@ -134,7 +136,8 @@ void construct::done_nothing( const tripoint_bub_ms &, Character & ) {}
 
 void construct::done_dig_pit( const tripoint_bub_ms &p, Character &who )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     const std::optional<ter_id> floor = excavated_pit_floor( p );
     if( !floor ) {
         // The lower tile may have changed while an NPC was constructing.
@@ -162,7 +165,9 @@ void construct::done_trunk_plank( const tripoint_bub_ms &/*p*/, Character &playe
 
 void construct::done_grave( const tripoint_bub_ms &p, Character &player_character )
 {
-    map &here = get_map();
+    map &here = ( player_character.world() != nullptr &&
+                  player_character.world()->active_map_context() != nullptr ) ?
+                player_character.world()->current_map() : g->runtime().current_map();
     map_stack its = here.i_at( p );
     for( const item &it : its ) {
         if( it.is_corpse() ) {
@@ -235,7 +240,7 @@ void construct::complete_vehicle( const tripoint_bub_ms &p, const std::string &s
 {
     const std::string name = selected_name.empty() ? _( "Car" ) : selected_name;
 
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     partial_con *pc = ccb::domains::maps::partial_con_at( here,  p );
     if( !pc ) {
         debugmsg( "constructing failed: can't find partial construction" );
@@ -277,7 +282,8 @@ void construct::done_wiring( const tripoint_bub_ms &p, Character &who )
 void construct::complete_wiring( const tripoint_bub_ms &p, Character &who,
                                  std::optional<bool> reveal )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     ccb::domains::maps::partial_con_remove( here,  p );
 
     place_appliance( here, p, vpart_from_item( itype_wall_wiring ), who );
@@ -307,7 +313,8 @@ void construct::complete_wiring( const tripoint_bub_ms &p, Character &who,
 
 void construct::done_appliance( const tripoint_bub_ms &p, Character &who )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
 
     partial_con *pc = ccb::domains::maps::partial_con_at( here,  p );
     if( !pc ) {
@@ -331,7 +338,9 @@ void construct::done_appliance( const tripoint_bub_ms &p, Character &who )
 
 void construct::done_deconstruct( const tripoint_bub_ms &p, Character &player_character )
 {
-    map &here = get_map();
+    map &here = ( player_character.world() != nullptr &&
+                  player_character.world()->active_map_context() != nullptr ) ?
+                player_character.world()->current_map() : g->runtime().current_map();
 
     auto deconstruction_practice_skill = [ &player_character ]( auto & skill ) {
         if( player_character.get_skill_level( skill.id ) >= skill.min ) {
@@ -414,11 +423,10 @@ void construct::done_deconstruct( const tripoint_bub_ms &p, Character &player_ch
     }
 }
 
-static void unroll_digging( const int numer_of_2x4s, const Character &builder )
+static void unroll_digging( map &here, const int numer_of_2x4s, const Character &builder )
 {
     // refund components!
     item rope( itype_rope_30 );
-    map &here = get_map();
     tripoint_bub_ms avatar_pos = builder.pos_bub();
     here.add_item_or_charges( avatar_pos, rope );
     // presuming 2x4 to conserve lumber.
@@ -434,7 +442,9 @@ void construct::done_digormine_stair( const tripoint_bub_ms &p, bool dig,
 void construct::complete_digormine_stair( const tripoint_bub_ms &p, bool dig,
         Character &player_character, std::optional<bool> proceed )
 {
-    map &here = get_map();
+    map &here = ( player_character.world() != nullptr &&
+                  player_character.world()->active_map_context() != nullptr ) ?
+                player_character.world()->current_map() : g->runtime().current_map();
     const tripoint_bub_ms p_below = p + tripoint::below;
 
     bool dig_muts = player_character.has_trait( trait_PAINRESIST_TROGLO ) ||
@@ -459,7 +469,7 @@ void construct::complete_digormine_stair( const tripoint_bub_ms &p, bool dig,
         }
         if( !lava_ok ) {
             here.ter_set( p, ter_t_pit ); // You dug down a bit before detecting the problem
-            unroll_digging( dig ? 8 : 12, player_character );
+            unroll_digging( here, dig ? 8 : 12, player_character );
         } else {
             add_msg( m_warning, _( "You just tunneled into lava!" ) );
             get_event_bus().send<event_type::digs_into_lava>();
@@ -484,7 +494,8 @@ void construct::complete_digormine_stair( const tripoint_bub_ms &p, bool dig,
 
 void construct::done_dig_grave( const tripoint_bub_ms &p, Character &who )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     if( one_in( 10 ) ) {
         static const std::array<mtype_id, 5> monids = {
             { mon_zombie, mon_zombie_fat, mon_zombie_rot, mon_skeleton, mon_zombie_crawler }
@@ -513,18 +524,24 @@ void construct::done_dig_grave( const tripoint_bub_ms &p, Character &who )
 
 void construct::done_dig_grave_nospawn( const tripoint_bub_ms &p, Character &who )
 {
-    get_map().furn_set( p, furn_f_coffin_c );
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
+    here.furn_set( p, furn_f_coffin_c );
     get_event_bus().send<event_type::exhumes_grave>( who.getID() );
 }
 
-void construct::done_channel_fill( const tripoint_bub_ms &p, Character & )
+void construct::done_channel_fill( const tripoint_bub_ms &p, Character &who )
 {
-    finite_water::fill_channel_at( get_map().get_abs( p ) );
+    const map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                      who.world()->current_map() : g->runtime().current_map();
+    finite_water::fill_channel_at( here.get_abs( p ) );
 }
 
-void construct::done_channel_close( const tripoint_bub_ms &p, Character & )
+void construct::done_channel_close( const tripoint_bub_ms &p, Character &who )
 {
-    finite_water::refresh_adjacent_waterways( get_map().get_abs( p ) );
+    const map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                      who.world()->current_map() : g->runtime().current_map();
+    finite_water::refresh_adjacent_waterways( here.get_abs( p ) );
 }
 
 void construct::done_dig_stair( const tripoint_bub_ms &p, Character &who )
@@ -539,13 +556,15 @@ void construct::done_mine_downstair( const tripoint_bub_ms &p, Character &who )
 
 void construct::done_mine_upstair( const tripoint_bub_ms &p, Character &player_character )
 {
-    map &here = get_map();
+    map &here = ( player_character.world() != nullptr &&
+                  player_character.world()->active_map_context() != nullptr ) ?
+                player_character.world()->current_map() : g->runtime().current_map();
     const tripoint_bub_ms p_above = p + tripoint::above;
 
     if( here.ter( p_above ) == ter_t_lava ) {
         here.ter_set( p, ter_t_rock_floor ); // You dug a bit before discovering the problem
         add_msg( m_warning, _( "The rock overhead feels hot.  You decide *not* to mine magma." ) );
-        unroll_digging( 12, player_character );
+        unroll_digging( here, 12, player_character );
         return;
     }
 
@@ -553,7 +572,7 @@ void construct::done_mine_upstair( const tripoint_bub_ms &p, Character &player_c
         here.has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, p_above ) ) {
         here.ter_set( p, ter_t_rock_floor ); // You dug a bit before discovering the problem
         add_msg( m_warning, _( "The rock above is rather damp.  You decide *not* to mine water." ) );
-        unroll_digging( 12, player_character );
+        unroll_digging( here, 12, player_character );
         return;
     }
 
@@ -570,15 +589,18 @@ void construct::done_mine_upstair( const tripoint_bub_ms &p, Character &player_c
     here.ter_set( p_above, ter_t_stairs_down ); // and there's the top half.
 }
 
-void construct::done_wood_stairs( const tripoint_bub_ms &p, Character &/*who*/ )
+void construct::done_wood_stairs( const tripoint_bub_ms &p, Character &who )
 {
     const tripoint_bub_ms top = p + tripoint::above;
-    get_map().ter_set( top, ter_t_wood_stairs_down );
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
+    here.ter_set( top, ter_t_wood_stairs_down );
 }
 
 void construct::done_window_curtains( const tripoint_bub_ms &, Character &who )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     tripoint_bub_ms avatar_pos = who.pos_bub();
     // copied from iexamine::curtains
     here.spawn_item( avatar_pos, itype_nail, 1, 4 );
@@ -588,9 +610,10 @@ void construct::done_window_curtains( const tripoint_bub_ms &, Character &who )
     add_msg( _( "After boarding up the window the curtains and curtain rod are left." ) );
 }
 
-void construct::done_extract_maybe_revert_to_dirt( const tripoint_bub_ms &p, Character &/*who*/ )
+void construct::done_extract_maybe_revert_to_dirt( const tripoint_bub_ms &p, Character &who )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     if( one_in( 10 ) ) {
         here.ter_set( p, ter_t_dirt );
     }
@@ -606,31 +629,40 @@ void construct::done_extract_maybe_revert_to_dirt( const tripoint_bub_ms &p, Cha
     }
 }
 
-void construct::done_mark_firewood( const tripoint_bub_ms &p, Character &/*who*/ )
+void construct::done_mark_firewood( const tripoint_bub_ms &p, Character &who )
 {
-    get_map().trap_set( p, tr_firewood_source );
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
+    here.trap_set( p, tr_firewood_source );
 }
 
-void construct::done_mark_practice_target( const tripoint_bub_ms &p, Character &/*who*/ )
+void construct::done_mark_practice_target( const tripoint_bub_ms &p, Character &who )
 {
-    get_map().trap_set( p, tr_practice_target );
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
+    here.trap_set( p, tr_practice_target );
 }
 
-void construct::done_ramp_low( const tripoint_bub_ms &p, Character &/*who*/ )
+void construct::done_ramp_low( const tripoint_bub_ms &p, Character &who )
 {
     const tripoint_bub_ms top = p + tripoint::above;
-    get_map().ter_set( top, ter_t_ramp_down_low );
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
+    here.ter_set( top, ter_t_ramp_down_low );
 }
 
-void construct::done_ramp_high( const tripoint_bub_ms &p, Character &/*who*/ )
+void construct::done_ramp_high( const tripoint_bub_ms &p, Character &who )
 {
     const tripoint_bub_ms top = p + tripoint::above;
-    get_map().ter_set( top, ter_t_ramp_down_high );
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
+    here.ter_set( top, ter_t_ramp_down_high );
 }
 
-void construct::add_matching_down_above( const tripoint_bub_ms &p, Character &/*who*/ )
+void construct::add_matching_down_above( const tripoint_bub_ms &p, Character &who )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     const std::string ter_here = here.ter( p ).id().str();
     const std::string ter_above = here.ter( p + tripoint::above ).id().str();
     const size_t separation = ter_here.find_last_of( '_' );
@@ -639,15 +671,17 @@ void construct::add_matching_down_above( const tripoint_bub_ms &p, Character &/*
     }
 }
 
-void construct::remove_above( const tripoint_bub_ms &p, Character &/*who*/ )
+void construct::remove_above( const tripoint_bub_ms &p, Character &who )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     here.ter_set( p + tripoint::above, ter_t_open_air );
 }
 
-void construct::add_roof( const tripoint_bub_ms &p, Character &/*who*/ )
+void construct::add_roof( const tripoint_bub_ms &p, Character &who )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     const ter_id &t = here.ter( p );
     const ter_id &roof = t.obj().roof;
     if( !roof ) {

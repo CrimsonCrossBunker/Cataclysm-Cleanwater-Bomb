@@ -15,6 +15,7 @@
 #include "level_cache.h"
 #include "lightmap.h"
 #include "line.h" // For rl_dist.
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_scale_constants.h"
 #include "mdarray.h"

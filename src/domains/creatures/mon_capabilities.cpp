@@ -1,5 +1,17 @@
 #include "mon_internal.h"
 #include "domains/map/map_destruction_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -439,7 +451,7 @@ int monster::impact( const int force, const tripoint_bub_ms &p )
 
     const float mod = fall_damage_mod();
     int total_dealt = 0;
-    if( get_map().has_flag( ter_furn_flag::TFLAG_SHARP, p ) ) {
+    if( target_map( *this ).has_flag( ter_furn_flag::TFLAG_SHARP, p ) ) {
         const int cut_damage = std::max( 0.0f, 10 * mod - get_armor_type( damage_cut,
             bodypart_id( "torso" ) ) );
         apply_damage( nullptr, bodypart_id( "torso" ), cut_damage );
@@ -589,7 +601,7 @@ const pathfinding_settings &monster::get_pathfinding_settings() const
 std::function<bool( const tripoint_bub_ms & )> monster::get_path_avoid() const
 {
     return [this]( const tripoint_bub_ms & p ) {
-        map &here = get_map();
+        map &here = target_map( *this );
         // If we can't move there and can't bash it, don't path through it.
         if( !can_move_to( p ) && ( !type->bash_skill.empty() || !ccb::domains::maps::is_bashable( here,  p ) ) ) {
             return true;

@@ -1,6 +1,7 @@
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 #include "item_reload.h"
 #include "ranged.h"
+#include "sim/world/world_runtime.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -113,7 +114,7 @@ script_tripoint_coord combat_coordinate_option(
 
 tripoint_bub_ms combat_bub_position( const script_tripoint_coord &coordinate )
 {
-    return get_map().get_bub( tripoint_abs_ms( coordinate.to_native() ) );
+    return g->runtime().current_map().get_bub( tripoint_abs_ms( coordinate.to_native() ) );
 }
 
 struct character_attack_options {
@@ -331,7 +332,10 @@ sol::table ranged_attack_character(
         const int available = mode.shots_available( calendar::turn );
         if( available > 0 && ccb::domains::items::ammo_sufficient( *(wielded),  attacker, available * 2 ) ) {
             attempted = true;
-            shots = attacker->fire_gun( get_map(), target.value->pos_bub(), mode );
+            map &here = ( attacker->world() != nullptr &&
+                          attacker->world()->active_map_context() != nullptr ) ? attacker->world()->current_map() :
+                        g->runtime().current_map();
+            shots = attacker->fire_gun( here, target.value->pos_bub(), mode );
         }
     }
     sol::table value = state.create_table();
@@ -405,7 +409,9 @@ sol::table knockback_character(
             "unavailable", "services.characters.knockback requires an active game"
         } );
     }
-    map &here = get_map();
+    map &here = ( character->world() != nullptr &&
+                  character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
+                g->runtime().current_map();
     const tripoint_bub_ms actor_position = character->pos_bub( here );
     const tripoint_bub_ms target = options.target ?
                                    combat_bub_position( *options.target ) : actor_position;
@@ -570,7 +576,9 @@ sol::table explosion_character(
         throw std::invalid_argument(
             "services.characters.explosion shrapnel drop must be a valid item id or null" );
     }
-    map &here = get_map();
+    map &here = ( character->world() != nullptr &&
+                  character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
+                g->runtime().current_map();
     const tripoint_bub_ms target = options.target ?
                                    combat_bub_position( *options.target ) :
                                    character->pos_bub( here );
@@ -637,8 +645,11 @@ sol::table emit_character(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    get_map().emit_field( character->pos_bub( get_map() ), requested,
-                          static_cast<float>( chance ) );
+    map &here = ( character->world() != nullptr &&
+                  character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
+                g->runtime().current_map();
+    here.emit_field( character->pos_bub( here ), requested,
+                     static_cast<float>( chance ) );
     sol::table value = state.create_table();
     value["emission"] = emission;
     value["chance"] = chance;

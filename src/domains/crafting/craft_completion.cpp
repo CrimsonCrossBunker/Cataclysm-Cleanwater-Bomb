@@ -48,6 +48,7 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
+#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -102,6 +103,7 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_runtime.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
 #endif
@@ -164,7 +166,8 @@ static void prepare_craft_results( Character &guy, std::vector < item > &results
 void place_craft_results( Character &guy, std::vector < item > &results,
                           const std::optional < tripoint_bub_ms > &loc, bool allow_wield )
 {
-    map &here = get_map();
+    const map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) ?
+                      guy.world()->current_map() : g->runtime().current_map();
     for( size_t i = 0; i < results.size(); ) {
         item &newit = results[i];
 

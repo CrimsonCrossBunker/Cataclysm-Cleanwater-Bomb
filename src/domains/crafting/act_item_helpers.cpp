@@ -46,6 +46,7 @@
 #include "field_type.h"
 #include "fire.h"
 #include "flag.h"
+#include "game.h"
 #include "game_constants.h"
 #include "iexamine.h"
 #include "item_components.h"
@@ -75,6 +76,7 @@
 #include "recipe_dictionary.h"
 #include "requirements.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "stomach.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
@@ -174,7 +176,8 @@ item_location carried_study_book( Character &you, bool ignore_darkness )
 item_location find_study_book( const tripoint_abs_ms &zone_pos, Character &you )
 {
     const auto query = active_zone_query( you );
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     const zone_data *zone = zone_manager::get_manager().get_zone_at(
                                 zone_pos, zone_type_STUDY_ZONE, act_item_fac_id( you ), &query );
     if( !zone || !zone->get_enabled() || !here.inbounds( zone_pos ) ) {
@@ -262,7 +265,8 @@ void act_move_item( Character &you, item &it, const int quantity, const tripoint
         leftovers.charges = 0;
     }
 
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     // Check that we can pick it up.
     if( !it.made_of_from_type( phase_id::LIQUID ) ) {
         you.mod_moves( -activity_helpers::move_cost( you, it, src, dest ) );

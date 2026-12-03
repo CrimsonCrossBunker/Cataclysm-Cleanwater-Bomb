@@ -14,7 +14,9 @@
 #include "debug.h"
 #include "enums.h"
 #include "fault.h"
+#include "game.h"
 #include "json.h"
+#include "map.h"
 #include "map_selector.h"
 #include "messages.h"
 #include "mp_client_conn.h"
@@ -34,6 +36,18 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const activity_id ACT_MEND_ITEM( "ACT_MEND_ITEM" );
 static const item_category_id item_category_veh_parts( "veh_parts" );
@@ -89,7 +103,7 @@ void disassemble_activity_actor::queue_recursive( Character &who )
     }
     // Each recursive pass is a fresh native same-tile snapshot. It cannot extend
     // the initial consent to newly arrived favorite, worn or foreign-owned items.
-    for( item &value : get_map().i_at( who.pos_bub() ) ) {
+    for( item &value : target_map( who ).i_at( who.pos_bub() ) ) {
         item_location location( map_cursor( who.pos_abs() ), &value );
         if( !ccb::domains::items::is_disassemblable( value ) || value.typeId() == itype_disassembly ||
             !accessible_disassembly( who, location ) ||
@@ -155,7 +169,7 @@ bool disassemble_activity_actor::apply_preparation( Character &who, disassembly_
         return false;
     }
     const character_action_guard lifetime( who );
-    map &here = get_map();
+    map &here = target_map( who );
     const auto context = here.get_context_reference();
     const std::uint64_t generation = who.mind().activity.identity_generation();
     const auto continuing = [&]() {
@@ -281,7 +295,7 @@ void disassemble_activity_actor::do_turn( player_activity &act, Character &who )
         who.cancel_activity();
         return;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     item &craft = *target;
     const std::optional<tripoint_bub_ms> location = target.where() == item_location::type::character
         ? std::optional<tripoint_bub_ms>() : std::optional<tripoint_bub_ms>( target.pos_bub( here ) );
@@ -429,7 +443,7 @@ void mend_item_activity_actor::finish( player_activity &act, Character &who )
     item_location location = mended_item;
     if( selected ) {
         location = who.getID() == operator_id ?
-                   item_repair::resolve_target( who, get_map(), selected->target ) : item_location();
+                   item_repair::resolve_target( who, target_map( who ), selected->target ) : item_location();
     }
     act.set_to_null();
     if( selected && ( !location || !mended_fault.is_valid() || !ccb::domains::items::has_fault( *(location),  mended_fault ) ||
@@ -466,7 +480,7 @@ void mend_item_activity_actor::finish( player_activity &act, Character &who )
     }
 
     const character_action_guard lifetime( who );
-    const auto context = get_map().get_context_reference();
+    const auto context = target_map( who ).get_context_reference();
     const auto retained_target = target.get_safe_reference();
     const auto generation = act.identity_generation();
     const auto can_finish = [&]() {
@@ -598,7 +612,7 @@ item_location longsalvage_activity_actor::resolve_tool( Character &who ) const
         !who.has_morale_to_craft() ) {
         return {};
     }
-    item_location source = resolve_item_source( who, get_map(), tool );
+    item_location source = resolve_item_source( who, target_map( who ), tool );
     if( !source || !source.held_by( who ) || source->typeId() != tool_type || source->is_broken() ||
         !ccb::domains::items::get_usable_item( *(source),  "salvage" ) || !ccb::domains::items::ammo_sufficient( *(source),  &who, "salvage" ) ) {
         return {};
@@ -632,13 +646,14 @@ void longsalvage_activity_actor::do_turn( player_activity &act, Character &who )
         act.set_to_null();
         return;
     }
-    item_location target = resolve_item_source( who, get_map(), selected.target, 0 );
+    map &here = target_map( who );
+    item_location target = resolve_item_source( who, here, selected.target, 0 );
     if( !target || target->typeId() != selected.type ) {
         act.set_to_null();
         return;
     }
     const character_action_guard lifetime( who );
-    const auto context = get_map().get_context_reference();
+    const auto context = here.get_context_reference();
     const std::uint64_t generation = act.identity_generation();
     // Pop before callbacks: a saved/replaced activity must never repeat this cut.
     pending.pop_back();

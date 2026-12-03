@@ -16,6 +16,7 @@
 #include "character.h"
 #include "enums.h"
 #include "flag.h"
+#include "game.h"
 #include "inventory.h"
 #include "itype.h"
 #include "map.h"
@@ -23,6 +24,7 @@
 #include "pocket_type.h"
 #include "requirements.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 #include "value_ptr.h"
 #include "vpart_position.h"
 #include "domains/character/char_inventory_ops.h"
@@ -548,7 +550,9 @@ uint64_t pool_fingerprint( const std::vector<candidate_class> &classes,
     // Connected batteries get rows of their own rather than a term inside each tool's, so
     // one battery two tools reach reads as one pool and moves the fingerprint once.
     std::map<tripoint_abs_ms, int> linked_pools;
-    map &here = get_map();
+    map &here = ( who != nullptr && who->world() != nullptr &&
+                  who->world()->active_map_context() != nullptr ) ?
+                who->world()->current_map() : g->runtime().current_map();
     for( const provider_candidate &cand : available ) {
         if( cand.it != nullptr ) {
             pool[ { cand.carried, cand.it->typeId() }] += cand.it->ammo_remaining();

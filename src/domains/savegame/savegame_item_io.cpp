@@ -19,6 +19,7 @@
 #include "debug.h"
 #include "faction.h"
 #include "flag.h"
+#include "game.h"
 #include "item_contents.h"
 #include "item_factory.h"
 #include "item_pocket.h"
@@ -43,6 +44,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const itype_id itype_camera( "camera" );
 static const itype_id itype_camera_pro( "camera_pro" );
@@ -237,7 +239,8 @@ void io_item_components_and_attachments( item &it, Archive &archive, item_load_c
     static const cata::value_ptr<item::link_data> null_link_ptr = nullptr;
     archive.io( "link_data", rt.link_, null_link_ptr );
     if( Archive::is_input::value && ccb::domains::items::has_link_data( it ) ) {
-        const optional_vpart_position vp = get_map().veh_at( ccb::domains::items::link( it ).t_abs_pos );
+        const optional_vpart_position vp =
+            g->runtime().current_map().veh_at( ccb::domains::items::link( it ).t_abs_pos );
         if( vp ) {
             ccb::domains::items::link( it ).t_veh = vp.value().vehicle().get_safe_reference();
         }

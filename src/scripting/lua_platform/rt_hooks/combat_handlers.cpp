@@ -7,6 +7,7 @@
 #include "effect_source.h"
 #include "mounted_charge.h"
 #include "move_mode.h"
+#include "sim/world/world_runtime.h"
 #include "weakpoint.h"
 
 static const damage_type_id damage_bash( "bash" );
@@ -339,7 +340,9 @@ std::optional<technique_position_plan> invoke_technique_position_handler(
     if( handler == owner->handlers.end() || owner->callback_depth >= 16 ) {
         return std::nullopt;
     }
-    map &here = get_map();
+    map &here = ( owner->world_runtime != nullptr &&
+                  owner->world_runtime->active_map_context() != nullptr )
+                ? owner->world_runtime->current_map() : g->runtime().current_map();
     sol::table payload = owner->lua->create_table();
     payload["technique_id"] = std::string( technique_id );
     payload["phase"] = std::string( phase );

@@ -29,7 +29,7 @@ class current_map
         current_map &operator=( const current_map & ) = delete;
         current_map( current_map && ) = delete;
         current_map &operator=( current_map && ) = delete;
-        map &get_map();
+        map &get();
     private:
         void set( map *new_map );
         map *current = nullptr;

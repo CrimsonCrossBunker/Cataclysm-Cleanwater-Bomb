@@ -147,7 +147,9 @@ vehicle *display::vehicle_driven( const Character &u )
 {
     vehicle *veh = g->remoteveh();
     if( veh == nullptr && u.body_state().in_vehicle ) {
-        veh = veh_pointer_or_null( get_map().veh_at( u.pos_bub() ) );
+        const map &here = ( u.world() != nullptr && u.world()->active_map_context() != nullptr ) ?
+                          u.world()->current_map() : g->runtime().current_map();
+        veh = veh_pointer_or_null( here.veh_at( u.pos_bub() ) );
     }
     return veh;
 }
@@ -1027,7 +1029,8 @@ std::string display::vehicle_azimuth_text( const Character &u )
 
 std::pair<std::string, nc_color> display::vehicle_cruise_text_color( const Character &u )
 {
-    map &here = get_map();
+    map &here = ( u.world() != nullptr && u.world()->active_map_context() != nullptr ) ?
+                u.world()->current_map() : g->runtime().current_map();
 
     // Defaults in case no vehicle is found
     std::string vel_text;
@@ -1062,7 +1065,8 @@ std::pair<std::string, nc_color> display::vehicle_cruise_text_color( const Chara
 
 std::pair<std::string, nc_color> display::vehicle_fuel_percent_text_color( const Character &u )
 {
-    map &here = get_map();
+    map &here = ( u.world() != nullptr && u.world()->active_map_context() != nullptr ) ?
+                u.world()->current_map() : g->runtime().current_map();
 
     // Defaults in case no vehicle is found
     std::string fuel_text;
@@ -1097,7 +1101,8 @@ std::pair<std::string, nc_color> display::vehicle_fuel_percent_text_color( const
 
 std::pair<std::string, nc_color> display::vehicle_battery_percent_text_color( const Character &u )
 {
-    map &here = get_map();
+    map &here = ( u.world() != nullptr && u.world()->active_map_context() != nullptr ) ?
+                u.world()->current_map() : g->runtime().current_map();
 
     // Defaults in case no vehicle is found
     std::string battery_text;
@@ -1287,7 +1292,8 @@ std::pair<std::string, nc_color> display::overmap_note_symbol_color( std::string
 std::string display::colorized_overmap_text( const avatar &u, const int width, const int height )
 {
     std::string overmap_text;
-    map &here = get_map();
+    map &here = ( u.world() != nullptr && u.world()->active_map_context() != nullptr ) ?
+                u.world()->current_map() : g->runtime().current_map();
 
     // Map is roughly centered around this point
     const tripoint_abs_omt &center_xyz = u.pos_abs_omt();
@@ -1627,7 +1633,8 @@ std::string display::colorized_bodygraph_text( const Character &u, const std::st
 
 std::pair<std::string, nc_color> display::snow_depth_text_color( const Character &u )
 {
-    const map &here = get_map();
+    const map &here = ( u.world() != nullptr && u.world()->active_map_context() != nullptr ) ?
+                      u.world()->current_map() : g->runtime().current_map();
     switch( get_weather().get_snow_cover( here, u.pos_bub() ) ) {
         case snow_cover::light:
             return { _( "Light snow" ), c_light_cyan };

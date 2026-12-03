@@ -48,6 +48,7 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
+#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -102,6 +103,7 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_runtime.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
 #endif
@@ -115,7 +117,10 @@ static const activity_id ACT_CRAFT_WAIT( "ACT_CRAFT_WAIT" );
 
 std::vector < Character * > ccb::domains::character::get_crafting_helpers( const Character &char_self )
 {
-    return g->get_characters_if( [&char_self]( const Character & guy ) {
+    const map &here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ?
+                      char_self.world()->current_map() : g->runtime().current_map();
+    return g->get_characters_if( [&char_self, &here]( const Character & guy ) {
         // NPCs can help craft if awake, taking orders, within pickup range and have clear path
 #ifdef MP_ENABLED
         const bool is_mp_partner = cata_mp::is_partner_npc( guy.getID() );
@@ -125,31 +130,34 @@ std::vector < Character * > ccb::domains::character::get_crafting_helpers( const
                && !guy.in_sleep_state()
                && guy.is_obeying( char_self )
                && rl_dist( guy.pos_bub(), char_self.pos_bub() ) < pickup_range
-               && get_map().clear_path( char_self.pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
+               && here.clear_path( char_self.pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
 #else
         return getID() != guy.getID()
                && !guy.capabilities().requires_prompts
                && !guy.in_sleep_state()
                && guy.is_obeying( *this )
                && rl_dist( guy.pos_bub(), pos_bub() ) < pickup_range
-               && get_map().clear_path( pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
+               && here.clear_path( pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
 #endif
     } );
 }
 
 std::vector < Character * > ccb::domains::character::get_crafting_group( const Character &char_self )
 {
-    return g->get_characters_if( [&char_self]( const Character & guy ) {
+    const map &here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ?
+                      char_self.world()->current_map() : g->runtime().current_map();
+    return g->get_characters_if( [&char_self, &here]( const Character & guy ) {
 #ifdef MP_ENABLED
         const bool is_mp_partner = cata_mp::is_partner_npc( guy.getID() );
         return guy.is_ally( char_self )
                && ( !is_mp_partner || cata_mp::is_partner_helping( guy.getID(), char_self.getID() ) )
                && rl_dist( guy.pos_bub(), char_self.pos_bub() ) < pickup_range
-               && get_map().clear_path( char_self.pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
+               && here.clear_path( char_self.pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
 #else
         return guy.is_ally( *this )
                && rl_dist( guy.pos_bub(), pos_bub() ) < pickup_range
-               && get_map().clear_path( pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
+               && here.clear_path( pos_bub(), guy.pos_bub(), pickup_range, 1, 100 );
 #endif
     } );
 }
@@ -187,7 +195,8 @@ item_location npc::get_item_to_craft()
     }
 
     // check items around npc
-    map &here = get_map();
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
     for( const tripoint_bub_ms &adj : here.points_in_radius( pos_bub(), 1 ) ) {
         if( here.dangerous_field_at( adj ) ) {
             continue;
@@ -229,7 +238,8 @@ void npc::do_npc_craft( const std::optional < tripoint_bub_ms > &loc, const reci
         return VisitResponse::NEXT;
     } );
 
-    map &here = get_map();
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
     for( const tripoint_bub_ms &adj : here.points_in_radius( pos_bub(), 1 ) ) {
         if( here.dangerous_field_at( adj ) ) {
             continue;

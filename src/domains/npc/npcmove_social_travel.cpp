@@ -34,7 +34,9 @@ bool npc::is_no_go_position( const tripoint_abs_ms &p ) const
 
 bool npc::is_valid_sleep_candidate( const tripoint_bub_ms &p ) const
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
     if( is_no_go_position( here.get_abs( p ) ) ) {
         return false;
     }
@@ -135,7 +137,9 @@ void npc::worker_downtime()
     if( autonomous_follow_maintenance() ) {
         return;
     }
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     creature_tracker &creatures = get_creature_tracker();
     // are we already in a chair
     if( here.has_flag_furn( ter_furn_flag::TFLAG_CAN_SIT, pos_bub() ) ) {
@@ -192,7 +196,9 @@ void npc::worker_downtime()
 
 void npc::mug_player( Character &mark )
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
 
     if( mark.is_armed() ) {
         make_angry();
@@ -278,7 +284,9 @@ void npc::mug_player( Character &mark )
 
 void npc::look_for_player( const Character &sought )
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     if( sees( here, sought ) ) {
         last_player_seen_pos = sought.pos_abs();
         autonomy.leader_seen = calendar::turn;
@@ -366,7 +374,13 @@ void npc::look_for_player( const Character &sought )
 
 bool npc::saw_player_recently() const
 {
-    return last_player_seen_pos && get_map().inbounds( *last_player_seen_pos ) &&
+    if( !last_player_seen_pos ) {
+        return false;
+    }
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
+    return here.inbounds( *last_player_seen_pos ) &&
            last_seen_player_turn > 0 &&
            ( autonomy.leader_seen == calendar::before_time_starts ||
              calendar::turn - autonomy.leader_seen < 5_minutes );
@@ -382,7 +396,9 @@ void npc::reach_omt_destination()
     if( !mind_.omt_path.empty() ) {
         mind_.omt_path.clear();
     }
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     if( is_travelling() ) {
         guard_pos = pos_abs();
         goal = no_goal_point;
@@ -535,7 +551,9 @@ void npc::set_omt_destination()
 
 void npc::go_to_omt_destination()
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     if( ai_cache.guard_pos ) {
         if( pos_abs() == *ai_cache.guard_pos ) {
             path.clear();

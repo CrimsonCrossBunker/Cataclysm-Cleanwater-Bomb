@@ -14,6 +14,8 @@
 #include "monster.h"
 #include "mtype.h"
 #include "units.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 std::string talker_monster_const::disp_name() const
 {
@@ -190,7 +192,10 @@ int talker_monster_const::get_grab_strength() const
 
 bool talker_monster_const::can_see_location( const tripoint_bub_ms &pos ) const
 {
-    const map &here = get_map();
+    const map &here = ( me_mon_const->world() != nullptr &&
+                        me_mon_const->world()->active_map_context() != nullptr )
+                      ? me_mon_const->world()->current_map()
+                      : g->runtime().current_map();
 
     return me_mon_const->sees( here, pos );
 }

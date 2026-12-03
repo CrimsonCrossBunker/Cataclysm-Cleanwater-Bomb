@@ -19,6 +19,7 @@
 #include "fault.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "gates.h"
 #include "iexamine.h"
 #include "item_consumption.h"
@@ -29,6 +30,7 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
+#include "map.h"
 #include "mapdata.h"
 #include "martialarts.h"
 #include "messages.h"
@@ -53,6 +55,18 @@
 #include "domains/map/map_world_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const furn_str_id furn_f_crate_o( "f_crate_o" );
 static const furn_str_id furn_f_safe_c( "f_safe_c" );
@@ -127,7 +141,7 @@ void open_tile_activity_actor::start( player_activity &act, Character &who )
 {
     act.moves_total = doors::opening_moves();
     act.moves_left = act.moves_total;
-    map &here = get_map();
+    map &here = target_map( who );
     if( !tile_location ) {
         if( const std::optional<ccb::protocol::world_coord> wc =
                 ccb::sim::prompts::choose_adjacent_highlight_action( here, _( "Open where?" ),
@@ -151,7 +165,7 @@ void open_tile_activity_actor::start( player_activity &act, Character &who )
 void open_tile_activity_actor::finish( player_activity &act, Character &who )
 {
     if( tile_location ) {
-        doors::finish_open( get_map(), who, *tile_location, { open_success, opened_vehicle_part } );
+        doors::finish_open( target_map( who ), who, *tile_location, { open_success, opened_vehicle_part } );
     }
     act.set_to_null();
 }
@@ -196,7 +210,7 @@ bool close_tile_activity_actor::close_immediately( Character &who, const tripoin
 void close_tile_activity_actor::start( player_activity &act, Character &who )
 {
     act.moves_total = 90; // TODO: Vary this? Based on strength, broken legs, and so on.
-    map &here = get_map();
+    map &here = target_map( who );
 
     const bool inside = !here.is_outside( who.pos_bub() );
     const tripoint_bub_ms closep = tile_location;
@@ -289,7 +303,7 @@ void close_tile_activity_actor::start( player_activity &act, Character &who )
 
 void close_tile_activity_actor::finish( player_activity &act, Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const tripoint_bub_ms closep = target_location ? here.get_bub( *target_location ) : tile_location;
     if( !here.inbounds( closep ) || !here.inbounds( who.pos_abs() ) ||
         who.pos_bub().z() != closep.z() ||
@@ -450,7 +464,7 @@ bool safecracking_activity_actor::can_resume_with_internal( const activity_actor
         return false;
     }
     if( !target_ ) {
-        return legacy_safe_ && get_map().get_abs( *legacy_safe_ ) == proposed.target_->position;
+        return legacy_safe_ && target_map( who ).get_abs( *legacy_safe_ ) == proposed.target_->position;
     }
     return operator_id_ == proposed.operator_id_ && target_->origin == proposed.target_->origin &&
            target_->position == proposed.target_->position &&
@@ -470,7 +484,7 @@ void safecracking_activity_actor::set_resume_values_internal( const activity_act
 
 void safecracking_activity_actor::do_turn( player_activity &act, Character &who )
 {
-    if( !valid_work( who, get_map() ) ) {
+    if( !valid_work( who, target_map( who ) ) ) {
         act.set_to_null();
         return;
     }
@@ -516,7 +530,7 @@ void safecracking_activity_actor::do_turn( player_activity &act, Character &who 
 
 void safecracking_activity_actor::finish( player_activity &act, Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     if( valid_work( who, here ) &&
         here.furn_set( here.get_bub( target_->position ), furn_f_safe_c ) ) {
         who.add_msg_if_player( m_good, _( "With a satisfying click, the lock on the safe opens!" ) );

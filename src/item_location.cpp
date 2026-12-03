@@ -358,7 +358,11 @@ class item_location::impl::item_on_map : public item_location::impl
         }
 
         std::string describe( const Character *ch ) const override {
-            std::string res = get_map().name( cur.pos_bub() );
+            map &here = ( ch != nullptr && ch->world() != nullptr &&
+                          ch->world()->active_map_context() != nullptr )
+                        ? ch->world()->current_map()
+                        : g->runtime().current_map();
+            std::string res = here.name( cur.pos_bub() );
             if( ch ) {
                 res += std::string( " " ) += direction_suffix( ch->pos_bub(), cur.pos_bub() );
             }
@@ -392,7 +396,7 @@ class item_location::impl::item_on_map : public item_location::impl
             if( obj.is_null() ) {
                 return item_location();
             }
-            item &split = get_map().add_item( cur.pos_bub(), std::move( obj ) );
+            item &split = g->runtime().current_map().add_item( cur.pos_bub(), std::move( obj ) );
             if( split.is_null() ) {
                 target()->charges += qty;
                 return item_location();
@@ -424,7 +428,7 @@ class item_location::impl::item_on_map : public item_location::impl
         }
 
         units::volume volume_capacity() const override {
-            map_stack stack = get_map().i_at( cur.pos_bub() );
+            map_stack stack = g->runtime().current_map().i_at( cur.pos_bub() );
             return stack.free_volume();
         }
 
@@ -664,7 +668,11 @@ class item_location::impl::item_on_vehicle : public item_location::impl
             impl( idx, make_vehicle_ref( cur, uid, idx < 0 ) ), cur( cur ) {}
 
         void serialize( JsonOut &js ) const override {
-            const std::vector<wrapped_vehicle> &vehicles = get_map().get_vehicles();
+            map &here = ( cur.veh.world() != nullptr &&
+                          cur.veh.world()->active_map_context() != nullptr )
+                        ? cur.veh.world()->current_map()
+                        : g->runtime().current_map();
+            const std::vector<wrapped_vehicle> &vehicles = here.get_vehicles();
             const auto same_veh = [this]( const wrapped_vehicle & wv ) {
                 return wv.v == &cur.veh;
             };
@@ -782,7 +790,9 @@ class item_location::impl::item_on_vehicle : public item_location::impl
                 return 0;
             }
 
-            map &here = get_map();
+            map &here = ( ch.world() != nullptr && ch.world()->active_map_context() != nullptr )
+                        ? ch.world()->current_map()
+                        : g->runtime().current_map();
             item *obj = target();
             int mv = ccb::domains::character::item_handling_cost( ch,  *obj, true, VEHICLE_HANDLING_PENALTY, qty );
             mv += 100 * rl_dist( ch.pos_bub( here ), cur.veh.bub_part_pos( here, cur.part ) );
@@ -1133,7 +1143,7 @@ void item_location::serialize( JsonOut &js ) const
 
 void item_location::deserialize( const JsonObject &obj )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
 
     std::string type = obj.get_string( "type" );
 
@@ -1480,7 +1490,7 @@ void item_location::make_active()
             break;
         }
         case type::map: {
-            ccb::domains::maps::make_active( get_map(),  *this );
+            ccb::domains::maps::make_active( g->runtime().current_map(), *this );
             break;
         }
         case type::vehicle: {
@@ -1713,7 +1723,7 @@ item_location find_item_by_uid( int64_t uid, const item_locator_hint &hint )
         return item_location::nowhere;
     }
 
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const auto &session = g->multiplayer_session();
     map &primary = here.world() ? here.bubble_map() : *g->runtime().primary_map();
     const bool regional = session.has_regions();

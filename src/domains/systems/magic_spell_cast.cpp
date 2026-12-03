@@ -42,7 +42,9 @@
 #include "event_bus.h"
 #include "field.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
+#include "sim/world/world_runtime.h"
 #include "generic_factory.h"
 #include "input_enums.h"
 #include "inventory.h"
@@ -573,7 +575,7 @@ int spell::heal( const tripoint_bub_ms &target, Creature &caster ) const
 
 void spell::cast_spell_effect( const tripoint_bub_ms &target ) const
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
 
     avatar fake_avatar;
     fake_avatar.setpos( here, target );
@@ -602,7 +604,7 @@ void spell::cast_spell_effect( Creature &source, const tripoint_bub_ms &target )
 
 void spell::cast_all_effects( const tripoint_bub_ms &target ) const
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
 
     avatar fake_avatar;
     fake_avatar.setpos( here, target );
@@ -677,7 +679,7 @@ void spell::cast_all_effects( Creature &source, const tripoint_bub_ms &target ) 
 
 void spell::cast_extra_spell_effects( const tripoint_bub_ms &target ) const
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
 
     avatar fake_avatar;
     fake_avatar.setpos( here, target );

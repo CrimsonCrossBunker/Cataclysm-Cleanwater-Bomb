@@ -35,8 +35,10 @@
 #include "enums.h"
 #include "event_bus.h"
 #include "flexbuffer_json-inl.h"
+#include "game.h"
 #include "gates.h"
 #include "iexamine.h"
+#include "sim/world/world_runtime.h"
 #include "init.h"
 #include "inventory.h"
 #include "item_contents.h"
@@ -129,7 +131,7 @@ static int veh_lumi( vehicle &veh )
 
 void game::calc_driving_offset( vehicle *veh )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     if( veh == nullptr || !get_option<bool>( "DRIVING_VIEW_OFFSET" ) ) {
         set_driving_view_offset( point_rel_ms::zero );
@@ -269,7 +271,7 @@ bool game::has_blink_curses()
 
 void game::vehicle_turning_assist()
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     vehicle *veh = controlled_vehicle( sim_world().u, here );
     if( !veh ) {
         add_msg( m_info, _( "You must be driving to choose a turning control point." ) );
@@ -327,7 +329,7 @@ void game::vehicle_turning_assist()
 
 std::optional<tripoint_rel_ms> game::get_veh_dir_indicator_location( bool next ) const
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     if( !get_option<bool>( "VEHICLE_DIR_INDICATOR" ) ) {
         return std::nullopt;

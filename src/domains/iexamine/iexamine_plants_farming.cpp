@@ -135,6 +135,19 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const activity_id ACT_HARVEST( "ACT_HARVEST" );
 static const furn_str_id furn_f_flower_fungal( "f_flower_fungal" );
@@ -207,7 +220,7 @@ int iexamine::query_seed( const std::vector<seed_tuple> &seed_entries )
  */
 void iexamine::plant_seed( Character &you, const tripoint_bub_ms &examp, const itype_id &seed_id )
 {
-    plant_seed_activity_actor actor( get_map().get_abs( examp ), seed_id, 30_seconds );
+    plant_seed_activity_actor actor( target_map( you ).get_abs( examp ), seed_id, 30_seconds );
     you.assign_activity( actor );
 }
 
@@ -216,7 +229,7 @@ void iexamine::plant_seed( Character &you, const tripoint_bub_ms &examp, const i
  */
 void iexamine::dirtmound( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     farming_command choice = capture_farming_command( you, here, here.get_abs( examp ),
@@ -319,7 +332,7 @@ bool reachable_crop( const Character &who, map &here, const tripoint_bub_ms &pos
 // Cleaning up plants that have decayed and overgrown.
 void iexamine::clear_overgrown( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     if( you.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
         cata_mp::client_farming_command( capture_farming_command( you, here,
                 here.get_abs( examp ), farming_action::clear ) );
@@ -351,7 +364,7 @@ void iexamine::clear_overgrown( Character &you, const tripoint_bub_ms &examp )
 // Only harvest, used for autoforaging.
 void iexamine::harvest_plant_ex( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     if( you.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
         cata_mp::client_farming_command( capture_farming_command( you, here,
                 here.get_abs( examp ), farming_action::harvest ) );
@@ -372,7 +385,7 @@ void iexamine::harvest_plant_ex( Character &you, const tripoint_bub_ms &examp )
 
 void iexamine::harvest_plant( Character &you, const tripoint_bub_ms &examp, bool from_activity )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     if( !reachable_crop( you, here, examp ) || !here.furn( examp )->plant ) {
         return;
     }
@@ -500,7 +513,7 @@ ret_val<void> iexamine::can_fertilize( Character &you, const tripoint_bub_ms &ti
                                        const itype_id &fertilizer )
 {
     const character_action_guard lifetime( you );
-    const auto context = get_map().get_context_reference();
+    const auto context = target_map( you ).get_context_reference();
     if( !fertilizer.is_valid() || !fertilizer->has_flag( flag_FERTILIZER ) ) {
         return ret_val<void>::make_failure( _( "That item is not fertilizer." ) );
     }
@@ -527,7 +540,7 @@ void iexamine::fertilize_plant( Character &you, const tripoint_bub_ms &tile,
                                 const itype_id &fertilizer )
 {
     const character_action_guard lifetime( you );
-    const auto context = get_map().get_context_reference();
+    const auto context = target_map( you ).get_context_reference();
     const auto generation = you.mind().activity.identity_generation();
     ret_val<void> can_fert = can_fertilize( you, tile, fertilizer );
     if( !lifetime || !context || you.mind().activity.identity_generation() != generation ) {
@@ -564,7 +577,7 @@ itype_id iexamine::choose_fertilizer( Character &you, const std::string &pname,
 }
 void iexamine::aggie_plant( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const auto generation = you.mind().activity.identity_generation();

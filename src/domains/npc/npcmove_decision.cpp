@@ -3,6 +3,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_npc_fire_bad( "npc_fire_bad" );
@@ -84,7 +85,9 @@ const char *classify_comparison( decision_category bt, decision_category cascade
 static bool has_combat_action_window( const npc &who, const npc_short_term_cache &cache,
                                       const Creature &target, int move_cost )
 {
-    const map &here = get_map();
+    map &here = ( who.world() != nullptr &&
+                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                g->runtime().current_map();
     const tripoint_bub_ms here_pos = who.pos_bub( here );
     const int own_speed = who.get_speed();
     const auto safe_from = [&]( const Creature & enemy ) {
@@ -122,8 +125,13 @@ static npc_action choose_combat_self_care( npc &who, npc_short_term_cache &cache
     if( who.get_attitude() != NPCATT_FOLLOW || !who.is_player_ally() ||
         who.has_native_player_control() || who.is_hallucination() || who.mind().activity ||
         who.body_state().in_vehicle || who.is_mounted() || who.is_underwater() ||
-        who.has_effect( effect_npc_fire_bad ) || !cache.dangerous_explosives.empty() ||
-        get_map().dangerous_field_at( who.pos_bub() ) || rl_dist( who.pos_abs(), target.pos_abs() ) <= 2 ) {
+        who.has_effect( effect_npc_fire_bad ) || !cache.dangerous_explosives.empty() ) {
+        return npc_undecided;
+    }
+    map &here = ( who.world() != nullptr &&
+                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                g->runtime().current_map();
+    if( here.dangerous_field_at( who.pos_bub() ) || rl_dist( who.pos_abs(), target.pos_abs() ) <= 2 ) {
         return npc_undecided;
     }
 
@@ -183,7 +191,10 @@ npc_action npc::autonomous_needs_action()
         return npc_undecided;
     }
     const Character *leader = follower_leader();
-    const bool together = leader && leader->posz() == posz() && sees( get_map(), *leader ) &&
+    const map *here = leader ? &( ( world() != nullptr &&
+                                    world()->active_map_context() != nullptr ) ? world()->current_map() :
+                                  g->runtime().current_map() ) : nullptr;
+    const bool together = leader && leader->posz() == posz() && sees( *here, *leader ) &&
                           rl_dist( pos_bub(), leader->pos_bub() ) <= 6;
     // Separated followers may care for themselves, but must not start an external scavenging trip.
     if( !together ) {
@@ -228,7 +239,7 @@ npc_action npc::autonomous_needs_action()
             rules.engagement != combat_engagement::NO_MOVE &&
             rules.engagement != combat_engagement::FREE_FIRE ) {
             autonomy.reason = _( "Rejoining the team before searching for more supplies." );
-            if( !sees( get_map(), *leader ) ) {
+            if( !sees( *here, *leader ) ) {
                 return npc_look_for_player;
             }
             return leader->body_state().in_vehicle ? npc_follow_embarked : npc_follow_player;
@@ -370,11 +381,14 @@ npc_action npc::autonomous_combat_action()
     healing_options rescue_options;
     rescue_options.clear_all();
     int rescue_score = 0;
+    const map *here = ai_cache.friends.empty() ? nullptr : &( ( world() != nullptr &&
+                      world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map() );
     for( const auto &friend_ref : ai_cache.friends ) {
         const auto friend_ptr = friend_ref.lock();
         Character *patient = friend_ptr ? dynamic_cast<Character *>( friend_ptr.get() ) : nullptr;
         if( !patient || patient == this || !is_autonomy_teammate( *patient ) || patient->is_dead_state() ||
-            patient->body_state().in_vehicle || patient->posz() != posz() || !sees( get_map(), *patient ) ||
+            patient->body_state().in_vehicle || patient->posz() != posz() || !sees( *here, *patient ) ||
             rl_dist( pos_bub(), patient->pos_bub() ) > 3 ||
             is_no_go_position( patient->pos_abs() ) || sees_dangerous_field( patient->pos_bub() ) ) {
             continue;

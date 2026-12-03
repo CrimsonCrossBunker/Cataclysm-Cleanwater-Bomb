@@ -67,6 +67,7 @@
 #include "item_wakeup.h"
 #include "json.h"
 #include "line.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "mapdata.h"
 #include "material.h"

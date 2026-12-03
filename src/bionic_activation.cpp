@@ -18,12 +18,14 @@
 #include "character_action_guard.h"
 #include "field_type.h"
 #include "flag.h"
+#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "string_formatter.h"
 #include "line.h"
 #include "map.h"
 #include "player_activity.h"
+#include "sim/world/world_runtime.h"
 #include "tool_activity_target.h"
 #include "translations.h"
 #include "domains/character/char_bionics_ops.h"
@@ -96,7 +98,8 @@ bool valid_bionic_activation_choices( Character &who, const bionic &bio,
     if( !bionic_requires_adjacent_target( bio.id ) ) {
         return !choices.target;
     }
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     if( !choices.target ||
         !here.inbounds( *choices.target ) || choices.target->z() != who.pos_abs().z() ||
         rl_dist( who.pos_abs(), *choices.target ) > 1 ) {
@@ -175,8 +178,10 @@ std::optional<bionic_activation_choices> query_bionic_activation_choices(
         return bionic_activation_choices{};
     }
     const bionic_id type = bio.id;
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     const auto target = type == bionic_id( "bio_lockpick" ) ?
-                        query_adjacent_tool_target( adjacent_tool_action::lockpick, who, get_map(),
+                        query_adjacent_tool_target( adjacent_tool_action::lockpick, who, here,
                                 null_item_reference() ) :
     [&]() -> std::optional<tripoint_abs_ms> {
         const tripoint_bub_ms origin = who.pos_bub();
@@ -184,7 +189,8 @@ std::optional<bionic_activation_choices> query_bionic_activation_choices(
             ccb::sim::prompts::choose_adjacent_tile_from(
                 { origin.x(), origin.y(), origin.z() },
                 type == bionic_id( "bio_lighter" ) ? _( "Start a fire where?" ) : _( "Create an EMP where?" ) );
-        return selected ? std::make_optional( get_map().get_abs( tripoint_bub_ms( selected->x, selected->y, selected->z ) ) ) : std::nullopt;
+        return selected ? std::make_optional( here.get_abs( tripoint_bub_ms( selected->x, selected->y,
+                                              selected->z ) ) ) : std::nullopt;
     }();
     return target ? std::make_optional( bionic_activation_choices{ target } ) : std::nullopt;
 }

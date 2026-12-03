@@ -34,6 +34,7 @@
 #include "dialogue.h"
 #include "effect.h"
 #include "sim/effects/periodic_effect_engine.h"
+#include "sim/world/world_runtime.h"
 #include "enums.h"
 #include "event.h"
 #include "event_bus.h"
@@ -369,10 +370,13 @@ void suffer::while_underwater( Character &you )
             you.apply_damage( nullptr, bodypart_id( "torso" ), rng( 1, 4 ) );
         }
     }
-    if( you.has_trait( trait_FRESHWATEROSMOSIS ) &&
-        !get_map().has_flag_ter( ter_furn_flag::TFLAG_SALT_WATER, you.pos_bub() ) &&
-        you.get_thirst() > -60 ) {
-        you.mod_thirst( -1 );
+    if( you.has_trait( trait_FRESHWATEROSMOSIS ) && you.get_thirst() > -60 ) {
+        const map &here = ( you.world() != nullptr &&
+                            you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
+                          g->runtime().current_map();
+        if( !here.has_flag_ter( ter_furn_flag::TFLAG_SALT_WATER, you.pos_bub() ) ) {
+            you.mod_thirst( -1 );
+        }
     }
     if( you.has_trait( trait_UNDINE_ABSORB_WATER ) && you.get_thirst() > -60 ) {
         you.mod_thirst( -1 );
@@ -385,7 +389,9 @@ void suffer::while_grabbed( Character &you )
     // TODO: crowd crush without grabs
     // Count the number of monsters who can shove you
     // TODO: expand the search area - use the same logic as GROUP_BASH?
-    map &here = get_map();
+    map &here = ( you.world() != nullptr &&
+                  you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
+                g->runtime().current_map();
     creature_tracker &creatures = get_creature_tracker();
     int crowd = 0;
     float crowd_pressure = 0.0f;
@@ -702,7 +708,9 @@ void suffer::from_asthma( Character &you, const int current_stim )
     you.add_msg_player_or_npc( m_bad, _( "You have an asthma attack!" ),
                                _( "<npcname> starts wheezing and coughing." ) );
 
-    map &here = get_map();
+    map &here = ( you.world() != nullptr &&
+                  you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
+                g->runtime().current_map();
     if( you.in_sleep_state() && !you.has_effect( effect_narcosis ) ) {
         temp_crafting_inventory map_inv;
         map_inv.form_from_map( you.pos_bub(), 2, &you );
@@ -1042,7 +1050,9 @@ void suffer::from_item_dropping( Character &you )
 
 void suffer::from_other_mutations( Character &you )
 {
-    map &here = get_map();
+    map &here = ( you.world() != nullptr &&
+                  you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
+                g->runtime().current_map();
     const tripoint_bub_ms position = you.pos_bub();
     if( you.has_trait( trait_SHARKTEETH ) && one_turn_in( 24_hours ) ) {
         you.add_msg_if_player( m_neutral, _( "You shed a tooth!" ) );
@@ -1129,7 +1139,9 @@ void suffer::from_other_mutations( Character &you )
 
 void suffer::from_radiation( Character &you )
 {
-    map &here = get_map();
+    map &here = ( you.world() != nullptr &&
+                  you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
+                g->runtime().current_map();
     // get radioactive leak level of your inventory
     float item_radiation = ccb::domains::character::get_leak_level( you );
     const int map_radiation = ccb::domains::maps::get_radiation( here,  you.pos_bub() );
@@ -1562,8 +1574,11 @@ void suffer::from_tourniquet( Character &you )
 void suffer::from_nyctophobia( Character &you )
 {
     const float nyctophobia_threshold = LIGHT_AMBIENT_LIT - 3.0f;
+    const map &here = ( you.world() != nullptr &&
+                        you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
+                      g->runtime().current_map();
 
-    const bool in_darkness = get_map().ambient_light_at( you.pos_bub() ) < nyctophobia_threshold;
+    const bool in_darkness = here.ambient_light_at( you.pos_bub() ) < nyctophobia_threshold;
     if( in_darkness ) {
         if( one_in( 80 ) && !you.has_effect( effect_shakes ) ) {
             you.add_msg_if_player( m_bad,
@@ -1598,7 +1613,9 @@ void suffer::from_artifact_resonance( Character &you, int amt )
             if( rng_outcome == 1 ) {
                 you.add_msg_player_or_npc( m_bad, _( "You attract the attention of something horrible." ),
                                            _( "<npcname> attracts the attention of something horrible." ) );
-                map &here = get_map();
+                map &here = ( you.world() != nullptr &&
+                              you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
+                            g->runtime().current_map();
                 for( const tripoint_bub_ms &dest : here.points_in_radius( you.pos_bub(), 12 ) ) {
                     if( ccb::domains::maps::is_cornerfloor( here,  dest ) ) {
                         here.add_field( dest, fd_tindalos_rift, 3 );
@@ -1608,7 +1625,9 @@ void suffer::from_artifact_resonance( Character &you, int amt )
             } else if( rng_outcome == 2 ) {
                 you.add_msg_player_or_npc( m_bad, _( "Reality gives way under your feet like rotten scaffolding." ),
                                            _( "Reality gives way under <npcname>'s feet like rotten scaffolding." ) );
-                map &here = get_map();
+                map &here = ( you.world() != nullptr &&
+                              you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
+                            g->runtime().current_map();
                 here.add_field( you.pos_bub(), fd_fatigue, 1 );
             } else if( rng_outcome == 3 ) {
                 you.add_msg_player_or_npc( m_bad, _( "You suddenly lose all substance and corporeality." ),

@@ -14,6 +14,7 @@
 #include "enums.h"
 #include "field.h"
 #include "field_type.h"
+#include "game.h"
 #include "game_constants.h"
 #include "inventory.h"
 #include "item.h"
@@ -21,6 +22,7 @@
 #include "mapdata.h"
 #include "mdarray.h"
 #include "pimpl.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
@@ -44,7 +46,10 @@ int advanced_inv_area::get_item_count() const
     } else if( id == AIM_DRAGGED ) {
         return can_store_in_vehicle() ? get_vehicle_stack().size() : 0;
     } else {
-        return get_map().i_at( pos ).size();
+        map &here = ( player_character.world() != nullptr &&
+                      player_character.world()->active_map_context() != nullptr ) ?
+                    player_character.world()->current_map() : g->runtime().current_map();
+        return here.i_at( pos ).size();
     }
 }
 
@@ -72,7 +77,9 @@ void advanced_inv_area::init()
     // must update in main function
     weight = 0_gram;
     weight_veh = 0_gram;
-    map &here = get_map();
+    map &here = ( player_character.world() != nullptr &&
+                  player_character.world()->active_map_context() != nullptr ) ?
+                player_character.world()->current_map() : g->runtime().current_map();
     switch( id ) {
         case AIM_INVENTORY:
         case AIM_WORN:
@@ -233,7 +240,10 @@ void advanced_inv_area::set_container_position()
     // update the absolute position
     pos = player_character.pos_bub() + off;
     // update vehicle information
-    if( const std::optional<vpart_reference> vp = get_map().veh_at( pos ).cargo() ) {
+    const map &here = ( player_character.world() != nullptr &&
+                        player_character.world()->active_map_context() != nullptr ) ?
+                      player_character.world()->current_map() : g->runtime().current_map();
+    if( const std::optional<vpart_reference> vp = here.veh_at( pos ).cargo() ) {
         veh = &vp->vehicle();
         vstor = vp->part_index();
     } else {

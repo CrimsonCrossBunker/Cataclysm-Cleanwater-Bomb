@@ -14,7 +14,9 @@
 #include "enums.h"
 #include "field_type.h"
 #include "flag.h"
+#include "game.h"
 #include "json.h"
+#include "map.h"
 #include "map_selector.h"
 #include "mapdata.h"
 #include "messages.h"
@@ -32,6 +34,18 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const activity_id ACT_BLEED( "ACT_BLEED" );
 static const activity_id ACT_BUTCHER( "ACT_BUTCHER" );
@@ -52,7 +66,7 @@ void pulp_activity_actor::start( player_activity &act, Character &you )
     act.moves_left = calendar::INDEFINITELY_LONG;
     you.body_state().recoil = MAX_RECOIL;
 
-    map &here = get_map();
+    map &here = target_map( you );
     if( act.execution() == activity_execution::authoritative && placement.size() == 1 ) {
         operator_id = you.getID();
         origin = you.pos_abs();
@@ -80,7 +94,7 @@ void pulp_activity_actor::start( player_activity &act, Character &you )
 
 void pulp_activity_actor::do_turn( player_activity &act, Character &you )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     if( owned_target && ( you.getID() != operator_id || you.pos_abs() != origin ||
                           !here.inbounds( *owned_target ) || you.is_dead_state() ) ) {
         act.set_to_null();
@@ -496,7 +510,7 @@ bool butchery_activity_actor::initiate_butchery( player_activity &act, Character
         butchery_data &this_bd )
 {
     const character_action_guard lifetime( you );
-    map &here = get_map();
+    map &here = target_map( you );
     const auto context = here.get_context_reference();
     const std::uint64_t generation = act.identity_generation();
     const auto unchanged = [&]() {
@@ -599,7 +613,7 @@ bool butchery_activity_actor::apply_liquid_choice( Character &who,
 void butchery_activity_actor::do_turn( player_activity &act, Character &you )
 {
     const character_action_guard lifetime( you );
-    const auto context = get_map().get_context_reference();
+    const auto context = target_map( you ).get_context_reference();
     const std::uint64_t generation = act.identity_generation();
     if( !owns_work( you ) ) {
         canceled( act, you );

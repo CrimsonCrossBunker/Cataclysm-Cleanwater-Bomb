@@ -1,3 +1,4 @@
+#include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/items/items_internal.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -244,7 +245,7 @@ sol::table items_on_map(
         maximum > std::numeric_limits<int>::max() ) {
         throw std::invalid_argument( "services.items.on_map radii must be nonnegative native integers" );
     }
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_bub_ms local = here.get_bub( tripoint_abs_ms( center.to_native() ) );
     sol::state_view state( lua );
     sol::table handles = state.create_table();

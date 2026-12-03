@@ -144,6 +144,19 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const itype_id itype_battery( "battery" );
 static const itype_id itype_radio_car_on( "radio_car_on" );
@@ -249,7 +262,7 @@ std::optional<int> iuse::radiocar( Character *p, item *it, const tripoint_bub_ms
 
 static void sendRadioSignal( Character &p, const flag_id &signal )
 {
-    map &here = get_map();
+    map &here = target_map( &p );
     const character_action_guard lifetime( p );
     std::vector<item_location> receivers;
     for( const tripoint_bub_ms &point : here.points_in_radius( p.pos_bub(), MAX_VIEW_DISTANCE ) ) {
@@ -319,8 +332,9 @@ std::optional<int> iuse::radiocontrol_tick( Character *p, item *it, const tripoi
         it->active = false;
         return 0;
     }
-    const bool connected = radio_car_uses_controller( *p, get_map(), *it );
-    if( !connected || !has_radio_car_control( *p, get_map() ) ) {
+    map &here = target_map( p );
+    const bool connected = radio_car_uses_controller( *p, here, *it );
+    if( !connected || !has_radio_car_control( *p, here ) ) {
         it->active = false;
         if( connected ) {
             disconnect_radio_car( *p );
@@ -377,7 +391,7 @@ std::optional<int> iuse::radiocontrol_action( Character *p, item *it, int choice
 
     const bool carried = p->has_item( *it );
     const item_location source = carried ? item_location( *p, it ) : item_location();
-    map &here = get_map();
+    map &here = target_map( p );
     if( choice < 0 ) {
         return 0;
     } else if( choice == 0 ) {
@@ -439,7 +453,7 @@ std::optional<int> iuse::radiocontrol_action( Character *p, item *it, int choice
 
 std::optional<int> iuse::remoteveh_tick( Character *p, item *it, const tripoint_bub_ms & )
 {
-    map &here = get_map();
+    map &here = target_map( p );
 
     vehicle *remote = p ? get_remote_vehicle( *p, here ) : nullptr;
     bool stop = false;

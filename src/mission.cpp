@@ -249,7 +249,9 @@ std::unordered_set<itype_id> present_mission_items( const std::unordered_set<ity
         return result;
     }
 
-    ccb::domains::maps::for_each_visible_item( get_map(),  player_character.pos_bub(), 5, &player_character,
+    ccb::domains::maps::for_each_visible_item( g->runtime().current_map(),  player_character.pos_bub(),
+            5,
+            &player_character,
     [&]( const item & it ) {
         it.visit_items( [&]( item * child, item * ) {
             if( targets.count( child->typeId() ) != 0 ) {
@@ -832,7 +834,9 @@ bool check_mission_find_item_goal( const itype_id &item_id, const int item_count
         return false;
     }
     item item_sought( item_id );
-    map &here = get_map();
+    map &here = ( player_character.world() != nullptr &&
+                  player_character.world()->active_map_context() != nullptr ) ?
+                player_character.world()->current_map() : g->runtime().current_map();
     int found_quantity = 0;
     const bool charges = item_sought.count_by_charges();
     const bool software = ccb::domains::items::is_software( item_sought );

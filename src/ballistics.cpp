@@ -215,7 +215,7 @@ static void drop_or_embed_projectile( map *here, const dealt_projectile_attack &
             do_drop = !ccb::domains::items::activate_thrown( dropped_item,  attack.end_point );
         }
 
-        map &here = get_map();
+        map &here = g->runtime().current_map();
         if( do_drop ) {
             craft_relocated( here.add_item_or_charges_ret_loc( attack.end_point, dropped_item ) );
         }
@@ -294,7 +294,7 @@ static void play_beam_vfx( const tripoint_bub_ms &source, const tripoint_bub_ms 
         recipe = explosion_lights::beam_lightning;
     }
     viewer &player_view = get_player_view();
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     // Draw if either endpoint is visible — a beam crossing the screen reads even
     // when one end is in shadow.
     if( !player_view.sees( here, source ) && !player_view.sees( here, impact ) ) {
@@ -314,7 +314,7 @@ static void play_beam_vfx( const tripoint_bub_ms &source, const tripoint_bub_ms 
 static void play_tracer_vfx( const tripoint_bub_ms &source, const tripoint_bub_ms &impact )
 {
     viewer &player_view = get_player_view();
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     if( !player_view.sees( here, source ) && !player_view.sees( here, impact ) ) {
         return;
     }
@@ -332,7 +332,7 @@ static void play_tracer_vfx( const tripoint_bub_ms &source, const tripoint_bub_m
 // ground or clean miss).
 static void play_impact_spark_vfx( const tripoint_bub_ms &impact )
 {
-    if( !get_player_view().sees( get_map(), impact ) ) {
+    if( !get_player_view().sees( g->runtime().current_map(), impact ) ) {
         return;
     }
     vfx_emit e;
@@ -348,8 +348,8 @@ void projectile_attack( dealt_projectile_attack &attack, const projectile &proj_
                         const dispersion_sources &dispersion, Creature *origin, const vehicle *in_veh,
                         const weakpoint_attack &wp_attack )
 {
-    projectile_attack( attack, proj_arg, &get_map(), source, target_arg, dispersion, origin, in_veh,
-                       wp_attack );
+    projectile_attack( attack, proj_arg, &g->runtime().current_map(), source, target_arg, dispersion,
+                       origin, in_veh, wp_attack );
 }
 
 namespace

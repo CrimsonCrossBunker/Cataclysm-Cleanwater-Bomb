@@ -122,6 +122,19 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const skill_id skill_fabrication( "fabrication" );
 
@@ -151,7 +164,7 @@ bool salvage_actor::query_salvage_choices( Character &who, const item &tool,
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     choices = {};
     const character_action_guard lifetime( who );
-    map &here = get_map();
+    map &here = target_map( who );
     const auto context = here.get_context_reference();
     item_location selected;
     {
@@ -196,7 +209,7 @@ bool salvage_actor::confirm_salvage_choices( Character &who, const item &tool,
         return false;
     }
     const character_action_guard lifetime( who );
-    map &here = get_map();
+    map &here = target_map( who );
     const auto context = here.get_context_reference();
     std::vector<salvage_selection> selected;
     bool theft = false;
@@ -557,7 +570,7 @@ for( const auto &type : x.made_of() )
 
 bool salvage_actor::cut_up( Character &p, item &cutter, item_location &cut ) const
 {
-    map &here = get_map();
+    map &here = target_map( p );
     const character_action_guard lifetime( p );
     const auto context = here.get_context_reference();
     const auto tool = cutter.get_safe_reference();

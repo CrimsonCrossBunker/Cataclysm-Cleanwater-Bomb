@@ -14,10 +14,12 @@
 #include "enums.h"
 #include "event_bus.h"
 #include "flag.h"
+#include "game.h"
 #include "iexamine.h"
 #include "item_group.h"
 #include "json.h"
 #include "line.h"
+#include "map.h"
 #include "map_selector.h"
 #include "mapdata.h"
 #include "messages.h"
@@ -38,6 +40,7 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const item_group_id
 Item_spawn_data_SUS_trash_forest_no_manmade( "SUS_trash_forest_no_manmade" );
@@ -49,13 +52,21 @@ static const skill_id skill_survival( "survival" );
 
 namespace
 {
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+
 // Delayed plant work owns its actor and absolute plot, never whichever
 // avatar currently views the map.
 bool validate_crop_target( player_activity &act, Character &who,
                            const tripoint_abs_ms &position, character_id &owner,
                            std::optional<tool_activity_target> &target )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     if( cata_mp::is_client_mode() || who.is_dead_state() || !here.inbounds( position ) ||
         position.z() != who.pos_abs().z() || rl_dist( who.pos_abs(), position ) > 1 ) {
         act.set_to_null();
@@ -77,7 +88,7 @@ bool validate_crop_target( player_activity &act, Character &who,
 
 fertilize_plant_activity_actor::fertilize_plant_activity_actor(
     time_duration initial_moves, const tripoint_bub_ms &position, itype_id fertilizer ) :
-    initial_moves( initial_moves ), plant_position( get_map().get_abs( position ) ),
+    initial_moves( initial_moves ), plant_position( g->runtime().current_map().get_abs( position ) ),
     fertilizer( fertilizer )
 {
 }
@@ -88,7 +99,7 @@ bool fertilize_plant_activity_actor::continue_work( player_activity &act, Charac
     if( !validate_crop_target( act, who, plant_position, operator_id, target ) ) {
         return false;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const tripoint_bub_ms position = here.get_bub( plant_position );
     if( !fertilizer.is_valid() || !fertilizer->has_flag( flag_FERTILIZER ) ) {
         act.set_to_null();
@@ -288,7 +299,7 @@ void fertilize_plant_activity_actor::finish( player_activity &act, Character &wh
     if( !continue_work( act, who ) ) {
         return;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const auto context = here.get_context_reference();
     const character_action_guard lifetime( who );
     const std::uint64_t generation = act.identity_generation();
@@ -338,7 +349,7 @@ std::unique_ptr<activity_actor> fertilize_plant_activity_actor::deserialize( Jso
     } else {
         tripoint_bub_ms legacy;
         data.read( "plant_position", legacy );
-        actor.plant_position = get_map().get_abs( legacy );
+        actor.plant_position = g->runtime().current_map().get_abs( legacy );
     }
     data.read( "initial_moves", actor.initial_moves );
     data.read( "fertilizer", actor.fertilizer );
@@ -390,7 +401,7 @@ std::optional<itype_id> multi_farm_activity_actor::query_fertilizer( Character &
 ret_val<void> multi_farm_activity_actor::can_fertilize( Character &you,
         const tripoint_bub_ms &tile )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const auto context = here.get_context_reference();
     const character_action_guard lifetime( you );
     if( !here.inbounds( tile ) ) {
@@ -463,7 +474,7 @@ bool forage_activity_actor::continue_work( player_activity &act, Character &who 
     if( !validate_crop_target( act, who, *target, operator_id, surface ) ) {
         return false;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const int current_season = static_cast<int>( season_of_year( calendar::turn ) );
     if( who.is_mounted() ||
         !here.ter( here.get_bub( *target ) )->has_examine( iexamine::shrub_wildveggies ) ||
@@ -499,7 +510,7 @@ void forage_activity_actor::finish( player_activity &act, Character &who )
     if( !continue_work( act, who ) ) {
         return;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const tripoint_abs_ms position = *target;

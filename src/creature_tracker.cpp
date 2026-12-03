@@ -57,6 +57,17 @@ static const efftype_id effect_ridden( "ridden" );
 
 #define dbg(x) DebugLog((x),D_GAME) << __FILE__ << ":" << __LINE__ << ": "
 
+namespace
+{
+
+map &tracker_map( const creature_tracker &ct )
+{
+    return ( ct.world() != nullptr && ct.world()->active_map_context() != nullptr ) ?
+           ct.world()->current_map() : g->runtime().current_map();
+}
+
+} // namespace
+
 struct creature_tracker::reachability_zones {
     safe_reference<map> window;
     passability_grid passable;
@@ -176,7 +187,7 @@ shared_ptr_fast<monster> creature_tracker::from_temporary_id( const int id )
 bool creature_tracker::add( const shared_ptr_fast<monster> &critter_ptr )
 {
     cata_assert( critter_ptr );
-    map *here = &get_map();
+    map *here = &tracker_map( *this );
     monster &critter = *critter_ptr;
 
     if( critter.type->id.is_null() ) { // Don't want to spawn null monsters o.O
@@ -268,7 +279,7 @@ size_t creature_tracker::size() const
 bool creature_tracker::update_pos( const monster &critter, const tripoint_abs_ms &old_pos,
                                    const tripoint_abs_ms &new_pos )
 {
-    map &here = get_map();
+    map &here = tracker_map( *this );
 
     if( critter.is_dead() ) {
         // find ignores dead critters anyway, changing their position in the
@@ -456,7 +467,7 @@ void creature_tracker::swap_positions( monster &first, monster &second )
 
 bool creature_tracker::kill_marked_for_death()
 {
-    map &here = get_map();
+    map &here = tracker_map( *this );
     const cata_mp::world_session &session = g->multiplayer_session();
     const bool regional = session.has_regions();
     // Important: `Creature::die` must not be called after creature objects (NPCs, monsters) have
@@ -506,7 +517,7 @@ void creature_tracker::remove_dead()
 template<typename T>
 T *creature_tracker::creature_at( const tripoint_bub_ms &p, bool allow_hallucination )
 {
-    return creature_at<T>( get_map().get_abs( p ), allow_hallucination );
+    return creature_at<T>( tracker_map( *this ).get_abs( p ), allow_hallucination );
 }
 
 template<typename T>
@@ -596,13 +607,13 @@ const ai_reachability::output *creature_tracker::prepare_reachability_geometry()
         }
         {
             CATA_PROFILE_SCOPE_NAMED( "ai.reachability.capture" );
-            if( !ai_reachability::capture_geometry( get_map(), preparation.capture() ) ) {
+            if( !ai_reachability::capture_geometry( tracker_map( *this ), preparation.capture() ) ) {
                 return nullptr;
             }
         }
         if( preparation.prepare( request ) ) {
             const ai_reachability::snapshot *values = preparation.captured();
-            if( values && ai_reachability::geometry_matches( get_map(), *values ) ) {
+            if( values && ai_reachability::geometry_matches( tracker_map( *this ), *values ) ) {
                 return preparation.result();
             }
             preparation.invalidate();
@@ -616,7 +627,7 @@ const ai_reachability::output *creature_tracker::prepare_reachability_geometry()
 void creature_tracker::rebuild_passability_bitmap()
 {
     CATA_PROFILE_SCOPE_NAMED( "ai.reachability.passability" );
-    map &here = get_map();
+    map &here = tracker_map( *this );
     // Preserve the original dirty-cache publication point. Geometry-only stamps
     // do not track fields or vehicles: a horizontal result must always come
     // from a fresh capture in this owner interval, never a cached ready frame.
@@ -683,7 +694,7 @@ creature_tracker::reachable_factions *creature_tracker::reachable_creatures(
     const Creature &origin )
 {
     if( g->multiplayer_session().has_regions() ) {
-        map &terrain = get_map();
+        map &terrain = tracker_map( *this );
         if( !terrain.has_loaded_submap( origin.pos_abs_sm() ) || origin.is_dead_state() ) {
             return nullptr;
         }
@@ -717,7 +728,7 @@ void creature_tracker::flood_fill_zone( const Creature &origin,
         rebuild_passability_bitmap();
         dirty_ = false;
     }
-    flood_fill_zone( origin, get_map(), passability_bitmap_, nullptr, occupancy );
+    flood_fill_zone( origin, tracker_map( *this ), passability_bitmap_, nullptr, occupancy );
 }
 
 void creature_tracker::flood_fill_zone( const Creature &origin, map &here,
@@ -912,7 +923,7 @@ void creature_tracker::precompute_all_zones()
 template<typename T>
 const T *creature_tracker::creature_at( const tripoint_bub_ms &p, bool allow_hallucination ) const
 {
-    return creature_at<T>( get_map().get_abs( p ), allow_hallucination );
+    return creature_at<T>( tracker_map( *this ).get_abs( p ), allow_hallucination );
 }
 
 template<typename T>

@@ -2,6 +2,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "talker_monster.h"
 #include "domains/items/item_armor_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_downed( "downed" );
@@ -443,7 +444,9 @@ void append_monster_debug_description( const monster &mon, const monster_debug_s
 
 std::vector<std::string> monster::extended_description() const
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr )
+                      ? world()->current_map()
+                      : g->runtime().current_map();
     Character &pc = get_player_character();
 
     std::vector<std::string> tmp;

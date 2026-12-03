@@ -20,6 +20,7 @@
 #include "cata_utility.h"
 #include "character.h"
 #include "debug.h"
+#include "game.h"
 #include "generic_factory.h"
 #include "item.h"
 #include "map.h"
@@ -27,6 +28,7 @@
 #include "options.h"
 #include "recipe.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "subbodypart.h"
 #include "translations.h"
@@ -280,7 +282,10 @@ int itype::tick( Character *p, item &it, const tripoint_bub_ms &pos ) const
 
 std::optional<int> itype::invoke( Character *p, item &it, const tripoint_bub_ms &pos ) const
 {
-    return itype::invoke( p, it, &get_map(), pos );
+    map &here = ( p != nullptr && p->world() != nullptr &&
+                  p->world()->active_map_context() != nullptr ) ?
+                p->world()->current_map() : g->runtime().current_map();
+    return itype::invoke( p, it, &here, pos );
 }
 
 const use_function *itype::get_default_use() const
@@ -316,7 +321,10 @@ std::optional<int> itype::invoke( Character *p, item &it, map *here,
 std::optional<int> itype::invoke( Character *p, item &it, const tripoint_bub_ms &pos,
                                   const std::string &iuse_name ) const
 {
-    return itype::invoke( p, it, &get_map(), pos, iuse_name );
+    map &here = ( p != nullptr && p->world() != nullptr &&
+                  p->world()->active_map_context() != nullptr ) ?
+                p->world()->current_map() : g->runtime().current_map();
+    return itype::invoke( p, it, &here, pos, iuse_name );
 }
 
 std::optional<int> itype::invoke( Character *p, item &it, map *here, const tripoint_bub_ms &pos,

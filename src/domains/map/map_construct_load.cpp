@@ -119,7 +119,8 @@ void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
     cache_state_.viewpoint_.reset();
     cache_state_.previous_visibility_observer.reset();
     invalidate_visibility_cache();
-    map &main_map = get_map();
+    map &main_map = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                    world()->current_map() : g->runtime().current_map();
     // It used to be unsafe to load a map that overlaps with the primary map;
     // Show an info line in tests to help track new errors
     if( test_mode && this != &main_map && main_map.inbounds( project_to<coords::ms>( w ) ) ) {
@@ -170,7 +171,7 @@ void map::load( const tripoint_abs_sm &w, const bool update_vehicle,
 
     // A view load cannot clear claims made in other active maps.
     if( !ccb::internal::map_split::is_replica_window( *this ) ) {
-        reconcile_loaded_items( !regions && this == &get_map()
+        reconcile_loaded_items( !regions && this == &main_map
                                 ? reconcile_scope::full_rebuild
                                 : reconcile_scope::additive );
     }

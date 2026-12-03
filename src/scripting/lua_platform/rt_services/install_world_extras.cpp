@@ -27,6 +27,8 @@
 #include "rng.h"
 #include "sounds.h"
 #include "type_id.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "units.h"
 
 static const efftype_id effect_sleep( "sleep" );
@@ -301,7 +303,11 @@ void install_services_sound_extras( sol::table &services,
         }
         int volume = requested;
         if( from_outdoors ) {
-            const int depth = std::max( 0, -get_map().get_abs_sub().z() );
+            const map &here = ( owner->world_runtime != nullptr &&
+                                owner->world_runtime->active_map_context() != nullptr )
+                              ? owner->world_runtime->current_map()
+                              : g->runtime().current_map();
+            const int depth = std::max( 0, -here.get_abs_sub().z() );
             if( depth > 0 ) {
                 const double hearing = std::max(
                                            0.01, static_cast<double>( player.hearing_ability() ) );

@@ -21,6 +21,7 @@
 #include "enums.h"
 #include "event_bus.h"
 #include "flag.h"
+#include "game.h"
 #include "game_constants.h"
 #include "item_disposition.h"
 #include "item_location.h"
@@ -35,6 +36,7 @@
 #include "mtype.h"
 #include "npc_lifetime.h"
 #include "sim/world/world_mutation_log.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "units.h"
@@ -628,7 +630,9 @@ void MovementSystem::execute_vertical( Character &who, const int movez, const bo
         return;
     }
 
-    map &here = get_map();
+    map &here = ( who.world() != nullptr &&
+                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                g->runtime().current_map();
     creature_tracker &creatures = get_creature_tracker();
     const auto map_context = here.get_context_reference();
     tripoint_bub_ms pos = who.pos_bub( here );

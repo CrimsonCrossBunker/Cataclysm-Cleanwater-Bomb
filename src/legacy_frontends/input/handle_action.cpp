@@ -41,6 +41,7 @@
 #include "level_cache.h"
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/menus/live_view.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "magic.h"
 #include "map.h"
 #include "messages.h"

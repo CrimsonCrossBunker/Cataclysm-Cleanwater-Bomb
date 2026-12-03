@@ -33,6 +33,18 @@
 #include "viewer.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    return ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
+           ? who.world()->current_map()
+           : g->runtime().current_map();
+}
+} // namespace
 
 static const ammo_effect_str_id ammo_effect_DRAW_AS_LINE( "DRAW_AS_LINE" );
 static const ammo_effect_str_id ammo_effect_NO_DAMAGE_SCALING( "NO_DAMAGE_SCALING" );
@@ -67,7 +79,7 @@ bool Character::avoids_electric_melee_shock() const
 void mdefense::zapback( monster &m, Creature *const source,
                         dealt_projectile_attack const *proj )
 {
-    map &here = get_map();
+    map &here = target_map( m );
 
     if( source == nullptr ) {
         return;
@@ -103,7 +115,7 @@ void mdefense::zapback( monster &m, Creature *const source,
 void mdefense::acidsplash( monster &m, Creature *const source,
                            dealt_projectile_attack const *const proj )
 {
-    const map &here = get_map();
+    const map &here = target_map( m );
 
     if( source == nullptr ) {
         return;
@@ -159,7 +171,7 @@ void mdefense::acidsplash( monster &m, Creature *const source,
 
 void mdefense::return_fire( monster &m, Creature *source, const dealt_projectile_attack *proj )
 {
-    const map &here = get_map();
+    const map &here = target_map( m );
 
     // No return fire for untargeted projectiles, i.e. from explosions.
     if( source == nullptr ) {

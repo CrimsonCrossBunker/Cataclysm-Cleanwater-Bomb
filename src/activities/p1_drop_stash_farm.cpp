@@ -35,6 +35,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "harvest.h"
 #include "iexamine.h"
@@ -46,6 +47,7 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
+#include "map.h"
 #include "map_selector.h"
 #include "mapdata.h"
 #include "messages.h"
@@ -75,6 +77,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_pet( "pet" );
 static const furn_str_id furn_f_plant_seed( "f_plant_seed" );
@@ -82,6 +85,19 @@ static const quality_id qual_CUT( "CUT" );
 static const skill_id skill_survival( "survival" );
 static const ter_str_id ter_t_greenhouse( "t_greenhouse" );
 static const ter_str_id ter_t_greenhouse_tilled( "t_greenhouse_tilled" );
+
+namespace
+{
+
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+
+} // namespace
 
 // TODO: Display costs in the multidrop menu
 static void debug_drop_list( const std::vector<drop_or_stash_item_info> &items )
@@ -199,7 +215,7 @@ void drop_or_stash_item_info::deserialize( const JsonObject &jsobj )
 
 void drop_activity_actor::do_turn( player_activity &, Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const tripoint_bub_ms pos = placement + who.pos_bub();
     put_into_vehicle_or_drop( who, item_drop_reason::deliberate,
                               obtain_activity_items( items, handler, who, current_bulk_unload ),
@@ -250,7 +266,7 @@ bool validate_crop_target( player_activity &act, Character &who,
                            const tripoint_abs_ms &position, character_id &owner,
                            std::optional<tool_activity_target> &target )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     if( cata_mp::is_client_mode() || who.is_dead_state() || !here.inbounds( position ) ||
         position.z() != who.pos_abs().z() || rl_dist( who.pos_abs(), position ) > 1 ) {
         act.set_to_null();
@@ -271,7 +287,8 @@ bool validate_crop_target( player_activity &act, Character &who,
 } // namespace
 
 harvest_activity_actor::harvest_activity_actor( const tripoint_bub_ms &position,
-        bool automatic ) : target( get_map().get_abs( position ) ), auto_forage( automatic )
+        bool automatic ) : target( g->runtime().current_map().get_abs( position ) ),
+    auto_forage( automatic )
 {
 }
 
@@ -280,7 +297,7 @@ bool harvest_activity_actor::continue_work( player_activity &act, Character &who
     if( !validate_crop_target( act, who, target, operator_id, surface ) ) {
         return false;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const tripoint_bub_ms position = here.get_bub( target );
     const furn_id furn = here.furn( position );
     const ter_id ter = here.ter( position );
@@ -334,7 +351,7 @@ void harvest_activity_actor::finish( player_activity &act, Character &who )
     if( !continue_work( act, who ) ) {
         return;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const tripoint_abs_ms position = target;
@@ -413,7 +430,7 @@ std::unique_ptr<activity_actor> harvest_activity_actor::deserialize( JsonValue &
     if( !data.read( "target_abs", actor.target ) ) {
         tripoint_bub_ms legacy;
         data.read( "target", legacy, true );
-        actor.target = get_map().get_abs( legacy );
+        actor.target = g->runtime().current_map().get_abs( legacy );
     }
     data.read( "operator_id", actor.operator_id );
     data.read( "surface", actor.surface );
@@ -429,7 +446,7 @@ bool plant_seed_activity_actor::continue_work( player_activity &act, Character &
     if( !validate_crop_target( act, who, plant_location, operator_id, target ) ) {
         return false;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const tripoint_bub_ms position = here.get_bub( plant_location );
     if( !seed_type.is_valid() || !seed_type->seed || !here.i_at( position ).empty() ||
         here.has_flag( ter_furn_flag::TFLAG_DESTROY_ITEM, position ) ||
@@ -457,7 +474,7 @@ void plant_seed_activity_actor::finish( player_activity &act, Character &who )
     if( !continue_work( act, who ) ) {
         return;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const auto context = here.get_context_reference();
     const character_action_guard lifetime( who );
     const itype_id seed_id = seed_type;
@@ -553,7 +570,7 @@ static void stash_on_pet( const std::list<item> &items, monster &pet, Character 
 {
     units::volume remaining_volume = ccb::domains::items::get_volume_capacity( *(pet.storage_item) ) - pet.get_carried_volume();
     units::mass remaining_weight = pet.weight_capacity() - pet.get_carried_weight();
-    map &here = get_map();
+    map &here = target_map( who );
 
     for( const item &it : items ) {
         if( it.volume() > remaining_volume ) {

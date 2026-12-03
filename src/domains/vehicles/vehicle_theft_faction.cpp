@@ -63,6 +63,8 @@
 #include "faction.h"
 #include "field_type.h"
 #include "flag.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "flexbuffer_json.h"
 #include "game_constants.h"
 #include "hsv_color.h"
@@ -189,7 +191,8 @@ void vehicle::set_owner( const Character &c )
 
 bool vehicle::handle_potential_theft( Character const &you, bool check_only, bool prompt )
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      world()->current_map() : g->runtime().current_map();
 
     const npc *you_npc = you.as_npc();
     const bool is_owned_by_player =

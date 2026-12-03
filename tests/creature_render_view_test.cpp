@@ -8,6 +8,7 @@
 #include "creature_render_view.h"
 #include "effect.h"
 #include "monster.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "mtype.h"
 #include "map.h"
 #include "magic_enchantment.h"

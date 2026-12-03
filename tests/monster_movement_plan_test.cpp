@@ -13,6 +13,7 @@
 #include "field.h"
 #include "field_type.h"
 #include "line.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_movement_query.h"
 #include "mapdata.h"

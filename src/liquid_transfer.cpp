@@ -13,6 +13,7 @@
 #include "character_action_guard.h"
 #include "finite_water.h"
 #include "fermentation_vessel.h"
+#include "game.h"
 #include "handle_liquid.h"
 #include "iexamine.h"
 #include "item.h"
@@ -26,6 +27,7 @@
 #include "map.h"
 #include "mapdata.h"
 #include "player_activity.h"
+#include "sim/world/world_runtime.h"
 #include "vehicle.h"
 #include "vehicle_water.h"
 #include "vpart_position.h"
@@ -83,7 +85,8 @@ void dispense_furniture_liquid( player_activity &activity, Character &who,
                                 const tool_activity_target &station, const itype_id &expected_type,
                                 const unload_liquid_choice &choice )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     if( source.path.size() != 1 || source.position != station.position ||
         !reachable_furniture( who, here, station ) ) {
         activity.set_to_null();
@@ -162,7 +165,8 @@ class owned_liquid_transfer_actor : public activity_actor
             } else if( is_vehicle_liquid_source( source ) ) {
                 vehicle_liquid_transfer_turn( act, who, source, destination );
             } else if( source.kind == "map" && furniture_source && operator_id == who.getID() ) {
-                map &here = get_map();
+                map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                            who.world()->current_map() : g->runtime().current_map();
                 if( keg_destination &&
                     ( !here.has_loaded_submap( here.get_bub( keg_destination->position ) ) ||
                       !keg_destination->matches( here ) ) ) {
@@ -281,7 +285,9 @@ bool transfer_liquid( Character &who, item &liquid, liquid_dest_opt target,
         return false;
     }
     const character_action_guard lifetime( who );
-    const auto context = get_map().get_context_reference();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
+    const auto context = here.get_context_reference();
     switch( target.dest_opt ) {
         case LD_ITEM:
             if( !target.item_loc || target.item_loc.get_item() == &liquid ||
@@ -317,7 +323,6 @@ bool transfer_liquid( Character &who, item &liquid, liquid_dest_opt target,
             return false;
         case LD_KEG:
         case LD_GROUND: {
-            map &here = get_map();
             if( !here.inbounds( target.pos ) ||
                 ( target.dest_opt == LD_KEG && !iexamine::has_keg( target.pos ) ) ||
                 ( target.dest_opt == LD_GROUND && !here.can_put_items_ter_furn( target.pos ) ) ) {

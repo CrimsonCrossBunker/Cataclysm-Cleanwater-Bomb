@@ -358,7 +358,7 @@ sol::table find_world_location(
     const location_search_options options =
         read_location_search_options( requested_options );
 
-    map &active_map = get_map();
+    map &active_map = g->runtime().current_map();
     map *selected_map = &active_map;
     std::unique_ptr<map> distant_map;
     const std::optional<tripoint_bub_ms> active_local_origin =

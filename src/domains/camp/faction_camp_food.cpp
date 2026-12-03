@@ -15,6 +15,7 @@
 #include "enums.h"
 #include "faction.h"
 #include "flag.h"
+#include "game.h"
 #include "game_constants.h"
 #include "item_group.h"
 #include "item_pocket.h"
@@ -42,6 +43,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_vehicle_ops.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 
 static const addiction_id addiction_alcohol( "alcohol" );
 static const item_group_id Item_spawn_data_forest( "forest" );
@@ -476,7 +478,8 @@ bool basecamp::distribute_food( bool player_command )
                                   _( "Do you also wish to distribute comestibles without any calorie value (i.e. multivitamins, mutagens)?" ) );
     }
 
-    map &here = get_map();
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
     zone_manager &mgr = zone_manager::get_manager();
     if( ccb::domains::maps::check_vehicle_zones( here,  here.get_abs_sub().z() ) ) {
         mgr.cache_vzones();

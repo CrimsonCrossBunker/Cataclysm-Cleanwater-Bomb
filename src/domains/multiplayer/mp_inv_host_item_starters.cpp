@@ -24,6 +24,7 @@
 #include "activity_actor_definitions.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
+#include "game.h"
 #include "item_location.h"
 #include "json.h"
 #include "messages.h"
@@ -33,6 +34,7 @@
 #include "point.h"
 #include "rng.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
@@ -154,8 +156,11 @@ bool start_spell( Character &who, const JsonObject &request )
             who.mind().activity.set_execution( who.mind().activity ? activity_execution::authoritative : previous );
         }
     } );
+    const map *here = target ? &( ( who.world() != nullptr &&
+                                    who.world()->active_map_context() != nullptr ) ?
+                                  who.world()->current_map() : g->runtime().current_map() ) : nullptr;
     const bool started = who.cast_spell( selected, false,
-                                         target ? std::make_optional( get_map().get_bub( *target ) ) : std::nullopt );
+                                         here != nullptr ? std::make_optional( here->get_bub( *target ) ) : std::nullopt );
     if( lifetime && started ) {
         who.progression().magic->last_spell = id;
     }

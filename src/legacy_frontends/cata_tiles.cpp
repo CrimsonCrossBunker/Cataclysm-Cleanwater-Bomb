@@ -72,6 +72,7 @@
 #include "itype.h"
 #include "json.h"
 #include "json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "level_cache.h"
 #include "lightmap.h"
 #include "line.h"

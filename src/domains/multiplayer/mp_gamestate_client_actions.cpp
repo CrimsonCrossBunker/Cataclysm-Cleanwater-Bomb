@@ -30,6 +30,7 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
+#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "messages.h"
@@ -39,6 +40,7 @@
 #include "player_activity.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "activity_actor_definitions.h"
@@ -260,7 +262,10 @@ void client_request_firearm( const tripoint_bub_ms &target, const std::string &a
         out.member( "ammo", capture_item_source( who, ammo ) );
     }
     out.member( "origin", who.pos_abs() );
-    out.member( "target", get_map().get_abs( target ) );
+    const map &here = ( who.world() != nullptr &&
+                        who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                      g->runtime().current_map();
+    out.member( "target", here.get_abs( target ) );
     out.member( "inventory_revision", mp_session().client_pickup.revision );
     out.member( "grant_seq", mp_session().client_turn.client_last_grant_seq );
     out.end_object();
@@ -391,7 +396,10 @@ void client_request_melee( const tripoint_bub_ms &target, melee_action action,
     out.member( "mode", action == melee_action::reach ? "reach" :
                 action == melee_action::technique ? "technique" : "strike" );
     out.member( "origin", who.pos_abs() );
-    out.member( "target", get_map().get_abs( target ) );
+    const map &here = ( who.world() != nullptr &&
+                        who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                      g->runtime().current_map();
+    out.member( "target", here.get_abs( target ) );
     out.member( "technique", technique.str() );
     out.member( "allow_collateral", collateral );
     out.member( "grant_seq", mp_session().client_turn.client_last_grant_seq );
@@ -424,7 +432,10 @@ void client_request_pickup( const Pickup::selection &selection )
     if( !is_client_mode() || who.get_moves() <= 0 || is_client_waiting_for_ack() ) {
         return;
     }
-    const auto request = make_pickup_request( selection, get_map(), mp_session().client_pickup );
+    const map &here = ( who.world() != nullptr &&
+                        who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                      g->runtime().current_map();
+    const auto request = make_pickup_request( selection, here, mp_session().client_pickup );
     if( !request ) {
         if( !selection.targets.empty() ) {
             add_msg( m_info, _( "The selected items could not be picked up." ) );

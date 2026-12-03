@@ -8,6 +8,7 @@
 #include "creature.h"
 #include "creature_tracker.h"
 #include "iexamine.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "mapdata.h"
 #include "point.h"

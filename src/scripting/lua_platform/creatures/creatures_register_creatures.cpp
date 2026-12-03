@@ -1,3 +1,4 @@
+#include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -84,10 +85,13 @@ void register_creatures_query_functions(
         if( !resolved_target ) {
             return make_game_error_result( state, *resolved_target.error );
         }
+        const map &here = ( resolved_observer.value->world() != nullptr &&
+                            resolved_observer.value->world()->active_map_context() != nullptr ) ?
+                          resolved_observer.value->world()->current_map() : g->runtime().current_map();
         return make_game_value_result(
                    state, sol::make_object(
                        state, resolved_observer.value->sees(
-                           get_map(), *resolved_target.value ) ) );
+                           here, *resolved_target.value ) ) );
     } );
     creatures.set_function(
         "player_can_see",
@@ -101,10 +105,13 @@ void register_creatures_query_functions(
         if( !resolved_target ) {
             return make_game_error_result( state, *resolved_target.error );
         }
+        const map &here = ( resolved_target.value->world() != nullptr &&
+                            resolved_target.value->world()->active_map_context() != nullptr ) ?
+                          resolved_target.value->world()->current_map() : g->runtime().current_map();
         return make_game_value_result(
                    state, sol::make_object(
                        state, get_player_view().sees(
-                           get_map(), *resolved_target.value ) ) );
+                           here, *resolved_target.value ) ) );
     } );
 }
 

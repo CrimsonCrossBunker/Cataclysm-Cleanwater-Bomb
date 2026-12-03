@@ -26,8 +26,10 @@
 #include <weighted_list.h>
 
 #include "character_action_guard.h"
+#include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
+#include "sim/world/world_runtime.h"
 
 #include <algorithm>
 #include <array>
@@ -413,7 +415,10 @@ nc_color Character::symbol_color() const
         return cyan_background( basic );
     }
 
-    const field &fields = get_map().field_at( pos_bub() );
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
+    const field &fields = here.field_at( pos_bub() );
 
     // Priority: electricity, fire, acid, gases
     bool has_elec = false;

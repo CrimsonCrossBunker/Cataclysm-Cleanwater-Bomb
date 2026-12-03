@@ -1,6 +1,7 @@
 #include "dialogue_internal.h"
 #include "string_input_params.h"
 #include "domains/items/item_crafting_ops.h"
+#include "sim/world/world_runtime.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {
@@ -246,13 +247,11 @@ talk_effect_fun_t::func f_set_random_fault_of_type( const JsonObject &jo, std::s
 talk_effect_fun_t::func f_activate( const JsonObject &jo, std::string_view member,
                                     std::string_view, bool is_npc )
 {
-    map &here = get_map();
-
     str_or_var method = get_str_or_var( jo.get_member( member ), member, true );
     std::optional < var_info > target_var;
     optional( jo, false, "target_var", target_var );
 
-    return [is_npc, method, target_var, &here]( dialogue & d ) {
+    return [is_npc, method, target_var]( dialogue & d ) {
         Character *guy = d.actor( is_npc )->get_character();
         item_location *it = d.actor( !is_npc )->get_item();
 
@@ -264,8 +263,11 @@ talk_effect_fun_t::func f_activate( const JsonObject &jo, std::string_view membe
                     return;
                 }
                 if( target_var.has_value() ) {
+                    map &here = ( guy->world() != nullptr && guy->world()->active_map_context() != nullptr )
+                                ? guy->world()->current_map()
+                                : g->runtime().current_map();
                     tripoint_abs_ms target_pos = read_var_value( *target_var, d ).tripoint();
-                    if( get_map().inbounds( target_pos ) ) {
+                    if( here.inbounds( target_pos ) ) {
                         guy->invoke_item( it->get_item(), method_str, here.get_bub( target_pos ) );
                         return;
                     }

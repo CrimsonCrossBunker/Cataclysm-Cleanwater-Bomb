@@ -149,6 +149,19 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const bionic_id bio_tools( "bio_tools" );
 static const itype_id itype_afs_atompot( "afs_atompot" );
@@ -161,7 +174,7 @@ static const quality_id qual_HOTPLATE( "HOTPLATE" );
 
 std::optional<int> iuse::heat_food( Character *p, item *it, const tripoint_bub_ms & )
 {
-    if( ccb::domains::maps::has_nearby_fire( get_map(),  p->pos_bub() ) ) {
+    if( ccb::domains::maps::has_nearby_fire( target_map( p ), p->pos_bub() ) ) {
         heat_solid_items( p, it, p->pos_bub() );
         return 0;
     } else if( ccb::domains::character::has_active_bionic( *(p),  bio_tools ) && p->get_power_level() > 10_kJ ) {
@@ -238,7 +251,7 @@ heating_requirements heating_requirements_for_weight( const units::mass &frozen,
 
 heater find_vehicle_heater( const tripoint_bub_ms &position, const item &tool )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const optional_vpart_position vp = here.veh_at( position );
     if( !vp || !tool.has_quality( qual_HOTPLATE, 2 ) ) {
         return {{}, true, -1, 0, {}, true};
@@ -249,7 +262,7 @@ heater find_vehicle_heater( const tripoint_bub_ms &position, const item &tool )
 
 static std::optional<std::pair<tripoint_bub_ms, itype_id>> appliance_heater_selector( Character *p )
 {
-    map &here = get_map();
+    map &here = target_map( p );
     std::vector<ccb::protocol::ChoiceOption> app_hints;
     for( const tripoint_bub_ms &cand : here.points_in_radius( p->pos_bub( here ), 1 ) ) {
         if( here.veh_at( cand ) ) {
@@ -355,7 +368,7 @@ void heater::deserialize( const JsonValue &jsin )
 
 heater find_heater( Character *p, item *it, bool force_use_it )
 {
-    map &here = get_map();
+    map &here = target_map( p );
 
     bool consume_flag = true;
     bool pseudo_flag = false;
@@ -473,7 +486,7 @@ drop_locations query_heating_targets( Character &who, const item &tool, const he
 {
     Character *p = &who;
     const item *it = &tool;
-    map &here = get_map();
+    map &here = target_map( p );
     //Hotplate can only use it self as heat source
     bool multiple = ccb::domains::items::has_pocket_type( *(it),  pocket_type::CONTAINER );
     drop_locations to_heat;

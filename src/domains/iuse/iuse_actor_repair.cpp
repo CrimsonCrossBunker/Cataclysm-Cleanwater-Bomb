@@ -125,6 +125,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const json_character_flag
@@ -539,7 +541,9 @@ repair_item_actor::repair_type repair_item_actor::default_action( const Characte
 
 static bool damage_item( Character &pl, item_location &fix )
 {
-    map &here = get_map();
+    map &here = ( pl.world() != nullptr && pl.world()->active_map_context() != nullptr )
+                ? pl.world()->current_map()
+                : g->runtime().current_map();
 
     const std::string startdurability = ccb::domains::items::durability_indicator( *(fix),  true );
     const bool destroyed = ccb::domains::items::inc_damage( *(fix) );

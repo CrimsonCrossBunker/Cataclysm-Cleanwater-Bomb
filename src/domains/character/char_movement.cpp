@@ -26,8 +26,10 @@
 #include <weighted_list.h>
 
 #include "character_action_guard.h"
+#include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
+#include "sim/world/world_runtime.h"
 
 #include <algorithm>
 #include <array>
@@ -294,7 +296,9 @@ void ccb::domains::character::set_player_movement_mode( Character &char_self,  c
     if( !new_mode.is_valid() ) {
         return;
     }
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
 
     if( char_self.can_switch_to( new_mode ) ) {
         if( char_self.is_hauling() && new_mode->stop_hauling() ) {
@@ -421,7 +425,10 @@ void Character::on_move( const tripoint_abs_ms &old_pos )
     if( this->posz() != old_pos.z() ) {
         // Make sure caches are rebuilt in a timely manner to ensure companions aren't
         // caught in the "dark" because the caches aren't updated on their next move.
-        ccb::domains::maps::build_map_cache( get_map(),  this->posz() );
+        map &here = ( world() != nullptr &&
+                      world()->active_map_context() != nullptr ) ? world()->current_map() :
+                    g->runtime().current_map();
+        ccb::domains::maps::build_map_cache( here,  this->posz() );
     }
     // In case we've moved out of range of lifting assist.
     if( inventory_.using_lifting_assist ) {
@@ -529,7 +536,9 @@ std::vector<run_cost_effect> ccb::domains::character::run_cost_effects( const Ch
 {
     std::vector<run_cost_effect> effects;
     const bool flatground = movecost < 105;
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
     // The "FLAT" tag includes soft surfaces, so not a good fit.
     const bool on_road = flatground && here.has_flag( ter_furn_flag::TFLAG_ROAD, char_self.pos_bub() );
     const bool on_fungus = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, char_self.pos_bub() );
@@ -699,7 +708,7 @@ bool ccb::domains::character::can_glide( const Character &char_self )
 
 int ccb::domains::character::climbing_cost( const Character & /*char_self*/, const tripoint_bub_ms &from, const tripoint_bub_ms &to )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     if( !ccb::domains::maps::valid_move( here,  from, to, false, true ) ) {
         return 0;
     }

@@ -18,6 +18,17 @@ overmapbuffer *dialogue_overmaps( const dialogue &d )
     return rt ? rt->overmaps() : nullptr;
 }
 
+map &target_map( const dialogue &d, bool is_npc )
+{
+    talker *actor = d.has_actor( is_npc ) ? d.actor( is_npc ) : nullptr;
+    const Creature *actor_creature = actor ? actor->get_creature() : nullptr;
+    if( actor_creature != nullptr && actor_creature->world() != nullptr &&
+        actor_creature->world()->active_map_context() != nullptr ) {
+        return actor_creature->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+
 bool search_location_variable_target( map &here, const tripoint_abs_ms &abs_ms,
                                       const tripoint_abs_ms &talker_pos,
                                       const std::string &search_type_val,
@@ -167,7 +178,7 @@ talk_effect_fun_t::func f_location_variable( const JsonObject &jo, std::string_v
                                           project_to<coords::ms>( omt_pos ).z() );
         }
         const tripoint_abs_ms abs_ms( target_pos );
-        map *here_ptr = &get_map();
+        map *here_ptr = &target_map( d, is_npc );
         std::unique_ptr<map> distant_map = std::make_unique<map>();
         if( !here_ptr->inbounds( abs_ms ) ) {
             distant_map->bind_world( here_ptr->world() ? here_ptr->world() : ( g ? &g->runtime() : nullptr ) );
@@ -282,7 +293,7 @@ talk_effect_fun_t::func f_query_tile( const JsonObject &jo, std::string_view mem
     std::optional < var_info > center_var;
     optional( jo, false, "center_var", center_var );
     return [type, target_var, message, range, z_level, center_var, is_npc]( dialogue & d ) {
-        map &here = get_map();
+        map &here = target_map( d, is_npc );
         std::optional < tripoint_bub_ms > loc;
         Character *ch = d.actor( is_npc )->get_character();
         tripoint_bub_ms center;
@@ -348,8 +359,6 @@ talk_effect_fun_t::func f_query_omt( const JsonObject &jo, std::string_view memb
 talk_effect_fun_t::func f_choose_adjacent_highlight( const JsonObject &jo, std::string_view member,
         std::string_view src, bool is_npc )
 {
-    map &here = get_map();
-
     var_info output_var = read_var_info( jo.get_object( member ) );
 
     std::optional < var_info > target_var;
@@ -370,7 +379,8 @@ talk_effect_fun_t::func f_choose_adjacent_highlight( const JsonObject &jo, std::
     read_condition( jo, "condition", cond, true );
 
     return [output_var, target_var, message, failure_message, allow_vertical, allow_autoselect, cond,
-    false_eocs, is_npc, &here]( dialogue & d ) {
+    false_eocs, is_npc]( dialogue & d ) {
+        map &here = target_map( d, is_npc );
         tripoint_bub_ms target_pos;
         if( target_var.has_value() ) {
             tripoint_abs_ms abs_ms = read_var_value( *target_var, d ).tripoint();
@@ -547,7 +557,8 @@ talk_effect_fun_t::func f_teleport( const JsonObject &jo, std::string_view membe
         Creature *teleporter = d.actor( is_npc )->get_creature();
         if( teleporter ) {
             const tripoint_abs_ms old_pos = teleporter->pos_abs();
-            if( teleport::teleport_to_point( *teleporter, get_map().get_bub( target_pos ), true, false,
+            if( teleport::teleport_to_point( *teleporter, target_map( d, is_npc ).get_bub( target_pos ), true,
+                                             false,
                                              false, force, force_safe ) ) {
                 if( Character *character = teleporter->as_character() ) {
                     translate_linked_items( *character, character->pos_abs() - old_pos );
@@ -647,7 +658,7 @@ talk_effect_fun_t::func f_travel_to_dimension( const JsonObject &jo, std::string
                 std::vector < item_location > items;
                 std::optional < tripoint_bub_ms > center;
                 if( item_radius >= 0 ) {
-                    map &here = get_map();
+                    map &here = target_map( d, false );
                     if( target_location ) {
                         center = here.get_bub( read_var_value( *target_location, d ).tripoint() );
                     } else {
@@ -661,7 +672,7 @@ talk_effect_fun_t::func f_travel_to_dimension( const JsonObject &jo, std::string
                 }
                 vehicle *veh = nullptr;
                 if( take_vehicle ) {
-                    const optional_vpart_position vp_here = get_map().veh_at( teleporter->pos_bub() );
+                    const optional_vpart_position vp_here = target_map( d, false ).veh_at( teleporter->pos_bub() );
                     if( !vp_here ) {
                         teleporter->add_msg_if_player( fail_message.evaluate( d ) );
                         return;

@@ -589,7 +589,9 @@ void ccb::domains::character::recalculate_size( Character &char_self )
 
 void ccb::domains::character::mutation_effect( Character &char_self,  const trait_id &mut, const bool worn_destroyed_override )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ?
+                char_self.world()->current_map() : g->runtime().current_map();
 
     if( mut.obj().vanity ) {
         return;
@@ -971,7 +973,9 @@ void trigger_activated_mutation_effect( Character &char_self, map &here, const t
 
 void ccb::domains::character::activate_cached_mutation( Character &char_self,  const trait_id &mut )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ?
+                char_self.world()->current_map() : g->runtime().current_map();
 
     const mutation_branch &mdata = mut.obj();
     Character::trait_data &initial = char_self.body_state().cached_mutations[mut];

@@ -2,6 +2,7 @@
 #include "sim/prompts/scripting_prompt_port.h"
 #include "string_formatter.h"
 #include "item_reload.h"
+#include "sim/world/world_runtime.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -533,7 +534,10 @@ sol::table consume_dialogue_inventory_sum(
     const auto legal_to_consume = [character]( const item & entry ) {
         return entry.is_owned_by( *character );
     };
-    std::unordered_set<item_location> all_items = get_map().all_items(
+    map &here = ( character->world() != nullptr &&
+                  character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
+                g->runtime().current_map();
+    std::unordered_set<item_location> all_items = here.all_items(
             legal_to_consume, *character,
             Access_Inventory | Access_Map_Around | Access_Vehicle );
     double coverage = 0.0;
@@ -555,7 +559,7 @@ sol::table consume_dialogue_inventory_sum(
                 coverage += amount_to_remove / entry.desired;
 
                 if( amount_to_remove >= available ) {
-                    ccb::domains::items::spill_contents( *(location),  location.pos_bub( get_map() ) );
+                    ccb::domains::items::spill_contents( *( location ),  location.pos_bub( here ) );
                     retire_item_handle_identity( *location );
                     location.remove_item();
                     iter = all_items.erase( iter );

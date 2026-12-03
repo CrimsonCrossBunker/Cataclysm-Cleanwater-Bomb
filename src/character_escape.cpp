@@ -16,9 +16,11 @@
 #include "effect.h"
 #include "enums.h"
 #include "flag.h"
+#include "game.h"
 #include "item.h"
 #include "item_pocket.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "martialarts.h"
@@ -98,7 +100,9 @@ void ccb::domains::character::try_remove_downed( Character &char_self )
 
 void ccb::domains::character::try_remove_bear_trap( Character &char_self )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ?
+                char_self.world()->current_map() : g->runtime().current_map();
 
     /* Real bear traps can't be removed without the proper tools or immense strength; eventually this should
        allow normal players two options: removal of the limb or removal of the trap from the ground
@@ -160,7 +164,9 @@ void ccb::domains::character::try_remove_lightsnare( Character &char_self )
 
 void ccb::domains::character::try_remove_heavysnare( Character &char_self )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ?
+                char_self.world()->current_map() : g->runtime().current_map();
     if( char_self.is_mounted() ) {
         auto *mon = char_self.body_state().mounted_creature.get();
         if( mon->type->melee_dice * mon->type->melee_sides >= 7 ) {
@@ -225,7 +231,9 @@ bool ccb::domains::character::try_remove_grab( Character &char_self,  bool attac
         }
     } else if( char_self.has_effect_with_flag( json_flag_GRAB ) ) {
         // Need to know who's around for targeted removal
-        map &here = get_map();
+        map &here = ( char_self.world() != nullptr &&
+                      char_self.world()->active_map_context() != nullptr ) ?
+                    char_self.world()->current_map() : g->runtime().current_map();
         creature_tracker &creatures = get_creature_tracker();
 
         // No need to recalculate it in-loop, breaking previous grabs doesn't change skills

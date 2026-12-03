@@ -38,6 +38,7 @@
 #include "enums.h"
 #include "faction.h"
 #include "flag.h"
+#include "game.h"
 #include "game_constants.h"
 #include "inventory.h"
 #include "item_contents.h"
@@ -69,6 +70,7 @@
 #include "rng.h"
 #include "scenario.h"
 #include "skill.h"
+#include "sim/world/world_runtime.h"
 #include "stomach.h"
 #include "temp_crafting_inventory.h"
 #include "type_id.h"
@@ -195,7 +197,9 @@ void Character::store_turn_state( JsonOut &out ) const
     out.member( "bionics", *body_state_.my_bionics );
     out.member( "weapon_bionic_uid", body_state_.weapon_bionic_uid );
     out.member( "radio_car" );
-    write_radio_car_binding( *this, get_map(), out );
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
+    write_radio_car_binding( *this, here, out );
     out.member( "next_bionic_uid", body_state_.next_bionic_uid );
     out.member( "martial_arts_data", progression_.martial_arts_data );
     out.member( "effects", *effects );
@@ -245,8 +249,10 @@ void load_turn_hauling_traits_and_styles( Character &ch, const JsonObject &data 
         inventory.haul_list.clear();
         std::vector<item_source> sources;
         data.read( "haul_sources", sources, true );
+        map &here = ( ch.world() != nullptr && ch.world()->active_map_context() != nullptr ) ?
+                    ch.world()->current_map() : g->runtime().current_map();
         for( const item_source &source : sources ) {
-            if( const item_location loc = resolve_item_source( ch, get_map(), source, 2 ) ) {
+            if( const item_location loc = resolve_item_source( ch, here, source, 2 ) ) {
                 inventory.haul_list.push_back( loc );
             }
         }

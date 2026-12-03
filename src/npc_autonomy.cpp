@@ -36,6 +36,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/world/world_runtime.h"
 
 namespace
 {
@@ -96,6 +97,8 @@ int npc::autonomous_reserved_damage( const Creature &target ) const
         return 0;
     }
     int damage = 0;
+    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      world()->current_map() : g->runtime().current_map();
     for( const auto &weak : ai_cache.friends ) {
         const auto person = weak.lock();
         const npc *other = person ? dynamic_cast<const npc *>( person.get() ) : nullptr;
@@ -106,7 +109,7 @@ int npc::autonomous_reserved_damage( const Creature &target ) const
             continue;
         }
         const auto reserved = other->autonomy.attack_target.lock();
-        if( reserved.get() == &target && sees( get_map(), *other ) ) {
+        if( reserved.get() == &target && sees( here, *other ) ) {
             damage += std::clamp( other->autonomy.committed_damage, 0, std::max( 1, target.get_hp() ) );
             if( damage >= target.get_hp() ) {
                 break;
@@ -128,6 +131,8 @@ bool npc::autonomous_position_reserved( const tripoint_abs_ms &position, bool se
     if( !is_player_ally() ) {
         return false;
     }
+    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      world()->current_map() : g->runtime().current_map();
     for( const npc &other : g->all_npcs() ) {
         if( &other == this || !is_autonomy_teammate( other ) || other.is_dead_state() ||
             other.in_sleep_state() || other.attitude != NPCATT_FOLLOW ) {
@@ -135,7 +140,7 @@ bool npc::autonomous_position_reserved( const tripoint_abs_ms &position, bool se
         }
         const auto &goal = seat ? other.autonomy.seat_goal : other.autonomy.tactical_goal;
         const time_point until = seat ? other.autonomy.seat_until : other.autonomy.position_until;
-        if( goal && *goal == position && until > calendar::turn && sees( get_map(), other ) ) {
+        if( goal && *goal == position && until > calendar::turn && sees( here, other ) ) {
             return true;
         }
     }
@@ -166,7 +171,8 @@ void npc::refresh_autonomous_inventory( bool force )
     autonomy.healing_target = hp_percentage() < 60 ? 8 : expedition ? 8 : 6;
     autonomy.magazine_target = expedition ? 3 : 2;
     autonomy.air_hazard = false;
-    const map &here = get_map();
+    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      world()->current_map() : g->runtime().current_map();
     for( const tripoint_bub_ms &p : here.points_in_radius( pos_bub(), 4 ) ) {
         if( here.inbounds( p ) && sees( here, p ) &&
             ( here.get_field_intensity( p, fd_smoke.id() ) > 0 ||
@@ -377,15 +383,18 @@ double npc::autonomous_armor_score( const item &it ) const
 
 bool npc::autonomous_action_window( int move_cost, int approach_tiles ) const
 {
-    const auto safe_from = [this, move_cost, approach_tiles]( const Creature & enemy ) {
+    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      world()->current_map() : g->runtime().current_map();
+    const auto safe_from = [this, &here, move_cost, approach_tiles]( const Creature & enemy ) {
         if( enemy.has_flag( mon_flag_RANGED_ATTACKER ) &&
-            get_map().sees( enemy.pos_bub(), pos_bub(), -1 ) ) {
+            here.sees( enemy.pos_bub(), pos_bub(), -1 ) ) {
             return false;
         }
         if( const Character *person = enemy.as_character() ) {
             const item_location weapon = person->get_wielded_item();
             if( weapon && weapon->is_gun() && ccb::domains::items::has_ammo( *(weapon) ) &&
-                get_map().sees( enemy.pos_bub(), pos_bub(), ccb::domains::items::gun_range( *(weapon),  person ) ) ) {
+                here.sees( enemy.pos_bub(), pos_bub(), ccb::domains::items::gun_range( *(weapon),
+                           person ) ) ) {
                 return false;
             }
         }
@@ -412,10 +421,12 @@ bool npc::autonomous_action_window( int move_cost, int approach_tiles ) const
 bool npc::autonomous_patient_reserved( const Character &patient ) const
 {
     static const activity_id firstaid( "ACT_FIRSTAID" );
+    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      world()->current_map() : g->runtime().current_map();
     for( const npc &other : g->all_npcs() ) {
         if( &other != this && !other.is_dead_state() && is_autonomy_teammate( other ) &&
             other.autonomy.rescue_patient &&
-            *other.autonomy.rescue_patient == patient.getID() && sees( get_map(), other ) &&
+            *other.autonomy.rescue_patient == patient.getID() && sees( here, other ) &&
             ( calendar::turn < other.autonomy.rescue_until ||
               other.Character::has_activity( firstaid ) ) ) {
             return true;
@@ -426,7 +437,8 @@ bool npc::autonomous_patient_reserved( const Character &patient ) const
 
 bool npc::autonomous_patient_route( const Character &patient )
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
     if( patient.is_dead_state() || patient.body_state().in_vehicle || patient.posz() != posz() ||
         !sees( here, patient ) || sees_dangerous_field( patient.pos_bub() ) ||
         is_no_go_position( patient.pos_abs() ) ) {
@@ -473,12 +485,14 @@ bool npc::autonomous_patient_route( const Character &patient )
 
 bool npc::autonomous_target_reserved( const item &it ) const
 {
+    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      world()->current_map() : g->runtime().current_map();
     for( const npc &other : g->all_npcs() ) {
         if( &other != this && !other.is_dead() && is_autonomy_teammate( other ) &&
             ( ( other.fetching_item && other.wanted_item && &*other.wanted_item == &it ) ||
               ( calendar::turn < other.autonomy.weapon_goal_until &&
                 other.autonomy.weapon_goal && &*other.autonomy.weapon_goal == &it ) ) &&
-            sees( get_map(), other ) ) {
+            sees( here, other ) ) {
             return true;
         }
     }
@@ -704,13 +718,14 @@ bool execute_autonomous_weapon_pickup( npc &guy, const map &here, item_location 
 bool npc::autonomous_weapon_step()
 {
     const Character *leader = follower_leader();
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
     if( !leader || !is_player_ally() || attitude != NPCATT_FOLLOW || body_state_.in_vehicle ||
         leader->body_state().in_vehicle ||
         mind_.activity || in_sleep_state() || !rules.has_flag( ally_rule::allow_pick_up ) ||
-        !sees( get_map(), *leader ) || rl_dist( pos_bub(), leader->pos_bub() ) > 4 ) {
+        !sees( here, *leader ) || rl_dist( pos_bub(), leader->pos_bub() ) > 4 ) {
         return false;
     }
-    map &here = get_map();
     if( sees_dangerous_field( pos_bub() ) ) {
         return false;
     }
@@ -815,15 +830,17 @@ Character *npc::autonomous_triage_patient()
     int best_score = 0;
     healing_options best_options;
     best_options.clear_all();
+    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      world()->current_map() : g->runtime().current_map();
     const auto consider = [&]( Character & patient ) {
         if( patient.is_dead_state() || ( &patient != this &&
                                          ( patient.body_state().in_vehicle || patient.posz() != posz() ||
-                                           rl_dist( pos_bub(), patient.pos_bub() ) > 4 || !sees( get_map(), patient ) ||
+                                           rl_dist( pos_bub(), patient.pos_bub() ) > 4 || !sees( here, patient ) ||
                                            autonomous_patient_reserved( patient ) ) ) ) {
             return;
         }
         if( &patient != this && rl_dist( pos_bub(), patient.pos_bub() ) > 1 &&
-            ( !get_map().clear_path( pos_bub(), patient.pos_bub(), 4, 1, 100 ) ||
+            ( !here.clear_path( pos_bub(), patient.pos_bub(), 4, 1, 100 ) ||
               is_no_go_position( patient.pos_abs() ) || sees_dangerous_field( patient.pos_bub() ) ) ) {
             return;
         }
@@ -898,8 +915,10 @@ bool npc::autonomous_follow_maintenance()
         mind_.activity || in_sleep_state() || !is_safe() || sees_dangerous_field( pos_bub() ) ) {
         return false;
     }
+    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      world()->current_map() : g->runtime().current_map();
     const bool together = leader && attitude == NPCATT_FOLLOW && !leader->body_state().in_vehicle &&
-                          sees( get_map(), *leader ) &&
+                          sees( here, *leader ) &&
                           rl_dist( pos_bub(), leader->pos_bub() ) <= 4;
     if( autonomy.plan.task != npc_autonomy_task::none && autonomous_continue_plan() ) {
         return true;
@@ -1016,22 +1035,24 @@ tripoint_bub_ms npc::autonomous_follow_position()
     std::vector<std::pair<int, tripoint_bub_ms>> candidates;
     const auto &leader_route = ccb::domains::character::get_auto_move_route( *(companion) );
     std::vector<tripoint_bub_ms> reserved_positions;
+    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      world()->current_map() : g->runtime().current_map();
     for( const npc &other : g->all_npcs() ) {
         if( &other != this && is_autonomy_teammate( other ) && !other.path.empty() &&
-            sees( get_map(), other ) ) {
+            sees( here, other ) ) {
             reserved_positions.push_back( other.path.back() );
         }
     }
     const auto available = [&]( const tripoint_bub_ms & p ) {
         return p != leader && rl_dist( p, leader ) <= distance && could_move_onto( p ) &&
-               !is_no_go_position( get_map().get_abs( p ) ) && !sees_dangerous_field( p ) &&
+               !is_no_go_position( here.get_abs( p ) ) && !sees_dangerous_field( p ) &&
                ( p == pos_bub() || g->is_empty( p ) ) &&
                std::find( leader_route.begin(), leader_route.end(), p ) == leader_route.end() &&
                std::find( reserved_positions.begin(), reserved_positions.end(), p ) ==
                reserved_positions.end();
     };
     if( autonomy.follow_goal && calendar::turn - autonomy.follow_checked < 2_seconds ) {
-        const tripoint_bub_ms cached = get_map().get_bub( *autonomy.follow_goal );
+        const tripoint_bub_ms cached = here.get_bub( *autonomy.follow_goal );
         if( available( cached ) ) {
             if( cached == pos_bub() ) {
                 path.clear();
@@ -1040,9 +1061,9 @@ tripoint_bub_ms npc::autonomous_follow_position()
             const bool reusable = !path.empty() && path.back() == cached &&
                                   rl_dist( pos_bub(), path.front() ) == 1 &&
                                   g->is_empty( path.front() ) &&
-            std::all_of( path.begin(), path.end(), [this]( const auto & p ) {
+            std::all_of( path.begin(), path.end(), [this, &here]( const auto & p ) {
                 return could_move_onto( p ) && !sees_dangerous_field( p ) &&
-                       !is_no_go_position( get_map().get_abs( p ) );
+                       !is_no_go_position( here.get_abs( p ) );
             } );
             if( reusable || update_path( cached, true ) ) {
                 return cached;
@@ -1050,12 +1071,12 @@ tripoint_bub_ms npc::autonomous_follow_position()
         }
     }
     autonomy.follow_checked = calendar::turn;
-    for( const tripoint_bub_ms &p : get_map().points_in_radius( leader, distance ) ) {
+    for( const tripoint_bub_ms &p : here.points_in_radius( leader, distance ) ) {
         if( !available( p ) ) {
             continue;
         }
         const int score = rl_dist( pos_bub(), p ) * 10 +
-                          ( get_map().has_flag( ter_furn_flag::TFLAG_DOOR, p ) ? 30 : 0 );
+                          ( here.has_flag( ter_furn_flag::TFLAG_DOOR, p ) ? 30 : 0 );
         candidates.emplace_back( score, p );
     }
     std::stable_sort( candidates.begin(), candidates.end(), []( const auto & a, const auto & b ) {
@@ -1063,7 +1084,7 @@ tripoint_bub_ms npc::autonomous_follow_position()
     } );
     for( const auto &candidate : candidates ) {
         if( update_path( candidate.second, true ) ) {
-            autonomy.follow_goal = get_map().get_abs( candidate.second );
+            autonomy.follow_goal = here.get_abs( candidate.second );
             return candidate.second;
         }
     }

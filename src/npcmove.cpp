@@ -98,7 +98,9 @@ static bool dispose_armed_explosive( npc &who, item_location &held )
                 held->typeId().str(), 1 );
     static_cast<void>( drop_cmd );
     const character_action_guard lifetime( who );
-    const auto context = get_map().get_context_reference();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
+    const auto context = here.get_context_reference();
     const tripoint_abs_ms origin = who.pos_abs();
     who.mod_moves( -100 );
     item dropped = who.remove_weapon();
@@ -561,7 +563,8 @@ static npc_action apply_npc_threat_plan(
 
 void npc::move()
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      world()->current_map() : g->runtime().current_map();
     if( attitude == NPCATT_FLEE ) {
         set_attitude( NPCATT_FLEE_TEMP );
     } else if( attitude == NPCATT_FLEE_TEMP && !has_effect( effect_npc_flee_player ) ) {

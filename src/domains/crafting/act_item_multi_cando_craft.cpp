@@ -46,6 +46,7 @@
 #include "field_type.h"
 #include "fire.h"
 #include "flag.h"
+#include "game.h"
 #include "game_constants.h"
 #include "iexamine.h"
 #include "item_components.h"
@@ -75,6 +76,7 @@
 #include "recipe_dictionary.h"
 #include "requirements.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "stomach.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
@@ -176,9 +178,8 @@ construction const *_find_prereq( tripoint_bub_ms const &loc, construction_id co
     return nullptr;
 }
 
-bool already_done( construction const &build, tripoint_bub_ms const &loc )
+bool already_done( const map &here, construction const &build, tripoint_bub_ms const &loc )
 {
-    map &here = get_map();
     const furn_id &furn = here.furn( loc );
     const ter_id &ter = here.ter( loc );
     return !build.post_terrain.empty() &&
@@ -195,7 +196,9 @@ static activity_reason_info find_base_construction(
     const std::optional<construction_id> &part_con_idx,
     const construction_id &idx )
 {
-    if( already_done( idx.obj(), loc ) ) {
+    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                      you.world()->current_map() : g->runtime().current_map();
+    if( already_done( here, idx.obj(), loc ) ) {
         return activity_reason_info::build( do_activity_reason::ALREADY_DONE, false, idx->id );
     }
     bool cc = can_construct( idx.obj(), loc );
@@ -213,7 +216,7 @@ static activity_reason_info find_base_construction(
     }
 
     const construction &build = con == nullptr ? idx.obj() : *con;
-    if( already_done( build, loc ) ) {
+    if( already_done( here, build, loc ) ) {
         return activity_reason_info::build( do_activity_reason::ALREADY_DONE, false, build.id );
     }
     if( !you.meets_skill_requirements( build ) ) {
@@ -251,7 +254,8 @@ activity_reason_info multi_study_activity_actor::multi_activity_can_do( Characte
         const tripoint_bub_ms &src_loc )
 {
     const auto query = query_for( you );
-    map &here = get_map();
+    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                      you.world()->current_map() : g->runtime().current_map();
     zone_manager &mgr = zone_manager::get_manager();
     const tripoint_abs_ms abspos = here.get_abs( src_loc );
     if( !mgr.has( zone_type_STUDY_ZONE, abspos, ccb::internal::crafting_split::act_item_fac_id( you ),
@@ -272,7 +276,8 @@ activity_reason_info multi_chop_planks_activity_actor::multi_activity_can_do( Ch
         const tripoint_bub_ms &src_loc )
 {
 
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     //are there even any logs there?
     for( item &i : here.i_at( src_loc ) ) {
         if( i.typeId() == itype_log ) {
@@ -292,7 +297,8 @@ activity_reason_info multi_build_construction_activity_actor::multi_activity_can
 {
     const auto query = query_for( you );
 
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     zone_manager &mgr = zone_manager::get_manager();
     std::vector<zone_data> zones;
 
@@ -326,7 +332,8 @@ activity_reason_info multi_farm_activity_actor::multi_activity_can_do( Character
 {
     const auto query = query_for( you );
 
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
 
     // Synchronize furniture flag and effective growth time before deciding
     // what this farm tile needs.
@@ -478,7 +485,8 @@ activity_reason_info multi_disassemble_activity_actor::multi_activity_can_do( Ch
         const tripoint_bub_ms &src_loc )
 {
 
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     // Is there anything to be disassembled?
     const temp_crafting_inventory &inv = you.crafting_inventory( src_loc, pickup_range, false );
     requirement_data req;

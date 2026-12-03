@@ -39,6 +39,7 @@
 #include "faction.h"
 #include "fault.h"
 #include "flexbuffer_json-inl.h"
+#include "game.h"
 #include "gates.h"
 #include "iexamine.h"
 #include "inventory.h"
@@ -146,7 +147,7 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
         !save_snapshot::begin_dimension_transition( cur->folder_path() ) ) {
         return false;
     }
-    map &here = get_map();
+    map &here = runtime().current_map();
     avatar &player = sim_world().u;
     overmapbuffer &omb = *runtime().overmaps();
     std::vector<npc_ptr> moving_npcs;
@@ -278,7 +279,7 @@ bool game::travel_to_dimension( dimension_id dimension_destination,
 }
 bool game::vertical_shift( const int z_after )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     if( z_after < -OVERMAP_DEPTH || z_after > OVERMAP_HEIGHT ) {
         debugmsg( "Tried to get z-level %d outside allowed range of %d-%d",
@@ -301,7 +302,7 @@ bool game::vertical_shift( const int z_after )
 
 void game::vertical_notes( int z_before, int z_after )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     if( z_before == z_after || !get_option<bool>( "AUTO_NOTES" ) ||
         !get_option<bool>( "AUTO_NOTES_STAIRS" ) ) {
@@ -445,7 +446,7 @@ static void prefetch_leading_edge( const map &here, mapbuffer &mb, const point_r
 
 point_rel_sm game::update_map( int &x, int &y, bool z_level_changed )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     point_rel_sm shift;
 

@@ -36,6 +36,8 @@
 #include "vehicle.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const bodypart_str_id body_part_all( "all" );
 
@@ -1756,7 +1758,10 @@ void enchant_cache::activate_passive( Character &guy ) const
                                        guy.get_num_free_dodges() ) - guy.get_num_free_dodges() );
 
     if( emitter ) {
-        get_map().emit_field( guy.pos_bub(), *emitter );
+        map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr )
+                    ? guy.world()->current_map()
+                    : g->runtime().current_map();
+        here.emit_field( guy.pos_bub(), *emitter );
     }
     for( const std::pair<const efftype_id, int> &eff : ench_effects ) {
         guy.add_effect( eff.first, 1_seconds, false, eff.second );

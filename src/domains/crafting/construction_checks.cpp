@@ -37,12 +37,14 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "item_group.h"
 #include "iteminfo_query.h"
 #include "iuse.h"
 #include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "mapdata.h"
@@ -98,7 +100,7 @@ bool construct::check_nothing( const tripoint_bub_ms & )
 
 bool construct::check_channel( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    const map &here = g->runtime().current_map();
     const tripoint_abs_ms abs_p = here.get_abs( p );
     // Treat this proposed tile as one more excavated section.  Existing dry
     // channels remain open parts of the route and will fill automatically if
@@ -126,14 +128,14 @@ bool construct::check_channel( const tripoint_bub_ms &p )
 
 bool construct::check_empty_lite( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     return ( !here.has_furn( p ) && g->is_empty( p ) && here.tr_at( p ).is_null() &&
              here.i_at( p ).empty() && !here.veh_at( p ) );
 }
 
 bool construct::check_empty( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     // @TODO should check for *visible* traps only. But calling code must
     // first know how to handle constructing on top of an invisible trap!
     return here.has_flag( ter_furn_flag::TFLAG_FLAT, p ) && !here.has_furn( p ) &&
@@ -143,7 +145,7 @@ bool construct::check_empty( const tripoint_bub_ms &p )
 
 bool construct::check_unblocked( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     // @TODO should check for *visible* traps only. But calling code must
     // first know how to handle constructing on top of an invisible trap!
     // Should also check for empty space rather than open air, when such a check exists.
@@ -154,7 +156,7 @@ bool construct::check_unblocked( const tripoint_bub_ms &p )
 
 bool construct::check_support( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    const map &here = g->runtime().current_map();
     // need two or more orthogonally adjacent supports
     if( here.impassable( p ) ) {
         return false;
@@ -192,7 +194,7 @@ bool construct::check_support_below( const tripoint_bub_ms &p )
         return creature.pos_bub() == p;
     } ) != nullptr;
 
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     // These checks are based on check_empty_lite, but accept no floor and the traps associated
     // with it, i.e. ledge, and various forms of pits.
     // - Check if there's nothing in the way. The "passable" check rejects tiles you can't
@@ -222,7 +224,7 @@ bool construct::check_support_below( const tripoint_bub_ms &p )
 
 bool construct::check_single_support( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    const map &here = g->runtime().current_map();
     if( here.impassable( p ) ) {
         return false;
     }
@@ -231,7 +233,8 @@ bool construct::check_single_support( const tripoint_bub_ms &p )
 
 bool construct::check_stable( const tripoint_bub_ms &p )
 {
-    return get_map().has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF, p + tripoint::below );
+    return g->runtime().current_map().has_flag( ter_furn_flag::TFLAG_SUPPORTS_ROOF,
+            p + tripoint::below );
 }
 
 bool construct::check_floor_above( const tripoint_bub_ms &p )
@@ -241,12 +244,12 @@ bool construct::check_floor_above( const tripoint_bub_ms &p )
 
 bool construct::check_nofloor_above( const tripoint_bub_ms &p )
 {
-    return get_map().has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p + tripoint::above );
+    return g->runtime().current_map().has_flag( ter_furn_flag::TFLAG_NO_FLOOR, p + tripoint::above );
 }
 
 bool construct::check_deconstruct( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    const map &here = g->runtime().current_map();
     if( here.has_furn( p ) ) {
         // Can deconstruct furniture here, make sure regular deconstruction isn't available if easy deconstruction is possible
         if( here.has_flag_furn( ter_furn_flag::TFLAG_EASY_DECONSTRUCT, p ) ) {
@@ -261,13 +264,13 @@ bool construct::check_deconstruct( const tripoint_bub_ms &p )
 bool construct::check_up_OK( const tripoint_bub_ms & )
 {
     // You're not going above +OVERMAP_HEIGHT.
-    return ( get_map().get_abs_sub().z() < OVERMAP_HEIGHT );
+    return ( g->runtime().current_map().get_abs_sub().z() < OVERMAP_HEIGHT );
 }
 
 bool construct::check_down_OK( const tripoint_bub_ms & )
 {
     // You're not going below -OVERMAP_DEPTH.
-    return ( get_map().get_abs_sub().z() > -OVERMAP_DEPTH );
+    return ( g->runtime().current_map().get_abs_sub().z() > -OVERMAP_DEPTH );
 }
 
 bool construct::check_dig_pit( const tripoint_bub_ms &p )
@@ -277,12 +280,12 @@ bool construct::check_dig_pit( const tripoint_bub_ms &p )
 
 bool construct::check_no_trap( const tripoint_bub_ms &p )
 {
-    return get_map().tr_at( p ).is_null();
+    return g->runtime().current_map().tr_at( p ).is_null();
 }
 
 bool construct::check_ramp_high( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    const map &here = g->runtime().current_map();
     for( const point &offset : four_adjacent_offsets ) {
         if( here.has_flag( ter_furn_flag::TFLAG_RAMP_DOWN, p + offset + tripoint::above ) ) {
             return true;
@@ -293,7 +296,7 @@ bool construct::check_ramp_high( const tripoint_bub_ms &p )
 
 bool construct::check_no_wiring( const tripoint_bub_ms &p )
 {
-    const optional_vpart_position vp = get_map().veh_at( p );
+    const optional_vpart_position vp = g->runtime().current_map().veh_at( p );
     if( !vp ) {
         return true;
     }
@@ -304,7 +307,7 @@ bool construct::check_no_wiring( const tripoint_bub_ms &p )
 
 bool construct::check_matching_down_above( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    const map &here = g->runtime().current_map();
     const std::string ter_here = here.ter( p ).id().str();
     const std::string ter_above = here.ter( p + tripoint::above ).id().str();
     const size_t separation = ter_here.find_last_of( '_' );
@@ -314,7 +317,8 @@ bool construct::check_matching_down_above( const tripoint_bub_ms &p )
 
 void construct::do_turn_deconstruct( const tripoint_bub_ms &p, Character &who )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     const std::optional<bool> owned_confirm =
         who.mind().activity.actor ?
         who.mind().activity.actor->owned_construction_confirmation( "deconstruct" ) :
@@ -366,7 +370,9 @@ void construct::do_turn_shovel( const tripoint_bub_ms &p, Character &who )
         sounds::sound( p, 10, sounds::sound_t::activity, _( "hsh!" ) );
     }
     if( !ccb::domains::character::knows_trap( who,  p ) ) {
-        ccb::domains::maps::maybe_trigger_trap( get_map(),  p, who, true );
+        const map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                          who.world()->current_map() : g->runtime().current_map();
+        ccb::domains::maps::maybe_trigger_trap( here,  p, who, true );
     }
 }
 

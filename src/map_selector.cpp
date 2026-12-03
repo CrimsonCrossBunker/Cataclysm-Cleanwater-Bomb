@@ -5,20 +5,18 @@
 #include <optional>
 #include <vector>
 
+#include "game.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "rng.h"
-
-class game;
-
-// NOLINTNEXTLINE(cata-static-declarations)
-extern std::unique_ptr<game> g;
+#include "sim/world/world_runtime.h"
 
 map_selector::map_selector( const tripoint_bub_ms &pos, int radius, bool accessible )
 {
+    map &here = g->runtime().current_map();
     for( const tripoint_bub_ms &e : closest_points_first( pos, radius ) ) {
-        if( !accessible || get_map().clear_path( pos, e, radius, 1, 100 ) ) {
+        if( !accessible || here.clear_path( pos, e, radius, 1, 100 ) ) {
             data.emplace_back( e );
         }
     }
@@ -82,8 +80,9 @@ int rng_map_coord( int border )
     return rng( border, SEEX * 2 - 1 - border );
 }
 
-map_cursor::map_cursor( const tripoint_bub_ms &pos ) : pos_abs_( g ? get_map().get_abs(
-                pos ) : tripoint_abs_ms::zero ), pos_bub_( g ? tripoint_bub_ms::zero : pos ) { }
+map_cursor::map_cursor( const tripoint_bub_ms &pos ) : pos_abs_( g ?
+            g->runtime().current_map().get_abs( pos ) : tripoint_abs_ms::zero ),
+    pos_bub_( g ? tripoint_bub_ms::zero : pos ) { }
 
 map_cursor::map_cursor( map *here, const tripoint_bub_ms &pos ) : pos_abs_( g ? here->get_abs(
                 pos ) : tripoint_abs_ms::zero ), pos_bub_( g ? tripoint_bub_ms::zero : pos )
@@ -95,7 +94,7 @@ map_cursor::map_cursor( const tripoint_abs_ms &pos ) : pos_abs_( pos ),
 
 tripoint_bub_ms map_cursor::pos_bub() const
 {
-    return g ? get_map().get_bub( pos_abs_ ) : pos_bub_;
+    return g ? g->runtime().current_map().get_bub( pos_abs_ ) : pos_bub_;
 }
 
 tripoint_bub_ms map_cursor::pos_bub( const map &here ) const

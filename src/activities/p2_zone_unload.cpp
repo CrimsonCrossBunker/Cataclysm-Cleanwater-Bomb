@@ -8,8 +8,10 @@
 #include "debug.h"
 #include "enums.h"
 #include "faction.h"
+#include "game.h"
 #include "json.h"
 #include "line.h"
+#include "map.h"
 #include "map_scale_constants.h"
 #include "messages.h"
 #include "player_activity.h"
@@ -19,6 +21,18 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const zone_type_id zone_type_LOOT_IGNORE( "LOOT_IGNORE" );
 static const zone_type_id zone_type_LOOT_IGNORE_FAVORITES( "LOOT_IGNORE_FAVORITES" );
@@ -36,7 +50,7 @@ void mop_activity_actor::finish( player_activity &act, Character &who )
     // Blind character have a 1/3 chance of actually mopping.
     const bool will_mop = one_in( who.is_blind() ? 1 : 3 );
     if( will_mop ) {
-        map &here = get_map();
+        map &here = target_map( who );
         ccb::domains::maps::mop_spills( here,  here.get_bub( act.placement ) );
     }
     act.set_to_null();
@@ -208,7 +222,7 @@ void zone_activity_actor::finish( player_activity &, Character & )
 
 void zone_activity_actor::update_vehicle_zone_cache()
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     zone_manager &mgr = zone_manager::get_manager();
 
     if( ccb::domains::maps::check_vehicle_zones( here,  here.get_abs_sub().z() ) ) {
@@ -254,7 +268,7 @@ bool unload_loot_activity_actor::stage_think( player_activity &act, Character &y
     ensure_zone_origin( you );
     const zone_query_context query = query_for( you );
     const zone_manager &mgr = zone_manager::get_manager();
-    map &here = get_map();
+    map &here = target_map( you );
     const faction_id fac_id = you.get_faction_id();
     const tripoint_abs_ms abspos = you.pos_abs();
 
@@ -321,7 +335,7 @@ void unload_loot_activity_actor::stage_do( player_activity &, Character &you )
     ensure_zone_origin( you );
     const zone_query_context query = query_for( you );
     const zone_manager &mgr = zone_manager::get_manager();
-    const map &here = get_map();
+    const map &here = target_map( you );
     const tripoint_abs_ms src( placement );
     const tripoint_bub_ms src_bub = here.get_bub( src );
     const faction_id fac_id = you.get_faction_id();

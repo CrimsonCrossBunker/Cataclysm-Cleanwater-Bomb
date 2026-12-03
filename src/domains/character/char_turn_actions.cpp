@@ -296,7 +296,9 @@ void update_nomad_overmap_time( Character &guy )
 
 void Character::process_turn()
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     // Has to happen before reset_stats
     ccb::domains::character::clear_miss_reasons( *this );
     ccb::domains::character::migrate_items_to_storage( *this, false );
@@ -624,7 +626,9 @@ void ccb::domains::character::pause( Character &char_self )
 {
     char_self.set_moves( 0 );
     char_self.body_state().recoil = MAX_RECOIL;
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
 
     // effects of being partially/fully underwater
     if( !char_self.body_state().in_vehicle && !here.has_flag_furn( "BRIDGE", char_self.pos_bub( ) ) ) {

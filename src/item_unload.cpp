@@ -13,6 +13,8 @@
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "vpart_position.h"
 #include "flag.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "game_constants.h"
 #include "item_insert.h"
 #include "item_pocket.h"
@@ -218,8 +220,12 @@ unload_liquid_choice query_liquid_destination( const item &liquid, const item *t
     unload_liquid_choice choice;
     choice.source = identity;
     choice.kind = selected.dest_opt;
-    choice.container = capture_item_source( get_avatar(), selected.item_loc );
-    map &here = get_map();
+    const Character &avatar_char = get_avatar();
+    choice.container = capture_item_source( avatar_char, selected.item_loc );
+    map &here = ( avatar_char.world() != nullptr &&
+                  avatar_char.world()->active_map_context() != nullptr )
+                ? avatar_char.world()->current_map()
+                : g->runtime().current_map();
     if( selected.dest_opt == LD_VEH && selected.veh ) {
         const std::optional<int> tank_idx = ccb::sim::prompts::select_vehicle_part_index(
             here, *selected.veh,
@@ -267,7 +273,9 @@ bool resolve_liquid_destination( Character &who, const unload_liquid_choice &cho
     destination = {};
     tank.reset();
     destination.dest_opt = choice.kind;
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
+                ? who.world()->current_map()
+                : g->runtime().current_map();
     if( choice.kind == LD_ITEM ) {
         destination.item_loc = resolve_item_source( who, here, choice.container );
         if( !destination.item_loc || &*destination.item_loc == &source ||

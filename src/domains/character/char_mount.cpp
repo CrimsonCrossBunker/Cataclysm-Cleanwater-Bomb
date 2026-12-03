@@ -26,8 +26,10 @@
 #include <weighted_list.h>
 
 #include "character_action_guard.h"
+#include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
+#include "sim/world/world_runtime.h"
 
 #include <algorithm>
 #include <array>
@@ -164,7 +166,9 @@ static const skill_id skill_swimming( "swimming" );
 
 void ccb::domains::character::mount_creature( Character &char_self,  monster &z )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
 
     tripoint_bub_ms pnt = z.pos_bub();
     shared_ptr_fast<monster> mons = g->shared_from( z );
@@ -264,7 +268,9 @@ bool ccb::domains::character::try_mount_creature( Character &char_self,  monster
 
 bool ccb::domains::character::check_mount_will_move( Character &char_self,  const tripoint_bub_ms &dest_loc )
 {
-    const map &here = get_map();
+    const map &here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                      g->runtime().current_map();
 
     if( !char_self.is_mounted() ) {
         return true;
@@ -328,7 +334,9 @@ static double mounted_fear_multiplier( const Character &rider, const monster &mo
 
 double ccb::domains::character::mount_move_refusal_chance( const Character &char_self,  const monster &critter )
 {
-    const map &here = get_map();
+    const map &here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                      g->runtime().current_map();
     if( !char_self.is_mounted() || !char_self.body_state().mounted_creature || critter.is_hallucination() ||
         !char_self.body_state().mounted_creature->type->has_fear_trigger( mon_trigger::HOSTILE_CLOSE ) ||
         char_self.body_state().mounted_creature->has_flag( mon_flag_COMBAT_MOUNT ) ||
@@ -356,7 +364,9 @@ double ccb::domains::character::mount_move_refusal_chance( const Character &char
 
 double ccb::domains::character::mount_spook_chance( const Character &char_self,  const monster &critter )
 {
-    const map &here = get_map();
+    const map &here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                      g->runtime().current_map();
     if( !char_self.is_mounted() || !char_self.body_state().mounted_creature || critter.is_hallucination() ||
         !char_self.body_state().mounted_creature->type->has_fear_trigger( mon_trigger::HOSTILE_CLOSE ) ||
         critter.attitude_to( char_self ) != Creature::Attitude::HOSTILE || !char_self.sees( here, critter ) ) {
@@ -430,7 +440,9 @@ bool Character::is_mounted() const
 
 void ccb::domains::character::forced_dismount( Character &char_self )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
 
     char_self.remove_effect( effect_riding );
     char_self.remove_effect( effect_mech_recon_vision );
@@ -537,7 +549,9 @@ void ccb::domains::character::forced_dismount( Character &char_self )
 
 void ccb::domains::character::dismount( Character &char_self )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
 
     if( !char_self.is_mounted() ) {
         add_msg_debug( debugmode::DF_CHARACTER, "dismount called when not riding" );
@@ -623,7 +637,9 @@ double ccb::domains::character::mount_speed( const Character &char_self )
 
 bool Character::is_driving() const
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     const optional_vpart_position vp = here.veh_at( pos_bub() );
     return vp && vp->vehicle().is_moving() && vp->vehicle().player_in_control( here, *this );
 }

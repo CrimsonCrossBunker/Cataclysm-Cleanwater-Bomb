@@ -406,7 +406,8 @@ void basecamp::remove_camp( bool remove_from_overmap )
         omb.remove_camp( omt_pos.xy() );
     }
 
-    map &here = get_map();
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
     tripoint_bub_ms pos_bub;
     // bb_pos may be {0,0,0} if you haven't examined the bulletin board on camp ever
     if( bb_pos != tripoint_abs_ms::zero ) {
@@ -444,7 +445,8 @@ void basecamp::abandon_camp()
 
 void basecamp::scan_pseudo_items()
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
     for( auto &expansion : expansions ) {
         expansion.second.available_pseudo_items.clear();
         tripoint_abs_omt tile = omt_pos + expansion.first;

@@ -22,6 +22,7 @@
 #include "map_scale_constants.h"
 #include "mapdata.h"
 #include "trap.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 
 namespace cata::lua_platform::rt_services_detail
@@ -97,7 +98,7 @@ int set_platform_furniture( const tripoint_abs_ms &absolute,
     }
     const int radius = static_cast<int>( truncated_radius );
 
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     if( !here.inbounds_z( absolute.z() ) ) {
         return 0;
     }
@@ -168,7 +169,7 @@ int set_platform_terrain( const tripoint_abs_ms &absolute,
     }
     const int radius = static_cast<int>( truncated_radius );
 
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     if( !here.inbounds_z( absolute.z() ) ) {
         return 0;
     }
@@ -212,7 +213,7 @@ int set_platform_trap_area( const tripoint_abs_ms &absolute,
     if( g == nullptr ) {
         throw std::runtime_error( std::string( api_name ) + " requires an active game" );
     }
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_abs_ms bubble_origin = here.get_abs( tripoint_bub_ms::zero );
     // Wide coordinate calculations must retain all 64 bits before native conversion.
     // NOLINTNEXTLINE(cata-combine-locals-into-point)
@@ -389,7 +390,7 @@ int add_platform_field_area( const tripoint_abs_ms &absolute,
     if( !source_field.is_valid() ) {
         return 0;
     }
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     if( !here.inbounds_z( absolute.z() ) ) {
         return 0;
     }

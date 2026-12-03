@@ -123,7 +123,7 @@ static constexpr int DANGEROUS_PROXIMITY = 5;
 void game::catch_a_monster( monster *fish, const tripoint_bub_ms &pos, Character *p,
                             const time_duration &catch_duration ) // catching function
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     //spawn the corpse, rotten by a part of the duration
     here.add_item_or_charges( pos, item::make_corpse( fish->type->id, calendar::turn + rng( 0_turns,
@@ -158,7 +158,8 @@ Creature *game::is_hostile_within( int distance, bool dangerous )
 
                 const pathfinding_settings pf_settings = pathfinding_settings{ {{{ damage_bash, 8}}}, distance, distance * 2, 4, true, true, false, true, false, false };
                 const pathfinding_target pf_t = pathfinding_target::point( critter->pos_bub() );
-                if( !ccb::domains::maps::route( get_map(),  sim_world().u.pos_bub(), pf_t, pf_settings ).empty() ) {
+                if( !ccb::domains::maps::route( runtime().current_map(), sim_world().u.pos_bub(), pf_t,
+                                                pf_settings ).empty() ) {
                     return critter;
                 }
                 continue;
@@ -172,7 +173,7 @@ Creature *game::is_hostile_within( int distance, bool dangerous )
 
 field_entry *game::is_in_dangerous_field()
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     for( std::pair<const field_type_id, field_entry> &field : here.field_at( sim_world().u.pos_bub() ) ) {
         if( field.first.obj().has_acid && !get_option<bool>( "ACID_DANGER_WARNING" ) ) {
             continue;
@@ -200,7 +201,7 @@ std::unordered_set<tripoint_abs_ms> game::get_fishable_locations_abs( int distan
     const std::unordered_set<tripoint_bub_ms> temp = game::get_fishable_locations_bub( distance,
         fish_pos );
     std::unordered_set<tripoint_abs_ms> result;
-    map &here = get_map();
+    map &here = runtime().current_map();
     for( const tripoint_bub_ms pos : temp ) {
         result.insert( here.get_abs( pos ) );
     }
@@ -210,7 +211,7 @@ std::unordered_set<tripoint_abs_ms> game::get_fishable_locations_abs( int distan
 std::unordered_set<tripoint_bub_ms> game::get_fishable_locations_bub( int distance,
         const tripoint_bub_ms &fish_pos )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     // We're going to get the contiguous fishable terrain starting at
     // the provided fishing location (e.g. where a line was cast or a fish
@@ -240,7 +241,7 @@ std::unordered_set<tripoint_bub_ms> game::get_fishable_locations_bub( int distan
 std::vector<monster *> game::get_fishable_monsters( std::unordered_set<tripoint_abs_ms>
         &fishable_locations )
 {
-    const map &here = get_map();
+    const map &here = runtime().current_map();
     std::unordered_set<tripoint_bub_ms> temp;
 
     for( const tripoint_abs_ms pos : fishable_locations ) {
@@ -463,7 +464,7 @@ void apply_mon_info_safemode_alerts( game &gm, monster_visible_info &mon_visible
 
 void game::mon_info_update( )
 {
-    const map &here = get_map();
+    const map &here = runtime().current_map();
     const tripoint_bub_ms pos = sim_world().u.pos_bub( here );
 
     int newseen = 0;
@@ -510,7 +511,7 @@ void game::mon_info_update( )
 
 void game::cleanup_dead()
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     // Dead monsters need to stay in the tracker until everything else that needs to die does so
     // This is because dying monsters can still interact with other dying monsters (@ref Creature::killer)

@@ -85,7 +85,7 @@ bool resolve_tile( const world_coord &pos, map *&out_map, tripoint_bub_ms &out_b
     if( !g ) {
         return fail_b( err, "Game instance unavailable" );
     }
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     out_bub = here.get_bub( to_abs( pos ) );
     if( !here.inbounds( out_bub ) ) {
         return fail_b( err, "Target coordinates out of map bounds" );
@@ -724,7 +724,7 @@ protocol::world_view_snapshot live_zeus_adapter::capture_world_view(
         return snap;
     }
 
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
     for( int dy = -r; dy <= r; ++dy ) {
         for( int dx = -r; dx <= r; ++dx ) {
             const world_coord wc{ snap.origin.x + dx, snap.origin.y + dy, snap.origin.z };

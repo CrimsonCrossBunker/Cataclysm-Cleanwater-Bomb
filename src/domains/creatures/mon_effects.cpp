@@ -1,6 +1,18 @@
 #include "mon_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "sim/scripting/domain_script_port.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const damage_type_id damage_heat( "heat" );
 static const efftype_id effect_beartrap( "beartrap" );
@@ -138,7 +150,7 @@ bool monster::move_effects( bool )
         return false;
     }
 
-    map &here = get_map();
+    map &here = target_map( *this );
     const bool u_see_me = get_player_view().sees( here, *this );
     if( has_effect( effect_tied ) ) {
         monster_try_escape_tied( *this, here, u_see_me );
@@ -240,7 +252,7 @@ std::string monster::get_effect_status() const
 
 void monster::process_one_effect( effect &it, bool is_new )
 {
-    map &here = get_map();
+    map &here = target_map( *this );
 
     // Monsters don't get trait-based reduction, but they do get effect based reduction
     bool reduced = resists_effect( it );
@@ -460,7 +472,7 @@ static void monster_apply_morale_and_cornered( monster &mon, map &here,
 
 void monster::process_effects()
 {
-    map &here = get_map();
+    map &here = target_map( *this );
 
     struct lua_effect_tick {
         std::string effect;

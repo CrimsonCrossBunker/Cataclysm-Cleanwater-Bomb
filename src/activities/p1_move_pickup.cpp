@@ -15,6 +15,7 @@
 #include "event.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "iexamine.h"
 #include "item_location.h"
@@ -39,6 +40,18 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 void move_items_activity_actor::do_turn( player_activity &act, Character &who )
 {
@@ -64,7 +77,7 @@ void move_items_activity_actor::do_turn( player_activity &act, Character &who )
     const auto activity_current = [&]() {
         return lifetime && act.actor.get() == this;
     };
-    map &here = get_map();
+    map &here = target_map( who );
 
     const tripoint_bub_ms dest = relative_destination + who.pos_bub();
 
@@ -217,7 +230,8 @@ std::unique_ptr<activity_actor> move_items_activity_actor::deserialize( JsonValu
 static void cancel_pickup( Character &who )
 {
     who.cancel_activity();
-    if( who.is_hauling() && !ccb::domains::maps::has_haulable_items( get_map(),  who.pos_bub() ) ) {
+    if( who.is_hauling() &&
+        !ccb::domains::maps::has_haulable_items( target_map( who ),  who.pos_bub() ) ) {
         ccb::domains::character::stop_hauling( who );
     }
     ccb::domains::character::drop_invalid_inventory( who );

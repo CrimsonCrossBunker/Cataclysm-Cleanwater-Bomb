@@ -50,6 +50,7 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
+#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -103,6 +104,7 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_runtime.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
 #endif
@@ -208,7 +210,9 @@ item_location ccb::domains::character::create_in_progress_disassembly( Character
         return {};
     }
     const character_action_guard lifetime( char_self );
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ?
+                char_self.world()->current_map() : g->runtime().current_map();
     const auto context = here.get_context_reference();
     const auto generation = char_self.mind().activity.identity_generation();
     const tripoint_abs_ms origin = char_self.pos_abs();
@@ -366,7 +370,10 @@ bool ccb::domains::character::disassemble( Character &char_self,  item_location 
 void ccb::domains::character::disassemble_all( Character &char_self,  bool one_pass )
 {
     std::vector < item_location > originals;
-    for( item &value : get_map().i_at( char_self.pos_bub() ) ) {
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ?
+                char_self.world()->current_map() : g->runtime().current_map();
+    for( item &value : here.i_at( char_self.pos_bub() ) ) {
         if( ccb::domains::items::is_disassemblable( value ) ) {
             originals.emplace_back( map_cursor( char_self.pos_abs() ), &value );
         }

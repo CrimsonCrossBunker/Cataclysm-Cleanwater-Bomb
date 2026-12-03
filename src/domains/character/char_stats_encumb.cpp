@@ -26,9 +26,11 @@
 #include <weighted_list.h>
 
 #include "character_action_guard.h"
+#include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
 #include "sim/stats/modifier_stack.h"
+#include "sim/world/world_runtime.h"
 
 #include <algorithm>
 #include <array>
@@ -209,7 +211,9 @@ units::mass ccb::domains::character::best_nearby_lifting_assist( const Character
 
 units::mass ccb::domains::character::best_nearby_lifting_assist( const Character &char_self,  const tripoint_bub_ms &world_pos )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
     int mech_lift = 0;
     if( char_self.is_mounted() ) {
         auto *mons = char_self.body_state().mounted_creature.get();

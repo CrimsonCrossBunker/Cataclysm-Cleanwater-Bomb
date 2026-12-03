@@ -48,6 +48,7 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
+#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -101,6 +102,7 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_runtime.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
 #endif
@@ -182,7 +184,7 @@ void append_preview_source_locations( item_location location,
     }
 }
 
-std::vector < item_location > preview_source_locations( Character &crafter,
+std::vector < item_location > preview_source_locations( map &here, Character &crafter,
         const comp_selection < item_comp > &selection,
         const std::function < bool( const item & ) > &filter, bool preferred, int radius )
 {
@@ -197,7 +199,6 @@ std::vector < item_location > preview_source_locations( Character &crafter,
         return candidate.is_owned_by( crafter, true ) && source_filter( candidate );
     };
     std::vector < item_location > locations;
-    map &here = get_map();
     if( selection.use_from & usage_from::map ) {
         const std::vector < tripoint_bub_ms > reachable = ccb::domains::maps::reachable_item_points( here, 
                 crafter.pos_bub(), radius, 1, 100 );
@@ -221,10 +222,9 @@ std::vector < item_location > preview_source_locations( Character &crafter,
     return locations;
 }
 
-std::optional < item > preview_infinite_map_charge_source( Character &crafter, const itype_id &type,
-        int radius )
+std::optional < item > preview_infinite_map_charge_source( map &here, Character &crafter,
+        const itype_id &type, int radius )
 {
-    map &here = get_map();
     const std::vector < tripoint_bub_ms > reachable = ccb::domains::maps::reachable_item_points( here, 
             crafter.pos_bub(), radius, 1, 100 );
     for( const tripoint_bub_ms &point : reachable ) {
@@ -236,10 +236,9 @@ std::optional < item > preview_infinite_map_charge_source( Character &crafter, c
     return std::nullopt;
 }
 
-void add_vehicle_preview_source( const tripoint_bub_ms &point, const itype_id &type,
+void add_vehicle_preview_source( map &here, const tripoint_bub_ms &point, const itype_id &type,
                                  int &remaining, std::vector < crafting_component_preview > &sources )
 {
-    map &here = get_map();
     const itype_id vehicle_tool_type = type.obj().phase > phase_id::SOLID ?
                                        itype_water_faucet : type;
     const optional_vpart_position vehicle_position = here.veh_at( point );
@@ -283,13 +282,16 @@ std::optional < item_components > ccb::domains::character::preview_crafting_comp
     // Each connected body has one budget shared by all selections and passes.
     // Only these snapshots are reduced; previewing must never drain the map.
     finite_water_preview finite_sources;
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ?
+                char_self.world()->current_map() : g->runtime().current_map();
     for( const comp_selection < item_comp > &selection : selections ) {
         const bool by_charges = item::count_by_charges( selection.comp.type ) &&
                                 selection.comp.count > 0;
         int remaining = selection.comp.count > 0 ? selection.comp.count * batch :
                         std::abs( selection.comp.count );
         if( by_charges && ( selection.use_from & usage_from::map ) ) {
-            std::optional < item > infinite_source = preview_infinite_map_charge_source( char_self,
+            std::optional < item > infinite_source = preview_infinite_map_charge_source( here, char_self,
                 selection.comp.type, radius );
             if( infinite_source ) {
                 infinite_source->charges = remaining;
@@ -332,8 +334,7 @@ std::optional < item_components > ccb::domains::character::preview_crafting_comp
                 comp_selection < item_comp > map_selection = selection;
                 map_selection.use_from = usage_from::map;
                 std::vector < item_location > map_candidates = preview_source_locations(
-                        char_self, map_selection, filter, preferred, radius );
-                map &here = get_map();
+                        here, char_self, map_selection, filter, preferred, radius );
                 const std::vector < tripoint_bub_ms > reachable = ccb::domains::maps::reachable_item_points( here, 
                         char_self.pos_bub(), radius, 1, 100 );
                 // map::use_charges takes finite terrain liquids before stored items.
@@ -368,7 +369,7 @@ std::optional < item_components > ccb::domains::character::preview_crafting_comp
                         }
                     }
                     if( by_charges && remaining > 0 ) {
-                        add_vehicle_preview_source( point, selection.comp.type, remaining,
+                        add_vehicle_preview_source( here, point, selection.comp.type, remaining,
                                                     sources );
                     }
                     for( item_location &location : map_candidates ) {
@@ -385,7 +386,7 @@ std::optional < item_components > ccb::domains::character::preview_crafting_comp
                 comp_selection < item_comp > player_selection = selection;
                 player_selection.use_from = usage_from::player;
                 std::vector < item_location > player_candidates = preview_source_locations(
-                        char_self, player_selection, filter, preferred, radius );
+                        here, char_self, player_selection, filter, preferred, radius );
                 for( item_location &location : player_candidates ) {
                     add_candidate( location );
                 }
@@ -406,7 +407,8 @@ std::optional < item_components > ccb::domains::character::preview_crafting_comp
 std::list < item > Character::consume_items( const comp_selection < item_comp > &is, int batch,
         const std::function < bool( const item & ) > &filter, bool select_ind, bool disable_preference )
 {
-    map &m = get_map();
+    map &m = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+             world()->current_map() : g->runtime().current_map();
     std::list < item > ret;
 
     if( has_trait( trait_DEBUG_HS ) ) {

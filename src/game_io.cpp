@@ -364,7 +364,7 @@ void game::load_mod_interaction_data_from_dir( const cata_path &path, const std:
 void game::load_map( const tripoint_abs_sm &pos_sm,
                      const bool pump_events )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     if( here.is_reality_bubble() && multiplayer_session().has_regions() ) {
         const map_simulation_regions regions = multiplayer_session().simulation_regions( here );
         here.save( &regions );
@@ -543,7 +543,7 @@ void finalize_loaded_world_caches( game &gm, map &here, event_bus &ev_bus )
 
 bool game::load( const save_t &name )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     WORLD *cur = runtime().current_world();
 
     const cata_path worldpath = PATH_INFO::world_base_save_path();
@@ -1010,7 +1010,7 @@ bool game::save()
         return !sim_world().u.has_guest_map_memory() || sim_world().u.save_map_memory();
     }
     std::optional<swap_map> primary_context;
-    if( &get_map() != &sim_world().m ) {
+    if( &runtime().current_map() != &sim_world().m ) {
         primary_context.emplace( sim_world().m );
     }
     // total_time_played accumulates real wall-clock seconds, which is inherently

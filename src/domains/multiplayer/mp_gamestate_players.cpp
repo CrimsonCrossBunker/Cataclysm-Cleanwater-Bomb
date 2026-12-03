@@ -30,6 +30,7 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
+#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "messages.h"
@@ -87,7 +88,9 @@ static void release_guest_seat( npc &guest )
     if( !guest.body_state().in_vehicle ) {
         return;
     }
-    map &here = get_map();
+    map &here = ( guest.world() != nullptr &&
+                  guest.world()->active_map_context() != nullptr ) ? guest.world()->current_map() :
+                g->runtime().current_map();
     const auto seat = here.veh_at( guest.pos_bub( here ) ).part_with_feature( VPFLAG_BOARDABLE,
         false );
     if( seat && seat->part().passenger_id == guest.getID() ) {

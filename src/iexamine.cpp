@@ -141,13 +141,17 @@
 
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/world_runtime.h"
 
 /**
  * Nothing player can interact with here.
  */
-void iexamine::none( Character &/*p*/, const tripoint_bub_ms &examp )
+void iexamine::none( Character &p, const tripoint_bub_ms &examp )
 {
-    add_msg( _( "That is a %s." ), get_map().name( examp ) );
+    map &here = ( p.world() != nullptr && p.world()->active_map_context() != nullptr )
+                ? p.world()->current_map()
+                : g->runtime().current_map();
+    add_msg( _( "That is a %s." ), here.name( examp ) );
 }
 
 bool iexamine::always_false( const tripoint_bub_ms &/*examp*/ )
@@ -158,7 +162,7 @@ bool iexamine::always_false( const tripoint_bub_ms &/*examp*/ )
 bool iexamine::false_and_debugmsg( const tripoint_bub_ms &examp )
 {
     debugmsg( "Called false_and_debugmsg on %s - was a terrain with an actor configured incorrectly?",
-              get_map().tername( examp ) );
+              g->runtime().current_map().tername( examp ) );
     return false;
 }
 
@@ -169,7 +173,7 @@ bool iexamine::always_true( const tripoint_bub_ms &/*examp*/ )
 
 bool iexamine::harvestable_now( const tripoint_bub_ms &examp )
 {
-    const harvest_id hid = ccb::domains::maps::get_harvest( get_map(),  examp );
+    const harvest_id hid = ccb::domains::maps::get_harvest( g->runtime().current_map(),  examp );
     return !hid->is_null() && !hid->empty();
 }
 
@@ -179,9 +183,12 @@ static void examine_vending_machine( Character &you, const tripoint_bub_ms &exam
         you, ccb::protocol::world_coord{ examp.x(), examp.y(), examp.z() } );
 }
 
-void iexamine::invalid( Character &/*you*/, const tripoint_bub_ms &examp )
+void iexamine::invalid( Character &you, const tripoint_bub_ms &examp )
 {
-    debugmsg( "Called invalid iexamine function on %s!", get_map().tername( examp ) );
+    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr )
+                      ? you.world()->current_map()
+                      : g->runtime().current_map();
+    debugmsg( "Called invalid iexamine function on %s!", here.tername( examp ) );
 }
 
 std::optional<iexamine_functions> find_iexamine_functions( const std::string &function_name )

@@ -11,6 +11,7 @@
 #include "field_type.h"
 #include "item.h"
 #include "itype.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "mapdata.h"

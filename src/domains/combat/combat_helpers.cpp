@@ -38,6 +38,19 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -286,7 +299,7 @@ std::string melee_message( const ma_technique &tec, Character &p,
 void player_hit_message( Character *attacker, const std::string &message,
                          Creature &t, int dam, bool crit, bool technique, const std::string &wp_hit )
 {
-    map &here = get_map();
+    map &here = target_map( attacker != nullptr ? *attacker : t );
     const tripoint_bub_ms pos = attacker->pos_bub( here );
     const tripoint_bub_ms t_pos = t.pos_bub( here );
 
@@ -360,7 +373,7 @@ void player_hit_message( Character *attacker, const std::string &message,
 // Whether player character knows creature's position and can roughly track it with the aim cursor
 bool pl_sees( const Creature &cr )
 {
-    const map &here = get_map();
+    const map &here = target_map( cr );
 
     Character &u = get_player_character();
     return u.sees( here, cr ) || ccb::domains::character::sees_with_specials( u,  cr );
@@ -369,9 +382,9 @@ bool pl_sees( const Creature &cr )
 // Whether player character knows vehicle's position and can roughly track it with the aim cursor
 bool pl_sees( const optional_vpart_position &ovp )
 {
-    const map &here = get_map();
-
     Character &u = get_player_character();
+    const map &here = target_map( u );
+
     return u.sees( here, ovp.value().pos_bub( here ) );
 }
 
@@ -383,7 +396,7 @@ aim_type get_default_aim_type()
 
 bool has_vehicle_control( avatar &player_character )
 {
-    map &here = get_map();
+    map &here = target_map( player_character );
 
     if( player_character.is_dead_state() ) {
         return false;

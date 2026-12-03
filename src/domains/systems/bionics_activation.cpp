@@ -573,7 +573,10 @@ bool activate_remote_and_other_bionic( const bionic_activation_ctx &ctx, bionic 
             }
             ( **current_bionic ).powered = ctr.active;
         } else {
-            bio.powered = get_remote_vehicle( ch, get_map() ) != nullptr || has_radio_car_control( ch, get_map() );
+            map &here = ( ch.world() != nullptr &&
+                          ch.world()->active_map_context() != nullptr ) ? ch.world()->current_map() :
+                        g->runtime().current_map();
+            bio.powered = get_remote_vehicle( ch, here ) != nullptr || has_radio_car_control( ch, here );
         }
     } else if( bio.info().is_remote_fueled ) {
         std::vector<item_location> cables = ccb::domains::character::cache_get_items_with( ch, flag_CABLE_SPOOL );
@@ -717,7 +720,9 @@ bool Character::activate_bionic( bionic &initial_bio, bool eff_only, bool *close
         return false;
     }
     avatar &player_character = get_avatar();
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     // On activation effects go here
     if( const std::optional<bool> res = activate_gun_or_weapon_bionic( ctx, bio ) ) {
         return *res;

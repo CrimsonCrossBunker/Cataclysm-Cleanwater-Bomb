@@ -43,6 +43,8 @@
 #include "color.h"
 #include "condition.h"
 #include "coordinates.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "creature.h"
 #include "damage.h"
 #include "debug.h"
@@ -397,7 +399,9 @@ bool ccb::domains::character::can_install_bionics( const Character &char_self,  
 float ccb::domains::character::env_surgery_bonus( const Character &char_self,  int radius )
 {
     float bonus = 1.0f;
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
     for( const tripoint_bub_ms &cell : here.points_in_radius( char_self.pos_bub(), radius ) ) {
         const furn_id &f = here.furn( cell );
         if( f->surgery_skill_multiplier ) {
@@ -535,7 +539,9 @@ void Character::perform_install( const bionic_id &bid, bionic_uid upbio_uid, int
     if( !character_reference ) {
         return;
     }
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     here.invalidate_map_cache( here.get_abs_sub().z() );
 }
 
@@ -653,7 +659,10 @@ void ccb::domains::character::bionics_install_failure( Character &char_self,  co
         cbm.set_flag( flag_NO_STERILE );
         cbm.set_flag( flag_NO_PACKED );
         ccb::domains::items::set_fault( cbm,  fault_bionic_salvaged, false, nullptr, true );
-        get_map().add_item( patient_pos, cbm );
+        map &here = ( char_self.world() != nullptr &&
+                      char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                    g->runtime().current_map();
+        here.add_item( patient_pos, cbm );
     }
 }
 

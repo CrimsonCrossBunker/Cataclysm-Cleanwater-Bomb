@@ -87,6 +87,28 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character *carrier )
+{
+    if( carrier != nullptr && carrier->world() != nullptr &&
+        carrier->world()->active_map_context() != nullptr ) {
+        return carrier->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+
+map &target_map( const vehicle &veh )
+{
+    if( veh.world() != nullptr && veh.world()->active_map_context() != nullptr ) {
+        return veh.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const ammotype ammo_battery( "battery" );
 static const fault_id fault_overheat_safety( "fault_overheat_safety" );
@@ -95,7 +117,7 @@ static const skill_id skill_archery( "archery" );
 
 int ccb::domains::items::charge_linked_batteries( item &item_self,  vehicle &linked_veh, int turns_elapsed )
 {
-    map &here = get_map();
+    map &here = target_map( linked_veh );
 
     if( !ccb::domains::items::has_link_data( item_self ) || ccb::domains::items::link( item_self ).charge_rate == 0 || ccb::domains::items::link( item_self ).charge_interval < 1 ) {
         return 0;
@@ -337,7 +359,7 @@ units::energy ccb::domains::items::energy_per_second( const item &item_self )
 
 bool ccb::domains::items::process_tool( item &item_self,  Character *carrier, const tripoint_bub_ms &pos )
 {
-    map &here = get_map();
+    map &here = target_map( carrier );
 
     // FIXME: remove this once power armors don't need to be TOOL_ARMOR anymore
     if( ccb::domains::items::is_power_armor( item_self ) && carrier && ccb::domains::character::can_interface_armor( *(carrier) ) && ccb::domains::character::has_power( *(carrier) ) ) {

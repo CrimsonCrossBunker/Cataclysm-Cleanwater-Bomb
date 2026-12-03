@@ -410,8 +410,13 @@ conditional_t::func f_follower_present( const JsonObject &jo, std::string_view m
         !npc_to_check->is_following() ) {
             return false;
         }
-        return rl_dist( npc_to_check->pos_abs(), d_npc->pos_abs() ) < 5 &&
-               get_map().clear_path( npc_to_check->pos_bub(), d_npc->pos_bub(), 5, 0, 100 );
+        if( rl_dist( npc_to_check->pos_abs(), d_npc->pos_abs() ) >= 5 ) {
+            return false;
+        }
+        const map &here = ( d_npc->world() != nullptr &&
+                            d_npc->world()->active_map_context() != nullptr ) ? d_npc->world()->current_map() :
+                          g->runtime().current_map();
+        return here.clear_path( npc_to_check->pos_bub(), d_npc->pos_bub(), 5, 0, 100 );
     };
 }
 

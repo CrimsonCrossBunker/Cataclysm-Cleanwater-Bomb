@@ -163,7 +163,7 @@ script_tripoint_coord world_to_absolute(
     }
 
     constexpr std::string_view api_name = "services.world.to_absolute";
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_abs_ms map_origin = here.get_abs( tripoint_bub_ms( 0, 0, 0 ) );
     if( position.native_scale() == coords::scale::map_square ) {
         const tripoint_bub_ms local( position.to_native() );
@@ -207,7 +207,7 @@ script_tripoint_coord world_to_bubble(
     }
 
     constexpr std::string_view api_name = "services.world.to_bubble";
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_abs_ms map_origin = here.get_abs( tripoint_bub_ms( 0, 0, 0 ) );
     if( position.native_scale() == coords::scale::map_square ) {
         const tripoint_abs_ms absolute( position.to_native() );
@@ -257,7 +257,7 @@ bool world_has_line_of_sight(
             std::string( api_name ) + " range must be within 0.." +
             std::to_string( MAX_VIEW_DISTANCE ) );
     }
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_bub_ms first_local =
         require_loaded_position( here, first, std::string( api_name ) );
     const tripoint_bub_ms second_local =
@@ -287,7 +287,7 @@ bool world_tile_has_flag(
             std::string( api_name ) +
             " flag must contain 1 to 256 non-control bytes" );
     }
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_bub_ms local = require_loaded_position(
                                       here, position,
                                       std::string( api_name ) );
@@ -301,7 +301,7 @@ int world_light_level(
 {
     constexpr std::string_view api_name =
         "services.world.light_level";
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_bub_ms local = require_loaded_position(
                                       here, position,
                                       std::string( api_name ) );
@@ -320,7 +320,7 @@ int world_field_strength(
             std::string( api_name ) +
             " requires a valid GameId<field>" );
     }
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_bub_ms local = require_loaded_position(
                                       here, position,
                                       std::string( api_name ) );
@@ -331,7 +331,7 @@ int world_field_strength(
 
 sol::table world_bounds( sol::this_state lua )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const int size = here.getmapsize() * SEEX;
     const int z = get_avatar().pos_bub().z();
     const tripoint_abs_ms minimum =

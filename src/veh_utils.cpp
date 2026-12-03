@@ -30,6 +30,7 @@
 #include "memory_fast.h"
 #include "point.h"
 #include "requirements.h"
+#include "sim/world/world_runtime.h"
 #include "temp_crafting_inventory.h"
 #include "translation.h"
 #include "translations.h"
@@ -425,7 +426,7 @@ bool veh_menu::query()
     }
     chosen._on_submit();
     if( !g->sim_world().swapping_dimensions ) {
-        map &here = get_map();
+        map &here = g->runtime().current_map();
         veh.refresh();
         here.invalidate_visibility_cache();
         here.invalidate_map_cache( here.get_abs_sub().z() );

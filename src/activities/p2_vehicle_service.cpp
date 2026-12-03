@@ -15,6 +15,7 @@
 #include "item_group.h"
 #include "json.h"
 #include "json_loader.h"
+#include "map.h"
 #include "math_parser_diag_value.h"
 #include "messages.h"
 #include "mp_inventory_activity.h"
@@ -35,6 +36,17 @@ static const efftype_id effect_currently_busy( "currently_busy" );
 static const furn_str_id furn_f_counter( "f_counter" );
 static const vpart_location_id vpart_location_structure( "structure" );
 static const zone_type_id zone_type_VEHICLE_SERVICE_OUTPUT( "VEHICLE_SERVICE_OUTPUT" );
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 void vehicle_part_repair_service_activity_actor::start( player_activity &act, Character &who )
 {
@@ -78,7 +90,7 @@ void vehicle_part_repair_service_activity_actor::finish( player_activity &act, C
         who.add_msg_if_player( m_bad,
                                _( "The mechanic is no longer available, so the vehicle part was not repaired." ) );
     } else {
-        map &here = get_map();
+        map &here = target_map( who );
         const optional_vpart_position ovp = here.veh_at( vehicle_pos );
         vehicle *target = ovp ? &ovp->vehicle() : nullptr;
         const diag_value *marker = target ? target->maybe_get_value( "vehicle_part_repair_target" ) :
@@ -243,7 +255,7 @@ void vehicle_part_install_service_activity_actor::settle_failed_order( Character
                             zones.get_point_set_loot( mechanic->pos_abs(), pickup_range,
                                                       mechanic->get_fac_id() );
                         if( !shop_tiles.empty() ) {
-                            get_map().add_item_or_charges( *shop_tiles.begin(), entry.reserved_part );
+                            target_map( *mechanic ).add_item_or_charges( *shop_tiles.begin(), entry.reserved_part );
                             returned_to_shop = true;
                         }
                     }
@@ -271,7 +283,7 @@ void vehicle_part_install_service_activity_actor::finish( player_activity &act, 
         act.set_to_null();
         return;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const optional_vpart_position ovp = here.veh_at( vehicle_pos );
     vehicle *target = ovp ? &ovp->vehicle() : nullptr;
     const diag_value *marker = target ? target->maybe_get_value( "vehicle_part_repair_target" ) :
@@ -476,7 +488,7 @@ void vehicle_part_remove_service_activity_actor::settle_failed_order( Character 
 
 void vehicle_part_remove_service_activity_actor::finish( player_activity &act, Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     npc *mechanic = g->find_npc( mechanic_id );
     const optional_vpart_position ovp = here.veh_at( vehicle_pos );
     vehicle *target = ovp ? &ovp->vehicle() : nullptr;

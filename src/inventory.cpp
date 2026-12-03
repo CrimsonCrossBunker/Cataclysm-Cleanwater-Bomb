@@ -38,6 +38,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const itype_id itype_acetaminophen( "acetaminophen" );
 static const itype_id itype_aspirin( "aspirin" );
@@ -809,7 +811,10 @@ item *inventory::most_appropriate_painkiller( int pain )
 void inventory::rust_iron_items()
 {
     Character &player_character = get_player_character();
-    map &here = get_map();
+    map &here = ( player_character.world() != nullptr &&
+                  player_character.world()->active_map_context() != nullptr )
+                ? player_character.world()->current_map()
+                : g->runtime().current_map();
     for( auto &elem : items ) {
         for( item &elem_stack_iter : elem ) {
             if( elem_stack_iter.made_of( material_iron ) &&

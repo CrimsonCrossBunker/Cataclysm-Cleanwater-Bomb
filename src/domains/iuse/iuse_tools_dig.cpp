@@ -149,6 +149,19 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const activity_id ACT_JACKHAMMER( "ACT_JACKHAMMER" );
 static const activity_id ACT_PICKAXE( "ACT_PICKAXE" );
@@ -169,16 +182,19 @@ std::optional<int> iuse::crowbar_weak( Character *p, item *it, const tripoint_bu
 
 std::optional<int> iuse::crowbar( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    if( !p || !it || ( p->mind().activity.execution() == activity_execution::authoritative &&
-                       !valid_adjacent_tool_target( adjacent_tool_action::pry, *p, get_map(), *it,
-                               get_map().get_abs( pos ) ) ) ) {
+    if( !p || !it ) {
+        return std::nullopt;
+    }
+    map &here = target_map( p );
+    if( p->mind().activity.execution() == activity_execution::authoritative &&
+        !valid_adjacent_tool_target( adjacent_tool_action::pry, *p, here, *it,
+                                     here.get_abs( pos ) ) ) {
         return std::nullopt;
     }
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
 
-    map &here = get_map();
     const std::function<bool( const tripoint_bub_ms & )> f =
     [&here, p]( const tripoint_bub_ms & pnt ) {
         if( pnt == p->pos_bub( here ) ) {
@@ -274,7 +290,7 @@ std::optional<int> iuse::makemound( Character *who, item *tool, const tripoint_b
     if( !who || !tool || ccb::domains::character::cant_do_mounted( *(who) ) ) {
         return std::nullopt;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const bool authority = who->mind().activity.execution() == activity_execution::authoritative;
     if( !authority && !who->capabilities().requires_prompts ) {
         return std::nullopt;
@@ -291,7 +307,7 @@ static void start_construction_from_groups( const std::vector<construction_group
     const temp_crafting_inventory &total_inv = player_character.crafting_inventory();
     auto valid_pair = ccb::internal::crafting_split::valid_constructions_near_player(
                           groups, total_inv, player_character );
-    map &here = get_map();
+    map &here = target_map( &player_character );
     std::vector<ccb::protocol::ChoiceOption> hints;
     hints.reserve( valid_pair.first.size() );
     for( const auto &[pt, con_ptr] : valid_pair.first ) {
@@ -400,7 +416,7 @@ std::optional<int> iuse::siphon( Character *p, item *, const tripoint_bub_ms & )
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
-    map &here = get_map();
+    map &here = target_map( p );
     const std::function<bool( const tripoint_bub_ms & )> f = [&here]( const tripoint_bub_ms & pnt ) {
         const optional_vpart_position vp = here.veh_at( pnt );
         return !!vp;
@@ -518,7 +534,7 @@ static std::optional<int> dig_tool( Character *p, item *it, const tripoint_bub_m
         return std::nullopt;
     }
 
-    map &here = get_map();
+    map &here = target_map( p );
     if( p->mind().activity.execution() == activity_execution::authoritative &&
         !valid_adjacent_tool_target( activity == ACT_PICKAXE ? adjacent_tool_action::mine :
                                      adjacent_tool_action::drill, *p, here, *it,
@@ -603,7 +619,7 @@ std::optional<int> iuse::pick_lock( Character *p, item *it, const tripoint_bub_m
     if( !p || !it || ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
-    map &here = get_map();
+    map &here = target_map( p );
     std::optional<tripoint_bub_ms> target = pos;
     if( pos == p->pos_bub() ) {
         if( !p->capabilities().requires_prompts || p->mind().activity.execution() == activity_execution::authoritative ) {

@@ -14,6 +14,7 @@
 #include "debug.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "item.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/world_runtime.h"
@@ -95,7 +96,9 @@ safe_reference<Creature> Creature::get_safe_reference()
 
 tripoint_bub_ms Creature::pos_bub() const
 {
-    return get_map().get_bub( location );
+    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      world()->current_map() : g->runtime().current_map();
+    return here.get_bub( location );
 }
 
 tripoint_bub_ms Creature::pos_bub( const map &here ) const
@@ -333,7 +336,8 @@ void Creature::check_dead_state( map *here )
 
 void Creature::knock_back_from( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
     const tripoint_bub_ms pos = pos_bub( here );
 
     if( p == pos ) {
@@ -435,7 +439,7 @@ Service &require_world_service( const ccb::sim::WorldRuntime *rt,
 
 map &Creature::active_map() const
 {
-    return require_world_service( world(), &ccb::sim::WorldRuntime::active_map_context ).get_map();
+    return require_world_service( world(), &ccb::sim::WorldRuntime::active_map_context ).get();
 }
 
 map &Creature::bubble_map() const

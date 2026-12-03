@@ -146,6 +146,19 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const efftype_id effect_bile_irritant( "bile_irritant" );
 static const efftype_id effect_boomered( "boomered" );
@@ -176,7 +189,7 @@ std::optional<int> iuse::water_purifier( Character *p, item *it, const tripoint_
                 return it.typeId() == itype_water;
             } );
         };
-        map &here = get_map();
+        map &here = target_map( p );
         std::vector<item_location> candidates;
         std::vector<ccb::protocol::ChoiceOption> opts;
         for( const item_location &cand : p->all_items_loc() ) {
@@ -259,8 +272,8 @@ std::optional<int> iuse::purify_water( Character *p, item *purifier, item_locati
         p->add_msg_if_player( m_info, _( "Purifying %d water using %d %s" ), charges_of_water,
                               to_consume, purifier->tname( to_consume ) );
         // Pull from surrounding map first because it will update to_consume
-        get_map().use_amount( p->pos_bub(), pickup_range, itype_pur_tablets,
-                              to_consume );
+        target_map( p ).use_amount( p->pos_bub(), pickup_range, itype_pur_tablets,
+                                    to_consume );
         // Then pull from inventory
         if( to_consume > 0 ) {
             p->use_amount( itype_pur_tablets, to_consume );
@@ -290,7 +303,7 @@ std::optional<int> iuse::mop( Character *p, item *it, const tripoint_bub_ms & )
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
-    map &here = get_map();
+    map &here = target_map( p );
     const std::function<bool( const tripoint_bub_ms & )> f = [&here]( const tripoint_bub_ms & pnt ) {
         return ccb::domains::maps::terrain_moppable( here,  pnt );
     };
@@ -515,7 +528,7 @@ std::optional<int> iuse::wash_items( Character *p, bool soft_items, bool hard_it
     };
     drop_locations to_clean;
     {
-        map &here = get_map();
+        map &here = target_map( p );
         std::vector<item_location> candidates;
         std::vector<ccb::protocol::ChoiceOption> clean_opts;
         for( const item_location &cand : p->all_items_loc() ) {

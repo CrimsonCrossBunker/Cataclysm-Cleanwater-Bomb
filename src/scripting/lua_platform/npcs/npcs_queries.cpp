@@ -294,7 +294,7 @@ sol::table scene_npcs(
     }
     std::vector<npc_snapshot_data> snapshots;
     {
-        const map &here = get_map();
+        const map &here = g->runtime().current_map();
         for( npc &entry : g->all_npcs() ) {
             if( !visible_allies || ( entry.is_player_ally() && get_player_view().sees( here, entry ) ) ) {
                 snapshots.push_back( capture_npc_snapshot(
@@ -525,7 +525,9 @@ sol::table has_npc_follower_nearby(
     const npc_class_id class_id( requested_class.value() );
     const std::set<character_id> followers =
         g->get_follower_list();
-    map &here = get_map();
+    map &here = ( origin.world() != nullptr &&
+                  origin.world()->active_map_context() != nullptr ) ? origin.world()->current_map() :
+                g->runtime().current_map();
     const std::vector<npc *> matches = g->get_npcs_if(
     [&]( const npc & candidate ) {
         return candidate.myclass == class_id &&

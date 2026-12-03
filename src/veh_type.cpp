@@ -30,6 +30,7 @@
 #include "flag.h"
 #include "flat_set.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "item.h"
@@ -45,6 +46,7 @@
 #include "pocket_type.h"
 #include "requirements.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
@@ -1833,7 +1835,7 @@ void validate_prototype_part_ammo_and_fuel( const vehicle_prototype &proto,
  */
 void vehicles::finalize_prototypes()
 {
-    map &here = get_map(); // TODO: Determine if this is good enough.
+    map &here = g->runtime().current_map(); // TODO: Determine if this is good enough.
     vehicle_prototype_factory.finalize();
     for( const vehicle_prototype &const_proto : vehicles::get_all_prototypes() ) {
         vehicle_prototype &proto = const_cast<vehicle_prototype &>( const_proto );

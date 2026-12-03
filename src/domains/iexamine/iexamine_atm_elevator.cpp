@@ -374,10 +374,10 @@ tripoint_bub_ms _rotate_point_sm( tripoint_bub_ms const &p, int erot, tripoint_b
 
 constexpr int floor_retval_offset = 10000; // workaround for menu retval autoassign when retval == -1
 
-int _choose_elevator_destz( tripoint_bub_ms const &examp, tripoint_abs_omt const &this_omt,
+int _choose_elevator_destz( map &here, tripoint_bub_ms const &examp,
+                            tripoint_abs_omt const &this_omt,
                             tripoint_bub_ms const &sm_orig )
 {
-    map &here = get_map();
     overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
                          ? *here.world()->overmaps()
                          : *g->runtime().overmaps();
@@ -422,10 +422,11 @@ struct elevator_vehicles {
     std::vector<vehicle *> v;
 };
 
-elevator_vehicles _get_vehicles_on_elevator( std::vector<tripoint_bub_ms> const &elevator )
+elevator_vehicles _get_vehicles_on_elevator( map &here,
+        std::vector<tripoint_bub_ms> const &elevator )
 {
     std::vector<vehicle *> ret;
-    VehicleList const vehs = get_map().get_vehicles();
+    VehicleList const vehs = here.get_vehicles();
     for( wrapped_vehicle const &v : vehs ) {
         bool inbounds = true;
         bool can_block = false;
@@ -451,7 +452,9 @@ elevator_vehicles _get_vehicles_on_elevator( std::vector<tripoint_bub_ms> const 
 
 void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr )
+                ? you.world()->current_map()
+                : g->runtime().current_map();
     tripoint_abs_ms const old_abs_pos = you.pos_abs();
     tripoint_abs_omt const this_omt = project_to<coords::omt>( here.get_abs( examp ) );
     tripoint_bub_ms const sm_orig = here.get_bub( project_to<coords::ms>( this_omt ) );
@@ -470,7 +473,7 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
         return;
     }
 
-    elevator_vehicles const vehs = _get_vehicles_on_elevator( this_elevator );
+    elevator_vehicles const vehs = _get_vehicles_on_elevator( here, this_elevator );
     if( vehs.blocking ) {
         const std::string msg = string_format( _( "The %s is blocking the elevator" ),
                                                vehs.v.front()->name );
@@ -478,7 +481,7 @@ void iexamine::elevator( Character &you, const tripoint_bub_ms &examp )
         return;
     }
 
-    int const movez = _choose_elevator_destz( examp, this_omt, sm_orig ) - floor_retval_offset;
+    int const movez = _choose_elevator_destz( here, examp, this_omt, sm_orig ) - floor_retval_offset;
     if( movez < -OVERMAP_DEPTH ) {
         return;
     }

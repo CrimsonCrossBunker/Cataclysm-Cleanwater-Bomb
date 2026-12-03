@@ -28,6 +28,8 @@
 #include "safe_reference.h"
 #include "type_id.h"
 #include "domains/character/char_movement_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_knockdown( "knockdown" );
 static const efftype_id effect_ridden( "ridden" );
@@ -392,7 +394,9 @@ int Creature::get_effect_int( const efftype_id &eff_id, const bodypart_id &bp ) 
 }
 void Creature::process_effects()
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr )
+                ? world()->current_map()
+                : g->runtime().current_map();
 
     // id's and body_part's of all effects to be removed. If we ever get player or
     // monster specific removals these will need to be moved down to that level and then

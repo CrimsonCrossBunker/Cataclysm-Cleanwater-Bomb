@@ -21,6 +21,7 @@
 #include "event.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "iexamine.h"
 #include "item_consumption.h"
@@ -32,6 +33,7 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
+#include "map.h"
 #include "mapdata.h"
 #include "math_parser_diag_value.h"
 #include "messages.h"
@@ -52,6 +54,19 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+template<typename T>
+map &target_map( const T &obj )
+{
+    if( obj.world() != nullptr && obj.world()->active_map_context() != nullptr ) {
+        return obj.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const quality_id qual_SAW_M( "SAW_M" );
@@ -61,7 +76,7 @@ void hacksaw_activity_actor::start( player_activity &act, Character &who )
     if( !continue_work( act, who ) ) {
         return;
     }
-    const map &here = get_map();
+    const map &here = target_map( who );
     int moves_before_quality;
 
     if( here.has_furn( target ) ) {
@@ -120,7 +135,7 @@ void hacksaw_activity_actor::do_turn( player_activity &act, Character &who )
     if( !continue_work( act, who ) ) {
         return;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     bool supplied = false;
     if( mounted ) {
         supplied = consume_mounted_tool_turn( who, here, *mounted );
@@ -149,7 +164,7 @@ void hacksaw_activity_actor::finish( player_activity &act, Character &who )
     if( !continue_work( act, who ) ) {
         return;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const activity_data_common *data;
 
     if( here.has_furn( target ) ) {
@@ -224,7 +239,7 @@ void hacksaw_activity_actor::finish( player_activity &act, Character &who )
 void hacksaw_activity_actor::bind_owned_work( Character &who, const tripoint_abs_ms &position,
         const mounted_tool_source *source )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     owned_target = tool_activity_target::capture( here, position );
     if( source ) {
         mounted = *source;
@@ -241,7 +256,7 @@ void hacksaw_activity_actor::bind_owned_work( Character &who, const tripoint_abs
 
 bool hacksaw_activity_actor::continue_work( player_activity &act, Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     if( type && veh_pos && !mounted ) {
         // Upgrade an older position-only mounted activity once. Subsequent
         // turns and saves retain the exact vehicle and hardware identities.
@@ -302,10 +317,10 @@ int hacksaw_activity_actor::get_tool_quality() const
 }
 
 bool hacksaw_activity_actor::can_resume_with_internal( const activity_actor &other,
-        const Character & ) const
+        const Character &who ) const
 {
     const hacksaw_activity_actor &next = static_cast<const hacksaw_activity_actor &>( other );
-    if( owned_target && ( !owned_target->matches( get_map() ) || !next.owned_target ||
+    if( owned_target && ( !owned_target->matches( target_map( who ) ) || !next.owned_target ||
                           owned_target->position != next.owned_target->position ) ) {
         return false;
     }
@@ -377,7 +392,7 @@ bikerack_racking_activity_actor::bikerack_racking_activity_actor( const vehicle 
         const vehicle &racked_vehicle, const std::vector<int> &racks )
     : racks( racks )
 {
-    map &here = get_map();
+    map &here = target_map( parent_vehicle );
     parent_vehicle_pos = parent_vehicle.bub_part_pos( here,  0 );
     racked_vehicle_pos = racked_vehicle.bub_part_pos( here, 0 );
 }
@@ -388,9 +403,9 @@ void bikerack_racking_activity_actor::start( player_activity &act, Character & )
     act.moves_left = moves_total;
 }
 
-void bikerack_racking_activity_actor::finish( player_activity &act, Character & )
+void bikerack_racking_activity_actor::finish( player_activity &act, Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
 
     const optional_vpart_position ovp_parent = here.veh_at( parent_vehicle_pos );
     if( !ovp_parent ) {
@@ -442,7 +457,7 @@ bikerack_unracking_activity_actor::bikerack_unracking_activity_actor( const vehi
         const std::vector<int> &parts, const std::vector<int> &racks )
     : parts( parts ), racks( racks )
 {
-    map &here = get_map();
+    map &here = target_map( parent_vehicle );
     parent_vehicle_pos = parent_vehicle.bub_part_pos( here,  0 );
 }
 
@@ -452,9 +467,9 @@ void bikerack_unracking_activity_actor::start( player_activity &act, Character &
     act.moves_left = moves_total;
 }
 
-void bikerack_unracking_activity_actor::finish( player_activity &act, Character & )
+void bikerack_unracking_activity_actor::finish( player_activity &act, Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
 
     const optional_vpart_position ovp = here.veh_at( parent_vehicle_pos );
     if( !ovp ) {

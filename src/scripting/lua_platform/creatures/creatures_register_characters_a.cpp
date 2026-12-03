@@ -1,3 +1,4 @@
+#include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -73,9 +74,12 @@ void register_character_basic_actions(
         // Native talker_character_const::is_in_vehicle checks this map
         // occupancy directly.  Character::in_vehicle is only a cached
         // passenger flag and is not equivalent.
+        const map &here = ( character->world() != nullptr &&
+                            character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
+                          g->runtime().current_map();
         return make_game_value_result(
                    state, sol::make_object(
-                       state, get_map().veh_at( character->pos_bub() ).has_value() ) );
+                       state, here.veh_at( character->pos_bub() ).has_value() ) );
     } );
     characters.set_function(
         "drop_weapon",

@@ -31,6 +31,7 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
+#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "messages.h"
@@ -200,7 +201,7 @@ using namespace ccb::internal::mp_split;
 
 void refresh_resident_regions( bool before_primary_relocation )
 {
-    map &primary = get_map();
+    map &primary = g->runtime().current_map();
     if( !is_hosting() || !primary.is_reality_bubble() ) {
         return;
     }

@@ -138,6 +138,19 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const character_modifier_id character_modifier_obstacle_climb_mod( "obstacle_climb_mod" );
 static const climbing_aid_id climbing_aid_furn_CLIMBABLE( "furn_CLIMBABLE" );
@@ -168,7 +181,8 @@ static const trait_id trait_INTERCOM_OPERATOR( "INTERCOM_OPERATOR" );
  */
 void iexamine::controls_gate( Character &you, const tripoint_bub_ms &examp )
 {
-    const std::string prompt_msg = string_format( _( "Use the %s?" ), get_map().tername( examp ) );
+    const std::string prompt_msg = string_format( _( "Use the %s?" ),
+        target_map( you ).tername( examp ) );
     if( !ccb::sim::prompts::confirm_iexamine_yn(
             "iexamine::controls_gate", prompt_msg ) ) {
         none( you, examp );
@@ -193,7 +207,7 @@ bool iexamine::can_hack( Character &you )
 
 bool iexamine::try_start_hacking( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
 
     if( !can_hack( you ) ) {
         return false;
@@ -216,7 +230,7 @@ void iexamine::cardreader_robofac( Character &you, const tripoint_bub_ms &examp 
             you.mod_moves( -100 );
             you.use_amount( card_type, 1 );
             add_msg( m_bad, _( "The card reader short circuits!" ) );
-            get_map().ter_set( examp, ter_t_card_reader_broken );
+            target_map( you ).ter_set( examp, ter_t_card_reader_broken );
             intercom( you, examp );
             return;
         }
@@ -236,7 +250,7 @@ void iexamine::cardreader_foodplace( Character &you, const tripoint_bub_ms &exam
     }
     if( use_mask ) {
         you.mod_moves( -100 );
-        map &here = get_map();
+        map &here = target_map( you );
         for( const tripoint_bub_ms &tmp : here.points_in_radius( tripoint_bub_ms( examp ), 3 ) ) {
             if( here.ter( tmp ) == ter_t_door_metal_locked ) {
                 here.ter_set( tmp, ter_t_door_metal_c );
@@ -357,7 +371,7 @@ void iexamine::rubble( Character &you, const tripoint_bub_ms &examp )
         add_msg( m_info, _( "If only you had a shovel…" ) );
         return;
     }
-    map &here = get_map();
+    map &here = target_map( you );
     if( here.veh_at( examp ) || here.can_see_trap_at( examp, you ) ||
         get_creature_tracker().creature_at( examp ) != nullptr ) {
         const std::string prompt_msg = string_format( _( "Clear up that %s?" ), here.furnname( examp ) );
@@ -414,7 +428,7 @@ void iexamine::chainfence( Character &you, const tripoint_bub_ms &examp )
         return;
     }
 
-    map &here = get_map();
+    map &here = target_map( you );
     int move_cost = 400;
     // TODO: Remove hardcoded trait checks when new arthropod bits happen
     if( here.has_flag( ter_furn_flag::TFLAG_CLIMB_SIMPLE, examp ) ) {
@@ -475,7 +489,7 @@ void iexamine::bars( Character &you, const tripoint_bub_ms &examp )
         none( you, examp );
         return;
     }
-    map &here = get_map();
+    map &here = target_map( you );
     for( const bodypart_id &bp : you.get_all_body_parts() ) {
         if( ccb::domains::character::encumb( you,  bp ) >= 10 ) {
             add_msg( m_info,
@@ -497,7 +511,7 @@ void iexamine::bars( Character &you, const tripoint_bub_ms &examp )
 
 void iexamine::deployed_furniture( Character &you, const tripoint_bub_ms &pos )
 {
-    map &here = get_map();
+    map &here = target_map( you );
 
     const deployed_furniture_selection choice{ you.pos_abs(), here.get_abs( pos ), here.furn( pos ).id() };
     const character_action_guard lifetime( you );
@@ -537,7 +551,7 @@ static std::pair<itype_id, const iuse_actor *> find_tent_itype( const furn_str_i
  */
 void iexamine::portable_structure( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const furn_str_id fid = here.furn( examp ).id();
     const std::pair<itype_id, const iuse_actor *> tent_item_type = find_tent_itype( fid );
     if( tent_item_type.first.is_null() ) {

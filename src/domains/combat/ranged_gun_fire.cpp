@@ -96,6 +96,19 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const ammo_effect_str_id ammo_effect_BLACKPOWDER( "BLACKPOWDER" );
 static const ammo_effect_str_id ammo_effect_EMP( "EMP" );
@@ -449,7 +462,7 @@ bool ccb::domains::character::handle_gun_overheat( Character &char_self,  item &
             ccb::domains::items::set_fault( it,  fault_overheat_melting );
             return false;
         } else if( ccb::domains::items::faults_potential( it ).count( fault_overheat_venting ) && fault_roll > 2 ) {
-            map &here = get_map();
+            map &here = target_map( char_self );
             char_self.add_msg_if_player( m_bad,
                                _( "The cooling system of your %s chokes and vents a dense cloud of superheated coolant." ),
                                it.tname() );
@@ -524,7 +537,7 @@ void npc::pretend_fire( const gun_mode &mode, int burst_rounds )
         return;
     }
     item &gun = *mode.target;
-    map &here = get_map();
+    map &here = target_map( *this );
     const bool selected_burst = mode.full_auto() && burst_rounds > 0;
     const bool timed_burst = mode.fixed_burst() || selected_burst;
     const int planned = selected_burst ? roll_firearm_burst_rounds( *this, gun, burst_rounds )

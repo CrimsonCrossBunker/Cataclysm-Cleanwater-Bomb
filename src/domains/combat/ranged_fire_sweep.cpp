@@ -99,6 +99,8 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const ammo_effect_str_id ammo_effect_SHOT( "SHOT" );
 static const ammotype ammo_120mm( "120mm" );
@@ -318,7 +320,9 @@ double firearm_burst_recoil::after_shot( int gun_recoil )
 
 int Character::fire_gun( const tripoint_bub_ms &target, int shots )
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr )
+                ? world()->current_map()
+                : g->runtime().current_map();
 
     item_location gun = get_wielded_item();
     if( !gun ) {

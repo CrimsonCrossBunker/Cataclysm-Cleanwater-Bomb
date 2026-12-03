@@ -7,11 +7,13 @@
 #include "debug.h"
 #include "enums.h"
 #include "flag.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "itype.h"
 #include "iuse.h"
 #include "iuse_actor.h"
 #include "json.h"
+#include "map.h"
 #include "messages.h"
 #include "player_activity.h"
 #include "pocket_type.h"
@@ -28,6 +30,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "sim/world/world_runtime.h"
 
 static const activity_id ACT_REPAIR_ITEM( "ACT_REPAIR_ITEM" );
 
@@ -44,13 +47,13 @@ namespace
 {
 // HACK: Provide pseudo items for long repair activity using vehicle-mounted tools.
 struct weldrig_hack {
+    map &here;
     std::optional<vpart_reference> part;
     item pseudo;
 
-    weldrig_hack() : part( std::nullopt ) { }
+    explicit weldrig_hack( map &here ) : here( here ), part( std::nullopt ) { }
 
     bool init( const std::optional<tripoint_abs_ms> &rig_pos, const std::string &rig_tool_id ) {
-        map &here = get_map();
         if( !rig_pos || rig_tool_id.empty() ) {
             return false;
         }
@@ -67,8 +70,6 @@ struct weldrig_hack {
     }
 
     item &get_item() {
-        map &here = get_map();
-
         if( !part ) {
             return null_item_reference();
         }
@@ -103,7 +104,6 @@ struct weldrig_hack {
             return;
         }
 
-        map &here = get_map();
         ccb::domains::vehicles::power_grid::charge_battery( part->vehicle(),  here, pseudo.ammo_remaining(), false );
     }
 
@@ -156,8 +156,9 @@ void repair_item_activity_actor::do_turn( player_activity &act, Character &who )
 
 void repair_item_activity_actor::finish( player_activity &act, Character &who )
 {
-    map &here = get_map();
-    weldrig_hack w_hack;
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
+    weldrig_hack w_hack( here );
     item_location *ploc = has_tool_loc ? &tool_loc : nullptr;
 
     item *main_tool = &( !w_hack.init( rig_pos, rig_tool_id ) ?

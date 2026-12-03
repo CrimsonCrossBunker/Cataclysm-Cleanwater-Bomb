@@ -548,7 +548,11 @@ bool relic::has_recharge() const
 // does not check the weather type, that job is relegated to the switch in relic::try_recharge()
 static bool can_recharge_solar( const item &it, Character *carrier, const tripoint_bub_ms &pos )
 {
-    return get_map().is_outside( pos ) && is_day( calendar::turn ) &&
+    const map &here = ( carrier != nullptr && carrier->world() != nullptr &&
+                        carrier->world()->active_map_context() != nullptr )
+                      ? carrier->world()->current_map()
+                      : g->runtime().current_map();
+    return here.is_outside( pos ) && is_day( calendar::turn ) &&
            ( carrier == nullptr ||
              carrier->is_worn( it ) || carrier->is_wielding( it ) );
 }
@@ -557,15 +561,22 @@ static bool can_recharge_solar( const item &it, Character *carrier, const tripoi
 // does not check the weather type, that job is relegated to the switch in relic::try_recharge()
 static bool can_recharge_lunar( const item &it, Character *carrier, const tripoint_bub_ms &pos )
 {
-    return get_map().is_outside( pos ) && is_night( calendar::turn ) &&
+    const map &here = ( carrier != nullptr && carrier->world() != nullptr &&
+                        carrier->world()->active_map_context() != nullptr )
+                      ? carrier->world()->current_map()
+                      : g->runtime().current_map();
+    return here.is_outside( pos ) && is_night( calendar::turn ) &&
            ( carrier == nullptr ||
              carrier->is_worn( it ) || carrier->is_wielding( it ) );
 }
 
 // checks if the relic is in the appropriate location to be able to recharge from being in a forest.
-static bool can_recharge_forest( const tripoint_bub_ms &pos )
+static bool can_recharge_forest( Character *carrier, const tripoint_bub_ms &pos )
 {
-    const map &here = get_map();
+    const map &here = ( carrier != nullptr && carrier->world() != nullptr &&
+                        carrier->world()->active_map_context() != nullptr )
+                      ? carrier->world()->current_map()
+                      : g->runtime().current_map();
     overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
                          ? *here.world()->overmaps()
                          : *g->runtime().overmaps();
@@ -631,7 +642,7 @@ void relic::try_recharge( item &parent, Character *carrier, const tripoint_bub_m
             return;
         }
         case relic_recharge_type::FOREST: {
-            if( can_recharge_forest( pos ) ) {
+            if( can_recharge_forest( carrier, pos ) ) {
                 charge.accumulate_charge( parent );
             }
             return;

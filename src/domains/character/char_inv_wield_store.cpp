@@ -359,8 +359,13 @@ bool Character::wield( item &it, std::optional<int> obtain_cost, bool combat )
 
 bool ccb::domains::character::wield_transferred_item( Character &char_self,  item_location &source, Character &donor )
 {
-    if( !source || &donor == (&char_self) || !source.held_by( donor ) || char_self.has_wield_conflicts( *source ) ||
-        resolve_item_source( donor, get_map(), capture_item_source( donor, source ) ) != source ) {
+    if( !source || &donor == (&char_self) || !source.held_by( donor ) || char_self.has_wield_conflicts( *source ) ) {
+        return false;
+    }
+    map &here = ( donor.world() != nullptr &&
+                  donor.world()->active_map_context() != nullptr ) ? donor.world()->current_map() :
+                g->runtime().current_map();
+    if( resolve_item_source( donor, here, capture_item_source( donor, source ) ) != source ) {
         return false;
     }
     item prepared = *source;

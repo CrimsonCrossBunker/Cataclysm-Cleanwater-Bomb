@@ -14,6 +14,7 @@
 #include "item.h"
 #include "itype.h"
 #include "magic_enchantment.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "map_helpers_tests.h"

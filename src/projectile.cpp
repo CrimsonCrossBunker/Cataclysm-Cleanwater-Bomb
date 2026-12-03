@@ -25,7 +25,9 @@
 #include "explosion.h"
 #include "field.h"
 #include "field_type.h"
+#include "game.h"
 #include "item.h"
+#include "sim/world/world_runtime.h"
 #include "line.h"
 #include "lua_platform_runtime.h"
 #include "magic.h"
@@ -135,7 +137,7 @@ void projectile::unset_custom_explosion()
 
 static void foamcrete_build( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
 
     if( !( ter_t_foamcrete_wall.is_valid() && ter_t_foamcrete_floor.is_valid() &&
            field_fd_foamcrete.is_valid() ) ) {
@@ -163,7 +165,9 @@ static void foamcrete_build( const tripoint_bub_ms &p )
 void apply_ammo_effects( Creature *source, const tripoint_bub_ms &p,
                          const std::set<ammo_effect_str_id> &effects, const int dealt_damage )
 {
-    map &here = get_map();
+    map &here = ( source != nullptr && source->world() != nullptr &&
+                  source->world()->active_map_context() != nullptr ) ? source->world()->current_map() :
+                g->runtime().current_map();
     Character &player_character = get_player_character();
 
     for( const ammo_effect_str_id &ae_str : effects ) {
@@ -257,7 +261,9 @@ int max_aoe_size( const std::set<ammo_effect_str_id> &tags )
 void multi_projectile_hit_message( Creature *critter, int hit_count, int damage_taken,
                                    const std::string &projectile_name )
 {
-    const map &here = get_map();
+    const map &here = ( critter != nullptr && critter->world() != nullptr &&
+                        critter->world()->active_map_context() != nullptr ) ? critter->world()->current_map() :
+                      g->runtime().current_map();
 
     if( hit_count > 0 && get_player_character().sees( here, *critter ) ) {
         std::string damage_description = ( damage_taken > 0 ) ?

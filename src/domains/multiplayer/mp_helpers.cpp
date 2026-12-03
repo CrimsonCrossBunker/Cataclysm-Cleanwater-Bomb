@@ -255,8 +255,17 @@ const cata_mp::peek_authorization *active_peek( cata_mp::remote_player_session &
 {
     auto &peek = recipient.inventory_activity.peek;
     npc *who = mp_remote_actor( recipient );
-    if( peek && ( !who || !peek->valid_for( *who, get_map() ) ) ) {
-        peek.reset();
+    if( peek ) {
+        if( !who ) {
+            peek.reset();
+        } else {
+            const map &here = ( who->world() != nullptr &&
+                                who->world()->active_map_context() != nullptr ) ? who->world()->current_map() :
+                              g->runtime().current_map();
+            if( !peek->valid_for( *who, here ) ) {
+                peek.reset();
+            }
+        }
     }
     return peek ? &*peek : nullptr;
 }

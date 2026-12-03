@@ -108,6 +108,8 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 
 static const fault_id fault_emp_reboot( "fault_emp_reboot" );
@@ -545,7 +547,7 @@ skill_id ccb::domains::items::contextualize_skill( const item &item_self,  const
 
 bool ccb::domains::items::on_drop( item &item_self,  const tripoint_bub_ms &pos )
 {
-    return ccb::domains::items::on_drop( item_self,  pos, get_map() );
+    return ccb::domains::items::on_drop( item_self,  pos, g->runtime().current_map() );
 }
 
 bool ccb::domains::items::on_drop( item &item_self,  const tripoint_bub_ms &pos, map &m, Character *dropper )

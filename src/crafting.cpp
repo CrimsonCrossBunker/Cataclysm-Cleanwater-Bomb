@@ -57,6 +57,7 @@
 #include "iexamine.h"
 #include "inventory.h"
 #include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
 #include "item.h"
 #include "item_components.h"
 #include "item_contents.h"
@@ -273,7 +274,9 @@ float ccb::domains::character::workbench_crafting_speed_multiplier( const Charac
     units::mass allowed_mass;
     units::volume allowed_volume;
 
-    map &here = get_map();
+    const map &here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ?
+                      char_self.world()->current_map() : g->runtime().current_map();
     if( !loc ) {
         // std::nullopt indicates crafting from inventory
         // Use values from f_fake_bench_hands

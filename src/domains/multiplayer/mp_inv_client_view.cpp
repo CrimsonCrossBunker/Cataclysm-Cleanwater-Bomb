@@ -26,6 +26,7 @@
 #include "avatar.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
+#include "game.h"
 #include "item_location.h"
 #include "json.h"
 #include "messages.h"
@@ -35,6 +36,7 @@
 #include "point.h"
 #include "rng.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
@@ -136,7 +138,10 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
         view.next_request = sequence;
         set_client_turn_activity( "" );
         if( automove ) {
-            automove->finish( who, get_map(), cancelled || mining_failed );
+            map &here = ( who.world() != nullptr &&
+                          who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                        g->runtime().current_map();
+            automove->finish( who, here, cancelled || mining_failed );
         }
         if( vertical_prompt ) {
             if( const auto choice = vertical_prompt->query( who ) ) {
@@ -158,7 +163,9 @@ void handle_finished_client_inventory_activity( inventory_activity_client_state 
             const on_out_of_scope close_peek( [&]() {
                 client_close_peek( peek->request );
             } );
-            map &here = get_map();
+            map &here = ( who.world() != nullptr &&
+                          who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                        g->runtime().current_map();
             if( !cancelled && who.pos_abs() == peek->origin && here.inbounds( peek->viewpoint ) ) {
                 view.peek = peek;
                 const on_out_of_scope clear_peek( [&]() {
@@ -321,7 +328,9 @@ bool handle_client_pre_construction_prompts( inventory_activity_client_state &vi
     } else if( view.remote_vehicle_target > 0 && !is_client_waiting_for_ack() &&
                who.get_moves() > 0 ) {
         const restore_on_out_of_scope restore_rng( rng_get_engine() );
-        map &here = get_map();
+        map &here = ( who.world() != nullptr &&
+                      who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                    g->runtime().current_map();
         vehicle *target = vehicle::find_vehicle_by_uid( here, view.remote_vehicle_target );
         const item_location source = view.remote_controller_preview ?
                                      item_location( who, view.remote_controller_preview.get() ) :
@@ -377,8 +386,11 @@ void handle_client_post_construction_prompts( inventory_activity_client_state &v
             }
             if( view.craft_recipe.is_valid() &&
                 ccb::domains::character::making_would_work( who,  view.craft_recipe, view.craft_batch ) ) {
-                const auto target = view.craft_location ?
-                                    std::make_optional( get_map().get_bub( *view.craft_location ) ) : std::nullopt;
+                const map *here = view.craft_location ? &( ( who.world() != nullptr &&
+                                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                                  g->runtime().current_map() ) : nullptr;
+                const auto target = here != nullptr ?
+                                    std::make_optional( here->get_bub( *view.craft_location ) ) : std::nullopt;
                 craft_command next( &view.craft_recipe.obj(), view.craft_batch, true, &who, target );
                 next.execute();
             }

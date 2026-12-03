@@ -35,6 +35,19 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 namespace
 {
@@ -234,7 +247,7 @@ bool submit_client_item_move( Character &who, const drop_locations &items,
     if( !who.capabilities().requires_prompts || !cata_mp::is_client_mode() ) {
         return false;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     if( items.empty() || !here.inbounds( target ) ) {
         return true;
     }
@@ -295,7 +308,7 @@ bool start_owned_item_move( Character &who, map &here, item_move_selection selec
 
 void do_owned_item_move( Character &who, player_activity &activity, item_move_selection &selection )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const uint64_t generation = activity.identity_generation();

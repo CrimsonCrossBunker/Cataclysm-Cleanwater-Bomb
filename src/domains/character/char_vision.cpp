@@ -203,8 +203,12 @@ int Character::sight_range( float light_level ) const
      * log(LIGHT_AMBIENT_LOW / light_level) * (1 / LIGHT_TRANSPARENCY_OPEN_AIR) <= distance
      */
 
-    int range = static_cast<int>( -std::log( ccb::domains::character::get_vision_threshold( *this,  get_map().ambient_light_at(
-            pos_bub() ) ) / light_level ) / LIGHT_TRANSPARENCY_OPEN_AIR );
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
+    int range = static_cast<int>( -std::log( ccb::domains::character::get_vision_threshold( *this,
+                                  here.ambient_light_at( pos_bub() ) ) / light_level ) /
+                                  LIGHT_TRANSPARENCY_OPEN_AIR );
 
     // Clamp to [1, sight_max].
     return clamp( range, 1, body_state_.sight_max );
@@ -285,10 +289,15 @@ int ccb::domains::character::overmap_modified_sight_range( const Character &char
 
     // Binoculars double your sight range.
     // When adding checks here, also call game::update_overmap_seen at the place they first become true
-    const bool has_optic = char_self.cache_has_item_with( flag_ZOOM ) ||
-                           char_self.has_flag( json_flag_ENHANCED_VISION ) ||
-                           ( char_self.is_mounted() && char_self.body_state().mounted_creature->has_flag( mon_flag_MECH_RECON_VISION ) ) ||
-                           get_map().veh_at( char_self.pos_bub() ).avail_part_with_feature( "ENHANCED_VISION" ).has_value();
+    bool has_optic = char_self.cache_has_item_with( flag_ZOOM ) ||
+                     char_self.has_flag( json_flag_ENHANCED_VISION ) ||
+                     ( char_self.is_mounted() && char_self.body_state().mounted_creature->has_flag( mon_flag_MECH_RECON_VISION ) );
+    if( !has_optic ) {
+        const map &here = ( char_self.world() != nullptr &&
+                            char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                          g->runtime().current_map();
+        has_optic = here.veh_at( char_self.pos_bub() ).avail_part_with_feature( "ENHANCED_VISION" ).has_value();
+    }
 
     const bool has_scoped_gun = char_self.cache_has_item_with( "is_gun", &item::is_gun, [&]( const item & gun ) {
         for( const item *mod : ccb::domains::items::gunmods( gun ) ) {
@@ -329,7 +338,10 @@ int ccb::domains::character::clairvoyance( const Character &char_self )
 
 bool ccb::domains::character::sight_impaired( const Character &char_self )
 {
-    const bool in_light = get_map().ambient_light_at( char_self.pos_bub() ) > LIGHT_AMBIENT_LIT;
+    const map &here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                      g->runtime().current_map();
+    const bool in_light = here.ambient_light_at( char_self.pos_bub() ) > LIGHT_AMBIENT_LIT;
     return ( ( char_self.has_effect( effect_boomered ) || char_self.has_effect( effect_no_sight ) ||
                char_self.has_effect( effect_darkness ) ) &&
              ( !char_self.has_trait( trait_PER_SLIME_OK ) ) ) ||
@@ -361,7 +373,10 @@ void ccb::domains::character::recalc_sight_limits( Character &char_self )
 {
     char_self.body_state().sight_max = 9999;
     char_self.body_state().vision_mode_cache.reset();
-    const bool in_light = get_map().ambient_light_at( char_self.pos_bub() ) > LIGHT_AMBIENT_LIT;
+    const map &here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                      g->runtime().current_map();
+    const bool in_light = here.ambient_light_at( char_self.pos_bub() ) > LIGHT_AMBIENT_LIT;
     bool in_shell = char_self.has_active_mutation( trait_SHELL2 ) ||
                     char_self.has_active_mutation( trait_SHELL3 );
 
@@ -499,8 +514,11 @@ float Character::fine_detail_vision_mod( const tripoint_bub_ms &p, bool ignore_l
     tripoint_bub_ms const check_p = p.is_invalid() ? pos_bub() : p;
     tripoint_bub_ms const avatar_p = get_avatar().pos_bub();
     if( capabilities().requires_prompts || check_p.z() == avatar_p.z() ) {
+        const map &here = ( world() != nullptr &&
+                            world()->active_map_context() != nullptr ) ? world()->current_map() :
+                          g->runtime().current_map();
         ambient_light = std::max( 1.0f,
-                                  LIGHT_AMBIENT_LIT - get_map().ambient_light_at( check_p ) + 1.0f );
+                                  LIGHT_AMBIENT_LIT - here.ambient_light_at( check_p ) + 1.0f );
     } else {
         // light map is not calculated outside the player character's z-level
         // even if fov_3d_z_range > 0, and building light map on multiple levels

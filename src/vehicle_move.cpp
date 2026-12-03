@@ -62,6 +62,7 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "sim/world/world_runtime.h"
 
 #define dbg(x) DebugLog((x),D_MAP) << __FILE__ << ":" << __LINE__ << ": "
 
@@ -1615,7 +1616,9 @@ void ccb::domains::vehicles::collision::damage_wheel_on_item( const vehicle &veh
 
     if( chance_to_damage > 0.0 && chance_to_damage >= rng_float( 0.0, 1.0 ) ) {
         apply_wheel_faults( vp_wheel, messages );
-        ccb::domains::vehicles::kinematics::refresh_pivot( veh_self,  get_map() );
+        map &here = ( veh_self.world() != nullptr && veh_self.world()->active_map_context() != nullptr ) ?
+                    veh_self.world()->current_map() : g->runtime().current_map();
+        ccb::domains::vehicles::kinematics::refresh_pivot( veh_self,  here );
         return;
     }
 }
@@ -2524,7 +2527,8 @@ bool ccb::domains::vehicles::topology::level_vehicle( vehicle &veh_self,  map &h
 
 void ccb::domains::vehicles::kinematics::check_falling_or_floating( vehicle &veh_self )
 {
-    map &here = get_map();
+    map &here = ( veh_self.world() != nullptr && veh_self.world()->active_map_context() != nullptr ) ?
+                veh_self.world()->current_map() : g->runtime().current_map();
 
     // Buoyancy needs no engine, but rotor lift requires a running, fueled engine.
     const bool has_lift = veh_self.is_airship( here ) || ( veh_self.engine_on && veh_self.is_rotorcraft( here ) );
@@ -2745,7 +2749,8 @@ float ccb::domains::maps::vehicle_wheel_traction( map &map_self,  const vehicle 
 units::angle ccb::domains::maps::shake_vehicle( map &map_self,  vehicle &veh, const int velocity_before,
                                  const units::angle &direction )
 {
-    map &here = get_map();
+    map &here = ( map_self.world() != nullptr && map_self.world()->active_map_context() != nullptr ) ?
+                map_self.world()->current_map() : g->runtime().current_map();
     const int d_vel = std::abs( veh.velocity - velocity_before ) / 100;
 
     std::vector<rider_data> riders = veh.get_riders();

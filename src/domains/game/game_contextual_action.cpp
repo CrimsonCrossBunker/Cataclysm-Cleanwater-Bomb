@@ -13,12 +13,13 @@
 #include "monster.h"
 #include "mp_inventory_activity.h"
 #include "mtype.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "vertical_movement.h"
 
 void game::execute_contextual_action( const action_id action, const tripoint_bub_ms &target )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     avatar &player_character = get_avatar();
 
     if( !can_interact_at( action, here, target ) ) {

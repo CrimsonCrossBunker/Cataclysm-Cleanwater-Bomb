@@ -133,6 +133,19 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const itype_id itype_water( "water" );
 static const itype_id itype_water_clean( "water_clean" );
@@ -250,7 +263,7 @@ void iexamine::set_plant_effective_growth_time( item &seed, time_duration effect
 
 void iexamine::water_plant( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     if( !ccb::internal::iexamine_split::reachable_crop( you, here, examp ) ) {
         return;
     }
@@ -317,7 +330,7 @@ void iexamine::water_plant( Character &you, const tripoint_bub_ms &examp )
 
 bool iexamine::can_water_plant( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const furn_t &furn = here.furn( examp ).obj();
     const int max_water = get_plant_max_water( furn );
     if( max_water <= 0 ) {

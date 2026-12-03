@@ -137,6 +137,19 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const itype_id itype_disassembly( "disassembly" );
@@ -161,7 +174,7 @@ void iexamine::ledge( Character &you, const tripoint_bub_ms &examp )
         ledge_glide,
     };
 
-    map &here = get_map();
+    map &here = target_map( you );
     if( !you.capabilities().requires_prompts || cata_mp::client_query_ledge_move( here.get_abs( examp ) ) ) {
         return;
     }
@@ -270,7 +283,7 @@ void iexamine::ledge( Character &you, const tripoint_bub_ms &examp )
 
 void iexamine::open_safe( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     submit_safe_interaction( you, here, { safe_action::open, you.pos_abs(),
                                           here.get_abs( examp ), here.furn( examp ).id()
                                         } );
@@ -278,7 +291,7 @@ void iexamine::open_safe( Character &you, const tripoint_bub_ms &examp )
 
 void iexamine::workbench( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
 
     if( get_option<bool>( "WORKBENCH_ALL_OPTIONS" ) ) {
         workbench_internal( you, examp, std::nullopt );
@@ -392,7 +405,7 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
     std::string name;
     bool is_undeployable = false;
     bool items_at_loc = false;
-    map &here = get_map();
+    map &here = target_map( you );
 
     if( part ) {
         name = part->part().name();
@@ -475,7 +488,7 @@ void iexamine::workbench_internal( Character &you, const tripoint_bub_ms &examp,
 void iexamine::workout( Character &you, const tripoint_bub_ms &examp )
 {
     const std::string prompt_msg = string_format(
-                                       _( "Use the %s to exercise?" ), get_map().furnname( examp ) );
+                                       _( "Use the %s to exercise?" ), target_map( you ).furnname( examp ) );
     if( !ccb::sim::prompts::confirm_iexamine_yn(
             "iexamine::workout", prompt_msg ) ) {
         none( you, examp );

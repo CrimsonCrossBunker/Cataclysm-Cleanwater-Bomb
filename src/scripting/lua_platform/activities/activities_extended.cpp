@@ -46,6 +46,8 @@
 #include "type_id.h"
 #include "units.h"
 
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/activities/activities_internal.h"
 
 namespace cata::lua_platform::activities_detail
@@ -94,7 +96,7 @@ item *resolve_map_pickup_item(
         };
         return nullptr;
     }
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_abs_ms absolute( locator.x, locator.y, locator.z );
     if( !here.inbounds( absolute ) ) {
         error = game_handle_error{
@@ -220,7 +222,10 @@ void install_pickup_at_api(
             return make_game_error_result( state, *error );
         }
         const tripoint_abs_ms target_abs( target.to_native() );
-        const tripoint_bub_ms target_local = get_map().get_bub( target_abs );
+        map &here = ( character->world() != nullptr &&
+                      character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
+                    g->runtime().current_map();
+        const tripoint_bub_ms target_local = here.get_bub( target_abs );
         Pickup::pick_info info( options.extra_moves_per_item, options.max_volume, options.max_mass );
         const drop_locations selected = pickup_selector( { target_local }, info );
         if( !selected.empty() ) {

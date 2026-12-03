@@ -45,6 +45,7 @@
 #include "json.h"
 #include "line.h"
 #include "localized_comparator.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_selector.h"
 #include "memory_fast.h"

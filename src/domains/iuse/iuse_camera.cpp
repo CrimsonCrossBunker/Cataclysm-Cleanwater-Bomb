@@ -145,6 +145,17 @@
 #include "domains/items/item_combat_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 
@@ -324,7 +335,8 @@ static void append_photo_background_and_meta(
                                           colorize( timestamp, c_light_blue ) );
 }
 
-static item::extended_photo_def photo_def_for_camera_point( const tripoint_bub_ms &aim_point,
+static item::extended_photo_def photo_def_for_camera_point( map &here,
+        const tripoint_bub_ms &aim_point,
         const tripoint_bub_ms &camera_pos,
         std::vector<monster *> &monster_vec, std::vector<Character *> &character_vec )
 {
@@ -335,7 +347,6 @@ static item::extended_photo_def photo_def_for_camera_point( const tripoint_bub_m
     std::vector<std::pair<std::string, std::string>> description_figures_status;
 
     const std::string timestamp = to_string( time_point( calendar::turn ) );
-    map &here = get_map();
     item::extended_photo_def photo;
     bool need_store_weather = false;
     int outside_tiles_num = 0;
@@ -479,14 +490,14 @@ static void item_save_monsters( Character &p, item &it, const std::vector<monste
     it.set_var( "CAMERA_MONSTER_PHOTOS", monster_photos );
 }
 
-static void finalize_camera_photo_shot( Character *p, item *edevice_photos,
+static void finalize_camera_photo_shot( map &here, Character *p, item *edevice_photos,
                                         const tripoint_bub_ms &trajectory_point,
                                         const int dist, const int photo_quality )
 {
     std::vector<item::extended_photo_def> extended_photos;
     std::vector<monster *> monster_vec;
     std::vector<Character *> character_vec;
-    item::extended_photo_def photo = photo_def_for_camera_point( trajectory_point, p->pos_bub(),
+    item::extended_photo_def photo = photo_def_for_camera_point( here, trajectory_point, p->pos_bub(),
                                      monster_vec, character_vec );
     photo.quality = photo_quality;
 
@@ -555,7 +566,7 @@ static std::optional<int> take_camera_photo( Character *p, item *it, item *edevi
         edevice_photos = ccb::domains::items::get_photo_gallery( *( it ) );
     }
 
-    map &here = get_map();
+    map &here = target_map( p );
     creature_tracker &creatures = get_creature_tracker();
     tripoint_bub_ms aim_point = here.get_bub( tripoint_abs_ms(
                                     aim_ans->target_coord->x, aim_ans->target_coord->y, aim_ans->target_coord->z ) );
@@ -630,7 +641,7 @@ static std::optional<int> take_camera_photo( Character *p, item *it, item *edevi
         if( incorrect_focus ) {
             photo_quality = photo_quality == 0 ? 0 : photo_quality - 1;
         }
-        finalize_camera_photo_shot( p, edevice_photos, trajectory_point, dist, photo_quality );
+        finalize_camera_photo_shot( here, p, edevice_photos, trajectory_point, dist, photo_quality );
         return 1;
     }
     return 1;

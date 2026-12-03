@@ -29,6 +29,7 @@
 #include "avatar_action.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
 #include "body_part_set.h"
 #include "calendar.h"
 #include "cata_scope_helpers.h"
@@ -440,7 +441,8 @@ void avatar_action::mounted_charge( avatar &you )
         return;
     }
 
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     const tripoint_bub_ms destination = trajectory.back();
     if( destination == you.pos_bub( here ) || destination.z() != you.pos_bub( here ).z() ) {
         return;
@@ -565,14 +567,16 @@ void avatar_action::mend( avatar &you, item_location loc )
 
 bool avatar_action::eat_here( Character &you )
 {
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     return cata_mp::is_client_mode() ? select_client_ground_food( you, here ) :
            start_ground_food( you, here );
 }
 
 void avatar_action::eat( avatar &you, item_location &loc )
 {
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
 
     if( !loc ) {
         you.cancel_activity();
@@ -674,7 +678,8 @@ void finish_plthrow_consume_and_throw( avatar &you, item_location &loc, item_loc
 void avatar_action::plthrow( avatar &you, item_location loc,
                              const std::optional<tripoint_bub_ms> &blind_throw_from_pos )
 {
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
 
     const bool in_shell = you.has_active_mutation( trait_SHELL2 ) ||
                           you.has_active_mutation( trait_SHELL3 );
@@ -795,7 +800,7 @@ static void update_lum( item_location loc, bool add )
 {
     switch( loc.where() ) {
         case item_location::type::map:
-            ccb::domains::maps::update_lum( get_map(),  loc, add );
+            ccb::domains::maps::update_lum( g->runtime().current_map(),  loc, add );
             break;
         default:
             break;
@@ -804,7 +809,8 @@ static void update_lum( item_location loc, bool add )
 
 void avatar_action::use_item( Character &you, item_location &loc, std::string const &method )
 {
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     std::string selected_method = method;
 
     if( you.has_effect( effect_incorporeal ) ) {

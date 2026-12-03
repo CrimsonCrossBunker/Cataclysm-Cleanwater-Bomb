@@ -31,6 +31,7 @@
 #include "messages.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "submap.h"
 #include "tileray.h"
 #include "translations.h"
@@ -174,7 +175,9 @@ bool teleport::teleport_creature( Creature &critter, int min_distance, int max_d
     int tries = 0;
     tripoint_bub_ms origin = critter.pos_bub();
     tripoint_bub_ms new_pos = origin;
-    map &here = get_map();
+    map &here = ( critter.world() != nullptr &&
+                  critter.world()->active_map_context() != nullptr ) ? critter.world()->current_map() :
+                g->runtime().current_map();
     do {
         int rangle = rng( 0, 360 );
         int rdistance = rng( min_distance, max_distance );
@@ -337,7 +340,9 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
     }
     Character *const p = critter.as_character();
     const bool c_is_u = p != nullptr && p->capabilities().requires_prompts;
-    map &here = get_map();
+    map &here = ( critter.world() != nullptr &&
+                  critter.world()->active_map_context() != nullptr ) ? critter.world()->current_map() :
+                g->runtime().current_map();
     tripoint_abs_ms abs_ms( here.get_abs( target ) );
     if( abs_ms.z() > OVERMAP_HEIGHT || abs_ms.z() < -OVERMAP_DEPTH ) {
         debugmsg( "%s cannot teleport to point %s: too high or too deep.", critter.get_name(),
@@ -421,7 +426,7 @@ bool teleport::teleport_to_point( Creature &critter, tripoint_bub_ms target, boo
 
 bool teleport::teleport_vehicle( vehicle &veh, const tripoint_abs_ms &dp, bool force )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     map *dest = &here;
     bool need_update = false;
     int z_change = 0;

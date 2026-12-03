@@ -11,6 +11,7 @@
 #include "translations.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/world_runtime.h"
 
 namespace
 {
@@ -198,7 +199,8 @@ bool npc::autonomous_tactical_step()
         return false;
     }
     autonomy.tactics_checked = calendar::turn;
-    map &here = get_map();
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
     const item_location weapon = get_wielded_item();
     const bool shooter = weapon && weapon->is_gun() && rules.has_flag( ally_rule::use_guns );
     const bool vulnerable = hp_percentage() < 40 || ( shooter && weapon->ammo_remaining() == 0 );
@@ -247,8 +249,8 @@ bool npc::autonomous_tactical_step()
     std::optional<tripoint_bub_ms> best;
     for( size_t i = 0; i < std::min<size_t>( positions.size(), 6 ); ++i ) {
         if( update_path( positions[i].second, true ) && !path.empty() ) {
-            const bool unsafe_route = std::any_of( path.begin(), path.end(), [this]( const auto & p ) {
-                return sees_dangerous_field( p ) || is_no_go_position( get_map().get_abs( p ) );
+            const bool unsafe_route = std::any_of( path.begin(), path.end(), [this, &here]( const auto & p ) {
+                return sees_dangerous_field( p ) || is_no_go_position( here.get_abs( p ) );
             } );
             if( !unsafe_route ) {
                 best = positions[i].second;

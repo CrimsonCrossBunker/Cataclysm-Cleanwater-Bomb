@@ -1,5 +1,17 @@
 #include "mon_internal.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const ammo_effect_str_id ammo_effect_NO_OVERSHOOT( "NO_OVERSHOOT" );
 static const damage_type_id damage_stab( "stab" );
@@ -27,7 +39,7 @@ static const species_id species_ZOMBIE( "ZOMBIE" );
 
 static Creature *sting_get_target( monster *z, float range = 5.0f )
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     Creature *target = z->attack_target();
 
@@ -91,7 +103,7 @@ bool mattack::disappear( monster *z )
 
 bool mattack::depart( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
     if( z->has_flag( mon_flag_FLIES ) && here.is_outside( z->pos_bub() ) ) {
         add_msg_if_player_sees( *z, m_info, _( "The %s turns to a steady climb before departing." ),
                                 z->name() );
@@ -341,7 +353,7 @@ bool mattack::jackson( monster *z )
 
 bool mattack::dance( monster *z )
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     if( get_player_view().sees( here, *z ) ) {
         switch( rng( 1, 10 ) ) {
@@ -383,7 +395,7 @@ bool mattack::dance( monster *z )
 
 bool mattack::dogthing( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     if( z == nullptr ) {
         // TODO: replace pointers with references
@@ -465,7 +477,7 @@ bool mattack::ratking( monster *z )
 
 bool mattack::slimespring( monster *z )
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     Character &player_character = get_player_character();
     if( rl_dist( z->pos_abs(), player_character.pos_abs() ) > 30 ) {

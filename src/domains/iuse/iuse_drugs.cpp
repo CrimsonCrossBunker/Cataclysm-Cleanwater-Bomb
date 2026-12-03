@@ -147,6 +147,19 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const efftype_id effect_datura( "datura" );
 static const efftype_id effect_dermatik( "dermatik" );
@@ -260,7 +273,7 @@ std::optional<int> iuse::sewage( Character *p, item *, const tripoint_bub_ms & )
 
 std::optional<int> iuse::honeycomb( Character *p, item *, const tripoint_bub_ms & )
 {
-    get_map().spawn_item( p->pos_bub(), itype_wax, 2 );
+    target_map( p ).spawn_item( p->pos_bub(), itype_wax, 2 );
     return 1;
 }
 
@@ -378,7 +391,7 @@ std::optional<int> iuse::meth( Character *p, item *, const tripoint_bub_ms & )
         } else {
             duration *= ( p->has_trait( trait_LIGHTWEIGHT ) ? 1.8 : 1.5 );
         }
-        map &here = get_map();
+        map &here = target_map( p );
         // breathe out some smoke
         for( int i = 0; i < 3; i++ ) {
             point_rel_ms offset( rng( -2, 2 ), rng( -2, 2 ) );

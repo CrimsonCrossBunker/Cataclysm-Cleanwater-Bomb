@@ -18,6 +18,7 @@
 #include "event.h"
 #include "event_bus.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "generic_factory.h"
 #include "item.h"
 #include "lua_platform_content.h"
@@ -27,6 +28,7 @@
 #include "messages.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "domains/character/char_combat_ops.h"
@@ -373,7 +375,9 @@ void trap::trigger( const tripoint_bub_ms &pos, Creature *creature,
     if( creature != nullptr && !is_real_creature ) {
         return;
     }
-    map &here = get_map();
+    map &here = ( creature != nullptr && creature->world() != nullptr &&
+                  creature->world()->active_map_context() != nullptr ) ?
+                creature->world()->current_map() : g->runtime().current_map();
     const bool consume_on_trigger = has_flag( json_flag_CONSUME_ON_TRIGGER );
     const std::optional<bool> continue_native =
         cata::lua_platform::invoke_trap_trigger_handler(

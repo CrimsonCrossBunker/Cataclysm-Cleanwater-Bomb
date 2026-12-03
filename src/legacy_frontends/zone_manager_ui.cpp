@@ -16,6 +16,7 @@
 #include "game.h"
 #include "legacy_frontends/game_windows.h"
 #include "legacy_frontends/input/input_context.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "line.h"
 #include "map.h"
 #include "mp_client_conn.h"

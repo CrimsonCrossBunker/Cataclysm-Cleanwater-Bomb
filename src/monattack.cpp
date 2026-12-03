@@ -5,6 +5,7 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const bionic_id bio_uncanny_dodge( "bio_uncanny_dodge" );
 static const damage_type_id damage_cut( "cut" );
@@ -40,7 +41,9 @@ bool mattack::fungus_fortify( monster *z )
         player_character.has_trait( trait_THRESH_MYCUS ) ) {
         mycus = true;
     }
-    map &here = get_map();
+    map &here = ( z->world() != nullptr && z->world()->active_map_context() != nullptr )
+                ? z->world()->current_map()
+                : g->runtime().current_map();
     if( player_character.has_trait( trait_MARLOSS ) &&
         player_character.has_trait( trait_MARLOSS_BLUE ) &&
         !player_character.crossed_threshold() && !mycus ) {
@@ -282,7 +285,9 @@ void riotbot_fire_flash( monster *z, map &here, const tripoint_bub_ms &z_pos,
 
 bool mattack::riotbot( monster *z )
 {
-    map &here = get_map();
+    map &here = ( z->world() != nullptr && z->world()->active_map_context() != nullptr )
+                ? z->world()->current_map()
+                : g->runtime().current_map();
     const tripoint_bub_ms z_pos = z->pos_bub( here );
 
     Creature *target = z->attack_target();

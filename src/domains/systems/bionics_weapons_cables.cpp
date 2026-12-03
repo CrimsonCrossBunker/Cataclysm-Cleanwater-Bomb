@@ -43,6 +43,8 @@
 #include "color.h"
 #include "condition.h"
 #include "coordinates.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "creature.h"
 #include "damage.h"
 #include "debug.h"
@@ -286,7 +288,6 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
         }
     }
     const safe_reference<Creature> character_reference = get_safe_reference();
-    const map &here = get_map();
 
     const auto can_deactivate = can_deactivate_bionic( initial_bio, eff_only );
     body_state_.bio_flag_cache.clear();
@@ -333,6 +334,9 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
         if( bio.get_uid() == get_weapon_bionic_uid() ) {
             bio.set_weapon( *get_wielded_item() );
             add_msg_if_player( _( "You withdraw your %s." ), inventory_.weapon.tname() );
+            const map &here = ( world() != nullptr &&
+                                world()->active_map_context() != nullptr ) ? world()->current_map() :
+                              g->runtime().current_map();
             if( get_player_view().sees( here, pos_bub( here ) ) ) {
                 if( identity_.male ) {
                     add_msg_if_npc( m_info, _( "<npcname> withdraws his %s." ), inventory_.weapon.tname() );
@@ -347,11 +351,14 @@ bool Character::deactivate_bionic( bionic &initial_bio, bool eff_only )
     } else if( bio.id == bio_cqb ) {
         progression_.martial_arts_data->selected_style_check();
     } else if( bio.id == bio_remote ) {
-        if( get_remote_vehicle( *this, get_map() ) != nullptr &&
+        map &here = ( world() != nullptr &&
+                      world()->active_map_context() != nullptr ) ? world()->current_map() :
+                    g->runtime().current_map();
+        if( get_remote_vehicle( *this, here ) != nullptr &&
             !ccb::domains::character::has_active_item( *this,  itype_remotevehcontrol ) ) {
-            set_remote_vehicle( *this, get_map(), nullptr );
+            set_remote_vehicle( *this, here, nullptr );
         }
-        if( radio_car_uses_bionic( *this, get_map(), deactivation_uid ) ) {
+        if( radio_car_uses_bionic( *this, here, deactivation_uid ) ) {
             disconnect_radio_car( *this );
         }
     }
@@ -512,7 +519,9 @@ std::vector<vehicle *> ccb::domains::character::get_cable_vehicle( const Charact
         return remote_vehicles;
     }
 
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ?
+                char_self.world()->current_map() : g->runtime().current_map();
 
     for( const item_location &cable : cables ) {
         if( ccb::domains::items::link( *(cable) ).t_veh ) {

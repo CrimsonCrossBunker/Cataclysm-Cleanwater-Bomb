@@ -145,6 +145,17 @@
 #include "domains/character/char_movement_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/items/item_firearm_ops.h"
@@ -159,7 +170,7 @@ static const trait_id trait_THRESH_LUPINE( "THRESH_LUPINE" );
 
 std::optional<int> iuse::petfood( Character *p, item *it, const tripoint_bub_ms & )
 {
-    map &here = get_map();
+    map &here = target_map( p );
 
     if( !it->is_comestible() ) {
         p->add_msg_if_player( _( "You doubt someone would want to eat %1$s." ), it->tname() );
@@ -249,7 +260,7 @@ static bool good_fishing_spot( const tripoint_bub_ms &pos, Character *p )
     std::unordered_set<tripoint_bub_ms> fishable_locations = g->get_fishable_locations_bub(
             MAX_VIEW_DISTANCE, pos );
     std::vector<monster *> fishables = g->get_fishable_monsters( fishable_locations );
-    map &here = get_map();
+    map &here = target_map( p );
     overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
                          ? *here.world()->overmaps()
                          : ( ( p && p->world() && p->world()->overmaps() )
@@ -280,7 +291,7 @@ std::optional<int> iuse::fishing_rod( Character *p, item *it, const tripoint_bub
     if( ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
-    map &here = get_map();
+    map &here = target_map( p );
     std::optional<tripoint_bub_ms> found;
     for( const tripoint_bub_ms &pnt : here.points_in_radius( p->pos_bub(), 1 ) ) {
         if( here.has_flag( ter_furn_flag::TFLAG_FISHABLE, pnt ) && good_fishing_spot( pnt, p ) ) {
@@ -308,7 +319,7 @@ std::optional<int> iuse::fishing_rod( Character *p, item *it, const tripoint_bub
 
 std::optional<int> iuse::fish_trap( Character *p, item *it, const tripoint_bub_ms & )
 {
-    map &here = get_map();
+    map &here = target_map( p );
     // Handle deploying fish trap.
     if( it->active ) {
         it->active = false;
@@ -364,7 +375,7 @@ std::optional<int> iuse::fish_trap( Character *p, item *it, const tripoint_bub_m
 
 std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    map &here = get_map();
+    map &here = target_map( p );
     // Handle processing fish trap over time.
     if( it->ammo_remaining( ) == 0 ) {
         it->active = false;
@@ -455,7 +466,7 @@ std::optional<int> iuse::fish_trap_tick( Character *p, item *it, const tripoint_
 
 std::optional<int> iuse::dog_whistle( Character *p, item *it, const tripoint_bub_ms & )
 {
-    const map &here = get_map();
+    const map &here = target_map( p );
 
     if( !p->capabilities().requires_prompts ) {
         return std::nullopt;

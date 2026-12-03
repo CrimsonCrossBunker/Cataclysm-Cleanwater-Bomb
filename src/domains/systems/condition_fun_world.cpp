@@ -310,7 +310,7 @@ conditional_t::func f_vehicle_owned_by_avatar( bool is_npc )
 
 conditional_t::func f_player_see( bool is_npc )
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
 
     return [is_npc, &here]( const_dialogue const & d ) {
         if( d.has_actor( is_npc ) ) {
@@ -323,7 +323,7 @@ conditional_t::func f_player_see( bool is_npc )
 
 conditional_t::func f_see_opposite( bool is_npc )
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
 
     return [is_npc, &here]( const_dialogue const & d ) {
         if( d.const_actor( is_npc )->get_const_creature() &&
@@ -339,14 +339,18 @@ conditional_t::func f_see_opposite( bool is_npc )
 conditional_t::func f_see_opposite_coordinates( bool is_npc )
 {
     return [is_npc]( const_dialogue const & d ) {
-        if( d.const_actor( is_npc )->get_const_creature() &&
-            d.const_actor( !is_npc )->get_const_creature() ) {
-            tripoint_bub_ms alpha_pos = d.const_actor( is_npc )->get_const_creature()->pos_bub();
-            tripoint_bub_ms beta_pos = d.const_actor( !is_npc )->get_const_creature()->pos_bub();
+        const Creature *c_alpha = d.const_actor( is_npc )->get_const_creature();
+        const Creature *c_beta = d.const_actor( !is_npc )->get_const_creature();
+        if( c_alpha && c_beta ) {
+            const map &here = ( c_alpha->world() != nullptr &&
+                                c_alpha->world()->active_map_context() != nullptr ) ?
+                              c_alpha->world()->current_map() : g->runtime().current_map();
+            tripoint_bub_ms alpha_pos = c_alpha->pos_bub( here );
+            tripoint_bub_ms beta_pos = c_beta->pos_bub( here );
 
             // function is made specifically to bypass light level, and the only way to pick the creature vision distance is affected by light level
             // hence MAX_VIEW_DISTANCE
-            return get_map().sees( alpha_pos, beta_pos, MAX_VIEW_DISTANCE );
+            return here.sees( alpha_pos, beta_pos, MAX_VIEW_DISTANCE );
 
         } else {
             return false;
@@ -455,7 +459,7 @@ conditional_t::func f_is_in_vehicle( bool is_npc )
 
 conditional_t::func f_is_controlling_vehicle( bool is_npc )
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
 
     return [is_npc, &here]( const_dialogue const & d ) {
         const_talker const *actor = d.const_actor( is_npc );
@@ -468,7 +472,7 @@ conditional_t::func f_is_controlling_vehicle( bool is_npc )
 
 conditional_t::func f_is_driving( bool is_npc )
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
 
     return [is_npc, &here]( const_dialogue const & d ) {
         const_talker const *actor = d.const_actor( is_npc );
@@ -506,7 +510,7 @@ conditional_t::func f_tile_is_outside( const JsonObject &jo, std::string_view me
     optional( jo, false, member, loc_var );
 
     return [loc_var]( const_dialogue const & d ) {
-        map &here = get_map();
+        map &here = g->runtime().current_map();
         tripoint_abs_ms target_location;
         if( loc_var.has_value() ) {
             target_location = read_var_value( *loc_var, d ).tripoint();
@@ -519,7 +523,7 @@ conditional_t::func f_tile_is_outside( const JsonObject &jo, std::string_view me
 
 conditional_t::func f_is_underwater( bool is_npc )
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
 
     return [is_npc, &here]( const_dialogue const & d ) {
         return here.is_divable( d.const_actor( is_npc )->pos_bub( here ) );
@@ -544,7 +548,7 @@ conditional_t::func f_line_of_sight( const JsonObject &jo, std::string_view memb
         with_fields = jo.get_bool( "with_fields" );
     }
     return [range, loc_var_1, loc_var_2, with_fields]( const_dialogue const & d ) {
-        map &here = get_map();
+        map &here = g->runtime().current_map();
         tripoint_bub_ms loc_1 = here.get_bub( read_var_value( loc_var_1, d ).tripoint() );
         tripoint_bub_ms loc_2 = here.get_bub( read_var_value( loc_var_2, d ).tripoint() );
 
@@ -583,7 +587,7 @@ conditional_t::func f_map_ter_furn_with_flag( const JsonObject &jo, std::string_
         terrain = false;
     }
     return [terrain, furn_type, loc_var]( const_dialogue const & d ) {
-        map &here = get_map();
+        map &here = g->runtime().current_map();
         tripoint_bub_ms loc = here.get_bub( read_var_value( loc_var, d ).tripoint() );
         if( terrain ) {
             return here.ter( loc )->has_flag( furn_type.evaluate( d ) );
@@ -597,7 +601,7 @@ conditional_t::func f_map_is_passable( const JsonObject &jo, std::string_view me
 {
     var_info loc_var = read_var_info( jo.get_object( member ) );
     return [loc_var]( const_dialogue const & d ) {
-        map &here = get_map();
+        map &here = g->runtime().current_map();
         const tripoint_bub_ms loc = here.get_bub( read_var_value( loc_var, d ).tripoint() );
         return !here.impassable( loc );
     };
@@ -609,7 +613,7 @@ conditional_t::func f_map_ter_furn_id( const JsonObject &jo, std::string_view me
     var_info loc_var = read_var_info( jo.get_object( "loc" ) );
 
     return [member, furn_type, loc_var]( const_dialogue const & d ) {
-        map &here = get_map();
+        map &here = g->runtime().current_map();
         tripoint_bub_ms loc = here.get_bub( read_var_value( loc_var, d ).tripoint() );
         if( member == "map_terrain_id" ) {
             return here.ter( loc ) == ter_id( furn_type.evaluate( d ) );
@@ -645,7 +649,7 @@ conditional_t::func f_map_is_outside( const JsonObject &jo, std::string_view mem
 {
     var_info loc_var = read_var_info( jo.get_member( member ) );
     return [loc_var]( const_dialogue const & d ) {
-        map &here = get_map();
+        map &here = g->runtime().current_map();
         tripoint_bub_ms loc = here.get_bub( read_var_value( loc_var, d ).tripoint() );
         if( here.inbounds( loc ) ) {
             return !here.is_outside( loc );
@@ -659,7 +663,7 @@ conditional_t::func f_map_is_outside( const JsonObject &jo, std::string_view mem
 conditional_t::func f_is_on_terrain( const JsonObject &jo, std::string_view member,
                                      bool is_npc )
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
 
     str_or_var terrain_type = get_str_or_var( jo.get_member( member ), member, true );
     return [terrain_type, is_npc, &here]( const_dialogue const & d ) {
@@ -670,7 +674,7 @@ conditional_t::func f_is_on_terrain( const JsonObject &jo, std::string_view memb
 conditional_t::func f_is_on_furniture( const JsonObject &jo, std::string_view member,
                                        bool is_npc )
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
 
     str_or_var furn_type = get_str_or_var( jo.get_member( member ), member, true );
     return [furn_type, is_npc, &here]( const_dialogue const & d ) {
@@ -681,7 +685,7 @@ conditional_t::func f_is_on_furniture( const JsonObject &jo, std::string_view me
 conditional_t::func f_is_on_terrain_with_flag( const JsonObject &jo, std::string_view member,
         bool is_npc )
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
 
     str_or_var terrain_type = get_str_or_var( jo.get_member( member ), member, true );
     return [terrain_type, is_npc, &here]( const_dialogue const & d ) {
@@ -692,7 +696,7 @@ conditional_t::func f_is_on_terrain_with_flag( const JsonObject &jo, std::string
 conditional_t::func f_is_on_furniture_with_flag( const JsonObject &jo, std::string_view member,
         bool is_npc )
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
 
     str_or_var furn_type = get_str_or_var( jo.get_member( member ), member, true );
     return [furn_type, is_npc, &here]( const_dialogue const & d ) {
@@ -703,7 +707,7 @@ conditional_t::func f_is_on_furniture_with_flag( const JsonObject &jo, std::stri
 conditional_t::func f_is_in_field( const JsonObject &jo, std::string_view member,
                                    bool is_npc )
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
 
     str_or_var field_type = get_str_or_var( jo.get_member( member ), member, true );
     return [field_type, is_npc, &here]( const_dialogue const & d ) {
@@ -725,7 +729,12 @@ conditional_t::func f_can_see_location( const JsonObject &jo, std::string_view m
     var_info target = read_var_info( jo.get_member( member ) );
     return [is_npc, target]( const_dialogue const & d ) {
         tripoint_abs_ms const &target_pos = read_var_value( target, d ).tripoint();
-        return d.const_actor( is_npc )->can_see_location( get_map().get_bub( target_pos ) );
+        const_talker const *actor = d.const_actor( is_npc );
+        const Creature *c = actor->get_const_creature();
+        const map &here = ( c != nullptr && c->world() != nullptr &&
+                            c->world()->active_map_context() != nullptr ) ? c->world()->current_map() :
+                          g->runtime().current_map();
+        return actor->can_see_location( here.get_bub( target_pos ) );
     };
 }
 

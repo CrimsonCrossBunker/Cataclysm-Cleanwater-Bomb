@@ -13,6 +13,7 @@
 #include "creature.h"
 #include "debug.h"
 #include "enums.h"
+#include "game.h"
 #include "gun_mode.h"
 #include "item.h"
 #include "item_contents.h"
@@ -26,6 +27,7 @@
 #include "point.h"
 #include "projectile.h"
 #include "ranged.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
@@ -41,6 +43,18 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+
+namespace
+{
+
+map &turret_runtime_map( const vehicle *veh )
+{
+    return ( veh != nullptr && veh->world() != nullptr &&
+             veh->world()->active_map_context() != nullptr ) ?
+           veh->world()->current_map() : g->runtime().current_map();
+}
+
+} // namespace
 
 static const ammo_effect_str_id ammo_effect_BOUNCE( "BOUNCE" );
 
@@ -106,7 +120,7 @@ bool turret_data::uses_vehicle_tanks_or_batteries() const
 
 int turret_data::ammo_remaining() const
 {
-    map &here = get_map();
+    map &here = turret_runtime_map( veh );
 
     if( !veh || !part ) {
         return 0;
@@ -135,7 +149,8 @@ const itype *turret_data::ammo_data() const
         // post-prep ammo identity, not the empty pre-fire pocket state.
         item gun_copy( part->base );
         const gun_mode_id mode = ccb::domains::items::gun_get_mode_id( gun_copy );
-        vehicle::prepare_multimag_pockets( *veh, get_map(), gun_copy, mode, ammo_current() );
+        vehicle::prepare_multimag_pockets( *veh, turret_runtime_map( veh ), gun_copy, mode,
+                                           ammo_current() );
         return ccb::domains::items::ammo_data( gun_copy );
     }
     if( uses_vehicle_tanks_or_batteries() ) {
@@ -252,7 +267,8 @@ std::set<ammo_effect_str_id> turret_data::ammo_effects() const
         // copy and read effects from the resulting ammo_data.
         item gun_copy( part->base );
         const gun_mode_id mode = ccb::domains::items::gun_get_mode_id( gun_copy );
-        vehicle::prepare_multimag_pockets( *veh, get_map(), gun_copy, mode, ammo_current() );
+        vehicle::prepare_multimag_pockets( *veh, turret_runtime_map( veh ), gun_copy, mode,
+                                           ammo_current() );
         auto res = ccb::domains::items::ammo_effects( gun_copy );
         if( const itype *ad = ccb::domains::items::ammo_data( gun_copy ) ) {
             res.insert( ad->ammo->ammo_effects.begin(), ad->ammo->ammo_effects.end() );
@@ -277,7 +293,8 @@ int turret_data::range() const
         // temp copy so range reflects what the firing path will actually load.
         item gun_copy( part->base );
         const gun_mode_id mode = ccb::domains::items::gun_get_mode_id( gun_copy );
-        vehicle::prepare_multimag_pockets( *veh, get_map(), gun_copy, mode, ammo_current() );
+        vehicle::prepare_multimag_pockets( *veh, turret_runtime_map( veh ), gun_copy, mode,
+                                           ammo_current() );
         int res = ccb::domains::items::gun_range( gun_copy );
         if( const itype *ad = ccb::domains::items::ammo_data( gun_copy ) ) {
             res += ad->ammo->range;
@@ -359,7 +376,8 @@ std::vector<multimag_display_pocket> turret_data::multimag_display_state() const
     }
     item gun_copy( gun );
     const std::map<std::string, multimag_pocket_state> bindings =
-        vehicle::prepare_multimag_pockets( *veh, get_map(), gun_copy, mode, ammo_current() );
+        vehicle::prepare_multimag_pockets( *veh, turret_runtime_map( veh ), gun_copy, mode,
+                                           ammo_current() );
     for( const pocket_consumption_entry &pce : *entries ) {
         multimag_display_pocket dp;
         dp.pocket_id = pce.pocket;
@@ -388,7 +406,7 @@ std::vector<multimag_display_pocket> turret_data::multimag_display_state() const
 
 turret_data::status turret_data::query() const
 {
-    map &here = get_map();
+    map &here = turret_runtime_map( veh );
 
     if( !veh || !part ) {
         return status::invalid;
@@ -428,7 +446,7 @@ turret_data::status turret_data::query() const
 
 void turret_data::prepare_fire( Character &you, int sweep_rounds )
 {
-    map &here = get_map();
+    map &here = turret_runtime_map( veh );
 
     // prevent turrets from shooting their own vehicles
     you.add_effect( effect_on_roof, 1_turns );
@@ -544,36 +562,37 @@ int turret_data::fire( Character &c, map *here, const tripoint_bub_ms &target,
 void ccb::domains::vehicles::interaction::turrets_aim_and_fire_single( vehicle &veh_self )
 {
     avatar &who = get_avatar();
-    use_vehicle_turrets( who, get_map(), veh_self, who.pos_abs(), "aim_single" );
+    use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(), "aim_single" );
 }
 
 bool ccb::domains::vehicles::interaction::turrets_aim_and_fire_all_manual( vehicle &veh_self,  bool show_msg )
 {
     avatar &who = get_avatar();
-    return use_vehicle_turrets( who, get_map(), veh_self, who.pos_abs(), "aim_manual", show_msg );
+    return use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(),
+                                "aim_manual", show_msg );
 }
 
 void ccb::domains::vehicles::interaction::turrets_override_automatic_aim( vehicle &veh_self )
 {
     avatar &who = get_avatar();
-    use_vehicle_turrets( who, get_map(), veh_self, who.pos_abs(), "aim_auto" );
+    use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(), "aim_auto" );
 }
 
 void ccb::domains::vehicles::interaction::turrets_set_targeting( vehicle &veh_self )
 {
     avatar &who = get_avatar();
-    use_vehicle_turrets( who, get_map(), veh_self, who.pos_abs(), "targeting" );
+    use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(), "targeting" );
 }
 
 void ccb::domains::vehicles::interaction::turrets_set_mode( vehicle &veh_self )
 {
     avatar &who = get_avatar();
-    use_vehicle_turrets( who, get_map(), veh_self, who.pos_abs(), "mode" );
+    use_vehicle_turrets( who, turret_runtime_map( &veh_self ), veh_self, who.pos_abs(), "mode" );
 }
 
 npc &vehicle_part::get_targeting_npc( vehicle &veh )
 {
-    map &here = get_map();
+    map &here = turret_runtime_map( &veh );
 
     // Make a fake NPC to represent the targeting system
     if( !cpu.brain ) {
@@ -601,7 +620,7 @@ npc &vehicle_part::get_targeting_npc( vehicle &veh )
 
 int ccb::domains::vehicles::interaction::automatic_fire_turret( vehicle &veh_self,  vehicle_part &pt )
 {
-    map &here = get_map();
+    map &here = turret_runtime_map( &veh_self );
 
     turret_data gun = ccb::domains::vehicles::interaction::turret_query( veh_self,  pt );
 

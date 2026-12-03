@@ -31,6 +31,7 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
+#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "messages.h"
@@ -40,6 +41,7 @@
 #include "player_activity.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "bodypart.h"
@@ -349,7 +351,10 @@ std::optional<bool> try_apply_lifecycle_and_social_message( const std::string &m
     // really "your character died".
     if( msg.find( R"("type":"you_died")" ) != std::string::npos ) {
         add_msg( m_bad, "%s", _( "You died." ) );
-        you.die( &get_map(), nullptr );
+        map &here = ( you.world() != nullptr &&
+                      you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
+                    g->runtime().current_map();
+        you.die( &here, nullptr );
         return true;
     }
 

@@ -119,6 +119,8 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const itype_id itype_brazier( "brazier" );
 static const skill_id skill_survival( "survival" );
@@ -358,7 +360,7 @@ float firestarter_actor::light_mod( map *here, const tripoint_bub_ms &pos ) cons
 
 int firestarter_actor::moves_cost_by_fuel( const tripoint_bub_ms &pos ) const
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     if( ccb::domains::maps::flammable_items_at( here,  pos, 100 ) ) {
         return moves_cost_fast;
     }
@@ -542,7 +544,9 @@ std::optional<int> firestarter_actor::use_firestarter( Character *p, item &it, m
 bool firestarter_actor::npc_start_fire( npc &who, item &tool,
                                         const tripoint_bub_ms &fire_pos ) const
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
+                ? who.world()->current_map()
+                : g->runtime().current_map();
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const auto source = tool.get_safe_reference();

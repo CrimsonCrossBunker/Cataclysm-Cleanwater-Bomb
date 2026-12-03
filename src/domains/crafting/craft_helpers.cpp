@@ -50,6 +50,7 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
+#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -103,6 +104,7 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_runtime.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
 #endif
@@ -163,10 +165,11 @@ item_location set_item_inventory( Character &p, item &newit )
  */
 item_location set_item_map( const tripoint_bub_ms &loc, item &newit )
 {
+    map &here = g->runtime().current_map();
     // Includes loc
     for( const tripoint_bub_ms &tile : closest_points_first( loc, 2 ) ) {
         // Pass false to disallow overflow, null_item_reference indicates failure.
-        item *it_on_map = &get_map().add_item_or_charges( tile, newit, false );
+        item *it_on_map = &here.add_item_or_charges( tile, newit, false );
         if( it_on_map != &null_item_reference() ) {
             return item_location( map_cursor( tile ), it_on_map );
         }
@@ -183,7 +186,8 @@ item_location set_item_map( const tripoint_bub_ms &loc, item &newit )
 void set_item_map_copies( const tripoint_bub_ms &loc, item &exemplar, int copies )
 {
     int remaining = copies;
-    item &first_added = get_map().add_item_or_charges( loc, exemplar, remaining, true );
+    item &first_added = g->runtime().current_map().add_item_or_charges( loc, exemplar, remaining,
+        true );
     const bool total_failure = &first_added == &null_item_reference();
     if( total_failure ) {
         debugmsg( "Could not place %d %s on map near (%d, %d, %d)", copies, exemplar.tname(),
@@ -202,7 +206,8 @@ void set_item_map_copies( const tripoint_bub_ms &loc, item &exemplar, int copies
 item_location set_item_map_or_vehicle( const Character &p, const tripoint_bub_ms &loc,
                                        item &newit )
 {
-    map &here = get_map();
+    map &here = ( p.world() != nullptr && p.world()->active_map_context() != nullptr ) ?
+                p.world()->current_map() : g->runtime().current_map();
     if( const std::optional<vpart_reference> vp = here.veh_at( loc ).cargo() ) {
         vehicle &veh = vp->vehicle();
         if( const std::optional<vehicle_stack::iterator> it = veh.add_item( here, vp->part(), newit ) ) {
@@ -252,7 +257,8 @@ std::optional<tripoint_bub_ms> craft_placement_target(
 
     // Check if we are standing next to a workbench. If so, just use that.
     float best_bench_multi = 0.0f;
-    map &here = get_map();
+    map &here = ( ch.world() != nullptr && ch.world()->active_map_context() != nullptr ) ?
+                ch.world()->current_map() : g->runtime().current_map();
     for( const tripoint_bub_ms &adj : here.points_in_radius( ch.pos_bub(), 1 ) ) {
         if( here.dangerous_field_at( adj ) ||
             get_craft_reservations().craft_site_reserved( here.get_abs( adj ) ) ) {
@@ -323,7 +329,11 @@ Character *resolve_crafter( const character_id &cid )
 
 step_source_context resolve_step_source( const item &craft, const item_location &loc )
 {
-    map &m = get_map();
+    const Character *carrier = ( loc.where_recursive() == item_location::type::character ) ?
+                               loc.carrier() : nullptr;
+    const map &m = ( carrier != nullptr && carrier->world() != nullptr &&
+                     carrier->world()->active_map_context() != nullptr ) ?
+                   carrier->world()->current_map() : g->runtime().current_map();
     step_source_context src;
     src.origin = m.get_bub( loc.pos_abs() );
     src.radius = pickup_range;
@@ -540,7 +550,7 @@ std::optional < tripoint_bub_ms > craft_loc_for_complete( const item_location &l
     if( loc.where_recursive() == item_location::type::character ) {
         return std::nullopt;
     }
-    return get_map().get_bub( loc.pos_abs() );
+    return g->runtime().current_map().get_bub( loc.pos_abs() );
 }
 
 // 5% bucket count (0..20) a step should reach at progress fraction `f`.  Bucket
@@ -671,7 +681,9 @@ item_location place_disassembly_result( Character &who, map &here, item_location
 void deliver_immediate_disassembly_liquids( Character &who, std::vector < item_location > &liquids )
 {
     const character_action_guard lifetime( who );
-    const auto context = get_map().get_context_reference();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
+    const auto context = here.get_context_reference();
     const auto generation = who.mind().activity.identity_generation();
     while( lifetime && context && who.mind().activity.identity_generation() == generation &&
            !liquids.empty() ) {

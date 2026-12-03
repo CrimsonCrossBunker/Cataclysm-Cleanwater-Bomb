@@ -437,7 +437,9 @@ void handle_remote_melee( remote_player_session &recipient, npc *remote, const J
                         mode == "technique" ? melee_action::technique : melee_action::strike;
         intent.technique = matec_id( jo.get_string( "technique", "" ) );
         intent.allow_collateral = jo.get_bool( "allow_collateral", false );
-        map &here = get_map();
+        map &here = ( remote != nullptr && remote->world() != nullptr &&
+                      remote->world()->active_map_context() != nullptr ) ? remote->world()->current_map() :
+                    g->runtime().current_map();
         creature_tracker &tracker = get_creature_tracker();
         Creature *target = here.inbounds( intent.target ) ?
                            tracker.creature_at( here.get_bub( intent.target ), true ) : nullptr;

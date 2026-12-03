@@ -1,5 +1,6 @@
 #include "npc_internal.h"
 #include "sim/prompts/inventory_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -358,7 +359,9 @@ bool npc::wear_if_wanted( const item &it, std::string &reason, item_location *of
 
 void npc::stow_item( item &it )
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
 
     bool stow_bionic_weapon = ccb::domains::character::is_using_bionic_weapon( *this )
                               && get_wielded_item().get_item() == &it;
@@ -453,7 +456,9 @@ bool npc::wield( item &it )
             if( !Character::wield( extracted, retrieve_mv ) ) {
                 // can_wield passed above, so this should not happen.
                 // If it does, put the item into inventory or drop it.
-                map &here = get_map();
+                map &here = ( world() != nullptr &&
+                              world()->active_map_context() != nullptr ) ? world()->current_map() :
+                            g->runtime().current_map();
                 if( ccb::domains::character::can_stash( *this,  extracted ) ) {
                     i_add( extracted, true, nullptr, nullptr, true, false );
                 } else {

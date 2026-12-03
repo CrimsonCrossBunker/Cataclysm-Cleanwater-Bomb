@@ -53,6 +53,7 @@
 #include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
+#include "sim/world/world_runtime.h"
 #include "math_parser_diag_value.h"
 #include "messages.h"
 #include "mission.h"
@@ -395,7 +396,8 @@ std::pair<int, int> Character::climate_control_strength() const
     int power_heat = enchantment_cache->get_value_add( enchant_vals::mod::CLIMATE_CONTROL_HEAT );
     int power_chill = enchantment_cache->get_value_add( enchant_vals::mod::CLIMATE_CONTROL_CHILL );
 
-    map &here = get_map();
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
     if( has_trait( trait_M_SKIN3 ) &&
         here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, pos_bub() ) &&
         in_sleep_state() ) {

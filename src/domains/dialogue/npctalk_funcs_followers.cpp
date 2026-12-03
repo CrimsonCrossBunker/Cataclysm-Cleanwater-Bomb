@@ -15,6 +15,14 @@ overmapbuffer &actor_overmaps( const Character &who )
     }
     return *g->runtime().overmaps();
 }
+
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
 } // namespace
 
 static const efftype_id effect_allow_sleep( "allow_sleep" );
@@ -260,7 +268,7 @@ void talk_function::deny_personal_info( npc &p )
 
 void talk_function::hostile( npc &p )
 {
-    const map &here = get_map();
+    const map &here = target_map( p );
 
     if( p.get_attitude() == NPCATT_KILL ) {
         return;
@@ -329,7 +337,7 @@ bool talk_function::drop_stolen_item( item &cur_item, npc &p )
 
 bool talk_function::drop_stolen_item( item &cur_item, npc &p, Character &player_character )
 {
-    map &here = get_map();
+    map &here = target_map( p );
     bool dropped = false;
     if( ccb::domains::items::is_old_owner( cur_item,  p ) ) {
         item to_drop = player_character.i_rem( &cur_item );
@@ -401,7 +409,7 @@ void talk_function::drop_weapon( npc &p )
         return;
     }
     item weap = p.remove_weapon();
-    get_map().add_item_or_charges( p.pos_bub(), weap );
+    target_map( p ).add_item_or_charges( p.pos_bub(), weap );
 }
 
 void talk_function::player_weapon_away( npc &p )
@@ -423,7 +431,7 @@ void talk_function::player_weapon_away( npc &/*p*/, Character &player_character 
 
 void talk_function::drop_player_weapon( Character &player_character )
 {
-    map &here = get_map();
+    map &here = target_map( player_character );
     item weap = player_character.remove_weapon();
     drop_on_map( player_character, item_drop_reason::deliberate, {weap}, &here,
                  player_character.pos_bub( here ) );

@@ -35,6 +35,19 @@
 #include "viewer.h"
 #include "weakpoint.h"
 #include "domains/character/char_combat_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const ammo_effect_str_id ammo_effect_APPLY_SAP( "APPLY_SAP" );
 static const ammo_effect_str_id ammo_effect_BEANBAG( "BEANBAG" );
@@ -94,7 +107,7 @@ void projectile::apply_effects_nodamage( Creature &target, const bodypart_id &bp
 void projectile::apply_effects_damage( Creature &target, Creature *source,
                                        const dealt_damage_instance &dealt_dam, bool critical ) const
 {
-    const map &here = get_map();
+    const map &here = target_map( target );
 
     int dam = dealt_dam.total_damage();
     // Apply ammo effects to target.
@@ -262,7 +275,7 @@ projectile_attack_results Creature::select_body_part_projectile_attack(
 void Creature::messaging_projectile_attack( const Creature *source,
         const projectile_attack_results &hit_selection, const int total_damage ) const
 {
-    const map &here = get_map();
+    const map &here = target_map( *this );
 
     const tripoint_bub_ms pos = pos_bub( here );
     const tripoint_bub_ms source_pos = source->pos_bub( here );
@@ -340,7 +353,7 @@ void Creature::messaging_projectile_attack( const Creature *source,
 
 void Creature::print_proj_avoid_msg( Creature *source, viewer &player_view ) const
 {
-    const map &here = get_map();
+    const map &here = target_map( *this );
 
     // "Avoid" rather than "dodge", because it includes removing self from the line of fire
     //  rather than just Matrix-style bullet dodging

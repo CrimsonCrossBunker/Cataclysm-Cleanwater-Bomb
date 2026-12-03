@@ -142,7 +142,9 @@ std::optional<protocol::dialogue_view_model> live_dialogue_session_manager::star
 
     npc *nearest = nullptr;
     int best_dist = max_nearest_npc_range + 1;
-    const map &here = get_map();
+    const map &here = ( speaker_avatar.world() != nullptr &&
+                        speaker_avatar.world()->active_map_context() != nullptr ) ?
+                      speaker_avatar.world()->current_map() : g->runtime().current_map();
     const tripoint_bub_ms origin = speaker_avatar.pos_bub( here );
     for( npc &cand : g->all_npcs() ) {
         if( &cand == &speaker_avatar || cand.is_dead_state() ) {

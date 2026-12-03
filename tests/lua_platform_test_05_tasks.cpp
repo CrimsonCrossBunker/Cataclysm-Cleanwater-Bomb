@@ -39,6 +39,7 @@
 #include <utility>
 #include <vector>
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map_helpers.h"
 #include "lua_platform_sol.h"
 

@@ -1,3 +1,4 @@
+#include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -29,7 +30,9 @@ bool character_is_alive_value( const Character &character )
 
 bool character_is_underwater_value( const Character &character )
 {
-    const map &here = get_map();
+    const map &here = ( character.world() != nullptr &&
+                        character.world()->active_map_context() != nullptr ) ? character.world()->current_map() :
+                      g->runtime().current_map();
     // This intentionally mirrors conditional_t::f_is_underwater: the
     // legacy predicate asks whether the actor's current tile is divable,
     // rather than whether Creature::underwater is already set.

@@ -61,6 +61,7 @@
 #include "itype.h"
 #include "iuse.h"
 #include "sim/prompts/combat_prompt_port.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "level_cache.h"
 #include "magic.h"
 #include "magic_enchantment.h"

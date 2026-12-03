@@ -20,12 +20,14 @@
 #include "debug.h"
 #include "enums.h"
 #include "flag.h"
+#include "game.h"
 #include "gunmod_ui.h"
 #include "item.h"
 #include "item_location.h"
 #include "item_pocket.h"
 #include "itype.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "map_selector.h"
@@ -130,7 +132,9 @@ std::vector<item_location> ccb::domains::character::get_ammo( const Character &c
 std::vector<item_location> ccb::domains::character::find_ammo( const Character &char_self,  const item &obj, bool empty, int radius,
         bool now )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ?
+                char_self.world()->current_map() : g->runtime().current_map();
 
     std::vector<item_location> res = ccb::domains::character::cache_get_items_with( char_self,  "is_ammo",
     &item::is_ammo, [&obj, now]( const item_location & it ) {
@@ -303,7 +307,8 @@ std::optional<item::reload_option> select_unambiguous_ammo( Character &you,
         append_sim_reload_targets( targets, item_location( loc, const_cast<item *>( mod ) ) );
     }
 
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     std::vector<item_location> candidates;
     if( item_location weapon = you.get_wielded_item() ) {
         collect_sim_reload_candidates( here, loc, targets, weapon, empty, candidates );

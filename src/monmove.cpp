@@ -84,6 +84,17 @@
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "sim/creatures/ai_planner.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    return ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
+           ? who.world()->current_map()
+           : g->runtime().current_map();
+}
+} // namespace
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -277,7 +288,7 @@ bool monster::will_move_to( map *here, const tripoint_bub_ms &p ) const
 }
 bool monster::will_move_to( const tripoint_bub_ms &p ) const
 {
-    map &here = get_map();
+    map &here = target_map( *this );
     return monster::will_move_to( &here, p );
 }
 bool monster::know_danger_at( map *here, const tripoint_bub_ms &p ) const
@@ -357,12 +368,12 @@ bool monster::know_danger_at( map *here, const tripoint_bub_ms &p ) const
 
 bool monster::know_danger_at( const tripoint_bub_ms &p ) const
 {
-    return monster::know_danger_at( &get_map(), p );
+    return monster::know_danger_at( &target_map( *this ), p );
 }
 
 bool monster::can_reach_to( const tripoint_bub_ms &p ) const
 {
-    map &here = get_map();
+    map &here = target_map( *this );
     const tripoint_bub_ms &current_p = pos_bub();
     if( p.z() > posz() && z_is_valid( posz() ) ) {
         if( here.has_flag( ter_furn_flag::TFLAG_RAMP_UP, p + tripoint_rel_ms::below ) ) {
@@ -401,7 +412,7 @@ float monster::rate_target( Creature &c, float best, bool smart ) const
 
 float monster::rate_target_impl( Creature &c, float best, bool smart, bool already_visible ) const
 {
-    const map &here = get_map();
+    const map &here = target_map( *this );
 
     const FastDistanceApproximation d = rl_dist_fast( pos_bub( here ), c.pos_bub( here ) );
     if( d <= 0 ) {
@@ -832,7 +843,7 @@ void monster::plan()
     CATA_PROFILE_SCOPE();
     monster_plan mon_plan( *this );
 
-    map &here = get_map();
+    map &here = target_map( *this );
     const std::bitset<OVERMAP_LAYERS> seen_levels =
         ccb::domains::maps::get_inter_level_visibility( here, posz() );
     const monster_attitude mood = attitude();
@@ -921,7 +932,7 @@ void monster::plan()
  */
 bool monster::is_aquatic_danger( const tripoint_bub_ms &at_pos ) const
 {
-    map &here = get_map();
+    map &here = target_map( *this );
     return here.has_flag_ter( ter_furn_flag::TFLAG_DEEP_WATER, at_pos ) &&
            here.has_flag( ter_furn_flag::TFLAG_LIQUID, at_pos ) &&
            can_drown() && !here.veh_at( at_pos ).part_with_feature( "BOARDABLE", false );
@@ -929,7 +940,7 @@ bool monster::is_aquatic_danger( const tripoint_bub_ms &at_pos ) const
 
 bool monster::die_if_drowning( const tripoint_bub_ms &at_pos, const int chance )
 {
-    map &here = get_map();
+    map &here = target_map( *this );
 
     if( is_aquatic_danger( at_pos ) && one_in( chance ) ) {
         add_msg_if_player_sees( at_pos, _( "The %s drowns!" ), name() );
@@ -1243,7 +1254,7 @@ static void update_monster_move_facing( monster &mon, const tripoint_bub_ms &des
 
 void monster::move()
 {
-    map &here = get_map();
+    map &here = target_map( *this );
     add_msg_debug( debugmode::DF_MONMOVE, "Monster %s starting monmove::move, remaining moves %d",
                    name(), moves );
     if( wandf > 0 ) {
@@ -1404,7 +1415,7 @@ void monster::nursebot_operate( Character *dragged_foe )
     }
 
     creature_tracker &creatures = get_creature_tracker();
-    map &here = get_map();
+    map &here = target_map( *this );
     if( rl_dist( pos_abs(), get_dest() ) == 1 &&
         !here.has_flag_furn( ter_furn_flag::TFLAG_AUTODOC_COUCH, here.get_bub( get_dest() ) ) &&
         !has_effect( effect_operating ) ) {
@@ -1511,7 +1522,7 @@ void monster::footsteps( const tripoint_bub_ms &p )
 
 tripoint_bub_ms monster::scent_move()
 {
-    map &here = get_map();
+    map &here = target_map( *this );
     // TODO: Remove when scentmap is 3D
     if( std::abs( posz() - here.get_abs_sub().z() ) > SCENT_MAP_Z_REACH ) {
         return { -1, -1, INT_MIN };
@@ -1792,7 +1803,7 @@ static std::vector<tripoint_bub_ms> get_bashing_zone( const tripoint_bub_ms &bas
 
 bool monster::bash_at( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    map &here = target_map( *this );
 
     if( p.z() != posz() ) {
         // TODO: Remove this
@@ -1909,7 +1920,7 @@ std::map<damage_type_id, int> monster::group_bash_skill( const tripoint_bub_ms &
 
 bool monster::attack_at( const tripoint_bub_ms &p )
 {
-    const map &here = get_map();
+    const map &here = target_map( *this );
 
     // Aquatic monsters that are underwater should not be able to attack
     // through the surface above them, except they may attack other monsters
@@ -1990,10 +2001,9 @@ bool monster::attack_at( const tripoint_bub_ms &p )
     return false;
 }
 
-static tripoint_bub_ms find_closest_stair( const tripoint_bub_ms &near_this,
+static tripoint_bub_ms find_closest_stair( const map &here, const tripoint_bub_ms &near_this,
         const ter_furn_flag stair_type )
 {
-    const map &here = get_map();
     std::optional<tripoint_bub_ms> candidate = find_point_closest_first( near_this, 0, 10, [&here,
     stair_type]( const tripoint_bub_ms & candidate ) {
         return here.has_flag( stair_type, candidate );
@@ -2093,7 +2103,7 @@ static void apply_monster_move_trails( monster &mon, map &here, const tripoint_b
 bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critter,
                        const float stagger_adjustment )
 {
-    map &here = get_map();
+    map &here = target_map( *this );
     const tripoint_bub_ms pos = pos_bub( here );
 
     if( cata::lua_platform::has_native_hook( "on_monster_try_move" ) ) {
@@ -2115,9 +2125,9 @@ bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critte
     const bool going_up = p.z() > pos.z();
     tripoint_bub_ms destination( p );
     if( going_up && here.has_flag( ter_furn_flag::TFLAG_GOES_UP, pos ) ) {
-        destination = find_closest_stair( tripoint_bub_ms( p ), ter_furn_flag::TFLAG_GOES_DOWN );
+        destination = find_closest_stair( here, tripoint_bub_ms( p ), ter_furn_flag::TFLAG_GOES_DOWN );
     } else if( z_move && !going_up && here.has_flag( ter_furn_flag::TFLAG_GOES_DOWN, pos ) ) {
-        destination = find_closest_stair( tripoint_bub_ms( p ), ter_furn_flag::TFLAG_GOES_UP );
+        destination = find_closest_stair( here, tripoint_bub_ms( p ), ter_furn_flag::TFLAG_GOES_UP );
     }
 
     Creature *critter = get_creature_tracker().creature_at( destination, is_hallucination() );
@@ -2201,7 +2211,7 @@ bool monster::move_to( const tripoint_bub_ms &p, bool force, bool step_on_critte
 
 bool monster::push_to( const tripoint_bub_ms &p, const int boost, const size_t depth )
 {
-    map &here = get_map();
+    map &here = target_map( *this );
 
     if( is_hallucination() ) {
         // Don't let hallucinations push, not even other hallucinations
@@ -2366,7 +2376,7 @@ void monster::stumble_base( const bool is_voluntary )
         return;
     }
 
-    map &here = get_map();
+    map &here = target_map( *this );
     std::vector<tripoint_bub_ms> valid_stumbles;
     valid_stumbles.reserve( 11 );
     const bool avoid_water = has_flag( mon_flag_NO_BREATHE ) && !swims() &&
@@ -2442,7 +2452,7 @@ void monster::stumble_base( const bool is_voluntary )
 
 void monster::knock_back_to( const tripoint_bub_ms &to )
 {
-    map &here = get_map();
+    map &here = target_map( *this );
 
     if( to == pos_bub( here ) ) {
         return; // No effect
@@ -2523,7 +2533,7 @@ void monster::knock_back_to( const tripoint_bub_ms &to )
  */
 bool monster::will_reach( const point_bub_ms &p )
 {
-    const map &here = get_map();
+    const map &here = target_map( *this );
     const tripoint_bub_ms t = { p, posz() };
 
     monster_attitude att = attitude( &get_player_character() );
@@ -2565,7 +2575,7 @@ bool monster::will_reach( const point_bub_ms &p )
 
 int monster::turns_to_reach( const point_bub_ms &p )
 {
-    map &here = get_map();
+    map &here = target_map( *this );
     const tripoint_bub_ms t = { p, posz() };
     // HACK: This function is a(n old) temporary hack that should soon be removed
     const std::vector<tripoint_bub_ms> path = ccb::domains::maps::route( here,  *this, pathfinding_target::point( t ) );
@@ -2593,7 +2603,7 @@ int monster::turns_to_reach( const point_bub_ms &p )
 void monster::shove_vehicle( const tripoint_bub_ms &remote_destination,
                              const tripoint_bub_ms &nearby_destination )
 {
-    map &here = get_map();
+    map &here = target_map( *this );
     if( this->has_flag( mon_flag_PUSH_VEH ) && !is_hallucination() ) {
         optional_vpart_position vp = here.veh_at( nearby_destination );
         if( vp ) {

@@ -74,6 +74,7 @@
 #include "magic.h"
 #include "magic_enchantment.h"
 #include "magic_type.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"

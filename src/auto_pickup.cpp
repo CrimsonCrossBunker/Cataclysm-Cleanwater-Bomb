@@ -23,6 +23,7 @@
 #include "flag.h"
 #include "flat_set.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "item.h"
 #include "item_factory.h"
 #include "item_location.h"
@@ -31,6 +32,7 @@
 #include "json.h"
 #include "sim/prompts/gameplay_bridge_port.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "map.h"
 #include "map_selector.h"
 #include "material.h"
@@ -97,13 +99,14 @@ static rule_state get_autopickup_rule( const item *pickup_item )
 static void empty_autopickup_target( item *what, tripoint_bub_ms where )
 {
     bool is_rigid = ccb::domains::items::all_pockets_rigid( *(what) );
+    map &here = g->runtime().current_map();
     for( item *entry : what->all_items_top() ) {
         const rule_state ap_rule = get_autopickup_rule( entry );
         // rigid containers want to keep as much items as possible so drop only blacklisted items
         // non-rigid containers want to drop as much items as possible so keep only whitelisted items
         if( is_rigid ? ap_rule == rule_state::BLACKLISTED : ap_rule != rule_state::WHITELISTED ) {
             // drop the items on the same tile the container is on
-            get_map().add_item( where, what->remove_item( *entry ) );
+            here.add_item( where, what->remove_item( *entry ) );
         }
     }
 }
@@ -139,7 +142,7 @@ static void empty_autopickup_target( item *what, tripoint_bub_ms where )
  */
 static std::vector<item_location> get_autopickup_items( item_location &from )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
 
     item *container_item = from.get_item();
     // items sealed in containers should never be unsealed by auto pickup

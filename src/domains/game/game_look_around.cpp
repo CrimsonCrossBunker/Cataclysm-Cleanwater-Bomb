@@ -40,6 +40,7 @@
 #include "game_constants.h"
 #include "gates.h"
 #include "iexamine.h"
+#include "sim/world/world_runtime.h"
 #include "inventory.h"
 #include "item.h"
 #include "item_activation.h"
@@ -118,7 +119,7 @@ std::optional<std::vector<tripoint_bub_ms>> game::safe_route_to( Character &who,
         const tripoint_bub_ms &target, int threshold,
         const std::function<void( const std::string &msg )> &report, bool observed_destination ) const
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     if( !observed_destination && !who.sees( here, target ) ) {
         report( _( "You can't see the destination." ) );
         return std::nullopt;
@@ -191,7 +192,7 @@ std::optional<view_action> game::list_surroundings( bool defer_action )
 
 bool game::apply_view_action( const view_action &selection )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     if( ccb::domains::maps::observer_viewpoint( here,  sim_world().u ) || !selection.visible_to( sim_world().u, here ) ) {
         return false;
     }

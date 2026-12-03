@@ -20,6 +20,7 @@
 #include "output.h"
 #include "player_activity.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "tool_activity_target.h"
 #include "translations.h"
@@ -33,7 +34,8 @@ namespace
 std::optional<player_activity> proposed_work( Character &who, const item_location &portable,
         const tripoint_abs_ms &target, const mounted_tool_source *mounted, const item &tool )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     if( who.is_dead_state() || who.has_effect( efftype_id( "incorporeal" ) ) ||
         !valid_adjacent_tool_target( adjacent_tool_action::saw, who, here, tool, target ) ||
         !ccb::domains::items::ammo_sufficient( tool,  mounted ? nullptr : &who, "HACKSAW" ) ||
@@ -101,7 +103,8 @@ bool query_hacksaw_work( Character &who, const item &tool, const tripoint_abs_ms
 bool start_hacksaw_work( Character &who, const item_location &tool,
                          const tripoint_abs_ms &target, const mounted_tool_source *mounted )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     const auto proxy = mounted ? mounted_tool_item( who, here, *mounted ) : std::nullopt;
     const item *used = mounted ? ( proxy ? &*proxy : nullptr ) : ( tool ? tool.get_item() : nullptr );
     if( !used || who.mind().activity ) {

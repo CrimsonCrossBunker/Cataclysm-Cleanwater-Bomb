@@ -169,8 +169,10 @@ void avatar::control_npc( npc &np, const bool debug )
     np.set_fac( faction_your_followers );
     // perception and mutations may have changed, so reset light level caches
     g->reset_light_level();
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
     for( int z = -OVERMAP_DEPTH; z <= OVERMAP_HEIGHT; z++ ) {
-        ccb::domains::maps::set_lightmap_cache_dirty( get_map(),  z );
+        ccb::domains::maps::set_lightmap_cache_dirty( here,  z );
     }
     // center the map on the new avatar character
     const bool z_level_changed = g->vertical_shift( posz() );
@@ -434,7 +436,8 @@ void avatar::refresh_grab_memory( bool erase )
 {
     const auto update_memory =
     [this]( const object_type gtype, const tripoint_rel_ms & gpoint, const bool erase ) {
-        map &m = get_map();
+        map &m = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                 world()->current_map() : g->runtime().current_map();
         if( gtype == object_type::VEHICLE ) {
             if( const optional_vpart_position ovp = m.veh_at( pos_bub() + gpoint ) ) {
                 for( const tripoint_abs_ms &target : ovp->vehicle().get_points() ) {
@@ -570,7 +573,8 @@ void avatar::mark_aim_cache_dirty()
 
 void avatar::rebuild_aim_cache() const
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
 
     aim_cache_dirty =
         false; // Can trigger recursive death spiral if still set when calc_steadiness is called.

@@ -1,6 +1,7 @@
 #include "npc_internal.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const flag_id json_flag_MARLOSS( "MARLOSS" );
 static const trait_id trait_SAPROPHAGE( "SAPROPHAGE" );
@@ -112,7 +113,7 @@ void print_action( const char *prepend, npc_action action )
 std::optional<tripoint_bub_ms> nearest_passable( const tripoint_bub_ms &p,
         const tripoint_bub_ms &closest_to )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     if( here.passable_through( p ) ) {
         return p;
     }

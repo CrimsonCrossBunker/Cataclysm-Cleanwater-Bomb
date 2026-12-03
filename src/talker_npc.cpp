@@ -612,7 +612,12 @@ npc_item_offer_result talker_npc::offer_item( item_location loc, const bool to_u
     if( !giver || !recipient ) {
         return { _( "You cannot offer an item right now." ) };
     }
-    if( donor != &get_avatar() && !can_offer_npc_item( *donor, *me_npc, get_map() ) ) {
+    const auto donor_map = [donor]() -> map & {
+        return ( donor->world() != nullptr && donor->world()->active_map_context() != nullptr )
+        ? donor->world()->current_map()
+        : g->runtime().current_map();
+    };
+    if( donor != &get_avatar() && !can_offer_npc_item( *donor, *me_npc, donor_map() ) ) {
         return { _( "Move closer to hand over the item." ) };
     }
     if( me_npc->is_hallucination() ) {
@@ -623,7 +628,7 @@ npc_item_offer_result talker_npc::offer_item( item_location loc, const bool to_u
     }
     const item_source source = capture_item_source( *donor, loc );
     const auto still_offered = [&]() {
-        return giver && loc && resolve_item_source( *donor, get_map(), source ) == loc;
+        return giver && loc && resolve_item_source( *donor, donor_map(), source ) == loc;
     };
     if( !still_offered() ) {
         return { _( "You are not carrying that item." ) };

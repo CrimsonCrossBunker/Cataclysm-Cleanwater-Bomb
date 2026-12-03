@@ -101,6 +101,8 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const ammo_effect_str_id ammo_effect_ACT_ON_RANGED_HIT( "ACT_ON_RANGED_HIT" );
 static const ammo_effect_str_id ammo_effect_BURST( "BURST" );
@@ -206,7 +208,9 @@ static double calculate_aim_cap_without_target( const Character &you,
 // Handle capping aim level when the player cannot see the target tile or there is nothing to aim at.
 double calculate_aim_cap( const Character &you, const tripoint_bub_ms &target )
 {
-    const map &here = get_map();
+    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr )
+                      ? you.world()->current_map()
+                      : g->runtime().current_map();
 
     const Creature *victim = get_creature_tracker().creature_at( target, true );
     // nothing here, nothing to aim

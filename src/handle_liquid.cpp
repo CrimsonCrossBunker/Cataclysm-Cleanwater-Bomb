@@ -26,12 +26,14 @@
 #include "debug.h"
 #include "enums.h"
 #include "finite_water.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "iexamine.h"
 #include "item.h"
 #include "item_location.h"
 #include "itype.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "line.h"
 #include "liquid_transfer.h"
 #include "map.h"
@@ -91,7 +93,8 @@ static void handle_npc_liquid_impl( item &liquid, Character &who, item_location 
     std::vector<int> capacities;
     std::vector<int> priorities;
 
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     const tripoint_bub_ms char_pos = who.pos_bub();
     // Look for containers in adjacent tiles or in the character's inventory
     for( const tripoint_bub_ms &pos : closest_points_first( char_pos, 1 ) ) {
@@ -368,7 +371,9 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
     }
 
     ccb::sim::prompts::PromptMenuConfig cfg;
-    map &here = get_map();
+    map &here = ( player_character.world() != nullptr &&
+                  player_character.world()->active_map_context() != nullptr ) ?
+                player_character.world()->current_map() : g->runtime().current_map();
     const std::string liquid_name = liquid.display_name( liquid.charges );
     cfg.text = build_liquid_prompt_text( here, liquid_name, source, source_pos, source_veh,
                                          source_mon );
@@ -469,7 +474,7 @@ static bool get_liquid_target( item &liquid, const item *const source, const int
 static bool get_liquid_target( item_location &liquid, const item *const source, const int radius,
                                liquid_dest_opt &target )
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
 
     const tripoint_bub_ms *source_pos = nullptr;
     const vehicle *source_veh = nullptr;
@@ -514,8 +519,10 @@ static bool prepare_liquid_transfer( Character &who, item &liquid, liquid_dest_o
         const std::string title = string_format( _( "Select target tank for <color_%s>%.1fL %s</color>" ),
             get_all_colors().get_name( liquid.color() ),
             round_up( to_liter( liquid.charges * stack ), 1 ), liquid.tname() );
+        map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                    who.world()->current_map() : g->runtime().current_map();
         if( const std::optional<int> idx = ccb::sim::prompts::select_vehicle_part_index(
-                get_map(), *target.veh, accepts, title ) ) {
+                here, *target.veh, accepts, title ) ) {
             tank = vpart_reference( *target.veh, static_cast<size_t>( *idx ) );
         }
         if( !tank ) {
@@ -551,7 +558,7 @@ static bool check_liquid( item &liquid )
 
 bool perform_liquid_transfer( item_location &liquid, liquid_dest_opt &target )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
 
     if( !check_liquid( *liquid ) ) {
         // "canceled by the user" because we *can* not handle it.
@@ -726,7 +733,9 @@ liquid_dest_opt select_liquid_target( item &liquid, const int radius )
 
     ccb::sim::prompts::PromptMenuConfig cfg;
 
-    map &here = get_map();
+    map &here = ( player_character.world() != nullptr &&
+                  player_character.world()->active_map_context() != nullptr ) ?
+                player_character.world()->current_map() : g->runtime().current_map();
     const std::string liquid_name = liquid.display_name( liquid.charges );
     //~ %s: liquid name
     cfg.text = string_format( pgettext( "liquid", "What to do with the %s?" ), liquid_name );

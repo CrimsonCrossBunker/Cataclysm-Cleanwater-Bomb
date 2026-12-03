@@ -18,6 +18,7 @@
 #include "enums.h"
 #include "finite_water.h"
 #include "flag.h"
+#include "game.h"
 #include "iexamine.h"
 #include "inventory.h"
 #include "itype.h"
@@ -28,6 +29,7 @@
 #include "pimpl.h"
 #include "pocket_type.h"
 #include "point.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 #include "value_ptr.h"
 #include "vehicle_selector.h"
@@ -282,7 +284,10 @@ void temp_crafting_inventory::form_from_map( const tripoint_bub_ms &origin, int 
         const Character *pl,
         bool clear_path )
 {
-    temp_crafting_inventory::form_from_map( &get_map(), origin, range, pl, clear_path );
+    map &here = ( pl != nullptr && pl->world() != nullptr &&
+                  pl->world()->active_map_context() != nullptr ) ? pl->world()->current_map() :
+                g->runtime().current_map();
+    temp_crafting_inventory::form_from_map( &here, origin, range, pl, clear_path );
 }
 
 void temp_crafting_inventory::form_from_map( map *here, const tripoint_bub_ms &origin, int range,

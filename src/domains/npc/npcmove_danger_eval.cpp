@@ -1,6 +1,7 @@
 #include "npc_internal.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_bullet( "bullet" );
@@ -16,7 +17,9 @@ static constexpr float MAX_FLOAT = 5000000000.0f;
 
 tripoint_bub_ms npc::good_escape_direction( bool include_pos )
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     // if NPC is repositioning rather than fleeing, they do smarter things
     add_msg_debug( debugmode::DF_NPC_MOVEAI,
                    "<color_brown>good_escape_direction</color> activated by %s", identity_.name );
@@ -156,12 +159,17 @@ tripoint_bub_ms npc::good_escape_direction( bool include_pos )
 
 bool npc::sees_dangerous_field( const tripoint_bub_ms &p ) const
 {
-    return is_dangerous_fields( get_map().field_at( p ) );
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
+    return is_dangerous_fields( here.field_at( p ) );
 }
 
 bool npc::could_move_onto( const tripoint_bub_ms &p ) const
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     if( !here.passable_through( p ) ) {
         return false;
     }
@@ -187,7 +195,9 @@ bool npc::could_move_onto( const tripoint_bub_ms &p ) const
 
 std::vector<sphere> npc::find_dangerous_explosives() const
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
 
     std::vector<sphere> result;
 
@@ -472,7 +482,9 @@ std::optional<int> npc_short_term_cache::closest_enemy_to_friendly_distance() co
 
 void npc::regen_ai_cache()
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     auto i = std::begin( ai_cache.sound_alerts );
     creature_tracker &creatures = get_creature_tracker();
     if( has_trait( trait_RETURN_TO_START_POS ) &&

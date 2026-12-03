@@ -47,6 +47,7 @@
 #include "field_type.h"
 #include "fire.h"
 #include "flag.h"
+#include "game.h"
 #include "game_constants.h"
 #include "iexamine.h"
 #include "item_components.h"
@@ -76,6 +77,7 @@
 #include "recipe_dictionary.h"
 #include "requirements.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "stomach.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
@@ -108,11 +110,10 @@ static const ter_str_id ter_t_stump( "t_stump" );
 static const ter_str_id ter_t_trunk( "t_trunk" );
 
 //common function for deconstruction/repair
-static activity_reason_info vehicle_work_can_do( const activity_id &, Character &you,
+static activity_reason_info vehicle_work_can_do( map &here, const activity_id &, Character &you,
         const tripoint_bub_ms &src_loc, std::vector<int> &already_working_indexes,
         vehicle *veh )
 {
-    map &here = get_map();
     if( !veh || veh->is_appliance() || std::abs( veh->velocity ) > 100 ) {
         return activity_reason_info::fail( do_activity_reason::NO_VEHICLE );
     }
@@ -164,12 +165,13 @@ activity_reason_info multi_vehicle_deconstruct_activity_actor::multi_activity_ca
     const tripoint_bub_ms &src_loc )
 {
     const activity_id act = get_type();
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
 
     std::vector<int> already_working_indexes;
     vehicle *veh = veh_pointer_or_null( here.veh_at( src_loc ) );
 
-    activity_reason_info common_vehicle_work = vehicle_work_can_do( act, you, src_loc,
+    activity_reason_info common_vehicle_work = vehicle_work_can_do( here, act, you, src_loc,
         already_working_indexes, veh );
     if( !common_vehicle_work.can_do ) {
         return common_vehicle_work;
@@ -235,12 +237,13 @@ activity_reason_info multi_vehicle_repair_activity_actor::multi_activity_can_do(
         const tripoint_bub_ms &src_loc )
 {
     const activity_id act = get_type();
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
 
     std::vector<int> already_working_indexes;
     vehicle *veh = veh_pointer_or_null( here.veh_at( src_loc ) );
 
-    activity_reason_info common_vehicle_work = vehicle_work_can_do( act, you, src_loc,
+    activity_reason_info common_vehicle_work = vehicle_work_can_do( here, act, you, src_loc,
         already_working_indexes, veh );
     if( !common_vehicle_work.can_do ) {
         return common_vehicle_work;
@@ -293,7 +296,8 @@ activity_reason_info multi_mine_activity_actor::multi_activity_can_do( Character
         const tripoint_bub_ms &src_loc )
 {
 
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
 
     if( !here.has_flag( ter_furn_flag::TFLAG_MINEABLE, src_loc ) ) {
         return activity_reason_info::fail( do_activity_reason::NO_ZONE );
@@ -316,7 +320,8 @@ activity_reason_info multi_mop_activity_actor::multi_activity_can_do( Character 
         const tripoint_bub_ms &src_loc )
 {
 
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
 
     if( !ccb::domains::maps::terrain_moppable( here,  src_loc ) ) {
         return activity_reason_info::fail( do_activity_reason::NO_ZONE );
@@ -338,7 +343,8 @@ activity_reason_info multi_fish_activity_actor::multi_activity_can_do( Character
         const tripoint_bub_ms &src_loc )
 {
 
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
 
     if( !here.has_flag( ter_furn_flag::TFLAG_FISHABLE, src_loc ) ) {
         return activity_reason_info::fail( do_activity_reason::NO_ZONE );
@@ -358,7 +364,8 @@ activity_reason_info multi_chop_trees_activity_actor::multi_activity_can_do( Cha
         const tripoint_bub_ms &src_loc )
 {
 
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
 
     const ter_id &t = here.ter( src_loc );
     if( t == ter_t_trunk || t == ter_t_stump || here.has_flag( ter_furn_flag::TFLAG_TREE, src_loc ) ) {
@@ -375,7 +382,8 @@ activity_reason_info multi_chop_trees_activity_actor::multi_activity_can_do( Cha
 activity_reason_info multi_butchery_activity_actor::multi_activity_can_do( Character &you,
         const tripoint_bub_ms &src_loc )
 {
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
 
     std::vector<item> corpses;
     int big_count = 0;

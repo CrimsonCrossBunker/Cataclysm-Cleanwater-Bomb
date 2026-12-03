@@ -133,6 +133,19 @@
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const trait_id trait_ILLITERATE( "ILLITERATE" );
 
@@ -148,9 +161,9 @@ void iexamine::water_source( Character &you, const tripoint_bub_ms &examp )
     finite_water_source( you, examp );
 }
 
-void iexamine::finite_water_source( Character &, const tripoint_bub_ms &examp )
+void iexamine::finite_water_source( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     finite_water::refresh_connected_water( here.get_abs( examp ) );
     item endless = ccb::domains::maps::liquid_from( here,  examp );
     if( !endless.is_null() ) {
@@ -212,7 +225,7 @@ std::vector<const itype *> furn_t::crafting_ammo_item_types() const
 
 void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     furniture_reload::command choice;
@@ -298,7 +311,7 @@ void iexamine::reload_furniture( Character &you, const tripoint_bub_ms &examp )
 
 void iexamine::curtains( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const bool closed_window_with_curtains = here.has_flag(
             ter_furn_flag::TFLAG_BARRICADABLE_WINDOW_CURTAINS,
             examp );
@@ -343,7 +356,7 @@ void iexamine::curtains( Character &you, const tripoint_bub_ms &examp )
 
 void iexamine::sign( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     std::string existing_signage = here.get_signage( examp );
     bool previous_signage_exists = !existing_signage.empty();
 

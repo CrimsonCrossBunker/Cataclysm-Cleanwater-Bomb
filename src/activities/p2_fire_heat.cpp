@@ -7,9 +7,11 @@
 #include "enums.h"
 #include "field_type.h"
 #include "flag.h"
+#include "game.h"
 #include "iuse_actor.h"
 #include "json.h"
 #include "line.h"
+#include "map.h"
 #include "mapdata.h"
 #include "messages.h"
 #include "mp_inventory_activity.h"
@@ -28,6 +30,18 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const activity_id ACT_CONSUME( "ACT_CONSUME" );
 static const itype_id itype_battery( "battery" );
@@ -35,7 +49,7 @@ static const skill_id skill_survival( "survival" );
 
 int heat_activity_actor::get_available_heater( Character &p, item_location &loc ) const
 {
-    const map &here = get_map();
+    const map &here = target_map( p );
 
     int available_heater = 0;
     if( !ccb::domains::items::has_no_links( *(loc) ) ) {
@@ -56,7 +70,7 @@ void heat_activity_actor::start( player_activity &act, Character & )
 
 void heat_activity_actor::do_turn( player_activity &act, Character &p )
 {
-    map &here = get_map();
+    map &here = target_map( p );
 
     // use a hack in use_vehicle_tool vehicle_use.cpp
     // this is to update the heater vehicle part position per-turn
@@ -102,7 +116,7 @@ void heat_activity_actor::do_turn( player_activity &act, Character &p )
 
 void heat_activity_actor::finish( player_activity &act, Character &p )
 {
-    map &here = get_map();
+    map &here = target_map( p );
 
     // Liquid handling may assign ACT_CONSUME and destroy this actor. Retire
     // heating before that handoff and keep its remaining work on the stack.
@@ -223,7 +237,7 @@ std::unique_ptr<activity_actor> heat_activity_actor::deserialize( JsonValue &jsi
 
 bool fire_start_activity_actor::validate( Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     if( ( operator_id.is_valid() && operator_id != who.getID() ) ||
         !here.inbounds( fire_placement ) || who.pos_abs().z() != fire_placement.z() ||
         rl_dist( who.pos_abs(), fire_placement ) != 1 ||
@@ -287,7 +301,7 @@ void fire_start_activity_actor::do_turn( player_activity &act, Character &who )
         who.cancel_activity();
         return;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const uint64_t generation = act.identity_generation();
@@ -376,7 +390,7 @@ void fire_start_activity_actor::finish( player_activity &act, Character &who )
         act.set_to_null();
         return;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const tripoint_bub_ms position = here.get_bub( fire_placement );
     const tool_activity_target target = *owned_target;
     const furn_id f_id = here.furn( position );

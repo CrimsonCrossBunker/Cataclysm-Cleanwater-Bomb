@@ -1,4 +1,5 @@
 #include "map_internal.h"
+#include "sim/world/world_runtime.h"
 
 
 uint8_t ccb::domains::maps::get_known_connections( const map &map_self,  const tripoint_bub_ms &p,
@@ -396,7 +397,7 @@ void ccb::domains::maps::get_connect_values(  const tripoint_bub_ms &p, int &sub
                               const std::bitset<NUM_TERCONN> &rotate_to_group,
                               const std::map<tripoint_bub_ms, ter_id> &ter_override )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     uint8_t connections = ccb::domains::maps::get_known_connections( here,  p, connect_group, ter_override );
     uint8_t rotation_targets = ccb::domains::maps::get_known_rotates_to( here,  p, rotate_to_group, ter_override );
     ccb::domains::maps::get_rotation_and_subtile( connections, rotation_targets, rotation, subtile );
@@ -408,7 +409,7 @@ void ccb::domains::maps::get_furn_connect_values(  const tripoint_bub_ms &p, int
                                    const std::bitset<NUM_TERCONN> &rotate_to_group,
                                    const std::map<tripoint_bub_ms, furn_id> &furn_override )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     uint8_t connections = ccb::domains::maps::get_known_connections_f( here,  p, connect_group, furn_override );
     uint8_t rotation_targets = ccb::domains::maps::get_known_rotates_to_f( here,  p, rotate_to_group, {}, {} );
     ccb::domains::maps::get_rotation_and_subtile( connections, rotation_targets, rotation, subtile );
@@ -420,7 +421,7 @@ void ccb::domains::maps::get_terrain_orientation(  const tripoint_bub_ms &p, int
                                    const std::array<bool, 5> &invisible,
                                    const std::bitset<NUM_TERCONN> &rotate_group )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const bool overridden = ter_override.find( p ) != ter_override.end();
     const auto ter = [&]( const tripoint_bub_ms & q, const bool invis ) -> ter_str_id {
         const auto override_it = ter_override.find( q );
@@ -473,7 +474,7 @@ void ccb::domains::maps::get_tile_values_with_ter(
     const tripoint_bub_ms &p, const int t, const std::array<int, 4> &tn, int &subtile, int &rotation,
     const std::bitset<NUM_TERCONN> &rotate_to_group )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     uint8_t rotation_targets = ccb::domains::maps::get_known_rotates_to_f( here,  p, rotate_to_group, {} );
     //check if furniture should connect to itself
     if( here.has_flag( ter_furn_flag::TFLAG_NO_SELF_CONNECT, p ) ||

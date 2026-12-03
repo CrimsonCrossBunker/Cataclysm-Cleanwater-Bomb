@@ -25,6 +25,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "gunmod_ui.h"
@@ -35,6 +36,7 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
+#include "map.h"
 #include "mapdata.h"
 #include "martialarts.h"
 #include "mtype.h"
@@ -55,6 +57,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_magic_channeling( "magic_channeling" );
 static const json_character_flag json_flag_SILENT_SPELL( "SILENT_SPELL" );
@@ -190,6 +193,14 @@ void spellcasting_activity_actor::start( player_activity &act, Character &who )
 
 namespace
 {
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+
 spell casting_spell_snapshot( Character &who, const spell_id &id, const std::optional<int> &level )
 {
     if( !level ) {
@@ -211,7 +222,7 @@ bool spellcasting_activity_actor::valid_casting_item( const Character &who ) con
         return false;
     }
     if( !spell_item_casting.held_by( who ) ) {
-        const map &here = get_map();
+        const map &here = target_map( who );
         if( spell_item_casting.carrier() || !spell_item_casting->has_flag( flag_ALLOWS_REMOTE_USE ) ||
             !here.inbounds( spell_item_casting.pos_abs() ) ||
             rl_dist( who.pos_abs(), spell_item_casting.pos_abs() ) > 1 ) {
@@ -326,7 +337,7 @@ void consume_spellcasting_item_uses( Character &who, item_location &spell_item_c
             spell_item_casting = item_location::nowhere;
         }
     } else if( it && !it->has_flag( flag_USE_PLAYER_ENERGY ) ) {
-        ccb::domains::items::consume_tool_uses( *it, 1, get_map(), who.pos_bub(), &who );
+        ccb::domains::items::consume_tool_uses( *it, 1, target_map( who ), who.pos_bub(), &who );
     }
 }
 
@@ -398,8 +409,9 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
         }
     }
 
+    map &here = target_map( who );
     const std::optional<tripoint_bub_ms> target = !spell_target ? spell_being_cast.select_target(
-            &who ) : get_map().get_bub( *spell_target );
+            &who ) : here.get_bub( *spell_target );
     if( !target ) {
         return;
     }
@@ -465,7 +477,7 @@ void spellcasting_activity_actor::finish( player_activity &act, Character &who )
     if( !lifetime ) {
         return;
     }
-    who.mind().last_magic_target_pos = get_map().get_abs( *target );
+    who.mind().last_magic_target_pos = here.get_abs( *target );
     if( spell_being_cast.is_channeling_spell() ) {
         who.add_effect( effect_magic_channeling, calendar::INDEFINITELY_LONG_DURATION );
     }

@@ -1,5 +1,6 @@
 #include "dialogue_internal.h"
 #include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {
@@ -190,7 +191,12 @@ talk_effect_fun_t::func f_map_run_item_eocs( const JsonObject &jo, std::string_v
             target_location = d.actor( is_npc )->pos_abs();
         }
         std::vector < item_location > items;
-        map &here = get_map();
+        talker *actor = d.has_actor( is_npc ) ? d.actor( is_npc ) : nullptr;
+        const Creature *actor_creature = actor ? actor->get_creature() : nullptr;
+        map &here = ( actor_creature != nullptr && actor_creature->world() != nullptr &&
+                      actor_creature->world()->active_map_context() != nullptr )
+                    ? actor_creature->world()->current_map()
+                    : g->runtime().current_map();
         tripoint_bub_ms center = here.get_bub( target_location );
         int max_radius = dov_max_radius.evaluate( d );
         int min_radius = dov_min_radius.evaluate( d );

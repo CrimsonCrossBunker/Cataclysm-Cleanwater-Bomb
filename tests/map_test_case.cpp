@@ -6,6 +6,7 @@
 
 #include "field.h"
 #include "level_cache.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_test_case.h"
 #include "mdarray.h"

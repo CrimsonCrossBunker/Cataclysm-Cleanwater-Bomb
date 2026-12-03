@@ -3,6 +3,21 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const dialogue &d, bool is_npc )
+{
+    talker *actor = d.has_actor( is_npc ) ? d.actor( is_npc ) : nullptr;
+    const Creature *actor_creature = actor ? actor->get_creature() : nullptr;
+    if( actor_creature != nullptr && actor_creature->world() != nullptr &&
+        actor_creature->world()->active_map_context() != nullptr ) {
+        return actor_creature->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const flag_id json_flag_NO_UNLOAD( "NO_UNLOAD" );
 
@@ -242,10 +257,11 @@ talk_effect_fun_t::func f_consume_item_sum( const JsonObject &jo, std::string_vi
         double percent = 0.0f;
         double amount_desired = 0.0f;
         Character *you = d.actor( is_npc )->get_character();
+        map &here = target_map( d, is_npc );
         auto legal_to_consume = [&]( const item & it ) {
             return it.is_owned_by( *you );
         };
-        std::unordered_set < item_location > all_items = get_map().all_items( legal_to_consume,
+        std::unordered_set < item_location > all_items = here.all_items( legal_to_consume,
             *you, Access_Inventory | Access_Map_Around | Access_Vehicle );
 
         for( const auto &pair : item_and_amount ) {
@@ -261,7 +277,7 @@ talk_effect_fun_t::func f_consume_item_sum( const JsonObject &jo, std::string_vi
                     percent += amount_to_remove / amount_desired;
 
                     if( amount_to_remove >= available ) {
-                        ccb::domains::items::spill_contents( *(it),  it.pos_bub( get_map() ) );
+                        ccb::domains::items::spill_contents( *( it ), it.pos_bub( here ) );
                         it.remove_item();
                         iter = all_items.erase( iter );
                     } else {
@@ -576,12 +592,12 @@ talk_effect_fun_t::func f_pickup_items( const JsonObject &jo, std::string_view m
         max_mass = units::from_gram( jo.has_float( "max_mass" ) );
     }
     return [is_npc, target_var, extra_moves_per_item, max_volume, max_mass]( dialogue const & d ) {
+        map &here = target_map( d, is_npc );
         tripoint_abs_ms target_pos_abs = read_var_value( target_var, d ).tripoint();
-        tripoint_bub_ms target_pos = get_map().get_bub( target_pos_abs );
+        tripoint_bub_ms target_pos = here.get_bub( target_pos_abs );
         Character *c = d.actor( is_npc )->get_character();
         Pickup::pick_info info = Pickup::pick_info( extra_moves_per_item, max_volume, max_mass );
         if( c ) {
-            map &here = get_map();
             std::vector<item_location> candidates;
             std::vector<ccb::protocol::ChoiceOption> options;
             for( item &it : here.i_at( target_pos ) ) {

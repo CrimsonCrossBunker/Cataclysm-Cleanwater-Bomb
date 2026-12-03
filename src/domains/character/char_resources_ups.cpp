@@ -244,7 +244,10 @@ units::energy ccb::domains::character::consume_ups( Character &char_self,  units
 
     // UPS from nearby map
     if( qty != 0_kJ && radius > 0 ) {
-        qty -= ccb::domains::maps::consume_ups( get_map(),  char_self.pos_bub(), radius, qty );
+        map &here = ( char_self.world() != nullptr &&
+                      char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                    g->runtime().current_map();
+        qty -= ccb::domains::maps::consume_ups( here,  char_self.pos_bub(), radius, qty );
     }
 
     return wanted_qty - qty;
@@ -284,7 +287,10 @@ std::list < item > Character::use_charges( const itype_id &what, int qty, const 
     } );
 
     if( radius >= 0 ) {
-        get_map().use_charges( pos_bub(), radius, what, qty, filter, nullptr, in_tools );
+        map &here = ( world() != nullptr &&
+                      world()->active_map_context() != nullptr ) ? world()->current_map() :
+                    g->runtime().current_map();
+        here.use_charges( pos_bub(), radius, what, qty, filter, nullptr, in_tools );
     }
     if( qty > 0 ) {
         visit_items( [this, &what, &qty, &res, &del, &filter, &in_tools]( item * e,
@@ -367,7 +373,10 @@ void ccb::domains::character::use_fire( Character &char_self,  const int quantit
     // (home made, military), hotplate, welder in that order.
     // bio_lighter, bio_laser, bio_tools, has_active_bionic("bio_tools"
 
-    if( ccb::domains::maps::has_nearby_fire( get_map(),  char_self.pos_bub() ) ) {
+    const map &here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                      g->runtime().current_map();
+    if( ccb::domains::maps::has_nearby_fire( here,  char_self.pos_bub() ) ) {
         return;
     }
     if( char_self.cache_has_item_with( flag_FIRE ) ) {
@@ -508,7 +517,9 @@ void ccb::domains::character::place_corpse( Character &char_self,  const tripoin
 
 void ccb::domains::character::echo_pulse( Character &char_self )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
     int echo_volume = 0;
     int pulse_range = 10;
     // Sound travels farther underwater

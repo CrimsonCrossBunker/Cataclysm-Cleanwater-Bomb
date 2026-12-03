@@ -30,6 +30,8 @@
 #include "vpart_position.h"
 #include "vpart_range.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////////////
 ///// vehicle.h
@@ -393,7 +395,8 @@ void vehicle::deserialize_parts( const JsonArray &data )
 
 void vehicle::serialize( JsonOut &json ) const
 {
-    map &here = get_map();
+    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      world()->current_map() : g->runtime().current_map();
     json.start_object();
     json.member( "uid", uid_ );
     json.member( "type", type );

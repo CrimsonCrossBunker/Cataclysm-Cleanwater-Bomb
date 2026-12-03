@@ -48,6 +48,7 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
+#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -102,6 +103,7 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_runtime.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
 #endif
@@ -464,7 +466,9 @@ for( const std::pair < const itype_id, int > &n : need )
         return false;
     }
 
-    map &m = get_map();
+    map &m = ( char_self.world() != nullptr &&
+               char_self.world()->active_map_context() != nullptr ) ?
+             char_self.world()->current_map() : g->runtime().current_map();
     for( const pending_tool_debit &d : debits ) {
         comp_selection < tool_comp > to_consume = d.sel;
         to_consume.use_from = d.eff_use;

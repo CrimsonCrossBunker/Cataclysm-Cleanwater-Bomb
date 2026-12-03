@@ -48,6 +48,7 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
+#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -101,6 +102,7 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_runtime.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
 #endif
@@ -320,7 +322,11 @@ bool ccb::domains::character::craft_consume_passive_step_tools( Character &char_
 
 void ccb::domains::character::consume_tools( Character &char_self,  const comp_selection < tool_comp > &tool, int batch )
 {
-    ccb::domains::character::consume_tools( char_self,  get_map(), tool, batch, char_self.pos_bub(), pickup_range );
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ?
+                char_self.world()->current_map() : g->runtime().current_map();
+    ccb::domains::character::consume_tools( char_self,  here, tool, batch, char_self.pos_bub(),
+                                            pickup_range );
 }
 
 /* we use this if we selected the tool earlier */

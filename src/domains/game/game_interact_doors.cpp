@@ -30,7 +30,9 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json-inl.h"
+#include "game.h"
 #include "game_inventory.h"
+#include "sim/world/world_runtime.h"
 #include "gates.h"
 #include "iexamine.h"
 #include "inventory.h"
@@ -118,7 +120,7 @@ static const trait_id trait_ILLITERATE( "ILLITERATE" );
 
 void game::use_computer( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     if( sim_world().u.has_trait( trait_ILLITERATE ) ) {
         add_msg( m_info, _( "You can not read a computer screen!" ) );
@@ -177,13 +179,13 @@ void game::use_computer( const tripoint_bub_ms &p )
 }
 void game::exam_appliance( vehicle &veh, const point_rel_ms &c )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     ccb::sim::prompts::run_veh_appliance_ui( here, veh, { c.x(), c.y(), 0 } );
 }
 
 void game::exam_vehicle( vehicle &veh, const point_rel_ms &c, int deck )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     if( veh.magic ) {
         add_msg( m_info, _( "This is your %s" ), veh.name );
@@ -208,7 +210,7 @@ void game::moving_vehicle_dismount( Character &who, const tripoint_bub_ms &dest_
     if( !lifetime ) {
         return;
     }
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     const tripoint_bub_ms pos = who.pos_bub( );
 
@@ -248,7 +250,7 @@ void game::moving_vehicle_dismount( Character &who, const tripoint_bub_ms &dest_
 
 void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     if( !p && !here.veh_at( sim_world().u.pos_bub() ) ) {
         if( vehicle *remote_veh = remoteveh() ) { // remote controls have priority
@@ -377,7 +379,7 @@ void game::control_vehicle( const std::optional<tripoint_bub_ms> &p )
 }
 void game::examine( bool with_pickup )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     // if we are driving a vehicle, examine the
     // current tile without asking.
@@ -413,7 +415,7 @@ void game::examine( bool with_pickup )
 
 std::string game::get_fire_fuel_string( const tripoint_bub_ms &examp ) const
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     if( here.has_flag( ter_furn_flag::TFLAG_FIRE_CONTAINER, examp ) ) {
         field_entry *fire = here.get_field( examp, fd_fire );
         if( fire ) {
@@ -480,7 +482,7 @@ std::string game::get_fire_fuel_string( const tripoint_bub_ms &examp ) const
 
 void game::examine( const tripoint_bub_ms &examp, bool with_pickup )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     if( disable_robot( examp ) ) {
         return;

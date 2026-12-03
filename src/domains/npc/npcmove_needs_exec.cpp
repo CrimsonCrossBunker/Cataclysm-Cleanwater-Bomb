@@ -1,6 +1,7 @@
 #include "npc_internal.h"
 #include "sim/creatures/ai_planner.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const activity_id ACT_FORAGE( "ACT_FORAGE" );
@@ -23,7 +24,9 @@ static bool is_usable_npc_firestarter( const npc &who, const item &it )
         return false;
     }
     // Delegate to real validation: ammo, sunlight, underwater, qualities.
-    map &here = get_map();
+    map &here = ( who.world() != nullptr &&
+                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                g->runtime().current_map();
     if( !actor->can_use( who, it, &here, who.pos_bub() ).success() ) {
         return false;
     }
@@ -70,7 +73,9 @@ std::optional<tripoint_bub_ms> npc::find_fire_spot()
     }
 
     // Scan adjacent tiles for a valid fire location.
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     std::optional<tripoint_bub_ms> best_flammable;
     std::optional<tripoint_bub_ms> fallback;
     // Exclude the wielded weapon from fuel consideration so the NPC
@@ -249,7 +254,9 @@ npc::need_result npc::execute_seek_warmth()
     const bool low_danger = ai_cache.danger <= NPC_DANGER_VERY_LOW;
     need_plan &plan = ai_cache.warmth_plan;
     std::set<tripoint_abs_ms> &failed = ai_cache.warmth_failed_targets;
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
 
     const auto warmth_resolved = [this]() -> bool {
         behavior::character_oracle_t oracle( this );
@@ -465,7 +472,9 @@ npc::need_result npc::execute_need_goal( const std::string_view goal )
 std::vector<npc::need_candidate> npc::find_sleep_candidates()
 {
     std::vector<need_candidate> candidates;
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     const Character *leader = is_walking_with() ? follower_leader() : nullptr;
 
     // The NPC's own position is always a sleep candidate (they can

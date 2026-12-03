@@ -276,7 +276,9 @@ bool npc::complain_about( const std::string &issue, const time_duration &dur,
 
 bool npc::complain()
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
 
     static const std::string infected_string = "infected";
     static const std::string sleepiness_string = "sleepiness";

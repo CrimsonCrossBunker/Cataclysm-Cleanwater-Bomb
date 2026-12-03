@@ -29,8 +29,10 @@
 
 #include "character_action_guard.h"
 #include "domains/character/character_actions.h"
+#include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
+#include "sim/world/world_runtime.h"
 
 #include <algorithm>
 #include <array>
@@ -160,7 +162,9 @@ static const efftype_id effect_incorporeal( "incorporeal" );
 std::vector<item_location> ccb::domains::character::nearby( const Character &char_self,  const
         std::function<bool( const item *, const item * )> &func, int radius )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
     std::vector<item_location> res;
 
     char_self.visit_items( [&]( const item * e, const item * parent ) {
@@ -369,9 +373,12 @@ bool Character::invoke_item( item *used, const tripoint_bub_ms &pt,
         !ccb::sim::scripting::domain_script_port().has_platform_item_use_handler( used->typeId().str() ) ) {
         return false;
     }
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     const std::optional < int > result =
         ccb::sim::scripting::domain_script_port().invoke_platform_item_use_handler(
-            this, *used, &get_map(), ccb::sim::scripting::to_domain_point3( pt ) );
+            this, *used, &here, ccb::sim::scripting::to_domain_point3( pt ) );
     if( !lifetime ) {
         return false;
     }
@@ -454,10 +461,13 @@ bool Character::invoke_item( item *used, const std::string &method, const tripoi
     }
     const auto used_reference = actually_used->get_safe_reference();
     const itype_id used_type = actually_used->typeId();
-    const auto context = get_map().get_context_reference();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
+    const auto context = here.get_context_reference();
     const std::uint64_t activity_generation = mind_.activity.identity_generation();
     std::optional < int > charges_used = actually_used->type->invoke( this, *actually_used,
-        &get_map(), pt, method, choices );
+        &here, pt, method, choices );
     if( !lifetime || !context ) {
         return false;
     }
@@ -535,7 +545,10 @@ bool ccb::domains::character::consume_charges( Character &char_self,  item &used
         if( char_self.has_item( used ) ) {
             char_self.i_rem( &used );
         } else {
-            map_stack items = get_map().i_at( char_self.pos_bub() );
+            map &here = ( char_self.world() != nullptr &&
+                          char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                        g->runtime().current_map();
+            map_stack items = here.i_at( char_self.pos_bub() );
             for( item_stack::iterator iter = items.begin(); iter != items.end(); iter++ ) {
                 if( &( *iter ) == &used ) {
                     iter = items.erase( iter );
@@ -621,7 +634,9 @@ void Character::use( int inventory_position )
 
 void Character::use( item_location loc, int pre_obtain_moves, std::string const &method )
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
 
     if( has_effect( effect_incorporeal ) ) {
         add_msg_if_player( m_bad, _( "You can't use anything while incorporeal." ) );

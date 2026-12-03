@@ -40,6 +40,7 @@
 #include "fire.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
 #include "inventory.h"
 #include "item_contents.h"
@@ -56,6 +57,7 @@
 #include "pocket_type.h"
 #include "relic.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translation.h"
 #include "translations.h"
@@ -455,7 +457,8 @@ std::optional<std::list<item>::iterator> outfit::wear_item( Character &guy, cons
         bool interactive, bool do_calc_encumbrance, bool do_sort_items, bool quiet,
         item_location *transferred_source )
 {
-    const map &here = get_map();
+    const map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) ?
+                      guy.world()->current_map() : g->runtime().current_map();
 
     const bool was_deaf = guy.is_deaf();
     const bool supertinymouse = guy.get_size() == creature_size::tiny;
@@ -602,9 +605,11 @@ int Character::amount_worn( const itype_id &id ) const
 
 bool ccb::domains::character::wear_transferred_item( Character &char_self,  item_location &source, Character &donor )
 {
+    map &here = ( donor.world() != nullptr && donor.world()->active_map_context() != nullptr ) ?
+                donor.world()->current_map() : g->runtime().current_map();
     if( !source || !source.held_by( donor ) ||
         ( &donor == (&char_self) && !char_self.is_wielding( *source ) ) ||
-        resolve_item_source( donor, get_map(), capture_item_source( donor, source ) ) != source ) {
+        resolve_item_source( donor, here, capture_item_source( donor, source ) ) != source ) {
         return false;
     }
     item prepared = *source;
@@ -1974,7 +1979,8 @@ void outfit::absorb_damage( Character &guy, damage_unit &elem, bodypart_id bp,
                             const std::optional<sub_bodypart_id> &forced_sbp,
                             bool damage_armor )
 {
-    const map &here = get_map();
+    const map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) ?
+                      guy.world()->current_map() : g->runtime().current_map();
 
     sub_bodypart_id sbp;
     sub_bodypart_id secondary_sbp;
@@ -2257,7 +2263,8 @@ void outfit::best_pocket( Character &guy, const item &it, const item *avoid,
 
 void outfit::overflow( Character &guy )
 {
-    map &here = get_map();
+    map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) ?
+                guy.world()->current_map() : g->runtime().current_map();
 
     for( item_location &clothing : top_items_loc( guy ) ) {
         clothing.overflow( here );

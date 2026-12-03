@@ -46,6 +46,7 @@
 #include "field_type.h"
 #include "fire.h"
 #include "flag.h"
+#include "game.h"
 #include "game_constants.h"
 #include "iexamine.h"
 #include "item_components.h"
@@ -75,6 +76,7 @@
 #include "recipe_dictionary.h"
 #include "requirements.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "stomach.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
@@ -221,7 +223,7 @@ unload_sort_options set_unload_options( Character &you, const tripoint_abs_ms &s
 
 std::vector<vpart_reference> cargo_parts_at( const tripoint_bub_ms &pos )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     std::vector<vpart_reference> res;
     if( const std::optional<vpart_position> vp = here.veh_at( pos ) ) {
         const point_rel_ms mount = vp->mount_pos();
@@ -237,7 +239,7 @@ std::vector<vpart_reference> cargo_parts_at( const tripoint_bub_ms &pos )
 std::optional<vpart_reference> cargo_part_from_index( const tripoint_bub_ms &pos,
         int part_index )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const optional_vpart_position ovp = here.veh_at( pos );
     if( !ovp ) {
         return std::nullopt;
@@ -252,7 +254,7 @@ std::optional<vpart_reference> cargo_part_from_index( const tripoint_bub_ms &pos
 
 zone_items populate_items( const tripoint_bub_ms &src_bub )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
 
     zone_items items;
     // Collect items from all vehicle cargo parts and ground at this tile.
@@ -289,7 +291,8 @@ bool ignore_zone_position( Character &you, const tripoint_abs_ms &src,
                            bool ignore_contents, const zone_query_context *query )
 {
     const zone_manager &mgr = zone_manager::get_manager();
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     const tripoint_bub_ms src_bub = here.get_bub( src );
 
     return mgr.has( zone_type_LOOT_IGNORE, src, ccb::internal::crafting_split::act_item_fac_id( you ),
@@ -325,7 +328,7 @@ bool dest_has_capacity( const tripoint_abs_ms &dest, const zone_type_id &ztype,
                         const item &sample, const faction_id &fac, const zone_query_context *query )
 {
     const zone_manager &mgr = zone_manager::get_manager();
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_bub_ms dest_bub = here.get_bub( dest );
     const bool has_veh_zone = mgr.has_vehicle( ztype, dest, fac, query );
     const bool has_ter_zone = mgr.has_terrain( ztype, dest, fac, query );
@@ -376,11 +379,13 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
 
     // When grabbed cart sits on the source tile, items stay in cart cargo
     // (virtual pickup) so the player carry capacity check doesn't apply.
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     bool virtual_pickup_available = false;
-    if( grabbed_cart( you, get_map() ) ) {
+    if( grabbed_cart( you, here ) ) {
         const tripoint_bub_ms cart_pos = you.pos_bub() + you.body_state().grab_point;
-        if( get_map().get_abs( cart_pos ) == src ) {
-            virtual_pickup_available = get_map().veh_at( cart_pos ).cargo().has_value();
+        if( here.get_abs( cart_pos ) == src ) {
+            virtual_pickup_available = here.veh_at( cart_pos ).cargo().has_value();
         }
     }
 
@@ -402,7 +407,7 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
         float spoil_multiplier = 1.0f;
         if( it_pair.second ) {
             const std::optional<vpart_reference> ovp =
-                cargo_part_from_index( get_map().get_bub( src ), *it_pair.second );
+                cargo_part_from_index( here.get_bub( src ), *it_pair.second );
             if( ovp ) {
                 spoil_multiplier = ovp->info().cargo_spoil_multiplier / 100.0f;
             }
@@ -417,9 +422,9 @@ bool has_items_to_sort( Character &you, const tripoint_abs_ms &src,
         // Virtual pickup only applies to vehicle items
         if( !( virtual_pickup_available && it_pair.second ) && !you.can_add( *it ) ) {
             bool vehicle_can_hold = false;
-            if( grabbed_cart( you, get_map() ) ) {
+            if( grabbed_cart( you, here ) ) {
                 const tripoint_bub_ms cart_pos = you.pos_bub() + you.body_state().grab_point;
-                if( std::optional<vpart_reference> ovp = get_map().veh_at( cart_pos ).cargo() ) {
+                if( std::optional<vpart_reference> ovp = here.veh_at( cart_pos ).cargo() ) {
                     // Approximation: only checks volume, not weight or other cargo constraints.
                     // If this over-reports, the empty-pickup guard in stage_do handles it.
                     vehicle_can_hold = ovp->items().free_volume() >= it->volume();
@@ -485,7 +490,7 @@ void add_item( const std::optional<vpart_reference> &vp,
                const tripoint_bub_ms &src_bub,
                const item &it )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     if( vp ) {
         vp->vehicle().add_item( here, vp->part(), it );
     } else {
@@ -497,7 +502,7 @@ void remove_item( const std::optional<vpart_reference> &vp,
                   const tripoint_bub_ms &src_bub,
                   item *it )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     if( vp ) {
         vp->vehicle().remove_item( vp->part(), it );
     } else {
@@ -617,7 +622,8 @@ std::optional<bool> unload_item( Character &you, const tripoint_abs_ms &src,
 {
     const zone_manager &mgr = zone_manager::get_manager();
     const faction_id fac_id = ccb::internal::crafting_split::act_item_fac_id( you );
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     const tripoint_bub_ms src_bub = here.get_bub( src );
     const tripoint_abs_ms &abspos = you.pos_abs();
     // if this item isn't going anywhere and its not sealed
@@ -686,7 +692,8 @@ void move_item( Character &you, const std::optional<vpart_reference> &vpr_src,
                 const tripoint_bub_ms &src_bub, const std::unordered_set<tripoint_abs_ms> &dest_set,
                 item &it, int &num_processed )
 {
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
 
     for( const tripoint_abs_ms &dest : dest_set ) {
         const tripoint_bub_ms dest_loc = here.get_bub( dest );

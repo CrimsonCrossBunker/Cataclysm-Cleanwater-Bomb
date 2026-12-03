@@ -99,6 +99,8 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const ammo_effect_str_id ammo_effect_ACT_ON_RANGED_HIT( "ACT_ON_RANGED_HIT" );
 static const ammo_effect_str_id ammo_effect_BLACKPOWDER( "BLACKPOWDER" );
@@ -402,7 +404,10 @@ void make_gun_flash_effect( const Character &p, const tripoint_bub_ms &target, i
     // Only draw it where the player can see the muzzle; otherwise it would reveal a
     // hidden shooter's position.
     const tripoint_bub_ms muzzle = p.pos_bub();
-    if( !get_player_view().sees( get_map(), muzzle ) ) {
+    const map &here = ( p.world() != nullptr && p.world()->active_map_context() != nullptr )
+                      ? p.world()->current_map()
+                      : g->runtime().current_map();
+    if( !get_player_view().sees( here, muzzle ) ) {
         return;
     }
 

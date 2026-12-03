@@ -136,6 +136,19 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const bionic_id bio_lighter( "bio_lighter" );
 static const efftype_id effect_sleep( "sleep" );
@@ -179,7 +192,7 @@ bool query_pick( Character &who, const tripoint_bub_ms &target )
         return true;
     }
 
-    map &here = get_map();
+    map &here = target_map( who );
     const harvest_id harvest = ccb::domains::maps::get_harvest( here,  target );
     if( harvest.is_null() || harvest->empty() ) {
         who.add_msg_if_player( m_info,
@@ -212,7 +225,7 @@ void add_firestarter( item *it, std::multimap<int, safe_reference<item>> &firest
     const use_function *usef = it->type->get_use( "firestarter" );
     const iuse_actor *actor = usef ? usef->get_actor_ptr() : nullptr;
     if( actor && actor->is_firestarter() &&
-        actor->can_use( you, *it, &get_map(), examp ).success() ) {
+        actor->can_use( you, *it, &target_map( you ), examp ).success() ) {
         firestarters.emplace( actor->firestarter_fast_moves(), it->get_safe_reference() );
     }
 }
@@ -229,7 +242,7 @@ void submit_smoking_rack_choice( Character &who, map &here,
 void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
                                 firestarter_actor::start_type st )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const tripoint_abs_ms origin = you.pos_abs();
@@ -291,7 +304,7 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
                 continue;
             }
             you.add_msg_if_player( _( "You attempt to start a fire with your %s…" ), it->tname() );
-            const ret_val<void> can_use = actor->can_use( you, *it, &get_map(), examp );
+            const ret_val<void> can_use = actor->can_use( you, *it, &here, examp );
             if( can_use.success() ) {
                 std::string method = "firestarter";
                 if( you.capabilities().requires_prompts && cata_mp::is_client_mode() ) {
@@ -319,7 +332,7 @@ void pick_firestarter_and_fire( Character &you, const tripoint_bub_ms &examp,
 Character &player_on_couch( Character &you, const tripoint_bub_ms &autodoc_loc,
                             Character &null_patient, bool &adjacent_couch, tripoint_bub_ms &couch_pos )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     for( const tripoint_bub_ms &couch_loc : here.points_in_radius( autodoc_loc, 1 ) ) {
         if( here.has_flag_furn( ter_furn_flag::TFLAG_AUTODOC_COUCH, couch_loc ) ) {
             adjacent_couch = true;
@@ -340,7 +353,7 @@ Character &player_on_couch( Character &you, const tripoint_bub_ms &autodoc_loc,
 Character &operator_present( Character &you, const tripoint_bub_ms &autodoc_loc,
                              Character &null_patient )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     for( const tripoint_bub_ms &loc : here.points_in_radius( autodoc_loc, 1 ) ) {
         if( !here.has_flag_furn( ter_furn_flag::TFLAG_AUTODOC_COUCH, loc ) ) {
             if( you.pos_bub() == loc ) {
@@ -358,7 +371,7 @@ Character &operator_present( Character &you, const tripoint_bub_ms &autodoc_loc,
 
 item &cyborg_on_couch( const tripoint_bub_ms &couch_pos, item &null_cyborg )
 {
-    for( item &it : get_map().i_at( couch_pos ) ) {
+    for( item &it : g->runtime().current_map().i_at( couch_pos ) ) {
         if( it.typeId() == itype_bot_broken_cyborg || it.typeId() == itype_bot_prototype_cyborg ) {
             return it;
         }

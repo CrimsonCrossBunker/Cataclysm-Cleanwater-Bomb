@@ -63,6 +63,7 @@
 #include "line.h"
 #include "map.h"
 #include "map_iterator.h"
+#include "sim/world/world_runtime.h"
 #include "map_selector.h"
 #include "mapdata.h"
 #include "messages.h"
@@ -144,7 +145,8 @@ void ccb::domains::character::handle_contents_changed( Character &char_self,  co
 
     std::multiset<item_loc_with_depth, sort_by_depth> sorted_containers(
         containers.begin(), containers.end() );
-    map &m = get_map();
+    map &m = ( char_self.world() != nullptr && char_self.world()->active_map_context() != nullptr ) ?
+             char_self.world()->current_map() : g->runtime().current_map();
 
     // unseal and handle containers, from innermost (max depth) to outermost (min depth)
     // so inner containers are always handled before outer containers are possibly removed.
@@ -223,7 +225,8 @@ void Character::drop( item_location loc, const tripoint_bub_ms &where )
 void Character::drop( const drop_locations &what, const tripoint_bub_ms &target,
                       bool stash )
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
 
     if( what.empty() ) {
         return;
@@ -328,7 +331,9 @@ ret_val<void> Character::can_drop( const item &it ) const
 
 void ccb::domains::character::drop_invalid_inventory( Character &char_self )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ?
+                char_self.world()->current_map() : g->runtime().current_map();
 
     if( char_self.inventory_state().cache_inventory_is_valid ) {
         return;

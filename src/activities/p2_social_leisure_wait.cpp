@@ -17,6 +17,7 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
+#include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
 #include "messages.h"
@@ -60,6 +61,17 @@ static const morale_type morale_game( "morale_game" );
 static const morale_type morale_tree_communion( "morale_tree_communion" );
 static const skill_id skill_speech( "speech" );
 static const trait_id trait_SPIRITUAL( "SPIRITUAL" );
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 void meditate_activity_actor::start( player_activity &act, Character & )
 {
@@ -196,7 +208,7 @@ void socialize_activity_actor::finish( player_activity &act, Character &who )
                 // Contextual mood modifier: location comfort and NPC state affect bonding.
                 float mood_modifier = 1.0f;
                 const tripoint_bub_ms partner_pos = valid_socialize_partner->pos_bub();
-                const map &here = get_map();
+                const map &here = target_map( *valid_socialize_partner );
 
                 // Comfortable, safe locations improve the conversation.
                 if( here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_INDOORS, partner_pos ) ) {
@@ -468,7 +480,7 @@ void generic_entertainment_activity_actor::do_turn( player_activity &act, Charac
             item &game_item = *entertain_item;
             const bool needs_power = ccb::domains::items::needs_charges_to_use( game_item );
             const bool fail = needs_power
-                              && ccb::domains::items::consume_tool_uses( game_item,  1, get_map(),
+                              && ccb::domains::items::consume_tool_uses( game_item,  1, target_map( who ),
                                   tripoint_bub_ms::zero, &who ) == 0;
             if( fail ) {
                 act.moves_left = 0;
@@ -583,7 +595,8 @@ void vibe_activity_actor::do_turn( player_activity &act, Character &who )
 
     if( calendar::once_every( 1_minutes ) ) {
         if( vibrator_item.ammo_remaining( who_ptr ) > 0 ) {
-            ccb::domains::items::consume_tool_uses( vibrator_item,  1, get_map(), who.pos_bub(), who_ptr );
+            ccb::domains::items::consume_tool_uses( vibrator_item,  1, target_map( who ), who.pos_bub(),
+                                                    who_ptr );
             who.add_morale( morale_feeling_good, 3, 40 );
             if( vibrator_item.ammo_remaining( who_ptr ) == 0 ) {
                 add_msg( m_info, _( "The %s runs out of batteries." ), vibrator_item.tname() );

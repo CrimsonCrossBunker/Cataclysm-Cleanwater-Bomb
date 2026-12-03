@@ -40,9 +40,11 @@
 #include "event.h"
 #include "event_bus.h"
 #include "flag.h"
+#include "game.h"
 #include "game_constants.h"
 #include "gun_mode.h"
 #include "handle_liquid.h"
+#include "sim/world/world_runtime.h"
 #include "inventory.h"
 #include "item_disposition.h"
 #include "item_uid.h"
@@ -101,10 +103,12 @@ static const trait_id trait_BURROWLARGE( "BURROWLARGE" );
 
 bool Character::has_alarm_clock() const
 {
-    map &here = get_map();
     if( ccb::domains::character::cache_has_item_with_flag( *this,  flag_ALARMCLOCK, true ) ) {
         return true;
     }
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
     const optional_vpart_position &vp = here.veh_at( pos_bub() );
     return ( vp && !empty( vp->vehicle().get_avail_parts( "ALARMCLOCK" ) ) ) ||
            has_flag( json_flag_ALARMCLOCK );
@@ -112,10 +116,12 @@ bool Character::has_alarm_clock() const
 
 bool Character::has_watch() const
 {
-    map &here = get_map();
     if( ccb::domains::character::cache_has_item_with_flag( *this,  flag_WATCH, true ) ) {
         return true;
     }
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
     const optional_vpart_position &vp = here.veh_at( pos_bub() );
     return ( vp && !empty( vp->vehicle().get_avail_parts( "WATCH" ) ) ) ||
            has_flag( json_flag_WATCH );

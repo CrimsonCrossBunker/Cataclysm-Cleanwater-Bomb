@@ -37,6 +37,7 @@
 #include "units.h"
 #include "units_utility.h"
 #include "value_ptr.h"
+#include "sim/world/world_runtime.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_bullet( "bullet" );
@@ -197,13 +198,15 @@ void monster::load( const JsonObject &data )
 
     // TEMPORARY until 0.G
     if( !data.has_member( "location" ) ) {
-        set_pos_abs_only( get_map().get_abs( ccb::internal::savegame_split::read_legacy_creature_pos(
-                data ) ) );
+        const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                          world()->current_map() : g->runtime().current_map();
+        set_pos_abs_only( here.get_abs( ccb::internal::savegame_split::read_legacy_creature_pos(
+                                            data ) ) );
         tripoint_bub_ms wand;
         data.read( "wandx", wand.x() );
         data.read( "wandy", wand.y() );
         data.read( "wandz", wand.z() );
-        wander_pos = get_map().get_abs( wand );
+        wander_pos = here.get_abs( wand );
         tripoint_rel_ms destination;
         data.read( "destination", destination );
         if( destination != tripoint_rel_ms::zero ) {

@@ -40,6 +40,7 @@
 #include "weather.h"
 #include "weather_type.h"
 
+#include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/snapshots/snapshots_internal.h"
 
 namespace cata::lua_platform
@@ -90,7 +91,9 @@ sol::table current_tile_snapshot( sol::this_state lua, const Character &player,
 {
     const int field_limit = bounded_limit( requested_field_limit, default_field_snapshot_limit,
                                            maximum_snapshot_limit, "services.current_tile_snapshot" );
-    map &here = get_map();
+    map &here = ( player.world() != nullptr &&
+                  player.world()->active_map_context() != nullptr ) ? player.world()->current_map() :
+                g->runtime().current_map();
     const tripoint_bub_ms position = player.pos_bub();
     const tripoint_abs_ms absolute = here.get_abs( position );
     const field &fields_at_position = here.field_at( position );
@@ -342,7 +345,7 @@ sol::table nearby_creatures_snapshot( sol::this_state lua, const Character &play
     const int limit = bounded_limit( requested_limit, default_creature_snapshot_limit,
                                      maximum_creature_snapshot_limit,
                                      "services.nearby_creatures_snapshot" );
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     std::vector<Creature *> creatures;
     if( g != nullptr ) {
         creatures = g->get_creatures_if( [&]( const Creature & candidate ) {

@@ -40,6 +40,19 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_vision_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const efftype_id effect_all_fours( "all_fours" );
 static const efftype_id effect_eff_mind_seeing_bonus_10( "eff_mind_seeing_bonus_10" );
@@ -361,7 +374,7 @@ bool Creature::sees( const map &here, const tripoint_bub_ms &t, bool is_avatar,
 
 Creature *Creature::auto_find_hostile_target( int range, int &boo_hoo, int area )
 {
-    map &here = get_map();
+    map &here = target_map( *this );
 
     Creature *target = nullptr;
     Character &player_character = get_player_character();
@@ -573,7 +586,7 @@ void Creature::decrement_summon_timer()
         return;
     }
     if( lifespan_end.value() <= calendar::turn ) {
-        die( &get_map(), nullptr );
+        die( &target_map( *this ), nullptr );
     }
 }
 

@@ -335,7 +335,9 @@ void actualize_dsa_alrp_summon( const timed_event &ev, avatar &player_character,
 void timed_event::actualize()
 {
     avatar &player_character = get_avatar();
-    map &here = get_map();
+    map &here = ( player_character.world() != nullptr &&
+                  player_character.world()->active_map_context() != nullptr ) ?
+                player_character.world()->current_map() : g->runtime().current_map();
     const tripoint_bub_ms pos = player_character.pos_bub( here );
     ccb::sim::WorldRuntime *rt = here.world() != nullptr ? here.world() :
                                  ( g != nullptr ? &g->runtime() : nullptr );
@@ -447,7 +449,9 @@ void timed_event::actualize()
 void timed_event::per_turn()
 {
     Character &player_character = get_player_character();
-    map &here = get_map();
+    map &here = ( player_character.world() != nullptr &&
+                  player_character.world()->active_map_context() != nullptr ) ?
+                player_character.world()->current_map() : g->runtime().current_map();
     switch( type ) {
 
         case timed_event_type::SPAWN_WYRMS:

@@ -46,6 +46,7 @@
 #include "field_type.h"
 #include "fire.h"
 #include "flag.h"
+#include "game.h"
 #include "game_constants.h"
 #include "iexamine.h"
 #include "item_components.h"
@@ -75,6 +76,7 @@
 #include "recipe_dictionary.h"
 #include "requirements.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "stomach.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
@@ -106,12 +108,12 @@ static const zone_type_id zone_type_AUTO_DRINK( "AUTO_DRINK" );
 static const zone_type_id zone_type_AUTO_EAT( "AUTO_EAT" );
 static const zone_type_id zone_type_SOURCE_FIREWOOD( "SOURCE_FIREWOOD" );
 
-static std::optional<tripoint_bub_ms> find_best_fire( const std::vector<tripoint_bub_ms> &from,
+static std::optional<tripoint_bub_ms> find_best_fire( map &here,
+        const std::vector<tripoint_bub_ms> &from,
         const tripoint_bub_ms &center )
 {
     std::optional<tripoint_bub_ms> best_fire;
     time_duration best_fire_age = 1_days;
-    map &here = get_map();
     for( const tripoint_bub_ms &pt : from ) {
         field_entry *fire = here.get_field( pt, fd_fire );
         if( fire == nullptr || fire->get_field_intensity() > 1 ||
@@ -134,19 +136,18 @@ static std::optional<tripoint_bub_ms> find_best_fire( const std::vector<tripoint
 }
 
 static bool has_clear_path_to_pickup_items(
-    const tripoint_bub_ms &from, const tripoint_bub_ms &to )
+    map &here, const tripoint_bub_ms &from, const tripoint_bub_ms &to )
 {
-    map &here = get_map();
     return here.has_items( to ) &&
            ccb::domains::maps::accessible_items( here,  to ) &&
            here.clear_path( from, to, pickup_range, 1, 100 );
 }
 
-static std::optional<tripoint_bub_ms> find_refuel_spot_zone( const tripoint_bub_ms &center,
+static std::optional<tripoint_bub_ms> find_refuel_spot_zone( map &here,
+        const tripoint_bub_ms &center,
         const faction_id &fac, const zone_query_context &query )
 {
     const zone_manager &mgr = zone_manager::get_manager();
-    map &here = get_map();
     const tripoint_abs_ms center_abs = here.get_abs( center );
 
     const std::unordered_set<tripoint_abs_ms> tiles_abs_unordered =
@@ -156,7 +157,7 @@ static std::optional<tripoint_bub_ms> find_refuel_spot_zone( const tripoint_bub_
 
     for( const tripoint_abs_ms &tile_abs : tiles_abs ) {
         const tripoint_bub_ms tile = here.get_bub( tile_abs );
-        if( has_clear_path_to_pickup_items( center, tile ) ) {
+        if( has_clear_path_to_pickup_items( here, center, tile ) ) {
             return tile;
         }
     }
@@ -165,13 +166,13 @@ static std::optional<tripoint_bub_ms> find_refuel_spot_zone( const tripoint_bub_
 }
 
 static std::optional<tripoint_bub_ms> find_refuel_spot_trap(
-    const std::vector<tripoint_bub_ms> &from, const tripoint_bub_ms &center )
+    map &here, const std::vector<tripoint_bub_ms> &from, const tripoint_bub_ms &center )
 {
     const auto tile = std::find_if( from.begin(), from.end(),
-    [center]( const tripoint_bub_ms & pt ) {
+    [&here, center]( const tripoint_bub_ms & pt ) {
         // Hacky - firewood spot is a trap and it's ID-checked
-        return get_map().tr_at( pt ).id == tr_firewood_source
-               && has_clear_path_to_pickup_items( center, pt );
+        return here.tr_at( pt ).id == tr_firewood_source
+               && has_clear_path_to_pickup_items( here, center, pt );
     } );
 
     if( tile != from.end() ) {
@@ -274,7 +275,8 @@ int get_auto_consume_moves( Character &you, const bool food )
     } else {
         consume_type_zone = zone_type_AUTO_DRINK;
     }
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     const std::unordered_set<tripoint_abs_ms> &dest_set =
         mgr.get_near( consume_type_zone, here.get_abs( pos ), MAX_VIEW_DISTANCE, nullptr,
                       ccb::internal::crafting_split::act_item_fac_id( you ), &query );
@@ -388,19 +390,20 @@ bool try_fuel_fire( Character &you, std::optional<tripoint_bub_ms> fire_target )
     const tripoint_bub_ms pos = you.pos_bub();
     std::vector<tripoint_bub_ms> adjacent = closest_points_first( pos, 1, pickup_range );
 
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     std::optional<tripoint_bub_ms> best_fire =
-        fire_target ? fire_target : find_best_fire( adjacent, pos );
+        fire_target ? fire_target : find_best_fire( here, adjacent, pos );
 
     if( !best_fire || !ccb::domains::maps::accessible_items( here,  *best_fire ) ) {
         return false;
     }
 
-    std::optional<tripoint_bub_ms> refuel_spot = find_refuel_spot_zone( pos,
+    std::optional<tripoint_bub_ms> refuel_spot = find_refuel_spot_zone( here, pos,
         ccb::internal::crafting_split::act_item_fac_id( you ),
         active_zone_query( you ) );
     if( !refuel_spot ) {
-        refuel_spot = find_refuel_spot_trap( adjacent, pos );
+        refuel_spot = find_refuel_spot_trap( here, adjacent, pos );
         if( !refuel_spot ) {
             return false;
         }

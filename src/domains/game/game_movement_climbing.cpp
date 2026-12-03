@@ -39,9 +39,11 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json-inl.h"
+#include "game.h"
 #include "game_constants.h"
 #include "gates.h"
 #include "iexamine.h"
+#include "sim/world/world_runtime.h"
 #include "inventory.h"
 #include "sim/prompts/movement_prompt_port.h"
 #include "item_activation.h"
@@ -292,7 +294,7 @@ bool game::slip_down( Character &who, climb_maneuver maneuver, climbing_aid_id a
     if( !lifetime ) {
         return true;
     }
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     float slip = slip_down_chance( who, maneuver, aid_id, show_chance_messages );
 
@@ -314,7 +316,7 @@ bool game::slip_down( Character &who, climb_maneuver maneuver, climbing_aid_id a
 }
 void game::climb_down( const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     if( cata_mp::client_query_vertical_move( -1, here.get_abs( examp ) ) ) {
         return;
     }
@@ -332,7 +334,7 @@ void game::climb_down_using( const tripoint_bub_ms &examp, climbing_aid_id aid_i
 bool game::can_climb_down_using( Character &who, const tripoint_bub_ms &examp,
                                  climbing_aid_id aid_id )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     if( !aid_id.is_valid() || !here.inbounds( examp ) || who.posz() != examp.z() ||
         square_dist( who.pos_bub().xy(), examp.xy() ) > 1 ||
         !ccb::domains::maps::valid_move( here,  who.pos_bub(), examp, false, true ) ) {
@@ -363,7 +365,7 @@ std::optional<std::string> game::climb_down_prompt( Character &you,
         return std::nullopt;
     }
     const climbing_aid &aid = aid_id.obj();
-    map &here = get_map();
+    map &here = runtime().current_map();
     const climbing_aid::fall_scan fall( examp );
     const climbing_aid::condition_list conditions = climbing_aid::detect_conditions( you, examp );
     const int effective_max_height = ccb::internal::game_split::effective_vehicle_ladder_climb_height(
@@ -610,7 +612,7 @@ void game::climb_down_using( Character &you, const tripoint_bub_ms &examp,
     };
     const climbing_aid &aid = aid_id.obj();
 
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     // If player is grabbed, trapped, or somehow otherwise movement-impeded, first try to break free
     if( !you.move_effects( false ) ) {

@@ -1,6 +1,7 @@
 #include "npc_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
 static const bionic_id bio_nanobots( "bio_nanobots" );
@@ -276,7 +277,9 @@ npc_action npc::address_needs( float danger )
         }
     }
 
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     if( const npc_action act = address_npc_medical_and_reload( *this, ai_cache, here );
         act != npc_undecided ) {
         return act;
@@ -296,7 +299,9 @@ npc_action npc::address_needs( float danger )
 
 npc_action npc::address_player()
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
 
     Character &player_character = get_player_character();
     if( ( attitude == NPCATT_TALK || attitude == NPCATT_RECOVER_GOODS ) &&

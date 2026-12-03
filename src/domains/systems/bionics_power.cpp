@@ -323,7 +323,9 @@ void Character::burn_fuel( bionic &bio )
     bionic &current_bio = **current_bionic;
 
     units::energy energy_gain = 0_kJ;
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
 
     if( !result.connected_vehicles.empty() ) {
         for( vehicle *veh : result.connected_vehicles ) {
@@ -352,7 +354,10 @@ void Character::burn_fuel( bionic &bio )
     if( !character_reference ) {
         return;
     }
-    get_map().emit_field( pos_bub(), power_generation_emission );
+    map &emit_here = ( world() != nullptr &&
+                       world()->active_map_context() != nullptr ) ? world()->current_map() :
+                     g->runtime().current_map();
+    emit_here.emit_field( pos_bub(), power_generation_emission );
 }
 
 void ccb::domains::character::heat_emission( Character &char_self,  const bionic &bio, units::energy fuel_energy )
@@ -375,7 +380,9 @@ void ccb::domains::character::heat_emission( Character &char_self,  const bionic
     if( !character_reference ) {
         return;
     }
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
     if( hotness.is_valid() ) {
         const int heat_spread = std::max( heat_prod / 10 - heat_level, 1 );
         here.emit_field( char_self.pos_bub(), hotness, heat_spread );
@@ -539,8 +546,11 @@ void process_active_bionic_effects( Character &ch, bionic &bio,
                                     const bionic_uid processed_uid, const units::energy &cost )
 {
     if( bio.id == bio_remote ) {
-        if( get_remote_vehicle( ch, get_map() ) == nullptr &&
-            !has_radio_car_control( ch, get_map() ) ) {
+        map &here = ( ch.world() != nullptr &&
+                      ch.world()->active_map_context() != nullptr ) ? ch.world()->current_map() :
+                    g->runtime().current_map();
+        if( get_remote_vehicle( ch, here ) == nullptr &&
+            !has_radio_car_control( ch, here ) ) {
             bio.powered = false;
             ch.add_msg_if_player( m_warning, _( "Your %s has lost connection and is turning off." ),
                                   bio.info().name );

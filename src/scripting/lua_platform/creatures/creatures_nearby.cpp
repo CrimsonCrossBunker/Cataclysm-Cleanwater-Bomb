@@ -1,3 +1,4 @@
+#include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -448,7 +449,9 @@ sol::table character_can_see_location(
     if( observer == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    map &here = get_map();
+    map &here = ( observer->world() != nullptr &&
+                  observer->world()->active_map_context() != nullptr ) ? observer->world()->current_map() :
+                g->runtime().current_map();
     const tripoint_abs_ms absolute(
         requested_position.to_native() );
     if( !here.inbounds( absolute ) ) {
@@ -476,7 +479,9 @@ sol::table nearby_characters(
     if( player == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    map &here = get_map();
+    map &here = ( player->world() != nullptr &&
+                  player->world()->active_map_context() != nullptr ) ? player->world()->current_map() :
+                g->runtime().current_map();
     std::vector<Character *> characters;
     if( g != nullptr ) {
         characters = g->get_characters_if(

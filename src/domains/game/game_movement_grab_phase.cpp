@@ -36,9 +36,11 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json-inl.h"
+#include "game.h"
 #include "game_constants.h"
 #include "gates.h"
 #include "iexamine.h"
+#include "sim/world/world_runtime.h"
 #include "inventory.h"
 #include "item_activation.h"
 #include "item_category.h"
@@ -123,7 +125,7 @@ bool game::phasing_move( Character &who, const tripoint_bub_ms &dest_loc, const 
     if( !lifetime ) {
         return false;
     }
-    map &here = get_map();
+    map &here = runtime().current_map();
     const tripoint_bub_ms pos = who.pos_bub( here );
     if( !here.inbounds( dest_loc ) || dest_loc == pos ) {
         return false;
@@ -222,7 +224,7 @@ bool game::phasing_move_enchant( Character &who, const tripoint_bub_ms &dest_loc
     if( !lifetime ) {
         return false;
     }
-    map &here = get_map();
+    map &here = runtime().current_map();
     const tripoint_bub_ms pos = who.pos_bub( here );
     if( !here.inbounds( dest_loc ) || dest_loc == pos ) {
         return false;
@@ -318,7 +320,7 @@ bool game::grabbed_furn_move( const tripoint_rel_ms &dp )
 
 bool game::can_move_furniture( Character &who, tripoint_bub_ms fdest, const tripoint_rel_ms &dp )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     const bool pulling_furniture = dp.xy() == -who.body_state().grab_point.xy();
     const bool has_floor = ccb::domains::maps::has_floor_or_water( here,  fdest );
@@ -355,7 +357,7 @@ bool game::can_move_furniture( Character &who, tripoint_bub_ms fdest, const trip
 
 int game::grabbed_furn_move_time( Character &who, const tripoint_rel_ms &dp )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     if( !ccb::domains::character::validate_grab( who,  here ) ) {
         return 0;
     }
@@ -564,7 +566,7 @@ bool finish_furn_ground_move( const game &gm, map &here, Character &who,
 
 bool game::grabbed_furn_move( Character &who, const tripoint_rel_ms &dp )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     if( !ccb::domains::character::validate_grab( who, here ) ) {
         who.grab( object_type::NONE );
         return false;

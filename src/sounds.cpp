@@ -344,7 +344,7 @@ void sounds::sound( const tripoint_bub_ms &p, int vol, sound_t category,
     }
     const season_type seas = season_of_year( calendar::turn );
     const std::string seas_str = season_str( seas );
-    const tripoint_abs_ms absolute = get_map().get_abs( p );
+    const tripoint_abs_ms absolute = g->runtime().current_map().get_abs( p );
     // Silent sounds are inaudible to monsters and would divide by zero in cluster_sounds.
     if( vol > 0 ) {
         recent_sounds.emplace_back( absolute, monster_sound_event{ vol, is_provocative( category ) } );
@@ -366,7 +366,7 @@ void sounds::add_footstep( const tripoint_bub_ms &p, int volume, int, monster *,
 {
     const season_type seas = season_of_year( calendar::turn );
     const std::string seas_str = season_str( seas );
-    sounds_since_last_turn.emplace_back( get_map().get_abs( p ), sound_event { volume,
+    sounds_since_last_turn.emplace_back( g->runtime().current_map().get_abs( p ), sound_event { volume,
                                          sound_t::movement, footstep, false, true, "", "", seas_str} );
 }
 
@@ -536,7 +536,7 @@ void sounds::process_sounds()
     if( recent_sounds.empty() ) {
         return;
     }
-    map &primary = get_map();
+    map &primary = g->runtime().current_map();
     const auto &session = g->multiplayer_session();
     const auto views = session.active_maps( primary );
     std::optional<map_simulation_regions> regions;
@@ -783,7 +783,9 @@ void sounds::process_sound_markers( Character *you )
         sounds_since_last_turn.clear();
         return;
     }
-    const map &here = get_map();
+    const map &here = ( you->world() != nullptr &&
+                        you->world()->active_map_context() != nullptr ) ? you->world()->current_map() :
+                      g->runtime().current_map();
 
     bool is_deaf = you->is_deaf();
     const float volume_multiplier = you->hearing_ability();
@@ -892,7 +894,7 @@ std::vector<tripoint_bub_ms> sounds::get_footstep_markers()
 
 std::pair<std::vector<tripoint_bub_ms>, std::vector<tripoint_bub_ms>> sounds::get_monster_sounds()
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
     std::vector<std::pair<tripoint_bub_ms, monster_sound_event>> local;
     local.reserve( recent_sounds.size() );
     std::vector<tripoint_bub_ms> sound_locations;
@@ -1039,7 +1041,7 @@ int compute_vehicle_engine_gear( vehicle &veh, const int current_speed, const bo
 
 void sfx::do_vehicle_engine_sfx()
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
 
     if( test_mode ) {
         return;
@@ -1140,7 +1142,7 @@ void sfx::do_vehicle_engine_sfx()
 
 void sfx::do_vehicle_exterior_engine_sfx()
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     if( test_mode ) {
         return;
     }
@@ -1905,7 +1907,9 @@ std::string_view classify_footstep_terrain_variant( const ter_str_id &terrain )
 
 void sfx::do_footstep( const Character &ch )
 {
-    map &here = get_map();
+    const map &here = ( ch.world() != nullptr &&
+                        ch.world()->active_map_context() != nullptr ) ? ch.world()->current_map() :
+                      g->runtime().current_map();
 
     if( test_mode ) {
         return;

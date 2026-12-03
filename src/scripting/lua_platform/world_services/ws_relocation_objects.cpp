@@ -199,8 +199,10 @@ sol::table relocate_vehicle_move(
         return make_game_error_result( state, *token_error );
     }
 
-    map &here = get_map();
     vehicle &entry = *resolved.value;
+    map &here = ( entry.world() != nullptr &&
+                  entry.world()->active_map_context() != nullptr ) ? entry.world()->current_map() :
+                g->runtime().current_map();
     const tripoint_abs_ms source_abs = entry.pos_abs();
     const tripoint_abs_ms target_abs = target_token.native_position();
 

@@ -12,10 +12,12 @@
 #include "debug.h"
 #include "enums.h"
 #include "flag.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "item_healing.h"
 #include "iuse_actor.h"
 #include "json.h"
+#include "map.h"
 #include "messages.h"
 #include "mp_client_conn.h"
 #include "mp_gamestate.h"
@@ -31,6 +33,18 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const efftype_id effect_bite( "bite" );
 static const efftype_id effect_bleed( "bleed" );
@@ -59,7 +73,7 @@ void firstaid_activity_actor::set_owned_target( const item_source &source, const
 
 bool firstaid_activity_actor::prepare_owned_turn( Character &who )
 {
-    item_location source = resolve_item_source( who, get_map(), owned_source );
+    item_location source = resolve_item_source( who, target_map( who ), owned_source );
     Character *patient = find_healing_patient( who, patientID );
     if( !source || source->typeId() != source_type || !patient || !selected_part.is_valid() ||
         !healing_allowed( who, *patient, source, selected_part.id(), allow_theft ) ) {
@@ -212,7 +226,7 @@ void firstaid_activity_actor::finish( player_activity &act, Character &who )
     const bool owned = server_owned;
     const std::uint64_t identity = act.identity_generation();
     const safe_reference<Creature> healer_lifetime = who.get_safe_reference();
-    map &here = get_map();
+    map &here = target_map( who );
 
     static const std::string iuse_name_string( "heal" );
 

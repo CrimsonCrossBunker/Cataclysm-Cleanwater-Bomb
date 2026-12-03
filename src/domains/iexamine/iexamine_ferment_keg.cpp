@@ -134,10 +134,20 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace
 {
 using fermentation_vessel::operation;
+
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
 
 void submit_vessel_command( Character &who, map &here, const fermentation_vessel::command &command )
 {
@@ -231,7 +241,7 @@ void drain_fermentation_liquids( Character &who, map &here, const tripoint_bub_m
 void examine_fermentation_vessel( Character &who, const tripoint_bub_ms &pos, bool closed,
                                   bool compost )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const furn_id vessel = here.furn( pos );
     const units::volume capacity = fermentation_vessel::capacity( vessel );
     if( capacity <= 0_ml ) {
@@ -430,12 +440,12 @@ void iexamine::compost_full( Character &who, const tripoint_bub_ms &pos )
 
 bool iexamine::has_keg( const tripoint_bub_ms &pos )
 {
-    return ::keg::capacity( get_map(), pos ) > 0_ml;
+    return ::keg::capacity( g->runtime().current_map(), pos ) > 0_ml;
 }
 
 void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     ::keg::command choice;
@@ -558,7 +568,7 @@ void iexamine::keg( Character &you, const tripoint_bub_ms &examp )
 
 bool iexamine::pour_into_keg( const tripoint_bub_ms &pos, item &liquid, bool silent )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const std::string liquid_name = silent ? std::string() : liquid.tname();
     if( !::keg::pour( here, pos, liquid ) ) {
         return false;

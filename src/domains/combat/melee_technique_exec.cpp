@@ -99,6 +99,19 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vehicle_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_amigara( "amigara" );
@@ -147,7 +160,8 @@ ccb::domains::character::evaluate_technique( const Character &char_self,  const 
     }
 
     // skip wall adjacent techniques if not next to a wall
-    if( tec_id->wall_adjacent && !ccb::domains::maps::is_wall_adjacent( get_map(),  char_self.pos_bub() ) ) {
+    if( tec_id->wall_adjacent &&
+        !ccb::domains::maps::is_wall_adjacent( target_map( char_self ), char_self.pos_bub() ) ) {
         add_msg_debug( debugmode::DF_MELEE, "No adjacent walls found, attack discarded" );
         return std::nullopt;
     }
@@ -262,7 +276,7 @@ bool ccb::domains::character::valid_aoe_technique( const Character &char_self,  
 bool ccb::domains::character::valid_aoe_technique( const Character &char_self,  Creature const &t, const ma_technique &technique,
                                      std::vector<Creature *> &targets )
 {
-    map &here = get_map();
+    map &here = target_map( char_self );
 
     const tripoint_bub_ms pos = char_self.pos_bub( here );
     const tripoint_bub_ms t_pos = t.pos_bub( here );
@@ -477,7 +491,7 @@ static void apply_technique_ammo_and_side_switch( Character &attacker, map &here
     if( technique.needs_ammo ) {
         const itype_id current_ammo = cur_weapon.get_item()->ammo_current();
         // if the weapon needs ammo we now expend it
-        ccb::domains::items::consume_one_shot( *( cur_weapon.get_item() ), get_map(), pos, &attacker );
+        ccb::domains::items::consume_one_shot( *( cur_weapon.get_item() ), here, pos, &attacker );
         // thing going off should be as loud as the ammo
         sounds::sound( pos, current_ammo->ammo->loudness, sounds::sound_t::combat, _( "Crack!" ),
                        true );
@@ -622,7 +636,7 @@ void Character::perform_technique( const ma_technique &technique, Creature &t,
                                    damage_instance &di,
                                    int &move_cost, item_location &cur_weapon )
 {
-    map &here = get_map();
+    map &here = target_map( *this );
     const tripoint_bub_ms pos = pos_bub( here );
     const tripoint_bub_ms t_pos = t.pos_bub( here );
 

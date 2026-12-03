@@ -3,6 +3,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "sim/creatures/ai_planner.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const efftype_id effect_npc_fire_bad( "npc_fire_bad" );
@@ -19,7 +20,7 @@ static bool clear_shot_reach( const tripoint_bub_ms &from, const tripoint_bub_ms
         if( check_ally && inter != nullptr ) {
             return false;
         }
-        if( get_map().impassable( p ) ) {
+        if( g->runtime().current_map().impassable( p ) ) {
             return false;
         }
     }
@@ -320,7 +321,9 @@ static void assess_npc_allies_and_player( npc &who, danger_assess_state &st )
 
 void npc::assess_danger()
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
     const item_location firearm = get_wielded_item();
     const bool npc_ranged = firearm && firearm->is_gun() &&
                             ( !is_player_ally() || ( rules.has_flag( ally_rule::use_guns ) &&
@@ -480,7 +483,9 @@ static void update_npc_panic_and_retreat( npc &who, const map &here,
 
 void npc::act_on_danger_assessment()
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
     const bool npc_ranged = get_wielded_item() && get_wielded_item()->is_gun();
     bool failed_reposition = false;
     Character &player_character = get_player_character();

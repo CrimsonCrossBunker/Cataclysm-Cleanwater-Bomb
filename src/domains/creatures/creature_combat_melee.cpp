@@ -42,6 +42,19 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const anatomy_id anatomy_human_anatomy( "human_anatomy" );
 static const damage_type_id damage_acid( "acid" );
@@ -94,7 +107,7 @@ bool Creature::is_adjacent( const Creature *target, const bool allow_z_levels ) 
         return false;
     }
 
-    map &here = get_map();
+    map &here = target_map( *this );
     if( posz() == target->posz() ) {
         return
             /* either target or attacker are underwater and separated by vehicle tiles */
@@ -162,7 +175,7 @@ void Creature::deal_melee_hit( Creature *source, int hit_spread, bool critical_h
                                damage_instance dam, dealt_damage_instance &dealt_dam,
                                const weakpoint_attack &attack, const bodypart_id *bp )
 {
-    map &here = get_map();
+    map &here = target_map( *this );
 
     if( source == nullptr || source->is_hallucination() ) {
         dealt_dam.bp_hit = anatomy_human_anatomy->random_body_part();
@@ -270,7 +283,7 @@ dealt_damage_instance Creature::deal_damage( Creature *source, bodypart_id bp,
 void Creature::deal_damage_handle_type( const effect_source &source, const damage_unit &du,
                                         bodypart_id bp, int &damage, int &pain )
 {
-    const map &here = get_map();
+    const map &here = target_map( *this );
 
     // Handles ACIDPROOF, electric immunity etc.
     if( is_immune_damage( du.type ) ) {
@@ -321,7 +334,7 @@ void Creature::heal_bp( bodypart_id /* bp */, int /* dam */ )
 
 void Creature::longpull( const std::string &name, const tripoint_bub_ms &p )
 {
-    const map &here = get_map();
+    const map &here = target_map( *this );
 
     if( pos_bub( here ) == p ) {
         add_msg_if_player( _( "You try to pull yourself together." ) );
@@ -367,7 +380,7 @@ void Creature::longpull( const std::string &name, const tripoint_bub_ms &p )
 
 bool Creature::stumble_invis( const Creature &player, const bool stumblemsg )
 {
-    map &here = get_map();
+    map &here = target_map( *this );
 
     // DEBUG insivibility can't be seen through
     if( player.has_trait( trait_DEBUG_CLOAK ) ) {
@@ -406,7 +419,7 @@ bool Creature::attack_air( const tripoint_bub_ms &p )
 
     // Chance to remove last known location
     if( one_in( 2 ) ) {
-        ccb::domains::maps::set_field_intensity( get_map(),  p, field_fd_last_known, 0 );
+        ccb::domains::maps::set_field_intensity( target_map( *this ), p, field_fd_last_known, 0 );
     }
 
     add_msg_if_player_sees( *this, _( "%s attacks, but there is nothing there!" ),

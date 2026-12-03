@@ -248,11 +248,18 @@ void ensure_omt_submaps( const tripoint_abs_omt &position,
 
 map *resolve_bubble_map( ccb::sim::WorldRuntime *rt )
 {
-    map &here = get_map();
-    if( here.world() != nullptr ) {
-        return &here.bubble_map();
+    if( rt != nullptr ) {
+        if( rt->active_map_context() != nullptr ) {
+            return &rt->current_map().bubble_map();
+        }
+        return rt->primary_map();
     }
-    return rt != nullptr ? rt->primary_map() : nullptr;
+    if( g != nullptr ) {
+        return g->runtime().active_map_context() != nullptr
+               ? &g->runtime().current_map().bubble_map()
+               : g->runtime().primary_map();
+    }
+    return nullptr;
 }
 
 world_location_event_key read_world_location_event_key(
@@ -338,7 +345,7 @@ sol::table transform_world_radius(
         value["when"] = script_time_point::from_native( when );
         value["key"] = options.key;
     } else {
-        ccb::sim::WorldRuntime *rt = g ? &g->runtime() : get_map().world();
+        ccb::sim::WorldRuntime *rt = g ? &g->runtime() : nullptr;
         map &bubble = *resolve_bubble_map( rt );
         std::unique_ptr<map> distant;
         map *target = &bubble;
@@ -391,7 +398,7 @@ sol::table schedule_world_location_revert(
                                                  base + point( x, y ), api_name );
         }
     }
-    ccb::sim::WorldRuntime *rt = g ? &g->runtime() : get_map().world();
+    ccb::sim::WorldRuntime *rt = g ? &g->runtime() : nullptr;
     ensure_omt_submaps( omt, base, rt );
     sol::state_view state( lua );
     sol::table keys = state.create_table();
@@ -463,7 +470,7 @@ sol::table schedule_world_location_copy(
     }
     // Match native f_copy_location's ordering: prepare the destination first,
     // then read existing source submaps without generating a missing source.
-    ccb::sim::WorldRuntime *rt = g ? &g->runtime() : get_map().world();
+    ccb::sim::WorldRuntime *rt = g ? &g->runtime() : nullptr;
     ensure_omt_submaps( destination, destination_base, rt );
     sol::state_view state( lua );
     sol::table keys = state.create_table();

@@ -15,6 +15,7 @@
 #include "mapdata.h"
 #include "north_america_soil.h"
 #include "options.h"
+#include "sim/world/world_runtime.h"
 #include "units.h"
 #include "weather.h"
 #include "weather_gen.h"
@@ -177,7 +178,9 @@ time_duration update_crop_climate( const map &here, const tripoint_bub_ms &p, it
     const auto position = here.get_abs( p );
     const double rate = growth_speed * furniture.plant->growth_multiplier;
     double temperature_offset = 0;
-    if( &here == &get_map() ) {
+    const map &active = ( here.world() != nullptr && here.world()->active_map_context() != nullptr ) ?
+                        here.world()->current_map() : g->runtime().current_map();
+    if( &here == &active ) {
         weather_manager &weather = get_weather();
         const units::temperature ambient = weather.forced_temperature.value_or( weather.temperature );
         // Historical weather has no heater state; use the current local temperature offset.

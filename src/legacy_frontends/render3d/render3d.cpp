@@ -46,6 +46,7 @@
 #include "item.h"
 #include "level_cache.h"
 #include "lightmap.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "line.h"
 #include "map.h"
 #include "map_memory.h"

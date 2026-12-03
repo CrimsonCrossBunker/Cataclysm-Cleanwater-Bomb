@@ -284,11 +284,6 @@ avatar &get_avatar()
     return *legacy_runtime().services().primary_avatar;
 }
 
-map &get_map()
-{
-    return legacy_runtime().services().active_map->get_map();
-}
-
 creature_tracker &get_creature_tracker()
 {
     return *legacy_runtime().services().creatures;
@@ -318,7 +313,7 @@ scent_map &get_scent()
 {
     const cata_mp::world_session &session = g->multiplayer_session();
     if( session.has_regions() ) {
-        if( scent_map *regional = session.scent_for( get_map() ) ) {
+        if( scent_map *regional = session.scent_for( legacy_runtime().current_map() ) ) {
             return *regional;
         }
     }

@@ -4,6 +4,7 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/scripting/domain_script_port.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_bouldering( "bouldering" );
 static const json_character_flag json_flag_CANNOT_MOVE( "CANNOT_MOVE" );
@@ -35,9 +36,13 @@ bool npc::update_path( const tripoint_bub_ms &p, const bool no_bashing, bool for
         }
     }
 
-    std::vector<tripoint_bub_ms> new_path = ccb::domains::maps::route( get_map(),  pos_bub(), pathfinding_target::point( p ),
-        get_pathfinding_settings( no_bashing ),
-        get_path_avoid() );
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
+    std::vector<tripoint_bub_ms> new_path = ccb::domains::maps::route( here, pos_bub(),
+                                            pathfinding_target::point( p ),
+                                            get_pathfinding_settings( no_bashing ),
+                                            get_path_avoid() );
     if( new_path.empty() ) {
         if( !ai_cache.sound_alerts.empty() ) {
             ai_cache.sound_alerts.erase( ai_cache.sound_alerts.begin() );
@@ -62,13 +67,20 @@ bool npc::update_path( const tripoint_bub_ms &p, const bool no_bashing, bool for
 
 bool npc::can_open_door( const tripoint_bub_ms &p, const bool inside ) const
 {
-    return !is_hallucination() && !rules.has_flag( ally_rule::avoid_doors ) &&
-           get_map().open_door( *this, p, inside, true );
+    if( is_hallucination() || rules.has_flag( ally_rule::avoid_doors ) ) {
+        return false;
+    }
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
+    return here.open_door( *this, p, inside, true );
 }
 
 bool npc::can_move_to( const tripoint_bub_ms &p, bool no_bashing ) const
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
 
     // Allow moving into any bashable spots, but penalize them during pathing
     // Doors are not passable for hallucinations
@@ -171,7 +183,9 @@ void npc::move_to( const tripoint_bub_ms &pt, bool no_bashing, std::set<tripoint
         return;
     }
     tripoint_bub_ms p = pt;
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     const tripoint_bub_ms pos = pos_bub( here );
     if( !dispatch_npc_try_move_hooks( *this, pos, p ) ) {
         return;
@@ -306,7 +320,9 @@ void npc::move_away_from( const tripoint_bub_ms &pt, bool no_bash_atk,
     tripoint_bub_ms best_pos = pos_bub();
     int best = -1;
     int chance = 2;
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     for( const tripoint_bub_ms &p : here.points_in_radius( pos_bub(), 1 ) ) {
         if( nomove != nullptr && nomove->find( p ) != nomove->end() ) {
             continue;
@@ -387,7 +403,9 @@ void npc::move_away_from( const std::vector<sphere> &spheres, bool no_bashing )
 
     std::vector<tripoint_bub_ms> escape_points;
 
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     std::copy_if( range.begin(), range.end(), std::back_inserter( escape_points ),
     [&here]( const tripoint_bub_ms & elem ) {
         return here.passable( elem ) && ccb::domains::maps::has_floor_or_water( here,  elem );

@@ -14,6 +14,7 @@
 #include "cata_catch.h"
 #include "creature_tracker.h"
 #include "line.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "map_helpers_tests.h"

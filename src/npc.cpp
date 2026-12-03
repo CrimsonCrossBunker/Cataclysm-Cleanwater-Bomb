@@ -2,6 +2,7 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "mp_actor_binding.h"
+#include "sim/world/world_runtime.h"
 
 nc_color npc::basic_symbol_color() const
 {
@@ -21,7 +22,8 @@ nc_color npc::basic_symbol_color() const
 
 std::vector<std::string> npc::extended_description() const
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                      world()->current_map() : g->runtime().current_map();
 
     std::vector<std::string> tmp = Character::extended_description();
 

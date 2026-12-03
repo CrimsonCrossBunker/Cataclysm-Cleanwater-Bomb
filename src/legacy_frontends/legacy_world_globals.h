@@ -19,5 +19,6 @@ extern std::unique_ptr<worldfactory> world_generator;
 
 // Legacy reality-bubble helper for non-SIM callers (legacy_frontends and tests).
 map &reality_bubble();
+map &get_map();
 
 #endif // CATA_SRC_LEGACY_FRONTENDS_LEGACY_WORLD_GLOBALS_H

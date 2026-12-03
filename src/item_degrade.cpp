@@ -68,6 +68,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const item_category_id item_category_drugs( "drugs" );
 static const item_category_id item_category_food( "food" );
@@ -1572,7 +1573,7 @@ bool ccb::domains::items::process_temperature_rot( item &item_self,  float insul
             // Use weather if above ground, use map temp if below
             units::temperature env_temperature;
             if( pos.z() >= 0 && flag != temperature_flag::ROOT_CELLAR ) {
-                env_temperature = wgen.get_weather_temperature( get_map().get_abs( pos ), time, seed );
+                env_temperature = wgen.get_weather_temperature( here.get_abs( pos ), time, seed );
             } else {
                 env_temperature = units::from_celsius( get_weather().get_cur_weather_gen().base_temperature );
             }

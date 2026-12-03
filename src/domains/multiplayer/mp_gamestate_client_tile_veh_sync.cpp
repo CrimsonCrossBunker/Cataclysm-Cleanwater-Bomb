@@ -30,6 +30,7 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
+#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "messages.h"
@@ -39,6 +40,7 @@
 #include "player_activity.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "city.h"
@@ -80,7 +82,7 @@ static void mp_apply_partial_con_obj( const tripoint_bub_ms &bub, const JsonObje
     int64_t uid = 0;
     po.read( "uid", uid );
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
-    map &m = get_map();
+    map &m = g->runtime().current_map();
     if( partial_con *existing = ccb::domains::maps::partial_con_at( m,  bub ) ) {
         if( existing->uid == uid && existing->id == con_sid.id() ) {
             existing->counter = counter;
@@ -423,7 +425,7 @@ void apply_tile_changes( JsonObject &jo )
     if( !jo.has_array( "tile_changes" ) ) {
         return;
     }
-    map &m = get_map();
+    map &m = g->runtime().current_map();
     bool any_new_trap = false;
 
     // Diagnostic: is the host's terrain reaching us, and does it differ from
@@ -496,7 +498,7 @@ void apply_vehicle_sync( JsonObject &jo )
     if( !jo.has_array( "vehicles" ) ) {
         return;
     }
-    map &m = get_map();
+    map &m = g->runtime().current_map();
 
     auto &known = mp_session().replication.client.vehicle_uids;
     std::unordered_map<int64_t, vehicle *> vehicles;

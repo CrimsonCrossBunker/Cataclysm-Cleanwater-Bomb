@@ -12,6 +12,18 @@
 #include "map.h"
 #include "rng.h"
 #include "domains/character/char_crafting_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    return ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
+           ? who.world()->current_map()
+           : g->runtime().current_map();
+}
+} // namespace
 
 void spell_casting_choice::serialize( JsonOut &out ) const
 {
@@ -59,7 +71,7 @@ bool valid_spell_casting_choice( Character &who, const spell &selected,
     if( !lifetime || who.is_dead_state() || target != choice.target.has_value() ) {
         return false;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     if( target && ( !here.inbounds( *choice.target ) ||
                     rl_dist( who.pos_abs(), *choice.target ) > selected.range( who ) ||
                     !selected.is_valid_target( who, here.get_bub( *choice.target ) ) || !lifetime ||
@@ -90,7 +102,7 @@ std::optional<spell_casting_choice> spell_casting_prompt::query( Character &who 
         if( !lifetime || !position ) {
             return std::nullopt;
         }
-        choice.target = get_map().get_abs( *position );
+        choice.target = target_map( who ).get_abs( *position );
     }
     if( components ) {
         temp_crafting_inventory nearby;
@@ -116,7 +128,7 @@ std::optional<spell_casting_choice> spell_casting_prompt::query( Character &who 
 
 void consume_spell_casting_components( Character &who, const spell_casting_choice &choice )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const std::vector<tripoint_bub_ms> points{ who.pos_bub() };
     for( const auto &component : choice.components ) {
         who.consume_items( here, component, 1, return_true<item>, points );

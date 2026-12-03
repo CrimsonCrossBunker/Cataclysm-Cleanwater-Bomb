@@ -44,6 +44,7 @@
 #include "legacy_frontends/map_draw_ui.h"
 #include "legacy_frontends/menus/creature_ui.h"
 #include "legacy_frontends/frontend_lifecycle.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "inventory.h"
 #include "legacy_frontends/menus/inventory_ui.h"
 #include "item.h"

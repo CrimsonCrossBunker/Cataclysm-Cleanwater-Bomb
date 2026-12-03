@@ -54,6 +54,7 @@ extern "C" {
 #include <vector>
 
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_creatures.h"
 #include "lua_platform_sol.h"
 #include "lua_platform_test_support.h"

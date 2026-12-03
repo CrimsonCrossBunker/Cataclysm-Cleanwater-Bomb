@@ -7,6 +7,17 @@
 #include "sim/scripting/domain_script_port.h"
 #include "sim/world/world_runtime.h"
 
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
+
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_blind( "blind" );
 static const efftype_id effect_emp( "emp" );
@@ -89,7 +100,7 @@ void monster::process_turn()
 {
     blocks_left = type->block.count;
 
-    map &here = get_map();
+    map &here = target_map( *this );
     if( !is_hallucination() ) {
         for( const std::pair<const emit_id, time_duration> &e : type->emit_fields ) {
             if( !calendar::once_every( e.second ) ) {
@@ -301,7 +312,7 @@ static void notify_nearby_friends_of_monster_death( const monster &mon, const Cr
         return;
     }
     const int light = g->light_level( mon.posz() );
-    map &here = get_map();
+    map &here = target_map( mon );
     for( monster &critter : g->all_monsters() ) {
         if( critter.faction->attitude( mon.faction ) != MFA_FRIENDLY ) {
             continue;

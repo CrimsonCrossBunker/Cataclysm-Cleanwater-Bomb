@@ -262,7 +262,6 @@ void basecamp::form_storage_zones( map &here, const tripoint_abs_ms &abspos )
             set_storage_tiles( src_set );
             src_loc = here.get_bub( zones.front()->get_center_point() );
         }
-        map &here = get_map();
         for( const zone_data *zone : zones ) {
             if( zone->get_type() == zone_type_CAMP_STORAGE ) {
                 for( const tripoint_abs_ms &p : tripoint_range<tripoint_abs_ms>(
@@ -282,7 +281,8 @@ void basecamp::form_crafting_inventory( map &target_map )
 {
     _inv.clear();
     zone_manager &mgr = zone_manager::get_manager();
-    map &here = get_map();
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
     if( ccb::domains::maps::check_vehicle_zones( here,  here.get_abs_sub().z() ) ) {
         mgr.cache_vzones();
     }
@@ -370,7 +370,8 @@ map &basecamp::get_camp_map()
         }
         return *camp_map.map_;
     }
-    return get_map();
+    return ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+           world()->current_map() : g->runtime().current_map();
 }
 
 void basecamp::unload_camp_map()

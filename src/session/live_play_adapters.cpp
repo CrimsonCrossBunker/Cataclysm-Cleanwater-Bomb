@@ -101,7 +101,9 @@ bool resolve_target( actor_handle actor, const world_coord &target, Character *&
     if( !who ) {
         return false;
     }
-    map &here = get_map();
+    map &here = ( who->world() != nullptr &&
+                  who->world()->active_map_context() != nullptr ) ? who->world()->current_map() :
+                g->runtime().current_map();
     bub = here.get_bub( tripoint_abs_ms( target.x, target.y, target.z ) );
     if( !here.inbounds( bub ) ) {
         return fail( err, "Target tile is out of bounds" );
@@ -175,7 +177,10 @@ class live_body_adapter final : public sim::body::creature_body_iface
                              ? cand.id() : body_part_torso.id();
             const int hp_before = total_hp( *c );
             c->apply_damage( nullptr, bp, raw_damage );
-            c->check_dead_state( &get_map() );
+            map &here = ( c->world() != nullptr &&
+                          c->world()->active_map_context() != nullptr ) ? c->world()->current_map() :
+                        g->runtime().current_map();
+            c->check_dead_state( &here );
             res.total_damage_applied = std::max( 0, hp_before - total_hp( *c ) );
             res.target_killed = c->is_dead_state();
             res.hit_part_id = bp.id().str();

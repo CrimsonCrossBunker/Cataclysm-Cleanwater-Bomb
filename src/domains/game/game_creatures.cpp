@@ -159,7 +159,7 @@ template npc *game::critter_by_id<npc>( const character_id & );
 template Creature *game::critter_by_id<Creature>( const character_id & );
 bool game::swap_critters( Creature &a, Creature &b )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     Creature *lhs = &a;
     Creature *rhs = &b;
@@ -335,7 +335,7 @@ void game::assign_revive_form( item &it, tripoint_bub_ms p )
         return;
     }
     dialogue d( nullptr, nullptr );
-    write_var_value( var_type::context, "loc", &d, get_map().get_abs( p ) );
+    write_var_value( var_type::context, "loc", &d, runtime().current_map().get_abs( p ) );
     write_var_value( var_type::context, "corpse_damage", &d, it.damage() );
     for( const revive_type &rev_type : montype->revive_types ) {
         if( rev_type.condition( d ) ) {
@@ -353,7 +353,7 @@ void game::assign_revive_form( item &it, tripoint_bub_ms p )
 
 void game::save_cyborg( item *cyborg, const tripoint_bub_ms &couch_pos, Character &installer )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     int damage = cyborg->damage();
     int dmg_lvl = cyborg->damage_level();
@@ -481,7 +481,7 @@ std::vector<npc *> game::get_npcs_if( const std::function<bool( const npc & )> &
 std::vector<vehicle *> game::get_vehicles_if( const std::function<bool( const vehicle & )> &pred )
 {
     std::vector<vehicle *> result;
-    for( wrapped_vehicle &veh : get_map().get_vehicles() ) {
+    for( wrapped_vehicle &veh : runtime().current_map().get_vehicles() ) {
         if( pred( *veh.v ) ) {
             result.push_back( veh.v );
         }

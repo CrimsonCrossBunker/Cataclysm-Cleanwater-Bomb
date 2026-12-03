@@ -142,6 +142,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_display_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_beartrap( "beartrap" );
 static const efftype_id effect_bile_irritant( "bile_irritant" );
@@ -201,7 +203,7 @@ static const std::vector<ter_str_id> camera_ter_whitelist_types = {
 
 std::string colorized_trap_name_at( const tripoint_bub_ms &point )
 {
-    const trap &trap = get_map().tr_at( point );
+    const trap &trap = g->runtime().current_map().tr_at( point );
     std::string name;
     if( trap.can_see( point, get_player_character() ) ) {
         name = colorize( trap.name(), trap.color ) + _( " on " );
@@ -220,7 +222,7 @@ static const std::unordered_map<description_affix, std::string> description_affi
 std::string colorized_field_description_at( const tripoint_bub_ms &point )
 {
     std::string field_text;
-    const field &field = get_map().field_at( point );
+    const field &field = g->runtime().current_map().field_at( point );
     const field_entry *entry = field.find_field( field.displayed_field_type() );
     if( entry ) {
         field_text = string_format( _( description_affixes.at( field.displayed_description_affix() ) ),
@@ -251,7 +253,7 @@ std::string colorized_item_description( const item &item )
 item get_top_item_at_point( const tripoint_bub_ms &point,
                             const units::volume &min_visible_volume )
 {
-    map_stack items = get_map().i_at( point );
+    map_stack items = g->runtime().current_map().i_at( point );
     // iterate from topmost item down to ground
     for( const item &it : items ) {
         if( it.volume() > min_visible_volume ) {
@@ -265,7 +267,7 @@ item get_top_item_at_point( const tripoint_bub_ms &point,
 std::string colorized_ter_name_flags_at( const tripoint_bub_ms &point,
         const std::vector<std::string> &flags, const std::vector<ter_str_id> &ter_whitelist )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const ter_id &ter = here.ter( point );
     std::string name = colorize( ter->name(), ter->color() );
     const std::string &graffiti_message = ccb::domains::maps::graffiti_at( here,  point );
@@ -302,7 +304,7 @@ std::string colorized_feature_description_at( const tripoint_bub_ms &center_poin
         const units::volume &min_visible_volume )
 {
     item_found = false;
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const furn_id &furn = here.furn( center_point );
     if( furn != furn_str_id::NULL_ID() && furn.is_valid() ) {
         std::string furn_str = colorize( furn->name(), c_yellow );
@@ -440,7 +442,7 @@ object_names_collection enumerate_objects_around_point( const tripoint_bub_ms &p
         std::unordered_set<tripoint_bub_ms> &ignored_points,
         std::unordered_set<const vehicle *> &vehicles_recorded )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_range<tripoint_bub_ms> bounds =
         here.points_in_radius( bounds_center_point, bounds_radius );
     const tripoint_range<tripoint_bub_ms> points_in_radius = here.points_in_radius( point, radius );

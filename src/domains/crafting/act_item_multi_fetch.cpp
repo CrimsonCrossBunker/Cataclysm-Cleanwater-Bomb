@@ -46,6 +46,7 @@
 #include "field_type.h"
 #include "fire.h"
 #include "flag.h"
+#include "game.h"
 #include "game_constants.h"
 #include "iexamine.h"
 #include "item_components.h"
@@ -75,6 +76,7 @@
 #include "recipe_dictionary.h"
 #include "requirements.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "stomach.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
@@ -231,7 +233,8 @@ fetch_required_activity_actor::requirements_map( Character &you,
     std::vector<tripoint_bub_ms> loot_spots;
     std::vector<tripoint_bub_ms> already_there_spots;
     std::vector<tripoint_bub_ms> combined_spots;
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     const tripoint_bub_ms &src_loc = here.get_bub( fetch_for_activity_position );
     for( const tripoint_bub_ms &elem : here.points_in_radius( src_loc, pickup_range - 1 ) ) {
         already_there_spots.push_back( elem );
@@ -320,7 +323,8 @@ bool fetch_required_activity_actor::fetch_activity(
         return false;
     }
     const activity_id fetch_for_activity = you.mind().backlog.front().id();
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     if( !here.can_put_items_ter_furn( here.get_bub( fetched_item_destination ) ) ) {
         return false;
     }

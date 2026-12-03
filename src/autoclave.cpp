@@ -9,11 +9,13 @@
 #include "character_action_guard.h"
 #include "craft_reservation.h"
 #include "flag.h"
+#include "game.h"
 #include "item.h"
 #include "item_uid.h"
 #include "json.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/item_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "line.h"
 #include "map.h"
 #include "mapdata.h"
@@ -181,7 +183,9 @@ bool confirm_start( Character &who, command &choice )
 {
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     const character_action_guard lifetime( who );
-    const auto context = get_map().get_context_reference();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
+    const auto context = here.get_context_reference();
     const requirement_data &requirements = *sterilization;
     if( !requirements.can_make_with_inventory( &who, who.crafting_inventory(),
             is_crafting_component ) ) {

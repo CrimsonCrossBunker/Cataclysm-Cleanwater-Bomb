@@ -14,6 +14,7 @@
 #include "itype.h"
 #include "iuse.h"
 #include "iuse_actor.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "player_helpers.h"
 #include "pocket_type.h"

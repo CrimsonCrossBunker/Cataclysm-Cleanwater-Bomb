@@ -171,14 +171,16 @@ void overmap::move_hordes()
             }
             // squares_closer_to already orders candidates by how close to the main line they are.
             // For now just pick the first non-blocked square, later we could fuzz/stumble.
-            if( get_map().inbounds( viable_candidates.front() ) ) {
+            const map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                              world()->current_map() : g->runtime().current_map();
+            if( here.inbounds( viable_candidates.front() ) ) {
                 monster *placed_monster = nullptr;
                 if( mon->second.monster_data ) {
                     placed_monster = g->place_critter_around( make_shared_fast<monster>( *mon->second.monster_data ),
-                        get_map().get_bub( viable_candidates.front() ), 1 );
+                        here.get_bub( viable_candidates.front() ), 1 );
                 } else {
                     placed_monster = g->place_critter_around( mon->second.type_id->id,
-                        get_map().get_bub( viable_candidates.front() ), 1 );
+                        here.get_bub( viable_candidates.front() ), 1 );
                 }
                 if( placed_monster == nullptr ) {
                     // If the tile is occupied it can't enter, just don't move for now.

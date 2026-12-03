@@ -145,6 +145,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_contacts( "contacts" );
 static const efftype_id effect_transition_contacts( "transition_contacts" );
@@ -180,7 +182,9 @@ drop_locations pick_efile_devices( Character *p, const item_location &used_edevi
                                    const bool auto_include_used, const bool unusable_only )
 {
     drop_locations out;
-    map &here = get_map();
+    map &here = ( p != nullptr && p->world() != nullptr && p->world()->active_map_context() != nullptr )
+                ? p->world()->current_map()
+                : g->runtime().current_map();
     std::vector<item_location> candidates;
     std::vector<ccb::protocol::ChoiceOption> opts;
     const auto check_dev = [&]( const item_location & loc ) {

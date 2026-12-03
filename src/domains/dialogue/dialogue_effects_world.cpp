@@ -32,6 +32,15 @@ void invalidate_bubble_cache( const dialogue &d, ccb::sim::WorldRuntime *rt, int
         bubble->invalidate_map_cache( z );
     }
 }
+
+map &target_map( const dialogue &d, bool is_npc = false )
+{
+    ccb::sim::WorldRuntime *rt = dialogue_runtime( d, is_npc );
+    if( rt != nullptr && rt->active_map_context() != nullptr ) {
+        return rt->current_map();
+    }
+    return g->runtime().current_map();
+}
 } // namespace
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
@@ -86,8 +95,6 @@ talk_effect_fun_t::func f_transform_radius( const JsonObject &jo, std::string_vi
 talk_effect_fun_t::func f_explosion( const JsonObject &jo, std::string_view member,
                                      std::string_view, bool is_npc )
 {
-    map &here = get_map();
-
     dbl_or_var dov_power;
     dbl_or_var dov_distance_factor;
     dbl_or_var dov_max_noise;
@@ -123,7 +130,8 @@ talk_effect_fun_t::func f_explosion( const JsonObject &jo, std::string_view memb
 
     return [target_var, dov_power, dov_distance_factor, dov_max_noise, fire, dov_shrapnel_casing_mass,
             dov_shrapnel_fragment_mass, dov_shrapnel_recovery, dov_shrapnel_drop, emp_blast, scrambler_blast,
-    flashbang, flashbang_avatar_is_immune, flashbang_radius, is_npc, &here]( dialogue const & d ) {
+    flashbang, flashbang_avatar_is_immune, flashbang_radius, is_npc]( dialogue const & d ) {
+        map &here = target_map( d, is_npc );
         tripoint_bub_ms target_pos;
         if( target_var.has_value() ) {
             tripoint_abs_ms abs_ms = read_var_value( *target_var, d ).tripoint();
@@ -349,7 +357,7 @@ talk_effect_fun_t::func f_sound_effect( const JsonObject &jo, std::string_view m
     optional( jo, false, "volume", volume, -1 );
 
     return [variant, id, outdoor_event, volume]( dialogue & d ) {
-        map &here = get_map();
+        map &here = target_map( d );
         int local_volume = volume.evaluate( d );
         Character *target = &get_player_character(); //Only the player can hear sound effects.
         if( target && !target->has_effect( effect_sleep ) && !target->is_deaf() ) {
@@ -512,7 +520,7 @@ talk_effect_fun_t::func f_set_trap( const JsonObject &jo, std::string_view membe
 
     return [trap, dov_radius, location, square]( dialogue const & d ) {
 
-        map &here = get_map();
+        map &here = target_map( d );
         const tripoint_abs_ms loc = read_var_value( location, d ).tripoint();
         const int radius =  dov_radius.evaluate( d );
         const trap_id tr = trap_id( trap.evaluate( d ) );
@@ -542,7 +550,7 @@ talk_effect_fun_t::func f_set_terrain( const JsonObject &jo, std::string_view me
 
     return [ter, dov_radius, avoid_creatures, location, square]( dialogue const & d ) {
 
-        map &here = get_map();
+        map &here = target_map( d );
         const tripoint_abs_ms loc = read_var_value( location, d ).tripoint();
         const int radius =  dov_radius.evaluate( d );
         const ter_id t = ter_id( ter.evaluate( d ) );
@@ -573,7 +581,7 @@ talk_effect_fun_t::func f_set_furniture( const JsonObject &jo, std::string_view 
 
     return [furn, dov_radius, avoid_creatures, location, square]( dialogue const & d ) {
 
-        map &here = get_map();
+        map &here = target_map( d );
         const tripoint_abs_ms loc = read_var_value( location, d ).tripoint();
         const int radius =  dov_radius.evaluate( d );
         const furn_id f = furn_id( furn.evaluate( d ) );
@@ -610,7 +618,7 @@ talk_effect_fun_t::func f_field( const JsonObject &jo, std::string_view member,
 
     return [new_field, dov_intensity, dov_age, dov_radius, outdoor_only,
     hit_player, square, target_var, is_npc, indoor_only]( dialogue & d ) {
-        map &here = get_map();
+        map &here = target_map( d, is_npc );
         const int radius = dov_radius.evaluate( d );
         const field_type_str_id field = field_type_str_id( new_field.evaluate( d ) );
         tripoint_abs_ms target_pos = d.actor( is_npc )->pos_abs();
@@ -643,7 +651,7 @@ talk_effect_fun_t::func f_emit( const JsonObject &jo, std::string_view member,
     std::optional < var_info > target_var;
     optional( jo, false, "target_var", target_var );
     return [emit, target_var, chance_mult, is_npc ]( dialogue & d ) {
-        map &here = get_map();
+        map &here = target_map( d, is_npc );
 
         tripoint_abs_ms target_pos = d.actor( is_npc )->pos_abs();
         if( target_var.has_value() ) {

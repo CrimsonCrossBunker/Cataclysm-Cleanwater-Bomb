@@ -136,6 +136,19 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const itype_id itype_nectar( "nectar" );
 static const quality_id qual_DIG( "DIG" );
@@ -196,7 +209,7 @@ bool iexamine_helper::drink_nectar( Character &you )
  */
 void iexamine_helper::handle_harvest( Character &you, const itype_id &itemid, bool force_drop )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     item value( itemid );
     if( ccb::domains::items::has_temperature( value ) ) {
         ccb::domains::items::set_item_temperature( value,  get_weather().get_temperature( you.pos_bub() ) );
@@ -209,7 +222,7 @@ void iexamine_helper::handle_harvest( Character &you, const itype_id &itemid, bo
 
 void iexamine_helper::handle_harvest( Character &you, item_location source, bool force_drop )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const tripoint_abs_ms origin = you.pos_abs();
@@ -272,7 +285,7 @@ namespace
 {
 void query_special_flower( Character &who, const tripoint_bub_ms &position )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     farming_command choice = capture_farming_command( who, here, here.get_abs( position ),
@@ -343,7 +356,7 @@ namespace
 {
 void query_gathering( Character &who, const tripoint_bub_ms &position, bool automatic )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const farming_command choice = capture_farming_command( who, here,
@@ -390,7 +403,7 @@ void iexamine::harvest_ter( Character &you, const tripoint_bub_ms &examp )
 
 void iexamine::fertilize_terrain( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     if( !here.ter( examp )->terrain_growth ) {
@@ -417,7 +430,7 @@ void iexamine::fertilize_terrain( Character &you, const tripoint_bub_ms &examp )
 
 void iexamine::harvested_plant( Character &you, const tripoint_bub_ms &examp )
 {
-    if( get_map().ter( examp )->fruit_climate ) {
+    if( target_map( you ).ter( examp )->fruit_climate ) {
         you.add_msg_if_player( m_info, _( "There is no ripe fruit on this plant." ) );
     } else {
         you.add_msg_if_player( m_info, _( "Nothing can be harvested from this plant in current season." ) );
@@ -435,7 +448,7 @@ void iexamine::flower_marloss( Character &you, const tripoint_bub_ms &examp )
  */
 void iexamine::fungus( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     submit_farming_choice( you, capture_farming_command( you, here, here.get_abs( examp ),
             farming_action::fungus ) );
 }

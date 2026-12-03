@@ -43,6 +43,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const std::string errstring( "ERROR" );
 
@@ -138,9 +139,12 @@ item_action_map item_action_generator::map_actions_to_items( Character &you,
                 continue;
             }
 
+            map &you_map = ( you.world() != nullptr && you.world()->active_map_context() != nullptr )
+                           ? you.world()->current_map()
+                           : g->runtime().current_map();
             const use_function *func = actual_item->get_use( use );
             if( !( func && func->get_actor_ptr() &&
-                   func->get_actor_ptr()->can_use( you, *actual_item, &get_map(), you.pos_bub() ).success() ) ) {
+                   func->get_actor_ptr()->can_use( you, *actual_item, &you_map, you.pos_bub() ).success() ) ) {
                 continue;
             }
 
@@ -172,7 +176,7 @@ item_action_map item_action_generator::map_actions_to_items( Character &you,
 
                 // For heterogeneous-resource multimag tools, raw ammo_remaining
                 // sums across pocket flavors and isn't a meaningful comparator.
-                map &here = get_map();
+                map &here = you_map;
                 const int actual_remaining =
                     ccb::domains::items::uses_firing_requirements( *(actual_item) )
                     ? ccb::domains::items::tool_uses_remaining( *(actual_item),  here, &you )

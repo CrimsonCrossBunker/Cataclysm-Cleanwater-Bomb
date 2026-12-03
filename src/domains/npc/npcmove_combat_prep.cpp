@@ -7,6 +7,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const bionic_id bio_ads( "bio_ads" );
 static const bionic_id bio_blade( "bio_blade" );
@@ -352,10 +353,14 @@ void outfit::activate_combat_items( npc &guy )
                 ccb::domains::character::available_ups( guy ) == 0_kJ ) {
                 continue;
             }
-            if( transform != nullptr &&
-                transform->can_use( guy, candidate, &get_map(), tripoint_bub_ms::zero ).success() ) {
-                transform->use( &guy, candidate, &get_map(), tripoint_bub_ms::zero );
-                guy.add_msg_if_npc( _( "<npcname> activates their %s." ), candidate.display_name() );
+            if( transform != nullptr ) {
+                map &here = ( guy.world() != nullptr &&
+                              guy.world()->active_map_context() != nullptr ) ? guy.world()->current_map() :
+                            g->runtime().current_map();
+                if( transform->can_use( guy, candidate, &here, tripoint_bub_ms::zero ).success() ) {
+                    transform->use( &guy, candidate, &here, tripoint_bub_ms::zero );
+                    guy.add_msg_if_npc( _( "<npcname> activates their %s." ), candidate.display_name() );
+                }
             }
         }
     }
@@ -372,10 +377,14 @@ void outfit::deactivate_combat_items( npc &guy )
         if( candidate.has_flag( flag_COMBAT_TOGGLEABLE ) && ccb::domains::items::is_transformable( candidate ) &&
             candidate.active ) {
             const iuse_actor *transform = candidate.type->get_use( "transform" )->get_actor_ptr();
-            if( transform != nullptr &&
-                transform->can_use( guy, candidate, &get_map(), tripoint_bub_ms::zero ).success() ) {
-                transform->use( &guy, candidate, &get_map(), tripoint_bub_ms::zero );
-                guy.add_msg_if_npc( _( "<npcname> deactivates their %s." ), candidate.display_name() );
+            if( transform != nullptr ) {
+                map &here = ( guy.world() != nullptr &&
+                              guy.world()->active_map_context() != nullptr ) ? guy.world()->current_map() :
+                            g->runtime().current_map();
+                if( transform->can_use( guy, candidate, &here, tripoint_bub_ms::zero ).success() ) {
+                    transform->use( &guy, candidate, &here, tripoint_bub_ms::zero );
+                    guy.add_msg_if_npc( _( "<npcname> deactivates their %s." ), candidate.display_name() );
+                }
             }
         }
     }
@@ -483,7 +492,9 @@ bool npc::wont_hit_friend( const tripoint_bub_ms &tar, const item &it, bool thro
         return true;    // If we're *really* sure that our aim is dead-on
     }
 
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     std::vector<tripoint_bub_ms> trajectory = ccb::domains::maps::find_clear_path( here,  pos_bub(), tar );
 
     units::angle target_angle = coord_to_angle( pos_bub(), tar );
@@ -523,7 +534,9 @@ bool npc::wont_hit_friend( const tripoint_bub_ms &tar, const item &it, bool thro
 
 bool npc::enough_time_to_reload( const item &gun ) const
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
 
     const std::optional<ammotype> at = ccb::domains::items::ammotype_of( gun.ammo_default() );
     int rltime = ccb::domains::character::item_reload_cost( *this,  gun, item( gun.ammo_default() ),
@@ -579,7 +592,9 @@ void npc::aim( const Target_attributes &target_attributes )
 
 void npc::do_reload( const item_location &it )
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
 
     if( !it ) {
         debugmsg( "do_reload failed: %s tried to reload a none", identity_.name );

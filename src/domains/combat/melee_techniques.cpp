@@ -99,6 +99,19 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_beartrap( "beartrap" );
@@ -478,7 +491,7 @@ static bool use_grapple_technique( Character &attacker, Creature &target,
     if( !build_grapple_plan( attacker, target, technique, plan ) ) {
         return false;
     }
-    map &here = get_map();
+    map &here = target_map( attacker );
     const tripoint_abs_ms previous_absolute = attacker.pos_abs();
     const tripoint_rel_ms direction = target.pos_bub() - attacker.pos_bub();
     const tripoint_bub_ms retreat = attacker.pos_bub() - direction;
@@ -493,10 +506,9 @@ static bool use_grapple_technique( Character &attacker, Creature &target,
 
 
 static std::optional<ccb::sim::scripting::TechniquePositionPlan> prepare_position_technique(
-    const Character &actor, const tripoint_bub_ms &position, const matec_id &technique,
-    const std::string_view phase )
+    const map &here, const Character &actor, const tripoint_bub_ms &position,
+    const matec_id &technique, const std::string_view phase )
 {
-    map &here = get_map();
     creature_tracker &creatures = get_creature_tracker();
     if( !technique.is_valid() || !technique->targets_position() ||
         !technique->can_activate() || !technique->activation_allowed( actor, "start" ) ||
@@ -528,13 +540,15 @@ static std::optional<ccb::sim::scripting::TechniquePositionPlan> prepare_positio
 bool ccb::domains::character::can_use_active_technique_at( const Character &char_self,  const tripoint_bub_ms &position,
         const matec_id &technique )
 {
-    return prepare_position_technique( char_self, position, technique, "target" ).has_value();
+    return prepare_position_technique(
+               target_map( char_self ), char_self, position, technique, "target" ).has_value();
 }
 
 bool ccb::domains::character::use_active_technique( Character &char_self,  const tripoint_bub_ms &position,
                                       const matec_id &technique )
 {
-    const auto plan = prepare_position_technique( char_self, position, technique, "execute" );
+    map &here = target_map( char_self );
+    const auto plan = prepare_position_technique( here, char_self, position, technique, "execute" );
     if( !plan ) {
         return false;
     }
@@ -543,7 +557,7 @@ bool ccb::domains::character::use_active_technique( Character &char_self,  const
     ccb::domains::character::start_technique_cooldown( char_self,  technique );
     char_self.add_msg_if_player( m_info, _( "You perform %s." ), technique->name.translated() );
     if( plan->bash_power > 0 ) {
-        ccb::domains::maps::bash( get_map(),  position, plan->bash_power );
+        ccb::domains::maps::bash( here, position, plan->bash_power );
     }
     return true;
 }
@@ -573,7 +587,7 @@ bool ccb::domains::character::use_active_technique( Character &char_self,  Creat
 
     // Keep reach attacks from passing through walls or intervening creatures.
     // Spears retain their normal ability to stab through thin obstacles.
-    map &here = get_map();
+    map &here = target_map( char_self );
     std::vector<tripoint_bub_ms> path = line_to( char_self.pos_bub(), target.pos_bub() );
     path.pop_back();
     for( const tripoint_bub_ms &point : path ) {

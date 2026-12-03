@@ -27,8 +27,10 @@
 #include <weighted_list.h>
 
 #include "character_action_guard.h"
+#include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
+#include "sim/world/world_runtime.h"
 
 #include <algorithm>
 #include <array>
@@ -216,7 +218,9 @@ void ccb::domains::character::assign_stashed_activity( Character &char_self )
 
 bool ccb::domains::character::check_outbounds_activity( Character &char_self,  const player_activity &act, bool check_only )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
     if( ( act.placement != tripoint_abs_ms() && act.placement != player_activity::invalid_place &&
           !here.inbounds( here.get_bub( act.placement ) ) ) || ( !act.coords.empty() &&
                   !here.inbounds( here.get_bub( act.coords.back() ) ) ) ) {
@@ -564,7 +568,7 @@ bool ccb::domains::character::can_use_floor_warmth( const Character &char_self )
 
 units::temperature_delta Character::floor_bedding_warmth( const tripoint_bub_ms &pos )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const trap &trap_at_pos = here.tr_at( pos );
     const ter_id &ter_at_pos = here.ter( pos );
     const furn_id &furn_at_pos = here.furn( pos );
@@ -602,7 +606,7 @@ units::temperature_delta Character::floor_item_warmth( const tripoint_bub_ms &po
         }
     };
 
-    map &here = get_map();
+    map &here = g->runtime().current_map();
 
     if( const optional_vpart_position veh_here = here.veh_at( pos ) ) {
         if( const std::optional < vpart_reference > ovp = veh_here.cargo() ) {

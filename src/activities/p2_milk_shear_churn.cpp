@@ -5,8 +5,10 @@
 #include "creature_tracker.h"
 #include "debug.h"
 #include "enums.h"
+#include "game.h"
 #include "json.h"
 #include "line.h"
+#include "map.h"
 #include "mapdata.h"
 #include "messages.h"
 #include "monster.h"
@@ -19,6 +21,18 @@
 #include "north_america_soil.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const efftype_id effect_sheared( "sheared" );
 static const efftype_id effect_tied( "tied" );
@@ -36,7 +50,7 @@ void milk_activity_actor::start( player_activity &act, Character &/*who*/ )
 
 void milk_activity_actor::do_turn( player_activity &act, Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const tripoint_bub_ms source_pos = here.get_bub( monster_coords );
     monster *source_mon = get_creature_tracker().creature_at<monster>( source_pos );
     if( source_mon == nullptr ) {
@@ -71,7 +85,7 @@ void milk_activity_actor::do_turn( player_activity &act, Character &who )
 void milk_activity_actor::finish( player_activity &act, Character &who )
 {
     act.set_to_null();
-    map &here = get_map();
+    map &here = target_map( who );
     const tripoint_bub_ms source_pos = here.get_bub( monster_coords );
     monster *source_mon = get_creature_tracker().creature_at<monster>( source_pos );
     if( source_mon == nullptr ) {
@@ -105,12 +119,12 @@ void milk_activity_actor::finish( player_activity &act, Character &who )
     }
 }
 
-void milk_activity_actor::canceled( player_activity &, Character & )
+void milk_activity_actor::canceled( player_activity &, Character &who )
 {
     if( !milking_tie ) {
         return;
     }
-    const tripoint_bub_ms source_pos = get_map().get_bub( monster_coords );
+    const tripoint_bub_ms source_pos = target_map( who ).get_bub( monster_coords );
     monster *source_mon = get_creature_tracker().creature_at<monster>( source_pos );
     if( source_mon ) {
         source_mon->remove_effect( effect_tied );
@@ -283,7 +297,7 @@ void shearing_activity_actor::finish( player_activity &act, Character &who )
         return;
     }
 
-    map &mp = get_map();
+    map &mp = target_map( who );
 
     add_msg_if_player_sees( who,
                             string_format(
@@ -350,7 +364,7 @@ std::unique_ptr<activity_actor> shearing_activity_actor::deserialize( JsonValue 
 
 bool churn_activity_actor::continue_work( player_activity &act, Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     if( !source ) {
         if( !here.inbounds( act.placement ) ) {
             act.set_to_null();
@@ -390,7 +404,7 @@ void churn_activity_actor::finish( player_activity &act, Character &who )
     if( !continue_work( act, who ) ) {
         return;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const auto context = here.get_context_reference();
     const character_action_guard lifetime( who );
     const tripoint_bub_ms position = here.get_bub( source->target.position );

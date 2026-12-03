@@ -28,6 +28,7 @@
 #include "fault.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "gates.h"
 #include "iexamine.h"
 #include "item_factory.h"
@@ -37,6 +38,7 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
+#include "map.h"
 #include "mapdata.h"
 #include "martialarts.h"
 #include "messages.h"
@@ -61,6 +63,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const activity_id ACT_GLIDE( "ACT_GLIDE" );
 static const bionic_id bio_painkiller( "bio_painkiller" );
@@ -83,6 +86,13 @@ void bionic_operation_activity_actor::start( player_activity &act, Character & )
 
 namespace
 {
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
 
 struct bionic_operation_guard {
     safe_reference<Creature> character_reference;
@@ -246,7 +256,7 @@ void bionic_operation_activity_actor::do_turn( player_activity &act, Character &
 {
     bionic_operation_guard guard( act, who );
 
-    const map &here = get_map();
+    const map &here = target_map( who );
     const bionic_id bid = installed_bionic;
     const bool autodoc = operation_autodoc;
     const bool is_installing = installing;
@@ -329,7 +339,7 @@ void bionic_operation_activity_actor::finish( player_activity &act, Character &w
     };
     const bool autodoc = operation_autodoc;
     const int result = operation_success;
-    map &here = get_map();
+    map &here = target_map( who );
     const tripoint_bub_ms actor_pos = who.pos_bub( here );
     if( autodoc ) {
         if( result > 0 ) {
@@ -448,7 +458,7 @@ void glide_activity_actor::start( player_activity &act, Character &who )
         act.set_to_null();
         return;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     if( !entry_position || !expected_position || who.pos_abs() != *expected_position ||
         jump_direction < 0 || jump_direction > 7 || glide_distance <= 0 ||
         !here.inbounds( *entry_position ) || !ccb::domains::character::can_glide( who ) ) {
@@ -535,7 +545,7 @@ void glide_activity_actor::do_turn( player_activity &act, Character &who )
     };
     const tripoint_abs_ms origin = who.pos_abs();
     const tripoint_abs_ms newpos = origin + headings[jump_direction];
-    map &here = get_map();
+    map &here = target_map( who );
     tripoint_bub_ms checknewpos = here.get_bub( newpos );
     if( !ccb::domains::maps::is_open_air( here,  who.pos_bub( here ) ) ) {
         who.add_msg_player_or_npc( m_good, _( "You come to a gentle landing." ),

@@ -10,7 +10,9 @@
 #include "event_bus.h"
 #include "field_type.h"
 #include "flag.h"
+#include "game.h"
 #include "json.h"
+#include "map.h"
 #include "mapdata.h"
 #include "messages.h"
 #include "player_activity.h"
@@ -24,6 +26,18 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const ammotype ammo_battery( "battery" );
 static const itype_id itype_battery( "battery" );
@@ -50,7 +64,7 @@ void oxytorch_activity_actor::start( player_activity &act, Character &who )
         return;
     }
 
-    const map &here = get_map();
+    const map &here = target_map( who );
 
     if( here.has_furn( target ) ) {
         const furn_id &furn_type = here.furn( target );
@@ -91,7 +105,7 @@ void oxytorch_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
 
-    map &here = get_map();
+    map &here = target_map( who );
 
     if( ccb::domains::items::ammo_sufficient( *(tool),  &who ) ) {
         ccb::domains::items::consume_tool_uses( *(tool),  1, here, tool.pos_bub( here ), &who );
@@ -111,7 +125,7 @@ void oxytorch_activity_actor::finish( player_activity &act, Character &who )
         return;
     }
 
-    map &here = get_map();
+    map &here = target_map( who );
     const tripoint_bub_ms position = target;
     const activity_data_common *data;
     const character_action_guard lifetime( who );
@@ -223,10 +237,10 @@ std::unique_ptr<activity_actor> oxytorch_activity_actor::deserialize( JsonValue 
 }
 
 bool oxytorch_activity_actor::can_resume_with_internal( const activity_actor &other,
-        const Character &/*who*/ ) const
+        const Character &who ) const
 {
     const oxytorch_activity_actor &next = static_cast<const oxytorch_activity_actor &>( other );
-    return owned_target ? owned_target->matches( get_map() ) && next.owned_target &&
+    return owned_target ? owned_target->matches( target_map( who ) ) && next.owned_target &&
            owned_target->position == next.owned_target->position : target == next.target;
 }
 
@@ -255,7 +269,7 @@ void reel_cable_activity_actor::finish( player_activity &act, Character &who )
 {
     item_location target = cable;
     if( owned_cable ) {
-        target = who.getID() == operator_id ? resolve_item_source( who, get_map(), *owned_cable ) :
+        target = who.getID() == operator_id ? resolve_item_source( who, target_map( who ), *owned_cable ) :
                  item_location();
     }
     act.set_to_null();
@@ -312,7 +326,7 @@ time_duration prying_activity_actor::prying_time( const activity_data_common &da
 
 void prying_activity_actor::start( player_activity &act, Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     start_owned_tool_activity( act, who, tool, here.get_abs( target ), owned_target );
     if( !act ) {
         return;
@@ -366,7 +380,7 @@ void prying_activity_actor::do_turn( player_activity &act, Character &who )
     if( !continue_owned_tool_activity( act, who, tool, owned_target ) ) {
         return;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     if( owned_target ) {
         target = here.get_bub( owned_target->position );
     }
@@ -387,7 +401,7 @@ void prying_activity_actor::do_turn( player_activity &act, Character &who )
 
 void prying_activity_actor::handle_prying( Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const activity_data_common *data;
 
     // check if Character passed the difficulty check
@@ -513,7 +527,7 @@ void prying_activity_actor::handle_prying( Character &who )
 
 void prying_activity_actor::handle_prying_nails( Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const activity_data_common *data;
 
     if( here.has_furn( target ) ) {
@@ -586,7 +600,7 @@ void prying_activity_actor::finish( player_activity &act, Character &who )
         return;
     }
     if( owned_target ) {
-        target = get_map().get_bub( owned_target->position );
+        target = target_map( who ).get_bub( owned_target->position );
     }
     act.set_to_null();
 
@@ -598,10 +612,10 @@ void prying_activity_actor::finish( player_activity &act, Character &who )
 }
 
 bool prying_activity_actor::can_resume_with_internal( const activity_actor &other,
-        const Character & ) const
+        const Character &who ) const
 {
     const prying_activity_actor &actor = static_cast<const prying_activity_actor &>( other );
-    const map &here = get_map();
+    const map &here = target_map( who );
     const tripoint_abs_ms own_position = owned_target ? owned_target->position : here.get_abs( target );
     const tripoint_abs_ms other_position = actor.owned_target ? actor.owned_target->position :
                                            here.get_abs( actor.target );

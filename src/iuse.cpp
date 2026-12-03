@@ -149,6 +149,18 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_world_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const flag_id json_flag_NO_MANUAL_ACTIVATION( "NO_MANUAL_ACTIVATION" );
 static const ter_str_id ter_t_grave_new( "t_grave_new" );
@@ -168,7 +180,7 @@ std::optional<int> iuse::manage_exosuit( Character *p, item *it, const tripoint_
 
 std::optional<int> iuse::spray_can( Character *p, item *it, const tripoint_bub_ms & )
 {
-    map &here = get_map();
+    map &here = target_map( p );
 
     const std::optional<ccb::protocol::world_coord> dest_ =
         ccb::sim::prompts::choose_adjacent_tile( _( "Spray where?" ) );
@@ -240,7 +252,7 @@ void use_function::dump_info( const item &it, std::vector<iteminfo> &dump ) cons
 ret_val<void> use_function::can_call( const Character &p, const item &it,
                                       const tripoint_bub_ms &pos ) const
 {
-    return use_function::can_call( p, it, &get_map(), pos );
+    return use_function::can_call( p, it, &target_map( &p ), pos );
 }
 
 ret_val<void> use_function::can_call( const Character &p, const item &it,
@@ -262,7 +274,7 @@ ret_val<void> use_function::can_call( const Character &p, const item &it,
 std::optional<int> use_function::call( Character *p, item &it,
                                        const tripoint_bub_ms &pos ) const
 {
-    return use_function::call( p, it, &get_map(), pos );
+    return use_function::call( p, it, &target_map( p ), pos );
 }
 
 bool iuse_actor::query_activation_choices( item_activation_choices &choices ) const

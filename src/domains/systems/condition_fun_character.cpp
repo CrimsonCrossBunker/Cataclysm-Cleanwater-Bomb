@@ -37,12 +37,14 @@
 #include "field.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "generic_factory.h"
 #include "global_vars.h"
 #include "item_category.h"
 #include "item_location.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
+#include "sim/world/world_runtime.h"
 #include "mapdata.h"
 #include "martialarts.h"
 #include "math_parser.h"
@@ -379,7 +381,9 @@ conditional_t::func f_has_items_sum( const JsonObject &jo, std::string_view memb
         // Include cargo from vehicles owned by the actor's faction.  Vehicle
         // inventories are not part of crafting_inventory(), but mission
         // deliveries should accept items stored in the player's truck.
-        map &here = get_map();
+        map &here = ( you != nullptr && you->world() != nullptr &&
+                      you->world()->active_map_context() != nullptr ) ? you->world()->current_map() :
+                    g->runtime().current_map();
         std::set<vehicle *> vehicles_found;
         for( const wrapped_vehicle &wv : here.get_vehicles() ) {
             if( wv.v->owner == you->get_faction_id() ) {

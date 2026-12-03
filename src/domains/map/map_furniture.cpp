@@ -1,6 +1,7 @@
 #include "map_internal.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_crushed( "crushed" );
 static const furn_str_id furn_f_clear( "f_clear" );
@@ -93,7 +94,9 @@ bool map::furn_set( const tripoint_bub_ms &p, const furn_id &new_furniture, cons
     // A removed/replaced cell is no longer the held object, even if a later
     // operation puts the same furniture type back. Native dragging explicitly
     // transfers only its operator's hold to the destination after the move.
-    if( !cache_state_.mapgen_in_progress && this == &get_map() ) {
+    map &main_map = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                    world()->current_map() : g->runtime().current_map();
+    if( !cache_state_.mapgen_in_progress && this == &main_map ) {
         const auto invalidate = [&]( Character & who ) {
             if( who.get_grab_type() != object_type::FURNITURE ) {
                 return;

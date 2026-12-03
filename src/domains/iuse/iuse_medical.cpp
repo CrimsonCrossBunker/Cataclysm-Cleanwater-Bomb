@@ -146,6 +146,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_adrenaline( "adrenaline" );
 static const efftype_id effect_antibiotic( "antibiotic" );
@@ -286,7 +288,9 @@ std::optional<int> iuse::fungicide( Character *p, item *, const tripoint_bub_ms 
         }
         p->remove_effect( effect_spores );
         int spore_count = rng( 1, 6 );
-        map &here = get_map();
+        map &here = ( p != nullptr && p->world() != nullptr && p->world()->active_map_context() != nullptr )
+                    ? p->world()->current_map()
+                    : g->runtime().current_map();
         for( const tripoint_bub_ms &dest : here.points_in_radius( p->pos_bub(), 1 ) ) {
             if( spore_count == 0 ) {
                 break;

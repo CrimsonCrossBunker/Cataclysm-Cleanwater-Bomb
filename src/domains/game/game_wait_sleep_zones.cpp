@@ -39,8 +39,10 @@
 #include "faction.h"
 #include "fault.h"
 #include "flexbuffer_json-inl.h"
+#include "game.h"
 #include "gates.h"
 #include "iexamine.h"
+#include "sim/world/world_runtime.h"
 #include "input_enums.h"
 #include "inventory.h"
 #include "item_activation.h"
@@ -223,14 +225,14 @@ bool game::cancel_activity_query( const std::string &text )
 }
 bool game::check_zone( const zone_type_id &type, const tripoint_bub_ms &where ) const
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     return zone_manager::get_manager().has( type, here.get_abs( where ) );
 }
 
 bool game::check_near_zone( const zone_type_id &type, const tripoint_bub_ms &where ) const
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     return zone_manager::get_manager().has_near( type, here.get_abs( where ) );
 }

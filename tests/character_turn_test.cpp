@@ -10,6 +10,7 @@
 #include "cata_scope_helpers.h"
 #include "character_turn.h"
 #include "json.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "player_control.h"

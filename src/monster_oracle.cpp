@@ -13,6 +13,19 @@
 #include "monster_oracle.h"
 #include "type_id.h"
 #include "domains/items/item_combat_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature *who )
+{
+    return ( who != nullptr && who->world() != nullptr &&
+             who->world()->active_map_context() != nullptr )
+           ? who->world()->current_map()
+           : g->runtime().current_map();
+}
+} // namespace
 
 namespace behavior
 {
@@ -45,7 +58,7 @@ status_t monster_oracle_t::split_possible( std::string_view ) const
 
 status_t monster_oracle_t::items_available( std::string_view ) const
 {
-    map &here = get_map();
+    map &here = target_map( subject );
 
     if( !here.has_flag( ter_furn_flag::TFLAG_SEALED, subject->pos_bub() ) &&
         here.has_items( subject->pos_bub() ) ) {
@@ -107,7 +120,7 @@ status_t monster_oracle_t::items_available( std::string_view ) const
 // TODO: Have it select a target and stash it somewhere.
 status_t monster_oracle_t::adjacent_plants( std::string_view ) const
 {
-    map &here = get_map();
+    map &here = target_map( subject );
 
     for( const tripoint_bub_ms &p : here.points_in_radius( subject->pos_bub(), 1 ) ) {
         if( here.has_flag( ter_furn_flag::TFLAG_PLANT, p ) ) {

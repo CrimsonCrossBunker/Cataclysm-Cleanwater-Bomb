@@ -14,6 +14,7 @@
 #include "enums.h"
 #include "item.h"
 #include "item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "player_helpers.h"

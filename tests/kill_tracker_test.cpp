@@ -14,6 +14,7 @@
 #include "json_loader.h"
 #include "kill_statistics.h"
 #include "kill_tracker.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "mission.h"

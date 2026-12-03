@@ -140,6 +140,17 @@
 #include "game.h"
 #include "sim/world/world_runtime.h"
 
+namespace
+{
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
+
 static const bionic_id bio_lockpick( "bio_lockpick" );
 static const itype_id itype_petrified_eye( "petrified_eye" );
 static const mtype_id mon_dark_wyrm( "mon_dark_wyrm" );
@@ -164,7 +175,7 @@ using ccb::internal::iexamine_split::submit_terrain_examine;
 
 void iexamine::pit( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     terrain_examine_selection choice{ terrain_examine_action::cover_pit, you.pos_abs(),
                                       here.get_abs( examp ), here.ter( examp ).id(), std::nullopt };
     const character_action_guard lifetime( you );
@@ -186,7 +197,7 @@ void iexamine::pit( Character &you, const tripoint_bub_ms &examp )
  */
 void iexamine::pit_covered( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const terrain_examine_selection choice{ terrain_examine_action::uncover_pit, you.pos_abs(),
                                             here.get_abs( examp ), here.ter( examp ).id(), std::nullopt };
     const character_action_guard lifetime( you );
@@ -203,7 +214,7 @@ void iexamine::pit_covered( Character &you, const tripoint_bub_ms &examp )
 
 void iexamine::thin_ice( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const trap &tr = here.tr_at( examp );
     if( !ccb::domains::character::knows_trap( you,  examp ) ) {
         you.add_msg_if_player( m_warning, _( "The ice looks thin and won't support your weight." ) );
@@ -215,7 +226,7 @@ void iexamine::thin_ice( Character &you, const tripoint_bub_ms &examp )
 
 void iexamine::safe( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const bool has_tool = has_safecracking_tool( you );
     const safe_interaction choice{ has_tool ? safe_action::crack : safe_action::guess,
                                    you.pos_abs(), here.get_abs( examp ), here.furn( examp ).id() };
@@ -259,7 +270,7 @@ void iexamine::gunsafe_el( Character &you, const tripoint_bub_ms &examp )
  */
 void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     item &best_prying = ccb::domains::character::best_item_with_quality( you,  qual_PRY );
     item &best_lockpick = ccb::domains::character::best_item_with_quality( you,  qual_LOCKPICK );
     optional_vpart_position veh = here.veh_at( examp );
@@ -338,7 +349,7 @@ void iexamine::locked_object( Character &you, const tripoint_bub_ms &examp )
 */
 void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const optional_vpart_position veh = here.veh_at( examp );
     int locked_part = -1;
 
@@ -426,7 +437,7 @@ void iexamine::locked_object_pickable( Character &you, const tripoint_bub_ms &ex
 void iexamine::bulletin_board( Character &you, const tripoint_bub_ms &examp )
 {
     g->validate_camps();
-    map &here = get_map();
+    map &here = target_map( you );
     overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
                          ? *here.world()->overmaps()
                          : ( ( you.world() && you.world()->overmaps() )
@@ -495,7 +506,7 @@ void iexamine::bulletin_board( Character &you, const tripoint_bub_ms &examp )
  */
 void iexamine::pedestal_wyrm( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     map_stack items = here.i_at( examp );
     if( !items.empty() ) {
         bool remove_eye = false;
@@ -537,7 +548,7 @@ void iexamine::pedestal_wyrm( Character &you, const tripoint_bub_ms &examp )
  */
 void iexamine::pedestal_temple( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     map_stack items = here.i_at( examp );
     if( !items.empty() && items.only_item().typeId() == itype_petrified_eye ) {
         add_msg( _( "The pedestal sinks into the ground…" ) );
@@ -567,7 +578,7 @@ void iexamine::pedestal_temple( Character &you, const tripoint_bub_ms &examp )
  */
 void iexamine::door_peephole( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     if( here.is_outside( you.pos_bub() ) ) {
         // if door is a locked type attempt to open
         if( here.has_flag( ter_furn_flag::TFLAG_OPENCLOSE_INSIDE, examp ) ) {
@@ -599,7 +610,7 @@ void iexamine::door_peephole( Character &you, const tripoint_bub_ms &examp )
 
 void iexamine::fswitch( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const std::string prompt_msg = string_format( _( "Flip the %s?" ), here.tername( examp ) );
     if( !ccb::sim::prompts::confirm_iexamine_yn(
             "iexamine::fswitch", prompt_msg ) ) {

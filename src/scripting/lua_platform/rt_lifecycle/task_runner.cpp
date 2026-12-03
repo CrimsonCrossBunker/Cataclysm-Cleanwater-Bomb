@@ -67,6 +67,8 @@
 #include <system_error>
 #include <unordered_map>
 #include "lua_platform_sol.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/rt_lifecycle/rt_lifecycle_internal.h"
 
 namespace cata::lua_platform
@@ -197,8 +199,11 @@ bool resolve_task_actor( runtime &owner, const persistent_task &task, const std:
         }
         actor_handle = platform_creature_handle( owner, *actor_monster );
     } else if( task.actor_vehicle_uid ) {
+        map &here = ( owner.world_runtime != nullptr &&
+                      owner.world_runtime->active_map_context() != nullptr )
+                    ? owner.world_runtime->current_map() : g->runtime().current_map();
         vehicle *actor_vehicle = vehicle::find_vehicle_by_uid(
-                                     get_map(), *task.actor_vehicle_uid );
+                                     here, *task.actor_vehicle_uid );
         if( actor_vehicle == nullptr ) {
             if( now > std::numeric_limits<std::int64_t>::max() -
                 persistent_vehicle_task_retry_turns ) {
@@ -257,7 +262,10 @@ bool resolve_task_participants( runtime &owner, persistent_task &dispatch_task,
                 break;
             }
             case persistent_task_participant_kind::vehicle: {
-                vehicle *value = vehicle::find_vehicle_by_uid( get_map(), participant.stable_id );
+                map &here = ( owner.world_runtime != nullptr &&
+                              owner.world_runtime->active_map_context() != nullptr )
+                            ? owner.world_runtime->current_map() : g->runtime().current_map();
+                vehicle *value = vehicle::find_vehicle_by_uid( here, participant.stable_id );
                 if( value != nullptr ) {
                     participant_handle = platform_vehicle_handle( owner, *value );
                 }

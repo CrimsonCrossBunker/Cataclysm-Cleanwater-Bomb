@@ -41,8 +41,10 @@
 #include "event_bus.h"
 #include "field.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
+#include "sim/world/world_runtime.h"
 #include "input_enums.h"
 #include "inventory.h"
 #include "json.h"
@@ -434,7 +436,10 @@ void known_magic::channel_magic( Character &guy )
         return;
     }
 
-    tripoint_bub_ms target = get_map().get_bub( guy.mind().last_magic_target_pos.value() );
+    const map &here = ( guy.world() != nullptr &&
+                        guy.world()->active_map_context() != nullptr ) ? guy.world()->current_map() :
+                      g->runtime().current_map();
+    tripoint_bub_ms target = here.get_bub( guy.mind().last_magic_target_pos.value() );
     // choose the spell to channel, use channel_end_spell if the effect intensity is equal to max channelling_turns
     spell_id channel_spell_id = guy.get_effect_int( effect_magic_channeling ) < sp_id->channelling_turns
                                 ? spell_id( sp_id->channel_spell ) : spell_id( sp_id ->channel_end_spell );
@@ -477,7 +482,10 @@ void known_magic::break_channeling( Character &guy )
                                    spell_id( sp_id->channel_interrupt_spell )->name );
             spell interrupt_spell( spell_id( sp_id->channel_interrupt_spell ) );
             interrupt_spell.set_level( guy, guy.progression().magic->get_spell( sp_id ).get_effective_level() );
-            tripoint_bub_ms target = get_map().get_bub( guy.mind().last_magic_target_pos.value() );
+            const map &here = ( guy.world() != nullptr &&
+                                guy.world()->active_map_context() != nullptr ) ? guy.world()->current_map() :
+                              g->runtime().current_map();
+            tripoint_bub_ms target = here.get_bub( guy.mind().last_magic_target_pos.value() );
             interrupt_spell.cast_all_effects( guy, target );
         }
     }

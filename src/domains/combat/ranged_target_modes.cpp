@@ -101,7 +101,20 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "game.h"
 #include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const efftype_id effect_hit_by_player( "hit_by_player" );
 static const trait_id trait_BRAWLER( "BRAWLER" );
@@ -130,7 +143,7 @@ target_handler::trajectory query_target_trajectory(
         }
         return {};
     }
-    const map &here = get_map();
+    const map &here = target_map( you );
     const tripoint_abs_ms target_abs(
         ans->target_coord->x, ans->target_coord->y, ans->target_coord->z );
     if( !here.inbounds( target_abs ) ) {
@@ -172,7 +185,7 @@ target_handler::trajectory target_handler::mode_fire( avatar &you, aim_activity_
 target_handler::trajectory target_handler::mode_throw( Character &you, item &relevant,
         const std::optional<tripoint_bub_ms> &blind_from, int z_range )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     std::optional<scoped_map_viewpoint> view;
     if( blind_from ) {
         if( !here.inbounds( *blind_from ) ) {
@@ -220,7 +233,7 @@ target_handler::trajectory target_handler::mode_turret_manual( avatar &you, turr
 target_handler::trajectory target_handler::mode_turrets( avatar &you, vehicle &veh,
         const std::vector<vehicle_part *> &turrets )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     int range_total = 0;
     for( vehicle_part *t : turrets ) {
         int range = ccb::domains::vehicles::interaction::turret_query( veh, *t ).range();

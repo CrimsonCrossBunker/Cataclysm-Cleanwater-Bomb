@@ -6,6 +6,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "sim/creatures/ai_planner.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const npc_class_id NC_EVAC_SHOPKEEP( "NC_EVAC_SHOPKEEP" );
@@ -449,7 +450,9 @@ void npc::execute_action( npc_action action )
     }
 
     Character &player_character = get_player_character();
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     const auto could_move_fn = [this]( const tripoint_bub_ms &p ) {
         return could_move_onto( p );
     };

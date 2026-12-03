@@ -26,6 +26,7 @@
 #include "monster.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "tileray.h"
 #include "translations.h"
@@ -162,7 +163,9 @@ void Character::grab( object_type type, const tripoint_rel_ms &point )
     mind_.path_settings->avoid_rough_terrain = type != object_type::NONE;
     body_state_.grab_target.reset();
     if( type != object_type::NONE ) {
-        ccb::domains::character::rebind_grab( *this,  get_map(), pos_bub() + point );
+        map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                    world()->current_map() : g->runtime().current_map();
+        ccb::domains::character::rebind_grab( *this,  here, pos_bub() + point );
     }
 }
 
@@ -453,7 +456,8 @@ namespace
 {
 bool grabbed_veh_move_stairs_impl( Character &who, const tripoint_rel_ms &dp )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     if( who.get_grab_type() != object_type::VEHICLE || !ccb::domains::character::validate_grab( who,  here ) ) {
         who.grab( object_type::NONE );
         return false;
@@ -835,7 +839,8 @@ bool finish_grabbed_veh_displacement( Character &who, map &here, vehicle *grabbe
 
 bool grabbed_veh_move_impl( Character &who, const tripoint_rel_ms &dp )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     if( who.get_grab_type() != object_type::VEHICLE || !ccb::domains::character::validate_grab( who, here ) ) {
         who.grab( object_type::NONE );
         return false;

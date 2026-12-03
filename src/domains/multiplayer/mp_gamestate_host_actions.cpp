@@ -30,6 +30,7 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
+#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "messages.h"
@@ -97,7 +98,10 @@ void handle_monster_name_action( remote_player_session &recipient, npc *remote, 
         if( !subject ) {
             return;
         }
-        view_action selected = select_view_action( view_action::kind::rename, *remote, get_map(),
+        map &here = ( remote->world() != nullptr &&
+                      remote->world()->active_map_context() != nullptr ) ? remote->world()->current_map() :
+                    g->runtime().current_map();
+        view_action selected = select_view_action( view_action::kind::rename, *remote, here,
             subject->pos_bub(), subject );
         jo.read( "origin", selected.origin, true );
         jo.read( "target", selected.target, true );
@@ -114,7 +118,7 @@ void handle_monster_name_action( remote_player_session &recipient, npc *remote, 
             selected.observation = map_viewpoint{ remote->getID(), peek->origin, peek->viewpoint,
                                                   peek->standing, peek->z_range };
         }
-        if( selected.visible_to( *remote, get_map() ) ) {
+        if( selected.visible_to( *remote, here ) ) {
             subject->nickname = selected.name;
             if( const auto server = get_active_server() ) {
                 server->post_send( recipient.admission, serialize_remote_player_state( recipient ) + "\n" );
@@ -220,7 +224,8 @@ void handle_inventory_activity_action( remote_player_session &recipient, npc *re
         return;
     }
     for( const int64_t uid : recipient.inventory_activity.refresh_vehicle_snapshots ) {
-        if( vehicle *target = vehicle::find_vehicle_by_uid( get_map(), uid ) ) {
+        map &here = g->runtime().current_map();
+        if( vehicle *target = vehicle::find_vehicle_by_uid( here, uid ) ) {
             const uint32_t wire_id = mp_session().replication.entity_ids.assign( *target );
             for( auto &entry : mp_session().remote_players ) {
                 if( entry.second ) {

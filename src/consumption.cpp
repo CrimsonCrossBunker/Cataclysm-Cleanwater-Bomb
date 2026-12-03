@@ -40,6 +40,7 @@
 #include "flat_set.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
+#include "sim/world/world_runtime.h"
 #include "game_constants.h"
 #include "item.h"
 #include "item_category.h"
@@ -1653,7 +1654,9 @@ void ccb::domains::character::modify_morale( Character &char_self,  item &food, 
     if( !food.has_flag( flag_NO_INGEST ) &&
         food.get_comestible()->comesttype != "MED" &&
         food.get_comestible()->comesttype != comesttype_DRINK ) {
-        map &here = get_map();
+        map &here = ( char_self.world() != nullptr &&
+                      char_self.world()->active_map_context() != nullptr ) ?
+                    char_self.world()->current_map() : g->runtime().current_map();
         if( ccb::domains::maps::has_nearby_chair( here,  char_self.pos_bub(), 1 ) && ccb::domains::maps::has_nearby_table( here,  char_self.pos_bub(), 1 ) ) {
             if( char_self.has_trait( trait_TABLEMANNERS ) ) {
                 char_self.rem_morale( morale_ate_without_table );

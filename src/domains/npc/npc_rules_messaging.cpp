@@ -5,6 +5,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_sleep( "sleep" );
 static const mfaction_str_id monfaction_bee( "bee" );
@@ -58,7 +59,9 @@ void npc::say( const std::string &line, const sounds::sound_t spriority ) const
 
 int npc::indoor_voice() const
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
 
     const int max_volume = ccb::domains::character::get_shout_volume( *this );
     const int min_volume = 1;
@@ -127,7 +130,10 @@ void npc::add_msg_player_or_npc( const game_message_params &params,
                                  const std::string &npc_msg ) const
 {
     const auto owner = cata_mp::queue_player_feedback( *this, params, player_msg );
-    if( get_player_view().sees( get_map(), *this ) ) {
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
+    if( get_player_view().sees( here, *this ) ) {
         Messages::add_observer_msg( params, replace_with_npc_name( npc_msg ), owner );
     }
     if( g && !g->multiplayer_session().remote_players.empty() && !npc_msg.empty() ) {
@@ -260,7 +266,9 @@ std::function<bool( const tripoint_bub_ms & )> npc::get_path_avoid() const
         if( get_creature_tracker().creature_at( p ) ) {
             return true;
         }
-        map &here = get_map();
+        map &here = ( world() != nullptr &&
+                      world()->active_map_context() != nullptr ) ? world()->current_map() :
+                    g->runtime().current_map();
         if( rules.has_flag( ally_rule::avoid_doors ) && here.open_door( *this, p, true, true ) ) {
             return true;
         }

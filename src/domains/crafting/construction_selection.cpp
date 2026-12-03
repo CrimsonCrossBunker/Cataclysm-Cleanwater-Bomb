@@ -37,12 +37,14 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "item_group.h"
 #include "iteminfo_query.h"
 #include "iuse.h"
 #include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
 #include "map_iterator.h"
 #include "map_scale_constants.h"
 #include "mapdata.h"
@@ -109,7 +111,7 @@ bool player_can_build( Character &you, const temp_crafting_inventory &inv, const
 
 bool can_construct( const construction &con, const tripoint_bub_ms &p )
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
     // Both lock kinds: a craft's own tile and any tile supplying it a provider.
     const tripoint_abs_ms abs_p = here.get_abs( p );
     if( get_craft_reservations().craft_site_reserved( abs_p ) ||
@@ -141,7 +143,9 @@ bool can_construct( const construction &con, const tripoint_bub_ms &p )
 bool construction_accessible( Character &who, const construction &con,
                               const tripoint_abs_ms &position )
 {
-    return get_map().inbounds( position ) && position.z() == who.posz() &&
+    const map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                      who.world()->current_map() : g->runtime().current_map();
+    return here.inbounds( position ) && position.z() == who.posz() &&
            position != who.pos_abs() && square_dist( position, who.pos_abs() ) <= 1 &&
            !who.is_dead_state() && !ccb::domains::character::cant_do_mounted( who,  false ) &&
            ( who.has_trait( trait_DEBUG_HS ) ||
@@ -154,7 +158,8 @@ bool construction_selection::valid( Character &who ) const
     if( !id.is_valid() || !construction_accessible( who, id.obj(), position ) ) {
         return false;
     }
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     const tripoint_bub_ms at = here.get_bub( position );
     if( ccb::domains::maps::partial_con_at( here,  at ) || !can_construct( id.obj(), at ) ) {
         return false;
@@ -174,9 +179,13 @@ std::optional<construction_selection> construction_selection::prepare( Character
     construction_selection selected;
     selected.id = con.id;
     selected.position = position;
-    if( !construction_accessible( who, con, position ) ||
-        ccb::domains::maps::partial_con_at( get_map(),  get_map().get_bub( position ) ) ||
-        !can_construct( con, get_map().get_bub( position ) ) ) {
+    if( !construction_accessible( who, con, position ) ) {
+        return std::nullopt;
+    }
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
+    const tripoint_bub_ms at = here.get_bub( position );
+    if( ccb::domains::maps::partial_con_at( here,  at ) || !can_construct( con, at ) ) {
         return std::nullopt;
     }
     if( !who.has_trait( trait_DEBUG_HS ) ) {
@@ -262,7 +271,8 @@ bool construction_selection::start( Character &who, bool server_owned ) const
             site.components.splice( site.components.end(), consumed );
         }
     }
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     ccb::domains::maps::partial_con_set( here,  here.get_bub( position ), site );
     for( const auto &selected : tools ) {
         ccb::domains::character::consume_tools( who,  selected, 1 );
@@ -298,7 +308,8 @@ bool build_construction_activity_actor::prepare_owned_turn( Character &who )
         !construction_accessible( who, construction_type.obj(), construction_location ) ) {
         return false;
     }
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     const tripoint_bub_ms at = here.get_bub( construction_location );
     const partial_con *site = ccb::domains::maps::partial_con_at( here,  at );
     if( !site || site->uid != site_uid || site->id != construction_type.id() ) {
@@ -373,7 +384,8 @@ bool build_construction_activity_actor::apply_owned_choice( Character &who, cons
 void build_construction_activity_actor::complete_construction( player_activity &act,
         Character &you )
 {
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     const tripoint_bub_ms terp = here.get_bub( construction_location );
     partial_con *pc = ccb::domains::maps::partial_con_at( here,  terp );
     if( !pc ) {
@@ -487,7 +499,8 @@ void build_construction_activity_actor::complete_construction( player_activity &
 
 void prompt_partial_construction( Character &you, tripoint_bub_ms const &examp )
 {
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     if( partial_con *const pc = ccb::domains::maps::partial_con_at( here,  examp ) ) {
         if( you.fine_detail_vision_mod() > 4 &&
             !you.has_trait( trait_DEBUG_HS ) ) {

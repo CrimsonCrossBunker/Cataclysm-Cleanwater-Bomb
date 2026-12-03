@@ -25,6 +25,7 @@
 #include "item_location.h"
 #include "json.h"
 #include "lua_platform_runtime.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "map_helpers_tests.h"

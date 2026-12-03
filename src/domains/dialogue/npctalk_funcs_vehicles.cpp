@@ -5,6 +5,18 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const efftype_id effect_currently_busy( "currently_busy" );
 static const furn_str_id furn_f_counter( "f_counter" );
@@ -202,7 +214,7 @@ static int vehicle_full_repair_service_cost( const vehicle &veh,
 
 static std::optional<vehicle_full_repair_order> valid_vehicle_full_repair_order( npc &mechanic )
 {
-    vehicle *veh = marked_vehicle_part_repair_target( get_map() );
+    vehicle *veh = marked_vehicle_part_repair_target( target_map( mechanic ) );
     const diag_value *cost_value = mechanic.maybe_get_value( vehicle_full_repair_cost );
     const int cost = cost_value && cost_value->is_dbl() ? static_cast<int>( cost_value->dbl() ) : 0;
     const diag_value *count_value = mechanic.maybe_get_value( vehicle_full_repair_part_count );
@@ -229,7 +241,7 @@ static void refund_vehicle_full_repair( npc &mechanic, const std::string &status
     if( cost > 0 ) {
         mechanic.op_of_u.owed += cost;
     }
-    if( vehicle *veh = marked_vehicle_part_repair_target( get_map() ) ) {
+    if( vehicle *veh = marked_vehicle_part_repair_target( target_map( mechanic ) ) ) {
         veh->remove_value( vehicle_full_repair_snapshot );
     }
     clear_vehicle_full_repair_quote( mechanic );
@@ -240,7 +252,7 @@ static void refund_vehicle_full_repair( npc &mechanic, const std::string &status
 void talk_function::quote_vehicle_full_repair( npc &p )
 {
     clear_vehicle_full_repair_quote( p );
-    vehicle *veh = marked_vehicle_part_repair_target( get_map() );
+    vehicle *veh = marked_vehicle_part_repair_target( target_map( p ) );
     if( veh == nullptr ) {
         p.set_value( vehicle_full_repair_status, "no_vehicle" );
         return;

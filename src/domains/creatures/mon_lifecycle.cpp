@@ -5,6 +5,18 @@
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "sim/scripting/domain_script_port.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const anatomy_id anatomy_default_anatomy( "default_anatomy" );
 static const efftype_id effect_has_bag( "has_bag" );
@@ -118,7 +130,7 @@ monster::monster( const mtype_id &id ) : monster()
 
 monster::monster( const mtype_id &id, const tripoint_bub_ms &p ) : monster( id )
 {
-    map &here = get_map();
+    map &here = target_map( *this );
 
     set_pos_bub_only( here, p );
     unset_dest();
@@ -153,7 +165,7 @@ void monster::on_move( const tripoint_abs_ms &old_pos )
     g->update_zombie_pos( *this, old_pos, pos_abs() );
     if( has_effect( effect_onfire ) ||
         calculate_by_enchantment( type->luminance, enchant_vals::mod::LUMINATION, true ) > 0 ) {
-        map &here = get_map();
+        map &here = target_map( *this );
         ccb::domains::maps::set_lightmap_cache_dirty( here,  old_pos.z() );
         ccb::domains::maps::set_lightmap_cache_dirty( here,  pos_bub().z() );
     }
@@ -171,7 +183,7 @@ void monster::on_move( const tripoint_abs_ms &old_pos )
 void monster::on_effect_int_change( const efftype_id &/*eid*/, int /*intensity*/,
                                     const bodypart_id &/*bp*/ )
 {
-    map &here = get_map();
+    map &here = target_map( *this );
     if( here.inbounds( pos_bub() ) ) {
         ccb::domains::maps::set_lightmap_cache_dirty( here,  posz() );
     }
@@ -209,7 +221,7 @@ bool monster::can_upgrade() const
 
 void monster::gravity_check()
 {
-    monster::gravity_check( &get_map() );
+    monster::gravity_check( &target_map( *this ) );
 }
 
 void monster::gravity_check( map *here )
@@ -269,7 +281,7 @@ int monster::next_upgrade_time()
 
 void monster::try_upgrade( bool pin_time )
 {
-    map &here = get_map();
+    map &here = target_map( *this );
 
     if( !can_upgrade() ) {
         return;
@@ -400,7 +412,7 @@ void monster::try_reproduce()
         }
     }
 
-    map &here = get_map();
+    map &here = target_map( *this );
     // add a decreasing chance of additional spawns when "catching up" an existing animal.
     int chance = -1;
     while( true ) {
@@ -496,7 +508,7 @@ void monster::try_biosignature()
     if( !biosig_timer ) {
         biosig_timer.emplace( calendar::turn + *type->biosig_timer );
     }
-    map &here = get_map();
+    map &here = target_map( *this );
     int counter = 0;
     while( true ) {
         // don't catch up too much, otherwise on some scenarios,
@@ -512,7 +524,7 @@ void monster::try_biosignature()
 
 void monster::spawn( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    map &here = target_map( *this );
 
     set_pos_bub_only( here, p );
     unset_dest();

@@ -6,9 +6,11 @@
 #include "creature.h"
 #include "creature_tracker.h"
 #include "effect.h"
+#include "game.h"
 #include "line.h"
 #include "map.h"
 #include "monster.h"
+#include "sim/world/world_runtime.h"
 #include "vehicle.h"
 #include "vpart_position.h"
 
@@ -63,7 +65,11 @@ monster_movement_result monster_movement_plan::commit( const monster_movement_pr
         return monster_movement_result::stale;
     }
     consumed_ = true;
-    if( map_.get() != &here || &here != &get_map() || origin_ != here.get_abs_sub() ||
+    if( map_.get() != &here ||
+        &here != &( ( here.world() != nullptr && here.world()->active_map_context() != nullptr )
+                    ? here.world()->current_map()
+                    : g->runtime().current_map() ) ||
+        origin_ != here.get_abs_sub() ||
         turn_ != calendar::turn || proposal.step != proposal_.step || proposal.goal != proposal_.goal ||
         proposal.pacified != proposal_.pacified || proposal.can_open_doors != proposal_.can_open_doors ) {
         return monster_movement_result::stale;

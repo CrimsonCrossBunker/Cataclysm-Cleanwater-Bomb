@@ -63,6 +63,8 @@
 #include "faction.h"
 #include "field_type.h"
 #include "flag.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "flexbuffer_json.h"
 #include "game_constants.h"
 #include "hsv_color.h"
@@ -138,14 +140,14 @@ void DefaultRemovePartHandler::add_item_or_charges( map *here, const tripoint_bu
 
 void DefaultRemovePartHandler::set_transparency_cache_dirty( const int z )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     here.set_transparency_cache_dirty( z );
     here.set_seen_cache_dirty( tripoint_bub_ms::zero );
 }
 
 void DefaultRemovePartHandler::set_floor_cache_dirty( const int z )
 {
-    get_map().set_floor_cache_dirty( z );
+    g->runtime().current_map().set_floor_cache_dirty( z );
 }
 
 void DefaultRemovePartHandler::spawn_animal_from_part( item &base, map * /*here*/,
@@ -156,7 +158,7 @@ void DefaultRemovePartHandler::spawn_animal_from_part( item &base, map * /*here*
 
 map &DefaultRemovePartHandler::get_map_ref()
 {
-    return get_map();
+    return g->runtime().current_map();
 }
 
 void MapgenRemovePartHandler::unboard( map * /*here*/, const tripoint_bub_ms &/*loc*/ )

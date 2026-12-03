@@ -31,6 +31,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "harvest.h"
@@ -45,6 +46,7 @@
 #include "line.h"
 #include "magic.h"
 #include "magic_enchantment.h"
+#include "map.h"
 #include "mapdata.h"
 #include "martialarts.h"
 #include "messages.h"
@@ -63,11 +65,23 @@
 #include "rng.h"
 #include "shearing.h"
 #include "skill.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 #include "string_formatter.h"
 #include "text_snippets.h"
 #include "translations.h"
 #include "trap.h"
 #include "type_id.h"
+#include "sim/world/world_runtime.h"
 #include "value_ptr.h"
 #include "veh_type.h"
 #include "vpart_range.h"
@@ -100,10 +114,11 @@ bool read_activity_actor::cancel_if_invalid( player_activity &act, Character &wh
         // Existing saves bind to their owning character on first use.
         operator_id = who.getID();
     }
+    const map &here = target_map( who );
     const auto accessible = [&]( const item_location & source ) {
         return source && !activity_helpers::activity_item_reserved_for_other( *source, who ) &&
                ( source.carrier() ? source.carrier() == &who :
-                 rl_dist( source.pos_bub( get_map() ), who.pos_bub() ) <= 1 );
+                 rl_dist( source.pos_bub( here ), who.pos_bub() ) <= 1 );
     };
     if( operator_id != who.getID() || !is_valid_book( book ) || !accessible( book ) ||
         ( using_ereader && !accessible( ereader ) ) ) {
@@ -150,7 +165,7 @@ void read_activity_actor::start( player_activity &act, Character &who )
 
     // Keep no references to activity state after tool-use callbacks.
     if( using_ereader ) {
-        ccb::domains::items::consume_tool_uses( *(ereader),  1, get_map(), who.pos_bub(), &who );
+        ccb::domains::items::consume_tool_uses( *( ereader ),  1, target_map( who ), who.pos_bub(), &who );
     }
 }
 
@@ -209,7 +224,7 @@ void read_activity_actor::do_turn( player_activity &act, Character &who )
                 laptop              - max 1200 charges from disposable medium battery = 100 hours of reading
                 smart_phone         - 120 UPS charges                                 = 10 hours of reading
         */
-        ccb::domains::items::consume_tool_uses( *(ereader),  1, get_map(), who.pos_bub(), &who );
+        ccb::domains::items::consume_tool_uses( *( ereader ),  1, target_map( who ), who.pos_bub(), &who );
     }
 }
 
@@ -513,7 +528,7 @@ bool read_activity_actor::player_readma( Character &you )
 
 bool read_activity_actor::npc_read( npc &learner )
 {
-    map &here = get_map();
+    map &here = target_map( learner );
 
     const cata::value_ptr<islot_book> &islotbook = book->type->book;
     const skill_id &skill = islotbook->skill;

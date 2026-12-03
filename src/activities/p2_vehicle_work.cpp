@@ -14,8 +14,10 @@
 #include "creature_tracker.h"
 #include "debug.h"
 #include "enums.h"
+#include "game.h"
 #include "item_group.h"
 #include "json.h"
+#include "map.h"
 #include "messages.h"
 #include "player_activity.h"
 #include "repair_activity.h"
@@ -36,6 +38,18 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const activity_id ACT_VEHICLE( "ACT_VEHICLE" );
 static const trait_id trait_DEBUG_HS( "DEBUG_HS" );
@@ -232,7 +246,7 @@ void vehicle_activity_actor::start( player_activity &act, Character &who )
 
 void vehicle_activity_actor::finish( player_activity &act, Character &you )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const character_action_guard lifetime( you );
     const std::uint64_t identity = act.identity_generation();
     vehicle *target = resolve_target( here );
@@ -594,7 +608,7 @@ void complete_vehicle_remove( player_activity &act, Character &you, map &here, v
 
 void vehicle_activity_actor::complete_vehicle( player_activity &act, Character &you )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     vehicle *target = resolve_target( here );
     if( !target || !vp_id.is_valid() || ( operator_id.is_valid() && operator_id != you.getID() ) ) {
         you.add_msg_if_player( m_info, _( "The vehicle work target is no longer available." ) );

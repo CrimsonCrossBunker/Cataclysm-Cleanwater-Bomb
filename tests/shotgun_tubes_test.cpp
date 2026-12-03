@@ -14,6 +14,7 @@
 #include "item_location.h"
 #include "json.h"
 #include "json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "map_selector.h"

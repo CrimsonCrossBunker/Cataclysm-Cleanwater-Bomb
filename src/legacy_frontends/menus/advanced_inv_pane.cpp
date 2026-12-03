@@ -18,6 +18,7 @@
 #include "item.h"
 #include "item_location.h"
 #include "item_search.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_selector.h"
 #include "options.h"

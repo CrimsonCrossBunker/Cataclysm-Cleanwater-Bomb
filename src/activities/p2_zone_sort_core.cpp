@@ -14,8 +14,10 @@
 #include "debug.h"
 #include "enums.h"
 #include "faction.h"
+#include "game.h"
 #include "json.h"
 #include "line.h"
+#include "map.h"
 #include "map_scale_constants.h"
 #include "messages.h"
 #include "player_activity.h"
@@ -27,6 +29,18 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const zone_type_id zone_type_LOOT_UNSORTED( "LOOT_UNSORTED" );
 
@@ -73,7 +87,7 @@ bool zone_sort_activity_actor::owns_picked_item( const Character &who,
     if( loc.carrier() ) {
         return loc.carrier() == &who && who.has_item( *loc );
     }
-    const vehicle *cart = zone_sorting::grabbed_cart( who, get_map() );
+    const vehicle *cart = zone_sorting::grabbed_cart( who, target_map( who ) );
     const vehicle_cursor *cursor = loc.veh_cursor();
     if( !cart || !cursor || &cursor->veh != cart ||
         cart->uid().get_value() != cargo_vehicle_id ||
@@ -92,7 +106,7 @@ void zone_sort_activity_actor::prune_picked_items( Character &who )
     // Migration for an older saved batch. Bind its still-held carrier once;
     // never infer ownership from a replacement cart at the old coordinates.
     if( cargo_vehicle_id == 0 ) {
-        if( const vehicle *cart = zone_sorting::grabbed_cart( who, get_map() ) ) {
+        if( const vehicle *cart = zone_sorting::grabbed_cart( who, target_map( who ) ) ) {
             cargo_vehicle_id = cart->uid().get_value();
             cargo_grab_generation = ccb::domains::character::grab_generation( who );
         }
@@ -131,7 +145,8 @@ void zone_sort_activity_actor::do_turn( player_activity &act, Character &you )
         act.set_to_null();
         return;
     }
-    if( you.get_grab_type() != object_type::NONE && !ccb::domains::character::validate_grab( you,  get_map() ) ) {
+    if( you.get_grab_type() != object_type::NONE &&
+        !ccb::domains::character::validate_grab( you,  target_map( you ) ) ) {
         you.grab( object_type::NONE );
     }
     const character_action_guard lifetime( you );
@@ -326,7 +341,7 @@ std::vector<tripoint_abs_ms> sort_zone_sort_sources(
 
 bool zone_sort_activity_actor::stage_think( player_activity &act, Character &you )
 {
-    const map &here = get_map();
+    const map &here = target_map( you );
     const zone_query_context query = query_for( you );
 
     num_processed = 0;
@@ -451,7 +466,7 @@ void zone_sort_activity_actor::on_no_progress( Character &you )
     // stage_think clears picked_up_stuff and dropoff_coords, so a staged batch
     // has to go back to its source tile or it rides along untracked
     if( !picked_up_stuff.empty() ) {
-        return_items_to_source( you, get_map().get_bub( placement ) );
+        return_items_to_source( you, target_map( you ).get_bub( placement ) );
         if( !lifetime || you.mind().activity.identity_generation() != activity_generation ||
             you.mind().activity.actor.get() != this ) {
             return;
@@ -464,7 +479,7 @@ bool zone_sort_activity_actor::rebuild_dropoff_coords( Character &you,
         const std::unordered_set<tripoint_abs_ms> &dest_set,
         const zone_type_id &zt_id, const tripoint_abs_ms &abspos )
 {
-    map &here = get_map();
+    map &here = target_map( you );
 
     dropoff_coords.clear();
     std::vector<std::pair<int, tripoint_abs_ms>> dest_candidates;
@@ -530,7 +545,7 @@ bool zone_sort_activity_actor::find_dropoff_destination( Character &you,
         tripoint_abs_ms &destination )
 {
     ( void )src_bub;
-    map &here = get_map();
+    map &here = target_map( you );
     const zone_manager &mgr = zone_manager::get_manager();
     const zone_query_context query = query_for( you );
     const faction_id fac_id = you.get_faction_id();
@@ -606,7 +621,7 @@ void zone_sort_activity_actor::serialize( JsonOut &jsout ) const
     // Purge stale item_locations before serializing - items on vehicles that
     // are no longer on the map would trigger debugmsg during serialization.
     std::vector<item_location> valid_picked;
-    const VehicleList &vehicles = get_map().get_vehicles();
+    const VehicleList &vehicles = g->runtime().current_map().get_vehicles();
     for( const item_location &loc : picked_up_stuff ) {
         if( !loc.get_item() ) {
             continue;

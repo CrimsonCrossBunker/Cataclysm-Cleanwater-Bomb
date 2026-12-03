@@ -1,6 +1,7 @@
 #include "dialogue_internal.h"
 #include "sim/world/choice_session.h"
 #include "domains/character/char_bionics_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_asked_for_item( "asked_for_item" );
 static const efftype_id effect_bite( "bite" );
@@ -197,7 +198,9 @@ static void bionic_install_common( npc &p, Character &patron, Character &patient
     for( const item_location &loc : p.all_items_loc() ) {
         collect_cbm( loc );
     }
-    map &here = get_map();
+    map &here = ( p.world() != nullptr && p.world()->active_map_context() != nullptr )
+                ? p.world()->current_map()
+                : g->runtime().current_map();
     for( const tripoint_bub_ms &pos : here.points_in_radius( patron.pos_bub( here ), 5 ) ) {
         for( item &it : here.i_at( pos ) ) {
             collect_cbm( item_location( map_cursor( here.get_abs( pos ) ), &it ) );

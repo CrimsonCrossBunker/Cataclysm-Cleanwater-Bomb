@@ -52,6 +52,7 @@
 #include <vector>
 
 #include "cata_catch.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_sol.h"
 #include "player_helpers.h"
 

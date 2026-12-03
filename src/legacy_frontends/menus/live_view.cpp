@@ -10,6 +10,7 @@
 #include "cursesdef.h"
 #include "game.h"
 #include "legacy_frontends/menus/game_tile_info_ui.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "options.h"
 #include "output.h"

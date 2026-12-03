@@ -44,6 +44,7 @@
 #include "point.h"
 #include "ranged.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "string_formatter.h"
 #include "translations.h"
@@ -402,7 +403,10 @@ void longpull_interactive( Character &actor, const std::string &name )
     if( !actor.capabilities().requires_prompts ) {
         const std::optional<tripoint_abs_ms> &last_target = actor.mind().last_target_pos;
         if( last_target ) {
-            actor.longpull( name, get_map().get_bub( *last_target ) );
+            const map &here = ( actor.world() != nullptr &&
+                                actor.world()->active_map_context() != nullptr ) ? actor.world()->current_map() :
+                              g->runtime().current_map();
+            actor.longpull( name, here.get_bub( *last_target ) );
         }
         return;
     }

@@ -11,7 +11,9 @@
 #include "construction.h"
 #include "creature.h"
 #include "enums.h"
+#include "game.h"
 #include "json.h"
+#include "map.h"
 #include "map_iterator.h"
 #include "map_selector.h"
 #include "mapdata.h"
@@ -32,6 +34,18 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const activity_id ACT_MULTIPLE_MINE( "ACT_MULTIPLE_MINE" );
 static const ter_str_id ter_t_tree( "t_tree" );
@@ -46,7 +60,7 @@ void tent_placement_activity_actor::start( player_activity &act, Character & )
 
 void tent_placement_activity_actor::finish( player_activity &act, Character &p )
 {
-    map &here = get_map();
+    map &here = target_map( p );
     const tripoint_bub_ms center = p.pos_bub() + point( ( radius + 1 ) * target.x(),
         ( radius + 1 ) * target.y() );
 
@@ -70,7 +84,7 @@ void tent_placement_activity_actor::finish( player_activity &act, Character &p )
 
 void tent_placement_activity_actor::canceled( player_activity &, Character &p )
 {
-    map &here = get_map();
+    map &here = target_map( p );
     here.add_item_or_charges( p.pos_bub() + target, it, true );
 }
 
@@ -110,9 +124,9 @@ void tent_deconstruct_activity_actor::start( player_activity &act, Character & )
     act.moves_left = moves_total;
 }
 
-void tent_deconstruct_activity_actor::finish( player_activity &act, Character & )
+void tent_deconstruct_activity_actor::finish( player_activity &act, Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     for( const tripoint_bub_ms &pt : here.points_in_radius( target, radius ) ) {
         here.furn_set( pt, furn_str_id::NULL_ID() );
     }
@@ -160,8 +174,9 @@ void build_construction_activity_actor::start( player_activity &, Character &who
     if( !server_owned || view_only ) {
         return;
     }
-    const map &here = get_map();
-    partial_con *site = ccb::domains::maps::partial_con_at( get_map(),  here.get_bub( construction_location ) );
+    map &here = target_map( who );
+    partial_con *site = ccb::domains::maps::partial_con_at( here,
+        here.get_bub( construction_location ) );
     if( site ) {
         site_uid = site->uid;
         construction_type = site->id.obj().id;
@@ -193,7 +208,7 @@ void build_construction_activity_actor::do_turn( player_activity &act, Character
             return;
         }
     }
-    map &here = get_map();
+    map &here = target_map( you );
     const tripoint_bub_ms construction_bub = here.get_bub( construction_location );
     partial_con *pc = ccb::domains::maps::partial_con_at( here,  construction_bub );
     // Maybe the player and the NPC are working on the same construction at the same time
@@ -271,7 +286,7 @@ const
     if( view_only ) {
         return view_progress;
     }
-    map &here = get_map();
+    map &here = g->runtime().current_map();
 
     partial_con *pc =
         ccb::domains::maps::partial_con_at( here,  here.get_bub( construction_location ) );
@@ -336,7 +351,7 @@ void clear_rubble_activity_actor::start( player_activity &act, Character & )
 
 void clear_rubble_activity_actor::finish( player_activity &act, Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const tripoint_bub_ms &pos = here.get_bub( act.placement );
     who.add_msg_if_player( m_info, _( "You clear up the %s." ), here.furnname( pos ) );
     here.furn_set( pos, furn_str_id::NULL_ID() );
@@ -371,7 +386,7 @@ void pickaxe_activity_actor::do_turn( player_activity &act, Character &who )
     if( !continue_owned_tool_activity( act, who, mining_tool, owned_target ) ) {
         return;
     }
-    const tripoint_bub_ms &pos = get_map().get_bub( mined_location );
+    const tripoint_bub_ms &pos = target_map( who ).get_bub( mined_location );
     sfx::play_activity_sound( "tool", "pickaxe", sfx::get_heard_volume( pos ) );
     // each turn is too much
     if( calendar::once_every( 1_minutes ) ) {
@@ -385,7 +400,7 @@ void jackhammer_activity_actor::do_turn( player_activity &act, Character &who )
     if( !continue_owned_tool_activity( act, who, mining_tool, owned_target ) ) {
         return;
     }
-    const tripoint_bub_ms &pos = get_map().get_bub( mined_location );
+    const tripoint_bub_ms &pos = target_map( who ).get_bub( mined_location );
     sfx::play_activity_sound( "tool", "pickaxe", sfx::get_heard_volume( pos ) );
     // each turn is too much
     if( calendar::once_every( 1_minutes ) ) {
@@ -397,7 +412,7 @@ void jackhammer_activity_actor::do_turn( player_activity &act, Character &who )
 void pickaxe_activity_actor::mining_strain( Character &who )
 {
     if( who.capabilities().controllable_by_player ) {
-        map &here = get_map();
+        map &here = target_map( who );
         const tripoint_bub_ms mined_location_bub = here.get_bub( mined_location );
         const int helpersize = ccb::domains::character::get_num_crafting_helpers( who,  3 );
         if( ccb::domains::maps::is_bashable( here,  mined_location_bub ) &&
@@ -432,7 +447,7 @@ void mine_activity_actor::finish( player_activity &act, Character &who )
     }
     const character_action_guard lifetime( who );
     act.set_to_null();
-    map &here = get_map();
+    map &here = target_map( who );
     const tripoint_bub_ms &pos = here.get_bub( mined_location );
 
     ccb::domains::maps::destroy( here,  pos, true );
@@ -445,8 +460,8 @@ void mine_activity_actor::finish( player_activity &act, Character &who )
                                _( "<npcname> finishes digging." ) );
     mining_strain( who );
 
-    if( mining_tool && ccb::domains::items::needs_charges_to_use( *(mining_tool) ) ) {
-        ccb::domains::items::consume_tool_uses( *(mining_tool),  1, get_map(), tripoint_bub_ms::zero, &who );
+    if( mining_tool && ccb::domains::items::needs_charges_to_use( *( mining_tool ) ) ) {
+        ccb::domains::items::consume_tool_uses( *( mining_tool ),  1, here, tripoint_bub_ms::zero, &who );
     }
 
     if( !lifetime ) {

@@ -13,6 +13,7 @@
 #include "game.h"
 #include "mtype.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "map_iterator.h"

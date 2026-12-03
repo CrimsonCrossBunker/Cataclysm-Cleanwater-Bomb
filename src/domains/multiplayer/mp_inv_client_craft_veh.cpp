@@ -26,6 +26,7 @@
 #include "avatar.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
+#include "game.h"
 #include "item_location.h"
 #include "json.h"
 #include "messages.h"
@@ -35,6 +36,7 @@
 #include "point.h"
 #include "rng.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
@@ -337,7 +339,9 @@ void client_start_vehicle_work( map &here, vehicle_action action, vehicle &targe
 void client_start_smash( const tripoint_bub_ms &position )
 {
     avatar &who = get_avatar();
-    map &here = get_map();
+    map &here = ( who.world() != nullptr &&
+                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                g->runtime().current_map();
     if( !is_client_mode() || is_client_waiting_for_ack() || who.get_moves() <= 0 ||
         !here.inbounds( position ) ) {
         return;
@@ -411,7 +415,11 @@ bool client_drive_radio_car( const point_rel_ms &direction )
     if( !is_client_mode() ) {
         return false;
     }
-    const auto binding = read_radio_car_binding( get_avatar(), get_map() );
+    avatar &who = get_avatar();
+    map &here = ( who.world() != nullptr &&
+                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                g->runtime().current_map();
+    const auto binding = read_radio_car_binding( who, here );
     player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
     view.set_execution( activity_execution::presentation );
     if( binding && begin_client_inventory_activity( view ) ) {
@@ -465,7 +473,9 @@ bool client_vehicle_control( const vehicle_control_selection &choice )
 void client_query_vehicle_control()
 {
     avatar &who = get_avatar();
-    map &here = get_map();
+    map &here = ( who.world() != nullptr &&
+                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                g->runtime().current_map();
     vehicle *target = controlled_vehicle( who, here );
     tripoint_abs_ms position = who.pos_abs();
     if( target ) {

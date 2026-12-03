@@ -12,6 +12,7 @@
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const ter_str_id ter_t_dirt( "t_dirt" );
@@ -427,7 +428,8 @@ bool ccb::domains::maps::vehproceed( map &map_self,  std::vector<safe_reference<
 // TODO: Make reality bubble independent.
 static bool sees_veh( const Creature &c, vehicle &veh, bool force_recalc )
 {
-    const map &here = get_map();
+    const map &here = ( c.world() != nullptr && c.world()->active_map_context() != nullptr ) ?
+                      c.world()->current_map() : g->runtime().current_map();
 
     const std::set<tripoint_abs_ms> &veh_points = veh.get_points( force_recalc );
     return std::any_of( veh_points.begin(), veh_points.end(), [&c,

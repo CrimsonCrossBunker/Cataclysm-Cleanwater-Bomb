@@ -1,6 +1,18 @@
 #include "dialogue_internal.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_movement_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const efftype_id effect_asked_to_train( "asked_to_train" );
 
@@ -241,7 +253,7 @@ class training_group
                 ( npc_trading::merchant( *teacher ) && teacher->has_effect( effect_asked_to_train ) ) ) {
                 return false;
             }
-            const map &here = get_map();
+            const map &here = target_map( *teacher );
             const bool npc_teacher = npc_trading::merchant( *teacher ) != nullptr;
             const auto students = live_students();
             std::set<character_id> roster;
@@ -373,7 +385,7 @@ void request_remote_seminar( dialogue &conversation, npc &teacher, Character &pa
 {
     const character_action_guard instructor( teacher );
     const character_action_guard patron( payer );
-    const map &map_at_request = get_map();
+    const map &map_at_request = target_map( teacher );
     const auto follower_ids = g->get_follower_list();
     auto offered = std::make_shared<std::vector<character_action_guard>>();
     offered->emplace_back( payer );
@@ -389,11 +401,13 @@ void request_remote_seminar( dialogue &conversation, npc &teacher, Character &pa
         std::vector<Character *> students;
         const Character *current_teacher = instructor.get();
         const Character *current_payer = patron.get();
-        const map &here = get_map();
         if( !current_teacher || !current_payer || !current_payer->has_native_player_control() ||
             !npc_trading::merchant( *current_teacher ) || current_teacher->mind().activity ||
-            current_payer->mind().activity || current_teacher->has_effect( effect_asked_to_train ) ||
-            !here.inbounds( current_teacher->pos_abs() ) ||
+            current_payer->mind().activity || current_teacher->has_effect( effect_asked_to_train ) ) {
+            return students;
+        }
+        const map &here = target_map( *current_teacher );
+        if( !here.inbounds( current_teacher->pos_abs() ) ||
             !within_training_range( *current_teacher, *current_payer, here ) ) {
             return students;
         }

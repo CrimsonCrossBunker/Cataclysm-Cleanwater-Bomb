@@ -26,6 +26,7 @@
 #include "enum_traits.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "item.h"
 #include "item_components.h"
 #include "item_contents.h"
@@ -35,6 +36,7 @@
 #include "json.h"
 #include "sim/prompts/gameplay_prompt_port.h"
 #include "sim/prompts/item_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "line.h"
 #include "map.h"
 #include "map_iterator.h"
@@ -373,7 +375,10 @@ bool craft_command::validate_owned_start() const
         return false;
     }
     if( *placement == craft_placement::wield && crafter->has_wield_conflicts( preview ) ) {
-        const item_location weapon = resolve_item_source( *crafter, get_map(), start_weapon );
+        map &here = ( crafter->world() != nullptr &&
+                      crafter->world()->active_map_context() != nullptr ) ?
+                    crafter->world()->current_map() : g->runtime().current_map();
+        const item_location weapon = resolve_item_source( *crafter, here, start_weapon );
         return disposition && weapon && weapon == crafter->get_wielded_item() &&
                crafter->can_unwield( *weapon ).success();
     }
@@ -494,9 +499,8 @@ bool craft_command::continue_prompt_liquids( const std::function<bool( const ite
 }
 
 static std::list<item> sane_consume_items( const comp_selection<item_comp> &it, Character *crafter,
-        int batch, const std::function<bool( const item & )> &filter )
+        map &m, int batch, const std::function<bool( const item & )> &filter )
 {
-    map &m = get_map();
     const std::vector<pocket_data> it_pkt = it.comp.type->pockets;
     if( ( item::count_by_charges( it.comp.type ) && it.comp.count > 0 ) ||
     !std::any_of( it_pkt.begin(), it_pkt.end(), []( const pocket_data & p ) {
@@ -925,7 +929,10 @@ void craft_command::serialize_selection( JsonOut &out ) const
     out.member( "long", longcraft );
     out.member( "flags", static_cast<int>( flags ) );
     if( loc ) {
-        out.member( "location", get_map().get_abs( *loc ) );
+        const map &here = ( crafter != nullptr && crafter->world() != nullptr &&
+                            crafter->world()->active_map_context() != nullptr ) ?
+                          crafter->world()->current_map() : g->runtime().current_map();
+        out.member( "location", here.get_abs( *loc ) );
     }
     out.member( "components", item_selections );
     out.member( "tools", tool_selections );
@@ -966,11 +973,13 @@ std::optional<craft_command> craft_command::from_selection( Character &who, cons
     if( data.has_member( "location" ) ) {
         tripoint_abs_ms absolute;
         data.read( "location", absolute, true );
+        const map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                          who.world()->current_map() : g->runtime().current_map();
         if( absolute.z() != who.pos_abs().z() || square_dist( absolute, who.pos_abs() ) > 1 ||
-            !get_map().inbounds( absolute ) ) {
+            !here.inbounds( absolute ) ) {
             return std::nullopt;
         }
-        target = get_map().get_bub( absolute );
+        target = here.get_bub( absolute );
     }
     craft_command command( &*id, batch, data.get_bool( "long" ), &who, target );
     command.flags = static_cast<recipe_filter_flags>( filter_flags );
@@ -1324,8 +1333,10 @@ item craft_command::create_in_progress_craft()
         start_allocs = ccb::domains::items::get_step_tool_allocs( probe );
     }
 
+    map &here = ( crafter->world() != nullptr && crafter->world()->active_map_context() != nullptr ) ?
+                crafter->world()->current_map() : g->runtime().current_map();
     for( const auto &it : item_selections ) {
-        std::list<item> tmp = sane_consume_items( it, crafter, batch_size, filter );
+        std::list<item> tmp = sane_consume_items( it, crafter, here, batch_size, filter );
         for( item &tmp_it : tmp ) {
             if( !placement && safe_to_unload_comp( tmp_it ) ) {
                 item_location tmp_loc( *crafter, &tmp_it );
@@ -1371,7 +1382,7 @@ item craft_command::create_in_progress_craft()
     // Native crafting consumes components before freeing the hand for the
     // workpiece. Moving it earlier invalidates the selected material source.
     if( placement == craft_placement::wield && disposition ) {
-        const item_location weapon = resolve_item_source( *crafter, get_map(), start_weapon );
+        const item_location weapon = resolve_item_source( *crafter, here, start_weapon );
         if( weapon && weapon == crafter->get_wielded_item() &&
             !execute_item_disposition( *crafter, weapon, *disposition ) ) {
             // A selected storage pocket can also have been consumed. Keep both

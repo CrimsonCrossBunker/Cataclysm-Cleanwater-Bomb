@@ -102,7 +102,9 @@ static const trait_id trait_FEATHERS( "FEATHERS" );
 
 bool is_creature_outside( const Creature &target )
 {
-    map &here = get_map();
+    const map &here = ( target.world() != nullptr &&
+                        target.world()->active_map_context() != nullptr ) ? target.world()->current_map() :
+                      g->runtime().current_map();
     const tripoint_bub_ms pos = target.pos_bub( here );
 
     return here.is_outside( tripoint_bub_ms( pos.xy(), here.get_abs_sub().z() ) ) &&
@@ -385,7 +387,7 @@ static void fill_funnels( double rain_depth_mm_per_hour, const trap &tr,
                           const map_simulation_regions *regions )
 {
     const double turns_per_charge = tr.funnel_turns_per_charge( rain_depth_mm_per_hour );
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     // Give each funnel on the map a chance to collect the rain.
     const std::vector<tripoint_bub_ms> &funnel_locs = ccb::domains::maps::trap_locations( here,  tr.loadid );
     for( const tripoint_bub_ms &loc : funnel_locs ) {
@@ -475,7 +477,9 @@ void wet_character( Character &target, int amount )
 void weather_sound( const translation &sound_message, std::string_view sound_effect )
 {
     Character &player_character = get_player_character();
-    map &here = get_map();
+    const map &here = ( player_character.world() != nullptr &&
+                        player_character.world()->active_map_context() != nullptr ) ?
+                      player_character.world()->current_map() : g->runtime().current_map();
     if( !player_character.has_effect( effect_sleep ) && !player_character.is_deaf() ) {
         if( here.get_abs_sub().z() >= 0 ) {
             add_msg( sound_message );
@@ -543,7 +547,7 @@ void Character::apply_weather_turn( map &here, const weather_type_id &w )
 
 void handle_weather_effects( const weather_type_id &w )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const auto &session = g->multiplayer_session();
     if( session.has_regions() ) {
         const map_simulation_regions regions = session.simulation_regions( here );
@@ -898,8 +902,8 @@ int get_local_windpower( int windpower, const oter_id &omter, const tripoint_abs
         return 0;
     }
     rl_vec2d windvec = convert_wind_to_coord( winddirection );
-    const tripoint_bub_ms triblocker( get_map().get_bub( location ) + point( windvec.x,
-            windvec.y ) );
+    const tripoint_bub_ms triblocker( g->runtime().current_map().get_bub( location ) +
+                                      point( windvec.x, windvec.y ) );
     // Over map terrain may modify the effect of wind.
     if( ( omter->get_type_id() == oter_type_forest ) ||
         ( omter->get_type_id() == oter_type_forest_water ) ) {
@@ -917,7 +921,7 @@ int get_local_windpower( int windpower, const oter_id &omter, const tripoint_abs
 
 bool is_wind_blocker( const tripoint_bub_ms &location )
 {
-    return get_map().has_flag( ter_furn_flag::TFLAG_BLOCK_WIND, location );
+    return g->runtime().current_map().has_flag( ter_furn_flag::TFLAG_BLOCK_WIND, location );
 }
 
 // Description of Wind Speed - https://en.wikipedia.org/wiki/Beaufort_scale
@@ -1003,7 +1007,7 @@ static units::temperature highest_temp_on_day( time_point &base_date, const trip
 static bool has_sunlight_access( const tripoint_bub_ms &pos )
 {
     tripoint_bub_ms checked_pnt = pos;
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
     while( checked_pnt.z() < OVERMAP_HEIGHT ) {
         const tripoint_bub_ms pnt_above = {checked_pnt.xy(), checked_pnt.z() + 1 };
         const bool should_check_above = pnt_above.z() < OVERMAP_HEIGHT;
@@ -1021,7 +1025,9 @@ static bool has_sunlight_access( const tripoint_bub_ms &pos )
 
 bool can_creature_see_sky( const Creature &target )
 {
-    map &here = get_map();
+    const map &here = ( target.world() != nullptr &&
+                        target.world()->active_map_context() != nullptr ) ? target.world()->current_map() :
+                      g->runtime().current_map();
     const tripoint_bub_ms pos = target.pos_bub( here );
     if( has_sunlight_access( pos ) ) {
         return true;
@@ -1047,18 +1053,19 @@ bool can_creature_see_sky( const Creature &target )
 ret_val<void> warm_enough_to_plant( const tripoint_bub_ms &pos, const itype_id &it )
 {
     std::map<time_point, units::temperature> planting_times;
+    const map &here = g->runtime().current_map();
 
     if( !has_sunlight_access( pos ) &&
-        !get_map().has_flag( ter_furn_flag::TFLAG_INDOOR_GROWTH, pos ) ) {
+        !here.has_flag( ter_furn_flag::TFLAG_INDOOR_GROWTH, pos ) ) {
         return ret_val<void>::make_failure( _( "Plants need sunlight to grow!  You can't plant there." ) );
     }
 
-    if( get_map().ter( pos ).id() == ter_t_greenhouse_tilled ) {
+    if( here.ter( pos ).id() == ter_t_greenhouse_tilled ) {
         return ret_val<void>::make_success();
     }
 
 
-    const tripoint_abs_ms abs = get_map().get_abs( pos );
+    const tripoint_abs_ms abs = here.get_abs( pos );
     const tripoint_abs_omt checked_omt = project_to<coords::omt>( abs );
 
     const std::vector<std::pair<flag_id, time_duration>> &growth_stages = it->seed->get_growth_stages();
@@ -1185,7 +1192,7 @@ void weather_manager::update_weather()
             const time_duration until_hour = 1_hours - into_hour;
             nextweather = std::min( nextweather, calendar::turn + until_hour );
         }
-        map &here = get_map();
+        map &here = g->runtime().current_map();
         if( uistate.distraction_weather_change &&
             weather_changed && weather_id->dangerous &&
             here.get_abs_sub().z() >= 0 && here.is_outside( player_character.pos_bub() )
@@ -1461,11 +1468,11 @@ units::temperature weather_manager::get_temperature( const tripoint_bub_ms &loca
     }
 
     units::temperature temp = location.z() < 0 ?
-                              get_area_temperature( project_to<coords::omt>( get_map().get_abs( location ) ) ) :
+                              get_area_temperature( project_to<coords::omt>( g->runtime().current_map().get_abs( location ) ) ) :
                               temperature;
 
     if( !g->sim_world().new_game && !g->sim_world().swapping_dimensions ) {
-        const map &here = get_map();
+        const map &here = g->runtime().current_map();
         const tripoint_bub_ms player = get_player_character().pos_bub();
         if( location.z() >= 0 && here.inbounds( location ) &&
             std::abs( location.z() - player.z() ) <= 1 &&
@@ -1491,7 +1498,7 @@ units::temperature weather_manager::get_temperature( const tripoint_bub_ms &loca
         units::temperature_delta temp_mod;
         temp_mod = get_heat_radiation( location );
         temp_mod += get_convection_temperature( location );
-        temp_mod += ccb::domains::maps::get_temperature_mod( get_map(),  location );
+        temp_mod += ccb::domains::maps::get_temperature_mod( here,  location );
         if( location.z() >= 0 || !north_america::active() ) {
             temp_mod += weather_id->temperature_modifier;
         }

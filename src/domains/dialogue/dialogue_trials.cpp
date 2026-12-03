@@ -144,7 +144,7 @@ const talk_topic &special_talk( const std::string &action )
 
 void map_add_item( item &it, tripoint_abs_ms target_pos )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
 
     if( here.inbounds( target_pos ) ) {
         here.add_item_or_charges( here.get_bub( target_pos ), it );

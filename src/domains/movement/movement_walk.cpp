@@ -21,6 +21,7 @@
 #include "event_bus.h"
 #include "field.h"
 #include "field_type.h"
+#include "game.h"
 #include "game_constants.h"
 #include "gates.h"
 #include "iexamine.h"
@@ -34,6 +35,7 @@
 #include "output.h"
 #include "rng.h"
 #include "sim/world/world_mutation_log.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "translations.h"
 #include "type_id.h"
@@ -592,7 +594,9 @@ bool MovementSystem::execute_walk( Character &who, const tripoint_bub_ms &dest_l
                                    const walk_move_choices *const choices,
                                    ccb::sim::WorldMutationLog *const log ) const
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr &&
+                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                g->runtime().current_map();
     creature_tracker &creatures = get_creature_tracker();
     const character_action_guard lifetime( who );
     if( !lifetime || !here.inbounds( dest_loc ) ) {

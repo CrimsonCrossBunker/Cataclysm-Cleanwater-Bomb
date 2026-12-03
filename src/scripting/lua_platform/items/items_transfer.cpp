@@ -1,5 +1,6 @@
 #include "scripting/lua_platform/items/items_internal.h"
 #include "item_reload.h"
+#include "sim/world/world_runtime.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -133,7 +134,7 @@ std::optional<game_handle_error> insert_item_into_map_tile_holder(
     const resolved_item_holder &destination, const item &source_copy,
     inserted_item &inserted )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_abs_ms absolute = destination.descriptor.tile->native_position();
     const tripoint_bub_ms local = here.get_bub( absolute );
     map_stack stack = here.i_at( local );
@@ -213,8 +214,11 @@ std::optional<game_handle_error> insert_item_into_vehicle_cargo_holder(
             "The vehicle cargo part cannot accept the complete Item transfer"
         };
     }
+    map &here = ( destination.vehicle->world() != nullptr &&
+                  destination.vehicle->world()->active_map_context() != nullptr ) ?
+                destination.vehicle->world()->current_map() : g->runtime().current_map();
     const std::optional<vehicle_stack::iterator> added =
-        destination.vehicle->add_item( get_map(), *destination.part, source_copy );
+        destination.vehicle->add_item( here, *destination.part, source_copy );
     if( !added ) {
         return game_handle_error{
             "destination_rejected",

@@ -2,6 +2,18 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_stab( "stab" );
@@ -29,7 +41,7 @@ bool mattack::nurse_check_up( monster *z )
     bool found_target = false;
     Creature *target = nullptr;
     tripoint_bub_ms tmp_pos( z->pos_bub() + point( 12, 12 ) );
-    map &here = get_map();
+    map &here = target_map( z );
     for( Creature *critter : ccb::domains::maps::get_creatures_in_radius( here,  z->pos_bub(), 6 ) ) {
         if( critter->has_multi_part_anatomy() && z->sees( here, *critter ) &&
             here.clear_path( z->pos_bub(), critter->pos_bub(), 10, 0,
@@ -68,7 +80,7 @@ bool mattack::nurse_check_up( monster *z )
 }
 bool mattack::nurse_assist( monster *z )
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     const bool u_see = get_player_view().sees( here, *z );
 
@@ -107,7 +119,7 @@ bool mattack::nurse_assist( monster *z )
 }
 bool mattack::nurse_operate( monster *z )
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     if( z->has_effect( effect_dragging ) || z->has_effect( effect_operating ) ) {
         return false;
@@ -222,7 +234,7 @@ bool mattack::check_money_left( monster *z )
                     if( it.has_var( "DESTROY_ITEM_ON_MON_DEATH" ) ) {
                         continue;
                     }
-                    get_map().add_item_or_charges( z->pos_bub(), it );
+                    target_map( z ).add_item_or_charges( z->pos_bub(), it );
                 }
                 z->inv.clear();
                 z->remove_effect( effect_has_bag );
@@ -259,7 +271,7 @@ bool mattack::check_money_left( monster *z )
 
 bool mattack::bio_op_random_biojutsu( monster *z )
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     int choice = 0;
     bool redo = false;
@@ -305,7 +317,7 @@ bool mattack::bio_op_random_biojutsu( monster *z )
 
 bool mattack::bio_op_takedown( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     if( !z->can_act() ) {
         return false;
@@ -415,7 +427,7 @@ bool mattack::bio_op_takedown( monster *z )
 
 bool mattack::bio_op_impale( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     if( !z->can_act() ) {
         return false;
@@ -494,7 +506,7 @@ bool mattack::bio_op_impale( monster *z )
 
 bool mattack::bio_op_disarm( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     if( !z->can_act() ) {
         return false;

@@ -27,8 +27,10 @@
 #include <weighted_list.h>
 
 #include "character_action_guard.h"
+#include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
+#include "sim/world/world_runtime.h"
 
 #include <algorithm>
 #include <array>
@@ -338,7 +340,9 @@ float Character::get_melee() const
 
 bool Character::uncanny_dodge()
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
 
     bool is_u = capabilities().requires_prompts;
     bool seen = get_player_view().sees( here, *this );

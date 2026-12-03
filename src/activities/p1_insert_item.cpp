@@ -20,6 +20,7 @@
 #include "event.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "harvest.h"
@@ -31,6 +32,7 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
+#include "map.h"
 #include "mapdata.h"
 #include "martialarts.h"
 #include "mp_client_conn.h"
@@ -58,6 +60,7 @@
 #include "weather_type.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const flag_id json_flag_NO_RELOAD( "NO_RELOAD" );
 
@@ -137,14 +140,16 @@ void insert_item_activity_actor::remember_owned_locations( const Character &who 
 
 bool insert_item_activity_actor::prepare_owned_turn( Character &who )
 {
-    holster = resolve_item_source( who, get_map(), owned_selection.destination );
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
+    holster = resolve_item_source( who, here, owned_selection.destination );
     items.clear();
     for( const auto &selected : owned_selection.items ) {
-        items.emplace_back( resolve_item_source( who, get_map(), selected.first ), selected.second );
+        items.emplace_back( resolve_item_source( who, here, selected.first ), selected.second );
     }
     handler = contents_change_handler();
     for( const item_source &source : owned_unsealed ) {
-        item_location container = resolve_item_source( who, get_map(), source );
+        item_location container = resolve_item_source( who, here, source );
         if( container ) {
             handler.add_unsealed( container );
         }

@@ -13,9 +13,11 @@
 #include "creature_tracker.h"
 #include "debug.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "generic_factory.h"
 #include "lua_platform_content.h"
 #include "map.h"
+#include "sim/world/world_runtime.h"
 #include "veh_type.h"
 #include "vpart_position.h"
 #include "domains/map/map_pathfinding_ops.h"
@@ -351,7 +353,8 @@ climbing_aid::condition_list climbing_aid::detect_conditions( Character &you,
 {
     condition_list list;
 
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
 
     fall_scan fall( examp );
 
@@ -404,7 +407,7 @@ climbing_aid::condition_list climbing_aid::detect_conditions( Character &you,
 
 climbing_aid::fall_scan::fall_scan( const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     creature_tracker &creatures = get_creature_tracker();
 
     this->examp = examp;

@@ -42,7 +42,9 @@
 #include "field_type.h"
 #include "flag.h"
 #include "fungal_effects.h"
+#include "game.h"
 #include "game_constants.h"
+#include "sim/world/world_runtime.h"
 #include "inventory.h"
 #include "item_location.h"
 #include "itype.h"
@@ -378,7 +380,9 @@ void ccb::domains::character::apply_random_wound( Character &char_self,  bodypar
 dealt_damage_instance Character::deal_damage( Creature *source, bodypart_id bp,
         const damage_instance &d, const weakpoint_attack &attack, const weakpoint & )
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
 
     if( has_effect( effect_incorporeal ) || has_flag( json_flag_CANNOT_TAKE_DAMAGE ) ) {
         return dealt_damage_instance();
@@ -548,7 +552,9 @@ int ccb::domains::character::hitall( Character &char_self,  int dam, int vary, C
 
 void Character::on_hurt( Creature *source, bool disturb /*= true*/ )
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
 
     // If we actually know the source, and the source is the player, flag the NPC as being unjustly attacked
     if( source && source == &get_player_character() ) {

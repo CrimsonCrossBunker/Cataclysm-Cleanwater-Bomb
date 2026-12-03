@@ -24,6 +24,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "iexamine.h"
@@ -33,6 +34,7 @@
 #include "iuse_actor.h"
 #include "json.h"
 #include "line.h"
+#include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
 #include "npctalk.h"
@@ -61,6 +63,18 @@
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const efftype_id effect_incorporeal( "incorporeal" );
 static const json_character_flag json_flag_CANNOT_ATTACK( "CANNOT_ATTACK" );
@@ -78,7 +92,7 @@ static const ter_str_id ter_t_door_metal_locked( "t_door_metal_locked" );
 void autodrive_activity_actor::update_player_vehicle( Character &who )
 {
     const bool in_vehicle = who.body_state().in_vehicle && who.body_state().controlling_vehicle;
-    const optional_vpart_position vp = get_map().veh_at( who.pos_bub() );
+    const optional_vpart_position vp = target_map( who ).veh_at( who.pos_bub() );
     if( !( vp && in_vehicle ) ) {
         player_vehicle = nullptr;
     } else {
@@ -98,7 +112,7 @@ void autodrive_activity_actor::start( player_activity &, Character &who )
 
 void autodrive_activity_actor::do_turn( player_activity &act, Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
 
     if( who.body_state().in_vehicle && who.body_state().controlling_vehicle && player_vehicle ) {
         if( who.get_moves() <= 0 ) {
@@ -187,7 +201,7 @@ bool bash_activity_actor::can_smash_at( const Character &who, map &here ) const
 
 void bash_activity_actor::do_turn( player_activity &act, Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const bool owned = owned_target.has_value();
     if( ( owned && !can_smash_at( who, here ) ) || ( !owned && !who.capabilities().requires_prompts ) ) {
         who.cancel_activity();
@@ -284,7 +298,7 @@ void contextual_action_activity_actor::do_turn( player_activity &act, Character 
     }
 
     const action_id action = actions[next_action];
-    const tripoint_bub_ms local_target = get_map().get_bub( target );
+    const tripoint_bub_ms local_target = target_map( you ).get_bub( target );
     act.set_to_null();
     g->execute_contextual_action( action, local_target );
 }
@@ -365,10 +379,8 @@ static int hack_level( const Character &who, item_location &tool )
                   ( who.get_int() ) / 2.0f - 8 );
 }
 
-static hack_result hack_attempt( Character &who, item_location &tool )
+static hack_result hack_attempt( map &here, Character &who, item_location &tool )
 {
-    map &here = get_map();
-
     // TODO: Remove this once player -> Character migration is complete
     {
         who.practice( skill_computer, 20 );
@@ -393,10 +405,9 @@ static hack_result hack_attempt( Character &who, item_location &tool )
     }
 }
 
-static hack_type get_hack_type( const tripoint_bub_ms &examp )
+static hack_type get_hack_type( const map &here, const tripoint_bub_ms &examp )
 {
     hack_type type = hack_type::NONE;
-    map &here = get_map();
     const furn_id xfurn = here.furn( examp );
     const ter_id xter = here.ter( examp );
     const furn_t &xfurn_t = xfurn.obj();
@@ -415,9 +426,10 @@ static hack_type get_hack_type( const tripoint_bub_ms &examp )
 
 void hacking_activity_actor::finish( player_activity &act, Character &who )
 {
-    tripoint_bub_ms examp = get_map().get_bub( act.placement );
-    hack_type type = get_hack_type( examp );
-    switch( hack_attempt( who, tool ) ) {
+    map &here = target_map( who );
+    tripoint_bub_ms examp = here.get_bub( act.placement );
+    hack_type type = get_hack_type( here, examp );
+    switch( hack_attempt( here, who, tool ) ) {
         case hack_result::UNABLE:
             who.add_msg_if_player( _( "You cannot hack this." ) );
             break;
@@ -433,7 +445,6 @@ void hacking_activity_actor::finish( player_activity &act, Character &who )
             who.add_msg_if_player( _( "You fail the hack, but no alarms are triggered." ) );
             break;
         case hack_result::SUCCESS:
-            map &here = get_map();
             if( type == hack_type::GAS ) {
                 int tankUnits;
                 fuel_station_fuel_type fuelType;
@@ -565,7 +576,7 @@ std::unique_ptr<activity_actor> bookbinder_copy_activity_actor::deserialize( Jso
 
 vehicle *hotwire_car_activity_actor::target_vehicle( Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     if( vehicle_id == 0 ) {
         // Legacy saves identified the first part by position. Bind it once, then
         // use the current operator's control position for access checks.
@@ -615,7 +626,7 @@ void hotwire_car_activity_actor::finish( player_activity &act, Character &who )
     if( !found ) {
         return;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     vehicle &veh = *found;
 
     int skill = round( ccb::domains::character::get_average_skill_level( who,  skill_mechanics ) );

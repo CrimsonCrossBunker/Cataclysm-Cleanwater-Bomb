@@ -63,6 +63,8 @@
 #include "value_ptr.h"
 #include "vehicle.h"
 #include "visitable.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "vpart_position.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -72,6 +74,17 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
 #include "sim/prompts/prompt_port_registry.h"
+
+namespace
+{
+
+map &zone_map( const zone_manager &mgr )
+{
+    return ( mgr.world() != nullptr && mgr.world()->active_map_context() != nullptr ) ?
+           mgr.world()->current_map() : g->runtime().current_map();
+}
+
+} // namespace
 
 static const faction_id faction_your_followers( "your_followers" );
 
@@ -480,7 +493,7 @@ plot_options::query_seed_result plot_options::query_seed()
     std::vector<item_location> seed_inv = ccb::domains::character::cache_get_items_with( player_character,  "is_seed",
         &item::is_seed );
     zone_manager &mgr = zone_manager::get_manager();
-    map &here = get_map();
+    map &here = zone_map( mgr );
     const std::unordered_set<tripoint_abs_ms> zone_src_set =
         mgr.get_near( zone_type_LOOT_SEEDS, here.get_abs( player_character.pos_bub() ),
                       MAX_VIEW_DISTANCE );
@@ -1370,7 +1383,7 @@ void zone_manager::cache_vzones( map *pmap )
 {
     invalidate_zone_queries();
     vzone_cache.clear();
-    map &here = pmap == nullptr ? get_map() : *pmap;
+    map &here = pmap == nullptr ? zone_map( *this ) : *pmap;
     auto vzones = ccb::domains::maps::get_vehicle_zones( here,  here.get_abs_sub().z() );
     for( zone_data *elem : vzones ) {
         if( !elem->get_enabled() ) {
@@ -1412,7 +1425,7 @@ std::unordered_set<tripoint_bub_ms> zone_manager::get_point_set_loot( const trip
         int radius, bool npc_search, const faction_id &fac, const zone_query_context *query ) const
 {
     std::unordered_set<tripoint_bub_ms> res;
-    map &here = get_map();
+    map &here = zone_map( *this );
     if( query ) {
         const auto collect = [&]( const zone_data & zone ) {
             if( zone.get_faction() != fac || zone.get_type().str().compare( 0, 4, "LOOT" ) != 0 ||
@@ -1519,7 +1532,8 @@ bool zone_manager::has_vehicle( const zone_type_id &type, const tripoint_abs_ms 
         return false;
     }
     if( query ) {
-        for( const zone_data *zone : ccb::domains::maps::get_vehicle_zones( get_map(),  where.z() ) ) {
+        for( const zone_data *zone : ccb::domains::maps::get_vehicle_zones( zone_map( *this ),
+                where.z() ) ) {
             if( zone->get_type() == type && zone->get_faction() == fac &&
                 query_contains( *zone, where, *query ) ) {
                 return true;
@@ -1548,7 +1562,8 @@ bool zone_manager::has_near( const zone_type_id &type, const tripoint_abs_ms &wh
             }
         }
         if( query->scope != zone_scope::personal_only ) {
-            for( const zone_data *zone : ccb::domains::maps::get_vehicle_zones( get_map(),  where.z() ) ) {
+            for( const zone_data *zone : ccb::domains::maps::get_vehicle_zones( zone_map( *this ),
+                    where.z() ) ) {
                 if( zone->get_type() == type && zone->get_faction() == fac &&
                     query_near( *zone, where, range, *query ) ) {
                     return true;
@@ -1588,7 +1603,7 @@ std::vector<zone_data const *> zone_manager::get_near_zones( const zone_type_id 
         }
     }
 
-    map &here = get_map();
+    map &here = zone_map( *this );
     auto vzones = ccb::domains::maps::get_vehicle_zones( here,  here.get_abs_sub().z() );
     for( const zone_data *zone : vzones ) {
         if( square_dist( zone->get_center_point(), where ) <= range && zone->get_type() == type &&
@@ -1638,7 +1653,7 @@ std::vector<zone_data const *> zone_manager::get_zones_at( const tripoint_abs_ms
             ret.emplace_back( &zone );
         }
     }
-    map &here = get_map();
+    map &here = zone_map( *this );
     auto vzones = ccb::domains::maps::get_vehicle_zones( here,  query ? where.z() : here.get_abs_sub().z() );
     for( const zone_data *zone : vzones ) {
         if( ( query ? query_contains( *zone, where, *query ) : zone->has_inside( where ) ) &&
@@ -1749,7 +1764,8 @@ std::unordered_set<tripoint_abs_ms> zone_manager::get_near( const zone_type_id &
     }
     std::unordered_set<tripoint_abs_ms> selected_vehicle_points;
     if( query ) {
-        for( const zone_data *zone : ccb::domains::maps::get_vehicle_zones( get_map(),  where.z() ) ) {
+        for( const zone_data *zone : ccb::domains::maps::get_vehicle_zones( zone_map( *this ),
+                where.z() ) ) {
             if( zone->get_type() == type && zone->get_faction() == fac &&
                 query_near( *zone, where, range, *query ) ) {
                 // Native vehicle zones are bound to one cargo mount.
@@ -1933,7 +1949,7 @@ std::vector<zone_data> zone_manager::get_zones( const zone_type_id &type,
 const zone_data *zone_manager::get_zone_at( const tripoint_abs_ms &where, bool loot_only,
         const faction_id &fac, const zone_query_context *query ) const
 {
-    map &here = get_map();
+    map &here = zone_map( *this );
 
     auto const check = [&fac, loot_only, &where, query]( zone_data const & z ) {
         return z.get_faction() == fac &&
@@ -1967,7 +1983,7 @@ const zone_data *zone_manager::get_bottom_zone(
             return &zone;
         }
     }
-    map &here = get_map();
+    map &here = zone_map( *this );
     auto vzones = ccb::domains::maps::get_vehicle_zones( here,  here.get_abs_sub().z() );
     for( auto it = vzones.rbegin(); it != vzones.rend(); ++it ) {
         const zone_data *zone = *it;
@@ -1997,7 +2013,7 @@ zone_data *zone_manager::create_vehicle_loot_zone( vehicle &vehicle,
     new_zone.set_vehicle_owner( vehicle );
     auto nz = vehicle.loot_zones.emplace( mount_point, new_zone );
     const vehicle_zone_locator locator{ vehicle.get_safe_reference(), nz->second.get_lifetime_identity() };
-    map &here = pmap == nullptr ? get_map() : *pmap;
+    map &here = pmap == nullptr ? zone_map( *this ) : *pmap;
     ccb::domains::maps::register_vehicle_zone( here,  &vehicle );
     if( !rebind_vehicle_zone_locators( locator ) && previous_owner == nullptr ) {
         added_vzones.push_back( locator );
@@ -2012,7 +2028,7 @@ zone_data *zone_manager::add( const std::string &name, const zone_type_id &type,
                               const tripoint_abs_ms &end, const shared_ptr_fast<zone_options> &options,
                               bool silent, map *pmap, bool allow_vehicle_binding )
 {
-    map &here = pmap == nullptr ? get_map() : *pmap;
+    map &here = pmap == nullptr ? zone_map( *this ) : *pmap;
     zone_data new_zone = zone_data( name, type, fac, invert, enabled, start, end, options );
     // only non personal zones can be vehicle zones
     if( allow_vehicle_binding ) {
@@ -2077,7 +2093,7 @@ bool zone_manager::remove( zone_data &zone, map *pmap )
         }
     }
 
-    map &here = pmap == nullptr ? get_map() : *pmap;
+    map &here = pmap == nullptr ? zone_map( *this ) : *pmap;
     const std::optional<vehicle_zone_locator> maybe_locator = make_vehicle_zone_locator( zone, &here );
     if( !maybe_locator ) {
         return false;
@@ -2205,7 +2221,7 @@ std::vector<zone_manager::ref_zone_data> zone_manager::get_zones( const faction_
         }
     }
 
-    map &here = get_map();
+    map &here = zone_map( *this );
     auto vzones = ccb::domains::maps::get_vehicle_zones( here,  here.get_abs_sub().z() );
 
     for( zone_data *zone : vzones ) {
@@ -2228,7 +2244,7 @@ std::vector<zone_manager::ref_const_zone_data> zone_manager::get_zones(
         }
     }
 
-    map &here = get_map();
+    map &here = zone_map( *this );
     auto vzones = ccb::domains::maps::get_vehicle_zones( here,  here.get_abs_sub().z() );
 
     for( zone_data *zone : vzones ) {
@@ -2259,7 +2275,7 @@ bool zone_manager::has_nonpersonal( const zone_type_id &type,
 
     // Vehicle zones are never personal, but they must still count as non-personal
     // destinations/sources when NPCs are filtering out personal zones.
-    map &here = get_map();
+    map &here = zone_map( *this );
     for( zone_data *z : ccb::domains::maps::get_vehicle_zones( here,  where.z() ) ) {
         if( z->get_enabled() && z->get_type() == type && z->get_faction() == fac &&
             z->has_inside( where ) ) {
@@ -2495,7 +2511,7 @@ bool zone_manager::zone_edited( zone_data &zone )
     }
 
     const std::optional<vehicle_zone_locator> maybe_locator = make_vehicle_zone_locator( zone,
-        &get_map() );
+        &zone_map( *this ) );
     if( !maybe_locator || find_vehicle_zone( *maybe_locator ) == nullptr ) {
         debugmsg( "Could not snapshot vehicle zone before editing" );
         return false;
@@ -2516,7 +2532,7 @@ bool zone_manager::zone_edited( zone_data &zone )
 
 void zone_manager::revert_vzones()
 {
-    map &here = get_map();
+    map &here = zone_map( *this );
     for( zone_data zone : removed_vzones ) {
         //Code is copied from add() to avoid yn query
         const tripoint_bub_ms pos = here.get_bub( zone.get_start_point() );

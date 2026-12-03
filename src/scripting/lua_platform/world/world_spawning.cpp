@@ -19,7 +19,7 @@ sol::table transform_line(
     require_id_kind(
         requested_transform, "terrain_furniture_transform",
         std::string( api_name ) );
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_bub_ms first = require_loaded_position(
                                       here, first_position,
                                       std::string( api_name ) );
@@ -93,7 +93,7 @@ sol::table emit_field_at(
             std::string( api_name ) +
             " chance must be finite and within 0..1000" );
     }
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_bub_ms local =
         require_loaded_position(
             here, position, std::string( api_name ) );
@@ -142,7 +142,7 @@ sol::table spawn_item(
             std::string( api_name ) +
             " quantity is outside its limit" );
     }
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_bub_ms local =
         require_loaded_position(
             here, position, std::string( api_name ) );
@@ -266,7 +266,7 @@ static sol::table place_world_spawn_items(
     const tripoint_abs_ms absolute = require_absolute_ms(
                                          position,
                                          "services.world item spawning" );
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const std::optional<tripoint_bub_ms> local_position =
         map_bubble_position_if_representable( here, absolute );
     const bool loaded = local_position && here.inbounds( *local_position );
@@ -434,7 +434,7 @@ sol::table remove_item(
         return make_game_error_result(
                    state, *resolved.error );
     }
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_bub_ms local =
         require_loaded_position(
             here, position, std::string( api_name ) );

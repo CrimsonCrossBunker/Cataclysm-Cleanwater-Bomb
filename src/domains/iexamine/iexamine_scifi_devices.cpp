@@ -135,6 +135,8 @@
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const itype_id itype_iso_material_disc_ammo( "iso_material_disc_ammo" );
 static const itype_id itype_iso_material_disc_basic( "iso_material_disc_basic" );
@@ -222,9 +224,11 @@ void iexamine::change_appearance( Character &you, const tripoint_bub_ms & )
     }
 }
 
-void iexamine::iso_recycler( Character &, const tripoint_bub_ms &examp )
+void iexamine::iso_recycler( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr )
+                ? you.world()->current_map()
+                : g->runtime().current_map();
     map_cursor cur = map_cursor( examp );
     std::vector<item_location> recyclables;
     units::mass ammo_mass = 0_gram;

@@ -44,6 +44,7 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/vehicles/vehicle_collision.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const fault_id fault_broken_window( "fault_broken_window" );
 
@@ -57,7 +58,7 @@ static const material_id material_glass( "glass" );
 
 static gate_id get_gate_id( const tripoint_bub_ms &pos )
 {
-    return gate_id( get_map().ter( pos ).id().str() );
+    return gate_id( g->runtime().current_map().ter( pos ).id().str() );
 }
 
 generic_factory<gate_data> gates_data( "gate type" );
@@ -130,7 +131,7 @@ void gate_data::check() const
 
 bool gate_data::is_suitable_wall( const tripoint_bub_ms &pos ) const
 {
-    const ter_id &wid = get_map().ter( pos );
+    const ter_id &wid = g->runtime().current_map().ter( pos );
     if( walls.empty() ) {
         return wid->has_flag( "WALL" );
     }
@@ -187,7 +188,7 @@ void gates::open_gate( const tripoint_bub_ms &pos )
     bool close = false;
     bool fail = false;
 
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     for( const point &wall_offset : four_adjacent_offsets ) {
         const tripoint_bub_ms wall_pos = pos + wall_offset;
 
@@ -424,7 +425,7 @@ bool doors::check_mon_blocking_door( const Creature &who, const tripoint_abs_ms 
 bool doors::forced_door_closing( const tripoint_bub_ms &p,
                                  std::vector<tripoint_bub_ms> affected_tiles, const ter_id &door_type, int bash_dmg )
 {
-    map &m = get_map();
+    map &m = g->runtime().current_map();
     avatar &u = get_avatar();
     const int &x = p.x();
     const int &y = p.y();

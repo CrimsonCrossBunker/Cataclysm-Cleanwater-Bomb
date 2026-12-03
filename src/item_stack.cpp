@@ -14,6 +14,8 @@
 #include "output.h"
 #include "units.h"
 #include "domains/items/item_combat_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 size_t item_stack::size() const
 {
@@ -159,7 +161,7 @@ std::list<item> item_stack::use_charges( const itype_id &type, int &quantity,
         // Liquid items on the ground could only be used if they're stored on terrain or furniture with LIQUIDCONT flag
         if( ( !a->made_of( phase_id::LIQUID ) ||
               ( a->made_of( phase_id::LIQUID ) &&
-                get_map().has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, pos ) ) ) &&
+                g->runtime().current_map().has_flag( ter_furn_flag::TFLAG_LIQUIDCONT, pos ) ) ) &&
             a->use_charges( type, quantity, ret, pos, filter, nullptr, in_tools ) ) {
             a = this->erase( a );
         } else {

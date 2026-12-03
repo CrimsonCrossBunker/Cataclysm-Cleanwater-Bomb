@@ -41,7 +41,9 @@
 #include "field_type.h"
 #include "flag.h"
 #include "fungal_effects.h"
+#include "game.h"
 #include "game_constants.h"
+#include "sim/world/world_runtime.h"
 #include "inventory.h"
 #include "item_location.h"
 #include "itype.h"
@@ -216,7 +218,9 @@ void Character::update_health()
 
 float ccb::domains::character::rest_quality( const Character &char_self )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
     const tripoint_bub_ms your_pos = char_self.pos_bub();
     float rest = 0.0f;
     const float ur_act_level = ccb::domains::character::instantaneous_activity_level( char_self );

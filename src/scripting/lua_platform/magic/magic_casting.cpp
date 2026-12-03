@@ -41,6 +41,8 @@ extern "C" {
 #include "player_activity.h"
 #include "type_id.h"
 
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/magic/magic_internal.h"
 
 namespace cata::lua_platform::magic_detail
@@ -540,7 +542,9 @@ sol::table queue_cast(
             "and cannot be queued by this API"
         } );
     }
-    map &here = get_map();
+    map &here = ( character->world() != nullptr &&
+                  character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
+                g->runtime().current_map();
     const tripoint_bub_ms target = here.get_bub(
                                        tripoint_abs_ms(
                                            requested_target.to_native() ) );

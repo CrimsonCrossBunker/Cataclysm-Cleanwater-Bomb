@@ -36,6 +36,7 @@
 #include "imgui/imgui.h"
 #include "legacy_frontends/input/input.h"
 #include "input_context_actions.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "options.h"
 #include "output.h"

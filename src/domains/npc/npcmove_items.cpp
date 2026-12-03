@@ -20,7 +20,9 @@ static bool good_for_pickup( const item &it, npc &who, const tripoint_bub_ms &th
 
 void npc::see_item_say_smth( const itype_id &object, const std::string &smth )
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     for( const tripoint_bub_ms &p : closest_points_first( pos_bub(), 6 ) ) {
         if( ccb::domains::maps::sees_some_items( here,  p, *this ) && sees( here, p ) ) {
             for( const item &it : here.i_at( p ) ) {
@@ -181,7 +183,9 @@ void npc::find_item()
         return;
     }
 
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     npc_find_item_scan scan{
         *this, here, ai_cache, attitude == NPCATT_FOLLOW ? follower_leader() : nullptr,
         volume_allowed, is_player_ally() ? 0.0 : minimum_item_value(), {}, false,
@@ -241,7 +245,9 @@ void npc::pick_up_item()
         return;
     }
 
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     const std::optional<vpart_reference> vp = here.veh_at( wanted_item_pos ).part_with_feature(
             VPFLAG_CARGO, false );
     const bool has_cargo = vp && !vp->has_feature( "LOCKED" );
@@ -451,7 +457,9 @@ bool npc::wants_take_that( const item &it )
 
 bool npc::would_take_that( const item &it, const tripoint_bub_ms &p )
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
 
     const bool is_stealing = !it.is_owned_by( *this, true );
     if( is_player_ally() && is_stealing ) {
@@ -511,7 +519,10 @@ bool npc::would_take_that( const item &it, const tripoint_bub_ms &p )
 
 std::list<item> npc::pick_up_item_map( const tripoint_bub_ms &where )
 {
-    map_stack stack = get_map().i_at( where );
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
+    map_stack stack = here.i_at( where );
     return npc_pickup_from_stack( *this, stack );
 }
 

@@ -40,9 +40,11 @@
 #include "fault.h"
 #include "flag.h"
 #include "flexbuffer_json-inl.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "iexamine.h"
+#include "sim/world/world_runtime.h"
 #include "inventory.h"
 #include "item_activation.h"
 #include "item_category.h"
@@ -458,7 +460,9 @@ ccb::internal::game_split::collect_climb_down_options( Character &you,
         const tripoint_bub_ms &examp )
 {
     std::vector<ccb::internal::game_split::climb_down_option_entry> entries;
-    map &here = get_map();
+    map &here = ( you.world() != nullptr &&
+                  you.world()->active_map_context() != nullptr ) ? you.world()->current_map() :
+                g->runtime().current_map();
 
     if( !ccb::domains::maps::valid_move( here,  you.pos_bub(), examp, false, true ) ) {
         return entries;

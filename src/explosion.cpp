@@ -566,7 +566,7 @@ queued_explosion::queued_explosion( const Creature *source, const tripoint_abs_m
 
 void explosion( const Creature *source, const tripoint_bub_ms &p, const explosion_data &ex )
 {
-    _explosions.emplace_back( source, get_map().get_abs( p ), ex );
+    _explosions.emplace_back( source, g->runtime().current_map().get_abs( p ), ex );
 }
 
 void explosion( const Creature *source, map *here, const tripoint_bub_ms &p,
@@ -700,7 +700,7 @@ void flashbang( const tripoint_bub_ms &p, const Creature *immune, const int radi
         }
     };
 
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     // Blinding white light overlay (flashbang_blast: single near-opaque white stop,
     // long hold, strong screen shake, no shockwave). Replaces the legacy expanding
     // white circle — play_vfx routes through the modern overlay on tiles and the
@@ -904,7 +904,7 @@ static void emp_affect_character( Character &affected )
 
 void emp_blast( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     Character &player_character = get_player_character();
     const bool sight = player_character.sees( here, p );
     if( here.has_flag( ter_furn_flag::TFLAG_CONSOLE, p ) ) {
@@ -983,7 +983,7 @@ void resonance_cascade( const tripoint_bub_ms &p )
     int starty = p.y() < 8 ? 0 : p.y() - 8;
     int endy = p.y() + 8 >= SEEY * 3 ? SEEY * 3 - 1 : p.y() + 8;
     tripoint_bub_ms dest( startx, starty, p.z() );
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     for( int &i = dest.x(); i <= endx; i++ ) {
         for( int &j = dest.y(); j <= endy; j++ ) {
             switch( rng( 1, 80 ) ) {
@@ -1077,7 +1077,8 @@ void process_explosions()
 
     for( const queued_explosion &ex : explosions_copy ) {
         const int safe_range = ex.data.safe_range();
-        map &primary = *resolve_bubble_map( &get_map() );
+        map &cur_map = g->runtime().current_map();
+        map &primary = *resolve_bubble_map( &cur_map );
         const auto &session = g->multiplayer_session();
         const tripoint_abs_sm center = project_to<coords::sm>( ex.pos );
         map &terrain = session.has_regions() ? session.map_for( primary, center ) : primary;
@@ -1110,7 +1111,7 @@ void process_explosions()
             ccb::domains::maps::process_falling( m );
         } else {
             std::optional<swap_map> context;
-            if( &get_map() != &terrain ) {
+            if( &cur_map != &terrain ) {
                 context.emplace( terrain );
             }
             _make_explosion( &terrain, ex.source.get(), local, ex.data );

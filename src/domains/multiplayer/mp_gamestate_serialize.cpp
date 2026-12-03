@@ -30,6 +30,7 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
+#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "messages.h"
@@ -39,6 +40,7 @@
 #include "player_activity.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "bodypart.h"
@@ -369,7 +371,7 @@ std::string serialize_vehicles_state( remote_player_session &recipient,
     std::string vehicles_json = "[";
     std::unordered_set<uint32_t> alive_now;
     bool vfirst = true;
-    map &vmap = get_map();
+    map &vmap = g->runtime().current_map();
     for( const wrapped_vehicle &wv : vmap.get_vehicles() ) {
         vehicle *v = wv.v;
         if( !v ) {
@@ -498,7 +500,10 @@ std::string take_partner_signals_json( remote_player_session &recipient )
 
 std::string build_client_veh_pos_json( const npc &remote )
 {
-    vehicle *target = controlled_vehicle( remote, get_map() );
+    map &here = ( remote.world() != nullptr &&
+                  remote.world()->active_map_context() != nullptr ) ? remote.world()->current_map() :
+                g->runtime().current_map();
+    vehicle *target = controlled_vehicle( remote, here );
     if( !target ) {
         return "";
     }
@@ -694,7 +699,11 @@ std::string serialize_remote_player_state( remote_player_session &recipient,
            R"(,"client_move_mode":")" + remote->body_state().move_mode.str() + "\""
            ",\"client_stamina\":" + std::to_string( remote->get_stamina() ) +
            ",\"client_stamina_max\":" + std::to_string( remote->get_stamina_max() ) +
-           ",\"client_ctrl_veh\":" + ( controlled_vehicle( *remote, get_map() ) ? "true" : "false" ) +
+           ",\"client_ctrl_veh\":" +
+           ( controlled_vehicle( *remote, ( remote->world() != nullptr &&
+                                            remote->world()->active_map_context() != nullptr ) ?
+                                          remote->world()->current_map() : g->runtime().current_map() ) ?
+             "true" : "false" ) +
            build_client_veh_pos_json( *remote ) +
            ",\"peek\":" + peek_state +
            ",\"monsters\":" + monsters +

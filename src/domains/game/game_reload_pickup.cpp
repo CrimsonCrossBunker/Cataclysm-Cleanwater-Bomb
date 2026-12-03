@@ -34,10 +34,12 @@
 #include "fault.h"
 #include "flag.h"
 #include "flexbuffer_json-inl.h"
+#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "iexamine.h"
+#include "sim/world/world_runtime.h"
 #include "inventory.h"
 #include "item_activation.h"
 #include "item_category.h"
@@ -117,7 +119,7 @@
 
 void game::pickup()
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     // Prompt for which adjacent/current tile to pick up items from
     const std::optional<ccb::protocol::world_coord> where_ =
@@ -348,7 +350,7 @@ void game::reload_wielded( bool prompt )
 
 void game::reload_weapon( bool try_everything )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     // As a special streamlined activity, hitting reload repeatedly should:
     // Reload wielded gun

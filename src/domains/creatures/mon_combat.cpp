@@ -1,5 +1,17 @@
 #include "mon_internal.h"
 #include "sim/session/viewport_presentation_port.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const ammo_effect_str_id ammo_effect_WHIP( "WHIP" );
 static const damage_type_id damage_bash( "bash" );
@@ -90,7 +102,7 @@ bool monster::block_hit( Creature *, bodypart_id &, damage_instance &dam )
         }
     }
 
-    if( blocked && get_player_view().sees( get_map(), *this ) ) {
+    if( blocked && get_player_view().sees( target_map( *this ), *this ) ) {
         add_msg( m_info, _( "%s blocks the attack!" ), disp_name() );
     }
 
@@ -131,7 +143,7 @@ bool monster::melee_attack( Creature &target )
 
 bool monster::melee_attack( Creature &target, float accuracy )
 {
-    map &here = get_map();
+    map &here = target_map( *this );
     // Note: currently this method must consume move even if attack hasn't actually happen
     // otherwise infinite loop will happen
     mod_moves( -type->attack_cost );
@@ -355,7 +367,7 @@ void monster::apply_damage( Creature *source, bodypart_id /*bp*/, int dam,
 
 void monster::die_in_explosion( Creature *source )
 {
-    map &here = get_map();
+    map &here = target_map( *this );
 
     hp = -9999; // huge to trigger explosion and prevent corpse item
     die( &here, source );

@@ -1,3 +1,4 @@
+#include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/npcs/npcs_internal.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -256,7 +257,10 @@ sol::table request_npc_talk(
     }
     const bool changed = entry->get_attitude() != NPCATT_TALK;
     if( changed ) {
-        if( entry->sees( get_map(), get_player_character() ) ) {
+        const map &here = ( entry->world() != nullptr &&
+                            entry->world()->active_map_context() != nullptr ) ? entry->world()->current_map() :
+                          g->runtime().current_map();
+        if( entry->sees( here, get_player_character() ) ) {
             add_msg( _( "%s wants to talk to you." ), entry->get_name() );
         }
         entry->set_attitude( NPCATT_TALK );

@@ -40,9 +40,11 @@
 #include "event.h"
 #include "event_bus.h"
 #include "flag.h"
+#include "game.h"
 #include "game_constants.h"
 #include "gun_mode.h"
 #include "handle_liquid.h"
+#include "sim/world/world_runtime.h"
 #include "inventory.h"
 #include "item_disposition.h"
 #include "item_uid.h"
@@ -523,7 +525,10 @@ item ccb::domains::character::find_firestarter_with_charges( const Character &ch
             const use_function *usef = it.type->get_use( "firestarter" );
             if( usef != nullptr && usef->get_actor_ptr() != nullptr &&
                 usef->get_actor_ptr()->is_firestarter() ) {
-                if( usef->get_actor_ptr()->can_use( char_self, it, &get_map(), tripoint_bub_ms::zero ).success() ) {
+                map &here = ( char_self.world() != nullptr &&
+                              char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                            g->runtime().current_map();
+                if( usef->get_actor_ptr()->can_use( char_self, it, &here, tripoint_bub_ms::zero ).success() ) {
                     ret = it;
                     return true;
                 }
@@ -540,8 +545,11 @@ item ccb::domains::character::find_firestarter_with_charges( const Character &ch
 bool ccb::domains::character::has_fire( const Character &char_self,  const int quantity )
 {
     // TODO: Replace this with a "tool produces fire" flag.
+    const map &here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                      g->runtime().current_map();
 
-    if( ccb::domains::maps::has_nearby_fire( get_map(),  char_self.pos_bub() ) ) {
+    if( ccb::domains::maps::has_nearby_fire( here,  char_self.pos_bub() ) ) {
         return true;
     }
     if( char_self.cache_has_item_with( flag_FIRE ) ) {

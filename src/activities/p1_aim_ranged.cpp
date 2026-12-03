@@ -80,6 +80,17 @@ static const flag_id json_flag_ALWAYS_AIMED( "ALWAYS_AIMED" );
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
 static const std::string gun_mechanical_simple( "gun_mechanical_simple" );
 
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
+
 aim_activity_actor::aim_activity_actor()
 {
     initial_view_offset = get_avatar().mind().view_offset;
@@ -153,7 +164,7 @@ bool aim_activity_actor::check_gun_ability_to_shoot( Character &who, item &it )
 
 void aim_activity_actor::do_turn( player_activity &act, Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
 
     if( !who.capabilities().requires_prompts ) {
         debugmsg( "ACT_AIM not implemented for NPCs" );
@@ -245,7 +256,7 @@ void aim_activity_actor::do_turn( player_activity &act, Character &who )
 
 void aim_activity_actor::finish( player_activity &act, Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
 
     const bool remote = cata_mp::is_client_mode() &&
                         cata_mp::client_firearm_phase() != cata_mp::firearm_view_phase::inactive;

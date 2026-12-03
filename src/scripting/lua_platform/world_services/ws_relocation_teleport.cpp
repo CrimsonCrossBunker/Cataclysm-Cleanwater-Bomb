@@ -326,7 +326,9 @@ sol::table relocate_npc(
         } );
     }
 
-    map &here = get_map();
+    map &here = ( value->world() != nullptr &&
+                  value->world()->active_map_context() != nullptr ) ? value->world()->current_map() :
+                g->runtime().current_map();
     const tripoint_abs_ms target_abs = target_token.native_position();
     const tripoint_bub_ms target_local = here.get_bub( target_abs );
     const tripoint_abs_ms source_abs = value->pos_abs();

@@ -1,5 +1,6 @@
 #include "scripting/lua_platform/items/items_internal.h"
 #include "sim/prompts/scripting_prompt_port.h"
+#include "sim/world/world_runtime.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -354,7 +355,9 @@ sol::table choose_map_inventory_items(
     if( character == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    map &here = get_map();
+    map &here = ( character->world() != nullptr &&
+                  character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
+                g->runtime().current_map();
     std::vector<tripoint_bub_ms> positions;
     const std::vector<inventory_selection_candidate> candidates =
         map_inventory_selection_candidates(

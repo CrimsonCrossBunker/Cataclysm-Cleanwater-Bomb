@@ -32,6 +32,7 @@ extern "C" {
 #include "sounds.h"
 #include "units.h"
 
+#include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/interaction/interaction_internal.h"
 
 namespace cata::lua_platform::interaction_detail
@@ -415,7 +416,7 @@ map &require_active_map( const std::string_view api_name )
             std::string( api_name ) +
             " requires an active game" );
     }
-    return get_map();
+    return g->runtime().current_map();
 }
 
 tripoint_bub_ms require_loaded_position(

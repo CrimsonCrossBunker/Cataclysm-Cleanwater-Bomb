@@ -118,6 +118,19 @@
 #include "domains/iuse/iuse_internal.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const proficiency_id proficiency_prof_traps( "prof_traps" );
 static const proficiency_id proficiency_prof_trapsetting( "prof_trapsetting" );
@@ -152,17 +165,15 @@ std::unique_ptr<iuse_actor> place_trap_actor::clone() const
     return std::make_unique<place_trap_actor>( *this );
 }
 
-static bool is_solid_neighbor( const tripoint_bub_ms &pos, const point_rel_ms &offset )
+static bool is_solid_neighbor( map &here, const tripoint_bub_ms &pos, const point_rel_ms &offset )
 {
-    map &here = get_map();
     const tripoint_bub_ms a = pos + offset;
     const tripoint_bub_ms b = pos - offset;
     return here.move_cost( a ) != 2 && here.move_cost( b ) != 2;
 }
 
-static bool has_neighbor( const tripoint_bub_ms &pos, const ter_id &terrain_id )
+static bool has_neighbor( map &here, const tripoint_bub_ms &pos, const ter_id &terrain_id )
 {
-    map &here = get_map();
     for( const tripoint_bub_ms &t : here.points_in_radius( pos, 1, 0 ) ) {
         if( here.ter( t ) == terrain_id ) {
             return true;
@@ -179,21 +190,21 @@ bool place_trap_actor::is_allowed( Character &p, const tripoint_bub_ms &pos,
                              name );
         return false;
     }
-    map &here = get_map();
+    map &here = target_map( p );
     if( here.move_cost( pos ) != 2 ) {
         p.add_msg_if_player( m_info, _( "You can't place a %s there." ), name );
         return false;
     }
     if( needs_solid_neighbor ) {
-        if( !is_solid_neighbor( pos, point_rel_ms::east ) &&
-            !is_solid_neighbor( pos, point_rel_ms::south ) &&
-            !is_solid_neighbor( pos, point_rel_ms::south_east ) &&
-            !is_solid_neighbor( pos, point_rel_ms::north_east ) ) {
+        if( !is_solid_neighbor( here, pos, point_rel_ms::east ) &&
+            !is_solid_neighbor( here, pos, point_rel_ms::south ) &&
+            !is_solid_neighbor( here, pos, point_rel_ms::south_east ) &&
+            !is_solid_neighbor( here, pos, point_rel_ms::north_east ) ) {
             p.add_msg_if_player( m_info, _( "You must place the %s between two solid tiles." ), name );
             return false;
         }
     }
-    if( needs_neighbor_terrain && !has_neighbor( pos, needs_neighbor_terrain ) ) {
+    if( needs_neighbor_terrain && !has_neighbor( here, pos, needs_neighbor_terrain ) ) {
         //~ %1$s - trap name, %2$s - terrain name
         p.add_msg_if_player( m_info, _( "The %1$s needs a %2$s adjacent to it." ), name,
                              needs_neighbor_terrain.obj().name() );
@@ -220,7 +231,7 @@ bool place_trap_actor::is_allowed( Character &p, const tripoint_bub_ms &pos,
 static void place_and_add_as_known( Character &p, const tripoint_bub_ms &pos,
                                     const trap_str_id &id )
 {
-    map &here = get_map();
+    map &here = target_map( p );
     here.trap_set( pos, id );
     const trap &tr = here.tr_at( pos );
     if( !tr.can_see( pos, p ) ) {
@@ -401,7 +412,7 @@ std::optional<int> deploy_tent_actor::use( Character *p, item &it, map *here,
 
 bool deploy_tent_actor::check_intact( const tripoint_bub_ms &center ) const
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     for( const tripoint_bub_ms &dest : here.points_in_radius( center, radius ) ) {
         const furn_id &fid = here.furn( dest );
         if( dest == center && floor_center ) {

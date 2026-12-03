@@ -264,7 +264,10 @@ sol::table collect_enchantment_environment( runtime &owner, const const_talker &
     if( requested.divable || requested.terrain || requested.furniture ||
         !requested.terrain_flags.empty() ||
         !requested.fields.empty() ) {
-        const map &here = get_map();
+        const Creature *speaker_creature = speaker.get_const_creature();
+        const map &here = ( speaker_creature->world() != nullptr &&
+                            speaker_creature->world()->active_map_context() != nullptr ) ?
+                          speaker_creature->world()->current_map() : g->runtime().current_map();
         const tripoint_bub_ms local_pos = speaker.pos_bub( here );
         if( requested.divable ) {
             environment["divable"] = here.is_divable( local_pos );
@@ -724,10 +727,17 @@ sol::table collect_enchantment_vision_target( sol::state &lua, const const_dialo
                                    dialogue.const_actor( false )->get_const_creature() : nullptr;
         const Creature *creature = target.get_const_creature();
         inputs["line_of_sight"] = observer && creature &&
-                                  get_map().sees( observer->pos_bub(), creature->pos_bub(), MAX_VIEW_DISTANCE );
+                                  ( ( ( observer->world() != nullptr &&
+                                        observer->world()->active_map_context() != nullptr ) ? observer->world()->current_map() :
+                                      g->runtime().current_map() ).sees(
+                                        observer->pos_bub(), creature->pos_bub(), MAX_VIEW_DISTANCE ) );
     }
     if( requested.divable ) {
-        inputs["divable"] = get_map().is_divable( target.pos_bub( get_map() ) );
+        const Creature *creature = target.get_const_creature();
+        const map &here = ( creature->world() != nullptr &&
+                            creature->world()->active_map_context() != nullptr ) ? creature->world()->current_map() :
+                          g->runtime().current_map();
+        inputs["divable"] = here.is_divable( target.pos_bub( here ) );
     }
     if( requested.warm ) {
         inputs["warm"] = target.is_warm();

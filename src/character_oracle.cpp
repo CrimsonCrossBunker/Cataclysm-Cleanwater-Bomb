@@ -45,7 +45,9 @@ static const vehicle *player_moving_vehicle( const Character &p )
     if( !p.body_state().in_vehicle ) {
         return nullptr;
     }
-    const optional_vpart_position vp = get_map().veh_at( p.pos_bub() );
+    const map &here = ( p.world() != nullptr && p.world()->active_map_context() != nullptr ) ?
+                      p.world()->current_map() : g->runtime().current_map();
+    const optional_vpart_position vp = here.veh_at( p.pos_bub() );
     if( !vp ) {
         return nullptr;
     }
@@ -249,7 +251,9 @@ status_t character_oracle_t::can_obtain_warmth( std::string_view ) const
     // hold position until warmth recovers. After the indoor hold
     // timeout (60 turns without progress), stop returning running so
     // the BT can assign follow/duty instead of holding forever.
-    if( get_map().has_flag( ter_furn_flag::TFLAG_INDOORS, n->pos_bub() ) &&
+    const map &here = ( n->world() != nullptr && n->world()->active_map_context() != nullptr ) ?
+                      n->world()->current_map() : g->runtime().current_map();
+    if( here.has_flag( ter_furn_flag::TFLAG_INDOORS, n->pos_bub() ) &&
         n->get_warmth_indoor_hold_turns() < 60 ) {
         return status_t::running;
     }

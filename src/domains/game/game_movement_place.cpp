@@ -39,6 +39,7 @@
 #include "field.h"
 #include "field_type.h"
 #include "flexbuffer_json-inl.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "iexamine.h"
@@ -175,7 +176,9 @@ void autopulp_or_butcher( Character &u )
         { "pulp_or_dismember_zombies_only_adjacent", AUTO_AREA::ADJACENT, AUTO_TYPE::PULP_OR_DISMEMBER, AUTO_WHO::ZOMBIES },
     } };
 
-    map &here = get_map();
+    map &here = ( u.world() != nullptr &&
+                  u.world()->active_map_context() != nullptr ) ? u.world()->current_map() :
+                g->runtime().current_map();
     AUTO_AREA area{};
     AUTO_TYPE type{};
     AUTO_WHO who{};
@@ -580,7 +583,7 @@ point_rel_sm game::place_player( const tripoint_bub_ms &dest_loc, bool quick )
 
 point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_loc, bool quick )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     const character_action_guard lifetime( who );
     if( !here.inbounds( dest_loc ) || !lifetime ) {
         return point_rel_sm::zero;
@@ -663,7 +666,7 @@ point_rel_sm game::place_character( Character &who, const tripoint_bub_ms &dest_
 
 void game::place_player_overmap( const tripoint_abs_omt &om_dest, bool move_player )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     // if player is teleporting around, they don't bring their horse with them
     if( sim_world().u.is_mounted() ) {

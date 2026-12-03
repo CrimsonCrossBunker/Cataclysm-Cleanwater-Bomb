@@ -134,6 +134,19 @@
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_combat_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const itype_id itype_nanomaterial( "nanomaterial" );
 static const requirement_id requirement_data_superalloy_forge( "superalloy_forge" );
@@ -148,7 +161,7 @@ void iexamine::nanofab( Character &you, const tripoint_bub_ms &examp )
     std::list<item_location> on_table;
     item_location nanofab_template;
     tripoint_bub_ms spawn_point;
-    map &here = get_map();
+    map &here = target_map( you );
     std::set<itype_id> allowed_template = here.ter( examp )->allowed_template_id;
     for( const tripoint_bub_ms &valid_location : here.points_in_radius( examp, 1 ) ) {
         if( here.has_flag( ter_furn_flag::TFLAG_NANOFAB_TABLE, valid_location ) ) {
@@ -289,7 +302,7 @@ void iexamine::nanoforge( Character &you, const tripoint_bub_ms &examp )
 
     bool table_exists = false;
     tripoint_bub_ms spawn_point;
-    map &here = get_map();
+    map &here = target_map( you );
     for( const auto &valid_location : here.points_in_radius( examp, 1 ) ) {
         if( here.has_flag( ter_furn_flag::TFLAG_NANOFORGE_TABLE, valid_location ) ) {
             spawn_point = valid_location;
@@ -340,7 +353,7 @@ void iexamine::nanoforge( Character &you, const tripoint_bub_ms &examp )
 /// @details Will pump any liquids on tile.
 void iexamine::gaspump( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const std::string prompt_msg = string_format( _( "Use the %s?" ), here.tername( examp ) );
     if( !ccb::sim::prompts::confirm_iexamine_yn(
             "iexamine::gaspump_use", prompt_msg ) ) {
@@ -379,7 +392,7 @@ void iexamine::gaspump( Character &you, const tripoint_bub_ms &examp )
 
 void iexamine::translocator( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
 
     const tripoint_abs_omt omt_loc( coords::project_to<coords::omt>( here.get_abs( examp ) ) );
     avatar &player_character = get_avatar();

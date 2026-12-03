@@ -7,6 +7,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const activity_id ACT_CRAFT( "ACT_CRAFT" );
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
@@ -14,7 +15,9 @@ static const efftype_id effect_asthma( "asthma" );
 
 bool npc::find_corpse_to_pulp()
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
 
     if( is_hallucination() ) {
         return false;
@@ -378,7 +381,9 @@ bool npc::alt_attack()
         return true;
     }
 
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     creature_tracker &creatures = get_creature_tracker();
     // We need to throw this live (grenade, etc) NOW! Pick another target?
     for( int dist = 2; dist <= conf; dist++ ) {
@@ -438,7 +443,9 @@ void npc::activate_item( item &it )
 
 void npc::heal_player( Character &patient )
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
 
     // Avoid more than one first aid activity at a time.
     if( Character::has_activity( ACT_FIRSTAID ) ) {

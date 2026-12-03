@@ -101,6 +101,19 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_cut( "cut" );
@@ -329,7 +342,7 @@ bool ccb::domains::character::can_reach_attack( const Character &char_self,  con
     if( char_self.pos_bub().z() == target.pos_bub().z() ) {
         return true;
     }
-    if( get_map().on_matching_stairs( char_self.pos_bub(), target.pos_bub() ) ) {
+    if( target_map( char_self ).on_matching_stairs( char_self.pos_bub(), target.pos_bub() ) ) {
         return true;
     }
 
@@ -362,11 +375,12 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
     if( source == p ) {
         return;
     }
+    map &here = target_map( char_self );
     if( source.z() != p.z() ) {
         tripoint_bub_ms previous = source;
         for( const tripoint_bub_ms &step : line_to( source, p ) ) {
             if( previous.z() != step.z() &&
-                !ccb::domains::maps::valid_move( get_map(),  previous, step, false, true ) ) {
+                !ccb::domains::maps::valid_move( here, previous, step, false, true ) ) {
                 char_self.add_msg_if_player( _( "Something blocks your attack." ) );
                 return;
             }
@@ -395,7 +409,6 @@ void ccb::domains::character::reach_attack( Character &char_self,  const tripoin
     int move_cost = char_self.attack_speed( char_self.inventory_state().weapon );
     float skill = std::min( 10.0f, char_self.get_skill_level( skill_melee ) );
     int t = 0;
-    map &here = get_map();
     std::vector<tripoint_bub_ms> path = line_to( char_self.pos_bub(), p, t, 0 );
     path.pop_back(); // Last point is our critter
     for( const tripoint_bub_ms &path_point : path ) {

@@ -134,6 +134,19 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const furn_str_id furn_f_arcfurnace_empty( "f_arcfurnace_empty" );
 static const furn_str_id furn_f_arcfurnace_full( "f_arcfurnace_full" );
@@ -147,7 +160,7 @@ using ccb::internal::iexamine_split::pick_firestarter_and_fire;
 // Highly modified fermenting vat functions
 void iexamine::kiln_empty( Character &you, const tripoint_bub_ms &examp )
 {
-    if( !charcoal_kiln::prepare( you, get_map(), examp ) ) {
+    if( !charcoal_kiln::prepare( you, target_map( you ), examp ) ) {
         return;
     }
 
@@ -156,7 +169,7 @@ void iexamine::kiln_empty( Character &you, const tripoint_bub_ms &examp )
 
 void iexamine::kiln_full( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     if( you.capabilities().requires_prompts && cata_mp::client_kiln_command(
             charcoal_kiln::capture( you, here, examp, charcoal_kiln::operation::inspect ) ) ) {
         return;
@@ -167,7 +180,7 @@ void iexamine::kiln_full( Character &you, const tripoint_bub_ms &examp )
 //arc furnance start
 void iexamine::arcfurnace_empty( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const furn_id &cur_arcfurnace_type = here.furn( examp );
     furn_id next_arcfurnace_type = furn_str_id::NULL_ID();
     if( cur_arcfurnace_type == furn_f_arcfurnace_empty ) {
@@ -242,7 +255,7 @@ void iexamine::arcfurnace_empty( Character &you, const tripoint_bub_ms &examp )
 
 void iexamine::arcfurnace_full( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     arc_furnace::completion choice;
     if( arc_furnace::inspect( you, here, examp, choice ) &&
         ( !you.capabilities().requires_prompts || !cata_mp::client_finish_arc_furnace( choice ) ) ) {
@@ -252,7 +265,7 @@ void iexamine::arcfurnace_full( Character &you, const tripoint_bub_ms &examp )
 
 static void examine_stook( Character &who, const tripoint_bub_ms &tile, stook::operation action )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const auto choice = stook::inspect( who, here, tile, action );
     if( !choice ) {
         return;
@@ -285,7 +298,7 @@ void iexamine::stook_full( Character &you, const tripoint_bub_ms &examp )
 static void examine_autoclave( Character &who, const tripoint_bub_ms &tile,
                                autoclave::operation action )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     auto choice = autoclave::inspect( who, here, tile, action );
     if( !choice ) {
         return;
@@ -310,7 +323,7 @@ void iexamine::autoclave_full( Character &you, const tripoint_bub_ms &examp )
 
 void iexamine::fireplace( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     fireplace_selection choice{ fireplace_action::light_with_tool, you.pos_abs(),

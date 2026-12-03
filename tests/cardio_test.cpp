@@ -7,6 +7,7 @@
 #include "coordinates.h"
 #include "creature.h"
 #include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "options.h"

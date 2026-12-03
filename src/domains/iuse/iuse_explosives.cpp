@@ -147,6 +147,19 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_blind( "blind" );
@@ -168,7 +181,7 @@ std::optional<int> iuse::extinguisher( Character *p, item *it, const tripoint_bu
     }
     // If anyone other than the player wants to use one of these,
     // they're going to need to figure out how to aim it.
-    map &here = get_map();
+    map &here = target_map( p );
     const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active(
         ccb::protocol::ChoiceSpec::target_coord( "iuse::extinguisher", _( "Spray where?" ) ) );
     if( !dest_ans || dest_ans->cancelled || !dest_ans->target_coord ) {
@@ -232,7 +245,7 @@ std::optional<int> iuse::mace( Character *p, item *it, const tripoint_bub_ms & )
     }
     // If anyone other than the player wants to use one of these,
     // they're going to need to figure out how to aim it.
-    map &here = get_map();
+    map &here = target_map( p );
     const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active(
         ccb::protocol::ChoiceSpec::target_coord( "iuse::mace", _( "Spray where?" ) ) );
     if( !dest_ans || dest_ans->cancelled || !dest_ans->target_coord ) {
@@ -295,7 +308,7 @@ std::optional<int> iuse::teleport( Character *p, item *it, const tripoint_bub_ms
 
 std::optional<int> iuse::can_goo( Character *p, item *it, const tripoint_bub_ms & )
 {
-    map &here = get_map();
+    map &here = target_map( p );
 
     it->convert( itype_canister_empty );
     int tries = 0;
@@ -346,13 +359,13 @@ std::optional<int> iuse::can_goo( Character *p, item *it, const tripoint_bub_ms 
     return 1;
 }
 
-std::optional<int> iuse::granade_act( Character *, item *it, const tripoint_bub_ms &pos )
+std::optional<int> iuse::granade_act( Character *p, item *it, const tripoint_bub_ms &pos )
 {
     if( pos.x() == -999 || pos.y() == -999 ) {
         return std::nullopt;
     }
 
-    map &here = get_map();
+    map &here = target_map( p );
     creature_tracker &creatures = get_creature_tracker();
 
     int explosion_radius = 3;
@@ -497,7 +510,7 @@ std::optional<int> iuse::acidbomb_act( Character *p, item *it, const tripoint_bu
 {
     if( !p ) {
         it->charges = -1;
-        map &here = get_map();
+        map &here = target_map( p );
         for( const tripoint_bub_ms &tmp : here.points_in_radius( pos, 1 ) ) {
             here.add_field( tmp, fd_acid, 3 );
         }
@@ -512,7 +525,7 @@ std::optional<int> iuse::grenade_inc_act( Character *p, item *, const tripoint_b
         return std::nullopt;
     }
 
-    map &here = get_map();
+    map &here = target_map( p );
     int num_flames = rng( 3, 5 );
     for( int current_flame = 0; current_flame < num_flames; current_flame++ ) {
         tripoint_bub_ms dest( pos + point( rng( -5, 5 ), rng( -5, 5 ) ) );
@@ -586,7 +599,7 @@ std::optional<int> iuse::mininuke( Character *p, item *it, const tripoint_bub_ms
 
 std::optional<int> iuse::portal( Character *p, item *it, const tripoint_bub_ms & )
 {
-    map &here = get_map();
+    map &here = target_map( p );
     const tripoint_bub_ms pos = p->pos_bub( here );
 
     if( !ccb::domains::items::ammo_sufficient( *(it),  p ) ) {
@@ -613,7 +626,7 @@ std::optional<int> iuse::tazer( Character *p, item *it, const tripoint_bub_ms &p
         if( !pnt_ans || pnt_ans->cancelled || !pnt_ans->target_coord ) {
             return std::nullopt;
         }
-        pnt = get_map().get_bub( tripoint_abs_ms(
+        pnt = target_map( p ).get_bub( tripoint_abs_ms(
             pnt_ans->target_coord->x, pnt_ans->target_coord->y, pnt_ans->target_coord->z ) );
     }
 
@@ -714,7 +727,7 @@ std::optional<int> iuse::vortex( Character *p, item *it, const tripoint_bub_ms &
 
 std::optional<int> iuse::call_of_tindalos( Character *p, item *, const tripoint_bub_ms & )
 {
-    map &here = get_map();
+    map &here = target_map( p );
     for( const tripoint_bub_ms &dest : here.points_in_radius( p->pos_bub(), 12 ) ) {
         if( ccb::domains::maps::is_cornerfloor( here,  dest ) ) {
             here.add_field( dest, fd_tindalos_rift, 3 );

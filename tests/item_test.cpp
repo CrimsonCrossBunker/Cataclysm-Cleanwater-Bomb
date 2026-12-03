@@ -63,6 +63,7 @@
 #include "json.h"
 #include "json_loader.h"
 #include "rng.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"

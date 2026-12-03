@@ -49,6 +49,7 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
+#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -102,6 +103,7 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_runtime.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
 #endif
@@ -126,14 +128,13 @@ static bool env_qualities_satisfied_for_step( const recipe_step &step, const ite
     if( quals.empty() ) {
         return true;
     }
-    map &m = get_map();
     const step_source_context src = resolve_step_source( craft, loc );
 
     temp_crafting_inventory inv;
     if( src.present_char != nullptr ) {
         inv = src.present_char->crafting_inventory( src.origin, src.radius );
     } else {
-        inv.form_from_map( &m, src.origin, src.radius, /*pl=*/nullptr );
+        inv.form_from_map( &g->runtime().current_map(), src.origin, src.radius, /*pl=*/nullptr );
     }
     // A reserved provider is invisible to every inventory query including its owner's,
     // so bound groups are validated through their bindings instead.

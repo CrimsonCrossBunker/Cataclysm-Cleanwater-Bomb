@@ -12,7 +12,9 @@ using namespace ccb::internal::dialogue_split;
 void npc::handle_sound( const sounds::sound_t spriority, const std::string &description,
                         int heard_volume, const tripoint_bub_ms &spos )
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr && world()->active_map_context() != nullptr )
+                      ? world()->current_map()
+                      : g->runtime().current_map();
     const tripoint_abs_ms s_abs_pos = here.get_abs( spos );
     const tripoint_abs_ms my_abs_pos = pos_abs();
 
@@ -208,7 +210,7 @@ std::optional<std::string> resolve_simple_dialogue_tag(
                               to_string_time_of_day( trader->restock_time() ) );
     }
     if( tag.find( "<city>" ) == 0 ) {
-        const map &here = get_map();
+        const map &here = g->runtime().current_map();
         overmapbuffer &omb = ( here.world() && here.world()->overmaps() )
                              ? *here.world()->overmaps()
                              : *g->runtime().overmaps();

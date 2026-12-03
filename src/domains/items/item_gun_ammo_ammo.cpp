@@ -86,6 +86,28 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character *carrier )
+{
+    if( carrier != nullptr && carrier->world() != nullptr &&
+        carrier->world()->active_map_context() != nullptr ) {
+        return carrier->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+
+map &target_map( const vehicle &veh )
+{
+    if( veh.world() != nullptr && veh.world()->active_map_context() != nullptr ) {
+        return veh.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const ammotype ammo_battery( "battery" );
 static const gun_mode_id gun_mode_DEFAULT( "DEFAULT" );
@@ -214,7 +236,7 @@ int ccb::domains::items::ammo_remaining_linked( const item &item_self,  const ma
 int item::ammo_remaining( const Character *carrier ) const
 {
     std::set<ammotype> ammo = ammo_types();
-    return ammo_remaining( get_map(), ammo, carrier, false ); // get_map() is a dummy parameter here.
+    return ammo_remaining( target_map( carrier ), ammo, carrier, false ); // dummy map parameter.
 }
 
 int ccb::domains::items::ammo_remaining_linked( const item &item_self,  const map &here )
@@ -405,10 +427,10 @@ int ccb::domains::items::remaining_ammo_capacity( const item &item_self,  int we
 
 int ccb::domains::items::ammo_capacity( const item &item_self,  const ammotype &ammo, bool include_linked )
 {
-    map &here = get_map();
-
     if( include_linked && ccb::domains::items::has_link_data( item_self ) ) {
-        return ccb::domains::items::link( item_self ).t_veh ? ccb::domains::items::link( item_self ).t_veh->connected_battery_power_level( here ).second : 0;
+        const vehicle *linked_veh = ccb::domains::items::link( item_self ).t_veh.get();
+        return linked_veh ? linked_veh->connected_battery_power_level( target_map(
+                    *linked_veh ) ).second : 0;
     }
 
     // Route per-ammotype lookup through the matching pocket; magazine_current()
@@ -485,7 +507,7 @@ const item &ccb::domains::items::first_ammo( const item &item_self )
 
 bool ccb::domains::items::ammo_sufficient( const item &item_self,  const Character *carrier, int qty )
 {
-    map &here = get_map();
+    map &here = target_map( carrier );
 
     if( item_self.count_by_charges() ) {
         return ccb::domains::items::ammo_remaining_linked( item_self,  here, carrier ) >= qty;
@@ -510,7 +532,7 @@ bool ccb::domains::items::ammo_sufficient( const item &item_self,  const Charact
 
 int ccb::domains::items::ammo_consume( item &item_self,  int qty, const tripoint_bub_ms &pos, Character *carrier )
 {
-    return ccb::domains::items::ammo_consume( item_self, qty, get_map(), pos, carrier );
+    return ccb::domains::items::ammo_consume( item_self, qty, target_map( carrier ), pos, carrier );
 }
 
 int ccb::domains::items::ammo_consume( item &item_self,  int qty, map &here, const tripoint_bub_ms &pos, Character *carrier )
@@ -601,16 +623,19 @@ int ccb::domains::items::ammo_consume( item &item_self,  int qty, map &here, con
     return wanted_qty - qty;
 }
 
-units::energy ccb::domains::items::energy_consume( item &item_self,  units::energy qty, const tripoint_bub_ms &pos,
-                                    Character *carrier,
-                                    float fuel_efficiency )
+units::energy ccb::domains::items::energy_consume( item &item_self,  units::energy qty,
+        const tripoint_bub_ms &pos,
+        Character *carrier,
+        float fuel_efficiency )
 {
-    return ccb::domains::items::energy_consume( item_self, qty, &get_map(), pos, carrier, fuel_efficiency );
+    return ccb::domains::items::energy_consume( item_self, qty, &target_map( carrier ), pos, carrier,
+            fuel_efficiency );
 }
 
-units::energy ccb::domains::items::energy_consume( item &item_self,  units::energy qty, map *here, const tripoint_bub_ms &pos,
-                                    Character *carrier,
-                                    float fuel_efficiency )
+units::energy ccb::domains::items::energy_consume( item &item_self,  units::energy qty, map *here,
+        const tripoint_bub_ms &pos,
+        Character *carrier,
+        float fuel_efficiency )
 {
     if( qty < 0_kJ ) {
         debugmsg( "Cannot consume negative quantity of energy for %s", item_self.tname() );
@@ -669,7 +694,9 @@ units::energy ccb::domains::items::energy_consume( item &item_self,  units::ener
 int ccb::domains::items::activation_consume( item &item_self,  int qty, const tripoint_bub_ms &pos, Character *carrier )
 {
     if( ccb::domains::items::uses_firing_requirements( item_self ) ) {
-        return ccb::domains::items::consume_tool_uses( item_self,  qty, get_map(), pos, carrier );
+        return ccb::domains::items::consume_tool_uses( item_self,  qty, target_map( carrier ), pos,
+                carrier );
     }
-    return ccb::domains::items::ammo_consume( item_self,  qty * ccb::domains::items::ammo_required( item_self ), pos, carrier );
+    return ccb::domains::items::ammo_consume( item_self,
+            qty * ccb::domains::items::ammo_required( item_self ), pos, carrier );
 }

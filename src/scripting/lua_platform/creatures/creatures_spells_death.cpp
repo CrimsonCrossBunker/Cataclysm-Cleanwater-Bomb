@@ -1,3 +1,4 @@
+#include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -124,12 +125,15 @@ sol::table cast_spell_from_handle(
     }
     spell native_spell = fake.get_spell( *caster, 0 );
     std::optional<tripoint_bub_ms> target;
+    map &here = ( caster->world() != nullptr &&
+                  caster->world()->active_map_context() != nullptr ) ? caster->world()->current_map() :
+                g->runtime().current_map();
     if( options.targeted ) {
         target = native_spell.select_target( caster );
     } else {
         target = options.target ?
                  combat_bub_position( *options.target ) :
-                 caster->pos_bub( get_map() );
+                 caster->pos_bub( here );
     }
     sol::table value = state.create_table();
     value["spell"] = requested_spell;
@@ -153,7 +157,7 @@ sol::table cast_spell_from_handle(
     }
     value["target"] = script_tripoint_coord::from_native(
                           coords::origin::abs, coords::scale::map_square,
-                          get_map().get_abs( *target ).raw() );
+                          here.get_abs( *target ).raw() );
     if( options.max_level ) {
         value["max_level"] = *options.max_level;
     }
@@ -242,7 +246,10 @@ sol::table die_character(
         return ( live && live->getID() == identity ) ? live : nullptr;
     };
     const bool was_dead = is_dead( *character );
-    character->die( &get_map(), nullptr );
+    map &here = ( character->world() != nullptr &&
+                  character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
+                g->runtime().current_map();
+    character->die( &here, nullptr );
     character = revalidate_character();
     if( !character ) {
         return make_game_error_result( state, {
@@ -300,7 +307,10 @@ sol::table die_monster(
         retained->quiet_death = *options.suppress_message;
     }
     const bool was_dead = retained->is_dead();
-    retained->die( &get_map(), nullptr );
+    map &here = ( retained->world() != nullptr &&
+                  retained->world()->active_map_context() != nullptr ) ? retained->world()->current_map() :
+                g->runtime().current_map();
+    retained->die( &here, nullptr );
     sol::table value = state.create_table();
     value["dead"] = retained->is_dead();
     value["changed"] = !was_dead && retained->is_dead();

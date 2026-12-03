@@ -279,7 +279,9 @@ special_placement_result fixed_overmap_special_data::place(
             if( elem.camp_owner.has_value() ) {
                 // This always results in z=0, but pos() doesn't return z-level information...
                 tripoint_abs_omt camp_loc =  {project_combine( om.pos(), location.xy() ), 0};
-                get_map().add_camp( camp_loc, "faction_camp", false );
+                map &here = ( om.world() != nullptr && om.world()->active_map_context() != nullptr ) ?
+                            om.world()->current_map() : g->runtime().current_map();
+                here.add_camp( camp_loc, "faction_camp", false );
                 overmapbuffer &omb = ( om.world() != nullptr && om.world()->overmaps() != nullptr ) ?
                                      *om.world()->overmaps() : *g->runtime().overmaps();
                 std::optional<basecamp *> bcp = omb.find_camp( camp_loc.xy() );

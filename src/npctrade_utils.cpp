@@ -17,6 +17,7 @@
 #include "clzones.h"
 #include "coordinates.h"
 #include "debug.h"
+#include "game.h"
 #include "game_constants.h"
 #include "item.h"
 #include "item_location.h"
@@ -29,6 +30,7 @@
 #include "point.h"
 #include "rng.h"
 #include "shop_cons_rate.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 #include "units.h"
 #include "vehicle.h"
@@ -92,7 +94,7 @@ bool _to_map( item const &it, map &here, tripoint_bub_ms const &dpoint_here )
 
 bool _to_veh( item const &it, std::optional<vpart_reference> const &vp )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
 
     if( vp->items().free_volume() >= it.volume() ) {
         std::optional<vehicle_stack::iterator> const ret = vp->vehicle().add_item( here, vp->part(), it );
@@ -108,7 +110,8 @@ void add_fallback_zone( npc &guy )
     zone_manager &zmgr = zone_manager::get_manager();
     tripoint_abs_ms const loc = guy.pos_abs();
     faction_id const &fac_id = guy.get_fac_id();
-    map &here = get_map();
+    map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) ?
+                guy.world()->current_map() : g->runtime().current_map();
 
     if( zmgr.has_near( zone_type_LOOT_UNSORTED, loc, pickup_range, fac_id ) ) {
         return;
@@ -145,7 +148,8 @@ std::list<item> distribute_items_to_npc_zones( std::list<item> &items, npc &guy,
         std::vector<tripoint_abs_ms> *changed_tiles )
 {
     zone_manager &zmgr = zone_manager::get_manager();
-    map &here = get_map();
+    map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) ?
+                guy.world()->current_map() : g->runtime().current_map();
     tripoint_abs_ms const loc_abs = guy.pos_abs();
     faction_id const &fac_id = guy.get_fac_id();
 
@@ -192,7 +196,8 @@ void consume_items_in_zones( npc &guy, time_duration const &elapsed )
                 guy.pos_abs(), pickup_range, guy.get_fac_id() );
 
     consume_cache cache;
-    map &here = get_map();
+    map &here = ( guy.world() != nullptr && guy.world()->active_map_context() != nullptr ) ?
+                guy.world()->current_map() : g->runtime().current_map();
 
     for( tripoint_bub_ms const &pt : src ) {
         consume_queue consumed;

@@ -2,6 +2,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "game.h"
 #include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::item_sub_split;
@@ -263,7 +264,7 @@ void item_pocket::on_contents_changed()
 
 bool item_pocket::spill_contents( const tripoint_bub_ms &pos )
 {
-    return item_pocket::spill_contents( &get_map(), pos );
+    return item_pocket::spill_contents( &g->runtime().current_map(), pos );
 }
 
 bool item_pocket::spill_contents( map *here, const tripoint_bub_ms &pos )

@@ -16,6 +16,7 @@
 #include "vehicle.h"
 #include "vpart_position.h"
 #include "visitable.h"
+#include "sim/world/world_runtime.h"
 
 void item_source::serialize( JsonOut &out ) const
 {
@@ -173,13 +174,16 @@ item_source capture_item_source( const Character &who, item_location source )
     }
     std::reverse( intent.path.begin(), intent.path.end() );
     if( source ) {
+        const map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
+                          ? who.world()->current_map()
+                          : g->runtime().current_map();
         intent.kind = source.held_by( who ) ? "carried" :
                       source.where() == item_location::type::map ? "map" :
                       source.where() == item_location::type::vehicle ? "vehicle" : "invalid";
-        intent.position = get_map().get_abs( source.pos_bub( get_map() ) );
+        intent.position = here.get_abs( source.pos_bub( here ) );
         if( intent.kind == "vehicle" ) {
             if( const vehicle_cursor *cursor = source.veh_cursor() ) {
-                const auto cargo = get_map().veh_at( source.pos_bub( get_map() ) ).cargo();
+                const auto cargo = here.veh_at( source.pos_bub( here ) ).cargo();
                 if( cargo && &cargo->vehicle() == &cursor->veh && cursor->part >= 0 &&
                     cargo->part_index() == static_cast<size_t>( cursor->part ) ) {
                     intent.vehicle = cargo->vehicle().uid().get_value();

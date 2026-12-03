@@ -54,6 +54,7 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_vision_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "sim/world/world_runtime.h"
 
 static const bionic_id bio_ups( "bio_ups" );
 
@@ -664,8 +665,9 @@ static VisitResponse visit_items_internal( map *here,
 VisitResponse map_cursor::visit_items(
     const std::function<VisitResponse( item *, item * )> &func ) const
 {
-    if( get_map().inbounds( pos_bub() ) ) {
-        return visit_items_internal( &get_map(), pos_bub(), func );
+    map &here = g->runtime().current_map();
+    if( here.inbounds( pos_bub() ) ) {
+        return visit_items_internal( &here, pos_bub(), func );
     } else {
         // Tinymap is sufficient. Only looking at single location, so no Z level need.
         tinymap here( &g->runtime() );
@@ -950,7 +952,7 @@ std::list<item> map_cursor::remove_items_with( const
         return res;
     }
 
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     if( !here.inbounds( pos_bub() ) ) {
         debugmsg( "cannot remove items from map: cursor out-of-bounds" );
         return res;
@@ -1022,7 +1024,8 @@ std::list<item> vehicle_cursor::remove_items_with( const
     for( auto iter = items.begin(); iter != items.end(); ) {
         if( filter( *iter ) ) {
             if( iter->is_emissive() ) {
-                map &here = get_map();
+                map &here = ( veh.world() != nullptr && veh.world()->active_map_context() != nullptr ) ?
+                            veh.world()->current_map() : g->runtime().current_map();
                 ccb::domains::maps::set_lightmap_cache_dirty( here,  veh.bub_part_pos( here, veh.part( part ) ).z() );
             }
             res.push_back( *iter );
@@ -1111,7 +1114,7 @@ static void scan_tool_charges( const T &self, const itype_id &id,
                                bool in_tools, std::vector<tool_stock_entry> &entries,
                                int &raw_ups_charges )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     self.visit_items( [&]( const item * e, item * ) {
         if( ( id == e->typeId() || ( in_tools && id == e->ammo_current() ) ||
               ( id == itype_UPS && e->has_flag( flag_IS_UPS ) ) ) &&
@@ -1199,7 +1202,7 @@ static int apply_external_pools_multimag( const M &main,
 
     int total = 0;
     int external_remaining = external;
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     for( const tool_stock_entry &e : entries ) {
         if( e.src == nullptr ) {
             continue;

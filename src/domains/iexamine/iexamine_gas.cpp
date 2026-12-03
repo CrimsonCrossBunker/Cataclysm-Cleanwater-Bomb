@@ -132,6 +132,19 @@
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const furn_str_id furn_f_diesel_tank( "f_diesel_tank" );
 static const furn_str_id furn_f_gas_tank( "f_gas_tank" );
@@ -142,10 +155,10 @@ static const ter_str_id ter_t_gas_pump( "t_gas_pump" );
 static const ter_str_id ter_t_gas_pump_a( "t_gas_pump_a" );
 static const trait_id trait_ILLITERATE( "ILLITERATE" );
 
-static int getNearPumpCount( const tripoint_bub_ms &p, fuel_station_fuel_type &fuel_type )
+static int getNearPumpCount( map &here, const tripoint_bub_ms &p,
+                             fuel_station_fuel_type &fuel_type )
 {
     int result = 0;
-    map &here = get_map();
     for( const tripoint_bub_ms &tmp : here.points_in_radius( p, 12 ) ) {
         const ter_id &t = here.ter( tmp );
         if( t == ter_t_gas_pump || t == ter_t_gas_pump_a ) {
@@ -167,7 +180,7 @@ std::optional<tripoint_bub_ms> iexamine::getNearFilledGasTank( const tripoint_bu
     int distance = INT_MAX;
     fuel_units = 0;
 
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     for( const tripoint_bub_ms &tmp : here.points_in_radius( center, SEEX * 2 ) ) {
 
         const furn_id &check_for_fuel_tank = here.furn( tmp );
@@ -271,7 +284,7 @@ static int getGasPricePerLiter( int discount )
 std::optional<tripoint_bub_ms> iexamine::getGasPumpByNumber( const tripoint_bub_ms &p, int number )
 {
     int k = 0;
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     for( const tripoint_bub_ms &tmp : here.points_in_radius( p, 12 ) ) {
         const ter_id &t = here.ter( tmp );
         if( ( t == ter_t_gas_pump || t == ter_t_gas_pump_a
@@ -284,7 +297,7 @@ std::optional<tripoint_bub_ms> iexamine::getGasPumpByNumber( const tripoint_bub_
 
 bool iexamine::toPumpFuel( const tripoint_bub_ms &src, const tripoint_bub_ms &dst, int units )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     map_stack items = here.i_at( src );
     for( auto item_it = items.begin(); item_it != items.end(); ++item_it ) {
         if( item_it->made_of( phase_id::LIQUID ) ) {
@@ -309,9 +322,8 @@ bool iexamine::toPumpFuel( const tripoint_bub_ms &src, const tripoint_bub_ms &ds
     return false;
 }
 
-static int fromPumpFuel( const tripoint_bub_ms &dst, const tripoint_bub_ms &src )
+static int fromPumpFuel( map &here, const tripoint_bub_ms &dst, const tripoint_bub_ms &src )
 {
-    map &here = get_map();
     map_stack items = here.i_at( src );
     for( auto item_it = items.begin(); item_it != items.end(); ++item_it ) {
         if( item_it->made_of( phase_id::LIQUID ) ) {
@@ -336,11 +348,10 @@ static int fromPumpFuel( const tripoint_bub_ms &dst, const tripoint_bub_ms &src 
     return -1;
 }
 
-static void turnOnSelectedPump( const tripoint_bub_ms &p, int number,
+static void turnOnSelectedPump( map &here, const tripoint_bub_ms &p, int number,
                                 fuel_station_fuel_type &fuel_type )
 {
     int k = 0;
-    map &here = get_map();
     for( const tripoint_bub_ms &tmp : here.points_in_radius( p, 12 ) ) {
         const ter_id &t = here.ter( tmp );
         if( fuel_type == FUEL_TYPE_GASOLINE ) {
@@ -366,7 +377,7 @@ static void turnOnSelectedPump( const tripoint_bub_ms &p, int number,
 namespace
 {
 
-void pay_gas_choose_pump( const tripoint_bub_ms &examp, const int pumpCount,
+void pay_gas_choose_pump( map &here, const tripoint_bub_ms &examp, const int pumpCount,
                           fuel_station_fuel_type &fuelType, const std::string &fuelTypeStr )
 {
     const std::string pump_title = str_to_illiterate_str(
@@ -393,7 +404,7 @@ void pay_gas_choose_pump( const tripoint_bub_ms &examp, const int pumpCount,
         return;
     }
     uistate.ags_pay_gas_selected_pump = choice;
-    turnOnSelectedPump( examp, uistate.ags_pay_gas_selected_pump, fuelType );
+    turnOnSelectedPump( here, examp, uistate.ags_pay_gas_selected_pump, fuelType );
 }
 
 void pay_gas_buy_fuel( Character &you, const tripoint_bub_ms &examp, const tripoint_bub_ms &pTank,
@@ -445,7 +456,7 @@ void pay_gas_refund_fuel( Character &you, const tripoint_bub_ms &examp,
     }
     const std::optional<tripoint_bub_ms> pGasPump = iexamine::getGasPumpByNumber( examp,
             uistate.ags_pay_gas_selected_pump );
-    const int amount_fuel = pGasPump ? fromPumpFuel( pTank, *pGasPump ) : -1;
+    const int amount_fuel = pGasPump ? fromPumpFuel( target_map( you ), pTank, *pGasPump ) : -1;
     if( amount_fuel < 0 ) {
         ccb::sim::prompts::notify_iexamine_popup(
             "iexamine::pay_gas_no_fuel_refund", _( "Unable to refund, no fuel in pump." ) );
@@ -487,8 +498,9 @@ void iexamine::pay_gas( Character &you, const tripoint_bub_ms &examp )
             "iexamine::pay_gas_illiterate", _( "You can't make sense of the text on the screen." ) );
     }
 
+    map &here = target_map( you );
     fuel_station_fuel_type fuelType = FUEL_TYPE_NONE;
-    const int pumpCount = getNearPumpCount( examp, fuelType );
+    const int pumpCount = getNearPumpCount( here, examp, fuelType );
     const std::string fuelTypeStr =
         fuelType == FUEL_TYPE_GASOLINE ? _( "gasoline" ) :
         fuelType == FUEL_TYPE_DIESEL ? _( "diesel" ) : "";
@@ -553,7 +565,7 @@ void iexamine::pay_gas( Character &you, const tripoint_bub_ms &examp )
                            "iexamine::pay_gas", menu_cfg, options );
 
     if( choose_pump == choice ) {
-        pay_gas_choose_pump( examp, pumpCount, fuelType, fuelTypeStr );
+        pay_gas_choose_pump( here, examp, pumpCount, fuelType, fuelTypeStr );
     } else if( buy_gas == choice ) {
         pay_gas_buy_fuel( you, examp, pTank, tankUnits, pricePerUnit, fuelTypeStr );
     } else if( hack == choice ) {

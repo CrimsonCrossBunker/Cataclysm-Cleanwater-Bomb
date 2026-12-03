@@ -48,6 +48,7 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
+#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -102,6 +103,7 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_runtime.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
 #endif
@@ -129,7 +131,9 @@ bool ccb::domains::character::check_eligible_containers_for_crafting( const Char
     all.insert( all.end(), res.begin(), res.end() );
     all.insert( all.end(), bps.begin(), bps.end() );
 
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ?
+                char_self.world()->current_map() : g->runtime().current_map();
     for( const item &prod : all ) {
         if( !prod.made_of( phase_id::LIQUID ) ) {
             continue;
@@ -219,7 +223,9 @@ std::vector<const item *> ccb::domains::character::get_eligible_containers_for_c
 
     char_self.inventory_state().worn.get_eligible_containers_for_crafting( conts );
 
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ?
+                char_self.world()->current_map() : g->runtime().current_map();
     // get all potential containers within pickup_range tiles including vehicles
     for( const tripoint_bub_ms &loc : closest_points_first( char_self.pos_bub(),
             pickup_range ) ) {
@@ -289,7 +295,9 @@ const temp_crafting_inventory &Character::crafting_inventory( const tripoint_bub
         int radius,
         bool clear_path ) const
 {
-    return Character::crafting_inventory( &get_map(), src_pos, radius, clear_path );
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
+    return Character::crafting_inventory( &here, src_pos, radius, clear_path );
 }
 
 const temp_crafting_inventory &Character::crafting_inventory( map *here,
@@ -388,7 +396,11 @@ book_proficiency_bonuses ccb::domains::character::book_bonuses_nearby( const Cha
     }
 
     // Map items in range (shared reachability/accessibility/vehicle logic)
-    ccb::domains::maps::for_each_reachable_item( get_map(),  char_self.pos_bub(), radius, (&char_self), collect );
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ?
+                char_self.world()->current_map() : g->runtime().current_map();
+    ccb::domains::maps::for_each_reachable_item( here,  char_self.pos_bub(), radius, ( &char_self ),
+            collect );
 
     return result;
 }

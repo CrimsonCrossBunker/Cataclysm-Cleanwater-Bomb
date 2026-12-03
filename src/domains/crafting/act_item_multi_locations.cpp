@@ -46,6 +46,7 @@
 #include "field_type.h"
 #include "fire.h"
 #include "flag.h"
+#include "game.h"
 #include "game_constants.h"
 #include "iexamine.h"
 #include "item_components.h"
@@ -76,6 +77,7 @@
 #include "recipe_dictionary.h"
 #include "requirements.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "stomach.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
@@ -127,7 +129,8 @@ static std::vector<tripoint_bub_ms> route_best_workbench(
     const Character &you, const tripoint_bub_ms &dest )
 {
     std::unordered_set<tripoint_bub_ms> passable_tiles;
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     creature_tracker &creatures = get_creature_tracker();
     for( const tripoint_bub_ms &tp : here.points_in_radius( dest, 1 ) ) {
         if( tp == you.pos_bub() || ( here.passable_through( tp ) && !creatures.creature_at( tp ) ) ) {
@@ -244,7 +247,8 @@ zone_type_id get_zone_for_act( const tripoint_bub_ms &src_loc, const zone_manage
         ret = zone_type_STUDY_ZONE;
     }
     if( src_loc != tripoint_bub_ms() && act_id == ACT_FETCH_REQUIRED ) {
-        const zone_data *zd = mgr.get_zone_at( get_map().get_abs( src_loc ), false, fac_id, query );
+        const zone_data *zd = mgr.get_zone_at( g->runtime().current_map().get_abs( src_loc ), false, fac_id,
+                                               query );
         if( zd ) {
             ret = zd->get_type();
         }
@@ -279,7 +283,8 @@ void prune_same_tile_locations( Character &you, std::unordered_set<tripoint_abs_
 void prune_dark_locations( Character &you, std::unordered_set<tripoint_abs_ms> &src_set,
                            const activity_id &act_id )
 {
-    map &here = get_map();
+    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                      you.world()->current_map() : g->runtime().current_map();
     bool src_set_empty = src_set.empty();
 
     for( auto src_set_iter = src_set.begin(); src_set_iter != src_set.end(); ) {
@@ -300,7 +305,7 @@ void prune_dark_locations( Character &you, std::unordered_set<tripoint_abs_ms> &
 void prune_dangerous_field_locations( std::unordered_set<tripoint_abs_ms> &src_set )
 {
 
-    map &here = get_map();
+    map &here = g->runtime().current_map();
 
     for( auto src_set_iter = src_set.begin(); src_set_iter != src_set.end(); ) {
         // remove dangerous tiles
@@ -355,7 +360,8 @@ multi_build_construction_activity_actor::multi_activity_locations(
 {
     const auto query = query_for( you );
     const activity_id act_id = get_type();
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
 
     // multiple construction will form a list of targets based on blueprint zones and unfinished constructions
     std::unordered_set<tripoint_abs_ms> src_set = multi_activity_actor::generic_locations( you,
@@ -377,7 +383,8 @@ std::unordered_set<tripoint_abs_ms> multi_read_activity_actor::multi_activity_lo
     Character &you )
 {
     const activity_id act_id = get_type();
-    map &here = get_map();
+    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                      you.world()->current_map() : g->runtime().current_map();
     const tripoint_bub_ms localpos = you.pos_bub();
     std::unordered_set<tripoint_abs_ms> src_set;
 
@@ -395,7 +402,8 @@ std::unordered_set<tripoint_abs_ms> multi_study_activity_actor::multi_activity_l
 {
     const auto query = query_for( you );
     const activity_id act_id = get_type();
-    map &here = get_map();
+    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                      you.world()->current_map() : g->runtime().current_map();
     zone_manager &mgr = zone_manager::get_manager();
     const tripoint_abs_ms abspos = here.get_abs( you.pos_bub() );
     std::unordered_set<tripoint_abs_ms> src_set;
@@ -416,7 +424,8 @@ std::unordered_set<tripoint_abs_ms> multi_craft_activity_actor::multi_activity_l
     Character &you )
 {
     const activity_id act_id = get_type();
-    map &here = get_map();
+    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                      you.world()->current_map() : g->runtime().current_map();
     const tripoint_bub_ms localpos = you.pos_bub();
     std::unordered_set<tripoint_abs_ms> src_set;
 
@@ -434,7 +443,8 @@ std::unordered_set<tripoint_abs_ms> multi_fish_activity_actor::multi_activity_lo
 {
     const auto query = query_for( you );
     const activity_id act_id = get_type();
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     std::unordered_set<tripoint_abs_ms> src_set = multi_activity_actor::generic_locations( you,
         act_id, &query );
 
@@ -455,7 +465,8 @@ std::unordered_set<tripoint_abs_ms> multi_mop_activity_actor::multi_activity_loc
 {
     const auto query = query_for( you );
     const activity_id act_id = get_type();
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     std::unordered_set<tripoint_abs_ms> src_set = multi_activity_actor::generic_locations( you,
         act_id, &query );
     for( auto src_set_iter = src_set.begin(); src_set_iter != src_set.end(); ) {

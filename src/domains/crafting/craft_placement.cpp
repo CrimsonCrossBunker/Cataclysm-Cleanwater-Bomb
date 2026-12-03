@@ -51,6 +51,7 @@
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "generic_factory.h"
@@ -108,6 +109,7 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_runtime.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
 #endif
@@ -133,7 +135,8 @@ bool can_place_craft( const Character &ch, const item &craft,
         return true;
     }
 
-    map &here = get_map();
+    map &here = ( ch.world() != nullptr && ch.world()->active_map_context() != nullptr ) ?
+                ch.world()->current_map() : g->runtime().current_map();
     const tripoint_bub_ms pos = target.value_or( ch.pos_bub() );
     if( const std::optional<vpart_reference> vp = here.veh_at( pos ).cargo() ) {
         if( !vp->part().is_broken() && !vp->part().get_base().is_gun() &&

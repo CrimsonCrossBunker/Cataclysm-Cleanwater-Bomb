@@ -15,6 +15,7 @@
 #include "damage.h"
 #include "enums.h"
 #include "flag.h"
+#include "game.h"
 #include "item.h"
 #include "item_pocket.h"
 #include "itype.h"
@@ -27,6 +28,7 @@
 #include "output.h"
 #include "pimpl.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "subbodypart.h"
 #include "translation.h"
 #include "translations.h"
@@ -233,7 +235,9 @@ void ccb::domains::character::absorb_damage( Character &char_self,  const bodypa
         char_self.adjust_taken_damage_by_enchantments_post_absorbed( elem );
         elem.amount = std::max( elem.amount, 0.0f );
     }
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ?
+                char_self.world()->current_map() : g->runtime().current_map();
     for( item &remain : worn_remains ) {
         here.add_item_or_charges( char_self.pos_bub(), remain );
     }
@@ -336,7 +340,9 @@ bool ccb::domains::character::armor_absorb( Character &char_self,  damage_unit &
 bool ccb::domains::character::ablative_armor_absorb( Character &char_self,  damage_unit &du, item &armor, const sub_bodypart_id &bp,
                                        int roll, bool damage_armor )
 {
-    const map &here = get_map();
+    const map &here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ?
+                      char_self.world()->current_map() : g->runtime().current_map();
 
     item::cover_type ctype = ccb::domains::items::get_cover_type( du.type );
     const double dmg_mult = damage_armor ? char_self.calculate_by_enchantment( 1,
@@ -432,7 +438,9 @@ bool ccb::domains::character::ablative_armor_absorb( Character &char_self,  dama
 
 void ccb::domains::character::describe_damage( const Character &char_self,  damage_unit &du, item &armor )
 {
-    const map &here = get_map();
+    const map &here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ?
+                      char_self.world()->current_map() : g->runtime().current_map();
 
     const material_type &material = ccb::domains::items::get_random_material( armor );
     // FIXME: Hardcoded damage types

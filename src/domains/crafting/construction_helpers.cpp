@@ -38,6 +38,7 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "item_group.h"
@@ -58,6 +59,7 @@
 #include "point.h"
 #include "requirements.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "temp_crafting_inventory.h"
 #include "sounds.h"
@@ -86,7 +88,7 @@ bool has_pre_terrain( const construction &con, const tripoint_bub_ms &p )
         return true;
     }
 
-    map &here = get_map();
+    const map &here = g->runtime().current_map();
     if( con.pre_is_furniture ) {
         furn_id f = here.furn( p );
         for( const auto &pre_terrain : con.pre_terrain ) {
@@ -113,8 +115,12 @@ bool has_pre_terrain( const construction &con )
         return true;
     }
 
-    tripoint_bub_ms avatar_pos = get_player_character().pos_bub();
-    for( const tripoint_bub_ms &p : get_map().points_in_radius( avatar_pos, 1 ) ) {
+    const Character &player_character = get_player_character();
+    const map &here = ( player_character.world() != nullptr &&
+                        player_character.world()->active_map_context() != nullptr ) ?
+                      player_character.world()->current_map() : g->runtime().current_map();
+    tripoint_bub_ms avatar_pos = player_character.pos_bub();
+    for( const tripoint_bub_ms &p : here.points_in_radius( avatar_pos, 1 ) ) {
         if( p != avatar_pos && has_pre_terrain( con, p ) ) {
             return true;
         }
@@ -210,8 +216,12 @@ bool player_can_see_to_build( Character &you, const construction_group_str_id &g
 
 bool can_construct( const construction &con )
 {
-    tripoint_bub_ms avatar_pos = get_player_character().pos_bub();
-    for( const tripoint_bub_ms &p : get_map().points_in_radius( avatar_pos, 1 ) ) {
+    const Character &player_character = get_player_character();
+    const map &here = ( player_character.world() != nullptr &&
+                        player_character.world()->active_map_context() != nullptr ) ?
+                      player_character.world()->current_map() : g->runtime().current_map();
+    tripoint_bub_ms avatar_pos = player_character.pos_bub();
+    for( const tripoint_bub_ms &p : here.points_in_radius( avatar_pos, 1 ) ) {
         if( p != avatar_pos && ::can_construct( con, p ) ) {
             return true;
         }
@@ -226,7 +236,9 @@ valid_constructions_near_player( const std::vector<construction_group_str_id> &g
     std::pair<std::map<tripoint_bub_ms, const construction *>, std::vector<const construction * >> ret;
     std::map<tripoint_bub_ms, const construction *> &valid = ret.first;
     std::vector<const construction *> &cons = ret.second;
-    map &here = get_map();
+    const map &here = ( player_character.world() != nullptr &&
+                        player_character.world()->active_map_context() != nullptr ) ?
+                      player_character.world()->current_map() : g->runtime().current_map();
     for( construction_group_str_id const &group : groups ) {
         std::vector<const construction *> const temp = constructions_by_group( group );
         for( const tripoint_bub_ms &p : here.points_in_radius( player_character.pos_bub(), 1 ) ) {
@@ -244,7 +256,7 @@ valid_constructions_near_player( const std::vector<construction_group_str_id> &g
 
 std::optional<ter_id> excavated_pit_floor( const tripoint_bub_ms &p )
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
     const tripoint_bub_ms below = p + tripoint::below;
     if( !here.supports_zlevels() || p.z() <= -OVERMAP_DEPTH || !here.inbounds( below ) ) {
         return std::nullopt;

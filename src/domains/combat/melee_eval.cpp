@@ -98,6 +98,19 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const bionic_id bio_cqb( "bio_cqb" );
 static const character_modifier_id
@@ -201,7 +214,7 @@ double ccb::domains::character::evaluate_weapon_internal( const Character &char_
         }
     }
     // Needed because evaluation includes electricity via linked cables.
-    const map &here = get_map();
+    const map &here = target_map( char_self );
 
     bool allowed = can_use_gun && maybe_weapon.is_gun() && ( !use_silent || ccb::domains::items::is_silent( maybe_weapon ) );
     // According to unmodified evaluation score, NPCs almost always prioritize wielding guns if they have one.
@@ -303,7 +316,7 @@ void disarm_npc( Character &actor, npc &target )
         return;
     }
 
-    map &here = get_map();
+    map &here = target_map( actor );
     // hitspread >= 0, which means we are going to disarm by grabbing target by their weapon
     if( !actor.is_armed() ) {
         /** @EFFECT_UNARMED increases chance to disarm, bonus when nothing wielded */

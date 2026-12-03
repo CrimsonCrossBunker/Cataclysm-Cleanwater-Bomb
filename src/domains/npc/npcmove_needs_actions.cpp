@@ -2,6 +2,7 @@
 #include "sim/creatures/ai_planner.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_world_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_lying_down( "lying_down" );
 static const efftype_id effect_sleep( "sleep" );
@@ -25,7 +26,9 @@ npc::need_result npc::execute_go_to_sleep()
     const bool low_danger = ai_cache.danger <= NPC_DANGER_VERY_LOW;
     need_plan &plan = ai_cache.sleep_plan;
     std::set<tripoint_abs_ms> &failed = ai_cache.sleep_failed_targets;
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
 
     // Validate existing target. Own position is always valid;
     // other tiles must still be empty and reachable.
@@ -128,7 +131,9 @@ npc::need_result npc::execute_eat_food()
     const consume_filter cf = consume_filter::food_only;
 
     need_plan &plan = ai_cache.food_plan;
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
 
     std::set<tripoint_abs_ms> &failed = ai_cache.food_failed_targets;
 
@@ -145,9 +150,8 @@ npc::need_result npc::execute_eat_food()
         return need_result::satisfied;
     }
     {
-        map &food_map = get_map();
         for( scored_item &c : find_nearby_food( cf ) ) {
-            if( square_dist( pos_bub(), c.loc.pos_bub( food_map ) ) <= 1 ) {
+            if( square_dist( pos_bub(), c.loc.pos_bub( here ) ) <= 1 ) {
                 if( consume_food_at( c.loc ) ) {
                     plan.clear();
                     failed.clear();
@@ -312,7 +316,9 @@ npc::need_result npc::execute_drink_water()
     const consume_filter cf = consume_filter::drink_only;
     need_plan &plan = ai_cache.water_plan;
     std::set<tripoint_abs_ms> &failed = ai_cache.water_failed_targets;
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
 
     if( consume_food_from_camp( cf ) || consume_food( cf ) ) {
         plan.clear();

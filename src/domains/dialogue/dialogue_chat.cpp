@@ -4,6 +4,18 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/vehicles/vehicle_autopilot_planner.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const efftype_id effect_asked_to_train( "asked_to_train" );
 static const efftype_id effect_riding( "riding" );
@@ -23,7 +35,7 @@ static void npc_batch_override_toggle(
 static void tell_veh_stop_following()
 {
     Character &player_character = get_player_character();
-    for( wrapped_vehicle &veh : get_map().get_vehicles() ) {
+    for( wrapped_vehicle &veh : target_map( player_character ).get_vehicles() ) {
         vehicle *v = veh.v;
         if( ccb::domains::vehicles::fuel::has_engine_type( *(v),  itype_animal, false ) && v->is_owned_by( player_character ) ) {
             v->is_following = false;
@@ -34,9 +46,9 @@ static void tell_veh_stop_following()
 
 static void assign_veh_to_follow()
 {
-    map &here = get_map();
-
     Character &player_character = get_player_character();
+    map &here = target_map( player_character );
+
     for( wrapped_vehicle &veh : here.get_vehicles() ) {
         vehicle *v = veh.v;
         if( ccb::domains::vehicles::fuel::has_engine_type( *(v),  itype_animal, false ) && v->is_owned_by( player_character ) ) {
@@ -48,7 +60,7 @@ static void assign_veh_to_follow()
 static void tell_magic_veh_to_follow()
 {
     Character &player_character = get_player_character();
-    for( wrapped_vehicle &veh : get_map().get_vehicles() ) {
+    for( wrapped_vehicle &veh : target_map( player_character ).get_vehicles() ) {
         vehicle *v = veh.v;
         if( v->magic ) {
             for( const vpart_reference &vp : v->get_all_parts() ) {
@@ -64,7 +76,7 @@ static void tell_magic_veh_to_follow()
 
 static void tell_magic_veh_stop_following()
 {
-    for( wrapped_vehicle &veh : get_map().get_vehicles() ) {
+    for( wrapped_vehicle &veh : g->runtime().current_map().get_vehicles() ) {
         vehicle *v = veh.v;
         if( v->magic ) {
             for( const vpart_reference &vp : v->get_all_parts() ) {
@@ -320,8 +332,8 @@ static void append_game_chat_menu_entries( const Character &player_character,
 
 bool build_game_chat_context( const std::optional<tripoint_bub_ms> &p, game_chat_context &ctx )
 {
-    map &here = get_map();
     Character &player_character = get_player_character();
+    map &here = target_map( player_character );
     ctx.volume = ccb::domains::character::get_shout_volume( player_character );
 
     ctx.available = g->get_creatures_if( [&]( const Creature & guy ) {
@@ -450,7 +462,9 @@ void start_seminar_for_selection( Character &player_character, const std::vector
 bool apply_game_chat_move_to_pos( const std::vector<npc *> &followers, int npcselect,
                                   const tripoint_bub_ms &pos, std::string &yell_msg )
 {
-    map &here = get_map();
+    map &here = ( !followers.empty() && followers.front() != nullptr )
+                ? target_map( *followers.front() )
+                : g->runtime().current_map();
     if( here.impassable( pos ) ) {
         add_msg( m_info, _( "This destination can't be reached." ) );
         return false;

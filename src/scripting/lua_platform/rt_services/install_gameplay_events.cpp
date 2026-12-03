@@ -89,6 +89,16 @@ tripoint_abs_ms require_environment_absolute_position(
     return tripoint_abs_ms( position.to_native() );
 }
 
+map &resolve_environment_map( const std::weak_ptr<runtime> &weak )
+{
+    const std::shared_ptr<runtime> owner = weak.lock();
+    if( owner && owner->world_runtime != nullptr &&
+        owner->world_runtime->active_map_context() != nullptr ) {
+        return owner->world_runtime->current_map();
+    }
+    return g->runtime().current_map();
+}
+
 void install_gameplay_strings( sol::state &lua, sol::table &gameplay )
 {
     sol::table strings = lua.create_table();
@@ -312,12 +322,13 @@ void install_environment_dimensions( sol::table &environment,
 void install_environment_spatial( sol::table &environment,
                                   const service_install_context &ctx )
 {
+    const std::weak_ptr<runtime> weak = ctx.weak;
     const auto &require_read = ctx.require_read;
     const auto &require_write = ctx.require_write;
-    environment.set_function( "is_outside", [require_read](
+    environment.set_function( "is_outside", [weak, require_read](
     const cata::lua_platform::script_tripoint_coord & position ) {
         require_read();
-        map &here = get_map();
+        map &here = resolve_environment_map( weak );
         const tripoint_abs_ms absolute = require_environment_absolute_position(
                                              position, "services.gameplay.environment.is_outside" );
         if( !here.inbounds( absolute ) ) {
@@ -325,24 +336,24 @@ void install_environment_spatial( sol::table &environment,
         }
         return here.is_outside( here.get_bub( absolute ) );
     } );
-    environment.set_function( "is_passable", [require_read](
+    environment.set_function( "is_passable", [weak, require_read](
     const cata::lua_platform::script_tripoint_coord & position ) {
         require_read();
-        map &here = get_map();
+        map &here = resolve_environment_map( weak );
         const tripoint_abs_ms absolute = require_environment_absolute_position(
                                              position, "services.gameplay.environment.is_passable" );
         return !here.impassable( here.get_bub( absolute ) );
     } );
-    environment.set_function( "marlossify", [require_write](
+    environment.set_function( "marlossify", [weak, require_write](
     const cata::lua_platform::script_tripoint_coord & position ) {
         require_write();
-        map &here = get_map();
+        map &here = resolve_environment_map( weak );
         const tripoint_abs_ms absolute = require_environment_absolute_position(
                                              position, "services.gameplay.environment.marlossify" );
         fungal_effects().marlossify( here.get_bub( absolute ) );
     } );
     environment.set_function( "line_of_sight",
-                              [require_read](
+                              [weak, require_read](
                                   const cata::lua_platform::script_tripoint_coord & from,
                                   const cata::lua_platform::script_tripoint_coord & to,
                                   const double range,
@@ -358,7 +369,7 @@ void install_environment_spatial( sol::table &environment,
             throw std::invalid_argument(
                 "services.gameplay.environment.line_of_sight range must truncate to a native int" );
         }
-        map &here = get_map();
+        map &here = resolve_environment_map( weak );
         const tripoint_bub_ms first = here.get_bub( require_environment_absolute_position(
                 from, "services.gameplay.environment.line_of_sight" ) );
         const tripoint_bub_ms second = here.get_bub( require_environment_absolute_position(
@@ -371,9 +382,10 @@ void install_environment_spatial( sol::table &environment,
 void install_environment_tile_mutations( sol::table &environment,
         const service_install_context &ctx )
 {
+    const std::weak_ptr<runtime> weak = ctx.weak;
     const auto &require_read = ctx.require_read;
     const auto &require_write = ctx.require_write;
-    environment.set_function( "furniture_has_flag", [require_read](
+    environment.set_function( "furniture_has_flag", [weak, require_read](
     const cata::lua_platform::script_tripoint_coord & position, const std::string & flag ) {
         require_read();
         if( flag.empty() || flag.size() > 256 || flag.find( '\0' ) != std::string::npos ) {
@@ -385,14 +397,14 @@ void install_environment_tile_mutations( sol::table &environment,
             throw std::invalid_argument(
                 "services.gameplay.environment.furniture_has_flag requires an absolute map-square Tripoint" );
         }
-        map &here = get_map();
+        map &here = resolve_environment_map( weak );
         const tripoint_abs_ms absolute( position.to_native() );
         if( !here.inbounds( absolute ) ) {
             return false;
         }
         return here.furn( here.get_bub( absolute ) )->has_flag( flag );
     } );
-    environment.set_function( "terrain_id", [require_read](
+    environment.set_function( "terrain_id", [weak, require_read](
     const cata::lua_platform::script_tripoint_coord & position ) {
         require_read();
         if( position.native_origin() != coords::origin::abs ||
@@ -400,11 +412,11 @@ void install_environment_tile_mutations( sol::table &environment,
             throw std::invalid_argument(
                 "services.gameplay.environment.terrain_id requires an absolute map-square Tripoint" );
         }
-        map &here = get_map();
+        map &here = resolve_environment_map( weak );
         const tripoint_abs_ms absolute( position.to_native() );
         return here.ter( here.get_bub( absolute ) ).id().str();
     } );
-    environment.set_function( "furniture_id", [require_read](
+    environment.set_function( "furniture_id", [weak, require_read](
     const cata::lua_platform::script_tripoint_coord & position ) {
         require_read();
         if( position.native_origin() != coords::origin::abs ||
@@ -412,7 +424,7 @@ void install_environment_tile_mutations( sol::table &environment,
             throw std::invalid_argument(
                 "services.gameplay.environment.furniture_id requires an absolute map-square Tripoint" );
         }
-        map &here = get_map();
+        map &here = resolve_environment_map( weak );
         const tripoint_abs_ms absolute( position.to_native() );
         return here.furn( here.get_bub( absolute ) ).id().str();
     } );
@@ -469,8 +481,9 @@ void install_environment_tile_mutations( sol::table &environment,
 void install_environment_tile_queries( sol::table &environment,
                                        const service_install_context &ctx )
 {
+    const std::weak_ptr<runtime> weak = ctx.weak;
     const auto &require_read = ctx.require_read;
-    environment.set_function( "field_exists", [require_read](
+    environment.set_function( "field_exists", [weak, require_read](
                                   const cata::lua_platform::script_tripoint_coord & position, const std::string & field_id,
     const sol::optional<bool> &alive_only ) {
         require_read();
@@ -483,12 +496,12 @@ void install_environment_tile_queries( sol::table &environment,
             throw std::invalid_argument(
                 "services.gameplay.environment.field_exists requires an absolute map-square Tripoint" );
         }
-        map &here = get_map();
+        map &here = resolve_environment_map( weak );
         const tripoint_abs_ms absolute( position.to_native() );
         return here.field_at( here.get_bub( absolute ) ).find_field(
                    field_type_id( field_id ), alive_only.value_or( true ) ) != nullptr;
     } );
-    environment.set_function( "terrain_has_flag", [require_read](
+    environment.set_function( "terrain_has_flag", [weak, require_read](
     const cata::lua_platform::script_tripoint_coord & position, const std::string & flag ) {
         require_read();
         if( flag.empty() || flag.size() > 256 || flag.find( '\0' ) != std::string::npos ) {
@@ -500,11 +513,11 @@ void install_environment_tile_queries( sol::table &environment,
             throw std::invalid_argument(
                 "services.gameplay.environment.terrain_has_flag requires an absolute map-square Tripoint" );
         }
-        map &here = get_map();
+        map &here = resolve_environment_map( weak );
         const tripoint_abs_ms absolute( position.to_native() );
         return here.ter( here.get_bub( absolute ) )->has_flag( flag );
     } );
-    environment.set_function( "is_divable", [require_read](
+    environment.set_function( "is_divable", [weak, require_read](
     const cata::lua_platform::script_tripoint_coord & position ) {
         require_read();
         if( position.native_origin() != coords::origin::abs ||
@@ -512,10 +525,10 @@ void install_environment_tile_queries( sol::table &environment,
             throw std::invalid_argument(
                 "services.gameplay.environment.is_divable requires an absolute map-square Tripoint" );
         }
-        map &here = get_map();
+        map &here = resolve_environment_map( weak );
         return here.is_divable( here.get_bub( tripoint_abs_ms( position.to_native() ) ) );
     } );
-    environment.set_function( "is_indoor_tile", [require_read](
+    environment.set_function( "is_indoor_tile", [weak, require_read](
     const cata::lua_platform::script_tripoint_coord & position ) {
         require_read();
         if( position.native_origin() != coords::origin::abs ||
@@ -523,7 +536,7 @@ void install_environment_tile_queries( sol::table &environment,
             throw std::invalid_argument(
                 "services.gameplay.environment.is_indoor_tile requires an absolute map-square Tripoint" );
         }
-        map &here = get_map();
+        map &here = resolve_environment_map( weak );
         const tripoint_bub_ms bub = here.get_bub(
                                         tripoint_abs_ms( position.to_native() ) );
         if( !here.inbounds( bub ) ) {

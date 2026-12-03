@@ -104,6 +104,7 @@
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const bionic_id bio_cqb( "bio_cqb" );
 static const character_modifier_id
@@ -278,7 +279,11 @@ bool ccb::domains::character::handle_melee_wear( Character &char_self,  item_loc
                 if( comp.typeId() == big_comp && !char_self.has_wield_conflicts( comp ) ) {
                     char_self.wield( comp );
                 } else {
-                    get_map().add_item_or_charges( char_self.pos_bub(), comp );
+                    map &here = ( char_self.world() != nullptr &&
+                                  char_self.world()->active_map_context() != nullptr )
+                                ? char_self.world()->current_map()
+                                : g->runtime().current_map();
+                    here.add_item_or_charges( char_self.pos_bub(), comp );
                 }
             }
         }

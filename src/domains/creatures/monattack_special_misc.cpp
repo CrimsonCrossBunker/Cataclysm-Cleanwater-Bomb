@@ -1,6 +1,18 @@
 #include "mon_internal.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const damage_type_id damage_bash( "bash" );
 static const efftype_id effect_absorbed_acidic( "absorbed_acidic" );
@@ -19,7 +31,7 @@ static const mtype_id mon_zombie_gasbag_impaler( "mon_zombie_gasbag_impaler" );
 
 bool mattack::upgrade( monster *z )
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     std::vector<monster *> targets;
     for( monster &zed : g->all_monsters() ) {
@@ -89,7 +101,8 @@ bool mattack::breathe( monster *z )
     bool able = z->type->id == hub_type;
     creature_tracker &creatures = get_creature_tracker();
     if( !able ) {
-        for( const tripoint_bub_ms &dest : get_map().points_in_radius( z->pos_bub(), spawn_radius ) ) {
+        for( const tripoint_bub_ms &dest : target_map( z ).points_in_radius( z->pos_bub(),
+                spawn_radius ) ) {
             monster *const mon = creatures.creature_at<monster>( dest );
             if( mon && mon->type->id == hub_type ) {
                 able = true;
@@ -111,7 +124,7 @@ bool mattack::breathe( monster *z )
 
 bool mattack::brandish( monster *z )
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     if( z->friendly ) {
         // TODO: handle friendly monsters
@@ -129,7 +142,7 @@ bool mattack::brandish( monster *z )
 
 bool mattack::flesh_golem( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     if( !z->can_act() ) {
         return false;
@@ -193,7 +206,7 @@ bool mattack::flesh_golem( monster *z )
 
 bool mattack::tindalos_teleport( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     Creature *target = z->attack_target();
     if( target == nullptr ) {
@@ -242,7 +255,7 @@ bool mattack::tindalos_teleport( monster *z )
 
 bool mattack::flesh_tendril( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     Creature *target = z->attack_target();
 
@@ -300,7 +313,7 @@ bool mattack::flesh_tendril( monster *z )
 
 bool mattack::zombie_fuse( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     monster *critter = nullptr;
     creature_tracker &creatures = get_creature_tracker();

@@ -34,6 +34,7 @@
 #include "item_location.h"
 #include "item_wakeup.h"
 #include "magic.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "math_parser.h"
 #include "math_parser_diag_value.h"

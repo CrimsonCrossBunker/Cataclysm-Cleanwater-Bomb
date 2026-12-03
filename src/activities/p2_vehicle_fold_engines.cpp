@@ -9,8 +9,10 @@
 #include "craft_reservation.h"
 #include "enums.h"
 #include "flag.h"
+#include "game.h"
 #include "json.h"
 #include "line.h"
+#include "map.h"
 #include "map_selector.h"
 #include "mapdata.h"
 #include "messages.h"
@@ -33,6 +35,18 @@
 #include "domains/map/map_vehicle_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const bionic_id bio_remote( "bio_remote" );
 static const itype_id itype_animal( "animal" );
@@ -43,7 +57,7 @@ static const vproto_id vehicle_prototype_none( "none" );
 
 vehicle *vehicle_folding_activity_actor::resolve_target( Character &who ) const
 {
-    map &here = get_map();
+    map &here = target_map( who );
     if( operator_id != who.getID() || vehicle_id <= 0 || part_id <= 0 ||
         !here.inbounds( target_pos ) ) {
         return nullptr;
@@ -75,7 +89,7 @@ static void finish_folded_item_drop( Character &who, item_location result )
     if( !result ) {
         return;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const auto context = here.get_context_reference();
     const character_action_guard lifetime( who );
     if( !lifetime ) {
@@ -103,7 +117,7 @@ static void finish_folded_item_drop( Character &who, item_location result )
 
 bool vehicle_folding_activity_actor::fold_vehicle( Character &p, bool check_only ) const
 {
-    map &here = get_map();
+    map &here = target_map( p );
     const character_action_guard lifetime( p );
     if( !lifetime ) {
         return false;
@@ -208,12 +222,15 @@ void vehicle_folding_activity_actor::start( player_activity &act, Character &p )
         act.set_to_null();
         return;
     }
-    if( p.get_grab_type() == object_type::VEHICLE && ccb::domains::character::validate_grab( p,  get_map() ) ) {
-        const optional_vpart_position grabbed = get_map().veh_at( p.pos_bub() + p.body_state().grab_point );
-        if( grabbed && grabbed->vehicle().uid().get_value() == vehicle_id ) {
-            const std::string name = grabbed->vehicle().name;
-            p.grab( object_type::NONE );
-            p.add_msg_if_player( _( "You let go of %s." ), name );
+    if( p.get_grab_type() == object_type::VEHICLE ) {
+        map &here = target_map( p );
+        if( ccb::domains::character::validate_grab( p, here ) ) {
+            const optional_vpart_position grabbed = here.veh_at( p.pos_bub() + p.body_state().grab_point );
+            if( grabbed && grabbed->vehicle().uid().get_value() == vehicle_id ) {
+                const std::string name = grabbed->vehicle().name;
+                p.grab( object_type::NONE );
+                p.add_msg_if_player( _( "You let go of %s." ), name );
+            }
         }
     }
     act.moves_total = to_moves<int>( folding_time );
@@ -283,7 +300,7 @@ bool vehicle_unfolding_activity_actor::unfold_vehicle( Character &p, bool check_
         p.cant_do_underwater() || ccb::domains::character::cant_do_mounted( p ) ) {
         return false;
     }
-    map &here = get_map();
+    map &here = target_map( p );
     const auto layout_fits = [&]( const vehicle & candidate ) {
         const vehicle_part_range parts = candidate.get_all_parts();
         if( parts.begin() == parts.end() ) {
@@ -388,7 +405,7 @@ void vehicle_unfolding_activity_actor::do_turn( player_activity &act, Character 
 
 static void return_folded_vehicle_item( Character &who, item value )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const tripoint_bub_ms position = who.pos_bub();
     item &placed = here.add_item( position, std::move( value ) );
     if( !placed.is_null() ) {
@@ -454,7 +471,7 @@ void start_engines_activity_actor::start( player_activity &act, Character & )
 
 vehicle *start_engines_activity_actor::target_vehicle( Character &who ) const
 {
-    map &here = get_map();
+    map &here = target_map( who );
     vehicle *target = vehicle_id > 0 ? vehicle::find_vehicle_by_uid( here, vehicle_id ) : nullptr;
     if( vehicle_id == 0 ) {
         // Old saves have only a relative engine position. Resolve it for the
@@ -526,7 +543,7 @@ void start_engines_activity_actor::canceled( player_activity &, Character &who )
     if( take_control ) {
         // Cancel the control acquired for this startup, even if its controls
         // or vehicle disappeared. A newly selected remote vehicle is independent.
-        vehicle *remote = resolve_remote_vehicle( who, get_map() );
+        vehicle *remote = resolve_remote_vehicle( who, target_map( who ) );
         if( !remote || remote->uid().get_value() == vehicle_id ) {
             who.body_state().controlling_vehicle = false;
         }
@@ -541,7 +558,7 @@ void start_engines_activity_actor::finish( player_activity &act, Character &who 
         return;
     }
     act.set_to_null();
-    map &here = get_map();
+    map &here = target_map( who );
 
     int attempted = 0;
     int non_muscle_attempted = 0;

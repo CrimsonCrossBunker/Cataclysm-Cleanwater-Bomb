@@ -4,6 +4,18 @@
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const activity_id ACT_RELOAD( "ACT_RELOAD" );
 static const ammo_effect_str_id ammo_effect_DRAW_AS_LINE( "DRAW_AS_LINE" );
@@ -42,7 +54,7 @@ bool mattack::acid( monster *z )
         return false;
     }
 
-    map &here = get_map();
+    map &here = target_map( z );
     // Can't see/reach target, no attack
     if( !z->sees( here,  *target ) ||
         !here.clear_path( z->pos_bub(), target->pos_bub(), 10, 1, 100 ) ) {
@@ -88,7 +100,7 @@ bool mattack::acid( monster *z )
 
 bool mattack::acid_barf( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     if( !z->can_act() ) {
         return false;
@@ -154,7 +166,7 @@ bool mattack::acid_barf( monster *z )
 
 bool mattack::shockstorm( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
     const tripoint_bub_ms z_pos = z->pos_bub( here );
 
     if( !z->can_act() ) {
@@ -232,7 +244,7 @@ bool mattack::shocking_reveal( monster *z )
 
 bool mattack::pull_metal_weapon( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     ////////////////////////////////////////////////////////////////////////////////////////////////
     // Constants and Configuration
@@ -358,7 +370,7 @@ void revive_selected_corpse( monster *z, map &here, Character &player_character,
 
 bool mattack::resurrect( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     if( one_in( static_cast<int>( 15 * static_cast<double>( z->get_speed_base() ) /
                                   static_cast<double>( z->type->speed ) ) ) ) {
@@ -506,7 +518,7 @@ bool mattack::smash( monster *z )
 
 bool mattack::lunge( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     if( !z->can_act() ) {
         return false;
@@ -583,7 +595,7 @@ bool mattack::lunge( monster *z )
 
 bool mattack::evolve_kill_strike( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     Creature *target = z->attack_target();
     if( target == nullptr ||

@@ -27,6 +27,7 @@
 #include "item_location.h"
 #include "itype.h"
 #include "json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_handle.h"
 #include "lua_platform_runtime.h"
 #include "lua_platform_sol.h"

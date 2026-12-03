@@ -16,6 +16,7 @@
 #include "item_stack.h"
 #include "json.h"
 #include "map.h"
+#include "sim/world/world_runtime.h"
 #include "mapdata.h"
 #include "player_activity.h"
 #include "ret_val.h"
@@ -335,7 +336,7 @@ const comfort_data &comfort_data::human()
 
 int comfort_data::human_comfort_at( const tripoint_bub_ms &p )
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
     const optional_vpart_position vp = here.veh_at( p );
     const furn_id &furn = here.furn( p );
     const trap &trap = here.tr_at( p );
@@ -354,7 +355,7 @@ int comfort_data::human_comfort_at( const tripoint_bub_ms &p )
 
 bool comfort_data::try_get_sleep_aid_at( const tripoint_bub_ms &p, item &result )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const optional_vpart_position vp = here.veh_at( p );
     const map_stack items = here.i_at( p );
     item_stack::const_iterator begin = items.begin();
@@ -420,7 +421,9 @@ bool comfort_data::condition::is_condition_true( const Character &guy,
         const tripoint_bub_ms &p ) const
 {
     bool result = false;
-    const map &here = get_map();
+    const map &here = ( guy.world() != nullptr &&
+                        guy.world()->active_map_context() != nullptr ) ? guy.world()->current_map() :
+                      g->runtime().current_map();
     const optional_vpart_position vp = here.veh_at( p );
     const trap &trap = here.tr_at( p );
     switch( ccategory ) {
@@ -525,7 +528,9 @@ void comfort_data::response::add_try_msgs( const Character &guy ) const
     if( comfort > COMFORT_NEUTRAL ) {
         guy.add_msg_if_player( m_good, _( "This is a comfortable place to sleep." ) );
     } else {
-        const map &here = get_map();
+        const map &here = ( guy.world() != nullptr &&
+                            guy.world()->active_map_context() != nullptr ) ? guy.world()->current_map() :
+                          g->runtime().current_map();
         if( const optional_vpart_position &vp = here.veh_at( last_position ) ) {
             if( const std::optional<vpart_reference> aisle = vp.part_with_feature( "AISLE", true ) ) {
                 //~ %1$s: vehicle name, %2$s: vehicle part name

@@ -41,6 +41,8 @@
 
 enum class veh_spawn_status : int;
 
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/vehicles/vehicles_internal.h"
 namespace cata::lua_platform::vehicles_detail
 {
@@ -56,9 +58,12 @@ sol::table is_player_controlling_vehicle(
     if( entry == nullptr ) {
         return make_game_error_result( state, *error );
     }
+    const map &here = ( entry->world() != nullptr &&
+                        entry->world()->active_map_context() != nullptr ) ? entry->world()->current_map() :
+                      g->runtime().current_map();
     return make_game_value_result(
                state, sol::make_object(
-                   state, entry->player_in_control( get_map(), get_avatar() ) ) );
+                   state, entry->player_in_control( here, get_avatar() ) ) );
 }
 
 vehicle_spawn_options read_vehicle_spawn_options(
@@ -112,7 +117,7 @@ sol::table spawn_vehicle(
 {
     require_vehicle_prototype_id( prototype, "services.vehicles.spawn" );
     const vehicle_spawn_options options = read_vehicle_spawn_options( requested );
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_bub_ms local = require_loaded_position(
                                       here, position, "services.vehicles.spawn" );
     vehicle *created = here.add_vehicle(
@@ -159,8 +164,11 @@ sol::table destroy_live_vehicle(
     value["position"] = script_tripoint_coord::from_native(
                             coords::origin::abs, coords::scale::map_square,
                             entry->pos_abs().raw() );
+    map &here = ( entry->world() != nullptr &&
+                  entry->world()->active_map_context() != nullptr ) ? entry->world()->current_map() :
+                g->runtime().current_map();
     retire_vehicle_handle_identity( *entry );
-    get_map().destroy_vehicle( entry );
+    here.destroy_vehicle( entry );
     value["destroyed"] = true;
     value["handle_stale"] = true;
     return make_game_value_result(
@@ -226,7 +234,7 @@ sol::table vehicle_has_part_flag(
 void mark_vehicle_for_service( vehicle &target, const double repair_multiplier,
                                const double install_multiplier )
 {
-    for( wrapped_vehicle &wrapped : get_map().get_vehicles() ) {
+    for( wrapped_vehicle &wrapped : g->runtime().current_map().get_vehicles() ) {
         if( wrapped.v != nullptr ) {
             wrapped.v->remove_value( vehicle_service_target );
         }
@@ -417,7 +425,7 @@ sol::table list_loaded_vehicles(
     sol::state_view state( lua );
     sol::table items = state.create_table();
     std::size_t count = 0;
-    for( wrapped_vehicle &elem : get_map().get_vehicles() ) {
+    for( wrapped_vehicle &elem : g->runtime().current_map().get_vehicles() ) {
         if( elem.v == nullptr ) {
             continue;
         }

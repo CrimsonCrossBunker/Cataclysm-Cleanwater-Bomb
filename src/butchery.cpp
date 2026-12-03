@@ -57,6 +57,7 @@
 #include "translations.h"
 #include "sim/prompts/crafting_prompt_port.h"
 #include "sim/prompts/item_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "units.h"
 #include "weakpoint.h"
 #include "domains/character/char_crafting_ops.h"
@@ -235,7 +236,8 @@ bool character_has_butchery_empathy( const Character &character, const mtype_id 
 
 static std::string butchery_empathy_prompt( const Character &you, const mtype_id &monster )
 {
-    const map &here = get_map();
+    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                      you.world()->current_map() : g->runtime().current_map();
     const bool you_empathize = character_has_butchery_empathy( you, monster );
     bool nearby_empathetic_npc = false;
     for( const npc &guy : g->all_npcs() ) {
@@ -280,7 +282,8 @@ static bool check_anger_empathetic_npcs_with_cannibalism( const Character &you,
         // never apply another player's deed to the host's op_of_u in the interim.
         return true;
     }
-    const map &here = get_map();
+    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                      you.world()->current_map() : g->runtime().current_map();
     for( npc &guy : g->all_npcs() ) {
         if( guy.is_active() && guy.sees( here, you ) &&
             character_has_butchery_empathy( guy, monster ) ) {
@@ -320,7 +323,8 @@ void butchery_selection::deserialize( const JsonObject &data )
 
 bool accessible_butchery_corpse( Character &who, const item_location &corpse )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     return corpse && corpse->is_corpse() &&
            !activity_helpers::activity_item_reserved_for_other( *corpse, who ) &&
            resolve_item_source( who, here, capture_item_source( who, corpse ) ) == corpse &&
@@ -333,7 +337,8 @@ bool query_butchery_selection( Character &who, const std::vector<item_location> 
 {
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     const character_action_guard lifetime( who );
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     const auto context = here.get_context_reference();
     const auto origin = who.pos_abs();
     selected.clear();
@@ -380,7 +385,8 @@ bool query_butchery_selection( Character &who, const std::vector<item_location> 
 
 bool start_owned_butchery( Character &who, const std::vector<butchery_selection> &selected )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     if( cata_mp::is_client_mode() || who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() ||
         !who.has_morale_to_craft() || selected.empty() ) {
         return false;
@@ -1055,7 +1061,8 @@ static std::optional<bool> collect_butchery_products( const butchery_data &bt, C
         std::vector<butchery_product> &products )
 {
     const character_action_guard lifetime( you );
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     const auto context = here.get_context_reference();
     const auto generation = you.mind().activity.identity_generation();
     const auto origin = you.pos_abs();
@@ -1298,7 +1305,8 @@ static bool transfer_placed_butchery_products(
 
 std::vector<item_location> destroy_the_carcass( const butchery_data &bd, Character &you )
 {
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const auto generation = you.mind().activity.identity_generation();

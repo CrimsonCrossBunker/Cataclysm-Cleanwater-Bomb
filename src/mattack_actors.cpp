@@ -32,6 +32,17 @@
 #include "enums.h"
 #include "flexbuffer_json.h"
 #include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    return ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
+           ? who.world()->current_map()
+           : g->runtime().current_map();
+}
+} // namespace
 #include "generic_factory.h"
 #include "gun_mode.h"
 #include "item.h"
@@ -188,7 +199,7 @@ bool leap_actor::call( monster &z ) const
         add_msg_debug( debugmode::DF_MATTACK, "Leaping without a target disabled" );
         return false;
     }
-    map &here = get_map();
+    map &here = target_map( z );
     const tripoint_bub_ms target = here.get_bub( target_abs );
     add_msg_debug( debugmode::DF_MATTACK, "Target at coordinates %s",
                    target.to_string_writable() );
@@ -327,7 +338,7 @@ void mon_action_actor::load_internal( const JsonObject &obj, const std::string &
 
 bool mon_action_actor::call( monster &mon ) const
 {
-    map &here = get_map();
+    map &here = target_map( mon );
     Creature *target = ( allow_no_target ) ? nullptr : mon.attack_target();
 
     if( !mon.can_act() ) {
@@ -414,7 +425,7 @@ bool mon_spellcasting_actor::call( monster &mon ) const
     if( !spell_data.self && !allow_no_target ) {
         Creature *tgt_creature = get_creature_tracker().creature_at( target );
         if( tgt_creature && mon.is_underwater() && !tgt_creature->is_underwater() &&
-            get_map().has_flag_ter_or_furn( ter_furn_flag::TFLAG_SWIM_UNDER, mon.pos_bub() ) ) {
+            target_map( mon ).has_flag_ter_or_furn( ter_furn_flag::TFLAG_SWIM_UNDER, mon.pos_bub() ) ) {
             return false;
         }
     }
@@ -579,7 +590,7 @@ static bool target_is_on_airborne_vehicle_or_ladder( const map &here,
 
 Creature *melee_actor::find_target( monster &z ) const
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     if( !z.can_act() ) {
         return nullptr;
@@ -791,7 +802,7 @@ int prepare_grab_bodypart( monster &z, Creature *target, const melee_actor &acto
 
     if( target->has_effect_with_flag( json_flag_GRAB ) && actor.grab_data.exclusive_grab ) {
         add_msg_debug( debugmode::DF_MATTACK, "Exclusive grab, begin filtering" );
-        map &here = get_map();
+        map &here = target_map( z );
         const tripoint_range<tripoint_bub_ms> &surrounding = here.points_in_radius( target->pos_bub(), 1, 0 );
         creature_tracker &creatures = get_creature_tracker();
         for( const effect &eff : target->get_effects_with_flag( json_flag_GRAB ) ) {
@@ -920,7 +931,7 @@ int melee_actor::do_grab( monster &z, Creature *target, bodypart_id bp_id ) cons
     if( !target ) {
         return -1;
     }
-    map &here = get_map();
+    map &here = target_map( z );
     tripoint_bub_ms monster_pos = z.pos_bub( here );
     tripoint_bub_ms target_pos = target->pos_bub( here );
 
@@ -1033,7 +1044,7 @@ std::vector<bodypart_id> melee_actor::pick_bodyparts_hit( const Creature *target
 
 bool melee_actor::call( monster &z ) const
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     Creature *target = find_target( z );
     if( target == nullptr ) {
@@ -1156,7 +1167,7 @@ bool melee_actor::call( monster &z ) const
 
 void melee_actor::on_damage( monster &z, Creature &target, dealt_damage_instance &dealt ) const
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     if( target.capabilities().requires_prompts ) {
         sfx::play_variant_sound( "mon_bite", "bite_hit", sfx::get_heard_volume( z.pos_bub() ),
@@ -1362,7 +1373,7 @@ bool gun_actor::try_return_fire( monster &z, const tripoint_bub_ms &fire_point,
 
 bool gun_actor::call( monster &z ) const
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     Creature *target;
     tripoint_bub_ms aim_at;
@@ -1564,7 +1575,7 @@ bool gun_actor::shoot( monster &z, const tripoint_bub_ms &target, const gun_mode
             z.set_value( firing_turn_key, second );
         }
         const gun_mode active_mode = ccb::domains::items::gun_current_mode( *(tmp.get_wielded_item()) );
-        const int fired = tmp.fire_gun( get_map(), target, active_mode );
+        const int fired = tmp.fire_gun( target_map( z ), target, active_mode );
         z.ammo[ammo_type] -= fired;
         if( active_mode.fixed_burst() ) {
             z.mod_moves( -firearm_burst_move_cost( std::max( 1, fired ), active_mode.rpm, z.get_speed() ) );

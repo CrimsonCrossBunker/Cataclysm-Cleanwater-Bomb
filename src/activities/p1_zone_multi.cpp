@@ -27,6 +27,7 @@
 #include "event.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "gates.h"
 #include "iexamine.h"
 #include "item_location.h"
@@ -34,6 +35,7 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
+#include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
 #include "math_parser_diag_value.h"
@@ -56,6 +58,18 @@
 #include "vpart_range.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const activity_id ACT_FETCH_REQUIRED( "ACT_FETCH_REQUIRED" );
 static const activity_id ACT_OPERATION( "ACT_OPERATION" );
@@ -265,7 +279,7 @@ bool multi_zone_activity_actor::simulate_turn( player_activity &act, Character &
     if( !check_only ) {
         start( act, you );
     }
-    map &here = get_map();
+    map &here = target_map( you );
     const tripoint_abs_ms abspos = here.get_abs( you.pos_bub() );
     // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
     player_activity current_act_copy = act;
@@ -347,7 +361,7 @@ requirement_check_result multi_zone_activity_actor::check_requirements( Characte
         bool check_only )
 {
     const zone_query_context query = query_for( you );
-    map &here = get_map();
+    map &here = target_map( you );
     zone_manager &mgr = zone_manager::get_manager();
     const activity_id act_id = get_type();
 
@@ -465,7 +479,7 @@ requirement_check_result multi_zone_activity_actor::fetch_requirements( Characte
         const tripoint_bub_ms &src_loc, const std::unordered_set<tripoint_abs_ms> &src_set )
 {
 
-    map &here = get_map();
+    map &here = target_map( you );
 
     if( const npc *npc_you = you.as_npc();
         npc_you != nullptr && !ccb::domains::character::is_player_controlled( you ) &&
@@ -537,7 +551,7 @@ bool fetch_required_activity_actor::fetch_activity_valid( const Character &you )
 std::unordered_set<tripoint_abs_ms> fetch_required_activity_actor::multi_activity_locations(
     Character &you )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     std::unordered_set<tripoint_abs_ms> src_set;
 
     // get the right zones for the items in the requirements.

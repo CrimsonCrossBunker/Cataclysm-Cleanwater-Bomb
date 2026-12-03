@@ -22,6 +22,7 @@
 #include "game.h"
 #include "item.h"
 #include "json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "npc.h"

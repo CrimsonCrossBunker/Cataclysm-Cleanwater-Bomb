@@ -10,8 +10,10 @@
 #include "color.h"
 #include "enums.h"
 #include "explosion.h"
+#include "game.h"
 #include "line.h"
 #include "map.h"
+#include "sim/world/world_runtime.h"
 #include "units.h"
 
 // Pure geometry. Reuses the same map-free primitives the spell shapes use
@@ -94,7 +96,7 @@ void explosion_handler::play_vfx( const vfx_emit &e )
     // effect can reach, so light can't bleed through walls"). The origin tile is
     // always kept. Range is the shape's own reach (disc radius / beam range), with
     // a floor so a point/degenerate emit still lights its own tile.
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const int los_range = std::max( { 1, e.radius, e.range } );
     // The modern overlay ignores the per-tile nc_color (the recipe drives the
     // colour); it only needs the tile keys. Pass a placeholder colour.

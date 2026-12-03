@@ -30,6 +30,7 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
+#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "messages.h"
@@ -39,6 +40,7 @@
 #include "player_activity.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "activity_actor_definitions.h"
@@ -131,7 +133,8 @@ int mp_compute_activity_pct( const player_activity &act )
     // (same 10,000,000 = 100% scale as crafting), held in the build actor, not in
     // moves_total — which the actor pins to 1, so the moves_total branch reads 0%.
     if( act.actor ) {
-        if( const std::optional<int> counter = act.actor->explicit_progress_counter( get_map() ) ) {
+        if( const std::optional<int> counter = act.actor->explicit_progress_counter(
+                g->runtime().current_map() ) ) {
             return std::clamp( *counter / 100000, 0, 100 );
         }
     }
@@ -413,7 +416,13 @@ bool is_client_host_at( const tripoint_abs_ms &abs )
         return false;
     }
     npc *hnpc = mp_host_view_actor();
-    return hnpc && get_map().get_abs( hnpc->pos_bub() ) == abs;
+    if( !hnpc ) {
+        return false;
+    }
+    const map &here = ( hnpc->world() != nullptr &&
+                        hnpc->world()->active_map_context() != nullptr ) ? hnpc->world()->current_map() :
+                      g->runtime().current_map();
+    return here.get_abs( hnpc->pos_bub() ) == abs;
 }
 
 bool client_suppress_self_gravity( const Character &who )

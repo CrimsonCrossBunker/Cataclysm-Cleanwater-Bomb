@@ -39,6 +39,7 @@
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "sim/world/world_runtime.h"
 
 namespace
 {
@@ -244,7 +245,8 @@ void drink_vehicle_liquid( Character &who, map &here, item_location liquid )
 void vehicle_liquid_transfer_turn( player_activity &act, Character &who, const item_source &source,
                                    const unload_liquid_choice &destination )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     item_location liquid = resolve_vehicle_water_source( who, here, source );
     liquid_dest_opt to;
     std::optional<int> destination_tank;

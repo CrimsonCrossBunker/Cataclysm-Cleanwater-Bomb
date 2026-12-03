@@ -128,7 +128,7 @@ units::temperature_delta get_heat_radiation( const tripoint_bub_ms &location )
 {
     units::temperature_delta temp_mod = units::from_kelvin_delta( 0 );
     Character &player_character = get_player_character();
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     // Convert it to an int id once, instead of 139 times per turn
     const field_type_id fd_fire_int = fd_fire.id();
     for( const tripoint_bub_ms &dest : here.points_in_radius( location, 6 ) ) {
@@ -171,7 +171,7 @@ int get_best_fire( const tripoint_bub_ms &location )
 {
     int best_fire = 0;
     Character &player_character = get_player_character();
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     // Convert it to an int id once, instead of 139 times per turn
     const field_type_id fd_fire_int = fd_fire.id();
     for( const tripoint_bub_ms &dest : here.points_in_radius( location, 6 ) ) {
@@ -207,7 +207,7 @@ int get_best_fire( const tripoint_bub_ms &location )
 units::temperature_delta get_convection_temperature( const tripoint_bub_ms &location )
 {
     units::temperature_delta temp_mod = units::from_kelvin_delta( 0 );
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     // Directly on lava tiles
     units::temperature_delta lava_mod = here.tr_at( location ).has_flag(
                                             json_flag_CONVECTS_TEMPERATURE ) ?
@@ -519,7 +519,7 @@ void finish_fling_landing( const game &gm, map &here, Creature *c, Character *yo
 void game::knockback( std::vector<tripoint_bub_ms> &traj, int stun, int dam_mult )
 {
     tripoint_bub_ms tp = traj.front();
-    map &here = get_map();
+    map &here = runtime().current_map();
     const tripoint_bub_ms pos = sim_world().u.pos_bub( here );
 
     creature_tracker &creatures = get_creature_tracker();
@@ -547,7 +547,7 @@ bool game::fling_creature( Creature *c, const units::angle &dir, float flvel, bo
         return false;
     }
 
-    map &here = get_map();
+    map &here = runtime().current_map();
     tripoint_bub_ms pos = c->pos_bub( here );
     const bool is_u = c == &sim_world().u;
     const bool animate = is_u || get_option<bool>( "ANIMATIONS" );

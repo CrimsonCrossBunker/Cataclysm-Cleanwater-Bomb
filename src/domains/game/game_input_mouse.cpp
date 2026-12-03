@@ -2,6 +2,7 @@
 #include "domains/game/game_internal.h"
 #include "sim/session/viewport_presentation_port.h"
 #include "sim/prompts/session_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
 
@@ -117,12 +118,12 @@
 
 vehicle *game::remoteveh()
 {
-    return get_remote_vehicle( sim_world().u, get_map() );
+    return get_remote_vehicle( sim_world().u, runtime().current_map() );
 }
 
 void game::setremoteveh( vehicle *veh )
 {
-    set_remote_vehicle( sim_world().u, get_map(), veh );
+    set_remote_vehicle( sim_world().u, runtime().current_map(), veh );
 }
 
 bool game::try_get_left_click_action( action_id &act, const tripoint_bub_ms &mouse_target )
@@ -166,7 +167,7 @@ bool game::queue_contextual_actions( const tripoint_bub_ms &target,
         return false;
     }
 
-    map &here = get_map();
+    map &here = runtime().current_map();
     for( const action_id action : actions ) {
         if( !can_interact_at( action, here, target ) ) {
             add_msg( m_info, _( "That action is no longer available at the selected tile." ) );
@@ -207,7 +208,7 @@ bool game::queue_contextual_actions( const tripoint_bub_ms &target,
 
 bool game::try_get_right_click_action( action_id &act, tripoint_bub_ms &mouse_target )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     const bool cleared_destination = !destination_preview.empty();
     ccb::domains::character::clear_destination( sim_world().u );

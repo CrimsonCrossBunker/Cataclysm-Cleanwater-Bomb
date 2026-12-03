@@ -4,6 +4,7 @@
 #include "cata_catch.h"
 #include "character_id.h"
 #include "draw_cache_rebuild_guard.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "map_view_cache_state.h"

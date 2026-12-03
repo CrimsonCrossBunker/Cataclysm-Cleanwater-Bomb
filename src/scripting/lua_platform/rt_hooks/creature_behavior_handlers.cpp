@@ -6,6 +6,7 @@
 #include "item_category.h"
 #include "itype.h"
 #include "magic.h"
+#include "sim/world/world_runtime.h"
 
 namespace cata::lua_platform
 {
@@ -413,7 +414,9 @@ void invoke_examine_handler(
                                     << mod_id << ':' << handler_id << "'";
         return;
     }
-    map &here = get_map();
+    map &here = ( owner->world_runtime != nullptr &&
+                  owner->world_runtime->active_map_context() != nullptr )
+                ? owner->world_runtime->current_map() : g->runtime().current_map();
     const tripoint_abs_ms absolute = here.get_abs( position );
     sol::table payload = owner->lua->create_table();
     payload["target_kind"] = std::string( target_kind );

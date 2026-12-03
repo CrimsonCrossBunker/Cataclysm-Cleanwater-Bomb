@@ -112,6 +112,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/game/sim_world.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 
 static const material_id material_wool( "wool" );
@@ -586,7 +588,9 @@ nc_color ccb::domains::items::color_in_inventory( const item &item_self,  const 
 
 void ccb::domains::items::handle_pickup_ownership( item &item_self,  Character &c )
 {
-    const map &here = get_map();
+    const map &here = ( c.world() != nullptr && c.world()->active_map_context() != nullptr )
+                      ? c.world()->current_map()
+                      : g->runtime().current_map();
 
     if( item_self.is_owned_by( c ) ) {
         return;

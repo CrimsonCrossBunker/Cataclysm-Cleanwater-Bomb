@@ -15,3 +15,8 @@ map &reality_bubble()
 {
     return *g->runtime().primary_map();
 }
+
+map &get_map()
+{
+    return g->runtime().current_map();
+}

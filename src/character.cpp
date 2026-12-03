@@ -114,6 +114,7 @@
 #include "monster.h"
 #include "morale.h"
 #include "sim/prompts/prompt_port_registry.h"
+#include "sim/world/world_runtime.h"
 #ifdef MP_ENABLED
     #include "mp_client_conn.h"
     #include "mp_gamestate.h"
@@ -671,7 +672,9 @@ bool execute_crush_frozen_liquid( Character &who, item_location loc, bool allow_
         const item &hammer = ccb::domains::character::best_item_with_quality( who,  qual_HAMMER );
         who.add_msg_if_player( colorize( _( "You swing your %s wildly!" ), c_red ), hammer.tname() );
         const int smashskill = ccb::domains::character::get_arm_str( who ) + ccb::domains::items::damage_melee( hammer,  damage_bash );
-        ccb::domains::maps::bash( get_map(),  loc.pos_bub( get_map() ), smashskill );
+        map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                    who.world()->current_map() : g->runtime().current_map();
+        ccb::domains::maps::bash( here, loc.pos_bub( here ), smashskill );
     }
     // Bashing may destroy the source or its container.
     if( !loc ) {

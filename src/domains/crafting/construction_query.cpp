@@ -38,6 +38,7 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
 #include "item_group.h"
@@ -58,6 +59,7 @@
 #include "point.h"
 #include "requirements.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "temp_crafting_inventory.h"
 #include "sounds.h"
@@ -127,10 +129,13 @@ static std::string has_pre_flags_colorize( const construction &con )
 
     std::vector<std::string> flags_colorized;
 
-    const map &here = get_map();
+    const Character &player_character = get_player_character();
+    const map &here = ( player_character.world() != nullptr &&
+                        player_character.world()->active_map_context() != nullptr ) ?
+                      player_character.world()->current_map() : g->runtime().current_map();
 
-    const tripoint_bub_ms &avatar_pos = get_player_character().pos_bub();
-    const auto points = get_map().points_in_radius( avatar_pos, 1 );
+    const tripoint_bub_ms &avatar_pos = player_character.pos_bub();
+    const auto points = here.points_in_radius( avatar_pos, 1 );
     // which of the surrounding points have all the necessary flags
     std::vector<bool> good_points( 9, true );
     // can't build in the player's location
@@ -510,8 +515,10 @@ void finish_place_construction(
     const std::map<tripoint_bub_ms, const construction *> &valid,
     const std::vector<const construction *> &cons )
 {
-    map &here = get_map();
     avatar &player_character = get_avatar();
+    map &here = ( player_character.world() != nullptr &&
+                  player_character.world()->active_map_context() != nullptr ) ?
+                player_character.world()->current_map() : g->runtime().current_map();
     if( valid.find( pnt ) == valid.end() ) {
         cons.front()->explain_failure( pnt );
         return;

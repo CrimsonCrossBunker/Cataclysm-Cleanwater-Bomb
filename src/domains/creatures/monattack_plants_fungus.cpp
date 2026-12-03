@@ -1,6 +1,18 @@
 #include "mon_internal.h"
 #include "domains/map/map_destruction_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const ammo_effect_str_id ammo_effect_APPLY_SAP( "APPLY_SAP" );
 static const damage_type_id damage_acid( "acid" );
@@ -36,7 +48,7 @@ static const trait_id trait_THRESH_MYCUS( "THRESH_MYCUS" );
 
 bool mattack::growplants( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
     creature_tracker &creatures = get_creature_tracker();
     for( const tripoint_bub_ms &p : here.points_in_radius( z->pos_bub(), 3 ) ) {
 
@@ -153,7 +165,7 @@ bool mattack::grow_vine( monster *z )
 // Return true if the creeper hub that spawned the vine is still there
 static bool has_vine_parent( monster *z )
 {
-    if( !z->has_dest() || !get_map().inbounds( z->get_dest() ) ) {
+    if( !z->has_dest() || !target_map( z ).inbounds( z->get_dest() ) ) {
         return false;
     }
     const monster *parent = get_creature_tracker().creature_at<monster>( z->get_dest() );
@@ -167,7 +179,7 @@ bool mattack::vine( monster *z )
         return true;
     }
     int vine_neighbors = 0;
-    map &here = get_map();
+    map &here = target_map( z );
     creature_tracker &creatures = get_creature_tracker();
     z->mod_moves( -to_moves<int>( 1_seconds ) );
     for( const tripoint_bub_ms &dest : here.points_in_radius( z->pos_bub(), 1 ) ) {
@@ -217,7 +229,7 @@ bool mattack::vine( monster *z )
 
 bool mattack::spit_sap( monster *z )
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     if( !z->can_act() ) {
         return false;
@@ -258,7 +270,7 @@ bool mattack::triffid_heartbeat( monster *z )
         return true;
     }
 
-    map &here = get_map();
+    map &here = target_map( z );
     const tripoint_bub_ms pos = player_character.pos_bub( here );
     const tripoint_bub_ms z_pos = z->pos_bub( here );
 
@@ -346,7 +358,7 @@ bool mattack::fungus( monster *z )
         }
     }
 
-    map &here = get_map();
+    map &here = target_map( z );
     fungal_effects fe;
     for( const tripoint_bub_ms &sporep : here.points_in_radius( z->pos_bub(), radius ) ) {
         if( sporep == z->pos_bub() ) {
@@ -367,7 +379,7 @@ bool mattack::fungus( monster *z )
 
 bool mattack::fungus_corporate( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     if( x_in_y( 1, 20 ) ) {
         sounds::sound( z->pos_bub(), 10, sounds::sound_t::speech, _( "\"Buy SpOreos™ now!\"" ) );
@@ -388,7 +400,7 @@ bool mattack::fungus_haze( monster *z )
     add_msg_if_player_sees( *z, m_info, _( "The %s pulses, and fresh fungal material bursts forth!" ),
                             z->name() );
     z->mod_moves( -to_moves<int>( 1_seconds ) * 1.5 );
-    map &here = get_map();
+    map &here = target_map( z );
     for( const tripoint_bub_ms &dest : here.points_in_radius( z->pos_bub(), 3 ) ) {
         here.add_field( dest, fd_fungal_haze, rng( 1, 2 ) );
     }
@@ -398,7 +410,7 @@ bool mattack::fungus_haze( monster *z )
 
 bool mattack::fungus_big_blossom( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     bool firealarm = false;
     const bool u_see = get_player_view().sees( here, *z );
@@ -446,7 +458,7 @@ bool mattack::fungus_big_blossom( monster *z )
 
 bool mattack::fungus_inject( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
     // For faster copy+paste
     Creature *target = &get_player_character();
     Character &player_character = get_player_character();
@@ -511,7 +523,7 @@ bool mattack::fungus_inject( monster *z )
 
 bool mattack::fungus_bristle( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     Character &player_character = get_player_character();
     if( player_character.has_trait( trait_THRESH_MARLOSS ) ||
@@ -579,7 +591,7 @@ bool mattack::fungus_sprout( monster *z )
     // To avoid map shift weirdness
     bool push_player = false;
     Character &player_character = get_player_character();
-    for( const tripoint_bub_ms &dest : get_map().points_in_radius( z->pos_bub(), 1 ) ) {
+    for( const tripoint_bub_ms &dest : target_map( z ).points_in_radius( z->pos_bub(), 1 ) ) {
         if( player_character.pos_bub() == dest ) {
             push_player = true;
         }
@@ -606,7 +618,7 @@ bool mattack::fungal_trail( monster *z )
 
 bool mattack::plant( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
     fungal_effects fe;
     const tripoint_bub_ms monster_position = z->pos_bub();
     const bool is_fungi = here.has_flag_ter( ter_furn_flag::TFLAG_FUNGUS, monster_position );
@@ -639,7 +651,7 @@ bool mattack::triffid_growth( monster *z )
 
 bool mattack::leech_spawner( monster *z )
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     const bool u_see = get_player_view().sees( here, *z );
     std::list<monster *> allies;

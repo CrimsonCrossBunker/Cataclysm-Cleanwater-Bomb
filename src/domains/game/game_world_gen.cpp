@@ -43,6 +43,7 @@
 #include "faction.h"
 #include "fault.h"
 #include "field.h"
+#include "game.h"
 #include "flexbuffer_json-inl.h"
 #include "game_constants.h"
 #include "gamemode.h"
@@ -535,7 +536,7 @@ vehicle *game::place_vehicle_nearby(
     const vproto_id &id, const point_abs_omt &origin, int min_distance,
     int max_distance, const std::vector<std::string> &omt_search_types )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     std::vector<std::string> search_types = omt_search_types;
     // The large airship spans more than one overmap tile. A 24x24 tinymap

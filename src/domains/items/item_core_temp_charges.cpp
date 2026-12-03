@@ -105,6 +105,21 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+#include "vehicle.h"
+
+namespace
+{
+map &target_map( const Character *carrier )
+{
+    if( carrier != nullptr && carrier->world() != nullptr &&
+        carrier->world()->active_map_context() != nullptr ) {
+        return carrier->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 
 static const ammotype ammo_battery( "battery" );
@@ -147,7 +162,13 @@ bool ccb::domains::items::getlight( const item &item_self,  float &luminance, un
 // a carrier-aware overload + recursive forwarding into gunmod-light path.
 int ccb::domains::items::getlight_emit( const item &item_self )
 {
-    const map &here = get_map();
+    const vehicle *linked_veh = ccb::domains::items::has_link_data( item_self )
+                                ? ccb::domains::items::link( item_self ).t_veh.get()
+                                : nullptr;
+    const map &here = ( linked_veh != nullptr && linked_veh->world() != nullptr &&
+                        linked_veh->world()->active_map_context() != nullptr )
+                      ? linked_veh->world()->current_map()
+                      : g->runtime().current_map();
 
     float lumint = item_self.type->light_emission;
 
@@ -428,7 +449,8 @@ bool item::use_charges( const itype_id &what, int &qty, std::list<item> &used,
                         return VisitResponse::NEXT;
                     }
                     const int wanted_uses = qty / factor;
-                    const int got_uses = ccb::domains::items::consume_tool_uses( *(e),  wanted_uses, get_map(), pos, carrier );
+                    const int got_uses = ccb::domains::items::consume_tool_uses( *( e ),  wanted_uses,
+                        target_map( carrier ), pos, carrier );
                     n = got_uses * factor;
                 } else if( carrier ) {
                     n = ccb::domains::items::ammo_consume( *(e),  qty, pos, carrier );

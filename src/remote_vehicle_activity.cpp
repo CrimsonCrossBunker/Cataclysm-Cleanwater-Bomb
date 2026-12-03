@@ -36,9 +36,18 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
+#include "sim/world/world_runtime.h"
 
 namespace
 {
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+
 bool reachable_vehicle( Character &who, map &here, const vehicle &target, bool one_action )
 {
     return here.inbounds( target.pos_abs() ) && rl_dist( who.pos_abs(), target.pos_abs() ) < 40 &&
@@ -67,7 +76,7 @@ bool settle_security( Character &who, item &controller, vehicle &target, int rol
     }
     who.practice( skill_id( "computer" ), advanced ? 10 : 3 );
     if( !lifetime || who.mind().activity.identity_generation() != generation ||
-        vehicle::find_vehicle_by_uid( get_map(), target_id ) != &target ||
+        vehicle::find_vehicle_by_uid( target_map( who ), target_id ) != &target ||
         ( carried && ( !source || source.get_item() != &controller ) ) ) {
         return false;
     }
@@ -101,7 +110,8 @@ security_scan scan_security( Character &who, item &controller, vehicle &target )
 {
     security_scan result;
     result.advanced = !empty( target.get_avail_parts( "REMOTE_CONTROLS" ) );
-    if( !target.is_locked || !ccb::domains::vehicles::interaction::has_security_working( target,  get_map() ) ) {
+    if( !target.is_locked ||
+        !ccb::domains::vehicles::interaction::has_security_working( target, target_map( who ) ) ) {
         result.authorized = true;
         return result;
     }
@@ -127,19 +137,20 @@ void take_remote_control( Character &who, item &controller, vehicle &target )
         return;
     }
     controller.active = true;
-    if( !set_remote_vehicle( who, get_map(), &target ) ) {
+    map &here = target_map( who );
+    if( !set_remote_vehicle( who, here, &target ) ) {
         controller.active = false;
         return;
     }
     who.add_msg_if_player( m_good, _( "You take control of the vehicle." ) );
     if( !target.engine_on ) {
-        ccb::domains::vehicles::fuel::start_engines( target,  get_map(), &who );
+        ccb::domains::vehicles::fuel::start_engines( target,  here, &who );
     }
 }
 
 void local_vehicle_action( Character &who, item &controller, vehicle &target )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const auto controls = target.get_avail_parts( "REMOTE_CONTROLS" );
     const auto electronics = target.get_avail_parts( "CTRL_ELECTRONIC" );
     if( empty( controls ) && empty( electronics ) ) {
@@ -184,7 +195,7 @@ bool query_remote_vehicle_choices( Character &who, const item &controller,
                                    item_activation_choices &choices )
 {
     choices = {};
-    map &here = get_map();
+    map &here = target_map( who );
     const bool controlling = controller.active && resolve_remote_vehicle( who, here );
     const int choice = ccb::sim::prompts::choose_gameplay_label(
                            "remote_vehicle_activity::action",
@@ -275,7 +286,7 @@ const activity_id &remote_vehicle_activity_actor::get_type() const
 
 vehicle *remote_vehicle_activity_actor::target( Character &who ) const
 {
-    map &here = get_map();
+    map &here = target_map( who );
     vehicle *candidate = vehicle::find_vehicle_by_uid( here, vehicle_id );
     if( !candidate || !reachable_vehicle( who, here, *candidate, one_action ) ) {
         return nullptr;
@@ -365,7 +376,7 @@ item_location remote_vehicle_activity_actor::source( Character &who ) const
             std::clamp<int64_t>( units::to_kilojoule( who.get_power_level() ), 0, INT_MAX ) ) );
         return item_location( who, &*bionic_controller );
     }
-    return resolve_item_source( who, get_map(), controller );
+    return resolve_item_source( who, target_map( who ), controller );
 }
 
 void remote_vehicle_activity_actor::answer_security( Character &who, bool consent )
@@ -436,7 +447,7 @@ void remote_vehicle_activity_actor::complete_control( Character &who )
     if( !lifetime || !source ) {
         return;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     candidate = vehicle::find_vehicle_by_uid( here, target_id );
     if( !candidate || !reachable_vehicle( who, here, *candidate, false ) ) {
         if( uid ) {
@@ -453,9 +464,10 @@ void remote_vehicle_activity_actor::complete_control( Character &who )
 bool remote_vehicle_activity_actor::apply_action( Character &who,
         const vehicle_control_selection &selection )
 {
+    map &here = target_map( who );
     item_location source = this->source( who );
     if( !prepare( who ) || !waiting_for_action() || selection.vehicle_id != vehicle_id ||
-        !vehicle_control_accessible( who, get_map(), *target( who ), selection.position,
+        !vehicle_control_accessible( who, here, *target( who ), selection.position,
                                      selection.action, &source ) ) {
         return false;
     }
@@ -475,7 +487,7 @@ bool remote_vehicle_activity_actor::apply_action( Character &who,
             who.mind().activity.set_execution( activity_execution::local );
         }
     } );
-    const bool result = execute_vehicle_control( who, get_map(), selection, &source );
+    const bool result = execute_vehicle_control( who, here, selection, &source );
     if( lifetime && uid ) {
         if( who.mind().activity.actor ) {
             who.mind().activity.actor->allow_bionic_remote_start( uid, selection.vehicle_id );
@@ -594,7 +606,7 @@ std::optional<int> begin_remote_vehicle_access( Character &who, item &controller
     if( who.mind().activity || !valid_remote_vehicle_choices( choices ) ) {
         return std::nullopt;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     vehicle *candidate = choices.remote_vehicle_uid ?
                          vehicle::find_vehicle_by_uid( here, *choices.remote_vehicle_uid ) : nullptr;
     Character *other = candidate ? vehicle_operator( *candidate, here ) : nullptr;
@@ -678,7 +690,7 @@ bool valid_bionic_remote_vehicle_access( Character &who, unsigned int uid,
     if( choices.remote_vehicle_action == "stop" ) {
         return true;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     vehicle *candidate = vehicle::find_vehicle_by_uid( here, *choices.remote_vehicle_uid );
     const bool single = choices.remote_vehicle_action == "action";
     Character *other = candidate ? vehicle_operator( *candidate, here ) : nullptr;
@@ -696,7 +708,7 @@ bool begin_bionic_remote_vehicle_access( Character &who, unsigned int uid,
         return false;
     }
     if( choices.remote_vehicle_action == "stop" ) {
-        set_remote_vehicle( who, get_map(), nullptr );
+        set_remote_vehicle( who, target_map( who ), nullptr );
         settle_bionic_controller( who, uid, false, false );
         return true;
     }

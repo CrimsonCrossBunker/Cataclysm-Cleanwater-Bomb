@@ -46,6 +46,7 @@
 #include "field_type.h"
 #include "fire.h"
 #include "flag.h"
+#include "game.h"
 #include "game_constants.h"
 #include "iexamine.h"
 #include "item_components.h"
@@ -75,6 +76,7 @@
 #include "recipe_dictionary.h"
 #include "requirements.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "stomach.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
@@ -132,8 +134,7 @@ struct zone_route_cache {
     uint64_t grab_generation = 0;
     int64_t vehicle_id = 0;
 
-    void ensure_valid( const Character &who ) {
-        map &here = get_map();
+    void ensure_valid( const Character &who, map &here ) {
         const object_type gt = who.get_grab_type();
         const tripoint_rel_ms gp = who.body_state().grab_point;
         int cur_arm_str = 0;
@@ -197,11 +198,12 @@ zone_route_cache g_route_cache;
 bool route_to_destination( Character &you, player_activity &act,
                            const tripoint_bub_ms &dest, zone_activity_stage &stage )
 {
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     std::vector<tripoint_bub_ms> route;
 
     // Check if route_length() already computed a path for this destination.
-    g_route_cache.ensure_valid( you );
+    g_route_cache.ensure_valid( you, here );
     bool used_grab_routing = false;
     bool from_cache = false;
     if( const std::vector<tripoint_bub_ms> *cached = g_route_cache.find( dest ) ) {
@@ -254,13 +256,14 @@ int route_length( const Character &you, const tripoint_bub_ms &dest )
         return 0;
     }
 
-    g_route_cache.ensure_valid( you );
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
+    g_route_cache.ensure_valid( you, here );
 
     if( const std::vector<tripoint_bub_ms> *cached = g_route_cache.find( dest ) ) {
         return cached->empty() ? INT_MAX : static_cast<int>( cached->size() );
     }
 
-    map &here = get_map();
     std::vector<tripoint_bub_ms> route;
 
     if( has_grabbed_single_tile_vehicle( you, here ) ) {
@@ -276,10 +279,11 @@ int route_length( const Character &you, const tripoint_bub_ms &dest )
 std::optional<tripoint_bub_ms> worst_drag_tile_on_route(
     const Character &who, const std::vector<tripoint_abs_ms> &dropoff_coords )
 {
-    if( !grabbed_cart( who, get_map() ) ) {
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
+    if( !grabbed_cart( who, here ) ) {
         return std::nullopt;
     }
-    map &here = get_map();
     const tripoint_bub_ms veh_pos = who.pos_bub() + who.body_state().grab_point;
     const optional_vpart_position ovp = here.veh_at( veh_pos );
     if( !ovp || ovp->vehicle().get_points().size() != 1 ) {
@@ -294,7 +298,7 @@ std::optional<tripoint_bub_ms> worst_drag_tile_on_route(
     if( rlen == INT_MAX || rlen == 0 ) {
         return std::nullopt;
     }
-    g_route_cache.ensure_valid( who );
+    g_route_cache.ensure_valid( who, here );
     const std::vector<tripoint_bub_ms> *route = g_route_cache.find( dest_bub );
     if( !route || route->empty() ) {
         return std::nullopt;
@@ -428,7 +432,8 @@ int calc_target_zoom( int bbox_w, int bbox_h,
 std::vector<tripoint_bub_ms> route_adjacent( const Character &you, const tripoint_bub_ms &dest )
 {
     std::unordered_set<tripoint_bub_ms> passable_tiles;
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
 
     for( const tripoint_bub_ms &tp : here.points_in_radius( dest, 1 ) ) {
         if( tp != you.pos_bub() && here.passable_through( tp ) ) {

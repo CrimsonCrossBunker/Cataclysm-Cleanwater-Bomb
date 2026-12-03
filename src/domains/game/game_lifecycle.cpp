@@ -370,7 +370,7 @@ bool game::is_game_over()
         sim_world().uquit = QUIT_NOSAVED;
         return true;
     }
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     if( sim_world().uquit == QUIT_DIED || sim_world().uquit == QUIT_WATCH ) {
         Creature *player_killer = sim_world().u.get_killer();
@@ -546,7 +546,7 @@ void game::start_calendar()
 
 overmap &game::get_cur_om() const
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     // The player is located in the middle submap of the map.
     const tripoint_abs_sm sm = here.get_abs_sub() + tripoint( HALF_MAPSIZE, HALF_MAPSIZE, 0 );

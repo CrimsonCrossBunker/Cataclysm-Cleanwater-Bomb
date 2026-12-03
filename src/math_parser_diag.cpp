@@ -328,7 +328,7 @@ double consumption_count_total_eval( const_dialogue const & d, char scope,
 double light_level_eval( const_dialogue const & d, char /* scope */,
                          std::vector<diag_value> const & params, diag_kwargs const &/* kwargs */ )
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
     tripoint_abs_ms loc_val = params[0].tripoint( d );
 
     return static_cast<double>( here.light_at( here.get_bub( loc_val ) ) );
@@ -529,7 +529,7 @@ double field_strength_eval( const_dialogue const & d, char scope,
         loc = d.const_actor( is_beta( scope ) )->pos_abs();
     }
 
-    map &here = get_map();
+    map &here = g->runtime().current_map();
 
     field_type_id ft = field_type_id( params[0].str( d ) );
     field_entry *fp = here.field_at( here.get_bub( loc ) ).find_field( ft );
@@ -1819,7 +1819,9 @@ double vision_range_eval( const_dialogue const & d, char scope,
     if( Character const *const chr = actor->get_const_character(); chr != nullptr ) {
         return chr->unimpaired_range();
     } else if( monster const *const mon = actor->get_const_monster(); mon != nullptr ) {
-        map &here = get_map();
+        const map &here = ( mon->world() != nullptr &&
+                            mon->world()->active_map_context() != nullptr ) ? mon->world()->current_map() :
+                          g->runtime().current_map();
         return mon->sight_range( here.ambient_light_at( mon->pos_bub() ) );
     }
     throw math::runtime_error( "Tried to access vision range of a non-Character talker" );

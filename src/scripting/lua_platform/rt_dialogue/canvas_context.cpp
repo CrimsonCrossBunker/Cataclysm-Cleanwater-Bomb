@@ -57,6 +57,7 @@ extern "C" {
 #include "talker.h"
 #include "type_id.h"
 
+#include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/rt_dialogue/rt_dialogue_internal.h"
 
 namespace cata::lua_platform
@@ -283,9 +284,10 @@ std::vector<ccb::sim::prompts::ScriptingPresentationChoice> presentation_choices
             if( g == nullptr ) {
                 throw std::runtime_error( "choice position requires an active map" );
             }
-            const tripoint_bub_ms local = get_map().get_bub(
+            const map &here = g->runtime().current_map();
+            const tripoint_bub_ms local = here.get_bub(
                                               tripoint_abs_ms( position.to_native() ) );
-            if( !get_map().inbounds( local ) ) {
+            if( !here.inbounds( local ) ) {
                 throw std::invalid_argument( "choice position must be inside the loaded map" );
             }
             choice.position = ccb::protocol::world_coord{ local.x(), local.y(), local.z() };

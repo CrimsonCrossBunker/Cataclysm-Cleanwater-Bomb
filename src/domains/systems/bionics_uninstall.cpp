@@ -43,6 +43,8 @@
 #include "color.h"
 #include "condition.h"
 #include "coordinates.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "creature.h"
 #include "damage.h"
 #include "debug.h"
@@ -188,7 +190,9 @@ void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  
 void ccb::domains::character::bionics_uninstall_failure( Character &char_self,  monster &installer, Character &patient, int difficulty,
         int success, float adjusted_skill )
 {
-    const map &here = get_map();
+    const map &here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                      g->runtime().current_map();
 
     // "success" should be passed in as a negative integer representing how far off we
     // were for a successful removal.  We use this to determine consequences for failing.
@@ -466,7 +470,10 @@ void drop_uninstalled_cbm_item( const Character &char_self, const bionic_id &bio
     cbm.set_flag( flag_NO_STERILE );
     cbm.set_flag( flag_NO_PACKED );
     ccb::domains::items::set_fault( cbm, fault_bionic_salvaged, false, nullptr, true );
-    get_map().add_item( char_self.pos_bub(), cbm );
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
+    here.add_item( char_self.pos_bub(), cbm );
 }
 
 bool remove_dependent_bionics_on_uninstall( Character &char_self,
@@ -592,7 +599,9 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
         ccb::domains::character::bionics_uninstall_failure( char_self, difficulty, success, adjusted_skill );
     }
     if( character_reference ) {
-        map &here = get_map();
+        map &here = ( char_self.world() != nullptr &&
+                      char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                    g->runtime().current_map();
         here.invalidate_map_cache( here.get_abs_sub().z() );
     }
 }
@@ -600,7 +609,9 @@ void ccb::domains::character::perform_uninstall( Character &char_self,  const bi
 bool ccb::domains::character::uninstall_bionic( Character &char_self,  const bionic &bio, monster &installer, Character &patient,
                                   float adjusted_skill )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
 
     viewer &player_view = get_player_view();
     if( installer.ammo[itype_anesthetic] <= 0 ) {

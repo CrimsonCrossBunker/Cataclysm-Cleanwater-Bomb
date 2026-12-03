@@ -41,6 +41,8 @@
 
 enum class veh_spawn_status : int;
 
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/vehicles/vehicles_internal.h"
 namespace cata::lua_platform::vehicles_detail
 {
@@ -550,7 +552,9 @@ sol::table get_live_vehicle(
     if( entry == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    map &here = get_map();
+    map &here = ( entry->world() != nullptr &&
+                  entry->world()->active_map_context() != nullptr ) ? entry->world()->current_map() :
+                g->runtime().current_map();
     return make_game_value_result(
                state, sol::make_object(
                    state,

@@ -31,6 +31,7 @@
 #include "calendar.h"
 #include "cata_scope_helpers.h"
 #include "coordinates.h"
+#include "game.h"
 #include "json.h"
 #include "json_loader.h"
 #include "messages.h"
@@ -165,7 +166,7 @@ void host_broadcast_vehicle_step()
     if( !srv ) {
         return;
     }
-    map &vmap = get_map();
+    map &vmap = g->runtime().current_map();
     std::string vehicles_json = "[";
     bool vfirst = true;
     for( const wrapped_vehicle &wv : vmap.get_vehicles() ) {
@@ -230,7 +231,7 @@ void host_broadcast_post_action()
 
 void process_mp_events()
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     if( mp_session().refreshing_regions ||
         ( is_hosting() && here.world() != nullptr && !here.is_reality_bubble() ) ) {
         return;

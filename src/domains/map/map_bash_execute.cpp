@@ -2,6 +2,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_collision.h"
+#include "sim/world/world_runtime.h"
 
 static const damage_type_id damage_bash( "bash" );
 static const item_group_id Item_spawn_data_EMPTY_GROUP( "EMPTY_GROUP" );
@@ -504,7 +505,8 @@ void ccb::domains::maps::bash_field( map &map_self,  const tripoint_bub_ms &p, b
 }
 
 
-void ccb::domains::maps::drop_bash_results( map &/*map_self*/, const map_data_common_t &ter_furn, const tripoint_bub_ms &p )
+void ccb::domains::maps::drop_bash_results( map &map_self, const map_data_common_t &ter_furn,
+        const tripoint_bub_ms &p )
 {
     auto spawn_items_or_charges = []( map & here, const tripoint_bub_ms & p, const itype_id it,
     const int qty ) {
@@ -517,10 +519,11 @@ void ccb::domains::maps::drop_bash_results( map &/*map_self*/, const map_data_co
         }
     };
 
-    auto drop_components_or_subcomponents = [spawn_items_or_charges](
+    auto drop_components_or_subcomponents = [&map_self, spawn_items_or_charges](
     const std::vector<std::pair<itype_id, int>> &it_qty_v, const tripoint_bub_ms & p )->void {
 
-        map &here = get_map();
+        map &here = ( map_self.world() != nullptr && map_self.world()->active_map_context() != nullptr ) ?
+        map_self.world()->current_map() : g->runtime().current_map();
 
         if( it_qty_v.empty() )
         {
@@ -584,7 +587,8 @@ void ccb::domains::maps::drop_bash_results( map &/*map_self*/, const map_data_co
                 }
                 drop_components_or_subcomponents( it_qty_v, p );
             } else {
-                map &here = get_map();
+                map &here = ( map_self.world() != nullptr && map_self.world()->active_map_context() != nullptr ) ?
+                            map_self.world()->current_map() : g->runtime().current_map();
                 here.spawn_items( p, item_group::items_from( ter_furn.bash_info().value().drop_group,
                         calendar::turn ) );
             }

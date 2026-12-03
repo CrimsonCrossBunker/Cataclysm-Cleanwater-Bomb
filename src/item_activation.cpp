@@ -27,6 +27,7 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "sim/world/world_runtime.h"
 
 void salvage_selection::serialize( JsonOut &out ) const
 {
@@ -88,7 +89,11 @@ bool query_item_activation_choices( const item_location &location, const std::st
         const use_function *use = source.type->get_use( method );
         const iuse_actor *link = use ? use->get_actor_ptr() : nullptr;
         cable_link_selection selection;
-        if( !link || !link->query_cable_link_choices( get_avatar(), get_map(), location, selection ) ) {
+        avatar &you = get_avatar();
+        map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr )
+                    ? you.world()->current_map()
+                    : g->runtime().current_map();
+        if( !link || !link->query_cable_link_choices( you, here, location, selection ) ) {
             return false;
         }
         choices.cable_link = selection;
@@ -133,7 +138,9 @@ static bool activate_owned_item( Character &who, item_location source,
                                  bool allow_theft, bool allow_wet,
                                  const item_activation_choices &choices, bool examine_pry )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
+                ? who.world()->current_map()
+                : g->runtime().current_map();
     const character_action_guard lifetime( who );
     if( !lifetime || who.mind().activity || who.get_moves() <= 0 || !source ||
         resolve_item_source( who, here, capture_item_source( who, source ) ) != source ||

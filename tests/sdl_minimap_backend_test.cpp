@@ -13,6 +13,7 @@
 #include "cached_options.h"
 #include "character.h"
 #include "game.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "level_cache.h"
 #include "map.h"
 #include "map_helpers_tests.h"

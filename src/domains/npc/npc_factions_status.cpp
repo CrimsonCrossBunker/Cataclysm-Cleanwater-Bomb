@@ -1,6 +1,7 @@
 #include "npc_internal.h"
 #include "domains/character/char_combat_ops.h"
 #include "domains/character/char_progression_social_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_controlled( "controlled" );
 static const efftype_id effect_infection( "infection" );
@@ -374,7 +375,9 @@ Creature::Attitude npc::attitude_to( const Creature &other ) const
 
 void npc::npc_dismount()
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
 
     if( !body_state_.mounted_creature || !has_effect( effect_riding ) ) {
         add_msg_debug( debugmode::DF_NPC,
@@ -451,7 +454,9 @@ bool npc::is_active() const
 int npc::follow_distance() const
 {
     Character &player_character = get_player_character();
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     // HACK: If the player is standing on stairs, follow closely
     // This makes the stair hack less painful to use
     if( is_walking_with() &&
@@ -633,8 +638,14 @@ Character *npc::follower_leader() const
         return host.is_dead_state() ? nullptr : &host;
     }
     Character *leader = g->critter_by_id<Character>( follower_leader_ );
-    if( !leader || leader->is_dead_state() || !ccb::domains::character::is_player_controlled( *(leader) ) ||
-        !get_map().has_loaded_submap( leader->pos_bub() ) ) {
+    if( !leader || leader->is_dead_state() ||
+        !ccb::domains::character::is_player_controlled( *(leader) ) ) {
+        return nullptr;
+    }
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
+    if( !here.has_loaded_submap( leader->pos_bub() ) ) {
         return nullptr;
     }
     return leader;
@@ -669,7 +680,9 @@ npc_attitude npc::get_attitude() const
 
 void npc::set_attitude( npc_attitude new_attitude )
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
 
     if( new_attitude == attitude ) {
         return;

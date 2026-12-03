@@ -347,7 +347,9 @@ void update_avatar_memory( avatar &u )
                               ( u.mind().activity.id() != ACT_AUTODRIVE &&
                                 static_cast<bool>( u.mind().activity.get_progress_message( u ) ) );
     if( !view_blocked ) {
-        ccb::domains::maps::update_map_memory( get_map(),  u );
+        map &here = ( u.world() != nullptr && u.world()->active_map_context() != nullptr ) ?
+                    u.world()->current_map() : g->runtime().current_map();
+        ccb::domains::maps::update_map_memory( here,  u );
     }
 }
 
@@ -659,7 +661,8 @@ static void monmove( game &g_inst, avatar &u )
 {
     CATA_PROFILE_SCOPE();
     g_inst.cleanup_dead();
-    map &primary = get_map();
+    map &primary = ( u.world() != nullptr && u.world()->active_map_context() != nullptr ) ?
+                   u.world()->current_map() : g_inst.runtime().current_map();
     const cata_mp::world_session &session = g_inst.multiplayer_session();
     const bool regional = session.has_regions();
 
@@ -883,7 +886,7 @@ bool game::do_turn()
         cata_mp::client_finish_ready_firearm_activity();
         cata_mp::client_update_inventory_activity_view();
         const bool advance_view = cata_mp::client_begin_simulation_turn();
-        map &here = get_map();
+        map &here = runtime().current_map();
         if( advance_view ) {
             if( sim_world().new_game ) {
                 sim_world().new_game = false;
@@ -1012,7 +1015,7 @@ void game::simulate_turn_prefix()
         get_craft_reservations().sweep_expired_records();
     }
     mission::process_all();
-    map &m = get_map();
+    map &m = runtime().current_map();
     if( calendar::once_every( 1_days ) && !sim_world().u.in_sleep_state() ) {
         ccb::domains::character::maybe_gain_insensitivity( sim_world().u );
     }
@@ -1112,7 +1115,7 @@ void game::simulate_turn_prefix()
 bool game::do_avatar_action_loop()
 {
     CATA_PROFILE_SCOPE();
-    map &m = get_map();
+    map &m = runtime().current_map();
 
     // Capture pre-loop state for MP client dispatch.
     const int pre_act_moves = sim_world().u.get_moves();
@@ -1266,7 +1269,7 @@ void game::simulate_turn_suffix()
     if( cata_mp::is_hosting() ) {
         cata_mp::refresh_resident_regions();
     }
-    map &m = get_map();
+    map &m = runtime().current_map();
 
     if( driving_view_offset.x() != 0 || driving_view_offset.y() != 0 ) {
         // Still have a view offset, but might not be driving anymore,

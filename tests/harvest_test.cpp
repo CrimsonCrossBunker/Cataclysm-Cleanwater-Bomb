@@ -12,6 +12,7 @@
 #include "item.h"
 #include "item_group.h"
 #include "item_location.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_scale_constants.h"
 #include "map_selector.h"

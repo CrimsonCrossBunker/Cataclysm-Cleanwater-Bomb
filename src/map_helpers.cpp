@@ -33,7 +33,7 @@ static const ter_str_id ter_t_rock( "t_rock" );
 // Remove all vehicles from the map
 void clear_vehicles( map *target )
 {
-    map &here = target ? *target : get_map();
+    map &here = target ? *target : g->runtime().current_map();
     for( wrapped_vehicle &veh : here.get_vehicles() ) {
         here.destroy_vehicle( veh.v );
     }
@@ -41,7 +41,7 @@ void clear_vehicles( map *target )
 
 void clear_radiation()
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const int mapsize = here.getmapsize() * SEEX;
     for( int z = -1; z <= OVERMAP_HEIGHT; ++z ) {
         for( int x = 0; x < mapsize; ++x ) {
@@ -59,7 +59,7 @@ void wipe_map_terrain( map *target )
 
 void wipe_map_terrain_with_vision( map *target, bool with_vision )
 {
-    map &here = target ? *target : get_map();
+    map &here = target ? *target : g->runtime().current_map();
     const int mapsize = here.getmapsize() * SEEX;
     for( int z = -1; z <= OVERMAP_HEIGHT; ++z ) {
         ter_id terrain = z == 0 ? ter_t_grass : z < 0 ? ter_t_rock : ter_t_open_air;
@@ -87,7 +87,7 @@ void clear_creatures()
 
 void clear_npcs()
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     // Reload to ensure that all active NPCs are in the overmap_buffer.
     g->reload_npcs();
     for( npc &n : g->all_npcs() ) {
@@ -98,7 +98,7 @@ void clear_npcs()
 
 void clear_fields( const int zlevel )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const int mapsize = here.getmapsize() * SEEX;
     for( int x = 0; x < mapsize; ++x ) {
         for( int y = 0; y < mapsize; ++y ) {
@@ -123,7 +123,7 @@ void clear_reservations()
 
 void clear_items( const int zlevel )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const int mapsize = here.getmapsize() * SEEX;
     for( int x = 0; x < mapsize; ++x ) {
         for( int y = 0; y < mapsize; ++y ) {
@@ -158,7 +158,7 @@ void clear_map_without_vision( int zmin, int zmax )
 
 void clear_map_with_vision( int zmin, int zmax, bool with_vision )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     if( const tripoint_abs_sm &abs_sub = here.get_abs_sub(); abs_sub.z() != 0 ) {
         // Reset z level to 0
         here.load( tripoint_abs_sm( abs_sub.xy(), 0 ), false );
@@ -196,7 +196,7 @@ void clear_map_with_vision( int zmin, int zmax, bool with_vision )
 
 void clear_map_and_put_player_underground()
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     clear_map_without_vision();
     // Make sure the player doesn't block the path of the monster being tested.
     get_player_character().setpos( here, tripoint_bub_ms{ 0, 0, -2 } );
@@ -209,6 +209,6 @@ void clear_overmaps()
     // Also all generated submaps.
     g->runtime().submaps()->clear();
     // Just make a new map.
-    get_map() = map();
+    g->runtime().current_map() = map();
     g->place_player_overmap( tripoint_abs_omt() );
 }

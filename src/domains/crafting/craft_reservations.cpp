@@ -49,6 +49,7 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
+#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -102,6 +103,7 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_runtime.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
 #endif
@@ -540,7 +542,8 @@ void craft_actualize_alarm( item &craft, time_point now, const item_location &lo
     avatar &u = get_avatar();
     if( ccb::domains::items::get_craft_results( craft ).owner_selects_destination && ccb::domains::items::get_crafter_id( craft ) != u.getID() ) {
         Character *owner = resolve_crafter( ccb::domains::items::get_crafter_id( craft ) );
-        sounds::sound( owner ? owner->pos_bub() : loc.pos_bub( get_map() ), 16, sounds::sound_t::alarm,
+        sounds::sound( owner ? owner->pos_bub() : loc.pos_bub( g->runtime().current_map() ), 16,
+                       sounds::sound_t::alarm,
                        _( "beep-beep-beep!" ), false, "tool", "alarm_clock" );
         cata_mp::notify_craft_owner( ccb::domains::items::get_crafter_id( craft ), alarm_msg, true );
         get_item_wakeups().rebuild_for_item( loc );

@@ -1,4 +1,16 @@
 #include "mon_internal.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const damage_type_id damage_bash( "bash" );
 static const damage_type_id damage_electric( "electric" );
@@ -19,7 +31,7 @@ static const trait_id trait_PROF_SWAT( "PROF_SWAT" );
 // shared utility functions
 static bool within_visual_range( monster *z, int max_range )
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     Character &player_character = get_player_character();
     return !( rl_dist( z->pos_abs(), player_character.pos_abs() ) > max_range ||
@@ -28,7 +40,7 @@ static bool within_visual_range( monster *z, int max_range )
 
 bool mattack::photograph( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     if( !within_visual_range( z, 6 ) ) {
         return false;
@@ -170,7 +182,7 @@ bool mattack::tazer( monster *z )
 
 void mattack::taze( monster *z, Creature *target )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     // It takes a while
     z->mod_moves( -to_moves<int>( 2_seconds ) );
@@ -336,7 +348,7 @@ void step_searchlight_lamp( monster *z, map &here, const Character &player_chara
 
 bool mattack::searchlight( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     int max_lamp_count = 3;
     if( z->get_hp() < z->get_hp_max() ) {
@@ -383,7 +395,7 @@ bool mattack::searchlight( monster *z )
 
 bool mattack::copbot( monster *z )
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     Creature *target = z->attack_target();
     if( target == nullptr ) {

@@ -20,6 +20,7 @@
 #include "effect_source.h"
 #include "enums.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "generic_factory.h"
 #include "item.h"
 #include "lua_platform_content.h"
@@ -32,6 +33,7 @@
 #include "pimpl.h"
 #include "proficiency.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "talker.h"
 #include "translations.h"
 #include "domains/character/char_progression_social_ops.h"
@@ -334,7 +336,10 @@ void weakpoint_effect::apply_to( Creature &target, int total_damage,
         target, total_damage, attack );
 
     if( x_in_y( rng( instant_death_chance.first, instant_death_chance.second ), 100 ) ) {
-        target.die( &get_map(), attack.source == nullptr ? nullptr : attack.source );
+        map &here = ( target.world() != nullptr &&
+                      target.world()->active_map_context() != nullptr ) ? target.world()->current_map() :
+                    g->runtime().current_map();
+        target.die( &here, attack.source == nullptr ? nullptr : attack.source );
     }
 
     if( !get_message().empty() && attack.source != nullptr && attack.source->capabilities().requires_prompts ) {

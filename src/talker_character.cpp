@@ -30,6 +30,17 @@
 #include "effect.h"
 #include "faction.h"
 #include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    return ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
+           ? who.world()->current_map()
+           : g->runtime().current_map();
+}
+} // namespace
 #include "item.h"
 #include "item_location.h"
 #include "itype.h"
@@ -193,7 +204,7 @@ dealt_damage_instance talker_character_const::deal_damage( Creature *source, bod
 
 void talker_character::set_pos( tripoint_bub_ms new_pos )
 {
-    map &here = get_map();
+    map &here = target_map( *me_chr );
 
     me_chr->setpos( here, new_pos );
 }
@@ -832,7 +843,7 @@ void talker_character::set_thirst( int value )
 
 bool talker_character_const::is_in_control_of( const vehicle &veh ) const
 {
-    map &here = get_map();
+    map &here = target_map( *me_chr_const );
 
     return veh.player_in_control( here, *me_chr_const );
 }
@@ -973,7 +984,7 @@ bool talker_character_const::can_see() const
 
 bool talker_character_const::can_see_location( const tripoint_bub_ms &pos ) const
 {
-    const map &here = get_map();
+    const map &here = target_map( *me_chr_const );
 
     return me_chr_const->sees( here, pos );
 }
@@ -1489,7 +1500,7 @@ matec_id talker_character_const::get_random_technique( Creature const &t, bool c
 
 bool talker_character_const::is_in_vehicle() const
 {
-    return get_map().veh_at( me_chr_const->pos_bub() ).has_value();
+    return target_map( *me_chr_const ).veh_at( me_chr_const->pos_bub() ).has_value();
 }
 
 void talker_character::attack_target( Creature &t, bool allow_special,

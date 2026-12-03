@@ -48,6 +48,7 @@
 #include "finite_water.h"
 #include "flag.h"
 #include "flat_set.h" // IWYU pragma: keep
+#include "game.h"
 #include "game_constants.h"
 #include "game_inventory.h"
 #include "handle_liquid.h"
@@ -101,6 +102,7 @@
 #include "vitamin.h"
 #include "vpart_position.h"
 #include "weather.h"
+#include "sim/world/world_runtime.h"
 #ifdef MP_ENABLED
     #include "mp_gamestate.h"
 #endif
@@ -248,7 +250,9 @@ void enumerate_map_terrain_and_env_providers(
 std::vector<provider_candidate> enumerate_admitted_providers(
     const step_source_context &src )
 {
-    map &m = get_map();
+    map &m = ( src.present_char != nullptr && src.present_char->world() != nullptr &&
+               src.present_char->world()->active_map_context() != nullptr ) ?
+             src.present_char->world()->current_map() : g->runtime().current_map();
     std::vector<provider_candidate> out;
     const std::vector<tripoint_bub_ms> reachable =
         ccb::domains::maps::reachable_flood_steps( m, src.origin, src.radius, 1, 100 );
@@ -413,12 +417,14 @@ bool charged_pool_feasible_without(
                    hidden_carried_uids.count( it.uid().get_value() ) == 0;
         } );
     };
+    map &here = ( src.present_char != nullptr && src.present_char->world() != nullptr &&
+                  src.present_char->world()->active_map_context() != nullptr ) ?
+                src.present_char->world()->current_map() : g->runtime().current_map();
     const auto map_charges = [&]( const itype_id & type ) {
         if( unmetered_map_source( type ) ) {
             return INT_MAX;
         }
         int charges = 0;
-        map &here = get_map();
         std::set < const vehicle * > counted_pools;
         for( const provider_candidate &cand : debitable ) {
             if( cand.kind == craft_reservation::provider_kind::item && cand.it != nullptr &&

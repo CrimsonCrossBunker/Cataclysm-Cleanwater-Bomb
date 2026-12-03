@@ -41,6 +41,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "fungal_effects.h"
+#include "game.h"
 #include "game_constants.h"
 #include "inventory.h"
 #include "item_location.h"
@@ -48,6 +49,7 @@
 #include "line.h"
 #include "magic_enchantment.h"
 #include "map.h"
+#include "sim/world/world_runtime.h"
 #include "map_iterator.h"
 #include "mapdata.h"
 #include "math_parser_diag_value.h"
@@ -131,11 +133,17 @@ static const vitamin_id vitamin_iron( "iron" );
 
 bool Character::is_deaf() const
 {
-    return get_effect_int( effect_deaf ) > 2 || worn_with_flag( flag_DEAF ) ||
-           has_flag( json_flag_DEAF ) || has_effect( effect_narcosis ) ||
-           ( has_trait( trait_M_SKIN3 ) &&
-             get_map().has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, pos_bub() )
-             && in_sleep_state() );
+    if( get_effect_int( effect_deaf ) > 2 || worn_with_flag( flag_DEAF ) ||
+        has_flag( json_flag_DEAF ) || has_effect( effect_narcosis ) ) {
+        return true;
+    }
+    if( !has_trait( trait_M_SKIN3 ) ) {
+        return false;
+    }
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
+    return here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_FUNGUS, pos_bub() ) && in_sleep_state();
 }
 
 bool ccb::domains::character::is_mute( const Character &char_self )
@@ -304,7 +312,10 @@ void Character::vomit()
     get_event_bus().send<event_type::throws_up>( getID() );
 
     if( stomach_contents_before_vomit != 0_ml ) {
-        get_map().add_field( ccb::domains::character::adjacent_tile( *this ), fd_bile, 1 );
+        map &here = ( world() != nullptr &&
+                      world()->active_map_context() != nullptr ) ? world()->current_map() :
+                    g->runtime().current_map();
+        here.add_field( ccb::domains::character::adjacent_tile( *this ), fd_bile, 1 );
         add_msg_player_or_npc( m_bad, _( "You throw up heavily!" ), _( "<npcname> throws up heavily!" ) );
     }
     // needed to ensure digesting vitamin_type::DRUGs are also emptied, even on an empty stomach.
@@ -365,7 +376,9 @@ int ccb::domains::character::vitamin_RDA( const Character &char_self,  const vit
 
 void ccb::domains::character::spores( Character &char_self )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
     fungal_effects fe;
     //~spore-release sound
     sounds::sound( char_self.pos_bub(), 10, sounds::sound_t::combat, _( "Pouf!" ), false, "misc", "puff" );
@@ -381,7 +394,9 @@ void ccb::domains::character::blossoms( Character &char_self )
 {
     // Player blossoms are shorter-ranged, but you can fire much more frequently if you like.
     sounds::sound( char_self.pos_bub(), 10, sounds::sound_t::combat, _( "Pouf!" ), false, "misc", "puff" );
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
     for( const tripoint_bub_ms &tmp : here.points_in_radius( char_self.pos_bub(), 2 ) ) {
         here.add_field( tmp, fd_fungal_haze, rng( 1, 2 ) );
     }
@@ -421,10 +436,15 @@ void ccb::domains::character::update_vitamins( Character &char_self,  const vita
 
 void ccb::domains::character::rooted_message( const Character &char_self )
 {
-    if( ( char_self.has_trait( trait_ROOTS2 ) || char_self.has_trait( trait_ROOTS3 ) || char_self.has_trait( trait_CHLOROMORPH ) ) &&
-        get_map().has_flag( ter_furn_flag::TFLAG_PLOWABLE, char_self.pos_bub() ) &&
-        ccb::domains::character::is_barefoot( char_self ) ) {
-        add_msg( m_info, _( "You sink your roots into the soil." ) );
+    if( char_self.has_trait( trait_ROOTS2 ) || char_self.has_trait( trait_ROOTS3 ) ||
+        char_self.has_trait( trait_CHLOROMORPH ) ) {
+        const map &here = ( char_self.world() != nullptr &&
+                            char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                          g->runtime().current_map();
+        if( here.has_flag( ter_furn_flag::TFLAG_PLOWABLE, char_self.pos_bub() ) &&
+            ccb::domains::character::is_barefoot( char_self ) ) {
+            add_msg( m_info, _( "You sink your roots into the soil." ) );
+        }
     }
 }
 
@@ -434,19 +454,25 @@ void ccb::domains::character::rooted( Character &char_self )
 // Thirst level -40 puts it right in the middle of the 'Hydrated' zone.
 // TODO: The rates for iron, calcium, and thirst should probably be pulled from the nutritional data rather than being hardcoded here, so that future balance changes don't break this.
 {
-    if( ( char_self.has_trait( trait_ROOTS2 ) || char_self.has_trait( trait_ROOTS3 ) || char_self.has_trait( trait_CHLOROMORPH ) ) &&
-        get_map().has_flag( ter_furn_flag::TFLAG_PLOWABLE, char_self.pos_bub() ) && ccb::domains::character::is_barefoot( char_self ) ) {
-        int time_to_full = 43200; // 12 hours
-        if( char_self.has_trait( trait_ROOTS3 ) || char_self.has_trait( trait_CHLOROMORPH ) ) {
-            time_to_full += -14400;    // -4 hours
-        }
-        if( x_in_y( 96, time_to_full ) ) {
-            char_self.vitamin_mod( vitamin_iron, 1 );
-            char_self.vitamin_mod( vitamin_calcium, 1 );
-            char_self.mod_daily_health( 5, 50 );
-        }
-        if( char_self.get_thirst() > -40 && x_in_y( 288, time_to_full ) ) {
-            char_self.mod_thirst( -1 );
+    if( char_self.has_trait( trait_ROOTS2 ) || char_self.has_trait( trait_ROOTS3 ) ||
+        char_self.has_trait( trait_CHLOROMORPH ) ) {
+        const map &here = ( char_self.world() != nullptr &&
+                            char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                          g->runtime().current_map();
+        if( here.has_flag( ter_furn_flag::TFLAG_PLOWABLE, char_self.pos_bub() ) &&
+            ccb::domains::character::is_barefoot( char_self ) ) {
+            int time_to_full = 43200; // 12 hours
+            if( char_self.has_trait( trait_ROOTS3 ) || char_self.has_trait( trait_CHLOROMORPH ) ) {
+                time_to_full += -14400;    // -4 hours
+            }
+            if( x_in_y( 96, time_to_full ) ) {
+                char_self.vitamin_mod( vitamin_iron, 1 );
+                char_self.vitamin_mod( vitamin_calcium, 1 );
+                char_self.mod_daily_health( 5, 50 );
+            }
+            if( char_self.get_thirst() > -40 && x_in_y( 288, time_to_full ) ) {
+                char_self.mod_thirst( -1 );
+            }
         }
     }
 }

@@ -1,6 +1,21 @@
 #include "dialogue_internal.h"
 #include "recipe_categories.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const dialogue &d, bool is_npc )
+{
+    talker *actor = d.has_actor( is_npc ) ? d.actor( is_npc ) : nullptr;
+    const Creature *actor_creature = actor ? actor->get_creature() : nullptr;
+    if( actor_creature != nullptr && actor_creature->world() != nullptr &&
+        actor_creature->world()->active_map_context() != nullptr ) {
+        return actor_creature->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const trait_id trait_HALLUCINATION( "HALLUCINATION" );
 
@@ -141,7 +156,7 @@ talk_effect_fun_t::func f_cast_spell( const JsonObject &jo, std::string_view mem
                 }
             } else {
                 const tripoint_bub_ms target_pos = loc_var
-                                                   ? get_map().get_bub( read_var_value( *loc_var, d ).tripoint() )
+                                                   ? target_map( d, is_npc ).get_bub( read_var_value( *loc_var, d ).tripoint() )
                                                    : caster->pos_bub();
                 sp.cast_all_effects( *caster, target_pos );
                 caster->add_msg_player_or_npc( fake.trigger_message, fake.npc_trigger_message );
@@ -190,7 +205,7 @@ talk_effect_fun_t::func f_ranged_attack( bool is_npc )
                 const gun_mode mode = ccb::domains::items::gun_current_mode( *(wielded) );
                 const int available = mode.shots_available( calendar::turn );
                 if( available > 0 && ccb::domains::items::ammo_sufficient( *(wielded),  attacker, available * 2 ) ) {
-                    attacker->fire_gun( get_map(), target_pos, mode );
+                    attacker->fire_gun( target_map( d, is_npc ), target_pos, mode );
                 }
             }
         }
@@ -200,7 +215,7 @@ talk_effect_fun_t::func f_ranged_attack( bool is_npc )
 talk_effect_fun_t::func f_die( bool is_npc )
 {
     return [is_npc]( dialogue const & d ) {
-        map &here = get_map();
+        map &here = target_map( d, is_npc );
         d.actor( is_npc )->die( &here );
     };
 }
@@ -220,7 +235,7 @@ talk_effect_fun_t::func f_die_advanced( const JsonObject &jo, std::string_view m
     }
 
     return [remove_corpse, supress_message, is_npc]( dialogue const & d ) {
-        map &here = get_map();
+        map &here = target_map( d, is_npc );
 
         if( d.actor( is_npc )->get_monster() ) {
             monster &mon = *d.actor( is_npc )->get_monster();
@@ -249,7 +264,7 @@ talk_effect_fun_t::func f_knockback( const JsonObject &jo, std::string_view memb
     optional( jo, false, "direction_var", direction_var );
 
     return [force, stun, dam_mult, target_var, direction_var, is_npc]( dialogue & d ) {
-        map &here = get_map();
+        map &here = target_map( d, is_npc );
         tripoint_bub_ms target_pos;
         if( target_var.has_value() ) {
             tripoint_abs_ms abs_ms = read_var_value( *target_var, d ).tripoint();
@@ -515,7 +530,6 @@ void execute_spawn_monster_effect( const spawn_monster_spec &spec, const map &he
 talk_effect_fun_t::func f_spawn_monster( const JsonObject &jo, std::string_view member,
         std::string_view src, bool is_npc )
 {
-    const map &here = get_map();
     spawn_monster_spec spec;
     spec.group = jo.get_bool( "group", false );
     spec.single_target = jo.get_bool( "single_target", false );
@@ -551,16 +565,14 @@ talk_effect_fun_t::func f_spawn_monster( const JsonObject &jo, std::string_view 
     spec.false_eocs = load_eoc_vector( jo, "false_eocs", src );
     spec.is_npc = is_npc;
 
-    return [spec = std::move( spec ), &here]( dialogue & d ) {
-        execute_spawn_monster_effect( spec, here, d );
+    return [spec = std::move( spec ), is_npc]( dialogue & d ) {
+        execute_spawn_monster_effect( spec, target_map( d, is_npc ), d );
     };
 }
 
 talk_effect_fun_t::func f_spawn_npc( const JsonObject &jo, std::string_view member,
                                      std::string_view src, bool is_npc )
 {
-    const map &here = get_map();
-
     str_or_var sov_npc_class = get_str_or_var( jo.get_member( member ), member );
     str_or_var unique_id;
     optional( jo, false, "unique_id", unique_id );
@@ -596,7 +608,8 @@ talk_effect_fun_t::func f_spawn_npc( const JsonObject &jo, std::string_view memb
     return [sov_npc_class, unique_id, traits, dov_hallucination_count, dov_real_count,
             dov_min_radius,
             dov_max_radius, outdoor_only, indoor_only, dov_lifespan, target_var, spawn_message,
-    spawn_message_plural, true_eocs, false_eocs, open_air_allowed, is_npc, &here]( dialogue & d ) {
+    spawn_message_plural, true_eocs, false_eocs, open_air_allowed, is_npc]( dialogue & d ) {
+        const map &here = target_map( d, is_npc );
         int min_radius = dov_min_radius.evaluate( d );
         int max_radius = dov_max_radius.evaluate( d );
         int real_count = dov_real_count.evaluate( d );

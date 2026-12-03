@@ -42,6 +42,7 @@
 #include "player_activity.h"
 #include "point.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "construction.h"
@@ -67,7 +68,7 @@ using namespace cata_mp;
 using namespace ccb::internal::mp_split;
 static std::string mp_partial_con_sig( const tripoint_bub_ms &bub )
 {
-    const partial_con *pc = ccb::domains::maps::partial_con_at( get_map(),  bub );
+    const partial_con *pc = ccb::domains::maps::partial_con_at( g->runtime().current_map(),  bub );
     if( !pc ) {
         return std::string();
     }
@@ -80,7 +81,7 @@ static std::string mp_partial_con_sig( const tripoint_bub_ms &bub )
 // exists (partial_con_at != nullptr) before calling.
 static std::string mp_partial_con_obj_json( const tripoint_bub_ms &bub )
 {
-    const partial_con *pc = ccb::domains::maps::partial_con_at( get_map(),  bub );
+    const partial_con *pc = ccb::domains::maps::partial_con_at( g->runtime().current_map(),  bub );
     std::string comp_json = "[";
     bool cfirst = true;
     for( const item &it : pc->components ) {
@@ -106,7 +107,7 @@ std::string build_tile_changes( remote_player_session &recipient,
 {
     std::string out = "[";
     bool first = true;
-    map &m = get_map();
+    map &m = g->runtime().current_map();
 
     for( int dy = -radius; dy <= radius; ++dy ) {
         for( int dx = -radius; dx <= radius; ++dx ) {
@@ -369,8 +370,10 @@ std::string build_viewport( remote_player_session &recipient, const tripoint_bub
     constexpr int W = 41;
     constexpr int H = 21;
 
-    map &m = get_map();
     avatar &u = get_avatar();
+    map &m = ( u.world() != nullptr &&
+               u.world()->active_map_context() != nullptr ) ? u.world()->current_map() :
+             g->runtime().current_map();
     npc *remote = mp_remote_actor( recipient );
 
     tripoint_bub_ms avatar_pos = u.pos_bub();
@@ -450,9 +453,13 @@ std::string build_npc_roster( remote_player_session &recipient, const Character 
     JsonOut out( encoded );
     out.start_array();
     std::set<int> present;
+    const bool has_regions = mp_session().has_regions();
+    const map *here = has_regions ? &( ( viewer.world() != nullptr &&
+                                         viewer.world()->active_map_context() != nullptr ) ?
+                                       viewer.world()->current_map() : g->runtime().current_map() ) : nullptr;
     for( const npc &actor : g->all_npcs() ) {
         if( actor.is_dead() || actor.is_hallucination() || is_player_proxy( actor ) ||
-            ( mp_session().has_regions() && !get_map().has_loaded_submap( actor.pos_abs_sm() ) ) ||
+            ( here != nullptr && !here->has_loaded_submap( actor.pos_abs_sm() ) ) ||
             !actor.getID().is_valid() ) {
             continue;
         }

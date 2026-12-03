@@ -268,7 +268,9 @@ std::vector<vehicle_part_install_candidate> choose_vehicle_part_batch_sources_pr
 
 void talk_function::select_vehicle_part_service( npc &p )
 {
-    map &here = get_map();
+    map &here = ( p.world() != nullptr && p.world()->active_map_context() != nullptr )
+                ? p.world()->current_map()
+                : g->runtime().current_map();
     avatar &player_character = get_avatar();
     p.set_value( vehicle_part_service_status, "cancelled" );
     vehicle *veh = marked_vehicle_part_repair_target( here );
@@ -552,7 +554,7 @@ void talk_function::barber_hair( npc &/*p*/ )
 
 npc *pick_follower()
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
 
     std::vector<npc *> followers;
     for( npc &guy : g->all_npcs() ) {

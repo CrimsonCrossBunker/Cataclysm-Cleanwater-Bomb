@@ -13,7 +13,9 @@
 #include "debug.h"
 #include "enums.h"
 #include "faction.h"
+#include "game.h"
 #include "line.h"
+#include "map.h"
 #include "map_scale_constants.h"
 #include "map_selector.h"
 #include "messages.h"
@@ -29,6 +31,18 @@
 #include "domains/map/map_items_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const zone_type_id zone_type_LOOT_IGNORE_FAVORITES( "LOOT_IGNORE_FAVORITES" );
 static const zone_type_id zone_type_LOOT_UNSORTED( "LOOT_UNSORTED" );
@@ -54,7 +68,7 @@ static int transfer_sorted_item( Character &who, item_location source,
     if( !source || source->count() <= 0 || ccb::domains::items::is_bucket_nonempty( *(source) ) ) {
         return 0;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     item copy( *source );
     activity_helpers::clear_activity_item( copy );
     const int count = copy.count();
@@ -117,7 +131,8 @@ void zone_sort_activity_actor::return_items_to_source( Character &you,
 {
     const character_action_guard lifetime( you );
     const uint64_t activity_generation = you.mind().activity.identity_generation();
-    const auto context = get_map().get_context_reference();
+    map &here = target_map( you );
+    const auto context = here.get_context_reference();
     prune_picked_items( you );
     // Purge stale item_locations (can expire if items merged during multi-turn pickup)
     purge_stale_picked_items( picked_up_stuff, "return_items" );
@@ -128,7 +143,7 @@ void zone_sort_activity_actor::return_items_to_source( Character &you,
         if( item.get_item() ) {
             // Skip virtual pickup items still at source - they were never moved.
             if( const vehicle_cursor *vc = item.veh_cursor() ) {
-                if( vc->veh.abs_part_pos( vc->part ) == get_map().get_abs( src_bub ) ) {
+                if( vc->veh.abs_part_pos( vc->part ) == here.get_abs( src_bub ) ) {
                     continue;
                 }
             }
@@ -164,7 +179,7 @@ void zone_sort_activity_actor::return_items_to_source( Character &you,
 void zone_sort_activity_actor::deliver_picked_items( Character &you,
         const tripoint_bub_ms &src_bub )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const character_action_guard lifetime( you );
     const uint64_t activity_generation = you.mind().activity.identity_generation();
     const auto context = here.get_context_reference();
@@ -266,7 +281,7 @@ bool zone_sort_activity_actor::try_adjacent_delivery( Character &you, item &this
         const tripoint_bub_ms &src_bub,
         zone_sorting::zone_items::iterator it, bool &drop_callback )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const zone_manager &mgr = zone_manager::get_manager();
     const zone_query_context query = query_for( you );
     const faction_id fac_id = you.get_faction_id();
@@ -328,7 +343,7 @@ std::optional<item_location> zone_sort_activity_actor::pick_up_item( Character &
         bool &drag_gate_fired,
         bool &knockdown_gate_fired )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const character_action_guard lifetime( you );
     const uint64_t activity_generation = you.mind().activity.identity_generation();
     const auto context = here.get_context_reference();
@@ -645,7 +660,7 @@ void finalize_stage_do_post_pickup( Character &you, map &here, const tripoint_ab
 void zone_sort_activity_actor::stage_do( player_activity &act, Character &you )
 {
     ( void )act;
-    map &here = get_map();
+    map &here = target_map( you );
     const character_action_guard lifetime( you );
     const uint64_t activity_generation = you.mind().activity.identity_generation();
     const auto context = here.get_context_reference();

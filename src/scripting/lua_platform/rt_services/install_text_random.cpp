@@ -34,6 +34,8 @@
 #include "text_snippets.h"
 #include "translation.h"
 #include "type_id.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "weighted_list.h"
 
 static const efftype_id effect_sleep( "sleep" );
@@ -480,17 +482,21 @@ void install_lore_and_messages_services( sol::state &lua, sol::table &services,
             return false;
         }
         if( from_outdoors ) {
-            const int depth = std::max( 0, -get_map().get_abs_sub().z() );
+            const std::shared_ptr<runtime> owner = weak.lock();
+            if( !owner ) {
+                throw std::runtime_error( "stale Platform runtime" );
+            }
+            const map &here = ( owner->world_runtime != nullptr &&
+                                owner->world_runtime->active_map_context() != nullptr )
+                              ? owner->world_runtime->current_map()
+                              : g->runtime().current_map();
+            const int depth = std::max( 0, -here.get_abs_sub().z() );
             if( depth > 0 ) {
                 const double hearing = std::max(
                                            0.01, static_cast<double>( player.hearing_ability() ) );
                 const int denominator = std::max(
                                             1, static_cast<int>( std::ceil(
                                                     2.0 * depth / hearing ) ) );
-                const std::shared_ptr<runtime> owner = weak.lock();
-                if( !owner ) {
-                    throw std::runtime_error( "stale Platform runtime" );
-                }
                 std::uniform_int_distribution<int> distribution( 1, denominator );
                 if( distribution( owner->random_engine ) != 1 ) {
                     return false;

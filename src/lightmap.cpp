@@ -43,6 +43,7 @@
 #include "npc.h"
 #include "profiling.h"
 #include "point.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "submap.h"
 #include "tileray.h"
@@ -1103,7 +1104,8 @@ lit_level apparent_light_at( const level_cache &map_cache, const tripoint_bub_ms
 ccb::domains::maps::apparent_light_info ccb::domains::maps::apparent_light_helper(  const level_cache &map_cache,
         const tripoint_bub_ms &p )
 {
-    const light_observer observer( get_map(), get_avatar() );
+    const map &here = g->runtime().current_map();
+    const light_observer observer( here, get_avatar() );
     return ::apparent_light_helper( map_cache, p, observer, rl_dist( observer.position, p ) );
 }
 
@@ -1168,8 +1170,13 @@ bool map::pl_sees( const tripoint_bub_ms &t, const int max_range ) const
     const ccb::domains::maps::apparent_light_info a = ::apparent_light_helper( map_cache, t, observer,
                                   rl_dist( observer.position, t ) );
     // avatar might not be on *this* map
-    const float light_at_player = get_map().ambient_light_at( ccb::domains::maps::observer_position( get_map(), 
-                                      player_character ) );
+    const map &player_map = ( player_character.world() != nullptr &&
+                              player_character.world()->active_map_context() != nullptr ) ?
+                            player_character.world()->current_map() :
+                            ( ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                              world()->current_map() : g->runtime().current_map() );
+    const float light_at_player = player_map.ambient_light_at(
+                                      ccb::domains::maps::observer_position( player_map, player_character ) );
     return !a.obstructed &&
            ( a.apparent_light >= ccb::domains::character::get_vision_threshold( player_character,  light_at_player ) ||
              map_cache.sm[t.x()][t.y()] > 0.0 );

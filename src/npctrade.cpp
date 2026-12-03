@@ -27,6 +27,7 @@
 #include "debug.h"
 #include "enums.h"
 #include "faction.h"
+#include "game.h"
 #include "item_category.h" // IWYU pragma: keep
 #include "item_contents.h"
 #include "item_location.h"
@@ -43,6 +44,7 @@
 #include "pocket_type.h"
 #include "ret_val.h"
 #include "rng.h"
+#include "sim/world/world_runtime.h"
 #include "shop_cons_rate.h"
 #include "skill.h"
 #include "string_formatter.h"
@@ -745,7 +747,8 @@ trade_item_locations npc_trading::get_trade_item_locations( Character &you, npc 
     trade_item_locations result;
     std::unordered_set<const item *> seen_you;
     std::unordered_set<const item *> seen_trader;
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
 
     collect_trade_character_items( you, trader, seen_you, result.you );
     collect_trade_nearby_items( here, you, trader, 1, seen_you, result.you );

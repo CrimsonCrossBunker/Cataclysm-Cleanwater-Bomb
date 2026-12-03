@@ -145,6 +145,17 @@
 #include "domains/character/char_health_ops.h"
 #include "game.h"
 #include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
@@ -172,7 +183,7 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
         return std::nullopt;
     }
 
-    map &here = get_map();
+    map &here = target_map( p );
 
     const std::string title = _( "Geiger counter:" );
     std::vector<ccb::protocol::ChoiceOption> options = {
@@ -236,11 +247,11 @@ std::optional<int> iuse::geiger( Character *p, item *it, const tripoint_bub_ms &
     return 1;
 }
 
-std::optional<int> iuse::geiger_active( Character *, item *it, const tripoint_bub_ms &pos )
+std::optional<int> iuse::geiger_active( Character *p, item *it, const tripoint_bub_ms &pos )
 {
     bool activation_success = ccb::domains::items::activation_success( *(it) );
 
-    const int rads = ccb::domains::maps::get_radiation( get_map(),  pos );
+    const int rads = ccb::domains::maps::get_radiation( target_map( p ),  pos );
     if( rads == 0 && activation_success ) {
         return 0;
     }
@@ -325,7 +336,7 @@ std::optional<int> iuse::solarpack( Character *p, item *it, const tripoint_bub_m
 
 std::optional<int> iuse::solarpack_off( Character *p, item *it, const tripoint_bub_ms & )
 {
-    map &here = get_map();
+    map &here = target_map( p );
 
     if( !p ) {
         debugmsg( "%s called action solarpack_off that requires character but no character is present",
@@ -393,7 +404,7 @@ std::optional<int> iuse::hand_crank( Character *p, item *it, const tripoint_bub_
 
 std::optional<int> iuse::weather_tool( Character *p, item *it, const tripoint_bub_ms & )
 {
-    map &here = get_map();
+    map &here = target_map( p );
 
     weather_manager &weather = get_weather();
     const w_point weatherPoint = *weather.weather_precise;
@@ -522,7 +533,7 @@ std::optional<int> iuse::lux_meter( Character *p, item *it, const tripoint_bub_m
 
 std::optional<int> iuse::dbg_lux_meter( Character *p, item *, const tripoint_bub_ms &pos )
 {
-    map &here = get_map();
+    map &here = target_map( p );
     const float incident_light = incident_sunlight( current_weather( here.get_abs( pos ) ),
         calendar::turn );
     const float nat_light = g->natural_light_level( pos.z() );
@@ -575,7 +586,7 @@ std::optional<int> iuse::directional_hologram( Character *p, item *it, const tri
     if( !pos_ans || pos_ans->cancelled || !pos_ans->target_coord ) {
         return std::nullopt;
     }
-    const tripoint_bub_ms pos_bub = get_map().get_bub( tripoint_abs_ms(
+    const tripoint_bub_ms pos_bub = target_map( p ).get_bub( tripoint_abs_ms(
         pos_ans->target_coord->x, pos_ans->target_coord->y, pos_ans->target_coord->z ) );
     const tripoint_rel_ms delta = pos_bub - get_player_character().pos_bub();
 
@@ -596,7 +607,7 @@ std::optional<int> iuse::directional_hologram( Character *p, item *it, const tri
 
 std::optional<int> iuse::voltmeter( Character *p, item *it, const tripoint_bub_ms & )
 {
-    map &here = get_map();
+    map &here = target_map( p );
 
     const ccb::protocol::ChoiceAnswer *const pnt_ans = ccb::sim::ChoiceSession::query_active(
         ccb::protocol::ChoiceSpec::target_coord( "iuse::voltmeter", _( "Check voltage where?" ) ) );

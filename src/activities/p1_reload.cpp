@@ -24,6 +24,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "harvest.h"
@@ -39,6 +40,7 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
+#include "map.h"
 #include "mapdata.h"
 #include "martialarts.h"
 #include "messages.h"
@@ -71,6 +73,18 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 reload_activity_actor::reload_activity_actor( item::reload_option &&opt, int extra_moves,
         bool owned ) : server_owned( owned )
@@ -152,8 +166,9 @@ bool reload_activity_actor::place_target( Character &who, bool wield )
         }
         target_loc = who.get_wielded_item();
     } else {
+        map &here = target_map( who );
         item_location old = target_loc;
-        target_loc = get_map().add_item_or_charges_ret_loc( old.pos_bub( get_map() ), *old );
+        target_loc = here.add_item_or_charges_ret_loc( old.pos_bub( here ), *old );
         old.remove_item();
     }
     if( target_loc && ammo_path ) {
@@ -228,7 +243,7 @@ void reload_activity_actor::reload( player_activity &act, Character &who, int lo
         return;
     }
 
-    map &here = get_map();
+    map &here = target_map( who );
 
     item &reloadable = *target_loc;
     item &ammo = *ammo_loc;

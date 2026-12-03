@@ -5,6 +5,7 @@
 #include "coordinates.h"
 #include "enums.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "type_id.h"
 #include "units.h"

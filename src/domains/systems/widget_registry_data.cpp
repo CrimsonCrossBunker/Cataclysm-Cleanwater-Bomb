@@ -316,8 +316,11 @@ widget::reading widget::make_reading( const std::string &name,
         }
         if( name == "controlling_vehicle" ) {
             return []( const const_dialogue & d ) {
-                const map &here = get_map();
                 const const_talker *actor = d.const_actor( false );
+                const Creature *c = actor->get_const_creature();
+                const map &here = ( c != nullptr && c->world() != nullptr &&
+                                    c->world()->active_map_context() != nullptr ) ? c->world()->current_map() :
+                                  g->runtime().current_map();
                 const optional_vpart_position vp = here.veh_at( actor->pos_bub( here ) );
                 return vp && actor->is_in_control_of( vp->vehicle() );
             };

@@ -7,6 +7,7 @@
 #include "coordinates.h"
 #include "cuboid_rectangle.h"
 #include "enums.h"
+#include "game.h"
 #include "json.h"
 #include "map.h"
 #include "overmap_ui.h"
@@ -18,6 +19,7 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/world/world_runtime.h"
 
 static const activity_id ACT_TRAVELLING( "ACT_TRAVELLING" );
 
@@ -58,7 +60,8 @@ void travel_activity_actor::do_turn( player_activity &act, Character &who )
             bounds.p_max -= margin;
             waypoint = clamp( cur_omt_mid, bounds );
         }
-        map &here = get_map();
+        map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                    who.world()->current_map() : g->runtime().current_map();
         tripoint_bub_ms centre_sub = here.get_bub( waypoint );
         const std::vector<tripoint_bub_ms> route_to =
             ccb::domains::maps::route( here,  who, pathfinding_target::radius( centre_sub, waypoint_radius ) );

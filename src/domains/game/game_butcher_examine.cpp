@@ -33,6 +33,8 @@
 #include "damage.h"
 #include "debug.h"
 #include "debug_capture.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "enums.h"
 #include "event_bus.h"
 #include "faction.h"
@@ -505,7 +507,7 @@ void execute_butcher_choice(
 
 void game::butcher( const std::optional<tripoint_bub_ms> &p )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     avatar &u = sim_world().u;
     if( u.body_state().controlling_vehicle ) {
         add_msg( m_info, _( "You can't butcher while driving!" ) );

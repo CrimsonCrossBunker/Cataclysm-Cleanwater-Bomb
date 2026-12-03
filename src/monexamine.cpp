@@ -56,6 +56,17 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/prompts/prompt_port_registry.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    return ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
+           ? who.world()->current_map()
+           : g->runtime().current_map();
+}
+} // namespace
 
 static const efftype_id effect_bleed( "bleed" );
 static const efftype_id effect_controlled( "controlled" );
@@ -293,7 +304,7 @@ void dump_items( monster &z )
 {
     std::string pet_name = z.get_name();
     Character &player_character = get_player_character();
-    map &here = get_map();
+    map &here = target_map( z );
     for( item &it : z.inv ) {
         if( it.has_var( "DESTROY_ITEM_ON_MON_DEATH" ) ) {
             continue;
@@ -319,7 +330,7 @@ void remove_bag_from( monster &z )
             add_msg( m_bad, _( "Remove dependent equipment first." ) );
             return;
         }
-        get_map().add_item_or_charges( player_character.pos_bub(), *removed );
+        target_map( z ).add_item_or_charges( player_character.pos_bub(), *removed );
         add_msg( _( "You remove the %1$s from %2$s." ), removed->display_name(), pet_name );
         player_character.mod_moves( -to_moves<int>( 2_seconds ) );
     } else {
@@ -438,7 +449,7 @@ void remove_armor( monster &z )
     std::string pet_name = z.get_name();
     if( z.armor_item ) {
         cata::value_ptr<item> removed = z.remove_pet_equipment( pet_slot_armor );
-        get_map().add_item_or_charges( z.pos_bub(), *removed );
+        target_map( z ).add_item_or_charges( z.pos_bub(), *removed );
         add_msg( pgettext( "pet armor", "You remove the %1$s from %2$s." ), removed->display_name(),
                  pet_name );
         // TODO: removing armor from a horse takes a lot longer than 2 seconds. This should be a long action.
@@ -564,7 +575,7 @@ void stop_leading( monster &z )
  */
 void milk_source( monster &source_mon )
 {
-    map &here = get_map();
+    map &here = target_map( source_mon );
 
     itype_id milked_item = source_mon.type->starting_ammo.begin()->first;
     auto milkable_ammo = source_mon.ammo.find( milked_item );
@@ -654,7 +665,7 @@ void shear_animal( monster &z )
 
 void remove_battery( monster &z )
 {
-    get_map().add_item_or_charges( get_player_character().pos_bub(), *z.battery_item );
+    target_map( z ).add_item_or_charges( get_player_character().pos_bub(), *z.battery_item );
     z.battery_item.reset();
 }
 
@@ -693,7 +704,8 @@ void insert_battery( monster &z )
 
 bool Character::can_mount( const monster &critter ) const
 {
-    auto route = ccb::domains::maps::route( get_map(),  *this, pathfinding_target::point( critter.pos_bub() ) );
+    auto route = ccb::domains::maps::route( target_map( *this ), *this,
+                                            pathfinding_target::point( critter.pos_bub() ) );
     if( route.empty() ) {
         return false;
     }

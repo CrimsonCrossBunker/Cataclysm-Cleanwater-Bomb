@@ -135,6 +135,19 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const itype_id itype_maple_sap( "maple_sap" );
 static const proficiency_id proficiency_prof_disarming( "prof_disarming" );
@@ -157,7 +170,7 @@ namespace
 {
 void query_marloss_harvest( Character &who, const tripoint_bub_ms &position )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const character_action_guard lifetime( who );
     const auto context = here.get_context_reference();
     const farming_command choice = capture_farming_command( who, here, here.get_abs( position ),
@@ -187,7 +200,7 @@ void iexamine::tree_hickory( Character &you, const tripoint_bub_ms &examp )
     const bool automatic = get_option<bool>( "AUTO_FEATURES" ) &&
                            ( get_option<std::string>( "AUTO_FORAGING" ) == "all" ||
                              get_option<std::string>( "AUTO_FORAGING" ) == "trees" );
-    map &here = get_map();
+    map &here = target_map( you );
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     farming_command choice = capture_farming_command( you, here, here.get_abs( examp ),
@@ -241,7 +254,7 @@ std::optional<farming_command> query_maple_work( Character &who,
     // this scope has restored gameplay RNG.
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     const character_action_guard lifetime( who );
-    map &here = get_map();
+    map &here = target_map( who );
     const auto context = here.get_context_reference();
     const auto origin = who.pos_abs();
     const auto generation = who.mind().activity.identity_generation();
@@ -367,7 +380,7 @@ void examine_maple( Character &who, const tripoint_bub_ms &position, bool instal
     if( choice->sap_destination && choice->sap_destination->kind == LD_CONSUME ) {
         // Drinking sap uses the existing owned consumption command/activity.
         // The farming transfer command never executes an unconfirmed meal.
-        const maple_tree_items current = inspect_maple_tree( get_map(), choice->target.position );
+        const maple_tree_items current = inspect_maple_tree( target_map( who ), choice->target.position );
         if( current.sap && current.sap->uid().get_value() == choice->sap_destination->source ) {
             start_item_consumption( who, current.sap );
         }
@@ -399,7 +412,7 @@ void iexamine::tree_marloss( Character &you, const tripoint_bub_ms &examp )
 
 void iexamine::shrub_wildveggies( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     const farming_command choice = capture_farming_command( you, here,
@@ -426,7 +439,7 @@ void iexamine::shrub_wildveggies( Character &you, const tripoint_bub_ms &examp )
 void trap::examine( const tripoint_bub_ms &examp ) const
 {
     avatar &player_character = get_avatar();
-    map &here = get_map();
+    map &here = target_map( player_character );
 
     // If the player can't see the trap, they can't interact with it.
     if( !can_see( examp, player_character ) ) {

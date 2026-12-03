@@ -23,6 +23,7 @@
 #include "fault.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "gates.h"
 #include "item_factory.h"
 #include "item_location.h"
@@ -32,6 +33,7 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
+#include "map.h"
 #include "map_iterator.h"
 #include "mapdata.h"
 #include "martialarts.h"
@@ -57,6 +59,18 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/vehicles/vehicle_kinematics.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const efftype_id effect_docile( "docile" );
 static const efftype_id effect_paid( "paid" );
@@ -98,9 +112,9 @@ void disable_activity_actor::do_turn( player_activity &, Character &who )
     critter.add_effect( effect_worked_on, 1_turns );
 }
 
-void disable_activity_actor::finish( player_activity &act, Character &/*who*/ )
+void disable_activity_actor::finish( player_activity &act, Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
 
     // Should never be null as we just checked in do_turn
     monster &critter = *get_creature_tracker().creature_at<monster>( target );
@@ -288,7 +302,7 @@ namespace
 {
 bool move_loaded_furniture( Character &who, const tripoint_rel_ms &dp )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const character_action_guard lifetime( who );
     const tripoint_abs_ms origin = who.pos_abs();
     const tripoint_rel_ms old_grab = who.body_state().grab_point;
@@ -360,7 +374,7 @@ bool move_furniture_activity_actor::owns_grab( const Character &who ) const
 
 bool move_furniture_activity_actor::target_valid( const Character &who ) const
 {
-    map &here = get_map();
+    map &here = target_map( who );
     if( !owns_grab( who ) || !ccb::domains::character::grab_matches( who,  here ) || origin != who.pos_abs() ||
         !here.inbounds( source.position ) ) {
         return false;
@@ -385,7 +399,8 @@ bool move_furniture_activity_actor::target_valid( const Character &who ) const
 
 bool move_furniture_activity_actor::bind_target( Character &who )
 {
-    if( !ccb::domains::character::validate_grab( who,  get_map() ) ) {
+    map &here = target_map( who );
+    if( !ccb::domains::character::validate_grab( who,  here ) ) {
         return false;
     }
     if( operator_id != character_id() ) {
@@ -394,7 +409,6 @@ bool move_furniture_activity_actor::bind_target( Character &who )
         }
         return target_valid( who );
     }
-    map &here = get_map();
     operator_id = who.getID();
     grab_generation = ccb::domains::character::grab_generation( who );
     origin = who.pos_abs();
@@ -473,7 +487,7 @@ void move_furniture_activity_actor::finish( player_activity &act, Character &who
                 who.body_state().grab_point = offset;
             }
             if( std::abs( offset.x() ) >= 2 || std::abs( offset.y() ) >= 2 ||
-                std::abs( offset.z() ) >= 2 || !ccb::domains::character::grab_matches( who,  get_map() ) ) {
+                std::abs( offset.z() ) >= 2 || !ccb::domains::character::grab_matches( who,  target_map( who ) ) ) {
                 who.grab( object_type::NONE );
             }
         }

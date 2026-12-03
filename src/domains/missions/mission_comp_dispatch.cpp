@@ -85,7 +85,9 @@ npc_ptr talk_function::individual_mission( const tripoint_abs_omt &omt_pos,
         }
     }
     if( comp->body_state().in_vehicle ) {
-        ccb::domains::maps::unboard_vehicle( get_map(),  comp->pos_bub() );
+        map &comp_map = ( comp->world() != nullptr && comp->world()->active_map_context() != nullptr ) ?
+                        comp->world()->current_map() : g->runtime().current_map();
+        ccb::domains::maps::unboard_vehicle( comp_map, comp->pos_bub() );
     }
     ccb::sim::prompts::notify_gameplay_popup(
         "talk_function::individual_mission",
@@ -275,7 +277,8 @@ void talk_function::companion_return( npc &comp )
     comp.companion_mission_time = calendar::before_time_starts;
     comp.companion_mission_time_ret = calendar::before_time_starts;
     Character &player_character = get_player_character();
-    map &here = get_map();
+    map &here = ( comp.world() != nullptr && comp.world()->active_map_context() != nullptr ) ?
+                comp.world()->current_map() : g->runtime().current_map();
     for( size_t i = 0; i < comp.companion_mission_inv.size(); i++ ) {
         for( const item &it : comp.companion_mission_inv.const_stack( i ) ) {
             if( !it.count_by_charges() || it.charges > 0 ) {

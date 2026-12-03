@@ -4,6 +4,18 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_pathfinding_ops.h"
 #include "sim/scripting/domain_script_port.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const efftype_id effect_docile( "docile" );
 static const efftype_id effect_pet( "pet" );
@@ -92,7 +104,7 @@ void monster::wander_to( const tripoint_abs_ms &p, int f )
 
 Creature *monster::attack_target()
 {
-    const map &here = get_map();
+    const map &here = target_map( *this );
 
     if( !has_dest() ) {
         return nullptr;
@@ -363,7 +375,7 @@ void monster::process_triggers()
     process_trigger( mon_trigger::BRIGHT_LIGHT, [this]() {
         int ret = 0;
         static const int dim_light = round( .75 * default_daylight_level() );
-        int light = round( get_map().ambient_light_at( pos_bub() ) );
+        int light = round( target_map( *this ).ambient_light_at( pos_bub() ) );
         if( light >= dim_light ) {
             ret += 10;
         }
@@ -372,7 +384,7 @@ void monster::process_triggers()
 
     process_trigger( mon_trigger::FIRE, [this]() {
         int ret = 0;
-        map &here = get_map();
+        map &here = target_map( *this );
         const field_type_id fd_fire = ::fd_fire; // convert to int_id once
         for( const tripoint_bub_ms &p : here.points_in_radius( pos_bub(), 3 ) ) {
             // note using `has_field_at` without bound checks,
@@ -523,7 +535,8 @@ void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const in
         max_error = 1;
     }
 
-    tripoint_abs_ms target = get_map().get_abs( source ) + point( rng( -max_error, max_error ),
+    map &here = target_map( *this );
+    tripoint_abs_ms target = here.get_abs( source ) + point( rng( -max_error, max_error ),
         rng( -max_error, max_error ) );
     // target_z will require some special check due to soil muffling sounds
 
@@ -551,7 +564,6 @@ void monster::hear_sound( const tripoint_bub_ms &source, const int vol, const in
         // current z. Mirror in monster::plan.
         int chosen_z = posz();
         if( flies() ) {
-            map &here = get_map();
             const tripoint_bub_ms here_bub = pos_bub();
             const bool grounded = ccb::domains::maps::has_floor_or_water( here,  here_bub );
             if( !grounded &&
@@ -593,7 +605,7 @@ bool monster::will_join_horde( int size )
     if( mha == MHA_ALWAYS ) {
         return true;
     }
-    if( get_map().has_flag( ter_furn_flag::TFLAG_INDOORS, pos_bub() ) &&
+    if( target_map( *this ).has_flag( ter_furn_flag::TFLAG_INDOORS, pos_bub() ) &&
         ( mha == MHA_OUTDOORS || mha == MHA_OUTDOORS_AND_LARGE ) ) {
         return false;
     }

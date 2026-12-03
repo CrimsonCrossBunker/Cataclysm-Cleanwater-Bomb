@@ -10,6 +10,7 @@
 #include "calendar.h"
 #include "character.h"
 #include "character_action_guard.h"
+#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "item_stack.h"
@@ -21,6 +22,7 @@
 #include "messages.h"
 #include "player_activity.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_inventory_ops.h"
@@ -424,7 +426,8 @@ bool execute( Character &who, map &here, const command &request )
 void drain_turn( player_activity &act, Character &who, const item_source &source,
                  const unload_liquid_choice &choice )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     if( source.path.size() != 1 || !within_reach( who.pos_abs(), source.position ) ||
         !here.inbounds( source.position ) ) {
         act.set_to_null();

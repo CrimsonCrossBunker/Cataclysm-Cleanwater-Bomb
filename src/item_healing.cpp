@@ -30,6 +30,18 @@
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 const iuse_actor *healing_action( const item_location &source )
 {
@@ -56,7 +68,7 @@ Character *find_healing_patient( Character &healer, character_id id )
 bool healing_allowed( Character &healer, Character &patient, const item_location &source,
                       const bodypart_id &part, bool allow_theft )
 {
-    map &here = get_map();
+    map &here = target_map( healer );
     if( healer.is_dead_state() || patient.is_dead_state() || !source ||
         !healing_action( source ) || source->is_filthy() || source->is_broken() ||
         source->count() <= 0 || !ccb::domains::items::ammo_sufficient( *(source),  &healer, "heal" ) ||
@@ -123,7 +135,7 @@ void select_client_healing( Character &healer, const item_location &source,
     if( !patient ) {
         std::vector<safe_reference<Creature>> candidates{ healer.get_safe_reference() };
         std::vector<std::string> labels{ _( "Yourself" ) };
-        map &here = get_map();
+        map &here = target_map( healer );
         for( const tripoint_bub_ms &pos : here.points_in_radius( healer.pos_bub(), 1 ) ) {
             Character *other = get_creature_tracker().creature_at<Character>( pos );
             if( other && other != &healer && !other->is_dead_state() ) {

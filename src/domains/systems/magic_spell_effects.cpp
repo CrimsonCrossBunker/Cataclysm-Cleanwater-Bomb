@@ -41,8 +41,10 @@
 #include "event_bus.h"
 #include "field.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_constants.h"
 #include "generic_factory.h"
+#include "sim/world/world_runtime.h"
 #include "input_enums.h"
 #include "inventory.h"
 #include "json.h"
@@ -406,7 +408,9 @@ void spell::create_field( const tripoint_bub_ms &at, Creature &caster ) const
         return;
     }
     if( one_in( type->field_chance.evaluate( d ) ) ) {
-        map &here = get_map();
+        map &here = ( caster.world() != nullptr &&
+                      caster.world()->active_map_context() != nullptr ) ? caster.world()->current_map() :
+                    g->runtime().current_map();
         field_entry *field = here.get_field( at, *type->field );
         if( field ) {
             field->set_field_intensity( field->get_field_intensity() + intensity );
@@ -527,11 +531,16 @@ bool spell::is_valid_target( const Creature &caster, const tripoint_bub_ms &p ) 
         valid = valid && target_by_species_id( p );
         valid = valid && ignore_by_species_id( p );
         valid = valid && valid_target_condition( caster, *cr );
-    } else if( const optional_vpart_position vp = get_map().veh_at( p ) ;
-               is_valid_target( spell_target::vehicle ) && vp.has_value() ) {
-        valid = valid_target_condition( caster, vp.value().vehicle() );
     } else {
-        valid = is_valid_target( spell_target::ground );
+        const map &here = ( caster.world() != nullptr &&
+                            caster.world()->active_map_context() != nullptr ) ? caster.world()->current_map() :
+                          g->runtime().current_map();
+        if( const optional_vpart_position vp = here.veh_at( p );
+            is_valid_target( spell_target::vehicle ) && vp.has_value() ) {
+            valid = valid_target_condition( caster, vp.value().vehicle() );
+        } else {
+            valid = is_valid_target( spell_target::ground );
+        }
     }
     return valid;
 }

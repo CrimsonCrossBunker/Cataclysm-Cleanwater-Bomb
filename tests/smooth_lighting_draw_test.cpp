@@ -22,6 +22,7 @@
 #include "cursesdef.h"
 #include "game.h"
 #include "level_cache.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lightmap.h"
 #include "map.h"
 #include "map_helpers_tests.h"

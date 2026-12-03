@@ -4,6 +4,7 @@
 #include "current_map.h"
 #include "domains/game/sim_world.h"
 #include "game.h"
+#include "sim/world/world_runtime.h"
 
 current_map::current_map( map &initial ) : current( &initial ), base( &initial )
 {
@@ -17,12 +18,20 @@ void current_map::set( map *new_map )
     }
 }
 
-map &current_map::get_map()
+map &current_map::get()
 {
     if( !current ) {
         throw std::logic_error( "Map context has no selected map" );
     }
     return *current;
+}
+
+map &ccb::sim::WorldRuntime::current_map() const
+{
+    if( services_.active_map == nullptr ) {
+        throw std::logic_error( "WorldRuntime has no active_map context" );
+    }
+    return services_.active_map->get();
 }
 
 current_map &swap_map::active_context()

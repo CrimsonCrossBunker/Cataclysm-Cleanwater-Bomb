@@ -1,5 +1,17 @@
 #include "mon_internal.h"
 #include "domains/items/item_thermal_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const efftype_id effect_countdown( "countdown" );
 static const itype_id itype_bot_c4_hack( "bot_c4_hack" );
@@ -22,13 +34,13 @@ static const itype_id itype_bot_pacification_hack( "bot_pacification_hack" );
  */
 template <size_t N = 1>
 std::pair < std::array < tripoint_bub_ms, ( 2 * N + 1 ) * ( 2 * N + 1 ) >, size_t >
-static find_empty_neighbors( const tripoint_bub_ms &origin )
+static find_empty_neighbors( const map &here, const tripoint_bub_ms &origin )
 {
     constexpr int r = static_cast<int>( N );
 
     std::pair < std::array < tripoint_bub_ms, ( 2 * N + 1 )*( 2 * N + 1 ) >, size_t > result;
 
-    for( const tripoint_bub_ms &tmp : get_map().points_in_radius( origin, r ) ) {
+    for( const tripoint_bub_ms &tmp : here.points_in_radius( origin, r ) ) {
         if( g->is_empty( tmp ) ) {
             result.first[result.second++] = tmp;
         }
@@ -47,7 +59,7 @@ template <size_t N = 1>
 std::pair < std::array < tripoint_bub_ms, ( 2 * N + 1 ) * ( 2 * N + 1 ) >, size_t >
 static find_empty_neighbors( const Creature &c )
 {
-    return find_empty_neighbors<N>( c.pos_bub() );
+    return find_empty_neighbors<N>( target_map( &c ), c.pos_bub() );
 }
 
 //--------------------------------------------------------------------------------------------------
@@ -71,7 +83,7 @@ static size_t get_random_index( const Container &c )
 
 bool mattack::suicide( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     Creature *target = z->attack_target();
     if( !ccb::internal::mon_split::within_target_range( z, target, 2 ) ) {
@@ -84,7 +96,7 @@ bool mattack::suicide( monster *z )
 
 bool mattack::kamikaze( monster *z )
 {
-    map &here = get_map();
+    map &here = target_map( z );
 
     if( z->ammo.empty() ) {
         // We somehow lost our ammo! Toggle this special off so we stop processing
@@ -214,7 +226,7 @@ struct grenade_helper_struct {
 static int grenade_helper( monster *const z, Creature *const target, const int dist,
                            const int moves, std::map<itype_id, grenade_helper_struct> data )
 {
-    const map &here = get_map();
+    const map &here = target_map( z );
 
     // Can't do anything if we can't act
     if( !z->can_act() ) {

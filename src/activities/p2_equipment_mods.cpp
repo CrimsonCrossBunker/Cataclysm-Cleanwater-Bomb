@@ -15,9 +15,11 @@
 #include "enums.h"
 #include "faction.h"
 #include "flag.h"
+#include "game.h"
 #include "gunmod_ui.h"
 #include "item_pocket.h"
 #include "json.h"
+#include "map.h"
 #include "messages.h"
 #include "mp_client_conn.h"
 #include "mp_gamestate.h"
@@ -33,6 +35,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/game/sim_world.h"
+#include "sim/world/world_runtime.h"
 
 static const activity_id ACT_GUNMOD_ADD( "ACT_GUNMOD_ADD" );
 static const activity_id ACT_WEAR( "ACT_WEAR" );
@@ -76,7 +79,8 @@ void outfit_swap_actor::start( player_activity &act, Character &who )
 
 void outfit_swap_actor::finish( player_activity &act, Character &who )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     // First, make a new outfit and shove all our existing clothes into it.
     item new_outfit( outfit_item->typeId() );
     item_location ground = here.add_item_or_charges_ret_loc( who.pos_bub(), new_outfit, true );

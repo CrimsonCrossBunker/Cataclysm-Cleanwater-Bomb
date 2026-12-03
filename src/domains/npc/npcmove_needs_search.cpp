@@ -22,7 +22,9 @@ static bool is_allowed_water_source( const ter_t &t )
 std::vector<npc::scored_water_source> npc::find_nearby_water_sources() const
 {
     std::vector<scored_water_source> results;
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
     for( const tripoint_bub_ms &p : closest_points_first( pos_bub(), 6 ) ) {
         if( is_no_go_position( here.get_abs( p ) ) ) {
             continue;
@@ -60,7 +62,9 @@ std::vector<npc::scored_item> npc::find_nearby_food( consume_filter filter )
     }
     const int want_quench = ( filter == consume_filter::food_only ) ?
                             0 : std::max( 0, get_thirst() );
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
 
     static const std::string locked_string( "LOCKED" );
     static const std::string cargo_locking_string( "CARGO_LOCKING" );
@@ -156,7 +160,9 @@ std::vector<npc::scored_item> npc::find_nearby_warm_clothing()
     // Note: allow_pick_up is not checked here. All callers wear clothing
     // in place (via wear_item_at), not pick up for storage.
     // NO_NPC_PICKUP zone and ownership filters below still apply.
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
 
     static const std::string locked_string( "LOCKED" );
     static const std::string cargo_locking_string( "CARGO_LOCKING" );
@@ -231,7 +237,9 @@ bool npc::drink_from_water_source( const tripoint_bub_ms &water_pos )
     if( intake <= 0_ml ) {
         return false;
     }
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     const ter_t &t = here.ter( water_pos ).obj();
     // Never drink salt water, sewage or any other non-drinkable liquid, even
     // if the NPC was scripted to try this tile.
@@ -304,7 +312,10 @@ bool npc::move_to_and_verify( const tripoint_bub_ms &target, bool no_bashing )
     if( path.empty() && rl_dist( pos_bub(), *dest ) > 1 ) {
         return false;
     }
-    const tripoint_abs_ms destination = get_map().get_abs( target );
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
+    const tripoint_abs_ms destination = here.get_abs( target );
     if( !path.empty() ) {
         if( ai_cache.water_plan.active() && ai_cache.water_plan.target == destination ) {
             autonomous_announce( "drink", _( "I'll get some drinking water nearby." ) );
@@ -324,7 +335,9 @@ bool npc::move_to_and_verify( const tripoint_bub_ms &target, bool no_bashing )
 std::vector<npc::scored_shelter> npc::find_nearby_shelters() const
 {
     std::vector<scored_shelter> results;
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
     const tripoint_bub_ms &cur = pos_bub();
     if( here.has_flag( ter_furn_flag::TFLAG_INDOORS, cur ) ) {
         return results;
@@ -401,7 +414,9 @@ static bool harvest_yields_food( const map &here, const tripoint_bub_ms &p )
 std::vector<npc::scored_water_source> npc::find_nearby_harvestable( bool food_only ) const
 {
     std::vector<scored_water_source> results;
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
     for( const tripoint_bub_ms &p : closest_points_first( pos_bub(), 6 ) ) {
         if( is_no_go_position( here.get_abs( p ) ) ) {
             continue;
@@ -431,7 +446,9 @@ std::vector<npc::scored_water_source> npc::find_nearby_harvestable( bool food_on
 std::vector<npc::need_candidate> npc::find_food_candidates()
 {
     std::vector<need_candidate> candidates;
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
 
     // Ground food items: same filter chain as the executor's consumption
     // path (would_take_that, rate_food, will_eat). Already sorted by
@@ -478,7 +495,9 @@ std::vector<npc::need_candidate> npc::find_food_candidates()
 std::vector<npc::need_candidate> npc::find_water_candidates()
 {
     std::vector<need_candidate> candidates;
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
 
     // Ground drink items: same filter chain as find_nearby_food.
     for( const scored_item &si : find_nearby_food( consume_filter::drink_only ) ) {
@@ -531,7 +550,9 @@ std::vector<npc::need_candidate> npc::find_water_candidates()
 std::vector<npc::need_candidate> npc::find_warmth_candidates()
 {
     std::vector<need_candidate> candidates;
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
 
     // Ground clothing items: scored by warmth value.
     for( const scored_item &si : find_nearby_warm_clothing() ) {
@@ -572,7 +593,9 @@ std::vector<npc::need_candidate> npc::find_warmth_candidates()
 
 bool npc::has_adjacent_fire() const
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
     for( const tripoint_bub_ms &adj : here.points_in_radius( pos_bub(), 1 ) ) {
         if( adj != pos_bub() && here.get_field( adj, fd_fire ) ) {
             return true;

@@ -1,11 +1,20 @@
 #include "domains/dialogue/dialogue_internal.h"
 
+#include "game.h"
 #include "sim/world/choice_session.h"
+#include "sim/world/world_runtime.h"
 
 using namespace ccb::internal::dialogue_split;
 
 namespace
 {
+map &target_map( const Character &who )
+{
+    return ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
+           ? who.world()->current_map()
+           : g->runtime().current_map();
+}
+
 void notify_or_popup( const std::string &/*source*/, const std::string &msg,
                       const PopupFlags /*flags*/ = PF_NONE )
 {
@@ -25,11 +34,12 @@ std::optional<int> query_indexed_option( const std::string &choice_id, const std
     return *ans->selected_index;
 }
 
-std::vector<item_location> collect_map_item_candidates( const tripoint_bub_ms &center,
+std::vector<item_location> collect_map_item_candidates( const Character &guy,
+        const tripoint_bub_ms &center,
         const int min_radius, const int max_radius, const bool accessible,
         const item_location_filter &filter )
 {
-    map &here = get_map();
+    map &here = target_map( guy );
     std::vector<item_location> out;
     for( const tripoint_bub_ms &pos : here.points_in_radius( center, max_radius ) ) {
         if( rl_dist( center, pos ) < min_radius ) {
@@ -278,7 +288,7 @@ void game::chat( const std::optional<tripoint_bub_ms> &p )
             if( !pos_ans || pos_ans->cancelled || !pos_ans->target_coord ) {
                 return;
             }
-            const tripoint_bub_ms pos = get_map().get_bub( tripoint_abs_ms(
+            const tripoint_bub_ms pos = runtime().current_map().get_bub( tripoint_abs_ms(
                 pos_ans->target_coord->x, pos_ans->target_coord->y, pos_ans->target_coord->z ) );
             if( !apply_game_chat_move_to_pos( ctx.followers, npcselect, pos, yell_msg ) ) {
                 return;
@@ -367,7 +377,8 @@ std::optional<tripoint_bub_ms> prompt_query_tile( bool is_avatar, const std::str
     if( !is_avatar ) {
         return std::nullopt;
     }
-    map &here = get_map();
+    const Character &avatar_char = get_avatar();
+    map &here = target_map( avatar_char );
     if( type == "anywhere" ) {
         const tripoint_abs_ms abs_center = here.get_abs( center );
         ccb::protocol::ChoiceSpec spec = ccb::protocol::ChoiceSpec::target_coord(
@@ -448,13 +459,13 @@ int prompt_eoc_list( const std::string &list_text, const std::vector<eoc_menu_ch
     return eoc_entries[*idx].retval;
 }
 
-item_location prompt_inv_pick_map_item( Character &/*guy*/, const std::string &title,
+item_location prompt_inv_pick_map_item( Character &guy, const std::string &title,
                                         const tripoint_bub_ms &center, int min_radius,
                                         int max_radius, bool accessible,
                                         const item_location_filter &filter )
 {
     std::vector<item_location> candidates =
-        collect_map_item_candidates( center, min_radius, max_radius, accessible, filter );
+        collect_map_item_candidates( guy, center, min_radius, max_radius, accessible, filter );
     if( candidates.empty() ) {
         return item_location{};
     }
@@ -472,14 +483,14 @@ item_location prompt_inv_pick_map_item( Character &/*guy*/, const std::string &t
     return candidates[*idx];
 }
 
-drop_locations prompt_inv_multipick_map_items( Character &/*guy*/, const std::string &title,
+drop_locations prompt_inv_multipick_map_items( Character &guy, const std::string &title,
         const tripoint_bub_ms &center, int min_radius,
         int max_radius, bool accessible,
         const item_location_filter &filter )
 {
     drop_locations selected;
     std::vector<item_location> candidates =
-        collect_map_item_candidates( center, min_radius, max_radius, accessible, filter );
+        collect_map_item_candidates( guy, center, min_radius, max_radius, accessible, filter );
     if( candidates.empty() ) {
         return selected;
     }

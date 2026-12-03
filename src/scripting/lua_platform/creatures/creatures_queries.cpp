@@ -1,3 +1,4 @@
+#include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/creatures/creatures_internal.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
@@ -141,7 +142,9 @@ sol::table snapshot_creature(
     sol::state_view lua, const Creature &creature,
     const Creature *observer )
 {
-    map &here = get_map();
+    map &here = ( creature.world() != nullptr &&
+                  creature.world()->active_map_context() != nullptr ) ? creature.world()->current_map() :
+                g->runtime().current_map();
     const tripoint_abs_ms position = creature.pos_abs();
     const std::string kind = creature_kind( creature );
     sol::table result = lua.create_table();
@@ -336,7 +339,10 @@ sol::table creature_line_of_sight(
     if( !target ) {
         return make_game_error_result( state, *target.error );
     }
-    const bool visible = get_map().sees(
+    const map &here = ( observer.value->world() != nullptr &&
+                        observer.value->world()->active_map_context() != nullptr ) ? observer.value->world()->current_map()
+                      : g->runtime().current_map();
+    const bool visible = here.sees(
                              observer.value->pos_bub(),
                              target.value->pos_bub(),
                              MAX_VIEW_DISTANCE );
@@ -425,7 +431,9 @@ sol::table nearby_creatures(
     if( player == nullptr ) {
         return make_game_error_result( state, *error );
     }
-    map &here = get_map();
+    map &here = ( player->world() != nullptr &&
+                  player->world()->active_map_context() != nullptr ) ? player->world()->current_map() :
+                g->runtime().current_map();
     const tripoint_abs_ms origin =
         options.origin.value_or( player->pos_abs() );
     std::vector<Creature *> creatures;
@@ -550,7 +558,7 @@ sol::table monsters_seeing_position(
     }
     sol::state_view state( lua );
     sol::table result = state.create_table();
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_bub_ms origin = here.get_bub( tripoint_abs_ms( position.to_native() ) );
     const std::vector<Creature *> monsters = g->get_creatures_if( [&]( const Creature & candidate ) {
         return creature_kind( candidate ) == "monster" && candidate.posz() == origin.z() &&

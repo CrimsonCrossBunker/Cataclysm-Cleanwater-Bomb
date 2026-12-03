@@ -146,6 +146,19 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const itype_id itype_splinter( "splinter" );
 static const itype_id itype_stick( "stick" );
@@ -161,7 +174,7 @@ std::optional<int> iuse::pack_cbm( Character *p, item *it, const tripoint_bub_ms
         const auto cbm_filter = []( const item & e ) {
             return ccb::domains::items::is_bionic( e ) && e.has_flag( flag_NO_PACKED );
         };
-        map &here = get_map();
+        map &here = target_map( p );
         std::vector<item_location> candidates;
         std::vector<ccb::protocol::ChoiceOption> opts;
         for( const item_location &cand : p->all_items_loc() ) {
@@ -270,7 +283,7 @@ static std::optional<int> use_chopping_tool( Character *who, item *tool,
     if( !who || !tool || ccb::domains::character::cant_do_mounted( *(who) ) ) {
         return std::nullopt;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const bool authority = who->mind().activity.execution() == activity_execution::authoritative;
     if( !authority && !who->capabilities().requires_prompts ) {
         return std::nullopt;
@@ -305,7 +318,7 @@ std::optional<int> iuse::oxytorch( Character *p, item *it, const tripoint_bub_ms
         p->add_msg_if_player( m_info, _( "You need welding goggles to do that." ) );
         return std::nullopt;
     }
-    map &here = get_map();
+    map &here = target_map( p );
     const bool authority = p->mind().activity.execution() == activity_execution::authoritative;
     if( !authority && !p->capabilities().requires_prompts ) {
         return std::nullopt;
@@ -328,7 +341,7 @@ std::optional<int> iuse::hacksaw( Character *p, item *it, const tripoint_bub_ms 
         query_mounted_saw( *p, *it, position );
         return std::nullopt;
     }
-    map &here = get_map();
+    map &here = target_map( p );
     const bool authority = p->mind().activity.execution() == activity_execution::authoritative;
     const auto target = authority ? std::make_optional( here.get_abs( position ) ) :
                         query_adjacent_tool_target( adjacent_tool_action::saw, *p, here, *it );
@@ -343,7 +356,7 @@ std::optional<int> iuse::boltcutters( Character *p, item *it, const tripoint_bub
     if( !p || !it || ccb::domains::character::cant_do_mounted( *(p) ) ) {
         return std::nullopt;
     }
-    map &here = get_map();
+    map &here = target_map( p );
     const bool authority = p->mind().activity.execution() == activity_execution::authoritative;
     if( !authority && !p->capabilities().requires_prompts ) {
         return std::nullopt;
@@ -534,7 +547,7 @@ std::optional<int> iuse::toolmod_attach( Character *p, item *it, const tripoint_
 
     item_location loc;
     {
-        map &here = get_map();
+        map &here = target_map( p );
         std::vector<item_location> candidates;
         std::vector<ccb::protocol::ChoiceOption> opts;
         for( const item_location &cand : p->all_items_loc() ) {
@@ -597,7 +610,7 @@ std::optional<int> iuse::break_stick( Character *p, item *it, const tripoint_bub
     comps.emplace_back( it->typeId(), 1 );
     p->consume_items( comps, 1, is_crafting_component );
     int chance = rng( 0, 100 );
-    map &here = get_map();
+    map &here = target_map( p );
     if( chance <= 20 ) {
         p->add_msg_if_player( _( "You try to break the stick in two, but it shatters into splinters." ) );
         here.spawn_item( p->pos_bub(), itype_splinter, 2 );
@@ -728,7 +741,7 @@ std::optional<int> iuse::disassemble( Character *p, item *it, const tripoint_bub
 
 std::optional<int> iuse::post_up( Character *p, item *it, const tripoint_bub_ms & )
 {
-    map &here = get_map();
+    map &here = target_map( p );
 
     //arbitrary limit of 10 postable items per wall
     const std::function<bool( const tripoint_bub_ms & )> f = [&here]( const tripoint_bub_ms & pnt ) {

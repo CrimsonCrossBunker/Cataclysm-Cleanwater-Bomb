@@ -34,6 +34,7 @@
 #include "json_loader.h"
 #include "lua_platform_npc_services.h"
 #include "lua_platform_runtime_internal.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_sol.h"
 #include "npc.h"
 #include "cata_scope_helpers.h"

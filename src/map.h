@@ -656,9 +656,6 @@ class map
         ccb::sim::WorldBinding world_; // NOLINT(cata-serialize)
 };
 
-// The map the code is currently processing. Scheduled for removal in WP6.1c.
-map &get_map();
-
 template < int SIZE, int MULTIPLIER >
 void shift_bitset_cache( std::bitset < SIZE *SIZE > &cache, const point_rel_sm &s );
 

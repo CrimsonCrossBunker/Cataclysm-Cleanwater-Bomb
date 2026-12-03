@@ -9,6 +9,7 @@
 #include "coordinates.h"
 #include "debug.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "mapgen.h"
 #include "mapgendata.h"

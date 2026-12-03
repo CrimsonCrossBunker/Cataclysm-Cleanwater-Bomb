@@ -14,6 +14,7 @@
 #include "game.h"
 #include "map.h"
 #include "requirements.h"
+#include "sim/world/world_runtime.h"
 #include "type_id.h"
 
 class item_location;
@@ -63,7 +64,8 @@ struct unload_sort_options {
 template <typename T>
 bool sorter_out_of_bounds( Character &you, const T &act )
 {
-    const map &here = get_map();
+    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                      you.world()->current_map() : g->runtime().current_map();
     if( !here.inbounds( you.pos_bub() ) ) {
         // p is implicitly an NPC that has been moved off the map, so reset the activity
         // and unload them

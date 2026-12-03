@@ -39,7 +39,9 @@
 #include "field_type.h"
 #include "flag.h"
 #include "fungal_effects.h"
+#include "game.h"
 #include "game_constants.h"
+#include "sim/world/world_runtime.h"
 #include "inventory.h"
 #include "item_location.h"
 #include "itype.h"
@@ -303,7 +305,9 @@ void Character::mod_stamina( int mod )
 
 void ccb::domains::character::burn_move_stamina( Character &char_self,  int moves )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
     int overburden_percentage = 0;
     //add half the difference between current stored kcal weight and healthy stored kcal weight to weight of carried gear
     units::mass fat_penalty = units::from_kilogram( 0.5f * std::max( 0.0f,

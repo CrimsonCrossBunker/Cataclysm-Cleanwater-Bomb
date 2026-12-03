@@ -205,7 +205,7 @@ std::optional<item_location> locate_relocation_item(
     if( locator.scope != "map" || !locator.path.empty() ) {
         return std::nullopt;
     }
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_abs_ms absolute( locator.x, locator.y, locator.z );
     if( !here.inbounds( absolute ) ) {
         return std::nullopt;

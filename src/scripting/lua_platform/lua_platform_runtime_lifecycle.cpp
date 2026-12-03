@@ -21,6 +21,8 @@
 #include "lua_platform_values.h"
 #include "monster.h"
 #include "vehicle.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "scripting/lua_platform/rt_lifecycle/rt_lifecycle_internal.h"
 
 namespace cata::lua_platform
@@ -186,7 +188,10 @@ void assign_task_actor( runtime &owner, const game_handle &actor, persistent_tas
             throw std::invalid_argument(
                 "persistent task Vehicle actor has no matching stable uid" );
         }
-        vehicle *loaded_actor = vehicle::find_vehicle_by_uid( get_map(), uid );
+        map &here = ( owner.world_runtime != nullptr &&
+                      owner.world_runtime->active_map_context() != nullptr )
+                    ? owner.world_runtime->current_map() : g->runtime().current_map();
+        vehicle *loaded_actor = vehicle::find_vehicle_by_uid( here, uid );
         if( loaded_actor == nullptr || loaded_actor != resolved.value ) {
             throw std::invalid_argument(
                 "persistent task Vehicle actor is not the exact loaded map occupant" );
@@ -244,9 +249,12 @@ void resolve_task_participant_handle( runtime &owner, const game_handle &handle,
         const native_handle_result<vehicle> value =
             handle.resolve_vehicle( owner.handle_runtime(),
                                     detail::runtime_world_generation_storage() );
+        map &here = ( owner.world_runtime != nullptr &&
+                      owner.world_runtime->active_map_context() != nullptr )
+                    ? owner.world_runtime->current_map() : g->runtime().current_map();
         if( !value || !value.value->uid().is_valid() ||
             vehicle::find_vehicle_by_uid(
-                get_map(), value.value->uid().get_value() ) != value.value ) {
+                here, value.value->uid().get_value() ) != value.value ) {
             throw std::invalid_argument(
                 value.error ? value.error->message :
                 "persistent task participant is not an exact loaded Vehicle" );

@@ -6,6 +6,7 @@
 #include "cata_catch.h"
 #include "cata_scope_helpers.h"
 #include "creature_tracker.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_hooks.h"
 #include "lua_platform_runtime.h"
 #include "lua_platform_runtime_internal.h"

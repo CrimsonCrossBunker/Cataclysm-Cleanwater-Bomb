@@ -489,7 +489,9 @@ bodytemp_context build_bodytemp_context( Character &char_self )
     ctx.player_local_temp = weather_man.get_temperature( char_self.pos_bub() );
     const w_point weather = *weather_man.weather_precise;
     int vehwindspeed = 0;
-    ctx.here = &get_map();
+    ctx.here = &( ( char_self.world() != nullptr &&
+                    char_self.world()->active_map_context() != nullptr ) ?
+                  char_self.world()->current_map() : g->runtime().current_map() );
     const optional_vpart_position vp = ctx.here->veh_at( char_self.pos_bub() );
     if( vp ) {
         vehwindspeed = std::abs( vp->vehicle().velocity / 100 ); // vehicle velocity in mph

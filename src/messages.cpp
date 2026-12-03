@@ -32,6 +32,7 @@
 #include "point.h"
 #include "rng.h"
 #include "sim/prompts/gameplay_prompt_port.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translation.h"
 #include "translations.h"
@@ -612,7 +613,7 @@ void add_msg( const game_message_params &params, std::string msg )
 // msg argument will not expand name place holders
 void add_msg_if_player_sees( const tripoint_bub_ms &target, std::string msg )
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
 
     if( get_player_view().sees( here, target ) ) {
         Messages::add_msg( std::move( msg ) );
@@ -621,7 +622,9 @@ void add_msg_if_player_sees( const tripoint_bub_ms &target, std::string msg )
 
 void add_msg_if_player_sees( const Creature &target, std::string msg )
 {
-    const map &here = get_map();
+    const map &here = ( target.world() != nullptr &&
+                        target.world()->active_map_context() != nullptr ) ?
+                      target.world()->current_map() : g->runtime().current_map();
 
     if( get_player_view().sees( here, target ) ) {
         Messages::add_msg( std::move( msg ) );
@@ -631,7 +634,7 @@ void add_msg_if_player_sees( const Creature &target, std::string msg )
 void add_msg_if_player_sees( const tripoint_bub_ms &target, const game_message_params &params,
                              std::string msg )
 {
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
 
     if( get_player_view().sees( here, target ) ) {
         Messages::add_msg( params, std::move( msg ) );
@@ -641,7 +644,9 @@ void add_msg_if_player_sees( const tripoint_bub_ms &target, const game_message_p
 void add_msg_if_player_sees( const Creature &target, const game_message_params &params,
                              std::string msg )
 {
-    const map &here = get_map();
+    const map &here = ( target.world() != nullptr &&
+                        target.world()->active_map_context() != nullptr ) ?
+                      target.world()->current_map() : g->runtime().current_map();
 
     if( get_player_view().sees( here, target ) ) {
         Messages::add_msg( params, std::move( msg ) );

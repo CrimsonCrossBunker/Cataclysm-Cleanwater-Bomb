@@ -54,7 +54,7 @@ item_location mdeath::normal( map *here, monster &z )
     }
 
     if( !z.quiet_death && !z.has_flag( mon_flag_QUIETDEATH ) ) {
-        if( z.type->in_species( species_ZOMBIE ) && get_map().inbounds( z.pos_abs() ) ) {
+        if( z.type->in_species( species_ZOMBIE ) && here->inbounds( z.pos_abs() ) ) {
             sfx::play_variant_sound( "mon_death", "zombie_death", sfx::get_heard_volume( z.pos_bub() ) );
         }
 

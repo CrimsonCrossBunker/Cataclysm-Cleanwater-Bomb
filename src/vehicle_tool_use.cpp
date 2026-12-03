@@ -33,6 +33,7 @@
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "sim/world/world_runtime.h"
 
 bool immediate_vehicle_tool_method( const std::string &method )
 {
@@ -372,7 +373,8 @@ bool consume_mounted_tool_turn( Character &who, map &here, const mounted_tool_so
 
 bool query_mounted_saw( Character &who, const item &tool, const tripoint_bub_ms &position )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     const auto part = here.veh_at( position );
     if( !part ) {
         return false;

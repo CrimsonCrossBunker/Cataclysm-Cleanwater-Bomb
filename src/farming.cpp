@@ -30,6 +30,7 @@
 #include "player_activity.h"
 #include "rng.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
 #include "weather.h"
@@ -533,7 +534,8 @@ item *resolve_planted_seed( map &here, const item_source &source )
 
 bool execute_farming_command( Character &who, const farming_command &command )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     const tripoint_abs_ms position = command.target.position;
     if( cata_mp::is_client_mode() || who.mind().activity || who.get_moves() <= 0 || who.is_dead_state() ||
         !here.inbounds( position ) ||

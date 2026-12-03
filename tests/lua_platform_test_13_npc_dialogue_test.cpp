@@ -55,6 +55,7 @@
 #include "item_location.h"
 #include "math_parser_diag_value.h"
 #include "json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_dialogue.h"
 #include "lua_platform_runtime_internal.h"
 #include "lua_platform_sol.h"

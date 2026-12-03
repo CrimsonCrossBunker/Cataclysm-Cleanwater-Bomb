@@ -27,8 +27,10 @@
 #include <weighted_list.h>
 
 #include "character_action_guard.h"
+#include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
+#include "sim/world/world_runtime.h"
 
 #include <algorithm>
 #include <array>
@@ -353,14 +355,18 @@ void Character::set_fac_id( const std::string &my_fac_id )
 
 bool ccb::domains::character::is_visible_in_range( const Character &char_self,  const Creature &critter, const int range )
 {
-    const map &here = get_map();
+    const map &here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                      g->runtime().current_map();
 
     return char_self.sees( here, critter ) && rl_dist( char_self.pos_abs(), critter.pos_abs() ) <= range;
 }
 
 std::vector < Creature * > ccb::domains::character::get_visible_creatures( const Character &char_self,  const int range )
 {
-    const map &here = get_map();
+    const map &here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                      g->runtime().current_map();
     const tripoint_abs_ms origin = here.get_abs( ccb::domains::maps::observer_position( here,  char_self ) );
 
     return g->get_creatures_if( [&char_self, range, &here, origin]( const Creature & critter ) -> bool {
@@ -371,7 +377,9 @@ std::vector < Creature * > ccb::domains::character::get_visible_creatures( const
 
 std::vector < vehicle * > ccb::domains::character::get_visible_vehicles( const Character &char_self,  const int range )
 {
-    const map &here = get_map();
+    const map &here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                      g->runtime().current_map();
     const tripoint_abs_ms origin = here.get_abs( ccb::domains::maps::observer_position( here,  char_self ) );
 
     return g->get_vehicles_if( [&char_self, range, &here, origin]( const vehicle & veh ) -> bool {
@@ -381,7 +389,9 @@ std::vector < vehicle * > ccb::domains::character::get_visible_vehicles( const C
 
 std::vector < Creature * > ccb::domains::character::get_targetable_creatures( const Character &char_self,  const int range, bool melee )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
     const tripoint_abs_ms origin = here.get_abs( ccb::domains::maps::observer_position( here,  char_self ) );
     return g->get_creatures_if( [&char_self, range, melee, &here,
     origin]( const Creature & critter ) -> bool {
@@ -440,7 +450,9 @@ int Character::get_mutation_visibility_cap( const Character *observed ) const
 
 std::vector < Creature * > ccb::domains::character::get_hostile_creatures( const Character &char_self,  int range )
 {
-    const map &here = get_map();
+    const map &here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                      g->runtime().current_map();
 
     return g->get_creatures_if( [&char_self, range, &here]( const Creature & critter ) -> bool {
         // Fixes circular distance range for ranged attacks

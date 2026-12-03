@@ -144,6 +144,8 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_contacts( "contacts" );
 static const efftype_id effect_transition_contacts( "transition_contacts" );
@@ -244,7 +246,9 @@ std::optional<int> iuse::ebooksave( Character *p, item *it, const tripoint_bub_m
         for( const item_location &cand : p->all_items_loc() ) {
             maybe_add( cand );
         }
-        map &here = get_map();
+        map &here = ( p->world() != nullptr && p->world()->active_map_context() != nullptr )
+                    ? p->world()->current_map()
+                    : g->runtime().current_map();
         for( const tripoint_bub_ms &pos : here.points_in_radius( p->pos_bub( here ), pickup_range ) ) {
             for( item &map_it : here.i_at( pos ) ) {
                 maybe_add( item_location( map_cursor( here.get_abs( pos ) ), &map_it ) );

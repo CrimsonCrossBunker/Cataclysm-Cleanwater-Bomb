@@ -144,6 +144,19 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const efftype_id effect_contacts( "contacts" );
 static const efftype_id effect_docile( "docile" );
@@ -166,7 +179,7 @@ bool iuse::robotcontrol_can_target( Character &p, const monster &m )
 
 std::optional<int> iuse::robotcontrol( Character *p, item *it, const tripoint_bub_ms & )
 {
-    const map &here = get_map();
+    const map &here = target_map( p );
 
     bool isComputer = !it->has_flag( flag_MAGICAL );
     int choice = 0;
@@ -366,7 +379,7 @@ int ccb::domains::items::contain_monster( item &item_self,  const tripoint_bub_m
 
 std::optional<int> iuse::capture_monster_act( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    map &here = get_map();
+    map &here = target_map( p );
 
     if( p->is_mounted() ) {
         p->add_msg_if_player( m_info, _( "You can't capture a creature mounted." ) );

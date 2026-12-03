@@ -30,6 +30,8 @@
 #include "domains/character/char_inventory_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 namespace item_repair
 {
@@ -192,7 +194,10 @@ bool confirm_target_ownership( Character &who, const item_location &target,
         return false;
     }
     const character_action_guard lifetime( who );
-    const auto context = get_map().get_context_reference();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr )
+                ? who.world()->current_map()
+                : g->runtime().current_map();
+    const auto context = here.get_context_reference();
     if( selection.source.kind == "vehicle_part" ) {
         const vehicle_cursor *cursor = target.veh_cursor();
         if( !cursor ) {

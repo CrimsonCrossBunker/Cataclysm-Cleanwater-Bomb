@@ -148,11 +148,22 @@ static bool handle_spillable_contents( Character &c, item &it, map &m )
 }
 
 //try to put items into_vehicle .If fail,first try to add to character bag, then character try wield  it, last drop.
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
+
 static std::vector<item_location> try_to_put_into_vehicle( Character &c, item_drop_reason reason,
         const std::list<item> &items,
         const vpart_reference &vpr )
 {
-    map &here = get_map();
+    map &here = target_map( c );
     std::vector<item_location> result;
     if( items.empty() ) {
         return result;
@@ -403,7 +414,7 @@ std::vector<item_location> drop_on_map( Character &you, item_drop_reason reason,
 void put_into_vehicle_or_drop( Character &you, item_drop_reason reason,
                                const std::list<item> &items )
 {
-    map &here = get_map();
+    map &here = target_map( you );
 
     put_into_vehicle_or_drop( you, reason, items, &here, you.pos_bub( here ) );
 }
@@ -424,7 +435,7 @@ std::vector<item_location> put_into_vehicle_or_drop_ret_locs( Character &you,
         item_drop_reason reason,
         const std::list<item> &items, tripoint_bub_ms dest )
 {
-    map &here = get_map();
+    map &here = target_map( you );
 
     // If they didn't specify somewhere to place, drop at the character's feet.
     if( dest == tripoint_bub_ms::invalid ) {
@@ -525,9 +536,10 @@ int activity_helpers::move_cost_cart(
 int activity_helpers::move_cost( const Character &who, const item &it,
                                  const tripoint_bub_ms &src, const tripoint_bub_ms &dest )
 {
-    if( zone_sorting::grabbed_cart( who, get_map() ) ) {
+    const map &here = target_map( who );
+    if( zone_sorting::grabbed_cart( who, here ) ) {
         const tripoint_bub_ms cart_position = who.pos_bub() + who.body_state().grab_point;
-        if( const std::optional<vpart_reference> ovp = get_map().veh_at( cart_position ).cargo() ) {
+        if( const std::optional<vpart_reference> ovp = here.veh_at( cart_position ).cargo() ) {
             return move_cost_cart( who, it, src, dest, ovp->items().free_volume() );
         }
     }

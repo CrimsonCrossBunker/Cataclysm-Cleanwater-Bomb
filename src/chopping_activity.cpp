@@ -51,6 +51,18 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/map/map_items_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 int chopping_work_moves( Character &who, const item &tool )
 {
@@ -63,7 +75,7 @@ int chopping_work_moves( Character &who, const item &tool )
 
 void chopping_work_sound( const player_activity &activity )
 {
-    const tripoint_bub_ms position = get_map().get_bub( activity.placement );
+    const tripoint_bub_ms position = g->runtime().current_map().get_bub( activity.placement );
     sfx::play_activity_sound( "tool", "axe", sfx::get_heard_volume( position ) );
     if( calendar::once_every( 1_minutes ) ) {
         //~ Sound of a wood chopping tool at work!
@@ -74,7 +86,7 @@ void chopping_work_sound( const player_activity &activity )
 bool start_chopping_work( Character &who, const item_location &tool,
                           const tripoint_abs_ms &position, bool automatic )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     if( !tool || tool->is_broken() || ( who.mind().activity && !automatic ) ||
         !here.inbounds( position ) ||
         resolve_item_source( who, here, capture_item_source( who, tool ) ) != tool ) {
@@ -113,7 +125,7 @@ bool continue_chopping( player_activity &act, Character &who, const item_locatio
     if( !source ) {
         // Old saved activities retain placement/tool. Bind to their actual owner
         // once, rather than adopting a different character on every turn.
-        if( !tool || !get_map().inbounds( act.placement ) ) {
+        if( !tool || !target_map( who ).inbounds( act.placement ) ) {
             act.set_to_null();
             return false;
         }
@@ -188,7 +200,7 @@ void chop_logs_activity_actor::finish( player_activity &act, Character &who )
     if( !continue_work( act, who ) ) {
         return;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const auto context = here.get_context_reference();
     const character_action_guard lifetime( who );
     const tripoint_bub_ms position = here.get_bub( source->target.position );
@@ -282,15 +294,16 @@ void chop_tree_activity_actor::do_turn( player_activity &act, Character &who )
     if( direction ) {
         return;
     }
+    map &here = target_map( who );
     if( automatic || !ccb::domains::character::is_player_controlled( who ) ||
         ( !who.mind().backlog.empty() && who.mind().backlog.front().id() == activity_id( "ACT_MULTIPLE_CHOP_TREES" ) ) ) {
-        direction = automatic_fall_direction( who, get_map().get_bub( source->target.position ) );
+        direction = automatic_fall_direction( who, here.get_bub( source->target.position ) );
         return;
     }
     waiting_for_direction = true;
     if( who.capabilities().requires_prompts && !cata_mp::is_client_mode() ) {
         const character_action_guard lifetime( who );
-        const auto context = get_map().get_context_reference();
+        const auto context = here.get_context_reference();
         const auto generation = act.identity_generation();
         const std::optional<ccb::protocol::world_coord> selected =
             ccb::sim::prompts::choose_direction_delta( _( "Select a direction for the tree to fall in." ) );
@@ -310,7 +323,7 @@ void chop_tree_activity_actor::finish( player_activity &act, Character &who )
     if( !direction || !continue_work( act, who ) ) {
         return;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const tripoint_bub_ms position = here.get_bub( source->target.position );
     const point_rel_ms falling = direction->xy();
     const character_id operator_id = who.getID();
@@ -361,7 +374,7 @@ namespace
 {
 bool available_log( Character &who, const item_location &log )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     return log && log->typeId() == itype_id( "log" ) && log->count() > 0 &&
            !activity_helpers::activity_item_reserved_for_other( *log, who ) &&
            craft_reservation::usable_by_automation( *log ) &&
@@ -372,7 +385,7 @@ bool available_log( Character &who, const item_location &log )
 bool available_plank_tool( Character &who, const item_location &tool, bool automatic )
 {
     return tool && !tool->is_broken() &&
-           resolve_item_source( who, get_map(), capture_item_source( who, tool ) ) == tool &&
+           resolve_item_source( who, target_map( who ), capture_item_source( who, tool ) ) == tool &&
            ( automatic ? ccb::domains::items::get_quality( *(tool),  quality_id( "AXE" ) ) >= 1 : tool->type->can_use( "LUMBER" ) );
 }
 } // namespace
@@ -385,7 +398,7 @@ bool query_lumber_choices( Character &who, item_activation_choices &choices )
     }
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     const character_action_guard lifetime( who );
-    map &here = get_map();
+    map &here = target_map( who );
     const auto context = here.get_context_reference();
     item_location selected;
     // Preserve native preference for a log directly under the operator.
@@ -415,7 +428,7 @@ bool query_lumber_choices( Character &who, item_activation_choices &choices )
 bool start_plank_work( Character &who, const item_location &tool, const lumber_selection &selection,
                        std::optional<tripoint_abs_ms> output, bool automatic )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     if( who.is_dead_state() || who.is_mounted() || who.has_effect( efftype_id( "incorporeal" ) ) ||
         ( who.mind().activity && !automatic ) || !available_plank_tool( who, tool, automatic ) ||
         !ccb::domains::items::ammo_sufficient( *(tool),  &who, "LUMBER" ) ) {
@@ -478,7 +491,7 @@ bool chop_planks_activity_actor::continue_work( player_activity &act, Character 
         operator_id = who.getID();
         origin = who.pos_abs();
     }
-    map &here = get_map();
+    map &here = target_map( who );
     if( operator_id != who.getID() || !origin || *origin != who.pos_abs() ||
         who.is_dead_state() || who.is_mounted() || who.has_effect( efftype_id( "incorporeal" ) ) ||
         !here.inbounds( act.placement ) || act.placement.z() != origin->z() ||
@@ -516,7 +529,7 @@ void chop_planks_activity_actor::finish( player_activity &act, Character &who )
     const int wasted_planks = max_planks - planks;
     const int scraps = rng( wasted_planks, wasted_planks * 3 );
     planks = std::min( planks, max_planks );
-    map &here = get_map();
+    map &here = target_map( who );
     const tripoint_bub_ms position = here.get_bub( act.placement );
     const auto context = here.get_context_reference();
     const character_action_guard lifetime( who );

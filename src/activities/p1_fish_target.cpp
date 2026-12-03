@@ -24,6 +24,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "gates.h"
 #include "iexamine.h"
@@ -33,6 +34,7 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
+#include "map.h"
 #include "mapdata.h"
 #include "mongroup.h"
 #include "monster.h"
@@ -57,6 +59,7 @@
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const activity_id ACT_MULTIPLE_FISH( "ACT_MULTIPLE_FISH" );
 static const itype_id itype_attachable_ear_muffs( "attachable_ear_muffs" );
@@ -75,10 +78,21 @@ static const skill_id skill_survival( "survival" );
 static const trap_str_id tr_target_spinner( "tr_target_spinner" );
 static const std::string gun_mechanical_simple( "gun_mechanical_simple" );
 
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
+
 // fish-with-rod fish catching function.
 static void rod_fish( Character &who, const std::vector<monster *> &fishables )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     constexpr auto caught_corpse = []( Character & who, map & here, const mtype & corpse_type ) {
         item corpse = item::make_corpse( corpse_type.id,
                                          calendar::turn + rng( 0_turns,
@@ -300,9 +314,8 @@ bool target_practice_activity_actor::get_trajectory( Character &who )
 
     const tripoint_bub_ms target_local = traj.back();
 
-    target_position = get_map().get_abs( target_local );
-
-    map &here = get_map();
+    map &here = target_map( who );
+    target_position = here.get_abs( target_local );
 
     if( !who.sees( here, target_local ) ) {
         who.add_msg_if_player( m_bad, _( "You cannot see the target!" ) );
@@ -327,7 +340,7 @@ bool target_practice_activity_actor::check_target_valid( Character &who )
         return false;
     }
 
-    map &here = get_map();
+    map &here = target_map( who );
     const tripoint_bub_ms target_local = here.get_bub( target_position );
 
     if( !who.sees( here, target_local ) ) {
@@ -378,7 +391,7 @@ void target_practice_activity_actor::start( player_activity &act, Character &who
         gun_loc = who.get_wielded_item();
     }
 
-    map &here = get_map();
+    map &here = target_map( who );
     tripoint_bub_ms target_local = here.get_bub( target_position );
     is_spinner_target = ( here.tr_at( target_local ).id == tr_target_spinner );
 
@@ -457,7 +470,7 @@ bool target_practice_activity_actor::attempt_reload( Character &who )
 void target_practice_activity_actor::fire_shot( Character &who, player_activity &act )
 {
     item *gun = gun_loc.get_item();
-    map &here = get_map();
+    map &here = target_map( who );
     tripoint_bub_ms target_local = here.get_bub( target_position );
 
     // Simulate max aim
@@ -499,7 +512,7 @@ void target_practice_activity_actor::show_flavor_message( Character &who,
 
 npc *target_practice_activity_actor::find_coach( Character &who, const skill_id &weapon_skill )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const float trainee_marksmanship_skill = who.get_skill_level( skill_gun );
     const float trainee_weapon_skill = who.get_skill_level( weapon_skill );
 

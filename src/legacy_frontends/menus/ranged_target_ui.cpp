@@ -64,6 +64,7 @@
 #include "item_location.h"
 #include "magic.h"
 #include "magic_type.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "mapdata.h"
 #include "options.h"

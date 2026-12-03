@@ -13,10 +13,12 @@
 #include "debug.h"
 #include "enum_conversions.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "json.h"
 #include "map.h"
 #include "output.h"
 #include "point.h"
+#include "sim/world/world_runtime.h"
 #include "talker.h"
 #include "talker_furniture.h"
 #include "translation.h"
@@ -279,7 +281,7 @@ void computer::deserialize( const JsonValue &jv )
             // Backward compatibility code for change made 2025-02-19.
             tripoint_bub_ms temp;
             jo.read( "loc", temp );
-            loc = get_map().get_abs( temp );
+            loc = g->runtime().current_map().get_abs( temp );
         }
     }
 }

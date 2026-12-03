@@ -1269,8 +1269,9 @@ void field_processor_fd_fire( const tripoint_bub_ms &p, field_entry &cur, field_
     const bool sheltered = g->is_sheltered( p );
     weather_manager &weather = get_weather();
     const int winddirection = weather.winddirection;
-    const int windpower = get_local_windpower( weather.windspeed, om_ter, get_map().get_abs( p ),
-                          winddirection, sheltered );
+    const int windpower = get_local_windpower( weather.windspeed, om_ter,
+        g->runtime().current_map().get_abs( p ),
+        winddirection, sheltered );
     const ter_t &ter = map_tile.get_ter_t();
     const furn_t &frn = map_tile.get_furn_t();
 

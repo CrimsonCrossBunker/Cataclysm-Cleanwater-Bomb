@@ -33,6 +33,18 @@
 #include "domains/map/map_fields_scent_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 adjacent_tool_action adjacent_tool_method( const std::string &method )
 {
@@ -176,7 +188,7 @@ item_location locate_cutting_tool( Character &who, item &tool )
         return carried;
     }
     if( tool.has_flag( flag_ALLOWS_REMOTE_USE ) ) {
-        map &here = get_map();
+        map &here = target_map( who );
         for( map_cursor &cursor : map_selector( who.pos_bub( here ), 1 ) ) {
             if( item_location found = locate( cursor ) ) {
                 return found;
@@ -194,7 +206,7 @@ item_location locate_cutting_tool( Character &who, item &tool )
 bool query_oxytorch_work( Character &who, const item &tool, const tripoint_abs_ms &target )
 {
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
-    map &here = get_map();
+    map &here = target_map( who );
     if( !valid_adjacent_tool_target( adjacent_tool_action::torch, who, here, tool, target ) ) {
         return false;
     }
@@ -221,7 +233,7 @@ bool query_oxytorch_work( Character &who, const item &tool, const tripoint_abs_m
 bool start_metal_cutting_work( Character &who, const item_location &tool,
                                adjacent_tool_action action, const tripoint_abs_ms &target )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     if( ( action != adjacent_tool_action::torch && action != adjacent_tool_action::boltcut ) ||
         who.is_dead_state() || who.mind().activity || !tool || tool->is_broken() ||
         who.has_effect( efftype_id( "incorporeal" ) ) ||
@@ -261,14 +273,15 @@ bool continue_metal_cutting_work( player_activity &activity, Character &who,
     if( !continue_owned_tool_activity( activity, who, tool, target ) ) {
         return false;
     }
+    map &here = target_map( who );
     if( !tool || ( target && ( who.is_dead_state() || who.has_effect( efftype_id( "incorporeal" ) ) ||
                                !tool->type->get_use( action == adjacent_tool_action::torch ? "OXYTORCH" : "BOLTCUTTERS" ) ||
-                               !valid_adjacent_tool_target( action, who, get_map(), *tool, target->position ) ) ) ) {
+                               !valid_adjacent_tool_target( action, who, here, *tool, target->position ) ) ) ) {
         activity.set_to_null();
         return false;
     }
     if( target ) {
-        position = get_map().get_bub( target->position );
+        position = here.get_bub( target->position );
     }
     return true;
 }
@@ -330,7 +343,7 @@ bool continue_owned_tool_activity( player_activity &activity, Character &who,
     if( activity.execution() != activity_execution::authoritative ) {
         return true;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     if( !target || who.pos_abs().z() != target->position.z() ||
         rl_dist( who.pos_abs(), target->position ) != 1 || !target->matches( here ) ||
         // A restored item_location resolves lazily and reports a debug error
@@ -351,7 +364,7 @@ void start_owned_tool_activity( player_activity &activity, Character &who,
                                 std::optional<tool_activity_target> &target )
 {
     if( activity.execution() == activity_execution::authoritative ) {
-        map &here = get_map();
+        map &here = target_map( who );
         if( here.inbounds( position ) ) {
             target = tool_activity_target::capture( here, position );
             if( tool && *tool ) {
@@ -368,7 +381,7 @@ owned_tool_activity_source owned_tool_activity_source::capture( Character &who,
     owned_tool_activity_source result;
     result.operator_id = who.getID();
     result.origin = who.pos_abs();
-    result.target = tool_activity_target::capture( get_map(), position );
+    result.target = tool_activity_target::capture( target_map( who ), position );
     if( tool ) {
         result.target.tool_source = capture_item_source( who, tool );
     }
@@ -378,13 +391,14 @@ owned_tool_activity_source owned_tool_activity_source::capture( Character &who,
 bool owned_tool_activity_source::matches( Character &who ) const
 {
     return operator_id == who.getID() && origin == who.pos_abs() && !who.is_dead_state() &&
-           !who.is_mounted() && !who.has_effect( efftype_id( "incorporeal" ) ) && target.matches( get_map() );
+           !who.is_mounted() && !who.has_effect( efftype_id( "incorporeal" ) ) &&
+           target.matches( target_map( who ) );
 }
 
 bool owned_tool_activity_source::valid( Character &who, const item_location &tool,
                                         adjacent_tool_action action ) const
 {
-    map &here = get_map();
+    map &here = target_map( who );
     if( !matches( who ) || !target.tool_source ) {
         return false;
     }
@@ -416,7 +430,7 @@ void owned_tool_activity_source::deserialize( const JsonObject &data )
 bool start_tilling_work( Character &who, const item_location &tool,
                          const tripoint_abs_ms &position, bool automatic )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     if( ( who.mind().activity && !automatic ) || !here.inbounds( position ) ) {
         return false;
     }

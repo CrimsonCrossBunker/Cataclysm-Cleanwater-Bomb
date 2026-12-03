@@ -53,7 +53,7 @@ tripoint_abs_ms to_abs( const protocol::world_coord &c ) noexcept
 map *resolve_map( sim::WorldRuntime &rt ) noexcept
 {
     if( rt.services().active_map != nullptr ) {
-        return &rt.services().active_map->get_map();
+        return &rt.services().active_map->get();
     }
     return rt.services().primary_map;
 }

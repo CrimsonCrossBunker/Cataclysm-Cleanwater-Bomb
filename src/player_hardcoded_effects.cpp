@@ -44,6 +44,7 @@
 #include "rng.h"
 #include "sim/effects/periodic_effect_engine.h"
 #include "sim/stats/modifier_stack.h"
+#include "sim/world/world_runtime.h"
 #include "sounds.h"
 #include "stomach.h"
 #include "string_formatter.h"
@@ -275,7 +276,9 @@ static void eff_fun_fungus( Character &u, effect &it )
                                          _( "<npcname> vomits thousands of live spores!" ) );
 
                 u.set_moves( -to_moves<int>( 5_seconds ) );
-                map &here = get_map();
+                map &here = ( u.world() != nullptr &&
+                              u.world()->active_map_context() != nullptr ) ? u.world()->current_map() :
+                            g->runtime().current_map();
                 fungal_effects fe;
                 for( const tripoint_bub_ms &sporep : here.points_in_radius( u.pos_bub(), 1 ) ) {
                     if( sporep == u.pos_bub() ) {
@@ -345,7 +348,9 @@ static void eff_fun_rat( Character &u, effect &it )
 }
 static void eff_fun_bleed( Character &u, effect &it )
 {
-    map &here = get_map();
+    map &here = ( u.world() != nullptr &&
+                  u.world()->active_map_context() != nullptr ) ? u.world()->current_map() :
+                g->runtime().current_map();
 
     if( u.has_flag( json_flag_CANNOT_TAKE_DAMAGE ) ) {
         return;
@@ -638,7 +643,9 @@ static void eff_fun_frostbite( Character &u, effect &it )
 
 static void eff_fun_teleglow( Character &u, effect &it )
 {
-    map &here = get_map();
+    map &here = ( u.world() != nullptr &&
+                  u.world()->active_map_context() != nullptr ) ? u.world()->current_map() :
+                g->runtime().current_map();
     const tripoint_bub_ms pos = u.pos_bub( here );
 
     // Default we get around 300 duration points per teleport (possibly more
@@ -1211,7 +1218,9 @@ static bool sleep_check_temp_and_thirst_wake( Character &u, effect &it,
 static void eff_fun_sleep( Character &u, effect &it )
 {
     const int intense = it.get_intensity();
-    map &here = get_map();
+    map &here = ( u.world() != nullptr &&
+                  u.world()->active_map_context() != nullptr ) ? u.world()->current_map() :
+                g->runtime().current_map();
 
     u.set_moves( 0 );
     if( u.capabilities().requires_prompts ) {
@@ -1311,7 +1320,9 @@ void eff_fun_attention( Character &char_self, effect &it )
         !one_in( 100000 / to_turns<int>( dur ) ) || !one_in( 250 ) ) {
         return;
     }
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
     const tripoint_bub_ms pos = char_self.pos_bub( here );
     creature_tracker &creatures = get_creature_tracker();
     tripoint_bub_ms dest( 0, 0, pos.z() );
@@ -1366,7 +1377,9 @@ void eff_fun_meth( Character &char_self, effect &it )
 
 void eff_fun_tindrift( Character &char_self, effect &it )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
     const tripoint_bub_ms pos = char_self.pos_bub( here );
     char_self.add_msg_if_player( m_bad, _( "You are beset with a vision of a prowling beast." ) );
     for( const tripoint_bub_ms &dest : here.points_in_radius( pos, 6 ) ) {

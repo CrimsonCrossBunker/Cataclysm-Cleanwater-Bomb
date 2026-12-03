@@ -387,7 +387,9 @@ sol::table relocate_monster(
         return make_game_error_result( state, *token_error );
     }
 
-    map &here = get_map();
+    map &here = ( value->world() != nullptr &&
+                  value->world()->active_map_context() != nullptr ) ? value->world()->current_map() :
+                g->runtime().current_map();
     creature_tracker &tracker = get_creature_tracker();
     const tripoint_abs_ms target_abs = target_token.native_position();
     const tripoint_bub_ms target_local = here.get_bub( target_abs );
@@ -436,7 +438,9 @@ sol::table relocate_avatar(
         return make_game_error_result( state, *token_error );
     }
 
-    map &here = get_map();
+    map &here = ( value->world() != nullptr &&
+                  value->world()->active_map_context() != nullptr ) ? value->world()->current_map() :
+                g->runtime().current_map();
     const tripoint_abs_ms target_abs = target_token.native_position();
     const tripoint_bub_ms target_local = here.get_bub( target_abs );
     const tripoint_abs_ms source_abs = value->pos_abs();

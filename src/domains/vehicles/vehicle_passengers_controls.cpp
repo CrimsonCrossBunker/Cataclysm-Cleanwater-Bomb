@@ -63,6 +63,8 @@
 #include "faction.h"
 #include "field_type.h"
 #include "flag.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "flexbuffer_json.h"
 #include "game_constants.h"
 #include "hsv_color.h"
@@ -160,7 +162,9 @@ bool vehicle::player_is_driving_this_veh( map *here ) const
 
 bool vehicle::remote_controlled( const Character &p ) const
 {
-    return resolve_remote_vehicle( p, get_map() ) == this;
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
+    return resolve_remote_vehicle( p, here ) == this;
 }
 
 std::vector<int> vehicle::boarded_parts() const

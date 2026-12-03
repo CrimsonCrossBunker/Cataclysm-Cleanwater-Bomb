@@ -48,6 +48,7 @@
 #include "point.h"
 #include "projectile.h"
 #include "ranged.h"
+#include "sim/world/world_runtime.h"
 #include "ret_val.h"
 #include "translations.h"
 #include "type_id.h"
@@ -122,7 +123,10 @@ ret_val<void> can_launch_sling( const Character &who, const item_location &ammo 
         return ret_val<void>::make_failure( _( "That is too heavy to launch." ) );
     }
     const item round = single_round( *ammo );
-    return sling_activation( *ammo )->can_use_from_sling( who, round, &get_map(), who.pos_bub() );
+    map &here = ( who.world() != nullptr &&
+                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                g->runtime().current_map();
+    return sling_activation( *ammo )->can_use_from_sling( who, round, &here, who.pos_bub() );
 }
 
 int sling_launch_moves( const Character &who, const item_location &ammo )
@@ -174,7 +178,10 @@ std::optional<dealt_projectile_attack> launch_sling( Character &who, item_locati
     const itype_id inactive_type = round.typeId();
     // Only a confirmed, valid shot can consume ignition resources or start the fuse.
     // Do not copy AMMO explosion effects: the dropped live item owns detonation.
-    if( !activation || !activation->use_from_sling( who, round, &get_map(), who.pos_bub() ) ||
+    map &here = ( who.world() != nullptr &&
+                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                g->runtime().current_map();
+    if( !activation || !activation->use_from_sling( who, round, &here, who.pos_bub() ) ||
         round.typeId() == inactive_type || !round.active ) {
         return std::nullopt;
     }
@@ -285,7 +292,10 @@ void aim_sling( avatar &who )
             sling_launch_moves( who, ammo ) );
     if( cata_mp::is_client_mode() ) {
         if( !trajectory.empty() ) {
-            intent.target = get_map().get_abs( trajectory.back() );
+            const map &here = ( who.world() != nullptr &&
+                                who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                              g->runtime().current_map();
+            intent.target = here.get_abs( trajectory.back() );
             cata_mp::client_request_throw( intent );
             cata_mp::client_finish_firearm_activity();
         }

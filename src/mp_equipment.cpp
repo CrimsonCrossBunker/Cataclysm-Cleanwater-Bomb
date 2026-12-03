@@ -26,6 +26,7 @@
 #include "player_activity.h"
 #include "ret_val.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "domains/character/char_inventory_ops.h"
 #include "domains/items/item_pockets_ops.h"
@@ -71,7 +72,9 @@ std::optional<equipment_intent> query_equipment( avatar &who, item_location sour
     auto intent = make_equipment_intent( who, source, operation, unseal );
     intent.quantity = quantity;
     const character_action_guard lifetime( who );
-    const auto context = get_map().get_context_reference();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
+    const auto context = here.get_context_reference();
     const auto current = [&]() {
         return lifetime && context && source && who.pos_abs() == intent.origin &&
                wielded_uid( who ) == intent.wielded;
@@ -270,7 +273,8 @@ bool start_owned_wear( Character &who, map &here, std::vector<equipment_intent> 
 void do_owned_wear( player_activity &activity, Character &who,
                     std::vector<equipment_intent> &pending )
 {
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     const character_action_guard actor( who );
     const auto context = here.get_context_reference();
     const auto generation = activity.identity_generation();
@@ -327,7 +331,9 @@ void client_select_wear( const std::vector<item_location> &sources,
         return;
     }
     const character_action_guard actor( who );
-    const auto context = get_map().get_context_reference();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
+    const auto context = here.get_context_reference();
     const tripoint_abs_ms origin = who.pos_abs();
     const int64_t weapon = wielded_uid( who );
     std::vector<equipment_intent> selected;

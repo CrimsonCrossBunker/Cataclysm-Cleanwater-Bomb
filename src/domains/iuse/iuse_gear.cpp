@@ -144,6 +144,19 @@
 #include "domains/items/item_armor_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const bionic_id bio_shock( "bio_shock" );
 static const furn_str_id furn_f_translocator_buoy( "f_translocator_buoy" );
@@ -243,7 +256,7 @@ std::optional<int> iuse::papr_mask_activate( Character *p, item *it, const tripo
 
 std::optional<int> iuse::gasmask( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    map &here = get_map();
+    map &here = target_map( p );
 
     if( p && p->is_worn( *it ) ) {
         if( ccb::domains::items::activation_success( *(it) ) ) {
@@ -326,7 +339,7 @@ std::optional<int> iuse::papr_mask( Character *p, item *it, const tripoint_bub_m
 
 std::optional<int> iuse::papr_blower( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    map &here = get_map();
+    map &here = target_map( p );
     // calculate amount of absorbed gas per filter charge
     const field &gasfield = here.field_at( pos );
     for( const auto &dfield : gasfield ) {
@@ -384,7 +397,7 @@ std::optional<int> iuse::scba_mask( Character *p, item *it, const tripoint_bub_m
 
 std::optional<int> iuse::ehandcuffs_tick( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    if( get_map().has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos.xy() ) ) {
+    if( target_map( p ).has_flag( ter_furn_flag::TFLAG_SWIMMABLE, pos.xy() ) ) {
         it->unset_flag( flag_NO_UNWIELD );
         ccb::domains::items::ammo_unset( *(it) );
         it->active = false;
@@ -481,7 +494,7 @@ std::optional<int> iuse::afs_translocator( Character *p, item *it, const tripoin
         return std::nullopt;
     }
 
-    map &here = get_map();
+    map &here = target_map( p );
     const ccb::protocol::ChoiceAnswer *const dest_ans = ccb::sim::ChoiceSession::query_active(
         ccb::protocol::ChoiceSpec::target_coord( "iuse::afs_translocator", _( "Create buoy where?" ) ) );
     if( !dest_ans || dest_ans->cancelled || !dest_ans->target_coord ) {
@@ -604,7 +617,7 @@ std::optional<int> iuse::measure_resonance( Character *p, item *it, const tripoi
     p->add_msg_if_player(
         m_info, _( "Detected resonance approximately equal to %i units." ), detected_resonance );
 
-    ccb::domains::items::consume_tool_uses( *(it),  1, get_map(), p->pos_bub(), p );
+    ccb::domains::items::consume_tool_uses( *( it ),  1, target_map( p ), p->pos_bub(), p );
     p->mod_moves( -to_moves<int>( 2_minutes ) );
 
 

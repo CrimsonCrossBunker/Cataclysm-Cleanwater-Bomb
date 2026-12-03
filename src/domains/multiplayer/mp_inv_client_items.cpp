@@ -25,6 +25,7 @@
 #include "avatar.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
+#include "game.h"
 #include "item_location.h"
 #include "json.h"
 #include "messages.h"
@@ -34,6 +35,7 @@
 #include "point.h"
 #include "rng.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
@@ -85,7 +87,9 @@ static bool client_activate_item_impl( const item_location &source, std::string 
         g->multiplayer_session().client_inventory_activity.active ) {
         return true;
     }
-    map &here = get_map();
+    map &here = ( who.world() != nullptr &&
+                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                g->runtime().current_map();
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
     const auto &methods = source->type->use_methods;
     if( method.empty() && !methods.empty() ) {
@@ -403,7 +407,11 @@ void client_start_consume( const item_location &source, bool allow_consequences,
 
 void client_start_consume_ground( const ground_food_target &target, bool allow_consequences )
 {
-    if( !target.matches( get_avatar(), get_map() ) ||
+    avatar &who = get_avatar();
+    map &here = ( who.world() != nullptr &&
+                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                g->runtime().current_map();
+    if( !target.matches( who, here ) ||
         !begin_client_inventory_activity( consume_activity_actor::client_view() ) ) {
         return;
     }
@@ -478,7 +486,9 @@ bool client_auto_mine( const tripoint_abs_ms &target )
         return false;
     }
     avatar &who = get_avatar();
-    map &here = get_map();
+    map &here = ( who.world() != nullptr &&
+                  who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                g->runtime().current_map();
     std::string method = automatic_mining_method( who, here, target );
     if( method.empty() ) {
         return false;

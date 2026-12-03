@@ -25,6 +25,7 @@
 #include "avatar.h"
 #include "character_action_guard.h"
 #include "coordinates.h"
+#include "game.h"
 #include "item_location.h"
 #include "json.h"
 #include "messages.h"
@@ -34,6 +35,7 @@
 #include "point.h"
 #include "rng.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 #include "string_formatter.h"
 #include "translations.h"
 #include "type_id.h"
@@ -167,13 +169,17 @@ bool client_walk( const tripoint_rel_ms &direction, const walk_move_choices &cho
     player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
     view.set_execution( activity_execution::presentation );
     if( begin_client_inventory_activity( view ) ) {
+        avatar &who = get_avatar();
+        map &here = ( who.world() != nullptr &&
+                      who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                    g->runtime().current_map();
         g->multiplayer_session().client_inventory_activity.pending_automove =
-            capture_automove_step( get_avatar(), get_map(), get_avatar().pos_abs() + direction );
+            capture_automove_step( who, here, who.pos_abs() + direction );
         send_inventory_activity( "start", [&]( JsonOut & out ) {
             out.member( "kind", "walk" );
-            out.member( "origin", get_avatar().pos_abs() );
+            out.member( "origin", who.pos_abs() );
             out.member( "direction", direction );
-            out.member( "mode", get_avatar().get_desired_move_mode().str() );
+            out.member( "mode", who.get_desired_move_mode().str() );
             out.member( "choices", choices );
         } );
     }
@@ -243,13 +249,17 @@ bool client_vertical_move( const vertical_move_selection &choice )
     player_activity view{ invoke_item_activity_actor( item_location(), std::string() ) };
     view.set_execution( activity_execution::presentation );
     if( begin_client_inventory_activity( view ) ) {
+        avatar &who = get_avatar();
+        map &here = ( who.world() != nullptr &&
+                      who.world()->active_map_context() != nullptr ) ? who.world()->current_map() :
+                    g->runtime().current_map();
         g->multiplayer_session().client_inventory_activity.pending_automove =
-            capture_automove_step( get_avatar(), get_map(), choice.choices.landing.value_or(
+            capture_automove_step( who, here, choice.choices.landing.value_or(
                                        choice.origin + tripoint_rel_ms( 0, 0, choice.direction ) ) );
         send_inventory_activity( "start", [&]( JsonOut & out ) {
             out.member( "kind", "vertical_move" );
             out.member( "vertical", choice );
-            out.member( "mode", get_avatar().get_desired_move_mode().str() );
+            out.member( "mode", who.get_desired_move_mode().str() );
         } );
     }
     return true;

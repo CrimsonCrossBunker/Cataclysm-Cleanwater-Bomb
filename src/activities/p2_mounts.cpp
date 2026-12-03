@@ -12,9 +12,11 @@
 #include "creature_tracker.h"
 #include "enums.h"
 #include "flag.h"
+#include "game.h"
 #include "item_factory.h"
 #include "json.h"
 #include "line.h"
+#include "map.h"
 #include "mapdata.h"
 #include "messages.h"
 #include "monster.h"
@@ -29,6 +31,7 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/map/map_fields_scent_ops.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_controlled( "controlled" );
 static const json_character_flag json_flag_NUMB( "NUMB" );
@@ -286,7 +289,8 @@ void mounted_charge_activity_actor::do_turn( player_activity &act, Character &wh
         stop( act );
         return;
     }
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     const tripoint_bub_ms current = who.pos_bub( here );
     const tripoint_abs_ms next_abs = path[completed_steps];
     const tripoint_bub_ms next = here.get_bub( next_abs );

@@ -37,6 +37,7 @@
 #include "flexbuffer_json-inl.h"
 #include "gates.h"
 #include "iexamine.h"
+#include "sim/world/world_runtime.h"
 #include "inventory.h"
 #include "item.h"
 #include "item_activation.h"
@@ -166,7 +167,7 @@ void game::reset_light_level()
 }
 bool game::is_empty( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     return ( here.passable( p ) || here.has_flag( ter_furn_flag::TFLAG_LIQUID, p ) ) &&
            get_creature_tracker().creature_at( p ) == nullptr;
@@ -194,7 +195,7 @@ bool game::is_in_sunlight( map *here, const tripoint_bub_ms &p )
 
 bool game::is_sheltered( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     return game::is_sheltered( &here, p );
 }
@@ -210,7 +211,7 @@ bool game::is_sheltered( map *here, const tripoint_bub_ms &p )
 }
 void game::peek()
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     const tripoint_abs_ms origin = sim_world().u.pos_abs();
     const std::optional<ccb::protocol::world_coord> p_wc =
         ccb::sim::prompts::choose_direction_delta( _( "Peek where?" ), true );
@@ -239,7 +240,7 @@ void game::peek()
 
 look_around_result game::look_from( const tripoint_bub_ms &p, bool standing, int z_range )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     if( !here.inbounds( p ) ) {
         return {};
     }
@@ -270,7 +271,7 @@ look_around_result game::look_from( const tripoint_bub_ms &p, bool standing, int
 
 void game::peek( const tripoint_bub_ms &p )
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     if( cata_mp::client_peek( sim_world().u.pos_abs(), here.get_abs( p ) ) ) {
         return;
     }

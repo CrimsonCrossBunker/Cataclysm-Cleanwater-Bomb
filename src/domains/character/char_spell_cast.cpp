@@ -8,6 +8,7 @@
 #include "effect.h"
 #include "enums.h"
 #include "flag.h"
+#include "game.h"
 #include "item.h"
 #include "item_location.h"
 #include "magic.h"
@@ -15,6 +16,7 @@
 #include "messages.h"
 #include "mp_inventory_activity.h"
 #include "player_activity.h"
+#include "sim/world/world_runtime.h"
 #include "translations.h"
 #include "type_id.h"
 
@@ -26,9 +28,15 @@ static const quality_id qual_CUT( "CUT" );
 bool Character::cast_spell( spell &sp, bool fake_spell,
                             const std::optional<tripoint_bub_ms> &target )
 {
+    std::optional<tripoint_abs_ms> abs_target;
+    if( target ) {
+        const map &here = ( world() != nullptr &&
+                            world()->active_map_context() != nullptr ) ? world()->current_map() :
+                          g->runtime().current_map();
+        abs_target = here.get_abs( *target );
+    }
     if( capabilities().requires_prompts && !fake_spell ) {
-        const auto handled = cata_mp::client_cast_spell( sp.id(),
-                             target ? std::make_optional( get_map().get_abs( *target ) ) : std::nullopt );
+        const auto handled = cata_mp::client_cast_spell( sp.id(), abs_target );
         if( handled ) {
             return *handled;
         }
@@ -85,10 +93,6 @@ bool Character::cast_spell( spell &sp, bool fake_spell,
     std::optional<int> fake_spell_level;
     if( fake_spell ) {
         fake_spell_level = sp.get_level();
-    }
-    std::optional<tripoint_abs_ms> abs_target;
-    if( target ) {
-        abs_target = get_map().get_abs( *target );
     }
 
     assign_activity( spellcasting_activity_actor(

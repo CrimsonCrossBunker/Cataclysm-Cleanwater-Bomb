@@ -23,6 +23,7 @@
 #include "legacy_frontends/menus/surroundings_menu.h"
 #include "legacy_frontends/menus/uilist.h"
 #include "legacy_frontends/output_ui.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "player_activity.h"
 #include "sim/world/command_dispatcher.h"

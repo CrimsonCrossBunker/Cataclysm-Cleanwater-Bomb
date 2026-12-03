@@ -178,7 +178,9 @@ static std::optional<basecamp *> get_basecamp( npc &p,
     if( bcp ) {
         return bcp;
     }
-    get_map().add_camp( omt_pos, "faction_camp" );
+    map &here = ( p.world() != nullptr && p.world()->active_map_context() != nullptr ) ?
+                p.world()->current_map() : g->runtime().current_map();
+    here.add_camp( omt_pos, "faction_camp" );
     bcp = omb.find_camp( omt_pos.xy() );
     if( !bcp ) {
         return std::nullopt;

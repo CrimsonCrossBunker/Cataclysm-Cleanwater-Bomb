@@ -41,7 +41,7 @@ map &require_active_map( const std::string_view api_name )
             std::string( api_name ) +
             " requires an active game" );
     }
-    return get_map();
+    return g->runtime().current_map();
 }
 
 tripoint_abs_ms require_absolute_ms(

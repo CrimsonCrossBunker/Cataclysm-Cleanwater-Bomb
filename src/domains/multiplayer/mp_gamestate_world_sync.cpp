@@ -425,7 +425,7 @@ std::string build_map_sync( remote_player_session &recipient, bool complete )
 
 void apply_pending_terrain()
 {
-    map &terrain = get_map();
+    map &terrain = g->runtime().current_map();
     auto &pending = mp_session().replication.client.pending_terrain;
     for( auto it = pending.begin(); it != pending.end(); ) {
         const tripoint_abs_sm &position = it->first;
@@ -586,7 +586,7 @@ void apply_map_sync_msg( const std::string &msg )
         JsonObject jo = jv.get_object();
         jo.allow_omitted_members();
         const int z = jo.get_int( "z" );
-        if( !get_map().inbounds_z( z ) ) {
+        if( !g->runtime().current_map().inbounds_z( z ) ) {
             return;
         }
         std::vector<ter_str_id> terrain_palette;

@@ -334,7 +334,10 @@ static bool pick_one_up( Character &player_character, item_location &loc, int qu
                          PickupMap &mapPickup, bool autopickup, bool &stash_successful, bool &got_frozen_liquid,
                          Pickup::pick_info &info, Pickup::interaction prompts )
 {
-    map &here = get_map();
+    map &here = ( player_character.world() != nullptr &&
+                  player_character.world()->active_map_context() != nullptr )
+                ? player_character.world()->current_map()
+                : g->runtime().current_map();
     const character_action_guard lifetime( player_character );
     const auto context = here.get_context_reference();
     bool picked_up = false;
@@ -537,7 +540,10 @@ bool Pickup::do_pickup( Character &player_character, std::vector<item_location> 
 // Auto pickup items at given location
 void Pickup::autopickup( const tripoint_bub_ms &p )
 {
-    map &local = get_map();
+    Character &player = get_player_character();
+    map &local = ( player.world() != nullptr && player.world()->active_map_context() != nullptr )
+                 ? player.world()->current_map()
+                 : g->runtime().current_map();
 
     if( local.i_at( p ).empty() && !get_option<bool>( "AUTO_PICKUP_ADJACENT" ) ) {
         return;
@@ -549,7 +555,6 @@ void Pickup::autopickup( const tripoint_bub_ms &p )
     for( item_stack::iterator it = mapitems.begin(); it != mapitems.end(); ++it ) {
         here.push_back( it );
     }
-    Character &player = get_player_character();
     // Recursively pick up adjacent items if that option is on.
     if( get_option<bool>( "AUTO_PICKUP_ADJACENT" ) && player.pos_bub() == p ) {
         //Autopickup adjacent
@@ -649,7 +654,7 @@ void Pickup::pick_info::deserialize( const JsonObject &jsobj )
 
 void Pickup::pick_info::set_src( const item_location &src_ )
 {
-    const map &here = get_map(); // TODO: Change src_pos to absolute?
+    const map &here = g->runtime().current_map(); // TODO: Change src_pos to absolute?
     // item_location of source may become invalid after the item is moved, so save the information separately.
     src_pos = src_.pos_bub( here );
     src_container = src_.parent_item();

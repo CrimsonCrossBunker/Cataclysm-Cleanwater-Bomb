@@ -155,6 +155,14 @@ static constexpr int RADIO_PER_TURN = 25;
 
 namespace
 {
+map &target_map( const Character *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+
 overmapbuffer &radio_overmaps( const Character *who )
 {
     if( who != nullptr && who->world() != nullptr && who->world()->overmaps() != nullptr ) {
@@ -282,7 +290,7 @@ std::optional<int> iuse::remove_all_mods( Character *p, item *, const tripoint_b
             }
             return false;
         };
-        map &here = get_map();
+        map &here = target_map( p );
         std::vector<item_location> candidates;
         std::vector<ccb::protocol::ChoiceOption> opts;
         for( const item_location &cand : p->all_items_loc() ) {
@@ -337,7 +345,7 @@ std::optional<int> iuse::directional_antenna( Character *p, item *it, const trip
     auto radios = ccb::domains::character::cache_get_items_with( *(p),  itype_radio_on );
     // If we don't wield the radio, also check on the ground
     if( radios.empty() ) {
-        map_stack items = get_map().i_at( p->pos_bub() );
+        map_stack items = target_map( p ).i_at( p->pos_bub() );
         for( item &an_item : items ) {
             if( an_item.typeId() == itype_radio_on ) {
                 radios.emplace_back( map_cursor( p->pos_bub() ), &an_item );
@@ -550,7 +558,7 @@ std::optional<int> iuse::emf_passive_on( Character *, item *it, const tripoint_b
     int distance = max + 1;
 
     creature_tracker &creatures = get_creature_tracker();
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     // can't get a reading during a portal storm
     if( get_weather().weather_id == weather_portal_storm ) {
         sounds::sound( pos, 6, sounds::sound_t::alarm, _( "BEEEEE-CHHHHHHH-eeEEEEEEE-CHHHHHHHHHHHH" ), true,

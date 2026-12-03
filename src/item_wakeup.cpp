@@ -485,7 +485,7 @@ void item_wakeup_manager::process( time_point now )
                 // A later region load reconstructs the schedule from the item.
                 continue;
             }
-            if( terrain != &get_map() ) {
+            if( terrain != &g->runtime().current_map() ) {
                 context.emplace( *terrain );
             }
         }

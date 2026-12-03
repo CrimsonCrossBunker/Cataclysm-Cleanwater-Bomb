@@ -25,6 +25,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "iexamine.h"
 #include "item_consumption.h"
@@ -36,6 +37,7 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
+#include "map.h"
 #include "mapdata.h"
 #include "messages.h"
 #include "npctalk.h"
@@ -60,6 +62,18 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "sim/prompts/vehicle_map_prompt_port.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const bionic_id bio_lockpick( "bio_lockpick" );
 static const furn_str_id furn_f_gunsafe_mj( "f_gunsafe_mj" );
@@ -91,7 +105,7 @@ void boltcutting_activity_actor::start( player_activity &act, Character &who )
         return;
     }
 
-    const map &here = get_map();
+    const map &here = target_map( who );
 
     if( here.has_furn( target ) ) {
         const furn_id &furn_type = here.furn( target );
@@ -132,7 +146,7 @@ void boltcutting_activity_actor::do_turn( player_activity &act, Character &who )
         return;
     }
 
-    map &here = get_map();
+    map &here = target_map( who );
 
     if( ccb::domains::items::ammo_sufficient( *(tool),  &who ) ) {
         ccb::domains::items::consume_tool_uses( *(tool),  1, here, tool.pos_bub( here ), &who );
@@ -148,7 +162,7 @@ void boltcutting_activity_actor::finish( player_activity &act, Character &who )
         return;
     }
 
-    map &here = get_map();
+    map &here = target_map( who );
     const tripoint_bub_ms position = target;
     const activity_data_common *data;
     const character_action_guard lifetime( who );
@@ -345,7 +359,7 @@ bool lockpick_activity_actor::check_bionic( player_activity &act, Character &who
 }
 
 bool boltcutting_activity_actor::can_resume_with_internal( const activity_actor &other,
-        const Character & ) const
+        const Character &who ) const
 {
     const boltcutting_activity_actor &next = static_cast<const boltcutting_activity_actor &>( other );
     if( owned_target && owned_target->tool_source ) {
@@ -357,7 +371,7 @@ bool boltcutting_activity_actor::can_resume_with_internal( const activity_actor 
         return false;
     }
 
-    return owned_target ? owned_target->matches( get_map() ) && next.owned_target &&
+    return owned_target ? owned_target->matches( target_map( who ) ) && next.owned_target &&
            owned_target->position == next.owned_target->position : target == next.target;
 }
 
@@ -501,7 +515,7 @@ void lockpick_activity_actor::finish( player_activity &act, Character &who )
         return;
     }
 
-    map &here = get_map();
+    map &here = target_map( who );
     const tripoint_bub_ms target = here.get_bub( this->target );
     const ter_id &ter_type = here.ter( target );
     const furn_id &furn_type = here.furn( target );
@@ -589,7 +603,7 @@ void lockpick_activity_actor::finish( player_activity &act, Character &who )
 
 std::optional<tripoint_bub_ms> lockpick_activity_actor::select_location( avatar &you )
 {
-    map &here = get_map();
+    map &here = target_map( you );
 
     if( ccb::domains::character::cant_do_mounted( you ) ) {
         return std::nullopt;

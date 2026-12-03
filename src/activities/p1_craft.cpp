@@ -14,7 +14,9 @@
 #include "crafting.h"
 #include "debug.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "json.h"
+#include "map.h"
 #include "messages.h"
 #include "mp_inventory_activity.h"
 #include "output.h"
@@ -27,6 +29,18 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/items/item_crafting_ops.h"
 #include "sim/items/inventory_transaction.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 craft_activity_actor::craft_activity_actor( item_location &it, const bool is_long,
         Character *owner, bool resuming ) : craft_item( it ), is_long( is_long ),
@@ -61,7 +75,7 @@ bool craft_activity_actor::prepare_owned_turn( Character &who )
         return true;
     }
     if( !craft_item || !craft_item->is_craft() ||
-        resolve_item_source( who, get_map(), owned_source ) != craft_item ||
+        resolve_item_source( who, target_map( who ), owned_source ) != craft_item ||
         square_dist( craft_item.pos_abs(), who.pos_abs() ) > 1 ) {
         return false;
     }
@@ -500,7 +514,7 @@ void craft_activity_actor::do_turn( player_activity &act, Character &crafter )
             return;
         }
     }
-    map &here = get_map();
+    map &here = target_map( crafter );
     if( !check_if_craft_okay( craft_item, crafter ) ) {
         act.set_to_null();
         return;

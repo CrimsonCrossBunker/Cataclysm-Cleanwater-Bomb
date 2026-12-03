@@ -164,7 +164,9 @@ void overmap::migrate_camps( const std::vector<tripoint_abs_omt> &points ) const
         if( bcp ) {
             continue; // Already a camp nearby, can't put down another one
         }
-        get_map().add_camp( point, "faction_camp", false );
+        map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                    world()->current_map() : g->runtime().current_map();
+        here.add_camp( point, "faction_camp", false );
         bcp = omb.find_camp( point.xy() );
         if( !bcp ) {
             debugmsg( "Camp placement failed during migration?!" );

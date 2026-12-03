@@ -26,6 +26,7 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "game_inventory.h"
 #include "item_consumption.h"
 #include "item_location.h"
@@ -33,6 +34,7 @@
 #include "iuse.h"
 #include "json.h"
 #include "line.h"
+#include "map.h"
 #include "mapdata.h"
 #include "mp_client_conn.h"
 #include "mp_actor_binding.h"
@@ -57,6 +59,18 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const activity_id ACT_CONSUME( "ACT_CONSUME" );
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
@@ -85,7 +99,7 @@ std::optional<tripoint_abs_ms> consume_activity_actor::ground_source() const
 
 bool consume_activity_actor::prepare_owned_turn( Character &who )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     consume_location = consumes_vehicle_water() ?
                        resolve_vehicle_water_source( who, here, owned_source, vehicle_owner ) :
                        resolve_item_source( who, here, owned_source );
@@ -151,7 +165,7 @@ void consume_activity_actor::finish( player_activity &act, Character &who )
     const bool owned = server_owned;
     const bool reprompt = reprompt_consume_menu;
     const auto ground = ground_continuation;
-    map &here = get_map();
+    map &here = target_map( who );
     const auto context = ground ? here.get_context_reference() : safe_reference<map>();
     bool consumed_ground_food = false;
     if( !was_canceled ) {
@@ -390,7 +404,7 @@ void unload_activity_actor::canceled( player_activity &, Character & )
 
 item_location unload_activity_actor::unload_target( Character &who ) const
 {
-    return is_server_owned() ? resolve_item_source( who, get_map(), owned_source ) : target;
+    return is_server_owned() ? resolve_item_source( who, target_map( who ), owned_source ) : target;
 }
 
 void unload_activity_actor::start( player_activity &act, Character &who )

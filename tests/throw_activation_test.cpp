@@ -3,6 +3,7 @@
 #include "cata_catch.h"
 #include "coordinates.h"
 #include "item.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "type_id.h"
 #include "domains/items/item_combat_ops.h"

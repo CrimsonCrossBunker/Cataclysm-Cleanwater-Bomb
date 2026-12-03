@@ -2323,7 +2323,8 @@ void overmapbuffer::spawn_monster( const tripoint_abs_sm &p, bool spawn_nonlocal
     if( monster_bucket.empty() ) {
         return;
     }
-    map &here = get_map();
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
 
     struct queued_node {
         tripoint_abs_ms pos;

@@ -14,9 +14,11 @@
 #include "debug.h"
 #include "finite_water.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "iexamine.h"
 #include "json.h"
 #include "liquid_transfer.h"
+#include "map.h"
 #include "mapdata.h"
 #include "messages.h"
 #include "monster.h"
@@ -32,6 +34,19 @@
 #include "domains/items/item_crafting_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_fuel_solver.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+template<typename T>
+map &target_map( const T &obj )
+{
+    if( obj.world() != nullptr && obj.world()->active_map_context() != nullptr ) {
+        return obj.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const activity_id ACT_FILL_LIQUID( "ACT_FILL_LIQUID" );
 
@@ -55,7 +70,7 @@ void fill_liquid_activity_actor::start( player_activity &act, Character & )
 void fill_liquid_activity_actor::set_source( const vehicle &veh, const int part_num,
         const item &liquid )
 {
-    map &here = get_map();
+    map &here = target_map( veh );
     source_type = liquid_source_type::VEHICLE;
     source_part_or_index = part_num;
     if( part_num != -1 ) {
@@ -68,7 +83,7 @@ void fill_liquid_activity_actor::set_source( const vehicle &veh, const int part_
 
 void fill_liquid_activity_actor::set_source( const tripoint_bub_ms &pos, const item &liquid )
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const map_stack stack = here.i_at( pos );
     // Need to store the index of the item on the ground, or detect finite/infinite map source.
     const auto iter = std::find_if( stack.begin(), stack.end(), [&]( const item & i ) {
@@ -92,7 +107,7 @@ void fill_liquid_activity_actor::set_source( const tripoint_bub_ms &pos, const i
 
 void fill_liquid_activity_actor::set_target( const vpart_reference &vp )
 {
-    map &here = get_map();
+    map &here = target_map( vp.vehicle() );
     target_type = liquid_target_type::VEHICLE;
     target_pos = here.get_abs( vp.vehicle().bub_part_pos( here, 0 ) );
     target_part_index = vp.part_index();
@@ -112,7 +127,7 @@ void fill_liquid_activity_actor::set_target( const item_location &container_item
 void fill_liquid_activity_actor::set_target( const tripoint_bub_ms &pos )
 {
     target_type = liquid_target_type::MAP;
-    target_pos = get_map().get_abs( pos );
+    target_pos = g->runtime().current_map().get_abs( pos );
     target_part_index = -1;
     has_target_container = false;
     target_container = item_location();
@@ -320,7 +335,7 @@ void fill_liquid_activity_actor::do_turn( player_activity &act, Character &who )
         if( !valid_legacy_data ) {
             throw std::runtime_error( "invalid legacy liquid transfer activity data" );
         }
-        map &here = get_map();
+        map &here = target_map( who );
         const tripoint_bub_ms src_bub = here.get_bub( source_pos );
         map_stack source_stack = here.i_at( src_bub );
         liquid_source_handles src;

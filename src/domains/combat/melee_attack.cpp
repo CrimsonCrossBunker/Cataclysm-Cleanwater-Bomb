@@ -101,6 +101,19 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const bionic_id bio_cqb( "bio_cqb" );
 static const damage_type_id damage_bash( "bash" );
@@ -237,7 +250,7 @@ bool Character::melee_attack( Creature &t, bool allow_special, const matec_id &f
         return false;
     }
     if( !is_adjacent( &t, false ) &&
-        !get_map().on_matching_stairs( pos_bub(), t.pos_bub() ) &&
+        !target_map( *this ).on_matching_stairs( pos_bub(), t.pos_bub() ) &&
         !( body_state_.reach_attacking && validated_technique ) ) {
         return false;
     }
@@ -612,7 +625,7 @@ bool ccb::domains::character::melee_attack_abstract( Character &char_self, Creat
         const std::optional<std::tuple<matec_id, attack_vector_id, sub_bodypart_str_id>>
         &validated_technique )
 {
-    map &here = get_map();
+    map &here = target_map( char_self );
     if( t.is_underwater() &&
         here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, t.pos_bub( here ) ) ) {
         if( char_self.capabilities().requires_prompts ) {

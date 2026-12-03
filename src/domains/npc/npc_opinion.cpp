@@ -5,6 +5,7 @@
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/vehicles/vehicle_autopilot_planner.h"
+#include "sim/world/world_runtime.h"
 
 static const efftype_id effect_drunk( "drunk" );
 static const efftype_id effect_high( "high" );
@@ -187,7 +188,9 @@ npc_opinion npc::get_opinion_values( const Character &you ) const
 
 void npc::mutiny()
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
 
     if( !identity_.my_fac || !is_player_ally() ) {
         return;
@@ -224,7 +227,9 @@ void npc::mutiny()
 
 float npc::vehicle_danger( int radius ) const
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     const tripoint_bub_ms pos = pos_bub( here );
 
     const tripoint_bub_ms from( pos.x() - radius, pos.y() - radius, pos.z() );
@@ -293,7 +298,9 @@ void npc::make_angry()
 
 void npc::on_attacked( const Creature &attacker, const bool intentional )
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
 
     hallucination_die( &here, nullptr );
 

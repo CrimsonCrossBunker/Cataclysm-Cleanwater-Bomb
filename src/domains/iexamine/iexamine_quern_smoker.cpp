@@ -133,6 +133,19 @@
 #include "domains/iexamine/iexamine_internal.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/items/item_combat_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const itype_id itype_charcoal( "charcoal" );
 
@@ -223,7 +236,7 @@ static std::optional<comp_selection<item_comp>> choose_mill_input(
 
 void iexamine::quern_examine( Character &who, const tripoint_bub_ms &tile )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     if( !mill::can_operate( who, here, tile ) ) {
         return;
     }
@@ -484,7 +497,7 @@ void smoker_load_fuel_prompt( Character &you, map &here, const furn_id &f,
 
 void iexamine::smoker_options( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = target_map( you );
     using smoking_rack::operation;
     const bool remote = you.capabilities().requires_prompts && cata_mp::is_client_mode();
     if( smoking_rack::needs_recovery( here, examp ) ) {

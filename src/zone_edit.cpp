@@ -11,12 +11,14 @@
 #include "construction.h"
 #include "construction_group.h"
 #include "debug.h"
+#include "game.h"
 #include "game_constants.h"
 #include "item_group.h"
 #include "itype.h"
 #include "json_loader.h"
 #include "mp_client_conn.h"
 #include "map_scale_constants.h"
+#include "sim/world/world_runtime.h"
 #include "skill.h"
 #include "json.h"
 #include "map.h"
@@ -172,7 +174,9 @@ zone_edit_session::zone_edit_session( const Character &who, zone_manager &manage
     for( zone_data &zone : manager.zones ) {
         visible.push_back( &zone );
     }
-    for( zone_data *zone : ccb::domains::maps::get_vehicle_zones( get_map(),  who.pos_abs().z() ) ) {
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
+    for( zone_data *zone : ccb::domains::maps::get_vehicle_zones( here,  who.pos_abs().z() ) ) {
         visible.push_back( zone );
     }
     for( const zone_data *entry : visible ) {
@@ -379,7 +383,7 @@ vehicle *resolve_zone_vehicle( const zone_edit_definition &definition, const fac
         definition.start != definition.end ) {
         return nullptr;
     }
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_abs_ms position( definition.start );
     if( !here.inbounds( position ) ) {
         return nullptr;
@@ -621,7 +625,8 @@ bool zone_edit_session::apply( Character &who, zone_manager &manager, const zone
         return false;
     }
     const zone_query_context query = zone_query_context::for_character( who, who.pos_abs() );
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     std::map<std::string, zone_data *> live;
     std::vector<std::string> current_order;
     if( !collect_live_zones( manager.zones, here, faction, query, live, current_order ) ||

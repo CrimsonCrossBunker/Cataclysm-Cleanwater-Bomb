@@ -72,7 +72,9 @@ using namespace cata_mp;
 void client_teleport_avatar( const tripoint_abs_ms &abs_pos )
 {
     avatar &u = get_avatar();
-    map &terrain = get_map();
+    map &terrain = ( u.world() != nullptr &&
+                     u.world()->active_map_context() != nullptr ) ? u.world()->current_map() :
+                   g->runtime().current_map();
     if( !terrain.inbounds_z( abs_pos.z() ) ) {
         return;
     }
@@ -112,7 +114,7 @@ void update_client_host_npc( const tripoint_abs_ms &abs_pos, const std::string &
                              bool host_in_vehicle, bool host_ctrl_veh )
 {
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
-    map &m = get_map();
+    map &m = g->runtime().current_map();
 
     if( !mp_session().client_host_spawned ) {
         shared_ptr_fast<npc> host_npc = make_shared_fast<npc>();
@@ -529,7 +531,7 @@ void apply_monster_sync( JsonObject &jo )
 
     creature_tracker &ct = get_creature_tracker();
     const std::vector<shared_ptr_fast<monster>> &mons = ct.get_monsters_list();
-    map &m = get_map();
+    map &m = g->runtime().current_map();
 
     monster_mirrors &mirrors = mp_session().replication.client.monsters;
     mirrors.begin_sync( ct );

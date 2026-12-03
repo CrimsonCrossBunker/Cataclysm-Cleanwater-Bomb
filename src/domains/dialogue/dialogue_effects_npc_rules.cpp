@@ -317,7 +317,12 @@ talk_effect_fun_t::func f_message( const JsonObject &jo, std::string_view member
         expand_dialogue_variable_tags( translated_message, d );
         if( sound ) {
             bool display = false;
-            map &here = get_map();
+            talker *sound_actor = d.has_actor( !is_npc ) ? d.actor( !is_npc ) : nullptr;
+            const Creature *actor_creature = sound_actor ? sound_actor->get_creature() : nullptr;
+            map &here = ( actor_creature != nullptr && actor_creature->world() != nullptr &&
+                          actor_creature->world()->active_map_context() != nullptr )
+                        ? actor_creature->world()->current_map()
+                        : g->runtime().current_map();
             if( !target->has_effect( effect_sleep ) && !target->is_deaf() ) {
                 if( !outdoor_only || here.get_abs_sub().z() >= 0 ||
                     one_in( std::max( roll_remainder( 2.0f * here.get_abs_sub().z() / target->hearing_ability() ),
@@ -606,11 +611,12 @@ talk_effect_fun_t::func f_add_faction_trust( const JsonObject &jo, std::string_v
 
 talk_effect_fun_t::func f_wants_to_talk( bool is_npc )
 {
-    const map &here = get_map();
-
-    return [is_npc, &here]( dialogue const & d ) {
+    return [is_npc]( dialogue const & d ) {
         npc *p = d.actor( is_npc )->get_npc();
         if( p ) {
+            const map &here = ( p->world() != nullptr && p->world()->active_map_context() != nullptr )
+                              ? p->world()->current_map()
+                              : g->runtime().current_map();
             if( p->get_attitude() == NPCATT_TALK ) {
                 return;
             }

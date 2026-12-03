@@ -120,6 +120,19 @@
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const itype_id itype_power_cord( "power_cord" );
 
@@ -128,7 +141,7 @@ using namespace ccb::internal::iuse_split;
 std::optional<int> link_up_actor::link_to_veh_app( Character *p, item &it,
         const bool to_ports ) const
 {
-    map &here = get_map();
+    map &here = target_map( p );
     // Selection: Attach electrical cable to vehicle ports / appliances, OR vehicle batteries.
 
     const auto can_link = [&here, &to_ports]( const tripoint_bub_ms & point ) {
@@ -248,7 +261,7 @@ std::optional<int> link_up_actor::attach_to_vehicle( Character &who, item &it, m
 std::optional<int> link_up_actor::link_tow_cable( Character *p, item &it,
         const bool to_towing ) const
 {
-    map &here = get_map();
+    map &here = target_map( p );
 
     const auto can_link = [&here]( const tripoint_bub_ms & point ) {
         const optional_vpart_position ovp = here.veh_at( point );
@@ -557,7 +570,7 @@ std::optional<int> link_up_actor::remove_extensions( Character *p, item &it ) co
         ccb::domains::items::link( cable_main_copy ) = ccb::domains::items::link( it );
         ccb::domains::items::reset_link( it,  true, p );
         ccb::domains::items::update_link_traits( cable_main_copy );
-        ccb::domains::items::process( cable_main_copy,  get_map(), p, p->pos_bub() );
+        ccb::domains::items::process( cable_main_copy,  target_map( p ), p, p->pos_bub() );
     }
 
     p->i_add_or_drop( cable_main_copy );

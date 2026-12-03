@@ -344,7 +344,7 @@ sol::table world_items_nearby(
 {
     constexpr std::string_view api_name =
         "services.world.items_nearby";
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const tripoint_bub_ms center =
         require_loaded_position(
             here, origin, std::string( api_name ) );
@@ -468,7 +468,7 @@ sol::table world_vehicles(
 {
     const vehicle_options options =
         read_vehicle_options( requested_options );
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     VehicleList entries = here.get_vehicles();
     entries.erase(
         std::remove_if(

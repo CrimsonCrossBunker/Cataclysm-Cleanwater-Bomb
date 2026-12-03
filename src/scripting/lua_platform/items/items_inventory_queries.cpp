@@ -1,6 +1,7 @@
 #include "scripting/lua_platform/items/items_internal.h"
 #include "item_reload.h"
 #include "ranged.h"
+#include "sim/world/world_runtime.h"
 
 #if defined(CATA_ENABLE_LUA_PLATFORM) && CATA_ENABLE_LUA_PLATFORM
 
@@ -157,7 +158,9 @@ sol::table inventory_has_items_sum(
     }
     temp_crafting_inventory available_inventory = character->crafting_inventory(
             character->pos_bub(), pickup_range );
-    map &here = get_map();
+    map &here = ( character->world() != nullptr &&
+                  character->world()->active_map_context() != nullptr ) ? character->world()->current_map() :
+                g->runtime().current_map();
     std::set<vehicle *> vehicles_found;
     for( const wrapped_vehicle &wv : here.get_vehicles() ) {
         if( wv.v->owner == character->get_faction_id() ) {

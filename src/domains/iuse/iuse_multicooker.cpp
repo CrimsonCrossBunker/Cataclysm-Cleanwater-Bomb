@@ -146,6 +146,19 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
 #include "domains/items/item_thermal_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character *who )
+{
+    if( who != nullptr && who->world() != nullptr && who->world()->active_map_context() != nullptr ) {
+        return who->world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const crafting_category_id crafting_category_CC_FOOD( "CC_FOOD" );
 static const efftype_id effect_contacts( "contacts" );
@@ -208,7 +221,7 @@ static bool multicooker_hallu( Character &p )
             } else {
                 p.add_msg_if_player( m_info, _( "You're surrounded by aggressive multi-cookers!" ) );
 
-                for( const tripoint_bub_ms &pn : get_map().points_in_radius( p.pos_bub(), 1 ) ) {
+                for( const tripoint_bub_ms &pn : target_map( &p ).points_in_radius( p.pos_bub(), 1 ) ) {
                     if( monster *const m = g->place_critter_at( mon_hallu_multicooker, pn ) ) {
                         m->hallucination = true;
                     }
@@ -403,7 +416,7 @@ std::optional<int> multicooker_upgrade( Character *p, item *it )
 
 std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    map &here = get_map();
+    map &here = target_map( p );
 
     static const int charges_to_start = 50;
     const int charge_buffer = 2;
@@ -522,7 +535,7 @@ std::optional<int> iuse::multicooker( Character *p, item *it, const tripoint_bub
 
 std::optional<int> iuse::multicooker_tick( Character *p, item *it, const tripoint_bub_ms &pos )
 {
-    map &here = get_map();
+    map &here = target_map( p );
 
     const int charge_buffer = 2;
 

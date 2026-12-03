@@ -136,6 +136,8 @@
 #include "domains/character/char_bionics_ops.h"
 #include "domains/character/char_crafting_ops.h"
 #include "domains/character/char_health_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const activity_id ACT_OPERATION( "ACT_OPERATION" );
 static const bionic_id bio_painkiller( "bio_painkiller" );
@@ -493,7 +495,9 @@ void autodoc_execute_rad_away( Character &patient )
 
 void iexamine::autodoc( Character &you, const tripoint_bub_ms &examp )
 {
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr )
+                ? you.world()->current_map()
+                : g->runtime().current_map();
 
     bool adjacent_couch = false;
     static avatar null_player;

@@ -122,7 +122,7 @@ void apply_player_view( const JsonObject &message, player_view &view )
             remove_player_view( view );
         }
     } );
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     npc *actor = view.actor.retained( g->npc_lifetimes() );
     if( !actor ) {
         auto fresh = make_shared_fast<npc>();
@@ -319,7 +319,7 @@ void apply_npc_view( const JsonObject &message, npc_view &view )
             remove_npc_view( view );
         }
     } );
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     npc *actor = view.actor.retained( g->npc_lifetimes() );
     if( !actor ) {
         auto fresh = make_shared_fast<npc>();

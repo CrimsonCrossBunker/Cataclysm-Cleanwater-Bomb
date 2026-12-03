@@ -7,6 +7,7 @@
 #include "character.h"
 #include "character_action_guard.h"
 #include "finite_water.h"
+#include "game.h"
 #include "handle_liquid.h"
 #include "item.h"
 #include "item_location.h"
@@ -21,6 +22,18 @@
 #include "domains/character/char_health_ops.h"
 #include "domains/character/char_progression_social_ops.h"
 #include "domains/map/map_items_ops.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 namespace activity_liquid_handling
 {
@@ -32,7 +45,7 @@ const item *pending_activity_liquid( Character &who, const std::vector<item_loca
     const item_location &source = pending.back();
     if( !source || !source->made_of( phase_id::LIQUID ) || source->charges <= 0 ||
         source.where() != item_location::type::map ||
-        resolve_item_source( who, get_map(), capture_item_source( who, source ) ) != source ) {
+        resolve_item_source( who, target_map( who ), capture_item_source( who, source ) ) != source ) {
         return nullptr;
     }
     return source.get_item();
@@ -60,7 +73,7 @@ bool apply_activity_liquid_choice( Character &who, std::vector<item_location> &p
         return false;
     }
     const character_action_guard lifetime( who );
-    map &here = get_map();
+    map &here = target_map( who );
     const auto context = here.get_context_reference();
     const auto generation = who.mind().activity.identity_generation();
     const activity_actor *const actor = who.mind().activity.actor.get();
@@ -120,7 +133,7 @@ bool process_activity_liquids( Character &who, std::vector<item_location> &pendi
         liquid_handler::handle_npc_liquid( source, who );
     } else if( who.capabilities().requires_prompts && !cata_mp::is_client_mode() ) {
         const character_action_guard lifetime( who );
-        const auto context = get_map().get_context_reference();
+        const auto context = target_map( who ).get_context_reference();
         const auto generation = who.mind().activity.identity_generation();
         const activity_actor *const actor = who.mind().activity.actor.get();
         const item liquid( *pending.back() );

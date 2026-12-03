@@ -28,8 +28,10 @@
 #include <weighted_list.h>
 
 #include "character_action_guard.h"
+#include "game.h"
 #include "item_activation.h"
 #include "item_consumption.h"
+#include "sim/world/world_runtime.h"
 
 #include <algorithm>
 #include <array>
@@ -179,7 +181,9 @@ tripoint_bub_ms ccb::domains::character::adjacent_tile( const Character &char_se
     std::vector < tripoint_bub_ms > ret;
     ret.reserve( 4 );
     int dangerous_fields = 0;
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
     creature_tracker &creatures = get_creature_tracker();
     for( const tripoint_bub_ms &p : here.points_in_radius( char_self.pos_bub(), 1 ) ) {
         if( p == char_self.pos_bub() ) {
@@ -219,7 +223,9 @@ tripoint_bub_ms ccb::domains::character::adjacent_tile( const Character &char_se
 
 std::function < bool( const tripoint_bub_ms & ) > Character::get_path_avoid() const
 {
-    const map &here = get_map();
+    const map &here = ( world() != nullptr &&
+                        world()->active_map_context() != nullptr ) ? world()->current_map() :
+                      g->runtime().current_map();
 
     // TODO: Add known traps in a way that doesn't destroy performance
 
@@ -246,7 +252,9 @@ void Character::gravity_check()
         return; // host-authoritative: client avatar never self-falls
     }
 #endif
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     if( ccb::domains::maps::is_open_air( here,  pos_bub() ) && !body_state_.in_vehicle && !has_effect_with_flag( json_flag_GLIDING ) &&
         ccb::domains::maps::try_fall( here,  pos_bub(), this ) ) {
         here.update_visibility_cache( pos_bub().z() );
@@ -272,7 +280,9 @@ void Character::gravity_check( map *here )
 
 void ccb::domains::character::stagger( Character &char_self )
 {
-    map &here = get_map();
+    map &here = ( char_self.world() != nullptr &&
+                  char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                g->runtime().current_map();
     std::vector < tripoint_bub_ms > valid_stumbles;
     valid_stumbles.reserve( 11 );
     for( const tripoint_bub_ms &dest : here.points_in_radius( char_self.pos_bub(), 1 ) ) {
@@ -341,7 +351,10 @@ void ccb::domains::character::set_destination( Character &char_self,  const std:
     char_self.mind().auto_move_route = route;
     char_self.mind().next_expected_position = std::nullopt;
     ccb::domains::character::set_destination_activity( char_self,  new_destination_activity );
-    char_self.mind().destination_point.emplace( get_map().get_abs( route.back() ) );
+    const map &here = ( char_self.world() != nullptr &&
+                        char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                      g->runtime().current_map();
+    char_self.mind().destination_point.emplace( here.get_abs( route.back() ) );
 }
 
 void ccb::domains::character::clear_destination( Character &char_self )
@@ -626,7 +639,9 @@ int Character::impact( const int force, const tripoint_bub_ms &p )
     // Being slammed against things rather than landing means we can't
     // control the impact as well
     const bool slam = p != pos_bub();
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     impact_surface_profile surface = compute_impact_surface_profile( *this, here, force, p, slam );
     float mod = surface.mod;
     int effective_force = surface.effective_force;
@@ -712,7 +727,9 @@ int Character::impact( const int force, const tripoint_bub_ms &p )
 
 void Character::knock_back_to( const tripoint_bub_ms &to )
 {
-    map &here = get_map();
+    map &here = ( world() != nullptr &&
+                  world()->active_map_context() != nullptr ) ? world()->current_map() :
+                g->runtime().current_map();
     if( to == pos_bub() ) {
         return;
     }

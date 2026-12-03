@@ -118,6 +118,8 @@
 #include "domains/character/char_movement_ops.h"
 #include "domains/character/char_mutations_ops.h"
 #include "domains/items/item_crafting_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const activity_id ACT_FIRSTAID( "ACT_FIRSTAID" );
 static const efftype_id effect_bandaged( "bandaged" );
@@ -361,7 +363,9 @@ static void apply_used_up_heal_item( Character &healer, item &it, const itype_id
 int heal_actor::finish_using( Character &healer, Character &patient, item &it,
                               bodypart_id healed ) const
 {
-    const map &here = get_map();
+    const map &here = ( healer.world() != nullptr && healer.world()->active_map_context() != nullptr )
+                      ? healer.world()->current_map()
+                      : g->runtime().current_map();
 
     float practice_amount = limb_power * 3.0f;
     const int dam = get_heal_value( healer, healed );

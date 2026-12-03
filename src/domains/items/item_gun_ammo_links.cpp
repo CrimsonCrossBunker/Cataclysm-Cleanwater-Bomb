@@ -84,6 +84,8 @@
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_thermal_ops.h"
 #include "domains/vehicles/vehicle_topology_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const std::string EOC_CABLE_RELOCATION_TURN_VAR( "eoc_cable_relocation_turn" );
 static constexpr int EOC_CABLE_RELOCATION_TURNS = 100;
@@ -335,7 +337,9 @@ ret_val<void> connect_two_vehicles_with_cable( item &item_self, map &here, vehic
 ret_val<void> ccb::domains::items::link_to( item &item_self, vehicle &veh,
         const tripoint_rel_ms &mount, link_state link_type )
 {
-    map &here = get_map();
+    map &here = ( veh.world() != nullptr && veh.world()->active_map_context() != nullptr )
+                ? veh.world()->current_map()
+                : g->runtime().current_map();
 
     if( !item_self.can_link_up() ) {
         return ret_val<void>::make_failure( _( "The %s doesn't have a cable!" ), item_self.type_name() );

@@ -670,7 +670,10 @@ double ccb::domains::character::recoil_vehicle( const Character &char_self )
     // TODO: vary penalty dependent upon vehicle part on which player is boarded
 
     if( char_self.body_state().in_vehicle ) {
-        if( const optional_vpart_position vp = get_map().veh_at( char_self.pos_bub() ) ) {
+        const map &here = ( char_self.world() != nullptr &&
+                            char_self.world()->active_map_context() != nullptr ) ? char_self.world()->current_map() :
+                          g->runtime().current_map();
+        if( const optional_vpart_position vp = here.veh_at( char_self.pos_bub() ) ) {
             return static_cast < double >( std::abs( vp->vehicle().velocity ) ) * 3 / 100;
         }
     }

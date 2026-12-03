@@ -63,6 +63,8 @@
 #include "field_type.h"
 #include "flag.h"
 #include "flexbuffer_json.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 #include "game_constants.h"
 #include "hsv_color.h"
 #include "item_components.h"
@@ -304,7 +306,8 @@ vehicle_stack::iterator vehicle::remove_item( vehicle_part &vp,
         const vehicle_stack::const_iterator &it )
 {
     if( it->is_emissive() ) {
-        map &here = get_map();
+        map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                    world()->current_map() : g->runtime().current_map();
         ccb::domains::maps::set_lightmap_cache_dirty( here,  bub_part_pos( here, vp ).z() );
     }
     ccb::domains::vehicles::kinematics::invalidate_mass( *this );

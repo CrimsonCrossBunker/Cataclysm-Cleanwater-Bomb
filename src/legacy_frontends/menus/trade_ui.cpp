@@ -18,6 +18,7 @@
 #include "game_constants.h"
 #include "legacy_frontends/menus/inventory_ui.h"
 #include "item_category.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "npc.h"
 #include "npc_class.h"

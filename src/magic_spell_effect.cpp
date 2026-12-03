@@ -94,6 +94,17 @@
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
 
+namespace
+{
+::map &target_map( const Creature *who )
+{
+    return ( who != nullptr && who->world() != nullptr &&
+             who->world()->active_map_context() != nullptr )
+           ? who->world()->current_map()
+           : g->runtime().current_map();
+}
+} // namespace
+
 class translation;
 
 static const efftype_id effect_pet( "pet" );
@@ -214,7 +225,7 @@ void spell_effect::short_range_teleport( const spell &sp, Creature &caster,
 
 static void swap_pos( Creature &caster, const tripoint_bub_ms &target )
 {
-    map &here = get_map();
+    map &here = target_map( &caster );
 
     Creature *const critter = get_creature_tracker().creature_at<Creature>( target );
     critter->setpos( caster.pos_abs() );
@@ -261,7 +272,7 @@ static bool in_spell_aoe( const tripoint_bub_ms &start, const tripoint_bub_ms &e
     if( ignore_walls ) {
         return true;
     }
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     const std::vector<tripoint_bub_ms> trajectory = line_to( start, end );
     for( const tripoint_bub_ms &pt : trajectory ) {
         if( here.impassable( pt ) ) {
@@ -276,7 +287,7 @@ std::set<tripoint_bub_ms> spell_effect::spell_effect_blast( const override_param
 {
     std::set<tripoint_bub_ms> targets;
     // TODO: Make this breadth-first
-    for( const tripoint_bub_ms &potential_target : get_map().points_in_radius( target,
+    for( const tripoint_bub_ms &potential_target : g->runtime().current_map().points_in_radius( target,
             params.aoe_radius ) ) {
         if( in_spell_aoe( target, potential_target, params.aoe_radius, params.ignore_walls ) ) {
             targets.emplace( potential_target );
@@ -307,7 +318,7 @@ static std::set<tripoint_bub_ms> spell_effect_cone_range_override(
         }
     }
     if( !params.ignore_walls ) {
-        map &here = get_map();
+        map &here = g->runtime().current_map();
         for( const tripoint_bub_ms &ep : end_points ) {
             std::vector<tripoint_bub_ms> trajectory = line_to( source, ep );
             for( const tripoint_bub_ms &tp : trajectory ) {
@@ -337,7 +348,7 @@ static bool test_always_true( const tripoint_bub_ms & )
 }
 static bool test_passable( const tripoint_bub_ms &p )
 {
-    return get_map().passable( p );
+    return g->runtime().current_map().passable( p );
 }
 
 std::set<tripoint_bub_ms> spell_effect::spell_effect_line( const override_parameters &params,
@@ -479,10 +490,11 @@ std::set<tripoint_bub_ms> calculate_spell_effect_area( const spell &sp,
 
     // stop short if we hit a wall, if the spell has a projectile
     if( sp.shape() == spell_shape::blast && !sp.has_flag( spell_flag::NO_PROJECTILE ) ) {
+        const map &here = target_map( &caster );
         std::vector<tripoint_bub_ms> trajectory = line_to( caster.pos_bub(), target );
         for( std::vector<tripoint_bub_ms>::iterator iter = trajectory.begin(); iter != trajectory.end();
              iter++ ) {
-            if( get_map().impassable( *iter ) ) {
+            if( here.impassable( *iter ) ) {
                 if( iter != trajectory.begin() ) {
                     epicenter = *( iter - 1 );
                 } else {
@@ -589,7 +601,7 @@ static bool touch_required_hit( Creature &caster,
 static void damage_targets( const spell &sp, Creature &caster,
                             const std::set<tripoint_bub_ms> &targets )
 {
-    map &here = get_map();
+    map &here = target_map( &caster );
     creature_tracker &creatures = get_creature_tracker();
     for( const tripoint_bub_ms &target : targets ) {
 
@@ -750,7 +762,7 @@ void spell_effect::attack( const spell &sp, Creature &caster, const tripoint_bub
     }
     const double bash_scaling = sp.bash_scaling( caster );
     if( bash_scaling > 0 ) {
-        ::map &here = get_map();
+        ::map &here = target_map( &caster );
         for( const tripoint_bub_ms &potential_target : area ) {
             if( !sp.is_valid_target( caster, potential_target ) ) {
                 continue;
@@ -866,7 +878,7 @@ int area_expander::run( const tripoint_bub_ms &center )
     // Number of nodes expanded.
     int expanded = 0;
 
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     while( !frontier.empty() ) {
         int best_index = frontier.top();
         frontier.pop();
@@ -951,7 +963,7 @@ static void spell_move( const spell &sp, const Creature &caster,
         return;
     }
 
-    map &here = get_map();
+    map &here = target_map( &caster );
 
     // Moving creatures
     const bool can_target_self = sp.is_valid_target( spell_target::self );
@@ -991,7 +1003,7 @@ static std::pair<field, tripoint_bub_ms> spell_remove_field( const spell &sp,
         const tripoint_bub_ms &center,
         const Creature &caster )
 {
-    ::map &here = get_map();
+    ::map &here = target_map( &caster );
     area_expander expander;
 
     expander.max_range = sp.aoe( caster );
@@ -1031,7 +1043,7 @@ static std::pair<field, tripoint_bub_ms> spell_remove_field( const spell &sp,
 static void handle_remove_fd_fatigue_field( const std::pair<field, tripoint_bub_ms>
         &fd_fatigue_field, Creature &caster )
 {
-    const map &here = get_map();
+    const map &here = target_map( &caster );
 
     for( const std::pair<const field_type_id, field_entry> &fd : std::get<0>
          ( fd_fatigue_field ) ) {
@@ -1138,7 +1150,7 @@ void spell_effect::area_push( const spell &sp, Creature &caster, const tripoint_
 static void character_push_effects( Creature *caster, Character &guy, tripoint_bub_ms &push_dest,
                                     const int push_distance, const std::vector<tripoint_bub_ms> &push_vec )
 {
-    map &here = get_map();
+    map &here = target_map( caster != nullptr ? caster : &guy );
 
     int dist_left = std::abs( push_distance );
     tripoint_bub_ms old_pushed_point = guy.pos_bub( here );
@@ -1167,7 +1179,7 @@ void spell_effect::directed_push( const spell &sp, Creature &caster, const tripo
     std::vector<tripoint_bub_ms> pushed_vec;
     bool player_pushed = false;
 
-    ::map &here = get_map();
+    ::map &here = target_map( &caster );
 
     // whether it's push or pull, so how the multimap is sorted
     // -1 is push and 1 is pull
@@ -1304,7 +1316,7 @@ void spell_effect::spawn_ethereal_item( const spell &sp, Creature &caster,
                 it.set_var( "ethereal", to_turns<int>( sp.duration_turns( caster ) ) );
                 it.ethereal = true;
             }
-            get_map().add_item_or_charges( center, it );
+            target_map( &caster ).add_item_or_charges( center, it );
         }
     }
     sp.make_sound( caster.pos_bub(), caster );
@@ -1446,7 +1458,7 @@ void Character::claim_vehicle_ownership( vehicle &veh ) const
 void spell_effect::spawn_summoned_vehicle( const spell &sp, Creature &caster,
         const tripoint_bub_ms &target )
 {
-    ::map &here = get_map();
+    ::map &here = target_map( &caster );
     if( here.veh_at( target ) ) {
         caster.add_msg_if_player( m_bad, _( "There is already a vehicle there." ) );
         return;
@@ -1465,7 +1477,7 @@ void spell_effect::spawn_summoned_vehicle( const spell &sp, Creature &caster,
 void spell_effect::recharge_vehicle( const spell &sp, Creature &caster,
                                      const tripoint_bub_ms &target )
 {
-    ::map &here = get_map();
+    ::map &here = target_map( &caster );
     optional_vpart_position v_part_pos = here.veh_at( target );
     if( !v_part_pos ) {
         caster.add_msg_if_player( m_bad, _( "There's no battery there." ) );
@@ -1484,7 +1496,7 @@ void spell_effect::fertilize_plant( const spell &sp, Creature &caster,
 {
 
     std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
-    ::map &here = get_map();
+    ::map &here = target_map( &caster );
     Character *planter = caster.as_character();
     if( planter == nullptr ) {
         return;
@@ -1573,7 +1585,7 @@ void spell_effect::transform_blast( const spell &sp, Creature &caster,
     const std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
     for( const tripoint_bub_ms &location : area ) {
         if( one_in( sp.damage( caster ) ) ) {
-            transform->transform( get_map(), location );
+            transform->transform( target_map( &caster ), location );
         }
     }
 }
@@ -1717,7 +1729,7 @@ void spell_effect::charm_monster( const spell &sp, Creature &caster, const tripo
 void spell_effect::revive( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
     const std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
-    ::map &here = get_map();
+    ::map &here = target_map( &caster );
     const species_id spec( sp.effect_data() );
     for( const tripoint_bub_ms &aoe : area ) {
         for( item &corpse : here.i_at( aoe ) ) {
@@ -1740,7 +1752,7 @@ void spell_effect::revive_dormant( const spell &sp, Creature &caster,
                                    const tripoint_bub_ms &target )
 {
     const std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
-    ::map &here = get_map();
+    ::map &here = target_map( &caster );
     const species_id spec( sp.effect_data() );
     for( const tripoint_bub_ms &aoe : area ) {
         for( item &corpse : here.i_at( aoe ) ) {
@@ -1758,9 +1770,9 @@ void spell_effect::revive_dormant( const spell &sp, Creature &caster,
     }
 }
 
-void spell_effect::add_trap( const spell &sp, Creature &, const tripoint_bub_ms &target )
+void spell_effect::add_trap( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
-    ::map &here = get_map();
+    ::map &here = target_map( &caster );
     const trap_id tr_id( sp.effect_data() );
     if( here.tr_at( target ) == tr_null ) {
         here.trap_set( target, tr_id );
@@ -1893,7 +1905,7 @@ void spell_effect::emit( const spell &sp, Creature &caster, const tripoint_bub_m
 {
     const std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
     for( const tripoint_bub_ms &aoe : area ) {
-        get_map().emit_field( aoe, emit_id( sp.effect_data() ) );
+        target_map( &caster ).emit_field( aoe, emit_id( sp.effect_data() ) );
     }
 }
 
@@ -1938,7 +1950,7 @@ void spell_effect::mutate( const spell &sp, Creature &caster, const tripoint_bub
 
 void spell_effect::bash( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
-    ::map &here = get_map();
+    ::map &here = target_map( &caster );
     const std::set<tripoint_bub_ms> area = spell_effect_area( sp, target, caster );
     for( const tripoint_bub_ms &potential_target : area ) {
         if( !sp.is_valid_target( caster, potential_target ) ) {
@@ -1956,7 +1968,7 @@ void spell_effect::dash( const spell &sp, Creature &caster, const tripoint_bub_m
         return;
     }
     const std::vector<tripoint_bub_ms> trajectory_local = line_to( source, target );
-    ::map &here = get_map();
+    ::map &here = target_map( &caster );
     const tripoint_abs_ms source_abs = caster.pos_abs();
     const units::angle direction = coord_to_angle( source, target );
     // uses abs() coordinates
@@ -2008,7 +2020,7 @@ void spell_effect::dash( const spell &sp, Creature &caster, const tripoint_bub_m
 
 void spell_effect::banishment( const spell &sp, Creature &caster, const tripoint_bub_ms &target )
 {
-    class map &here = get_map(); // "map" is overridden by a spell_effect operation...
+    class map &here = target_map( &caster ); // "map" is overridden by a spell_effect operation...
     int total_dam = sp.damage( caster );
     if( total_dam <= 0 ) {
         debugmsg( "ERROR: Banishment has negative or 0 damage value" );

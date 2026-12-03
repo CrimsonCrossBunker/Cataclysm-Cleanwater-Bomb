@@ -47,9 +47,18 @@
 #include "domains/vehicles/vehicle_fuel_solver.h"
 #include "domains/vehicles/vehicle_interaction_ops.h"
 #include "domains/vehicles/vehicle_power_grid_solver.h"
+#include "sim/world/world_runtime.h"
 
 namespace
 {
+map &target_map( const Creature &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+
 static const ammotype ammo_battery( "battery" );
 
 using I = std::underlying_type_t<repair_repeat>;
@@ -179,7 +188,7 @@ std::optional<prepared_tool> prepare_tool( Character &who, const repair_tool_sou
         return std::nullopt;
     }
     const restore_on_out_of_scope restore_rng( rng_get_engine() );
-    map &here = get_map();
+    map &here = target_map( who );
     prepared_tool result;
     if( source.vehicle_id ) {
         vehicle *target = vehicle::find_vehicle_by_uid( here, source.vehicle_id );
@@ -226,7 +235,7 @@ std::optional<prepared_tool> prepare_tool( Character &who, const repair_tool_sou
 item_location resolve_repair_workpiece( Character &who, const item_source &source,
                                         const std::optional<item_repair::repair_target> &preferred )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     if( preferred && preferred->matches( source ) ) {
         return item_repair::resolve_target( who, here, *preferred );
     }
@@ -280,7 +289,7 @@ std::optional<repair_tool_source> mounted_source( vehicle &target, const tripoin
 repair_repeat query_repair_repeat( Character &who, const item &tool, const item &fix,
                                    const repair_item_actor &actor, repair_repeat previous )
 {
-    map &here = get_map();
+    map &here = target_map( who );
     const bool can_refit = fix.has_flag( flag_VARSIZE ) && !fix.has_flag( flag_FIT );
     const int level = who.get_skill_level( actor.used_skill );
     repair_item_actor::repair_type action_type = actor.default_action( who, fix, level );
@@ -444,7 +453,7 @@ bool repair_activity_actor::apply_choice( Character &who, const repair_activity_
         preferred_target.reset();
     } else if( preferred_target && preferred_target->source.kind == "vehicle_part" ) {
         auto authorized = *preferred_target;
-        if( !item_repair::authorize_vehicle_work( who, get_map(), authorized ) ) {
+        if( !item_repair::authorize_vehicle_work( who, target_map( who ), authorized ) ) {
             return false;
         }
         tool = prepare_tool( who, source );
@@ -491,22 +500,24 @@ void repair_activity_actor::finish( player_activity &act, Character &who )
     // together with the repaired item containing it.
     if( attempt != repair_item_actor::AS_DESTROYED && attempt != repair_item_actor::AS_CANT &&
         ( tool->proxy || tool->portable ) ) {
-        ccb::domains::items::consume_tool_uses( *(tool->tool),  1, get_map(), who.pos_bub(), &who );
+        map &here = target_map( who );
+        ccb::domains::items::consume_tool_uses( *( tool->tool ),  1, here, who.pos_bub(), &who );
         if( !lifetime ) {
             return;
         }
         if( saved_source.vehicle_id ) {
-            vehicle *current = vehicle::find_vehicle_by_uid( get_map(), saved_source.vehicle_id );
+            vehicle *current = vehicle::find_vehicle_by_uid( here, saved_source.vehicle_id );
             if( current && hardware_present( *current, saved_source ) ) {
                 if( ccb::domains::items::uses_firing_requirements( *(tool->tool) ) ) {
-                    vehicle::drain_back_multimag( *current, get_map(), *tool->tool, tool->bindings );
+                    vehicle::drain_back_multimag( *current, here, *tool->tool, tool->bindings );
                 } else {
-                    const int spent = tool->initial_ammo - ccb::domains::items::ammo_remaining_linked( *(tool->tool),  get_map(), nullptr );
+                    const int spent = tool->initial_ammo - ccb::domains::items::ammo_remaining_linked( *( tool->tool ),
+                        here, nullptr );
                     if( spent > 0 && !tool->fuel.is_null() ) {
                         if( tool->fuel->ammo->type == ammotype( "battery" ) ) {
-                            ccb::domains::vehicles::power_grid::discharge_battery( *(current),  get_map(), spent );
+                            ccb::domains::vehicles::power_grid::discharge_battery( *( current ),  here, spent );
                         } else {
-                            ccb::domains::vehicles::fuel::drain( *(current),  get_map(), tool->fuel, spent );
+                            ccb::domains::vehicles::fuel::drain( *( current ),  here, tool->fuel, spent );
                         }
                     }
                 }
@@ -665,7 +676,7 @@ bool start_owned_repair( Character &who, item_location tool, const std::string &
         return false;
     }
     if( selected ) {
-        map &here = get_map();
+        map &here = target_map( who );
         const item_location target = item_repair::resolve_target( who, here, *selected );
         if( !target || target.get_item() == prepared->tool || target->damage() <= target->degradation() ||
             !can_remove_from_item_pockets( who, tool ) ||
@@ -777,7 +788,7 @@ bool query_mounted_repair( Character &who, const item &tool, const tripoint_bub_
     if( !who.capabilities().requires_prompts ) {
         return false;
     }
-    map &here = get_map();
+    map &here = target_map( who );
     const optional_vpart_position part = here.veh_at( position );
     if( !part ) {
         return false;

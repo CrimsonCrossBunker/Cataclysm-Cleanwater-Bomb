@@ -170,7 +170,7 @@ void computer_session::use()
 
 void computer_session::use_loop()
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     avatar &player_character = get_avatar();
     print_line( _( "Logging into %s…" ), comp.name );
 

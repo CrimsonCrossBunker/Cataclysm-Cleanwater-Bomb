@@ -19,6 +19,7 @@
 #include "event.h"
 #include "field_type.h"
 #include "flexbuffer_json.h"
+#include "game.h"
 #include "handle_liquid.h"
 #include "iexamine.h"
 #include "item_location.h"
@@ -28,6 +29,7 @@
 #include "json.h"
 #include "line.h"
 #include "magic.h"
+#include "map.h"
 #include "mapdata.h"
 #include "messages.h"
 #include "output.h"
@@ -43,6 +45,7 @@
 #include "veh_utils.h"
 #include "vpart_range.h"
 #include "domains/character/char_combat_ops.h"
+#include "sim/world/world_runtime.h"
 #include "domains/items/item_crafting_ops.h"
 
 static const activity_id ACT_WORKOUT_ACTIVE( "ACT_WORKOUT_ACTIVE" );
@@ -71,7 +74,8 @@ void workout_activity_actor::start( player_activity &act, Character &who )
         act.set_to_null();
         return;
     }
-    map &here = get_map();
+    map &here = ( who.world() != nullptr && who.world()->active_map_context() != nullptr ) ?
+                who.world()->current_map() : g->runtime().current_map();
     // free training requires all limbs intact, but specialized workout machines
     // train upper or lower parts of body only and may permit workout with
     // broken limbs as long as they are not involved by the machine

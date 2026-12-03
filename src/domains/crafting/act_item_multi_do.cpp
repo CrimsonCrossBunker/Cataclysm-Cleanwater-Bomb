@@ -46,6 +46,7 @@
 #include "field_type.h"
 #include "fire.h"
 #include "flag.h"
+#include "game.h"
 #include "game_constants.h"
 #include "iexamine.h"
 #include "item_components.h"
@@ -75,6 +76,7 @@
 #include "recipe_dictionary.h"
 #include "requirements.h"
 #include "ret_val.h"
+#include "sim/world/world_runtime.h"
 #include "stomach.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
@@ -111,7 +113,8 @@ static const zone_type_id zone_type_FARM_PLOT( "FARM_PLOT" );
 static bool vehicle_activity( Character &you, const tripoint_bub_ms &src_loc, int vpindex,
                               vehicle_action type )
 {
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     vehicle *veh = veh_pointer_or_null( here.veh_at( src_loc ) );
     if( !veh || vpindex < 0 ) {
         return false;
@@ -146,7 +149,8 @@ static bool vehicle_activity( Character &you, const tripoint_bub_ms &src_loc, in
     return true;
 }
 
-static bool construction_activity( Character &you, const zone_data * /*zone*/,
+static bool construction_activity( Character &you, const map &construction_map,
+                                   const zone_data * /*zone*/,
                                    const tripoint_bub_ms &src_loc,
                                    const activity_reason_info &act_info )
 {
@@ -156,7 +160,6 @@ static bool construction_activity( Character &you, const zone_data * /*zone*/,
         return false;
     }
     const construction &built_chosen = act_info.con_idx->obj();
-    map &construction_map = get_map();
     const tripoint_abs_ms site = construction_map.get_abs( src_loc );
     if( get_craft_reservations().craft_site_reserved( site ) ||
         get_craft_reservations().provider_tile_reserved( site ) ) {
@@ -175,7 +178,8 @@ static bool construction_activity( Character &you, const zone_data * /*zone*/,
 static bool butcher_corpse_activity( Character &you, const tripoint_bub_ms &src_loc,
                                      const do_activity_reason &reason )
 {
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     map_stack items = here.i_at( src_loc );
     std::vector<butchery_data> bd;
     for( item &elem : items ) {
@@ -203,7 +207,8 @@ static bool chop_plank_activity( Character &you, const tripoint_bub_ms &src_loc 
         return false;
     }
     item_location tool( you, &best );
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     for( item &value : here.i_at( src_loc ) ) {
         if( value.typeId() != itype_log || !craft_reservation::usable_by_automation( value ) ) {
             continue;
@@ -215,7 +220,7 @@ static bool chop_plank_activity( Character &you, const tripoint_bub_ms &src_loc 
             return false;
         }
         if( lifetime && tool && tool->type->can_have_charges() ) {
-            ccb::domains::items::consume_tool_uses( *(tool),  1, get_map(), you.pos_bub(), &you );
+            ccb::domains::items::consume_tool_uses( *( tool ),  1, here, you.pos_bub(), &you );
         }
         return true;
     }
@@ -224,7 +229,8 @@ static bool chop_plank_activity( Character &you, const tripoint_bub_ms &src_loc 
 
 static bool mine_activity( Character &you, const tripoint_bub_ms &src_loc )
 {
-    map &here = get_map();
+    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                      you.world()->current_map() : g->runtime().current_map();
     // We pre-exclude jackhammers for wall mining here, just in case the character is carrying both a jackhammer and a pickaxe.
     // If we don't then our iteration will preferentially select the (powered) jackhammer and always fail in subsequent calls to dig_tool(). Very troublesome!
     const bool is_wall_mining = here.has_flag_ter_or_furn( ter_furn_flag::TFLAG_WALL, src_loc );
@@ -275,8 +281,10 @@ static bool mine_activity( Character &you, const tripoint_bub_ms &src_loc )
 static bool mop_activity( Character &you, const tripoint_bub_ms &src_loc )
 {
     // iuse::mop costs 15 moves per use
+    const map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                      you.world()->current_map() : g->runtime().current_map();
     you.assign_activity( mop_activity_actor( 15 ) );
-    you.mind().activity.placement = get_map().get_abs( src_loc );
+    you.mind().activity.placement = here.get_abs( src_loc );
     return true;
 }
 
@@ -288,11 +296,13 @@ static bool chop_tree_activity( Character &you, const tripoint_bub_ms &src_loc )
     }
     item_location tool( you, &best );
     const character_action_guard lifetime( you );
-    if( !start_chopping_work( you, tool, get_map().get_abs( src_loc ), true ) ) {
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
+    if( !start_chopping_work( you, tool, here.get_abs( src_loc ), true ) ) {
         return false;
     }
     if( lifetime && tool && tool->type->can_have_charges() ) {
-        ccb::domains::items::consume_tool_uses( *(tool),  1, get_map(), you.pos_bub(), &you );
+        ccb::domains::items::consume_tool_uses( *( tool ),  1, here, you.pos_bub(), &you );
     }
     return true;
 }
@@ -303,7 +313,8 @@ bool multi_farm_activity_actor::multi_activity_do( Character &you,
 {
     const auto query = query_for( you );
 
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     const zone_manager &mgr = zone_manager::get_manager();
     const do_activity_reason &reason = act_info.reason;
 
@@ -426,7 +437,8 @@ bool multi_build_construction_activity_actor::multi_activity_do( Character &you,
         const tripoint_abs_ms &src, const tripoint_bub_ms &src_loc )
 {
     const auto query = query_for( you );
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
     const do_activity_reason &reason = act_info.reason;
     const zone_manager &mgr = zone_manager::get_manager();
     const zone_data *zone =
@@ -444,7 +456,7 @@ bool multi_build_construction_activity_actor::multi_activity_do( Character &you,
                     you.mind().activity.execution() == activity_execution::authoritative ? &you : nullptr ) );
             return false;
         }
-        if( construction_activity( you, zone, src_loc, act_info ) ) {
+        if( construction_activity( you, here, zone, src_loc, act_info ) ) {
             return false;
         }
     }
@@ -571,7 +583,8 @@ bool multi_disassemble_activity_actor::multi_activity_do( Character &you,
         const tripoint_abs_ms &, const tripoint_bub_ms &src_loc )
 {
     const do_activity_reason &reason = act_info.reason;
-    map &here = get_map();
+    map &here = ( you.world() != nullptr && you.world()->active_map_context() != nullptr ) ?
+                you.world()->current_map() : g->runtime().current_map();
 
     if( reason == do_activity_reason::NEEDS_DISASSEMBLE ) {
         map_stack items = here.i_at( src_loc );

@@ -15,6 +15,7 @@
 #include "item.h"
 #include "iteminfo_query.h"
 #include "localized_comparator.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "map.h"
 #include "map_helpers.h"
 #include "output.h"

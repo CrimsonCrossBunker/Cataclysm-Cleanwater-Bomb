@@ -44,6 +44,7 @@
 #include "ret_val.h"
 #include "rng.h"
 #include "safe_reference.h"
+#include "sim/world/world_runtime.h"
 #include "talker.h"
 #include "temp_crafting_inventory.h"
 #include "translations.h"
@@ -82,7 +83,7 @@ static bool has_obstruction( const tripoint_bub_ms &from, const tripoint_bub_ms 
     std::vector<tripoint_bub_ms> line = line_to( from, to );
     // @to is what we want to hit. we don't need to check for obstruction there.
     line.pop_back();
-    const map &here = get_map();
+    const map &here = g->runtime().current_map();
     creature_tracker &creatures = get_creature_tracker();
     for( const tripoint_bub_ms &line_point : line ) {
         if( here.impassable( line_point ) || ( check_ally && creatures.creature_at( line_point ) ) ) {
@@ -226,7 +227,8 @@ int npc_attack_spell::base_time_penalty( const npc &source ) const
 npc_attack_rating npc_attack_spell::evaluate_tripoint(
     const npc &source, const Creature *target, const tripoint_bub_ms &location ) const
 {
-    const map &here = get_map();
+    const map &here = ( source.world() != nullptr && source.world()->active_map_context() != nullptr ) ?
+                      source.world()->current_map() : g->runtime().current_map();
 
     const spell &attack_spell = source.progression().magic->get_spell( attack_spell_id );
 
@@ -383,7 +385,9 @@ void npc_attack_melee::use( npc &source, const tripoint_bub_ms &location ) const
 
 tripoint_range<tripoint_bub_ms> npc_attack_melee::targetable_points( const npc &source ) const
 {
-    return get_map().points_in_radius( source.pos_bub(), 8 );
+    const map &here = ( source.world() != nullptr && source.world()->active_map_context() != nullptr ) ?
+                      source.world()->current_map() : g->runtime().current_map();
+    return here.points_in_radius( source.pos_bub(), 8 );
 }
 
 npc_attack_rating npc_attack_melee::evaluate( const npc &source,
@@ -454,7 +458,9 @@ npc_attack_rating npc_attack_melee::evaluate_critter( const npc &source,
 
     // Can't melee creatures that are underwater beneath a solid surface
     if( critter->is_underwater() ) {
-        const map &here = get_map();
+        const map &here = ( source.world() != nullptr &&
+                            source.world()->active_map_context() != nullptr ) ?
+                          source.world()->current_map() : g->runtime().current_map();
         if( here.has_flag( ter_furn_flag::TFLAG_SWIM_UNDER, critter->pos_bub() ) ) {
             return npc_attack_rating{};
         }
@@ -561,7 +567,8 @@ void npc_attack_gun::use( npc &source, const tripoint_bub_ms &location ) const
     }
 
     source.autonomous_announce( "attack", _( "I'll cover you with my gun." ) );
-    map &here = get_map();
+    map &here = ( source.world() != nullptr && source.world()->active_map_context() != nullptr ) ?
+                source.world()->current_map() : g->runtime().current_map();
     const auto sweep = mode.full_auto() && !source.is_hallucination() &&
                        ( !source.is_player_ally() || source.rules.allow_sweep ) &&
                        max_aoe_size( ccb::domains::items::ammo_effects( *(mode) ) ) == 0 &&
@@ -645,7 +652,10 @@ int npc_attack_gun::base_time_penalty( const npc &source ) const
 
 tripoint_range<tripoint_bub_ms> npc_attack_gun::targetable_points( const npc &source ) const
 {
-    return get_map().points_in_radius( source.pos_bub(), ccb::domains::items::gun_range( *(gunmode),  &source ) );
+    const map &here = ( source.world() != nullptr && source.world()->active_map_context() != nullptr ) ?
+                      source.world()->current_map() : g->runtime().current_map();
+    return here.points_in_radius( source.pos_bub(), ccb::domains::items::gun_range( *(gunmode),
+                                  &source ) );
 }
 
 std::vector<tripoint_bub_ms> npc_attack_gun::targetable_creatures( const npc &source ) const
@@ -737,8 +747,10 @@ std::vector<npc_attack_rating> npc_attack_gun::all_evaluations( const npc &sourc
 npc_attack_rating npc_attack_gun::evaluate_tripoint(
     const npc &source, const Creature *target, const tripoint_bub_ms &location ) const
 {
+    map &here = ( source.world() != nullptr && source.world()->active_map_context() != nullptr ) ?
+                source.world()->current_map() : g->runtime().current_map();
     const Creature *critter = get_creature_tracker().creature_at( location );
-    if( !critter || !source.sees( get_map(), *critter ) ||
+    if( !critter || !source.sees( here, *critter ) ||
         source.attitude_to( *critter ) != Creature::Attitude::HOSTILE ) {
         return npc_attack_rating( std::nullopt, location );
     }
@@ -758,7 +770,8 @@ npc_attack_rating npc_attack_gun::evaluate_tripoint(
                       ? npc_burst_estimate( source.rules.burst, npc_gun_distance( source, *weapon, distance ) )
                       : 0;
     const int rounds = burst > 0 ? burst : gunmode.shots_available( calendar::turn );
-    const int shots = std::min( rounds, ccb::domains::items::shots_remaining( *(weapon),  get_map(), &source ) );
+    const int shots = std::min( rounds, ccb::domains::items::shots_remaining( *(weapon), here,
+                                &source ) );
     if( shots <= 0 ) {
         return npc_attack_rating( std::nullopt, location );
     }
@@ -867,7 +880,8 @@ void npc_attack_throw::use( npc &source, const tripoint_bub_ms &location ) const
     }
 
     const character_action_guard lifetime( source );
-    map &here = get_map();
+    map &here = ( source.world() != nullptr && source.world()->active_map_context() != nullptr ) ?
+                source.world()->current_map() : g->runtime().current_map();
     const auto context = here.get_context_reference();
     const tripoint_abs_ms origin = source.pos_abs();
     const tripoint_abs_ms destination = here.get_abs( location );
@@ -892,7 +906,10 @@ void npc_attack_throw::use( npc &source, const tripoint_bub_ms &location ) const
         return;
     }
     // Removing a wielded item emits an event that may retire or move the NPC.
-    if( lifetime && context.get() == &get_map() && source.pos_abs() == origin &&
+    map &post_event_map = ( source.world() != nullptr &&
+                            source.world()->active_map_context() != nullptr ) ?
+                          source.world()->current_map() : g->runtime().current_map();
+    if( lifetime && context.get() == &post_event_map && source.pos_abs() == origin &&
         context->inbounds( destination ) ) {
         source.throw_item( context->get_bub( destination ), thrown );
     } else if( context->inbounds( origin ) ) {
@@ -966,7 +983,9 @@ tripoint_range<tripoint_bub_ms> npc_attack_throw::targetable_points( const npc &
         single_item.charges = 1;
     }
     const int range = ccb::domains::character::throw_range( source,  single_item );
-    return get_map().points_in_radius( source.pos_bub(), range );
+    const map &here = ( source.world() != nullptr && source.world()->active_map_context() != nullptr ) ?
+                      source.world()->current_map() : g->runtime().current_map();
+    return here.points_in_radius( source.pos_bub(), range );
 }
 
 npc_attack_rating npc_attack_throw::evaluate(
@@ -1059,7 +1078,9 @@ npc_attack_rating npc_attack_throw::evaluate_tripoint(
         return npc_attack_rating( std::nullopt, location );
     }
     if( thrown_item.has_flag( flag_NPC_THROW_NOW ) ) {
-        const map &here = get_map();
+        const map &here = ( source.world() != nullptr &&
+                            source.world()->active_map_context() != nullptr ) ?
+                          source.world()->current_map() : g->runtime().current_map();
         if( here.impassable( location ) ||
             ( source.rules.has_flag( ally_rule::avoid_friendly_fire ) &&
               !source.wont_hit_friend( location, thrown_item, true ) ) ) {

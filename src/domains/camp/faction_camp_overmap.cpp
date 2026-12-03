@@ -485,7 +485,8 @@ std::string camp_trip_description( const time_duration &total_time,
 bool basecamp::validate_sort_points()
 {
     zone_manager &mgr = zone_manager::get_manager();
-    map *here = &get_map();
+    map &here = ( world() != nullptr && world()->active_map_context() != nullptr ) ?
+                world()->current_map() : g->runtime().current_map();
     const tripoint_abs_ms abspos = get_player_character().pos_abs();
     if( !mgr.has_near( zone_type_CAMP_STORAGE, abspos, MAX_VIEW_DISTANCE, get_owner() ) ||
         !mgr.has_near( zone_type_CAMP_FOOD, abspos, MAX_VIEW_DISTANCE, get_owner() ) ) {
@@ -497,7 +498,7 @@ bool basecamp::validate_sort_points()
             return false;
         }
     } else {
-        form_storage_zones( *here, abspos );
+        form_storage_zones( here, abspos );
     }
     return true;
 }

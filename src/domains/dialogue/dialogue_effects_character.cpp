@@ -1,4 +1,5 @@
 #include "dialogue_internal.h"
+#include "sim/world/world_runtime.h"
 
 namespace ccb::internal::dialogue_split::talk_effect_fun
 {
@@ -546,7 +547,12 @@ talk_effect_fun_t::func f_marlossify( bool is_npc,
                                       const std::optional < var_info > &target_var )
 {
     return [is_npc, target_var]( dialogue & d ) {
-        map &here = get_map();
+        talker *actor = d.has_actor( is_npc ) ? d.actor( is_npc ) : nullptr;
+        const Creature *actor_creature = actor ? actor->get_creature() : nullptr;
+        map &here = ( actor_creature != nullptr && actor_creature->world() != nullptr &&
+                      actor_creature->world()->active_map_context() != nullptr )
+                    ? actor_creature->world()->current_map()
+                    : g->runtime().current_map();
         const tripoint_bub_ms target = target_var.has_value() ?
                                        here.get_bub( read_var_value( *target_var, d ).tripoint() ) :
                                        d.actor( is_npc )->pos_bub( here );

@@ -97,6 +97,8 @@
 #include "domains/character/char_combat_ops.h"
 #include "domains/items/item_firearm_ops.h"
 #include "domains/items/item_pockets_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
 
 static const ammo_effect_str_id ammo_effect_MAGIC( "MAGIC" );
 static const efftype_id effect_quadruped_full( "quadruped_full" );
@@ -251,10 +253,13 @@ static double target_size_in_moa( int range, double size )
 
 Target_attributes::Target_attributes( tripoint_bub_ms src, tripoint_bub_ms target )
 {
-    const map &here = get_map();
-
     Creature *target_critter = get_creature_tracker().creature_at( target );
     Creature *shooter = get_creature_tracker().creature_at( src );
+    const Creature *owner = shooter != nullptr ? shooter : target_critter;
+    const map &here = ( owner != nullptr && owner->world() != nullptr &&
+                        owner->world()->active_map_context() != nullptr )
+                      ? owner->world()->current_map()
+                      : g->runtime().current_map();
     range = rl_dist( src, target );
     size = target_critter != nullptr ?
            target_critter->ranged_target_size() :

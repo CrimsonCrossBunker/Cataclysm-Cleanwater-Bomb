@@ -38,6 +38,7 @@
 #include "item.h"
 #include "item_location.h"
 #include "json_loader.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "lua_platform_bindings_values.h"
 #include "lua_platform_creatures.h"
 #include "lua_platform_effects.h"

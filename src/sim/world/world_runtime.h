@@ -184,9 +184,10 @@ class WorldRuntime
         map *primary_map() const noexcept {
             return services_.primary_map;
         }
-        current_map *active_map_context() const noexcept {
+        ::current_map *active_map_context() const noexcept {
             return services_.active_map;
         }
+        map &current_map() const;
         mapbuffer *submaps() const noexcept {
             return services_.submaps;
         }

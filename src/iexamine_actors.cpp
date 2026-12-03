@@ -66,6 +66,19 @@
 #include "vpart_position.h"
 #include "domains/character/char_movement_ops.h"
 #include "domains/items/item_firearm_ops.h"
+#include "game.h"
+#include "sim/world/world_runtime.h"
+
+namespace
+{
+map &target_map( const Character &who )
+{
+    if( who.world() != nullptr && who.world()->active_map_context() != nullptr ) {
+        return who.world()->current_map();
+    }
+    return g->runtime().current_map();
+}
+} // namespace
 
 static const activity_id ACT_MORTAR_AIMING( "ACT_MORTAR_AIMING" );
 
@@ -99,7 +112,7 @@ void appliance_conversion_selection::deserialize( const JsonObject &data )
 
 void appliance_convert_examine_actor::call( Character &you, const tripoint_bub_ms &examp ) const
 {
-    map &here = get_map();
+    map &here = target_map( you );
     const character_action_guard lifetime( you );
     const auto context = here.get_context_reference();
     appliance_conversion_selection choice{ you.pos_abs(),
@@ -267,7 +280,7 @@ std::vector<item_location> cardreader_examine_actor::get_cards( Character &you,
                 continue;
             }
             int dist = rl_dist( cardloc.xy(),
-                                coords::project_to<coords::omt>( get_map().get_abs( examp ) ).xy() );
+                                coords::project_to<coords::omt>( target_map( you ).get_abs( examp ) ).xy() );
             if( dist > *omt_allowed_radius ) {
                 continue;
             }
@@ -283,7 +296,7 @@ bool cardreader_examine_actor::apply( const tripoint_bub_ms &examp ) const
 {
     bool open = true;
 
-    map &here = get_map();
+    map &here = g->runtime().current_map();
     if( map_regen ) {
         tripoint_abs_omt omt_pos( coords::project_to<coords::omt>( here.get_abs( examp ) ) );
         const ret_val<void> has_colliding_vehicle = run_mapgen_update_func( mapgen_id, omt_pos, {}, nullptr,
@@ -321,7 +334,7 @@ bool cardreader_examine_actor::apply( const tripoint_bub_ms &examp ) const
 void cardreader_examine_actor::call( Character &you, const tripoint_bub_ms &examp ) const
 {
     bool open = false;
-    map &here = get_map();
+    map &here = target_map( you );
 
     std::vector<item_location> cards = get_cards( you, examp );
 
@@ -474,7 +487,7 @@ std::unique_ptr<iexamine_actor> eoc_examine_actor::clone() const
 
 void mortar_examine_actor::call( Character &you, const tripoint_bub_ms &examp ) const
 {
-    map &here = get_map();
+    map &here = target_map( you );
 
     dialogue d( get_talker_for( you ), nullptr );
 

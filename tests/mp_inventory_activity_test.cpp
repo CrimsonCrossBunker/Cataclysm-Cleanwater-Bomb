@@ -41,6 +41,7 @@
 #include "event_subscriber.h"
 #include "game.h"
 #include "domains/game/sim_world.h"
+#include "legacy_frontends/legacy_world_globals.h"
 #include "game_constants.h"
 #include "clzones.h"
 #include "zone_edit.h"
@@ -2928,7 +2929,6 @@ TEST_CASE( "blueprint_client_only_requests_work_and_preserves_its_planner",
 #include "lua_platform_runtime_internal.h"
 #include "lua_platform_test_support.h"
 #include "path_info.h"
-#include "legacy_frontends/legacy_world_globals.h"
 #include "sim/world/world_runtime.h"
 #include "worldfactory.h"
 #include <filesystem>

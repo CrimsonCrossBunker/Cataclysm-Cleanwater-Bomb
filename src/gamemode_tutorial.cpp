@@ -200,7 +200,7 @@ bool tutorial_game::init()
 
 void tutorial_game::per_turn()
 {
-    map &here = get_map();
+    map &here = g->runtime().current_map();
 
     // note that add_message does nothing if the message was already shown
     add_message( tut_lesson::LESSON_INTRO );

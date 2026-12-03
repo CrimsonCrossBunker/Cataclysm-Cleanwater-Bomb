@@ -93,11 +93,14 @@ sol::table character_movement_state( sol::state_view lua, const Character &chara
     movement["mounted"] = character.is_mounted();
     movement["driving"] = character.is_driving();
     movement["in_vehicle"] = character.body_state().in_vehicle;
+    const map &here = ( character.world() != nullptr &&
+                        character.world()->active_map_context() != nullptr ) ? character.world()->current_map() :
+                      g->runtime().current_map();
     const optional_vpart_position vehicle_position =
-        get_map().veh_at( character.pos_bub() );
+        here.veh_at( character.pos_bub() );
     movement["controlling_vehicle"] = vehicle_position &&
                                       vehicle_position->vehicle().player_in_control(
-                                          get_map(), character );
+                                          here, character );
     return movement;
 }
 

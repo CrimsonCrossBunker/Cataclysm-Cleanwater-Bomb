@@ -39,6 +39,7 @@
 #include "faction.h"
 #include "fault.h"
 #include "flexbuffer_json-inl.h"
+#include "game.h"
 #include "gates.h"
 #include "iexamine.h"
 #include "inventory.h"
@@ -138,7 +139,7 @@ static const trait_id trait_NPC_STATIC_NPC( "NPC_STATIC_NPC" );
 //Make any nearby overmap npcs active, and put them in the right location.
 void game::load_npcs()
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     activate_npcs( here, runtime().overmaps()->get_npcs_near_player( HALF_MAPSIZE - 1 ) );
     sim_world().npcs_dirty = false;
 }
@@ -225,7 +226,7 @@ void game::on_witness_theft( const item &target )
 
 void game::on_witness_theft( const item &target, Character &p )
 {
-    const map &here = get_map();
+    const map &here = runtime().current_map();
     std::vector<npc *> witnesses;
     for( npc &elem : all_npcs() ) {
         if( rl_dist( elem.pos_bub(), p.pos_bub() ) < MAX_VIEW_DISTANCE &&
@@ -341,7 +342,7 @@ static void update_faction_api( npc *guy )
 
 void game::validate_linked_vehicles()
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
 
     for( wrapped_vehicle &veh : here.get_vehicles() ) {
         vehicle *v = veh.v;
@@ -401,7 +402,7 @@ void game::validate_npc_followers()
 
 void game::validate_camps()
 {
-    map &here = get_map();
+    map &here = runtime().current_map();
     overmapbuffer &omb = *runtime().overmaps();
 
     basecamp camp = ccb::domains::maps::hoist_submap_camp( here,  sim_world().u.pos_bub() );
@@ -482,7 +483,7 @@ bool game::spawn_npc( const tripoint_bub_ms &p, const string_id<npc_template> &n
     shared_ptr_fast<npc> tmp = make_shared_fast<npc>();
     tmp->normalize();
     tmp->load_npc_template( npc_class );
-    tmp->spawn_at_precise( get_map().get_abs( p ) );
+    tmp->spawn_at_precise( runtime().current_map().get_abs( p ) );
     if( !get_creature_tracker().creature_at( p, true ) ) {
         runtime().overmaps()->insert_npc( tmp );
         for( const trait_id &new_trait : traits ) {
